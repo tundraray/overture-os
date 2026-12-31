@@ -15,12 +15,13 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
-import { useAnswerRows } from '../../../question-form/answer-text';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { StatusGlyph } from '../../../status-glyph';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { cn } from '../../../utils';
+  StatusGlyph,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import { useAnswerRows } from '../../../question-form';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
 import { useCallTime } from '../thread/tool-call-outcome';
@@ -46,12 +47,18 @@ export function QuestionReceipt({
       ) ?? null,
     null,
   );
-  if (decision === null || decision.status === 'open')
+
+  if (decision === null || decision.status === 'open') {
     return <ToolFallback {...call} />;
+  }
+
   const answers =
     decision.status === 'resolved' ? decision.resolution?.answers : undefined;
-  if (answers !== undefined)
+
+  if (answers !== undefined) {
     return <AnsweredRow form={form} answers={answers} call={call} />;
+  }
+
   return decision.status === 'resolved' ? (
     <ClosedRow Icon={CircleMinusIcon} text="skipped" call={call} />
   ) : (
@@ -113,21 +120,26 @@ function AnsweredRow({
 }) {
   const t = useTranslations('agents.question.receipt');
   const answerRows = useAnswerRows();
+
   const [open, setOpen] = useOpenOnMark(
     (mark) => mark.callId === call.toolCallId,
   );
+
   const markProps = useCallMarkProps(call.toolCallId);
   const { at, time } = useCallTime(call.artifact);
   const parts = answerRows(form, answers, 'question');
+
   // A step's answers joined by commas; a step without any reads «— no answer».
   const summary = form.steps
     .map((_, index) => {
       const given = parts.flatMap((part) =>
         part.step === index && part.answer !== null ? [part.answer] : [],
       );
+
       return given.length === 0 ? t('noAnswer') : given.join(', ');
     })
     .join(' · ');
+
   return (
     <Collapsible
       {...markProps}

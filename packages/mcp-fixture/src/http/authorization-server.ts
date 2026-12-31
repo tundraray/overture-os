@@ -8,6 +8,8 @@ import {
 
 import { waitForFile } from '../fixture-server';
 
+import { isRecord } from './is-record';
+
 /** Access token lifetime until a test changes it (`/_control/token-lifetime`). */
 const DEFAULT_TOKEN_LIFETIME_SECONDS = 3600;
 /** The account a sign-in uses when the authorization address has no `fixture_account`. */
@@ -121,6 +123,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
         ),
       );
     }
+
     const owner: TokenOwner = { account: access.account, tokenId: access.id };
     return Promise.resolve({
       token,
@@ -164,6 +167,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
     if (account === undefined) {
       return Object.fromEntries(this.accountStats);
     }
+
     return { ...this.statsOf(account) };
   }
 
@@ -181,6 +185,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
         'redirect_uris must be a non-empty list of addresses',
       );
     }
+
     const clientId = `fixture-client-${randomBytes(8).toString('hex')}`;
     this.clients.set(clientId, redirectUris);
     return Response.json(
@@ -219,12 +224,15 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
         'response_type=code with an S256 code_challenge is required',
       );
     }
+
     const account = params.get('fixture_account') || DEFAULT_ACCOUNT;
     this.statsOf(account).authorizations += 1;
     const target = new URL(redirectUri);
     const state = params.get('state');
     if (state !== null) target.searchParams.set('state', state);
+
     target.searchParams.set('iss', issuer);
+
     if (params.get('fixture_deny') === '1') {
       target.searchParams.set('error', 'access_denied');
     } else {
@@ -232,6 +240,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
       this.codes.set(code, { clientId, redirectUri, codeChallenge, account });
       target.searchParams.set('code', code);
     }
+
     return new Response(null, {
       status: 302,
       headers: { location: target.href },
@@ -256,9 +265,11 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
     const code = textField(form, 'code');
     const pending = this.codes.get(code);
     this.codes.delete(code);
+
     if (pending === undefined) {
       return oauthError('invalid_grant', 'unknown or used authorization code');
     }
+
     this.statsOf(pending.account).codeExchanges += 1;
     const verifier = textField(form, 'code_verifier');
     if (
@@ -272,6 +283,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
         'client_id, redirect_uri or code_verifier does not match the code',
       );
     }
+
     return Response.json(this.issueTokens(pending.account, pending.clientId));
   }
 
@@ -281,6 +293,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
     if (stored === undefined) {
       return oauthError('invalid_grant', 'unknown refresh token');
     }
+
     this.statsOf(stored.account).refreshes += 1;
     const holdPath = this.refreshHolds.get(stored.account);
     if (holdPath !== undefined && !(await waitForFile(holdPath))) {
@@ -298,6 +311,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
         'refresh token was rotated or revoked',
       );
     }
+
     stored.revoked = true;
     return Response.json(this.issueTokens(stored.account, stored.clientId));
   }
@@ -309,6 +323,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
     const accessToken = randomBytes(24).toString('base64url');
     const refreshToken = randomBytes(24).toString('base64url');
     this.lastTokenId += 1;
+
     this.accessTokens.set(accessToken, {
       id: this.lastTokenId,
       account,
@@ -316,6 +331,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
       expiresAt: Math.floor(Date.now() / 1000) + this.tokenLifetimeSeconds,
       revoked: false,
     });
+
     this.refreshTokens.set(refreshToken, { account, clientId, revoked: false });
     return {
       access_token: accessToken,
@@ -331,6 +347,7 @@ export class FixtureAuthorizationServer implements OAuthTokenVerifier {
       stats = { refreshes: 0, codeExchanges: 0, authorizations: 0 };
       this.accountStats.set(account, stats);
     }
+
     return stats;
   }
 }
@@ -351,8 +368,4 @@ function oauthError(
 
 function methodNotAllowed(): Response {
   return new Response(null, { status: 405 });
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

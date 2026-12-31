@@ -1,8 +1,7 @@
 import type { ConversationOperations, RootSession } from '@overture-os/agents';
 import { ASSISTANT_TASK_TYPE } from '@overture-os/contracts';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { httpError, isUuid } from '../../common';
 
 /** The owner's conversation; a malformed, missing or foreign id is `THREAD_NOT_FOUND`. */
 export async function ownedRoot(
@@ -13,7 +12,9 @@ export async function ownedRoot(
   const root = isUuid(threadId)
     ? await conversationOps.root(threadId, ownerId)
     : undefined;
+
   if (root === undefined) throw httpError('THREAD_NOT_FOUND');
+
   return root;
 }
 
@@ -27,7 +28,9 @@ export async function ownedOrdinaryRoot(
   ownerId: string,
 ): Promise<RootSession> {
   const root = await ownedRoot(conversationOps, threadId, ownerId);
-  if (root.type === ASSISTANT_TASK_TYPE)
+  if (root.type === ASSISTANT_TASK_TYPE) {
     throw httpError('ASSISTANT_CONVERSATION');
+  }
+
   return root;
 }

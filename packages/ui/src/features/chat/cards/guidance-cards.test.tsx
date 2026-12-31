@@ -1,5 +1,4 @@
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { ApiRequestError } from '@overture-os/client';
@@ -12,9 +11,9 @@ import {
 } from '@overture-os/contracts';
 import { confirmation } from '@overture-os/contracts/testing';
 
-import { WaitingFrameContext } from '../../../card-parts';
 import {
   fireEvent,
+  inStack,
   render,
   screen,
   ShellServicesProvider,
@@ -24,30 +23,17 @@ import {
 import { InstructionsCard } from './instructions-card';
 import { QuestionCard } from './question-card';
 
-/** A card as the open card of the waiting stack shows it. */
-const inStack = (card: ReactElement) => (
-  <WaitingFrameContext.Provider
-    value={{
-      head: null,
-      matter: null,
-      expanded: true,
-      bodyId: 'body',
-      fold: () => undefined,
-    }}
-  >
-    {card}
-  </WaitingFrameContext.Provider>
-);
-
 /** The decisions a card sent, and how the server answers the next one. */
 function decisions() {
   const sent: DecisionRequest[] = [];
   const state = { refuse: false };
+
   const onDecide = async (decision: DecisionRequest): Promise<void> => {
     // What leaves the card must pass the contract as it is: no field is dropped or defaulted on the way.
     expect(DecisionRequestSchema.parse(decision)).toEqual(decision);
     sent.push(decision);
-    if (state.refuse)
+
+    if (state.refuse) {
       throw new ApiRequestError({
         kind: 'http',
         method: 'POST',
@@ -57,7 +43,9 @@ function decisions() {
         reason: 'answers_invalid',
         violations: [{ id: 'email', kind: 'bad_format' }],
       });
+    }
   };
+
   return { sent, state, onDecide };
 }
 
@@ -69,6 +57,7 @@ describe('QuestionCard', () => {
   it('checks a step before it goes on, sends every answer by id from «Review», shows a refused field under itself; «Skip» sends no answers', async () => {
     const { sent, state, onDecide } = decisions();
     const user = userEvent.setup();
+
     render(
       <ShellServicesProvider>
         {inStack(
@@ -144,6 +133,7 @@ describe('QuestionCard', () => {
     // The server refuses a value: the card goes back to its field and keeps everything typed
     state.refuse = true;
     await user.click(screen.getByRole('button', { name: 'Answer' }));
+
     expect(sent).toEqual([
       {
         approve: true,
@@ -157,10 +147,12 @@ describe('QuestionCard', () => {
         },
       },
     ]);
+
     const refused = await screen.findByRole('textbox', { name: 'Email' });
     expect(refused).toHaveValue('b.kim@corp.example');
     expect(refused).toHaveAccessibleDescription('Enter an email address');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
     expect(
       screen.getByRole('group', { name: 'Question from the chat' }),
     ).toHaveAttribute('data-state', 'open');
@@ -176,6 +168,7 @@ describe('InstructionsCard', () => {
   it('a draft over the limit shows the field error and sends nothing; the edited text is what the approval carries', async () => {
     const { sent, onDecide } = decisions();
     const user = userEvent.setup();
+
     render(
       inStack(
         <InstructionsCard
@@ -193,14 +186,17 @@ describe('InstructionsCard', () => {
         />,
       ),
     );
+
     const card = within(screen.getByRole('group'));
 
     await user.click(card.getByRole('button', { name: 'Edit' }));
     const field = card.getByRole('textbox', { name: 'How to work with me' });
     expect(field).toHaveValue('Answer in detail.');
+
     fireEvent.change(field, {
       target: { value: 'x'.repeat(INSTRUCTIONS_MAX_LENGTH + 3) },
     });
+
     await user.click(card.getByRole('button', { name: 'Save with edits' }));
 
     expect(sent).toEqual([]);
@@ -220,6 +216,7 @@ describe('InstructionsCard', () => {
   // Catches: «Decline» that sends the proposed text along with the refusal.
   it('«Decline» refuses without the text', async () => {
     const { sent, onDecide } = decisions();
+
     render(
       inStack(
         <InstructionsCard
@@ -235,9 +232,11 @@ describe('InstructionsCard', () => {
         />,
       ),
     );
+
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Decline' }));
+
     expect(sent).toEqual([{ approve: false }]);
   });
 });

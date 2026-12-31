@@ -17,10 +17,8 @@ import {
   type MemoryOwner,
 } from '@overture-os/db';
 
-import { apiError, httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { LibraryService } from '../library/library.service';
-import type { LibraryActor } from '../library/library.types';
+import { apiError, httpError, isUuid } from '../common';
+import { LibraryService, type LibraryActor } from '../library';
 
 /** A deleted record keeps the text of its last version with text; `updatedAt` is its current version's time. */
 function viewsOf(rows: readonly ListedMemoryRow[]): MemoryRecordView[] {
@@ -95,8 +93,9 @@ export class MemoryService {
     memoryId: string,
   ): Promise<void> {
     const target = await this.library.memoryTarget(actor, agentId);
-    if (isUuid(memoryId))
+    if (isUuid(memoryId)) {
       await this.rows.deleteById({ agentId: target.agentId }, memoryId);
+    }
   }
 
   async myMemory(userId: string): Promise<MyMemoryView> {
@@ -127,14 +126,17 @@ export class MemoryService {
     authorId: string,
   ): Promise<MemoryHistoryView> {
     if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
+
     return this.db.transaction(async () => {
       const change = await this.records.revert(owner, memoryId, body, authorId);
       if (change.kind === 'missing') throw httpError('RECORD_NOT_FOUND');
       if (change.kind === 'changed') throw httpError('RECORD_VERSION_CONFLICT');
-      if (change.kind === 'invalid_source')
+      if (change.kind === 'invalid_source') {
         throw apiError(400, 'VALIDATION_FAILED', [
           'version: the current version, a deletion or a version the record never had',
         ]);
+      }
+
       return this.historyOf(owner, memoryId);
     });
   }
@@ -145,8 +147,10 @@ export class MemoryService {
     memoryId: string,
   ): Promise<MemoryHistoryView> {
     if (!isUuid(memoryId)) throw httpError('RECORD_NOT_FOUND');
+
     const record = await this.rows.currentById(owner, memoryId);
     if (record === undefined) throw httpError('RECORD_NOT_FOUND');
+
     return {
       description: record.description,
       versions: versionViewsOf(await this.rows.history(memoryId)),

@@ -21,6 +21,7 @@ describe('LiveStore — closed stream probes the session', () => {
     async ({ status, handlerCalls, sourcesOpened }) => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const probe = vi.fn();
+
       server.use(
         http.get('/api/auth/me', () => {
           probe();
@@ -36,11 +37,12 @@ describe('LiveStore — closed stream probes the session', () => {
             : HttpResponse.json({});
         }),
       );
+
       const unauthorized = vi.fn();
       setUnauthorizedHandler(unauthorized);
       const source = createTestLiveSource();
+
       const live = createLiveStore({
-        openEventSource: source.open,
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });
@@ -49,14 +51,17 @@ describe('LiveStore — closed stream probes the session', () => {
       source.fail({ closed: true });
 
       await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
+
       await vi.waitFor(() =>
         expect(unauthorized.mock.calls).toEqual(handlerCalls),
       );
+
       // The reopen is scheduled only once the probe settles: keep moving the clock until it shows.
       await vi.waitFor(async () => {
         await vi.advanceTimersByTimeAsync(2000);
         expect(source.opened).toHaveLength(sourcesOpened);
       });
+
       live.dispose();
     },
   );

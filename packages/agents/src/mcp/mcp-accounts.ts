@@ -204,10 +204,12 @@ function oauthServerOf(row: McpServerRow): OAuthServer {
     );
   }
   if (row.oauthClientSecret !== null) rememberSecret(row.oauthClientSecret);
+
   const client =
     row.oauthClientSecret === null
       ? { client_id: row.oauthClientId }
       : { client_id: row.oauthClientId, client_secret: row.oauthClientSecret };
+
   return { url: row.url, metadata, client };
 }
 
@@ -266,6 +268,7 @@ function tokensOf(tokens: OAuthTokens, now: Date): McpTokens {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token ?? null,
   });
+
   const term = {
     refreshToken: tokens.refresh_token ?? null,
     expiresAt:
@@ -273,6 +276,7 @@ function tokensOf(tokens: OAuthTokens, now: Date): McpTokens {
         ? null
         : new Date(now.getTime() + tokens.expires_in * 1000),
   };
+
   return {
     accessToken: tokens.access_token,
     ...term,
@@ -319,16 +323,20 @@ function connectionOf(
     url: row.url,
     mode: McpPersonalModeSchema.parse(row.mode),
   };
+
   if (account === undefined) return { ...server, status: 'needs_auth' };
-  if (isConnected(account))
+  if (isConnected(account)) {
     return {
       ...server,
       status: 'connected',
       expiresAt: knownEnd(account)?.toISOString() ?? null,
       tasks: [...tasks],
     };
-  if (account.expiresAt === null)
+  }
+  if (account.expiresAt === null) {
     throw new Error(`The ended connection to ${row.name} has no time of end`);
+  }
+
   return {
     ...server,
     status: 'ended',
@@ -368,6 +376,7 @@ export class McpAccounts {
     string,
     Promise<ConnectedAccount | undefined>
   >();
+
   private readonly logger: Logger;
   /** `MCP_CALL_TIMEOUT_MS`: bounds a code exchange and a token refresh. */
   private readonly callTimeoutMs: number;
@@ -410,20 +419,25 @@ export class McpAccounts {
     const servers = (await this.usableServers(ownerId)).rows.filter(
       isPersonalServer,
     );
+
     if (servers.length === 0) return [];
+
     const accounts = new Map(
       (await this.mcpAccountRows.listOwned(ownerId)).map((account) => [
         account.server,
         account,
       ]),
     );
+
     const naming = servers
       .map((row) => row.name)
       .filter((name) => namesTasks(accounts.get(name)));
+
     const tasks: ReadonlyMap<string, readonly string[]> =
       naming.length === 0
         ? new Map()
         : await this.serverTasks.titlesByServer(ownerId, naming);
+
     return servers.map((row) =>
       connectionOf(row, accounts.get(row.name), tasks.get(row.name) ?? []),
     );
@@ -447,8 +461,10 @@ export class McpAccounts {
         source: input.source,
         outcome: 'not_found',
       });
+
       throw notFound(input.server);
     }
+
     return this.storeToken(input);
   }
 
@@ -467,8 +483,10 @@ export class McpAccounts {
       row === undefined ||
       !isPersonalServer(row) ||
       !usableServer(row, await this.access.tools(ownerId))
-    )
+    ) {
       return undefined;
+    }
+
     return {
       server: row.name,
       url: row.url,
@@ -485,10 +503,12 @@ export class McpAccounts {
   async storeToken(input: McpTokenSave): Promise<readonly string[]> {
     const { ownerId, server, token, source } = input;
     rememberSecret(token);
+
     const { replaced, closed } = await this.db.transaction(async () => {
       const before = isConnected(
         await this.mcpAccountRows.find(server, ownerId),
       );
+
       await this.mcpAccountRows.upsert({
         ownerId,
         server,
@@ -497,12 +517,14 @@ export class McpAccounts {
         expiresAt: null,
         expiryWarning: null,
       });
+
       await this.audit(tokenChanged(ownerId, server, { before, after: true }));
       return {
         replaced: before,
         closed: await this.closeConnectCards(ownerId, server),
       };
     });
+
     this.logger.info('mcp token saved', {
       server,
       ownerId,
@@ -510,6 +532,7 @@ export class McpAccounts {
       outcome: replaced ? 'replaced' : 'saved',
       closedCards: closed,
     });
+
     return closed;
   }
 
@@ -526,14 +549,19 @@ export class McpAccounts {
       ownerId,
       QUESTION_TASK_TYPE,
     );
+
     const closed: string[] = [];
+
     for (const question of open) {
       if (connectCardOf(question.input)?.server !== server) continue;
+
       const outcome = await this.tasks.answer(question.taskId, ownerId, {
         approve: true,
       });
+
       if (outcome === 'answered') closed.push(question.taskId);
     }
+
     return closed;
   }
 
@@ -547,8 +575,10 @@ export class McpAccounts {
     server: string,
     decision: string | undefined,
   ): Promise<string | null> {
-    if (decision === undefined || !z.uuid().safeParse(decision).success)
+    if (decision === undefined || !z.uuid().safeParse(decision).success) {
       return null;
+    }
+
     const question = await this.taskRows.findOwned(decision, ownerId);
     return question?.type === QUESTION_TASK_TYPE &&
       question.status === 'waiting' &&
@@ -569,21 +599,26 @@ export class McpAccounts {
       input.server,
       input.decision,
     );
+
     const fields = {
       ownerId: input.ownerId,
       server: input.server,
       target: input.target,
       decisionId: conversationId === null ? null : input.decision,
     };
+
     const row = await this.mcpServerRows.find(input.server);
     if (!isOAuthServer(row) || !(await this.mayBegin(input, row))) {
       this.logger.warn('mcp connect refused', {
         ...fields,
         outcome: 'refused',
       });
+
       return { kind: 'refused', conversationId };
     }
+
     const { url, metadata, client } = oauthServerOf(row);
+
     const { authorizationUrl, codeVerifier } = await startAuthorization(
       metadata.issuer,
       {
@@ -593,6 +628,7 @@ export class McpAccounts {
         resource: url,
       },
     );
+
     if (
       checkServerUrl(authorizationUrl, { allowHttp: this.allowHttp }) !== 'ok'
     ) {
@@ -601,8 +637,10 @@ export class McpAccounts {
         outcome: 'refused',
         reason: 'insecure_url',
       });
+
       return { kind: 'refused', conversationId };
     }
+
     const { id, state } = this.requests.open({
       ownerId: input.ownerId,
       server: input.server,
@@ -612,12 +650,15 @@ export class McpAccounts {
       redirectUrl: input.redirectUrl,
       issuer: metadata.issuer,
     });
+
     authorizationUrl.searchParams.set('state', state);
+
     this.logger.info('mcp connect begun', {
       ...fields,
       requestId: id,
       outcome: 'redirect',
     });
+
     return { kind: 'redirect', authorizationUrl };
   }
 
@@ -636,32 +677,37 @@ export class McpAccounts {
         outcome: 'connect_failed',
         reason: 'no_request',
       });
+
       return { outcome: 'connect_failed', request: null };
     }
+
     const fields: LogFields = {
       ownerId: request.ownerId,
       server: request.server,
       target: request.target,
       requestId: request.id,
     };
+
     const ended = (
       outcome: McpConnectOutcome,
       reason?: string,
       details: LogFields = {},
     ): McpConnectFinish => {
-      if (outcome === 'connected')
+      if (outcome === 'connected') {
         this.logger.info('mcp connect returned', {
           ...fields,
           ...details,
           outcome,
         });
-      else
+      } else {
         this.logger.warn('mcp connect returned', {
           ...fields,
           ...details,
           outcome,
           reason,
         });
+      }
+
       return {
         outcome,
         request: {
@@ -671,36 +717,48 @@ export class McpAccounts {
         },
       };
     };
+
     // Each server has its own return address: a code that came back at another server's is not this request's.
     if (input.server !== request.server) {
       return ended('connect_failed', 'server_mismatch', {
         returnedAt: input.server,
       });
     }
-    if (input.error !== undefined)
+    if (input.error !== undefined) {
       return ended('connect_failed', `authorization_${input.error}`);
-    if (request.target === 'admin' && !input.isAdmin)
+    }
+    if (request.target === 'admin' && !input.isAdmin) {
       return ended('access_denied', 'not_admin');
+    }
     if (input.code === undefined) return ended('connect_failed', 'no_code');
+
     const row = await this.mcpServerRows.find(request.server);
     if (!isOAuthServer(row)) return ended('connect_failed', 'server_gone');
+
     const server = oauthServerOf(row);
-    if (server.metadata.issuer !== request.issuer)
+    if (server.metadata.issuer !== request.issuer) {
       return ended('connect_failed', 'issuer_changed');
+    }
+
     const exchanged = await this.exchange(server, request, {
       code: input.code,
       iss: input.iss,
     });
-    if (exchanged === undefined)
+
+    if (exchanged === undefined) {
       return ended('connect_failed', 'exchange_failed');
+    }
+
     const closedCards = await this.db.transaction(async () => {
       await this.mcpAccountRows.upsert({
         ownerId: request.ownerId,
         server: request.server,
         ...exchanged,
       });
+
       return this.closeConnectCards(request.ownerId, request.server);
     });
+
     return ended('connected', undefined, { closedCards });
   }
 
@@ -725,12 +783,15 @@ export class McpAccounts {
         outcome: 'server_gone',
         use,
       });
+
       return { kind: 'server_gone' };
     }
     if (row.mode === McpServerModeSchema.enum.shared) {
       const token = row.sharedToken;
-      if (token === null)
+      if (token === null) {
         throw new Error(`MCP server ${server} has no shared token`);
+      }
+
       rememberSecret(token);
       return {
         kind: 'ready',
@@ -739,6 +800,7 @@ export class McpAccounts {
         rejected: async () => {},
       };
     }
+
     const account = await this.mcpAccountRows.find(server, ownerId);
     if (!isConnected(account)) {
       this.logger.info('mcp token issued', {
@@ -748,9 +810,12 @@ export class McpAccounts {
         reason: account === undefined ? 'no_account' : 'connection_ended',
         use,
       });
+
       return { kind: 'auth_required' };
     }
+
     rememberTokens(account);
+
     if (row.mode === McpServerModeSchema.enum.token) {
       this.logger.info('mcp token issued', {
         server,
@@ -759,23 +824,30 @@ export class McpAccounts {
         source: 'personal_token',
         use,
       });
+
       return this.tokenCredentials(row, account);
     }
+
     let usable: ConnectedAccount | undefined;
+
     try {
       usable = await this.usableAccount(row, account);
     } catch (error) {
       const reason = transportFailureReason(error);
       if (reason === undefined) throw error;
+
       return { kind: 'failure', reason };
     }
+
     if (usable === undefined) return { kind: 'auth_required' };
+
     this.logger.info('mcp token issued', {
       server,
       ownerId,
       outcome: 'issued',
       expiresIn: expiresIn(usable.expiresAt),
     });
+
     return this.oauthCredentials(row, usable);
   }
 
@@ -785,6 +857,7 @@ export class McpAccounts {
    */
   async disconnect(ownerId: string, server: string): Promise<void> {
     const row = await this.mcpServerRows.find(server);
+
     const removed = await this.db.transaction(async () => {
       const deleted = await this.mcpAccountRows.delete(server, ownerId);
       if (isConnected(deleted) && isTokenServer(row)) {
@@ -792,8 +865,10 @@ export class McpAccounts {
           tokenChanged(ownerId, server, { before: true, after: false }),
         );
       }
+
       return deleted;
     });
+
     this.logger.info('mcp account disconnected', {
       ownerId,
       server,
@@ -808,10 +883,12 @@ export class McpAccounts {
    */
   async passDue(limit: number): Promise<boolean> {
     const now = new Date();
+
     const due = await this.mcpAccountRows.listDue(
       { endedBy: now, warnedBy: warnedBy(now) },
       limit,
     );
+
     return passDueRows({
       due: due.filter(isConnected),
       limit,
@@ -858,9 +935,11 @@ export class McpAccounts {
   ): Promise<{ rows: McpServerRow[]; access: ToolAccess }> {
     const access = await this.access.tools(ownerId);
     if (access.kind === 'owner_disabled') return { rows: [], access };
+
     const rows = (await this.mcpServerRows.list()).filter((row) =>
       usableServer(row, access),
     );
+
     return { rows, access };
   }
 
@@ -870,6 +949,7 @@ export class McpAccounts {
     row: McpServerRow,
   ): Promise<boolean> {
     if (input.target === 'admin') return true;
+
     return usableServer(row, await this.access.tools(input.ownerId));
   }
 
@@ -890,15 +970,18 @@ export class McpAccounts {
         resource: server.url,
         fetchFn: deadlineFetch(this.callTimeoutMs),
       });
+
       return tokensOf(tokens, new Date());
     } catch (error) {
       if (!isExchangeFailure(error)) throw error;
+
       this.logger.warn('mcp code exchange failed', {
         ownerId: request.ownerId,
         server: request.server,
         requestId: request.id,
         error: failureName(error),
       });
+
       return undefined;
     }
   }
@@ -910,6 +993,7 @@ export class McpAccounts {
   ): Promise<ConnectedAccount | undefined> {
     const account = await this.mcpAccountRows.find(server, ownerId);
     if (!isConnected(account)) return undefined;
+
     rememberTokens(account);
     return account;
   }
@@ -922,10 +1006,13 @@ export class McpAccounts {
     server: McpServerRow,
     account: ConnectedAccount,
   ): Promise<ConnectedAccount | undefined> {
-    if (passedEnd(account, new Date()) !== null)
+    if (passedEnd(account, new Date()) !== null) {
       return this.endOrCurrent(server, account, 'expired');
-    if (account.refreshToken !== null && expiresSoon(account))
+    }
+    if (account.refreshToken !== null && expiresSoon(account)) {
       return this.refresh(server, account);
+    }
+
     return account;
   }
 
@@ -947,17 +1034,20 @@ export class McpAccounts {
         mode: 'oauth',
         token: () => Promise.resolve(current?.accessToken),
         onUnauthorized: async () => {
-          if (current !== undefined)
+          if (current !== undefined) {
             current = await this.refresh(server, current);
-          if (current === undefined)
+          }
+          if (current === undefined) {
             throw new UnauthorizedError(
               `The connection to MCP server ${server.name} has ended`,
             );
+          }
         },
       },
       rejected: async () => {
-        if (current !== undefined)
+        if (current !== undefined) {
           await this.end(server, current, 'unauthorized');
+        }
       },
     };
   }
@@ -992,6 +1082,7 @@ export class McpAccounts {
     reason: EndReason,
   ): Promise<boolean> {
     const now = new Date();
+
     const told = await this.db.transaction(async () => {
       const changed = await this.mcpAccountRows.update(account, {
         accessToken: null,
@@ -999,6 +1090,7 @@ export class McpAccounts {
         expiresAt: passedEnd(account, now) ?? now,
         expiryWarning: null,
       });
+
       if (!changed) return undefined;
       if (isTokenServer(server)) {
         await this.audit(
@@ -1008,8 +1100,10 @@ export class McpAccounts {
           }),
         );
       }
+
       return this.tellOwner(server, account.ownerId, 'ended');
     });
+
     this.logger.warn('mcp connection end', {
       server: server.name,
       ownerId: account.ownerId,
@@ -1017,6 +1111,7 @@ export class McpAccounts {
       outcome: told === undefined ? 'changed_meanwhile' : 'ended',
       ...told,
     });
+
     return told !== undefined;
   }
 
@@ -1037,8 +1132,10 @@ export class McpAccounts {
     const told = await this.db.transaction(async () => {
       const changed = await this.mcpAccountRows.passWarning(account);
       if (!changed) return undefined;
+
       return this.tellOwner(server, account.ownerId, 'ending');
     });
+
     this.logger.info('mcp connection warning', {
       server: server.name,
       ownerId: account.ownerId,
@@ -1057,12 +1154,15 @@ export class McpAccounts {
     ownerId: string,
     event: ConnectionEvent,
   ): Promise<Told> {
-    if (!usableServer(server, await this.access.tools(ownerId)))
+    if (!usableServer(server, await this.access.tools(ownerId))) {
       return { notified: false, tasks: 0 };
+    }
+
     const tasks =
       (await this.serverTasks.titlesByServer(ownerId, [server.name])).get(
         server.name,
       ) ?? [];
+
     await signalConversation(this.taskRows, {
       ownerId,
       event: {
@@ -1070,6 +1170,7 @@ export class McpAccounts {
         data: connectionNotice(server.name, event, tasks),
       },
     });
+
     return { notified: true, tasks: tasks.length };
   }
 
@@ -1101,11 +1202,14 @@ export class McpAccounts {
         server: server.name,
         ownerId,
       });
+
       return running;
     }
+
     const refresh = this.runRefresh(server, stale).finally(() =>
       this.refreshes.delete(key),
     );
+
     this.refreshes.set(key, refresh);
     return refresh;
   }
@@ -1130,13 +1234,17 @@ export class McpAccounts {
         outcome: 'not_connected',
         durationMs: durationMs(),
       });
+
       return undefined;
     }
     if (account.accessToken !== stale.accessToken) return account;
-    if (account.refreshToken === null)
+    if (account.refreshToken === null) {
       return this.endOrCurrent(server, account, 'unauthorized');
+    }
+
     const { url, metadata, client } = oauthServerOf(server);
     let tokens: McpTokens;
+
     try {
       const refreshed = await refreshAuthorization(metadata.issuer, {
         metadata,
@@ -1145,10 +1253,13 @@ export class McpAccounts {
         resource: url,
         fetchFn: deadlineFetch(this.callTimeoutMs),
       });
+
       tokens = tokensOf(refreshed, new Date());
     } catch (error) {
-      if (isInvalidGrant(error))
+      if (isInvalidGrant(error)) {
         return this.endOrCurrent(server, account, 'refresh_refused');
+      }
+
       this.logger.warn('mcp token refresh', {
         ...fields,
         outcome: 'failed',
@@ -1156,15 +1267,19 @@ export class McpAccounts {
         error: failureName(error),
         durationMs: durationMs(),
       });
+
       throw error;
     }
+
     const stored = await this.mcpAccountRows.update(account, tokens);
+
     this.logger.info('mcp token refresh', {
       ...fields,
       outcome: stored ? 'refreshed' : 'changed_meanwhile',
       expiresIn: expiresIn(tokens.expiresAt),
       durationMs: durationMs(),
     });
+
     return stored
       ? { ...account, ...tokens }
       : this.liveAccount(server.name, stale.ownerId);

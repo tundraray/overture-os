@@ -84,12 +84,14 @@ const TaskUpdateArgsSchema = z.object({
     .optional()
     .describe('The replacement ongoing-action phrase'),
 }) satisfies z.ZodType<TaskUpdateArgs>;
+
 type TaskCreateInput = z.infer<typeof TaskCreateArgsSchema>;
 type TaskUpdateInput = z.infer<typeof TaskUpdateArgsSchema>;
 
 const TaskGetArgsSchema = z.object({
   taskId: taskNumber.describe('The task number from task_create or task_list'),
 });
+
 type TaskGetInput = z.infer<typeof TaskGetArgsSchema>;
 const TaskListArgsSchema = z.object({});
 type TaskListInput = z.infer<typeof TaskListArgsSchema>;
@@ -124,6 +126,7 @@ function breaksFixedList(
   fixed: readonly number[],
 ): boolean {
   if (call.tool === 'create') return true;
+
   const { args } = call;
   return (
     args.status === TASK_DELETED ||
@@ -186,10 +189,12 @@ export function createTaskListTools(deps: {
         tool: call.tool,
         rule: 'fixed_list',
       });
+
       return refused(
         `Your task list is fixed: no task is created or deleted, and tasks ${fixedTasks.join(', ')} are moved by the platform only.`,
       );
     }
+
     const state = await sessionTaskRows.read(input.caller.agentId);
     const decision = decideTaskChange(state, call);
     if (decision.kind === 'refused') {
@@ -199,9 +204,12 @@ export function createTaskListTools(deps: {
         field: decision.field,
         rule: decision.rule,
       });
+
       return refused(decision.text);
     }
+
     await sessionTaskRows.write(input.caller.agentId, decision);
+
     logger.info(`task ${decision.event.action}`, {
       ...ids,
       ...decision.event,
@@ -210,6 +218,7 @@ export function createTaskListTools(deps: {
         (decision.event.action === 'created' ? 1 : 0) -
         decision.deleted.length,
     });
+
     return done(decision.text);
   }
 
@@ -266,10 +275,12 @@ export function createTaskListTools(deps: {
     loggedArgs: () => ({}),
     async execute({ caller, callId }) {
       const tasks = await sessionTaskRows.list(caller.agentId);
+
       logger.info('task list read', {
         ...idsOf(caller, callId),
         tasks: tasks.length,
       });
+
       return tasks.length === 0
         ? { kind: 'done', outcome: 'empty', text: 'No tasks' }
         : done(tasks.map(taskLine).join('\n'));

@@ -5,8 +5,8 @@ import { useTranslations } from 'use-intl';
 import { feedThreadIdOf } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { fileExtension, fileKindIcon } from '../../conversation-file';
-import { formatFileSize } from '../../formats';
+import { fileExtension, fileKindIcon } from '../../elements';
+import { formatFileSize } from '../../lib';
 
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';
@@ -27,16 +27,20 @@ export function FileCompact({ file }: { file: FileSummary }) {
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   const size = formatFileSize(tFormats, file.size);
   const extension = fileExtension(file.name);
+
   const line =
     extension === ''
       ? t('lineNoExtension', { size })
       : t('line', { size, extension: extension.toUpperCase() });
+
   const Icon = fileKindIcon(file.name);
   const files = useThreadFiles(threadId);
+
   const gone =
     threadId !== null &&
     files.data?.files.every((one) => one.id !== file.id) === true;
-  if (threadId === null || gone)
+
+  if (threadId === null || gone) {
     return (
       <CompactCard
         Icon={Icon}
@@ -46,6 +50,8 @@ export function FileCompact({ file }: { file: FileSummary }) {
         onOpen={null}
       />
     );
+  }
+
   const route = routeOf(file);
   return route === 'download' ? (
     <CompactCard Icon={Icon} name={file.name} line={line} download={file} />

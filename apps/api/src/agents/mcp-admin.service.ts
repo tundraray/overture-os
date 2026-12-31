@@ -16,9 +16,8 @@ import type {
   UpdateMcpToolBody,
 } from '@overture-os/contracts';
 
-import { AuditLog } from '../audit/audit-log';
-import { frontendOrigin } from '../identity/session/session-cookie';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
+import { AuditLog } from '../audit';
+import { frontendOrigin, IdentitySettings } from '../identity';
 
 import { mcpAnswer } from './mcp.errors';
 
@@ -97,6 +96,7 @@ export class McpAdminService {
         redirectUrl: await this.callbackUrl(name),
       }),
     );
+
     return started.kind === 'redirect'
       ? started.authorizationUrl.href
       : adminServerPage(name, { error: 'connect_failed' });
@@ -135,6 +135,7 @@ export class McpAdminService {
   async markToolsReviewed(actor: string, name: string): Promise<McpServerView> {
     const review = await mcpAnswer(this.registry.markToolsReviewed(name));
     if (review.changed) await this.recordServerChange(actor, name, review);
+
     return review.view;
   }
 
@@ -161,6 +162,7 @@ export class McpAdminService {
         outcome: 'ok',
       });
     }
+
     return write.view;
   }
 
@@ -189,8 +191,9 @@ export class McpAdminService {
         reason: 'admin_required',
       });
     }
-    if (result.change !== undefined)
+    if (result.change !== undefined) {
       await this.recordServerChange(actor, result.server, result.change);
+    }
   }
 
   /** A registry write as `admin_change` on `mcp_server`, after the operation; `AuditLog` masks `sharedToken`. */

@@ -52,11 +52,15 @@ function localInstant(
   timeZone: string,
 ): Date {
   const local = date.toPlainDateTime(Temporal.PlainTime.from(time));
+
   const earlier = local.toZonedDateTime(timeZone, {
     disambiguation: 'earlier',
   });
-  if (earlier.toPlainDateTime().equals(local))
+
+  if (earlier.toPlainDateTime().equals(local)) {
     return new Date(earlier.epochMilliseconds);
+  }
+
   // The time falls in a gap: `earlier` lies before it, and the first existing time is the moment the clocks moved.
   const transition = earlier.getTimeZoneTransition('next') ?? earlier;
   return new Date(transition.epochMilliseconds);
@@ -70,12 +74,15 @@ function nextOnDays(
   moment: Date,
 ): Date | null {
   const start = localDay(moment, timeZone);
+
   for (let offset = 0; offset < WEEK_SPAN_DAYS; offset += 1) {
     const date = start.add({ days: offset });
     if (!days.includes(date.dayOfWeek)) continue;
+
     const term = localInstant(date, time, timeZone);
     if (term.getTime() > moment.getTime()) return term;
   }
+
   return null;
 }
 
@@ -89,9 +96,12 @@ export function timeProblem({
   endDate,
 }: Omit<RuleInput, 'ruleSetAt'>): TrackerTimeInvalidReason | null {
   if (!knownTimeZone(timeZone)) return 'unknown_time_zone';
+
   const dates = [rule.kind === 'once' ? rule.date : null, endDate];
-  if (dates.some((date) => date !== null && plainDate(date) === undefined))
+  if (dates.some((date) => date !== null && plainDate(date) === undefined)) {
     return 'no_such_date';
+  }
+
   return null;
 }
 
@@ -104,6 +114,7 @@ function nextOfRule(
     case 'once': {
       const date = plainDate(rule.date);
       if (date === undefined) return null;
+
       const term = localInstant(date, rule.time, timeZone);
       return term.getTime() > moment.getTime() ? term : null;
     }
@@ -124,6 +135,7 @@ function nextOfRule(
 export function nextTermAfter(input: RuleInput, moment: Date): Date | null {
   const term = nextOfRule(input, moment);
   if (term === null || input.endDate === null) return term;
+
   const day = localDay(term, input.timeZone).toString();
   return day <= input.endDate ? term : null;
 }
@@ -139,9 +151,11 @@ export function termsThrough(
 ): Date[] {
   const terms: Date[] = [];
   let term: Date | null = expected;
+
   while (term !== null && term.getTime() <= now.getTime()) {
     terms.push(term);
     term = nextTermAfter(input, term);
   }
+
   return terms;
 }

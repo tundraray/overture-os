@@ -6,15 +6,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { assistantApi, dateGroups } from '@overture-os/client';
 import type { ActivitySummary } from '@overture-os/contracts';
 
-import { formatListTime } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { TabError } from '../../panel-read';
-import { Switch } from '../../switch';
-import { TabLoading, TabReloadError } from '../../tab-state';
-import { useNow } from '../../use-now';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import { Switch, TabError, TabLoading, TabReloadError } from '../../elements';
+import {
+  cn,
+  formatListTime,
+  useNow,
+  useResource,
+  type Resource,
+} from '../../lib';
+import { useReloadOnAnyChange, useShellServices } from '../../lib/shell';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 import { useRefusalText } from '../tracker/use-run-problem';
 
@@ -43,13 +43,16 @@ export function ActivityTab({
   // Where focus goes once the other view is drawn: "Back to list", or the row of the activity left.
   const rootRef = useRef<HTMLDivElement>(null);
   const focusNext = useRef<string | null>(null);
+
   useEffect(() => {
     if (focusNext.current === null) return;
+
     rootRef.current
       ?.querySelector<HTMLElement>(
         `[data-activity-focus="${CSS.escape(focusNext.current)}"]`,
       )
       ?.focus();
+
     focusNext.current = null;
   }, [activityId]);
 
@@ -97,11 +100,13 @@ function ActivityList({
 }) {
   const t = useTranslations('shell');
   const now = useNow();
-  if (list.status === 'error')
+  if (list.status === 'error') {
     return <TabError text={t('panel.loadError')} onRetry={list.reload} />;
+  }
   if (list.data === undefined) return <TabLoading />;
 
   const { activities } = list.data;
+
   const shown = activities
     .filter(
       (activity) =>
@@ -112,6 +117,7 @@ function ActivityList({
       ...activity,
       activityAt: Date.parse(activity.lastEntry.at),
     }));
+
   return (
     <div className="flex flex-col gap-3">
       {list.error !== undefined && <TabReloadError onRetry={list.reload} />}
@@ -168,6 +174,7 @@ function RowState({ activity }: { activity: ActivitySummary }) {
   const format = useFormatter();
   const { status, time } = activity;
   if (time === null) return <ActivityStatusText status={status} />;
+
   const { paused, lastRefusal } = time;
   const awaitedRun = awaitedRunOf(activity);
   return (

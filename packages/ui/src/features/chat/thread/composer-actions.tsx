@@ -13,21 +13,22 @@ import {
 } from '@overture-os/client';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { useCliUnavailable } from '../../../cli-readiness';
-import { ComposerActionRow, ComposerAddMenu } from '../../../composer-add-menu';
+import { ComposerActionRow, ComposerAddMenu } from '../../../elements';
+import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
+import {
+  useComposerFocusTarget,
+  useIsAssistant,
+  useShellServices,
+  type TourStepName,
+} from '../../../lib/shell';
 import {
   RecordChoices,
+  ShellLink,
+  useCliUnavailable,
   useComposerRecords,
   useRecordCommands,
   type ChatRecordRow,
-} from '../../../composer-records';
-import { focusShellTarget, shellTargetElement } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import type { TourStepName } from '../../../lib/shell/tour-step';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
+} from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 import { insertPrompt, MyPromptsAction, MyPromptsDialog } from '../my-prompts';
 import { SendLaterDialog } from '../send-later-dialog';
@@ -66,12 +67,15 @@ export function ComposerActions({
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const insertPrompt = useInsertAtSelection();
+
   // «This conversation» needs a conversation with messages.
   const withMessages = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
     false,
   );
+
   const later = useSendLaterState(target, withMessages);
+
   // A trainer's message — a training's or a test run's — takes files and text only.
   const trainerDialog = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
@@ -150,9 +154,11 @@ function useSendLaterState(
   const empty = useAuiState((s) => s.composer.text.trim() === '');
   if (isNewChatTarget(target) || !withMessages) return 'noMessages';
   if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
-  if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
+  if (tiles?.some((tile) => tile.status !== 'uploaded') === true) {
     return 'uploading';
+  }
   if (empty && (tiles?.length ?? 0) === 0) return 'noText';
+
   return 'hint';
 }
 
@@ -164,6 +170,7 @@ function useInsertAtSelection(): (text: string) => void {
   const aui = useAui();
   const { announcer } = useShellServices();
   const target = useComposerFocusTarget();
+
   return (text) => {
     const field = shellTargetElement(target);
     const current = aui.composer.getState().text;

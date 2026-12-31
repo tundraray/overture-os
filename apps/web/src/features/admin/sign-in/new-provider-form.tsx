@@ -49,6 +49,7 @@ export function NewProviderForm() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.signIn');
   const router = useRouter();
+
   const types: readonly AdminRadioOption<ProviderType>[] = [
     { value: 'google', label: PROVIDER_TYPE_LABEL.google },
     {
@@ -63,6 +64,7 @@ export function NewProviderForm() {
       type,
       name: name.trim(),
     });
+
     router.push(adminRecordPath('sign-in', created.id));
   };
 

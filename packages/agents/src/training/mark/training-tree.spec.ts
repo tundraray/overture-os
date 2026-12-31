@@ -23,6 +23,7 @@ const TREE = [
   task('replay', 'deep_agent', TRAINER),
   task('replay-subagent', 'agent', 'replay'),
 ];
+
 const tasks = {
   get: async (taskId: string) => TREE.find((one) => one.taskId === taskId)!,
 };
@@ -67,6 +68,7 @@ describe('the cap of a test run under a chat root', () => {
 
   async function ask(capUsd: number) {
     const stopped: string[] = [];
+
     const budget = new TrainingBudget(
       { transaction: (run: () => unknown) => run() } as unknown as Db,
       {
@@ -86,6 +88,7 @@ describe('the cap of a test run under a chat root', () => {
       },
       logger,
     );
+
     const refused = await budget
       .ensure({
         trainingId: TRAINER,
@@ -99,6 +102,7 @@ describe('the cap of a test run under a chat root', () => {
         () => false,
         () => true,
       );
+
     return { refused, stopped };
   }
 

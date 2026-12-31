@@ -9,17 +9,18 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { ApprovalButton } from '../../../approval-card';
 import {
+  ApprovalButton,
+  Counter,
   ErrorLine,
+  Textarea,
+  textOverflow,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../card-parts';
-import { Counter, textOverflow } from '../../../documents/form-parts';
-import { Textarea } from '../../../textarea';
+} from '../../../elements';
+import { useLogger } from '../../../lib';
 
 type Pressed = 'save' | 'saveEdited' | 'reject';
 
@@ -35,14 +36,18 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('agents.instructions');
   const tAgents = useTranslations('agents');
   const titleId = useId();
+
   const content = SetPersonalInstructionsArgsSchema.safeParse(
     confirmation.content,
   );
+
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
     Pressed,
     DecisionRequest
   >(onDecide);
+
   const [tooLong, setTooLong] = useState(false);
+
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<string>({
       busy,
@@ -56,19 +61,24 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
     logger.error('[web-feed] instructions card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
+
   const text = content.data.text;
 
   const editing = draft !== null;
+
   const send = (which: Pressed, decision: DecisionRequest): void => {
     // The log names the card and the action, never the text (Security Considerations).
     logger.info('[web-feed] instructions card decision', {
       decisionId: confirmation.decisionId,
       action: which,
     });
+
     void decide(which, decision);
   };
+
   const saveEdited = (): void => {
     if (busy || draft === null) return;
     // The over-the-limit state: the request must not go out, the focus goes to the field.
@@ -77,6 +87,7 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
       fieldRef.current?.focus();
       return;
     }
+
     send('saveEdited', { approve: true, args: { text: draft } });
   };
 
@@ -84,7 +95,6 @@ export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
       narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}
@@ -238,6 +248,7 @@ function InstructionCardField({
       </div>
     );
   }
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Textarea

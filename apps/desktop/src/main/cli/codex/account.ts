@@ -18,10 +18,12 @@ export async function needsSignIn(program: Connection): Promise<boolean> {
 /** Whether Codex can work, told by the program itself; sends no message to a model. */
 export async function checkAccount(run: CliRun): Promise<CliCheck> {
   const program = connect(run.launch(['app-server']), run.logger);
+
   try {
     await program.initialize();
     const { account, requiresOpenaiAuth } = await readAccount(program);
     if (account === null && requiresOpenaiAuth) return { status: 'sign_in' };
+
     return {
       status: 'ready',
       account: account?.email || null,
@@ -37,8 +39,10 @@ export async function checkAccount(run: CliRun): Promise<CliCheck> {
     };
   } catch (error) {
     // The program answers, but not in the words this version of the app knows.
-    if (error instanceof RefusedError || error instanceof z.ZodError)
+    if (error instanceof RefusedError || error instanceof z.ZodError) {
       return { status: 'newer' };
+    }
+
     throw error;
   }
 }

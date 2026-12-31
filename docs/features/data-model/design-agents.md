@@ -77,7 +77,7 @@
 
 Любое другое имя запускает временного агента. Временный агент — запуск агента по умолчанию своего типа: его активная версия, имя из вызова, задание из вызова. Как определение он нигде не хранится (R5). В `task` временный агент — запуск общего `general-purpose` команды под именем из вызова, и запуск засчитывается в его лимит запусков. Имя, которое видимый агент другого вида уже носит, не запускает временного агента: модель получает `not_allowed` с подсказкой, каким инструментом его запускать. Ответ на невидимое и на несуществующее имя одинаков — временный агент, — поэтому вызов не выдаёт, что у коллеги есть агент с таким именем.
 
-Аргументы `agent` и `deepAgent` читает и веб: карточка брифа (`BriefCard` в `packages/ui/src/features/chat/cards/decision/`), блок сабагента в ленте (`packages/ui/src/subagent-block.tsx`) и строка отказа (`packages/ui/src/features/chat/thread/tool-call-outcome.tsx`). Веб находит агента по имени в списке библиотеки тем же `nameWinner` (`recordNamed` в `features/library/record-rules.ts`); если агента нет, стартует временный, и карточка показывает имя из вызова без метки записи.
+Аргументы `agent` и `deepAgent` читает и веб: карточка брифа (`BriefCard` в `packages/ui/src/features/chat/cards/decision/`), блок сабагента в ленте (`packages/ui/src/shared/subagent-block.tsx`) и строка отказа (`packages/ui/src/features/chat/thread/tool-call-outcome.tsx`). Веб находит агента по имени в списке библиотеки тем же `nameWinner` (`recordNamed` в `features/library/record-rules.ts`); если агента нет, стартует временный, и карточка показывает имя из вызова без метки записи.
 
 Отвергнуто: id в аргументе — R4 требует имени; список `agents` у глубокого агента для правила 2 — новое поле и новая способность запускать агентов каталога, которых R21 не просит.
 
@@ -157,7 +157,7 @@ Follows the [code system](../../code-system/README.md).
 | `start_agent`, `start_deep_agent`, `task` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | вызов по имени, временный агент |
 | Строки агентов по умолчанию | [builtin-record.md](../../code-system/patterns/builtin-record.md) | extended | лежат в миграции встроенных строк |
 
-Искал отдельный механизм для временного агента и не нашёл: ближе всего общий агент `general-purpose` и общий сабагент глубокого агента (`delegationTeam` в `packages/agents/src/deep/deep-definition.ts`), и часть строит временный агент на них.
+Искал отдельный механизм для временного агента и не нашёл: ближе всего общий агент `general-purpose` и общий сабагент глубокого агента (`delegationTeam` в `packages/agents/src/start/deep-definition.ts`), и часть строит временный агент на них.
 
 ## Acceptance Criteria
 
@@ -530,3 +530,4 @@ erDiagram
 | 1.6 | 2026-12-26 | `agent_shares` держит держателей агента, документа и файла с уровнем (space) |
 | 1.7 | 2026-12-30 | Изменение схемы добавляет миграцию, база не пересоздаётся (Constraints, UC-6) |
 | 1.8 | 2026-12-30 | По коду: названы нынешние места веба, читающие `agent` и `deepAgent` |
+| 1.9 | 2026-12-31 | По коду: пути `subagent-block.tsx` и `deep-definition.ts` |

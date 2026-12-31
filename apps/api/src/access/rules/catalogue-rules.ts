@@ -43,7 +43,7 @@ const UPDATE_FIELDS: readonly (keyof UpdateCatalogModelBody)[] = [
  */
 export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
   const provider = modelProvider(body.id);
-  if (body.purpose === 'embedding')
+  if (body.purpose === 'embedding') {
     return {
       id: body.id,
       name: body.name,
@@ -53,6 +53,8 @@ export function newCatalogModel(body: CreateCatalogModelBody): CatalogModel {
       enabled: true,
       provider,
     };
+  }
+
   return {
     id: body.id,
     name: body.name,
@@ -94,13 +96,16 @@ export function modelAdditionRule(input: {
   readonly purpose: CreateCatalogModelBody['purpose'];
   readonly providerKind: ModelProviderKind | null;
 }): ModelAdditionResult {
-  if (input.providerKind === null)
+  if (input.providerKind === null) {
     return { kind: 'invalid', reason: 'provider_unknown' };
+  }
   if (
     input.purpose === 'embedding' &&
     !PROVIDER_KINDS[input.providerKind].embeddings
-  )
+  ) {
     return { kind: 'invalid', reason: 'embeddings_not_supported' };
+  }
+
   return { kind: 'ok' };
 }
 
@@ -130,18 +135,22 @@ export function modelDefaultsRule(
   choices: readonly DefaultChoice[],
 ): ModelDefaultsResult {
   for (const { purpose, model, catalogued } of choices) {
-    if (catalogued === undefined)
+    if (catalogued === undefined) {
       return { kind: 'invalid', reason: 'model_unknown', model };
-    if (catalogued.purpose !== purpose)
+    }
+    if (catalogued.purpose !== purpose) {
       return {
         kind: 'invalid',
         reason: purpose === 'chat' ? 'not_chat' : 'not_embedding',
         model,
       };
+    }
     // A disabled model may stay the default; one without tool calling may not become it.
-    if (catalogued.purpose === 'chat' && !catalogued.toolCalling)
+    if (catalogued.purpose === 'chat' && !catalogued.toolCalling) {
       return { kind: 'invalid', reason: 'tools_not_supported', model };
+    }
   }
+
   return { kind: 'ok' };
 }
 
@@ -165,8 +174,9 @@ export function modelUpdateRule(
     (field) =>
       change[field] !== undefined && !FIELDS_OF[before.purpose].includes(field),
   );
+
   if (foreignFields.length > 0) return { kind: 'invalid', foreignFields };
-  if (before.purpose === 'embedding')
+  if (before.purpose === 'embedding') {
     return {
       kind: 'ok',
       after: {
@@ -176,6 +186,8 @@ export function modelUpdateRule(
         enabled: change.enabled ?? before.enabled,
       },
     };
+  }
+
   return {
     kind: 'ok',
     after: {

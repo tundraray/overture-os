@@ -18,6 +18,7 @@ const file: ThreadFile = {
   createdAt: '2026-03-01T10:00:00.000Z',
   addedBy: null,
 };
+
 const tab = {
   kind: 'file' as const,
   threadId: 'thread',
@@ -31,32 +32,41 @@ afterEach(() => vi.restoreAllMocks());
 function openTab() {
   const services = createTestShellServices();
   const { apiClient } = services;
+
   vi.spyOn(apiClient, 'listThreadFiles').mockResolvedValue({
     files: [file],
   });
+
   const readFileText = vi
     .spyOn(apiClient, 'readFileText')
     .mockResolvedValue('Training <b>example</b>');
+
   const saveFile = vi.spyOn(apiClient, 'saveFile').mockResolvedValue();
+
   render(
     <ShellServicesContext.Provider value={services}>
       <FileTab tab={tab} onClose={vi.fn()} />
     </ShellServicesContext.Provider>,
   );
+
   return { readFileText, saveFile };
 }
 
 describe('FileTab', () => {
   it('renders the long text as text, reports truncation, and downloads the original file', async () => {
     const { readFileText, saveFile } = openTab();
+
     expect(
       await screen.findByRole('region', { name: 'Text of “notes.txt”' }),
     ).toHaveTextContent('Training <b>example</b>');
+
     expect(readFileText).toHaveBeenCalledWith(file.id);
     expect(screen.getAllByText(/Showing the first 200 KB/)).toHaveLength(2);
+
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Download' }));
+
     expect(saveFile).toHaveBeenCalledWith(file);
   });
 });

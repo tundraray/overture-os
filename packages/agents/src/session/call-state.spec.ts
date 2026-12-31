@@ -32,20 +32,24 @@ const answer = (seq: number, ...callIds: string[]): HistoryEntry =>
     generationId: 'generation-1',
     firstTokenAt: null,
   });
+
 const confirmation = (seq: number, callId: string) =>
   entry(seq, 'tool_confirmation', { callId, questionId: `q-${callId}` });
+
 const decision = (seq: number, callId: string, args?: unknown) =>
   entry(seq, 'tool_decision', {
     callId,
     approved: true,
     ...(args === undefined ? {} : { args }),
   });
+
 const sent = (seq: number, callId: string, args?: unknown) =>
   entry(seq, 'tool_sent', {
     callId,
     startedAt: SENT_AT,
     ...(args === undefined ? {} : { args }),
   });
+
 const RESULT: Content<'tool_result'> = {
   callId: 'c1',
   tool: 'purge',
@@ -148,6 +152,7 @@ describe('procedure operation records', () => {
     generationId: 'generation-1',
     firstTokenAt: null,
   });
+
   const operation = (seq: number, callId: string) =>
     entry(seq, 'procedure_operation', {
       procedureCallId: 'parent',
@@ -157,11 +162,13 @@ describe('procedure operation records', () => {
 
   it('folds a committed operation, its checked result, and its origin', () => {
     const procedureValue = { kind: 'valid', fields: { count: 12 } } as const;
+
     const calls = foldCalls([
       parent,
       operation(2, 'c1'),
       entry(3, 'tool_result', { ...RESULT, procedureValue }),
     ]);
+
     expect(
       calls.map(({ callId, origin, state }) => ({ callId, origin, state })),
     ).toEqual([
@@ -176,6 +183,7 @@ describe('procedure operation records', () => {
         state: 'done',
       },
     ]);
+
     expect(calls[1]?.result?.procedureValue).toEqual(procedureValue);
   });
 
@@ -185,6 +193,7 @@ describe('procedure operation records', () => {
       entry(2, 'tool_result', { ...RESULT, callId: 'parent' }),
       operation(3, 'c1'),
     ]);
+
     expect(calls.map(({ callId }) => callId)).toEqual(['parent']);
   });
 });

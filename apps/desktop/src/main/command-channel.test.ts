@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { DesktopCommandResult } from '@overture-os/contracts';
 
 import { receiveCommands, type CommandRun } from './command-channel';
@@ -11,6 +11,7 @@ const DONE: DesktopCommandResult = { outcome: 'success', value: 'done' };
 
 const data = (event: string, body: unknown) =>
   `event: ${event}\ndata: ${JSON.stringify(body)}\n\n`;
+
 const action = (commandId: string) =>
   data('command', {
     commandId,
@@ -26,24 +27,29 @@ const action = (commandId: string) =>
   });
 
 let employee: AbortController;
+
 beforeEach(() => {
   employee = new AbortController();
 });
+
 afterEach(() => employee.abort());
 
 /** The channel with a server that answers `statuses` in turn, then 204; every command runs until the test ends it. */
 function openChannel(statuses: number[] = []) {
   const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
+
   const runs: {
     id: string;
     signal: CommandRun['signal'];
     end: (result: DesktopCommandResult) => void;
   }[] = [];
+
   const answers: { id: string; result: unknown }[] = [];
+
   void receiveCommands({
     signal: employee.signal,
     onOpen: () => {},
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     runCommand: ({ commandId }, { signal }) =>
       new Promise((end) => runs.push({ id: commandId, signal, end })),
     send: async (path, init) => {
@@ -51,20 +57,25 @@ function openChannel(statuses: number[] = []) {
         const body = new ReadableStream<Uint8Array>({
           start: (stream) => {
             streams.push(stream);
+
             init.signal.addEventListener('abort', () =>
               stream.error(init.signal.reason),
             );
           },
         });
+
         return new Response(body);
       }
+
       answers.push({
         id: path.split('/').at(-2) ?? '',
         result: JSON.parse(init.body as string),
       });
+
       return new Response(null, { status: statuses.shift() ?? 204 });
     },
   });
+
   return {
     streams,
     runs,
@@ -94,6 +105,7 @@ it('stops the commands of a lost channel and repeats nothing in the next one', a
   await vi.waitFor(() =>
     expect(answers).toEqual([{ id: OTHER, result: DONE }]),
   );
+
   expect(runs.map(({ id }) => id)).toEqual([COMMAND, OTHER]);
 });
 
@@ -135,13 +147,17 @@ it.each([
   await vi.waitFor(() =>
     expect(answers.map(({ result }) => result)).toEqual(row.sent),
   );
-  if (row.lost) await reconnected(streams);
-  else {
+
+  if (row.lost) {
+    await reconnected(streams);
+  } else {
     runs[1]?.end(DONE);
+
     await vi.waitFor(() =>
       expect(answers.at(-1)).toEqual({ id: OTHER, result: DONE }),
     );
   }
+
   expect(runs[1]?.signal.aborted).toBe(row.lost);
 });
 

@@ -9,7 +9,7 @@ import type { FeedAnnouncer } from '@overture-os/client';
 import { thoughtOf } from './thought-of';
 
 /** The least time a thought stands before the next one takes its place, ms. */
-const THOUGHT_HOLD_MS = 2_000;
+const THOUGHT_HOLD_MS = 2000;
 /** The least time between two announced thoughts of a feed, ms. */
 const ANNOUNCE_INTERVAL_MS = 10_000;
 
@@ -36,6 +36,7 @@ export function useThought(
       const thought = thoughtOf(text);
       if (thought !== null) return thought;
     }
+
     return null;
   }, [texts]);
 }
@@ -49,16 +50,21 @@ export function useHeldThought(thought: string | null): string | null {
   if (
     thought !== shown.thought &&
     (thought === null || shown.thought === null || shown.stood)
-  )
+  ) {
     setShown({ thought, stood: false });
+  }
+
   useEffect(() => {
     if (shown.thought === null) return;
+
     const timer = setTimeout(
       () => setShown((current) => ({ ...current, stood: true })),
       THOUGHT_HOLD_MS,
     );
+
     return () => clearTimeout(timer);
   }, [shown.thought]);
+
   return shown.thought;
 }
 
@@ -72,25 +78,31 @@ export function useThoughtAnnouncements(
   thought: string | null,
 ): void {
   const announced = useRef<{ text: string; at: number } | null>(null);
+
   useEffect(() => {
     if (
       announcer === null ||
       thought === null ||
       thought === announced.current?.text
-    )
+    ) {
       return;
+    }
+
     const announce = () => {
       announced.current = { text: thought, at: Date.now() };
       announcer.getState().announce('announce.thought', { thought });
     };
+
     const wait =
       announced.current === null
         ? 0
         : announced.current.at + ANNOUNCE_INTERVAL_MS - Date.now();
+
     if (wait <= 0) {
       announce();
       return;
     }
+
     const timer = setTimeout(announce, wait);
     return () => clearTimeout(timer);
   }, [announcer, thought]);

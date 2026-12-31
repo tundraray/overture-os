@@ -6,12 +6,6 @@ export { FILES_AND_CODE, OwnTools } from './own-tools';
 export { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 export { compactionThreshold } from './rules/compaction-rules';
 export { GO_ON, isBlank, lastWord, noticeContent } from './rules/turn-rules';
-export {
-  CATALOGUE_HEADINGS,
-  serverToolsHeading,
-  UNAVAILABLE_HEADING,
-} from './step/catalogue-sections';
-export { COMPACTION_REQUEST } from './step/compaction-step';
 export type {
   CallClosing,
   Delegation,
@@ -28,7 +22,6 @@ export {
   userMessageOf,
   writeDelivered,
 } from './step/deliver';
-export { MODE_HEADINGS } from './step/mode-sections';
 export {
   childrenInFlight,
   type TurnAnswer,
@@ -48,7 +41,6 @@ export {
 } from './step/step-common';
 export type { StepRequest } from './step/step-request';
 export { endingOf, isReadOnlyRun } from './step/tool-step';
-export { LEADING_SENT_LINE } from './step/turn-context';
 export { writtenTurn } from './step/turn-tasks';
 export {
   actionToolsOf,

@@ -17,12 +17,15 @@ const parse = (url: string) => {
  */
 export function safeHref(url: string | undefined): string | undefined {
   if (typeof url !== 'string') return undefined;
+
   const trimmed = url.trim();
   if (trimmed === '') return undefined;
+
   const parsed = parse(trimmed);
   if (parsed) {
     return ALLOWED_PROTOCOLS.has(parsed.protocol) ? trimmed : undefined;
   }
+
   return RELATIVE.test(trimmed) ? trimmed : undefined;
 }
 

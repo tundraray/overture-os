@@ -29,16 +29,20 @@ export class CliAgent extends BaseAgent {
   @Inject(CLI_TURNS) readonly turns!: CliTurns;
   @Inject(SettingsRepository)
   readonly settingsRows!: Pick<SettingsRepository, 'read'>;
+
   /** Asks about the CLI's requests, hears the answers, and withdraws the cards of those that are gone. */
   @Inject(MidStepQuestions)
   readonly questions!: Pick<MidStepQuestions, 'ask' | 'hear'>;
+
   @Inject(TaskControl) readonly control!: Pick<TaskControl, 'stop'>;
   /** Keeps the messages an interrupt found in the queue. */
   @Inject(DelayedMessagesRepository)
   readonly delayedRows!: Pick<DelayedMessagesRepository, 'insert'>;
+
   /** The whole results of the actions the CLI called. */
   @Inject(ToolResultsRepository)
   readonly resultRows!: Pick<ToolResultsRepository, 'findForRun'>;
+
   /** Gets the text the CLI is writing. */
   @Inject(ON_TEXT_DELTA) readonly onTextDelta!: OnTextDelta;
 

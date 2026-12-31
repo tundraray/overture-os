@@ -13,6 +13,7 @@ const FIXTURE_DATE = new Date('2026-10-28T10:00:00.000Z');
 
 function setup() {
   const status = createShellStatusStore();
+
   const adapter = createThreadListAdapter({
     api: threadsApiClient,
     logger: { warn: () => {}, error: () => {} },
@@ -28,6 +29,7 @@ function setup() {
     },
     isAssistant: () => Promise.resolve(false),
   });
+
   return { adapter, status };
 }
 
@@ -50,6 +52,7 @@ describe('thread list adapter', () => {
           ),
         ),
       );
+
       const { adapter } = setup();
 
       const page = await adapter.list();
@@ -97,6 +100,7 @@ describe('thread list adapter', () => {
 
     it('list({ after }) requests ?cursor=after and passes nextCursor through', async () => {
       const searches: string[] = [];
+
       server.use(
         http.get(`${API}/api/threads`, ({ request }) => {
           searches.push(new URL(request.url).search);
@@ -105,6 +109,7 @@ describe('thread list adapter', () => {
           );
         }),
       );
+
       const { adapter } = setup();
 
       const page = await adapter.list({ after: 'cursor-2' });
@@ -121,17 +126,20 @@ describe('thread list adapter', () => {
           { once: true },
         ),
       );
+
       const { adapter, status } = setup();
 
       await expect(adapter.list({ after: 'cursor-2' })).rejects.toMatchObject({
         kind: 'http',
         status: 500,
       });
+
       expect(status.getState().loadMoreFailed).toBe(true);
 
       server.use(
         http.get(`${API}/api/threads`, () => HttpResponse.json(threadList([]))),
       );
+
       await adapter.list({ after: 'cursor-2' });
       expect(status.getState().loadMoreFailed).toBe(false);
     });
@@ -143,6 +151,7 @@ describe('thread list adapter', () => {
         HttpResponse.json(threadSummary({ id: 'n1', title: null })),
       ),
     );
+
     const { adapter, status } = setup();
 
     const statusAtResolve = await adapter
@@ -153,6 +162,7 @@ describe('thread list adapter', () => {
       }));
 
     expect(statusAtResolve).toEqual({ remoteId: 'n1', history: 'ready' });
+
     // The row's «⋯» menu reads the flags of the created thread before the list re-reads.
     expect(adapter.createdCustom('n1')).toEqual({
       forkable: true,

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  chainCountsOf,
-  chainDurationOf,
-  goingStepOf,
-  turnEndOf,
-} from '../../../activity-summary';
+import { turnEndOf } from '../../../elements/activity-summary';
 
 import { stepsFirst, turnPathOf } from './turn-chain';
 
@@ -101,106 +96,8 @@ describe('turnPathOf', () => {
       'steps+reasoning': ['group-chain', 'group-steps', 'group-reasoning'],
       'launch-8': ['group-launch-8'],
     };
+
     expect(turnPathOf(part, alone)).toEqual(paths[expected]);
-  });
-});
-
-describe('chainCountsOf', () => {
-  it.each([
-    [
-      'a tool error, a lost server and an unknown outcome are failed; a refusal is not',
-      [
-        call({ outcome: 'tool_error' }),
-        call({ outcome: 'transport_failure' }),
-        call({ outcome: 'unknown' }),
-        call({ outcome: 'refused' }),
-      ],
-      { calls: 4, failed: 3, steps: 4, thoughtOnly: false },
-    ],
-    [
-      'reasoning parts next to each other are one step, sources none',
-      [
-        { type: 'reasoning' },
-        { type: 'reasoning' },
-        call({}),
-        { type: 'source' },
-        { type: 'source' },
-      ],
-      { calls: 1, failed: 0, steps: 2, thoughtOnly: false },
-    ],
-    [
-      'a line between reasoning parts is a step of its own',
-      [{ type: 'reasoning' }, line('answer-refused'), { type: 'reasoning' }],
-      { calls: 0, failed: 0, steps: 3, thoughtOnly: false },
-    ],
-    [
-      'a call and its results are one step',
-      [call({}), { type: 'file' }, line('document')],
-      { calls: 1, failed: 0, steps: 1, thoughtOnly: false },
-    ],
-    [
-      'reasoning alone reads «Thought»',
-      [{ type: 'reasoning' }],
-      { calls: 0, failed: 0, steps: 1, thoughtOnly: true },
-    ],
-  ] as const)('%s', (_, parts, expected) => {
-    expect(chainCountsOf(parts)).toEqual(expected);
-  });
-});
-
-describe('chainDurationOf', () => {
-  const timed = (startedAt: number, completedAt: number) => ({
-    ...call({}),
-    timing: { startedAt, completedAt },
-  });
-  const liveReasoning = {
-    type: 'reasoning',
-    timing: { startedAt: 0, completedAt: 1500 },
-  };
-
-  it.each([
-    [
-      'from the turn start to the last call end',
-      { streamStartTime: 1000, totalStreamTime: 9000 },
-      3000,
-    ],
-    // Counting the reasoning would start at 0 live (4000) and at the first call after a reload (2000).
-    [
-      'without a turn start: from the first call, not the reasoning',
-      undefined,
-      2000,
-    ],
-  ] as const)('%s', (_, turn, expected) => {
-    expect({
-      live: chainDurationOf(
-        [liveReasoning, timed(2000, 3000), timed(3500, 4000)],
-        turn,
-      ),
-      reload: chainDurationOf(
-        [{ type: 'reasoning' }, timed(2000, 3000), timed(3500, 4000)],
-        turn,
-      ),
-    }).toEqual({ live: expected, reload: expected });
-  });
-});
-
-// the step the going summary names; agents are none of its steps.
-describe('goingStepOf', () => {
-  const running = call({ state: 'sending', outcome: null }, 'read_page');
-  const waiting = call(
-    { state: 'awaiting_confirmation', outcome: null },
-    'create_ticket',
-  );
-
-  it.each([
-    [
-      'a running call is named beside a waiting one',
-      [running, waiting],
-      'read_page',
-    ],
-    ['a waiting call alone names no step', [waiting], null],
-  ] as const)('%s', (_, chainParts, expected) => {
-    expect(goingStepOf(chainParts)?.toolName ?? null).toBe(expected);
   });
 });
 

@@ -130,20 +130,25 @@ describe('a request repeats the tools of its start and adds the opened ones to t
     const reordered = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(reordered);
       if (typeof value !== 'object' || value === null) return value;
+
       return Object.fromEntries(
         Object.entries(value)
           .reverse()
           .map(([key, item]) => [key, reordered(item)]),
       );
     };
+
     const stored = <T>(value: T): T =>
       reordered(JSON.parse(JSON.stringify(value))) as T;
+
     const sent = (list: readonly RequestTool[]) =>
       list.map(({ name, description, schema }) => [name, description, schema]);
+
     const start = {
       tools: startTools({ ordinary: [ASK], candidates: [ASK], history: [] }),
       seq: 5,
     };
+
     const { content, ...entry } = opening(6, ['search']);
 
     expect(

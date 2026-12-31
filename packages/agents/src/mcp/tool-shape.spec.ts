@@ -1,5 +1,5 @@
 import { storedMcpTools } from './mcp-tool';
-import { mcpToolDescription, TOOL_SHAPE_LIMIT } from './tool-shape';
+import { mcpToolDescription } from './tool-shape';
 
 const SERVER_DESCRIPTION = 'Searches tickets.';
 const HEADER = 'Result structure (structuredContent):';
@@ -22,7 +22,9 @@ function stored(outputSchema?: Record<string, unknown>): unknown {
 function descriptionOf(item: unknown): string {
   const [tool] =
     storedMcpTools({ tools: [item], toolSettings: {}, newTools: [] }) ?? [];
+
   if (tool === undefined) throw new Error('the stored list is empty');
+
   return mcpToolDescription(tool);
 }
 
@@ -36,6 +38,7 @@ function wideObject(count: number): Record<string, unknown> {
     { length: count },
     (_, i) => `field${String(i).padStart(3, '0')}`,
   );
+
   return {
     type: 'object',
     properties: Object.fromEntries(
@@ -181,9 +184,10 @@ describe('builds the model description of an MCP tool from its stored shape', ()
     expect(description).toBe(expected);
     // the same stored schema gives the same text on every read.
     expect(descriptionOf(item)).toBe(description);
-    // the block — everything after the server's description — stays within the limit.
+
+    // the block — everything after the server's description — stays within 1 500 characters after two new lines.
     expect(description.length - SERVER_DESCRIPTION.length).toBeLessThanOrEqual(
-      TOOL_SHAPE_LIMIT + 2,
+      1502,
     );
   });
 });

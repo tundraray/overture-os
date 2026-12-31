@@ -10,8 +10,8 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { PresentBlock } from '@overture-os/contracts';
 
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { cn } from '../../../utils';
+import { cn } from '../../../lib';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { useCallMarkProps } from '../feed/search-target';
 
 import { PresentationChart } from './presentation-chart';
@@ -50,6 +50,7 @@ export function Card({
 export function LeafView({ block }: { block: Leaf }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
+
   switch (block.kind) {
     case 'text':
       return <p className="break-words whitespace-pre-wrap">{block.text}</p>;

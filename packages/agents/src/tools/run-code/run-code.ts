@@ -77,7 +77,7 @@ const NO_CONFIRMED_LIST =
   'the decided request has no list of tools the script may call';
 
 /** How long a call waits for its script; a longer one goes to the background unless the caller needs its end. */
-export const BACKGROUND_AFTER_MS = 30_000;
+const BACKGROUND_AFTER_MS = 30_000;
 
 /** The longest query of a script's `searchTools`: the search runs synchronously in the API process. */
 const SEARCH_QUERY_MAX_CHARS = 500;
@@ -118,26 +118,30 @@ type RanScript = DoneResult & Pick<Partial<FinishedScript>, 'value'>;
  * The run's end as the model gets it: its value by `valueResult`, `undefined` as `null`. A run the server had no place
  * for is refused; any other failed run is `tool_error` `reason; line N`; only a successful run keeps its output.
  */
-export function outcomeOfRun(
+function outcomeOfRun(
   outcome: RunOutcome,
   texts: RunTexts,
 ): RanScript | RefusedResult {
-  if (outcome.status === 'failed')
+  if (outcome.status === 'failed') {
     return outcome.reason === 'busy'
       ? noPlace(texts.failures.busy)
       : failure(failureText(outcome, texts));
+  }
+
   const { output } = outcome;
   let value: unknown;
+
   try {
     if (outcome.value !== null) value = JSON.parse(outcome.value);
   } catch {
     // The executor is not trusted: a result that is not JSON is a broken protocol.
     return failure(texts.failures.protocol);
   }
+
   return { kind: 'done', ...valueResult(value ?? null), output, value };
 }
 
-export type ConfirmedCalls =
+type ConfirmedCalls =
   | { readonly ok: true; readonly canCall: readonly CanCallEntry[] }
   | { readonly ok: false; readonly text: string };
 
@@ -145,7 +149,7 @@ export type ConfirmedCalls =
  * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
  * request. A request without a readable list gives none, and the run does not start.
  */
-export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
+function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
   return parsed.success
     ? { ok: true, canCall: parsed.data.canCall }
@@ -217,10 +221,13 @@ function createSeats(maxPerOwner: number) {
     take(ownerId: string): (() => void) | undefined {
       const count = taken.get(ownerId) ?? 0;
       if (count >= maxPerOwner) return undefined;
+
       taken.set(ownerId, count + 1);
       let released = false;
+
       return () => {
         if (released) return;
+
         released = true;
         const left = (taken.get(ownerId) ?? 1) - 1;
         if (left === 0) taken.delete(ownerId);
@@ -280,10 +287,12 @@ function failedRunText(runClass: RunCodeArgs['class'], text: string): string {
 function endsInTime(ended: LiveRun['ended']): Promise<boolean> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), BACKGROUND_AFTER_MS);
+
     const inTime = (): void => {
       clearTimeout(timer);
       resolve(true);
     };
+
     ended.then(inTime, inTime);
   });
 }
@@ -305,8 +314,10 @@ async function inputOfFiles(
 ): Promise<ScriptInput | DoneResult> {
   const ids = [...new Set(args.files ?? [])];
   if (ids.length === 0) return { kind: 'input', input: null };
+
   const visible = await files.ofAgent(caller.agentId);
   const input: Record<string, string> = {};
+
   for (const id of ids) {
     const found = await files.agentText(visible, caller.ownerId, id);
     if (found.kind !== 'text') {
@@ -315,11 +326,14 @@ async function inputOfFiles(
         fileId: id,
         found: found.kind !== 'not_found',
       });
+
       return failure(
         found.kind === 'not_found' ? FILE_NOT_FOUND : FILE_NOT_TEXT,
       );
     }
+
     input[id] = found.text;
+
     logger.info('code run file given', {
       callId,
       fileId: id,
@@ -327,6 +341,7 @@ async function inputOfFiles(
       size: found.file.size,
     });
   }
+
   return { kind: 'input', input };
 }
 
@@ -355,6 +370,7 @@ function createRunCodeTool(
       const { args } = input;
       const scriptInput = await inputOfFiles(files, input);
       if (scriptInput.kind === 'done') return scriptInput;
+
       return runs.codeRun(
         {
           code: args.script,
@@ -439,18 +455,24 @@ export class RunCodeTool {
   ): Promise<ToolRunResult | BackgroundExecution> {
     const { caller, callId } = call;
     const logger = call.logger.child({ runId: callId });
-    if (caller.procedureReadOnly === true && request.runClass !== 'read')
+    if (caller.procedureReadOnly === true && request.runClass !== 'read') {
       return failure('a procedure operation may only run read code');
+    }
+
     const inputFields = request.fields?.inputFields ?? [];
+
     const inputCheck =
       inputFields.length === 0 ? null : checkFields(inputFields, request.input);
+
     if (inputCheck?.ok === false) {
       logger.info('code run refused: the input does not match the script', {
         scriptName: request.scriptName,
         inputField: inputCheck.field?.name ?? null,
       });
+
       return refused(mismatchText('input', inputCheck.field));
     }
+
     // A `write` run starts only with the list of its decided request; a `read` run has none.
     let confirmedCalls: readonly CanCallEntry[] | undefined;
     if (request.runClass === 'write') {
@@ -459,35 +481,45 @@ export class RunCodeTool {
         logger.warn(
           'code run not started: the decided request has no readable list',
         );
+
         return failure(confirmed.text);
       }
+
       confirmedCalls = confirmed.canCall;
     }
+
     const release = this.seats.take(caller.ownerId);
     if (release === undefined) {
       logger.info('code run refused: the user has no free run place', {
         maxConcurrentPerUser: this.settings.maxConcurrentPerUser,
       });
+
       return noPlace(this.texts.perUserLimit);
     }
+
     let intended: boolean;
+
     try {
       intended = await this.hasIntent(request.runClass, call);
     } catch (error) {
       release();
       throw error;
     }
+
     if (!intended) {
       release();
       logger.warn('code run not started: its intent was not written');
       return interrupted(this.texts);
     }
+
     const hold = createRunHold({
       guard: call.guard,
       signal: call.signal,
       logger,
     });
+
     const startedAt = new Date().toISOString();
+
     // The place is the process's: the end of the run frees it, not the end of the call.
     const ended = this.runScript(
       {
@@ -506,13 +538,17 @@ export class RunCodeTool {
       },
       request,
     ).finally(release);
+
     const { scriptName } = request;
-    if (call.toEnd || (await endsInTime(ended)))
+    if (call.toEnd || (await endsInTime(ended))) {
       return this.resultOf(await ended, callId, scriptName);
+    }
+
     this.backgroundRuns.put(
       { taskId: caller.agentId, callId },
       { hold, ended },
     );
+
     return {
       kind: 'background',
       task: {
@@ -532,6 +568,7 @@ export class RunCodeTool {
       text: this.maskSecrets(result.text),
       value: maskValue(result.value, this.maskSecrets),
     };
+
     return typeof result.output === 'string'
       ? { ...masked, output: this.maskSecrets(result.output) }
       : masked;
@@ -549,14 +586,18 @@ export class RunCodeTool {
         seq,
         maxToolCalls: this.settings.maxToolCalls,
       });
+
       return { kind: 'finish', reason: 'call_limit' };
     }
+
     const target = targetOfName(request.name);
+
     const key = {
       taskId: run.caller.agentId,
       runCallId: run.callId,
       seq,
     };
+
     const opened = await run.hold.guard(async () => {
       await this.codeCallRows.open({ ...key, ...target, args: request.args });
       return (
@@ -564,25 +605,30 @@ export class RunCodeTool {
         (await this.unread.holdChangeOf(run.caller))
       );
     });
+
     if (opened.outcome === 'fenced') {
       run.logger.warn('code call not sent: its audit row was fenced', {
         seq,
         ...target,
       });
+
       return 'fenced';
     }
     if (opened.value) {
       const { kind: outcome, reason, text } = UNREAD_MESSAGE_REFUSAL;
       run.logger.info('code call refused', { seq, ...target, outcome, reason });
+
       await this.codeCallRows.close(key, {
         outcome,
         refusalReason: reason,
         finishedAt: new Date(),
       });
+
       return { kind: 'error', error: { outcome, reason, text } };
     }
 
     const signal = AbortSignal.any([run.codeScope.signal, runSignal]);
+
     const execution = await this.codeCalls
       .call(
         { name: request.name, args: request.args },
@@ -601,8 +647,10 @@ export class RunCodeTool {
             finishedAt: new Date(),
           });
         }
+
         throw error;
       });
+
     if (execution.kind === 'aborted') {
       // A record that the call was cancelled, not a new action: its own transaction, no `guard`.
       await this.codeCallRows.close(key, {
@@ -612,6 +660,7 @@ export class RunCodeTool {
             : ToolOutcomeSchema.enum.interrupted,
         finishedAt: new Date(),
       });
+
       return { kind: 'finish', reason: 'aborted' };
     }
     if (execution.kind === 'refused') {
@@ -620,6 +669,7 @@ export class RunCodeTool {
         refusalReason: execution.reason,
         finishedAt: new Date(),
       });
+
       return {
         kind: 'error',
         error: {
@@ -629,13 +679,16 @@ export class RunCodeTool {
         },
       };
     }
+
     await this.codeCallRows.close(key, {
       outcome: execution.outcome,
       finishedAt: new Date(),
     });
+
     if (execution.outcome === 'success' || execution.outcome === 'empty') {
       return { kind: 'value', value: execution.fullResult?.value ?? null };
     }
+
     return {
       kind: 'error',
       error: {
@@ -656,10 +709,12 @@ export class RunCodeTool {
       taskId: run.caller.agentId,
       ownerId: run.caller.ownerId,
     });
+
     run.logger.debug('code run read a full result', {
       resultId: request.resultId,
       found: found !== undefined,
     });
+
     return found === undefined
       ? {
           kind: 'error',
@@ -686,12 +741,14 @@ export class RunCodeTool {
         seq,
         maxSearches: this.settings.maxToolCalls,
       });
+
       return { kind: 'finish', reason: 'call_limit' };
     }
     if (query.length > SEARCH_QUERY_MAX_CHARS) {
       run.logger.info('code run search refused: the query is too long', {
         queryChars: query.length,
       });
+
       return {
         kind: 'error',
         error: {
@@ -701,7 +758,9 @@ export class RunCodeTool {
         },
       };
     }
+
     const startedAt = Date.now();
+
     const { tools } = await this.registry.toolsFor(run.caller.ownerId, {
       servers: run.caller.servers,
       tools: [],
@@ -710,12 +769,15 @@ export class RunCodeTool {
       listDelegation: false,
       scripts: [],
     });
+
     const found = searchTools(tools.filter(isMcp), query);
+
     run.logger.info('code run searched tools', {
       query,
       found: found.length,
       durationMs: Date.now() - startedAt,
     });
+
     return { kind: 'value', value: found };
   }
 
@@ -730,6 +792,7 @@ export class RunCodeTool {
     let lastCall: Promise<RequestAnswer | 'fenced'> | undefined;
     // The tools whose calls a training tree recorded and did not send, in call order.
     const recorded: string[] = [];
+
     run.logger.info('code run started', {
       runClass: request.runClass,
       confirmed: request.runClass === 'write',
@@ -738,6 +801,7 @@ export class RunCodeTool {
       versionNumber: run.caller.run.version.number,
       description: request.description,
     });
+
     const outcome = await this.codeRunner.run({
       script: request.code,
       input: request.input,
@@ -753,17 +817,21 @@ export class RunCodeTool {
           searches += 1;
           return this.answerSearch(run, request, searches);
         }
+
         calls += 1;
         lastCall = this.answerCall(run, request, calls, runSignal);
         const answer = await lastCall;
         if (answer === 'fenced') return { kind: 'finish', reason: 'aborted' };
-        if (answer.kind === 'error' && answer.error.outcome === 'recorded')
+        if (answer.kind === 'error' && answer.error.outcome === 'recorded') {
           recorded.push(request.name);
+        }
+
         return answer;
       },
       signal: run.hold.signal,
       logger: run.logger,
     });
+
     run.hold.end();
     // A call the end of the run cancelled writes its own outcome before the run's closing marks open rows `unknown`.
     await Promise.allSettled([lastCall]);
@@ -773,33 +841,44 @@ export class RunCodeTool {
         calls,
         durationMs: Date.now() - startedAt,
       });
+
       return { kind: 'aborted' };
     }
+
     const ran = outcomeOfRun(outcome, this.texts);
     if (ran.kind === 'refused') {
       run.logger.info('code run refused: the server has no free run place', {
         reason: ran.reason,
       });
+
       return ran;
     }
+
     const outputFields = request.fields?.outputFields ?? null;
+
     const resultCheck =
       outputFields !== null && ran.outcome !== 'tool_error'
         ? checkFields(outputFields, ran.value ?? null)
         : null;
+
     const checked =
       resultCheck?.ok === false
         ? failure(mismatchText('result', resultCheck.field))
         : ran;
+
     const masked = this.maskResult(checked);
+
     const result =
       masked.outcome === 'tool_error'
         ? { ...masked, text: failedRunText(request.runClass, masked.text) }
         : masked;
-    if (outcome.output !== '')
+
+    if (outcome.output !== '') {
       run.logger.info('code run output', {
         output: this.maskSecrets(outcome.output),
       });
+    }
+
     run.logger.info('code run ended', {
       status: outcome.status,
       outcome: result.outcome,
@@ -812,6 +891,7 @@ export class RunCodeTool {
       calls,
       durationMs: Date.now() - startedAt,
     });
+
     return {
       kind: 'done',
       outcome: result.outcome,
@@ -830,6 +910,7 @@ export class RunCodeTool {
   ): Promise<ToolRunResult> {
     if (end.kind === 'aborted') return interrupted(this.texts);
     if (end.kind === 'refused') return end;
+
     const { outcome, text, output, value, recorded } = end;
     return {
       kind: 'done',
@@ -858,9 +939,11 @@ export class RunCodeTool {
     { caller, callId, guard }: OutsideToolInput<unknown>,
   ): Promise<boolean> {
     if (runClass === 'write') return true;
+
     const intent = await guard(() =>
       this.callRecords.markIntent({ taskId: caller.agentId, callId }),
     );
+
     return intent.outcome === 'committed' && intent.value;
   }
 }

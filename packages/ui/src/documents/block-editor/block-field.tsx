@@ -12,17 +12,21 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { Button } from '../../button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { usePointerDrag } from '../../use-pointer-drag';
-import { useEdgeScroll } from '../use-edge-scroll';
+import {
+  Button,
+  Tooltip,
+  TooltipContent,
+  TooltipIconButton,
+  TooltipTrigger,
+} from '../../elements';
+import { usePointerDrag } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import { BlockFieldRoom } from './block-field-room';
 import { BlockMenu } from './block-menu';
 import { blockRect, blockUnder, firstLineCentre, gapAt } from './block-place';
 import { scrollerOf } from './text-place';
+import { useEdgeScroll } from './use-edge-scroll';
 
 /** Marks a block's handle: the source of a drag. */
 const HANDLE_ATTRIBUTE = 'data-block-handle';
@@ -58,9 +62,11 @@ function placeIn(
   const { block } = blocks.state.getState();
   const node = block === null ? null : view.state.doc.nodeAt(block.pos);
   if (box === null || block === null || node === null) return null;
+
   const rect = blockRect(view, block.pos);
   const centre = firstLineCentre(view, { pos: block.pos, node });
   if (rect === null || centre === null) return null;
+
   const origin = box.getBoundingClientRect();
   const table = tableAt(view, block.pos);
   return {
@@ -86,6 +92,7 @@ function useFieldPlace(
 ): Place | null {
   const block = useStore(editor.blocks.state, (state) => state.block);
   const [place, setPlace] = useState<Place | null>(null);
+
   useLayoutEffect(() => {
     const measure = (): void => setPlace(placeIn(editor, box.current));
     measure();
@@ -94,8 +101,10 @@ function useFieldPlace(
     // A table grows with the words of its cells while the text keeps its size.
     const table = block === null ? null : tableAt(editor.view, block.pos);
     if (table !== null) observer.observe(table);
+
     return () => observer.disconnect();
   }, [editor, box, block]);
+
   return block === null ? null : place;
 }
 
@@ -111,6 +120,7 @@ function useBlockDrag(
   /** The height of the pointer; null while nothing is dragged. */
   const pointerY = useRef<number | null>(null);
   const edgeScroll = useEdgeScroll('y', () => scrollerOf(view.dom));
+
   const onPointerDown = usePointerDrag({
     sourceSelector: `[${HANDLE_ATTRIBUTE}]`,
     targetSelector: `[${TEXT_ATTRIBUTE}]`,
@@ -119,8 +129,10 @@ function useBlockDrag(
       if (pointerY.current === null) {
         const { block } = blocks.state.getState();
         if (block === null) return;
+
         blocks.drag(block.pos);
       }
+
       pointerY.current = y;
       edgeScroll.follow(y);
       const pos = blocks.dragged();
@@ -134,16 +146,20 @@ function useBlockDrag(
       edgeScroll.stop();
       setShown(null);
       if (y === null) return;
+
       // The document can have changed since the last move: the block and the gap are where they are now.
       const pos = blocks.dragged();
       blocks.drag(null);
-      if (target === null) blocks.point(null);
-      else if (pos !== null) {
+
+      if (target === null) {
+        blocks.point(null);
+      } else if (pos !== null) {
         const gap = gapAt(view, pos, y);
         if (gap !== null) blocks.drop(pos, gap.index);
       }
     },
   });
+
   return { drag: shown, onPointerDown };
 }
 
@@ -162,10 +178,12 @@ export function BlockField({
   const place = useFieldPlace(editor, boxRef);
   const menuOpen = useStore(blocks.state, (state) => state.menuOpen);
   const { drag, onPointerDown } = useBlockDrag(editor, boxRef);
+
   const insert = (): void => {
     const { block } = blocks.state.getState();
     if (block !== null) menus.openInsert(block.pos);
   };
+
   return (
     <>
       <div
@@ -175,6 +193,7 @@ export function BlockField({
         onPointerDown={onPointerDown}
         onPointerMove={({ pointerType, buttons, clientX, clientY }) => {
           if (pointerType !== 'mouse' || buttons !== 0) return;
+
           const under = blockUnder(view, clientX, clientY);
           if (under !== null) blocks.point(under);
         }}

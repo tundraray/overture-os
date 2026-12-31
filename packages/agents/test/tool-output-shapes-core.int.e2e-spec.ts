@@ -45,6 +45,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
       const prompt = 'Count the open tickets';
       const ownerId = await newUser();
       const fixture = createFixtureFiles('tool-output-shapes');
+
       fixture.setFaults([
         {
           tool: 'search_tickets',
@@ -53,7 +54,9 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
           mode: 'contract_violation',
         },
       ]);
+
       const model = createScriptedModel();
+
       const script = model.script({ task: prompt }, [
         {
           calls: [{ tool: LOAD_TOOLS_TOOL, args: { names: [SEARCH_TICKETS] } }],
@@ -69,6 +72,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
         },
         { text: 'Tickets read' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -76,6 +80,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
         access: { [ownerId]: [TRACKER_SERVER] },
         root: testRecord('reader', { servers: [TRACKER_SERVER] }),
       });
+
       try {
         // When: the agent calls the tool directly, then from a read script, and ends its turn
         const { agentId } = await harness.sessions.start({
@@ -83,6 +88,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
           prompt,
           description: 'reader',
         });
+
         await script.called(4);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         const directCallId = toolCallIdOf(script, 1);
@@ -103,6 +109,7 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
 
         // Then (A): the direct call ended success and the model saw the server's answer as is
         const history = await historyOf(harness, agentId, ownerId);
+
         expect(historyLines(history)).toEqual([
           `task: ${prompt}`,
           'model_answer:  [load_tools]',
@@ -113,9 +120,11 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
           'tool_result: run_code success',
           'model_answer: Tickets read []',
         ]);
+
         expect(
           toolOutputOf(script.calls[2]?.messages ?? [], directCallId),
         ).toContain(FAULT_TEXT);
+
         expect(
           (await toolCallRowsOf(harness.db, agentId)).map(
             (row) => `${row.tool} ${row.state} ${row.outcome}`,
@@ -132,11 +141,14 @@ describe('tool-output-shapes / core - the model sees the declared shapes, and a 
           (entry) =>
             entry.kind === 'tool_result' && entry.content.callId === runCallId,
         );
+
         const returned = JSON.parse(
           runEntry?.kind === 'tool_result' ? (runEntry.content.text ?? '') : '',
         ) as unknown;
+
         expect(returned).toMatchObject({ tickets: FAULT_TEXT });
         const codeRows = await codeCallRowsOf(harness.db, agentId, runCallId);
+
         expect(
           codeRows.map((row) => `${row.server}/${row.tool} ${row.outcome}`),
         ).toEqual([`${TRACKER_SERVER}/search_tickets success`]);

@@ -40,14 +40,18 @@ export function testRunPhase(state: {
   const { status, tests } = state;
   if (state.takenAgentId !== null) return 'taken';
   if (status === 'stopped' || status === 'failed') return 'ended';
-  if (state.agentId === null)
+  if (state.agentId === null) {
     return status === 'completed' ? 'ended' : 'dialog';
+  }
+
   const rounds = Math.max(0, ...tests.map((test) => test.rounds.length));
   if (
     (rounds > 0 && !roundJudged(tests, rounds)) ||
     rounds < state.versions ||
     state.fixTaskInProgress
-  )
+  ) {
     return 'working';
+  }
+
   return 'result';
 }

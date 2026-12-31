@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 
 import type { McpCallResponse } from '../mcp/mcp-client';
 import type { SignInOutcome } from '../mcp/mcp-sign-in';
@@ -11,10 +11,12 @@ import { McpCalls } from './tool-execution';
 
 const SERVER = 'tracker';
 const NEEDS_SIGN_IN: McpCallResponse = { kind: 'auth_required' };
+
 const CREATED: McpCallResponse = {
   kind: 'result',
   result: { content: [{ type: 'text', text: 'created' }] },
 };
+
 const TIMED_OUT: McpCallResponse = { kind: 'failure', reason: 'timeout' };
 
 /** A direct call of a changing tool. */
@@ -62,12 +64,14 @@ async function directCall(options: {
 }) {
   let sent = 0;
   let asked = 0;
+
   const calls = new McpCalls(
     {
       callTool: async () => {
         const answer = options.answers[sent];
         sent += 1;
         if (answer === undefined) throw new Error('an unexpected send');
+
         return answer;
       },
     },
@@ -79,13 +83,13 @@ async function directCall(options: {
         rejected: async () => {},
       }),
     },
-    { mcpCallTimeoutMs: 1_000 },
+    { mcpCallTimeoutMs: 1000 },
     {
       read: async () => ({
         key: 'tool_result_settings',
         value: {
           storeFromChars: 50_000,
-          previewChars: 2_000,
+          previewChars: 2000,
           readMaxTokens: 25_000,
         },
         updatedAt: null,
@@ -105,9 +109,10 @@ async function directCall(options: {
     },
     { holdChangeOf: async () => false },
   );
+
   const execution = await calls.direct(changingCall(options.attendance), {
     signal: new AbortController().signal,
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
     deadline: Date.now() + 60_000,
     description: 'Look up',
     yieldSlot: () => {},
@@ -115,6 +120,7 @@ async function directCall(options: {
     authRequiredServers: new Set(options.authRequiredServers),
     signInHolds: options.signInHolds,
   });
+
   return {
     outcome: execution.kind === 'done' ? execution.outcome : execution.kind,
     sent,

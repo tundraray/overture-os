@@ -17,7 +17,6 @@ import {
   GrantSchema,
   MyModelsSchema,
   StartRefusedErrorSchema,
-  type AgentNode,
   type ConversationView,
   type CreateGrantBody,
   type CreateRecordBody,
@@ -43,7 +42,14 @@ import {
   type ModelPrices,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  hasAnswer,
+  untilIdle,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -56,6 +62,7 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
+import { agentNamed, toolOutcomesOf, treeOf } from './support/record-tools';
 import {
   apiRequest,
   insertUser,
@@ -67,6 +74,7 @@ import {
 
 /** Bound of one case; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
+
 /** What a chat model added without capabilities can do, as "My access" lists it (model-catalogue `MyModel`). */
 const PLAIN_CHAT_MODEL = {
   reasoningLevels: [],
@@ -76,10 +84,12 @@ const PLAIN_CHAT_MODEL = {
   description: null,
   main: false,
 };
+
 const PASSWORD = 'e2e-password-12';
 
 /** The model of the file's built-in records (`pointBuiltinsAt`): every chat runs on it. 1 USD input and 5 USD output per million tokens. */
 const MODEL_A = runModel('a');
+
 const PRICES_1_5: ModelPrices = {
   prices: {
     inputUsdPerMTok: 1,
@@ -88,6 +98,7 @@ const PRICES_1_5: ModelPrices = {
     cacheReadUsdPerMTok: 0,
   },
 };
+
 const PRICES_2_10: ModelPrices = {
   prices: {
     inputUsdPerMTok: 2,
@@ -96,6 +107,7 @@ const PRICES_2_10: ModelPrices = {
     cacheReadUsdPerMTok: 0,
   },
 };
+
 const PRICES_3_15: ModelPrices = {
   prices: {
     inputUsdPerMTok: 3,
@@ -104,6 +116,7 @@ const PRICES_3_15: ModelPrices = {
     cacheReadUsdPerMTok: 0,
   },
 };
+
 /**
  * Usage of a helper call (titles, starting a background agent) that costs next to nothing: one token each way. A zero
  * would be a missing count, which the model client fills with an estimate.
@@ -112,8 +125,8 @@ const HELPER_USAGE = { inputTokens: 1, outputTokens: 1 } as const;
 /** The most a helper call costs at 1 / 5 USD per million: a call above it is a paid one. */
 const HELPER_CALL_USD = 0.00001;
 /** 1000 input and 100 output tokens: 0,0015 USD at 1 / 5, 0,003 USD at 2 / 10. */
-const SMALL_CALL = { inputTokens: 1_000, outputTokens: 100 } as const;
-const HELD_CALL = { inputTokens: 10_000, outputTokens: 1_000 } as const;
+const SMALL_CALL = { inputTokens: 1000, outputTokens: 100 } as const;
+const HELD_CALL = { inputTokens: 10_000, outputTokens: 1000 } as const;
 /** The title every conversation gets (the text script of `beforeAll`); a model call of the user at the helper usage. */
 const TITLE = 'Access title';
 
@@ -200,6 +213,7 @@ function refusedFromCode(
     `try { await callTool(${JSON.stringify(name)}, ${JSON.stringify(args)}); return "passed"; }`,
     'catch (error) { return error.outcome + " " + error.reason; }',
   ].join('\n');
+
   return { tool: RUN_CODE, args: { description, class: 'read', script } };
 }
 
@@ -210,59 +224,12 @@ function offered(call: RecordedModelCall | undefined): string[] {
     .sort();
 }
 
-/** `<outcome> <refusal reason>` of every result of `tool` in the history, in order. */
-function resultsOf(view: ConversationView, tool: string): string[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [`${entry.content.outcome} ${entry.content.refusalReason}`]
-      : [],
-  );
-}
-
 /** The reports of child agents in the history. */
 function reportsOf(
   view: ConversationView,
 ): Extract<HistoryEntry, { kind: 'child_report' }>['content'][] {
   return view.entries.flatMap((entry) =>
     entry.kind === 'child_report' ? [entry.content] : [],
-  );
-}
-
-function hasAnswer(view: ConversationView, text: string): boolean {
-  return view.entries.some(
-    (entry) => entry.kind === 'model_answer' && entry.content.text === text,
-  );
-}
-
-function agentNamed(
-  nodes: readonly AgentNode[],
-  description: string,
-): AgentNode {
-  const found = nodes.find((node) => node.description === description);
-  if (found === undefined) {
-    throw new Error(
-      `No agent "${description}" among [${nodes.map((node) => node.description).join(', ')}]`,
-    );
-  }
-  return found;
-}
-
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
-}
-
-/** Waits until the chat of the conversation is free (`idle`) and the view satisfies `done`. */
-function untilIdle(
-  api: ChatApi,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
   );
 }
 
@@ -281,18 +248,21 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   let admin: Session;
   /** The text script of every title: zero tokens, so a title costs nothing. */
   let titles: TextScript;
+
   /** Every row the file makes, removed in `afterAll`. */
   const made = {
     users: [] as string[],
     roles: [] as string[],
     models: [MODEL_A] as string[],
   };
+
   /**
    * The user who leads the plugins that give a case's user an agent on a given model (`agentOn`), and the
    * models he is allowed personally so far; made by the first `agentOn`.
    */
   let pluginLead:
     { readonly session: Session; readonly models: Set<string> } | undefined;
+
   /** Gives the built-in records back their models; run in `afterAll` before the run's rows go. */
   let restoreBuiltins: (() => Promise<void>) | undefined;
   /** Gives the platform back its default models (`useRunModels`); run in `afterAll` before the run's rows go. */
@@ -304,9 +274,11 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   /** A user written before sign-in (`insertUser`) and signed in with a password. */
   async function user(name: string): Promise<Session> {
     const login = `e2e-access-${name}-${randomUUID().slice(0, 8)}`;
+
     made.users.push(
       await insertUser(harness.pool, { login, password: PASSWORD }),
     );
+
     return signInWithPassword(harness.app, login, PASSWORD);
   }
 
@@ -377,20 +349,25 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     if (pluginLead === undefined) {
       const session = await user('plugin-lead');
       const leads = await runRole('plugin-lead');
+
       await setRoleRights(harness.app, admin, leads.id, {
         managePlugins: true,
       });
+
       await leads.add(session);
       pluginLead = { session, models: new Set() };
     }
+
     const lead = pluginLead;
     if (!lead.models.has(model)) {
       await grant({ userId: lead.session.id }, 'allow', {
         kind: 'model',
         model,
       });
+
       lead.models.add(model);
     }
+
     const personal = await createRecord(
       harness.app,
       lead.session,
@@ -399,13 +376,16 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         tools: ['list_agents'],
       }),
     );
+
     const {
       records: [record],
     } = await shareThroughPlugin(harness.app, lead.session, [personal.id], {
       userIds: [viewer.id],
       enabledBy: [viewer],
     });
+
     if (record === undefined) throw new Error('no plugin record');
+
     return listedNameOf(record);
   }
 
@@ -416,6 +396,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       200,
       MyModelsSchema,
     );
+
     return page.models;
   }
 
@@ -427,11 +408,13 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
     const names = new Map(
       Object.entries(users).map(([name, session]) => [session.id, name]),
     );
+
     const rows = await auditOf(harness.pool, {
       kind: 'access_denied',
       objectType,
       actors: [...names.keys()],
     });
+
     return rows
       .map(
         (row) =>
@@ -453,13 +436,16 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
   ): { spentUsd: number; quotaUsd: number; month: string }[] {
     return harness.log.flatMap((line) => {
       let record: unknown;
+
       try {
         record = JSON.parse(line);
       } catch {
         return [];
       }
+
       const parsed = QuotaRefusalRecordSchema.safeParse(record);
       if (!parsed.success || parsed.data.fields.ownerId !== ownerId) return [];
+
       const { spentUsd, quotaUsd, month } = parsed.data.fields;
       return [{ spentUsd, quotaUsd, month }];
     });
@@ -476,20 +462,26 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
 
   beforeAll(async () => {
     database = createDatabase({ connectionString: databaseUrl(), poolMax: 2 });
+
     harness = await createTestApp({
       workers: true,
       captureLog: true,
       mcpServers: ['logs', 'backoffice', 'tracker'],
     });
+
     titles = harness.model.completeText({ text: TITLE, usage: HELPER_USAGE });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-access-admin-${randomUUID().slice(0, 8)}`,
     );
+
     made.users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: MODEL_A, ...PRICES_1_5 },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL_A);
   }, TEST_TIMEOUT_MS);
 
@@ -508,6 +500,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         'DELETE FROM app.mcp_servers WHERE name = ANY($1)',
         [[LOGS_SERVER, BACKOFFICE_SERVER, TRACKER_SERVER]],
       );
+
       await removeRunRows(database.pool, made);
       await database.close();
     }
@@ -535,6 +528,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         const names = new Map(
           Object.entries(people).map(([name, session]) => [session.id, name]),
         );
+
         const { rows } = await harness.pool.query<{
           owner: string;
           door: string;
@@ -552,6 +546,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
             WHERE s.owner_id = ANY($1::uuid[]) AND k.outcome = 'refused'`,
           [[...names.keys()]],
         );
+
         return rows
           .map(
             (row) =>
@@ -559,6 +554,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           )
           .sort();
       };
+
       const toolAudit = () => deniedAudit('tool', people);
 
       const holderGrants = async (): Promise<number> => {
@@ -566,11 +562,15 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           'SELECT count(*)::int AS count FROM app.access_grants WHERE role_id = $1 OR user_id = $2',
           [sre.id, anya.id],
         );
+
         return rows[0]?.count ?? -1;
       };
+
       expect(await holderGrants()).toBe(0);
+
       const postGrant = (body: object) =>
         adminRequest('post', '/admin/grants', body);
+
       const refused = [
         await expectError(
           postGrant({
@@ -589,21 +589,26 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           422,
         ),
       ];
+
       expect(
         refused.map((error) => `${error.errorCode} ${error.reason}`),
       ).toEqual([
         'GRANT_INVALID deny_for_role',
         'GRANT_TARGET_UNKNOWN model_unknown',
       ]);
+
       const twice = {
         userId: anya.id,
         effect: 'allow',
         target: { kind: 'model', model: MODEL_A },
       };
+
       const once = await expectBody(postGrant(twice), 201, GrantSchema);
+
       expect((await expectError(postGrant(twice), 409)).errorCode).toBe(
         'GRANT_EXISTS',
       );
+
       expect(await holderGrants()).toBe(1);
       await removeGrant(once.id);
       expect(await holderGrants()).toBe(0);
@@ -615,35 +620,44 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         kind: 'server',
         server: BACKOFFICE_SERVER,
       });
+
       await sre.add(anya);
+
       await level({ userId: anya.id }, 'deny', {
         kind: 'tool',
         server: BACKOFFICE_SERVER,
         tool: 'create_incident_note',
       });
+
       await level({ userId: boris.id }, 'allow', {
         kind: 'tool',
         server: LOGS_SERVER,
         tool: 'get_trace',
       });
+
       await level({ userId: boris.id }, 'deny', {
         kind: 'server',
         server: LOGS_SERVER,
       });
+
       await level({ userId: boris.id }, 'allow', {
         kind: 'tool',
         server: TRACKER_SERVER,
         tool: 'search_tickets',
       });
+
       const logsRight = { kind: 'server', server: LOGS_SERVER } as const;
       await level({ roleId: logsReaders.id }, 'allow', logsRight);
       await logsReaders.add(gleb);
+
       const glebNoteRight = {
         kind: 'tool',
         server: BACKOFFICE_SERVER,
         tool: 'create_incident_note',
       } as const;
+
       await level({ userId: gleb.id }, 'allow', glebNoteRight);
+
       // Anya's own deep agent record: her chat may start it, and its subagent names `backoffice`
       const accessCheck = await createRecord(
         harness.app,
@@ -653,11 +667,14 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
 
       const anyaTask =
         'INT-1: Anya writes the incident note and starts the access check';
+
       const borisTask = 'INT-1: Boris reads the trace and the tickets';
       const glebTask = 'INT-1: Gleb writes the incident note';
       const question = 'INT-1: write the incident note of the order';
+
       const subagentTask =
         'INT-1: the deep agent subagent writes the incident note';
+
       const anyaChat = harness.model.script(
         { task: anyaTask },
         [
@@ -686,6 +703,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         ],
         { thereafter: { text: 'the report is noted' } },
       );
+
       harness.model.script(
         { task: JSON.stringify({ question, boundaries: '', result: '' }) },
         [
@@ -703,6 +721,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         ],
         { thereafter: { text: 'the subagent reported' } },
       );
+
       // The subagent's one `task` entry: the question of the brief as its labelled line, then the assignment.
       const subagent = harness.model.script(
         { task: `Question: ${question}\n\n${subagentTask}` },
@@ -725,6 +744,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           { text: 'the note was refused' },
         ],
       );
+
       const borisChat = harness.model.script({ task: borisTask }, [
         {
           calls: [
@@ -737,6 +757,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'one ticket read' },
       ]);
+
       const glebChat = harness.model.script({ task: glebTask }, [
         {
           calls: [
@@ -751,6 +772,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'the note waited for the decision' },
       ]);
+
       const anyaApi = chatApi(harness.app, anya);
       const borisApi = chatApi(harness.app, boris);
       const glebApi = chatApi(harness.app, gleb);
@@ -763,6 +785,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         borisChat.called(1),
         glebChat.called(1),
       ]);
+
       expect(offered(anyaChat.calls[0])).toEqual([
         GET_ORDER,
         SEARCH_ORDERS,
@@ -770,7 +793,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         SEND_MAIL,
         RUN_CODE,
       ]);
+
       expect(offered(borisChat.calls[0])).toEqual([SEARCH_TICKETS, RUN_CODE]);
+
       expect(offered(glebChat.calls[0])).toEqual([
         CREATE_NOTE,
         AGGREGATE_LOGS,
@@ -787,17 +812,21 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           ),
         "the brief of Anya's deep agent",
       );
+
       const briefId =
         brief.decisions.find((d) => d.kind === AGENTS_BRIEF_CONFIRMATION)
           ?.decisionId ?? '';
+
       expect(await anyaApi.decide(briefId, { approve: true })).toEqual({
         outcome: 'resolved',
       });
+
       await Promise.all([
         subagent.called(2),
         borisChat.called(2),
         anyaChat.called(3),
       ]);
+
       expect(
         await waitFor(
           refusedCalls,
@@ -811,12 +840,15 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         `boris call ${GET_TRACE} tool_not_in_definition`,
         `boris code ${LOGS_SERVER}/get_trace no_access`,
       ]);
+
       expect(await toolAudit()).toEqual([
         `anya ${BACKOFFICE_SERVER}/create_incident_note rejected no_access`,
         `boris ${LOGS_SERVER}/get_trace rejected no_access`,
       ]);
+
       expect(offered(subagent.calls[0])).toEqual(offered(anyaChat.calls[0]));
       expect(journal()).toEqual(['tracker shared search_tickets']);
+
       // Boris's refusals are results his chat goes on with; his script got the refusal as its value
       const borisTurn = await untilIdle(
         borisApi,
@@ -824,24 +856,28 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         (view) => hasAnswer(view, 'one ticket read'),
         "Boris's turn",
       );
+
       expect([
-        ...resultsOf(borisTurn, GET_TRACE),
-        ...resultsOf(borisTurn, 'search_tickets'),
-        ...resultsOf(borisTurn, RUN_CODE),
+        ...toolOutcomesOf(borisTurn, GET_TRACE),
+        ...toolOutcomesOf(borisTurn, 'search_tickets'),
+        ...toolOutcomesOf(borisTurn, RUN_CODE),
       ]).toEqual([
         'refused tool_not_in_definition',
         'success null',
         'success null',
       ]);
+
       const scriptResult = borisTurn.entries.find(
         (entry) =>
           entry.kind === 'tool_result' && entry.content.tool === RUN_CODE,
       );
+
       expect(
         scriptResult?.kind === 'tool_result'
           ? scriptResult.content.text
           : undefined,
       ).toBe('refused no_access');
+
       // The run settles: the subagent and the deep agent report and Anya's chat is free again
       await waitFor(
         () => anyaApi.history(anyaThread),
@@ -869,24 +905,32 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           ),
         "Gleb's confirmation request",
       );
+
       const request = awaiting.decisions.find((d) => d.status === 'open');
+
       expect(`${request?.server}/${request?.tool}`).toBe(
         `${BACKOFFICE_SERVER}/create_incident_note`,
       );
+
       await revokeFrom(harness.app, admin, { userId: gleb.id }, glebNoteRight);
+
       expect(
         await glebApi.decide(request?.decisionId ?? '', { approve: true }),
       ).toEqual({ outcome: 'resolved' });
+
       await glebChat.called(2);
+
       const afterApproval = await untilIdle(
         glebApi,
         glebThread,
         (view) => hasAnswer(view, 'the note waited for the decision'),
         "Gleb's chat after the refusal",
       );
-      expect(resultsOf(afterApproval, 'create_incident_note')).toEqual([
+
+      expect(toolOutcomesOf(afterApproval, 'create_incident_note')).toEqual([
         'refused tool_not_in_definition',
       ]);
+
       expect(
         (
           await waitFor(
@@ -898,15 +942,18 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       ).toEqual([
         `gleb call ${BACKOFFICE_SERVER}/create_incident_note tool_not_in_definition`,
       ]);
+
       expect(
         (await toolAudit()).filter((line) => line.startsWith('gleb')),
       ).toEqual([]);
+
       expect(offered(glebChat.calls[1])).toEqual([
         AGGREGATE_LOGS,
         GET_TRACE,
         SEARCH_LOGS,
         RUN_CODE,
       ]);
+
       expect(journal()).toEqual(['tracker shared search_tickets']);
 
       await revokeFrom(
@@ -915,42 +962,55 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         { roleId: logsReaders.id },
         logsRight,
       );
+
       const afterRemoval = 'INT-1 step 6: read the trace once more';
+
       const removedTurn = harness.model.script({ task: afterRemoval }, [
         { calls: [{ tool: GET_TRACE, args: { traceId: 'c6'.repeat(16) } }] },
         { text: 'the trace was refused' },
       ]);
+
       await glebApi.send(glebThread, afterRemoval);
       await removedTurn.called(2);
+
       const refusedLogs = await untilIdle(
         glebApi,
         glebThread,
         (view) => hasAnswer(view, 'the trace was refused'),
         "Gleb's turn without logs",
       );
+
       expect(offered(removedTurn.calls[0])).toEqual([RUN_CODE]);
+
       // The tool was not offered, so its result keeps the name the model asked for
-      expect(resultsOf(refusedLogs, GET_TRACE)).toEqual([
+      expect(toolOutcomesOf(refusedLogs, GET_TRACE)).toEqual([
         'refused tool_not_in_definition',
       ]);
+
       await level({ userId: gleb.id }, 'allow', {
         kind: 'tool',
         server: BACKOFFICE_SERVER,
         tool: 'get_order',
       });
+
       const afterGrant = 'INT-1 step 6: which tools are there now?';
+
       const grantedTurn = harness.model.script({ task: afterGrant }, [
         { text: 'get_order is here' },
       ]);
+
       await glebApi.send(glebThread, afterGrant);
       await grantedTurn.called(1);
+
       await untilIdle(
         glebApi,
         glebThread,
         (view) => hasAnswer(view, 'get_order is here'),
         "Gleb's turn with get_order",
       );
+
       expect(offered(grantedTurn.calls[0])).toEqual([GET_ORDER, RUN_CODE]);
+
       expect(await refusedCalls()).toEqual([
         `anya call ${CREATE_NOTE} tool_not_in_definition`,
         `anya call ${CREATE_NOTE} tool_not_in_definition`,
@@ -960,10 +1020,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         `gleb call ${BACKOFFICE_SERVER}/create_incident_note tool_not_in_definition`,
         `gleb call ${GET_TRACE} tool_not_in_definition`,
       ]);
+
       expect(await toolAudit()).toEqual([
         `anya ${BACKOFFICE_SERVER}/create_incident_note rejected no_access`,
         `boris ${LOGS_SERVER}/get_trace rejected no_access`,
       ]);
+
       expect(journal()).toEqual(['tracker shared search_tickets']);
     },
     TEST_TIMEOUT_MS,
@@ -983,10 +1045,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const dima = await user('int2-dima');
       const anyaRole = await runRole('int2-anya', [MODEL_A, modelC]);
       await anyaRole.add(anya);
+
       await grant({ userId: anya.id }, 'deny', {
         kind: 'model',
         model: modelC,
       });
+
       const dimaRole = await runRole('int2-dima', [MODEL_A, modelB, modelD]);
       await dimaRole.add(dima);
       const anyaApi = chatApi(harness.app, anya);
@@ -995,34 +1059,43 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
 
       const atFirstPrice = 'INT-2 step 1: a call at the first price';
       const atSecondPrice = 'INT-2 step 1: a call at the second price';
+
       harness.model.script({ task: atFirstPrice }, [
         { text: 'first price', usage: SMALL_CALL },
       ]);
+
       harness.model.script({ task: atSecondPrice }, [
         { text: 'second price', usage: SMALL_CALL },
       ]);
+
       const priced = await startConversation(anyaApi, atFirstPrice);
+
       await untilIdle(
         anyaApi,
         priced,
         (view) => hasAnswer(view, 'first price'),
         'the call at the first price',
       );
+
       expect(await spendOf(harness.pool, anya.id, MODEL_A)).toEqual([0.0015]);
       const modelPath = `/admin/models/${encodeURIComponent(MODEL_A)}`;
+
       try {
         await expectBody(
           adminRequest('patch', modelPath, PRICES_2_10),
           200,
           CreateCatalogModelBodySchema,
         );
+
         await anyaApi.send(priced, atSecondPrice);
+
         await untilIdle(
           anyaApi,
           priced,
           (view) => hasAnswer(view, 'second price'),
           'the call at the second price',
         );
+
         expect(await spendOf(harness.pool, anya.id, MODEL_A)).toEqual([
           0.0015, 0.003,
         ]);
@@ -1034,11 +1107,13 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           CreateCatalogModelBodySchema,
         );
       }
+
       await untilTitled(anyaApi, priced);
 
       const anyaOnB = await agentOn(modelB, anya);
       const anyaOutside = await agentOn(leftCatalogue, anya);
       const anyaOnC = await agentOn(modelC, anya);
+
       expect(
         (
           await adminRequest(
@@ -1047,7 +1122,9 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           )
         ).status,
       ).toBe(204);
+
       const startTask = 'INT-2 step 2: start agents on three models';
+
       harness.model.script({ task: startTask }, [
         {
           calls: [
@@ -1062,38 +1139,49 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'no agent started' },
       ]);
+
       const starts = await startConversation(anyaApi, startTask);
+
       const refusedStarts = await untilIdle(
         anyaApi,
         starts,
         (view) => hasAnswer(view, 'no agent started'),
         'the refused starts',
       );
-      expect(resultsOf(refusedStarts, 'start_agent')).toEqual([
+
+      expect(toolOutcomesOf(refusedStarts, 'start_agent')).toEqual([
         'refused model_not_allowed',
         'refused model_not_connected',
         'refused model_not_allowed',
       ]);
+
       expect(refusedStarts.agents).toEqual([]);
+
       const { rows: children } = await harness.pool.query<{ count: number }>(
         'SELECT count(*)::int AS count FROM app.runtime_tasks WHERE owner_id = $1 AND parent_id IS NOT NULL',
         [anya.id],
       );
+
       expect(children[0]?.count).toBe(0);
+
       expect(await deniedAudit('model', { anya })).toEqual([
         `anya ${modelB} rejected model_not_allowed`,
         `anya ${modelC} rejected model_not_allowed`,
         `anya ${leftCatalogue} rejected model_not_connected`,
       ]);
+
       await untilTitled(anyaApi, starts);
 
       const borisTask = 'INT-2 step 3: Boris writes his first message';
+
       harness.model.script({ task: borisTask }, [
         { text: 'a call Boris may not make' },
       ]);
+
       const callsBefore = harness.model.calls.length;
       const titlesBefore = titles.calls.length;
       const { id: borisThread } = await borisApi.createThread();
+
       const refusedStart = await expectBody(
         borisApi.raw('post', `/threads/${borisThread}/messages`, {
           text: borisTask,
@@ -1102,10 +1190,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         409,
         StartRefusedErrorSchema,
       );
+
       expect([refusedStart.reason, refusedStart.model]).toEqual([
         'model_not_allowed',
         MODEL_A,
       ]);
+
       // No conversation appeared: it exists only from an accepted first message
       expect(
         (
@@ -1115,10 +1205,12 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           )
         ).errorCode,
       ).toBe('THREAD_NOT_FOUND');
+
       expect([harness.model.calls.length, titles.calls.length]).toEqual([
         callsBefore,
         titlesBefore,
       ]);
+
       expect(await deniedAudit('model', { boris })).toEqual([
         `boris ${MODEL_A} rejected no_models_allowed`,
       ]);
@@ -1128,6 +1220,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const onD = 'INT-2 step 4: the agent on D';
       const dimaOnB = await agentOn(modelB, dima);
       const dimaOnD = await agentOn(modelD, dima);
+
       harness.model.script(
         { task: dimaTask },
         [
@@ -1141,13 +1234,17 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         ],
         { thereafter: { text: 'the report is noted' } },
       );
+
       const bScript = harness.model.script({ task: onB }, [
         { text: 'B is ready' },
       ]);
+
       const dScript = harness.model.script({ task: onD }, [
         { text: 'D is ready' },
       ]);
+
       const dimaThread = await startConversation(dimaApi, dimaTask);
+
       const started = await untilIdle(
         dimaApi,
         dimaThread,
@@ -1156,9 +1253,11 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           view.agents.every((agent) => agent.status === 'completed'),
         "Dima's two agents to report",
       );
+
       const agentB = agentNamed(started.agents, 'agent on B');
       const agentD = agentNamed(started.agents, 'agent on D');
       expect([agentB.model, agentD.model]).toEqual([modelB, modelD]);
+
       const reportsOfAgent = (view: ConversationView, agentId: string) =>
         reportsOf(view)
           .filter((report) => report.agentId === agentId)
@@ -1167,24 +1266,30 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const roleRightOnB = (await grantsOfRole(dimaRole.id)).find(
         (row) => row.target.kind === 'model' && row.target.model === modelB,
       );
+
       await removeGrant(roleRightOnB?.id ?? '');
       await dimaApi.sendToAgent(agentB.agentId, 'INT-2 step 4: go on with B');
+
       const failedB = await waitFor(
         () => dimaApi.agentPage(agentB.agentId),
         (page) => page.agent.status === 'failed',
         'the agent on B to fail',
       );
+
       expect([failedB.agent.status, failedB.agent.failureReason]).toEqual([
         'failed',
         'model_not_allowed',
       ]);
+
       expect(bScript.calls).toHaveLength(1);
+
       const afterB = await untilIdle(
         dimaApi,
         dimaThread,
         (view) => reportsOfAgent(view, agentB.agentId).length === 2,
         "the report of B's failure",
       );
+
       expect(reportsOfAgent(afterB, agentB.agentId)).toEqual([
         'completed null',
         'failed model_not_allowed',
@@ -1194,30 +1299,39 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         'delete',
         `/admin/models/${encodeURIComponent(modelD)}`,
       );
+
       expect(removed.status).toBe(204);
+
       const { rows: rightsOnD } = await harness.pool.query<{ count: number }>(
         'SELECT count(*)::int AS count FROM app.access_grants WHERE model = $1',
         [modelD],
       );
+
       expect(rightsOnD[0]?.count).toBe(0);
       await dimaApi.sendToAgent(agentD.agentId, 'INT-2 step 4: go on with D');
+
       const failedD = await waitFor(
         () => dimaApi.agentPage(agentD.agentId),
         (page) => page.agent.status === 'failed',
         'the agent on D to fail',
       );
+
       expect([failedD.agent.status, failedD.agent.failureReason]).toEqual([
         'failed',
         'model_not_connected',
       ]);
+
       expect(dScript.calls).toHaveLength(1);
+
       await untilIdle(
         dimaApi,
         dimaThread,
         (view) => reportsOfAgent(view, agentD.agentId).length === 2,
         "the report of D's failure",
       );
+
       const againTask = 'INT-2 step 4: start an agent on D again';
+
       harness.model.script({ task: againTask }, [
         {
           calls: [
@@ -1230,19 +1344,24 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'D is gone' },
       ]);
+
       await dimaApi.send(dimaThread, againTask);
+
       const refusedAgain = await untilIdle(
         dimaApi,
         dimaThread,
         (view) => hasAnswer(view, 'D is gone'),
         'the start on D again',
       );
-      expect(resultsOf(refusedAgain, 'start_agent')).toEqual([
+
+      expect(toolOutcomesOf(refusedAgain, 'start_agent')).toEqual([
         'success null',
         'success null',
         'refused model_not_connected',
       ]);
+
       expect(refusedAgain.agents).toHaveLength(2);
+
       expect(await deniedAudit('model', { dima })).toEqual([
         `dima ${modelB} rejected model_not_allowed`,
         `dima ${modelD} rejected model_not_connected`,
@@ -1260,33 +1379,40 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const anya = await user('int3-anya');
       const boris = await user('int3-boris');
       const duty = await runRole('int3-duty');
+
       await grant(
         { roleId: duty.id },
         'allow',
         { kind: 'model', model: MODEL_A },
         0.01,
       );
+
       await duty.add(anya);
+
       const anyaQuota = await grant(
         { userId: anya.id },
         'allow',
         { kind: 'model', model: MODEL_A },
         0.03,
       );
+
       await grant(
         { userId: anya.id },
         'allow',
         { kind: 'model', model: modelB },
         1,
       );
+
       await grant(
         { userId: boris.id },
         'allow',
         { kind: 'model', model: MODEL_A },
         0.01,
       );
+
       const anyaApi = chatApi(harness.app, anya);
       const borisApi = chatApi(harness.app, boris);
+
       /** Costs of Anya's agent calls on `A` above a helper call's, by time. */
       const paidCalls = async () =>
         (await spendOf(harness.pool, anya.id, MODEL_A)).filter(
@@ -1315,6 +1441,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           unavailableReason: null,
         },
       ]);
+
       // 0,01 USD of Anya on `A` that this process did not record: only a spend read from the ledger counts it
       await harness.pool.query(
         `INSERT INTO app.runtime_model_calls
@@ -1327,6 +1454,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const onB = 'INT-3 step 2: the agent on B';
       const bHeld = createLatch();
       const anyaOnB = await agentOn(modelB, anya);
+
       harness.model.script({ task: otherTask }, [
         {
           calls: [startAgent('agent on B', onB, anyaOnB)],
@@ -1334,6 +1462,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'the agent on B works', usage: HELPER_USAGE },
       ]);
+
       // The held answer asks a tool, so the agent on `B` makes one more model call, after `A` is exhausted
       const bScript = harness.model.script({ task: onB }, [
         {
@@ -1343,20 +1472,24 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'B is done', usage: SMALL_CALL },
       ]);
+
       const otherThread = await startConversation(anyaApi, otherTask);
       await bHeld.reached(1);
+
       await untilIdle(
         anyaApi,
         otherThread,
         (view) => hasAnswer(view, 'the agent on B works'),
         'the other conversation to wait for B',
       );
+
       await untilTitled(anyaApi, otherThread);
 
       const mainTask = 'INT-3 step 2: the main chat starts a background agent';
       const backgroundTask = 'INT-3 step 2: the background agent on A';
       const mainHeld = createLatch();
       const backgroundHeld = createLatch();
+
       harness.model.script({ task: mainTask }, [
         {
           calls: [startAgent('background on A', backgroundTask)],
@@ -1364,6 +1497,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         },
         { text: 'the main answer', usage: HELD_CALL, latch: mainHeld },
       ]);
+
       // The background agent's held answer asks a tool, so it needs one more model call after it
       const backgroundScript = harness.model.script({ task: backgroundTask }, [
         {
@@ -1372,6 +1506,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           latch: backgroundHeld,
         },
       ]);
+
       const mainThread = await startConversation(anyaApi, mainTask);
       await Promise.all([mainHeld.reached(1), backgroundHeld.reached(1)]);
       await untilTitled(anyaApi, mainThread);
@@ -1379,6 +1514,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       const callsInFlight = harness.model.calls.length;
 
       mainHeld.open();
+
       expect(
         await waitFor(
           paidCalls,
@@ -1386,6 +1522,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           'the main call in the ledger',
         ),
       ).toEqual([0.015]);
+
       backgroundHeld.open();
 
       const ended = await waitFor(
@@ -1393,54 +1530,69 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         (view) => view.chat.status === 'failed' && reportsOf(view).length === 1,
         'the main chat to end on the quota',
       );
+
       expect(await paidCalls()).toEqual([0.015, 0.015]);
       expect(hasAnswer(ended, 'the main answer')).toBe(true);
+
       expect([ended.chat.status, ended.chat.failureReason]).toEqual([
         'failed',
         'quota_exhausted',
       ]);
+
       const background = agentNamed(ended.agents, 'background on A');
+
       expect([background.status, background.failureReason]).toEqual([
         'failed',
         'quota_exhausted',
       ]);
+
       expect(
         reportsOf(ended).map((report) => `${report.status} ${report.reason}`),
       ).toEqual(['failed quota_exhausted']);
+
       expect(backgroundScript.calls).toHaveLength(1);
 
       bHeld.open();
+
       const other = await waitFor(
         () => anyaApi.history(otherThread),
         (view) => view.chat.status === 'failed',
         'the other conversation to end on the quota',
       );
+
       expect([other.chat.status, other.chat.failureReason]).toEqual([
         'failed',
         'quota_exhausted',
       ]);
+
       expect(agentNamed(other.agents, 'agent on B').status).toBe('completed');
       expect(bScript.calls).toHaveLength(2);
       expect(harness.model.calls.length).toBe(callsInFlight + 1);
+
       expect(await spendOf(harness.pool, anya.id, modelB)).toEqual([
         0.000018, 0.0045,
       ]);
+
       expect(await paidCalls()).toEqual([0.015, 0.015]);
+
       expect(await deniedAudit('model', { anya })).toEqual([
         `anya ${MODEL_A} rejected quota_exhausted`,
         `anya ${MODEL_A} rejected quota_exhausted`,
         `anya ${MODEL_A} rejected quota_exhausted`,
       ]);
+
       const { month } = await expectBody(
         apiRequest(harness.app, anya, 'get', '/access/models'),
         200,
         MyModelsSchema,
       );
+
       expect(quotaRefusals(anya.id)).toEqual([
         { spentUsd: 0.04003, quotaUsd: 0.04, month },
         { spentUsd: 0.04003, quotaUsd: 0.04, month },
         { spentUsd: 0.04003, quotaUsd: 0.04, month },
       ]);
+
       expect(await myModels(anya)).toEqual([
         {
           model: MODEL_A,
@@ -1467,17 +1619,22 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
       // 4. Isolation between users: Boris's chat on `A` answers while Anya's `A` is exhausted; his spend is his own
       // No Cyrillic in the text: the title of a Cyrillic first message must be Cyrillic, and the title script answers in Latin
       const borisTask = "INT-3 step 4: Boris's own question";
+
       harness.model.script({ task: borisTask }, [
         { text: 'Boris is answered', usage: HELPER_USAGE },
       ]);
+
       const borisThread = await startConversation(borisApi, borisTask);
+
       await untilIdle(
         borisApi,
         borisThread,
         (view) => hasAnswer(view, 'Boris is answered'),
         "Boris's answer",
       );
+
       await untilTitled(borisApi, borisThread);
+
       expect(await myModels(boris)).toEqual([
         {
           model: MODEL_A,
@@ -1490,16 +1647,19 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           unavailableReason: null,
         },
       ]);
+
       expect(await deniedAudit('model', { boris })).toEqual([]);
 
       const callsBeforeMessage = harness.model.calls.length;
       const stillExhausted = 'INT-3 step 5: are you there?';
       await anyaApi.send(mainThread, stillExhausted);
+
       await waitFor(
         () => deniedAudit('model', { anya }),
         (rows) => rows.length === 4,
         'the fourth quota record',
       );
+
       const refusedAgain = await waitFor(
         () => anyaApi.history(mainThread),
         (view) =>
@@ -1511,11 +1671,14 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           ),
         'the main chat to fail again',
       );
+
       expect([
         refusedAgain.chat.status,
         refusedAgain.chat.failureReason,
       ]).toEqual(['failed', 'quota_exhausted']);
+
       expect(harness.model.calls.length).toBe(callsBeforeMessage);
+
       expect((await myModels(anya))[0]).toEqual({
         model: MODEL_A,
         name: MODEL_A,
@@ -1532,19 +1695,25 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
         200,
         GrantSchema,
       );
+
       expect([raised.id, raised.quotaUsd]).toEqual([anyaQuota.id, 1]);
       const continueTask = 'INT-3 step 6: continue, please';
+
       const continued = harness.model.script({ task: continueTask }, [
         { text: 'continued after the raise', usage: SMALL_CALL },
       ]);
+
       await anyaApi.send(mainThread, continueTask);
+
       await untilIdle(
         anyaApi,
         mainThread,
         (view) => hasAnswer(view, 'continued after the raise'),
         'the continuation',
       );
+
       expect(continued.calls).toHaveLength(1);
+
       // The continued call carries the conversation so far, not only the new message
       const seen = (continued.calls[0]?.messages ?? []).flatMap((message) =>
         message.role === 'tool'
@@ -1553,6 +1722,7 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
               `${message.role}: ${message.role === 'user' ? typedText(message.content) : message.content}`,
             ],
       );
+
       expect(seen).toEqual(
         expect.arrayContaining([
           `user: ${mainTask}`,
@@ -1560,9 +1730,11 @@ describe('enterprise-access / access - API integration (real AppModule + real Po
           `user: ${stillExhausted}`,
         ]),
       );
+
       expect(seen.at(-1)).toBe(`user: ${continueTask}`);
       expect(harness.model.calls.length).toBe(callsBeforeMessage + 1);
       expect(await paidCalls()).toEqual([0.015, 0.015, 0.0015]);
+
       expect(await myModels(anya)).toEqual([
         {
           model: MODEL_A,

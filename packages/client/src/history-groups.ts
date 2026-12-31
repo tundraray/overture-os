@@ -6,6 +6,7 @@ import type {
 
 export function threadOrigin(forkedFrom: ThreadSummary['forkedFrom']) {
   if (forkedFrom === null) return null;
+
   return forkedFrom.threadId === null ? 'import' : 'fork';
 }
 
@@ -81,6 +82,7 @@ function dateKeyFor(days: number): DateGroupKey {
   if (days === 1) return 'yesterday';
   if (days <= 7) return 'previous7';
   if (days <= 30) return 'previous30';
+
   return 'older';
 }
 
@@ -99,14 +101,17 @@ export function dateGroups<Entry extends DatedRow>(
 ): DateGroup<Entry>[] {
   const today = startOfDay(now.getTime());
   const buckets = new Map<DateGroupKey, Entry[]>();
+
   for (const entry of byActivity(entries)) {
     const key = dateKeyFor(
       Math.round((today - startOfDay(entry.activityAt)) / DAY_MS),
     );
+
     const bucket = buckets.get(key);
     if (bucket) bucket.push(entry);
     else buckets.set(key, [entry]);
   }
+
   return DATE_GROUP_ORDER.flatMap((key) => {
     const bucket = buckets.get(key);
     return bucket ? [{ kind: 'date' as const, key, entries: bucket }] : [];
@@ -124,26 +129,34 @@ export function groupThreads<Entry extends HistoryRow>(
   now: Date,
 ): HistoryGroup<Entry>[] {
   const byRemoteId = new Map<string, Entry>();
-  for (const entry of entries)
+
+  for (const entry of entries) {
     if (entry.remoteId !== undefined) byRemoteId.set(entry.remoteId, entry);
+  }
+
   const placed = new Set<string>();
+
   const take = (ids: readonly string[]): Entry[] =>
     ids.flatMap((id) => {
       const entry = byRemoteId.get(id);
       if (entry === undefined || placed.has(id)) return [];
+
       placed.add(id);
       return [entry];
     });
 
   const pinned = take(places.pinned);
+
   const sections = places.sections.map((section): HistoryGroup<Entry> => ({
     kind: 'section',
     section: { id: section.id, name: section.name },
     entries: byActivity(take(section.threadIds)),
   }));
+
   const rest = entries.filter(
     (entry) => entry.remoteId === undefined || !placed.has(entry.remoteId),
   );
+
   return [
     ...(pinned.length > 0
       ? [{ kind: 'pinned' as const, entries: pinned }]
@@ -154,9 +167,7 @@ export function groupThreads<Entry extends HistoryRow>(
 }
 
 export function historyGroupKey(group: HistoryGroup<unknown>): string {
-  return group.kind === 'section'
-    ? `section:${group.section.id}`
-    : group.kind === 'date'
-      ? `date:${group.key}`
-      : 'pinned';
+  if (group.kind === 'section') return `section:${group.section.id}`;
+
+  return group.kind === 'date' ? `date:${group.key}` : 'pinned';
 }

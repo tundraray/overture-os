@@ -3,12 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   CATALOGUE_HEADINGS,
-  conversationMessages,
-  createScriptedModel,
-  DEFAULT_USAGE,
   listUnder,
-  typedText,
-  type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
@@ -19,7 +14,6 @@ import {
   type AgentNode,
   type ApiError,
   type ConversationView,
-  type HistoryEntry,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
@@ -34,7 +28,14 @@ import {
   useRunModels,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  untilHasAnswer,
+  untilIdle,
+  type ChatApi,
+} from './support/api';
 import {
   appOfBoot,
   createTestApp,
@@ -52,6 +53,18 @@ import {
   shareThroughPlugin,
 } from './support/library';
 import {
+  agentNamed,
+  briefTask,
+  toolResultsOf,
+  treeOf,
+  type ToolResult,
+} from './support/record-tools';
+import {
+  recordingModel,
+  UNSCRIPTED_ANSWER,
+  type ModelCall,
+} from './support/recording-model';
+import {
   apiRequest,
   createUser,
   seedSuperAdmin,
@@ -66,82 +79,12 @@ const DEFAULT_MODEL = runModel('haiku');
 const R_MODEL = runModel('sonnet');
 /** The title every first message gets (the text script of `beforeAll`). */
 const TITLE = 'Runtime title';
-/** The answer of a call no script names: a child's report reaching a root, a call past a script's replies. */
-const UNSCRIPTED_ANSWER = 'Accepted.';
-
 const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The model double: the scripted model of `@overture-os/agents/testing` behind a recorder of what each call offered
 // ---------------------------------------------------------------------------------------------------------------
-
-type TurnClient = ScriptedModel['turnClient'];
-type TurnCall = Parameters<TurnClient['streamTurn']>[0];
-type TurnGeneration = Awaited<ReturnType<TurnClient['streamTurn']>>;
-
-/** One agent call as the tests read it: the run's name, its instructions, its latest user message and its history. */
-interface ModelCall {
-  /** The definition name: the record name in the run's snapshot. */
-  readonly agentName: string;
-  readonly instructions: string;
-  /** The task or the user's message the call answers (a chip line included). */
-  readonly lastUser: string | undefined;
-  /** The history with the platform messages: at a root they hold the chat's list. */
-  readonly messages: TurnCall['messages'];
-}
-
-function modelCallOf(call: TurnCall): ModelCall {
-  const lastUser = conversationMessages(call.messages).findLast(
-    (message) => message.role === 'user',
-  );
-  return {
-    agentName: call.agentName,
-    instructions: call.instructions,
-    lastUser:
-      lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-    messages: call.messages,
-  };
-}
-
-/** The scripted double's refusal of a call no script answers (`createScriptedModel`). */
-function isUnscripted(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /^No script answers|has no answer for call/.test(error.message)
-  );
-}
-
-/**
- * The scripted model of every boot of the file, so scripts outlive a reboot: the double of the package, whose
- * calls go through a recorder of their instructions and messages. A call no script
- * answers gets {@link UNSCRIPTED_ANSWER}: a row scripts the calls it asserts on, not every report.
- */
-function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
-  const scripted = createScriptedModel();
-  const calls: ModelCall[] = [];
-  const turnClient: TurnClient = {
-    async streamTurn(call, options): Promise<TurnGeneration> {
-      if (call.purpose === 'complete_text') {
-        return scripted.turnClient.streamTurn(call, options);
-      }
-      calls.push(modelCallOf(call));
-      try {
-        return await scripted.turnClient.streamTurn(call, options);
-      } catch (error) {
-        if (!isUnscripted(error)) throw error;
-        return {
-          finishReason: 'stop',
-          text: UNSCRIPTED_ANSWER,
-          toolCalls: [],
-          reasoning: [],
-          usage: DEFAULT_USAGE,
-        };
-      }
-    },
-  };
-  return { model: { ...scripted, turnClient }, calls };
-}
 
 const recorder = recordingModel();
 
@@ -153,6 +96,7 @@ function callsFor(text: string): ModelCall[] {
 function firstCallFor(text: string): ModelCall {
   const [call] = callsFor(text);
   if (call === undefined) throw new Error(`No model call answered "${text}"`);
+
   return call;
 }
 
@@ -195,11 +139,6 @@ function startResearch(question: string): ScriptedToolCall {
       result: '',
     },
   };
-}
-
-/** The deep agent's task: the brief as `start_deep_agent` writes it. */
-function briefTask(question: string): string {
-  return JSON.stringify({ question, boundaries: '', result: '' });
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -284,56 +223,6 @@ async function firstMessage(session: Session, text: string): Promise<string> {
   return id;
 }
 
-/** Waits until the chat of the conversation is free, nothing waits in its queue and the view satisfies `done`. */
-function untilIdle(
-  session: Session,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api(session).history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
-  );
-}
-
-/** Waits until the root has answered `text` and is free again. */
-function untilAnswered(
-  session: Session,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return untilIdle(
-    session,
-    threadId,
-    (view) =>
-      view.entries.some(
-        (entry) => entry.kind === 'model_answer' && entry.content.text === text,
-      ),
-    `the answer "${text}"`,
-  );
-}
-
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
-}
-
-function agentNamed(view: ConversationView, description: string): AgentNode {
-  const found = treeOf(view.agents).find(
-    (node) => node.description === description,
-  );
-  if (found === undefined) {
-    throw new Error(
-      `No agent "${description}" in ${view.thread.id}: [${treeOf(view.agents)
-        .map((node) => node.description)
-        .join(', ')}]`,
-    );
-  }
-  return found;
-}
-
 /** Waits until the conversation holds the agent `description` and it satisfies `done`. */
 function untilAgent(
   session: Session,
@@ -348,23 +237,15 @@ function untilAgent(
         (node) => node.description === description && done(node),
       ),
     `the agent "${description}"`,
-  ).then((view) => agentNamed(view, description));
-}
-
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
-
-function resultsOf(view: ConversationView, tool: string): ToolResult[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [entry.content]
-      : [],
-  );
+  ).then((view) => agentNamed(treeOf(view.agents), description));
 }
 
 function lastResultOf(view: ConversationView, tool: string): ToolResult {
-  const result = resultsOf(view, tool).at(-1);
-  if (result === undefined)
+  const result = toolResultsOf(view.entries, tool).at(-1);
+  if (result === undefined) {
     throw new Error(`No result of ${tool} in ${view.thread.id}`);
+  }
+
   return result;
 }
 
@@ -374,11 +255,13 @@ async function threadRows(
   threadId: string,
 ): Promise<{ entries: number; pending: number; inbox: number }> {
   const view = await api(session).history(threadId);
+
   const { rows } = await harness.pool.query<{ count: number }>(
     `SELECT count(*)::int AS count FROM app.runtime_inbox i
        JOIN app.runtime_tasks t ON t.task_id = i.recipient_id WHERE t.root_id = $1`,
     [view.chat.rootAgentId],
   );
+
   return {
     entries: view.entries.length,
     pending: view.pending.length,
@@ -404,8 +287,10 @@ async function rootSessions(
       WHERE s.owner_id = $1 AND s.parent_id IS NULL`,
     [ownerId],
   );
+
   const [counts] = rows;
   if (counts === undefined) throw new Error('the root count returned no row');
+
   return counts;
 }
 
@@ -418,20 +303,25 @@ describe('library agents at run time: API integration (real AppModule + real Pos
     // One live app with workers; the rows make their own users, roles and records.
     harness = await boot();
     recorder.model.completeText({ text: TITLE });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-runtime-admin-${randomUUID()}`,
     );
+
     made.users.push(admin.id);
+
     restoreModels = await useRunModels(liveApp, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     await addModel(liveApp, admin, { id: R_MODEL, ...HAIKU_TEST_PRICES });
     restoreBuiltins = await pointBuiltinsAt(liveApp, admin, DEFAULT_MODEL);
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -467,10 +357,17 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       const veraText = 'INT-3 A: Vera writes in the chat';
       scriptTask(veraText, [{ text: 'INT-3 A: the answer to Vera' }]);
       const veraThread = await firstMessage(vera, veraText);
+
       // Then: the chat answers - the root starts from `chat` by its key, whatever its audience - and lists `deep-research`
-      await untilAnswered(vera, veraThread, 'INT-3 A: the answer to Vera');
+      await untilHasAnswer(
+        api(vera),
+        veraThread,
+        'INT-3 A: the answer to Vera',
+      );
+
       const veraCall = firstCallFor(veraText);
       expect(veraCall.agentName).toBe(chatRecord.name);
+
       expect(
         listingHeads(veraCall, CATALOGUE_HEADINGS.deepAgents).filter((head) =>
           head.startsWith(`${deepResearch.name} (`),
@@ -479,6 +376,7 @@ describe('library agents at run time: API integration (real AppModule + real Pos
 
       // When: Gleb and Boris, each in a role, write; Then both chats list `deep-research`
       const threads: string[] = [];
+
       for (const [user, text] of [
         [gleb, 'INT-3 A: Gleb writes in the chat'],
         [boris, 'INT-3 A: Boris writes in the chat'],
@@ -486,7 +384,8 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         scriptTask(text, [{ text: `${text}: answer` }]);
         const thread = await firstMessage(user, text);
         threads.push(thread);
-        await untilAnswered(user, thread, `${text}: answer`);
+        await untilHasAnswer(api(user), thread, `${text}: answer`);
+
         expect(
           listingHeads(
             firstCallFor(text),
@@ -497,18 +396,24 @@ describe('library agents at run time: API integration (real AppModule + real Pos
 
       // Boris confirms a brief: the migrated deep agent is a valid, startable agent
       const borisThread = threads[1];
-      if (borisThread === undefined)
+      if (borisThread === undefined) {
         throw new Error('Boris has no conversation');
+      }
+
       const question = 'INT-3 A: how does the payments queue behave?';
       const briefText = 'INT-3 A: Boris asks for a deep research';
+
       scriptTask(briefText, [
         { calls: [startResearch(question)] },
         { text: 'INT-3 A: the brief is decided' },
       ]);
+
       scriptTask(briefTask(question), [
         { text: 'INT-3 A: the deep agent answered' },
       ]);
+
       await api(boris).send(borisThread, briefText);
+
       const awaiting = await waitFor(
         () => api(boris).history(borisThread),
         (view) =>
@@ -519,18 +424,24 @@ describe('library agents at run time: API integration (real AppModule + real Pos
           ),
         'the brief of the research deep agent',
       );
+
       const brief = awaiting.decisions.find(
         (decision) => decision.kind === AGENTS_BRIEF_CONFIRMATION,
       );
+
       if (brief === undefined) throw new Error('No brief to decide');
+
       await api(boris).decide(brief.decisionId, { approve: true });
+
       const deepAgent = await untilAgent(
         boris,
         borisThread,
         question,
         (node) => node.origin?.recordId === deepResearch.id,
       );
+
       const run = await api(boris).run(deepAgent.agentId);
+
       expect([
         run.origin.recordId,
         run.origin.kind,
@@ -555,30 +466,37 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       const boris = await newUser('Boris', [chatRole, sre]);
       const gleb = await newUser('Gleb', [chatRole, payments, leads]);
       const name = recordName('Incident review');
+
       const own = await createRecord(
         liveApp,
         anya,
         agentBody(name, { model: R_MODEL }),
       );
+
       const sreTools = await shareThroughPlugin(liveApp, anya, [own.id], {
         sharer: admin,
         roleIds: [sre.id],
         enabledBy: [boris],
       });
+
       const [r] = sreTools.records;
       if (r === undefined) throw new Error('no plugin record R');
+
       // What Boris's chat calls R by: `<plugin>:<name>`
       const rName = listedNameOf(r);
+
       const glebPersonal = await createRecord(
         liveApp,
         gleb,
         agentBody(recordName('Gleb personal agent'), { model: DEFAULT_MODEL }),
       );
+
       const glebOwn = await createRecord(
         liveApp,
         gleb,
         agentBody(recordName('Payments agent'), { model: DEFAULT_MODEL }),
       );
+
       const {
         records: [glebPayments],
       } = await shareThroughPlugin(liveApp, gleb, [glebOwn.id], {
@@ -586,8 +504,11 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         roleIds: [payments.id],
         enabledBy: [gleb],
       });
-      if (glebPayments === undefined)
+
+      if (glebPayments === undefined) {
         throw new Error('no plugin record of Payments');
+      }
+
       const listedR = (call: ModelCall): string[] =>
         listingHeads(call, CATALOGUE_HEADINGS.agents).filter((head) =>
           head.startsWith(`${rName} (`),
@@ -597,7 +518,13 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       const listed = 'INT-3 B: Boris writes';
       scriptTask(listed, [{ text: 'INT-3 B: the answer to Boris' }]);
       const borisThread = await firstMessage(boris, listed);
-      await untilAnswered(boris, borisThread, 'INT-3 B: the answer to Boris');
+
+      await untilHasAnswer(
+        api(boris),
+        borisThread,
+        'INT-3 B: the answer to Boris',
+      );
+
       expect(listedR(firstCallFor(listed))).toEqual([`${rName} (by Anya)`]);
 
       // Boris turns the plugin off; he writes again: R is gone from his list, which is read anew on every step
@@ -605,38 +532,51 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       const switchedOff = 'INT-3 B: Boris writes without R in the list';
       scriptTask(switchedOff, [{ text: 'INT-3 B: R is not in the list' }]);
       await api(boris).send(borisThread, switchedOff);
-      await untilAnswered(boris, borisThread, 'INT-3 B: R is not in the list');
+
+      await untilHasAnswer(
+        api(boris),
+        borisThread,
+        'INT-3 B: R is not in the list',
+      );
+
       expect(listedR(firstCallFor(switchedOff))).toEqual([]);
 
       // ... while Anya's own chat starts her personal agent (the run she restarts at the end of the row)
       const anyaText = 'INT-3 B: Anya starts her agent';
       const anyaTask = 'INT-3 B: the task of R from Anya';
+
       scriptTask(anyaText, [
         {
           calls: [startAgent('INT-3 B: R of Anya', anyaTask, name)],
         },
         { text: 'INT-3 B: Anya started R' },
       ]);
+
       scriptTask(anyaTask, [{ text: 'INT-3 B: the report of R for Anya' }]);
       const anyaThread = await firstMessage(anya, anyaText);
+
       const anyaRun = await untilAgent(
         anya,
         anyaThread,
         'INT-3 B: R of Anya',
         (node) => node.status === 'completed',
       );
-      await untilAnswered(anya, anyaThread, 'INT-3 B: Anya started R');
+
+      await untilHasAnswer(api(anya), anyaThread, 'INT-3 B: Anya started R');
 
       // Boris turns the plugin on; he sends a message with the chip of R: the root reads R's number and starts R
       // by its name, and the child is labelled with R and its author
       await setPluginEnabled(liveApp, boris, sreTools.plugin.id, true);
       const chipped = 'INT-3 B: Boris chose the agent of Anya';
       const chipTask = 'INT-3 B: the task of R by chip';
+
       scriptTask(chipText(chipped, { kind: 'agent', id: r.id, name: rName }), [
         { calls: [startAgent('INT-3 B: R by chip', chipTask, rName)] },
         { text: 'INT-3 B: R started by chip' },
       ]);
+
       scriptTask(chipTask, [{ text: 'INT-3 B: the report of R by chip' }]);
+
       const sent = await api(boris).raw(
         'post',
         `/threads/${borisThread}/messages`,
@@ -646,12 +586,15 @@ describe('library agents at run time: API integration (real AppModule + real Pos
           sendKey: randomUUID(),
         },
       );
+
       expect(sent.status).toBe(202);
-      const chippedView = await untilAnswered(
-        boris,
+
+      const chippedView = await untilHasAnswer(
+        api(boris),
         borisThread,
         'INT-3 B: R started by chip',
       );
+
       expect(
         chippedView.entries.flatMap((entry) =>
           entry.kind === 'user_message' && entry.content.text === chipped
@@ -659,7 +602,12 @@ describe('library agents at run time: API integration (real AppModule + real Pos
             : [],
         ),
       ).toEqual([{ id: r.id, kind: 'agent', name: rName }]);
-      const chipRun = agentNamed(chippedView, 'INT-3 B: R by chip');
+
+      const chipRun = agentNamed(
+        treeOf(chippedView.agents),
+        'INT-3 B: R by chip',
+      );
+
       expect([chipRun.origin, chipRun.firstRun]).toEqual([
         {
           recordId: r.id,
@@ -677,7 +625,7 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       // A chip the chat of Boris may not launch: one 404 for each, and the send leaves nothing behind. The run's
       // report wakes the chat once more (an unscripted answer ends the thread); the rows are read after it.
       await untilIdle(
-        boris,
+        api(boris),
         borisThread,
         (view) => {
           const last = view.entries.at(-1);
@@ -688,7 +636,9 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         },
         'the chat answering the report of the chip run',
       );
+
       const rowsBefore = await threadRows(boris, borisThread);
+
       const chipAnswer = async (recordId: string): Promise<ApiError> =>
         expectError(
           api(boris).raw('post', `/threads/${borisThread}/messages`, {
@@ -698,36 +648,48 @@ describe('library agents at run time: API integration (real AppModule + real Pos
           }),
           404,
         );
+
       const answers = [
         await chipAnswer(glebPersonal.id),
         await chipAnswer(glebPayments.id),
         await chipAnswer(randomUUID()),
         await chipAnswer('not-a-uuid'),
       ];
+
       await setPluginEnabled(liveApp, boris, sreTools.plugin.id, false);
       answers.push(await chipAnswer(r.id));
       await setPluginEnabled(liveApp, boris, sreTools.plugin.id, true);
+
       expect(answers.map((answer) => answer.errorCode)).toEqual(
         Array(answers.length).fill('RECORD_NOT_FOUND'),
       );
+
       for (const answer of answers) expect(answer).toEqual(answers[0]);
       expect(await threadRows(boris, borisThread)).toEqual(rowsBefore);
 
       // Boris starts R a second time: no longer his first run of it
       const again = 'INT-3 B: Boris starts R again';
       const againTask = 'INT-3 B: the second task of R';
+
       scriptTask(again, [
         { calls: [startAgent('INT-3 B: R the second time', againTask, rName)] },
         { text: 'INT-3 B: R started the second time' },
       ]);
+
       scriptTask(againTask, [{ text: 'INT-3 B: the second report of R' }]);
       await api(boris).send(borisThread, again);
-      const againView = await untilAnswered(
-        boris,
+
+      const againView = await untilHasAnswer(
+        api(boris),
         borisThread,
         'INT-3 B: R started the second time',
       );
-      const againRun = agentNamed(againView, 'INT-3 B: R the second time');
+
+      const againRun = agentNamed(
+        treeOf(againView.agents),
+        'INT-3 B: R the second time',
+      );
+
       expect([againRun.origin?.recordId, againRun.firstRun]).toEqual([
         r.id,
         false,
@@ -739,6 +701,7 @@ describe('library agents at run time: API integration (real AppModule + real Pos
       // A user with no right on the chat's model: the first message is refused with the model, and no root exists
       const dima = await newUser('Dima', []);
       const { id: dimaThread } = await api(dima).createThread();
+
       const firstRefused = await expectBody(
         api(dima).raw('post', `/threads/${dimaThread}/messages`, {
           text: 'INT-3 B: Dima writes without rights',
@@ -747,16 +710,19 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         409,
         StartRefusedErrorSchema,
       );
+
       expect([firstRefused.reason, firstRefused.model]).toEqual([
         'model_not_allowed',
         DEFAULT_MODEL,
       ]);
+
       expect(await rootSessions(dima.id)).toEqual({ total: 0, ofChat: 0 });
 
       // The administrator denies Anya R's model: her chat's start of R is refused with the model, and so is the
       // restart of her finished run of R; her conversation's agents do not change
       await personalModel(anya, 'deny', R_MODEL);
       const denied = 'INT-3 B: Anya starts R without the right to the model';
+
       scriptTask(denied, [
         {
           calls: [
@@ -769,30 +735,38 @@ describe('library agents at run time: API integration (real AppModule + real Pos
         },
         { text: 'INT-3 B: the model of R is denied' },
       ]);
+
       await api(anya).send(anyaThread, denied);
-      const deniedView = await untilAnswered(
-        anya,
+
+      const deniedView = await untilHasAnswer(
+        api(anya),
         anyaThread,
         'INT-3 B: the model of R is denied',
       );
+
       const deniedStart = lastResultOf(deniedView, START_AGENT);
+
       expect([
         deniedStart.outcome,
         deniedStart.refusalReason,
         deniedStart.refusalDetail,
       ]).toEqual(['refused', 'model_not_allowed', { model: R_MODEL }]);
+
       expect(treeOf(deniedView.agents).map((node) => node.agentId)).toEqual([
         anyaRun.agentId,
       ]);
+
       const restartRefused = await expectBody(
         api(anya).raw('post', `/agents/${anyaRun.agentId}/restart`),
         409,
         StartRefusedErrorSchema,
       );
+
       expect([restartRefused.reason, restartRefused.model]).toEqual([
         'model_not_allowed',
         R_MODEL,
       ]);
+
       expect(
         treeOf(await api(anya).threadAgents(anyaThread)).map(
           (node) => node.agentId,

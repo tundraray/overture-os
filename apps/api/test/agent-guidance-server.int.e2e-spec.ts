@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { skillScriptToolName } from '@overture-os/agents';
 import {
   CATALOGUE_HEADINGS,
   listUnder,
+  skillScriptToolName,
   toldState,
 } from '@overture-os/agents/testing';
 import {
@@ -32,7 +32,13 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  expectError,
+  untilAnswered,
+  type ChatApi,
+} from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -60,9 +66,11 @@ import {
 const TEST_TIMEOUT_MS = 120_000;
 /** The model of the file's built-in records: the chat and its agents run on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
+
 /** The lines the step puts before the two instruction texts. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
+
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
 /** The body of a skill record, auto-invocation on. */
@@ -111,32 +119,14 @@ async function openCard(
       ),
     `an open ${kind} card`,
   );
+
   const card = view.decisions.find(
     (decision) => decision.kind === kind && decision.status === 'open',
   );
-  if (card === undefined) throw new Error(`no open ${kind} card`);
-  return card;
-}
 
-/** Waits until the chat is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}"`,
-  );
+  if (card === undefined) throw new Error(`no open ${kind} card`);
+
+  return card;
 }
 
 describe('instructions, questions and skills: server integration (real AppModule + real Postgres, scripted model)', () => {
@@ -158,29 +148,37 @@ describe('instructions, questions and skills: server integration (real AppModule
     harness.model.completeText({ text: 'Conversation title' });
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
+
     const role = await allowRole(harness.app, admin, {
       name: 'guidance',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     roleId = role.id;
+
     user = async () => {
       const session = await createUser(harness.app, admin);
       users.push(session.id);
       await role.add(session);
       return session;
     };
+
     const leads = await allowRole(harness.app, admin, {
       name: 'guidance-leads',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     leadRoleId = leads.id;
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
+
     lead = async () => {
       const session = await user();
       await leads.add(session);
@@ -190,6 +188,7 @@ describe('instructions, questions and skills: server integration (real AppModule
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -214,6 +213,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       'SELECT instructions FROM app.identity_users WHERE id = $1',
       [userId],
     );
+
     return rows[0]?.instructions;
   }
 
@@ -238,6 +238,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       const edited = 'AG1-SECRET edited by the user: answer in English';
       const firstTask = 'AG-INT-1: remember that I like short answers';
       const secondTask = 'AG-INT-1: remember my language';
+
       const first = harness.model.script(
         { task: firstTask },
         [
@@ -252,6 +253,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         ],
         { thereafter: { text: 'Not saved.' } },
       );
+
       const second = harness.model.script(
         { task: secondTask },
         [
@@ -266,17 +268,21 @@ describe('instructions, questions and skills: server integration (real AppModule
         ],
         { thereafter: { text: 'Saved.' } },
       );
+
       const { id: threadId } = await apiA.createThread();
 
       // The first card: shown with the proposal, nothing saved; another user cannot decide it; the owner declines
       await apiA.send(threadId, firstTask);
+
       const firstCard = await openCard(
         apiA,
         threadId,
         IDENTITY_INSTRUCTIONS_CONFIRMATION,
       );
+
       expect(firstCard.content).toEqual({ text: declined });
       expect(await instructionsOf(a.id)).toBe('');
+
       const hijack = await expectError(
         apiB.raw('post', `/decisions/${firstCard.decisionId}`, {
           approve: true,
@@ -284,20 +290,25 @@ describe('instructions, questions and skills: server integration (real AppModule
         }),
         404,
       );
+
       expect(hijack.errorCode).toBe('DECISION_NOT_FOUND');
+
       expect(
         await apiA.decide(firstCard.decisionId, { approve: false }),
       ).toEqual({ outcome: 'resolved' });
+
       await untilAnswered(apiA, threadId, 'Not saved.');
       expect(await instructionsOf(a.id)).toBe('');
 
       // The second card: a too long edit is refused and leaves it open; the approved edit is what is saved
       await apiA.send(threadId, secondTask);
+
       const secondCard = await openCard(
         apiA,
         threadId,
         IDENTITY_INSTRUCTIONS_CONFIRMATION,
       );
+
       const tooLong = await expectError(
         apiA.raw('post', `/decisions/${secondCard.decisionId}`, {
           approve: true,
@@ -305,14 +316,17 @@ describe('instructions, questions and skills: server integration (real AppModule
         }),
         400,
       );
+
       expect(tooLong.errorCode).toBe('INVALID_ARGUMENTS');
       expect(await instructionsOf(a.id)).toBe('');
+
       expect(
         await apiA.decide(secondCard.decisionId, {
           approve: true,
           args: { text: edited },
         }),
       ).toEqual({ outcome: 'resolved' });
+
       const saved = await untilAnswered(apiA, threadId, 'Saved.');
       expect(await instructionsOf(a.id)).toBe(edited);
       expect(await instructionsOf(b.id)).toBe('AG1-B: answer in German');
@@ -326,16 +340,20 @@ describe('instructions, questions and skills: server integration (real AppModule
           `Saved: the personal instruction is now ${edited.length} characters long.`,
         ],
       ]);
+
       // Neither the audit table nor the log (it goes to Sentry) holds any of the three texts
       const { rows: audited } = await harness.pool.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM app.audit_events e WHERE row_to_json(e)::text LIKE '%AG1-SECRET%'`,
       );
+
       expect(audited).toEqual([{ count: 0 }]);
+
       expect(
         harness.log.some((line) =>
           line.includes('personal instructions saved'),
         ),
       ).toBe(true);
+
       expect(harness.log.filter((line) => line.includes('AG1-SECRET'))).toEqual(
         [],
       );
@@ -344,6 +362,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       expect(
         first.calls.filter((call) => toldState(call).includes('AG1-SECRET')),
       ).toEqual([]);
+
       expect(second.calls.map(toldState).at(-1)).toContain(
         `${PERSONAL_HEADING}\n${edited}`,
       );
@@ -358,6 +377,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       const b = await user();
       const apiA = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
+
       const steps = [
         {
           kind: 'choice',
@@ -382,13 +402,16 @@ describe('instructions, questions and skills: server integration (real AppModule
           ],
         },
       ];
+
       const askTask = 'AG-INT-2: build me a report';
       const skipTask = 'AG-INT-2: and one more report';
+
       const asking = harness.model.script(
         { task: askTask },
         [{ calls: [{ tool: ASK_USER_TOOL, args: { steps } }] }],
         { thereafter: { text: 'Report built.' } },
       );
+
       const skipping = harness.model.script(
         { task: skipTask },
         [
@@ -403,10 +426,12 @@ describe('instructions, questions and skills: server integration (real AppModule
         ],
         { thereafter: { text: 'Second report built.' } },
       );
+
       const answers = {
         values: { period: ['Month'], parts: ['Tables', 'Charts'] },
         other: { parts: 'Also the totals' },
       };
+
       const { id: threadId } = await apiA.createThread();
 
       // The card carries the form and the conversation waits for its owner
@@ -423,7 +448,9 @@ describe('instructions, questions and skills: server integration (real AppModule
         }),
         404,
       );
+
       expect(foreign.errorCode).toBe('DECISION_NOT_FOUND');
+
       const refused = await expectBody(
         apiA.raw('post', `/decisions/${card.decisionId}`, {
           approve: true,
@@ -432,25 +459,32 @@ describe('instructions, questions and skills: server integration (real AppModule
         400,
         AnswersInvalidErrorSchema,
       );
+
       expect(refused.violations).toEqual([{ id: 'city', kind: 'unknown_id' }]);
+
       expect(
         (await openCard(apiA, threadId, AGENTS_QUESTION_CONFIRMATION))
           .decisionId,
       ).toBe(card.decisionId);
+
       expect(asking.calls).toHaveLength(1);
 
       // The owner answers: the run goes on with the answers, each under its question
       expect(
         await apiA.decide(card.decisionId, { approve: true, answers }),
       ).toEqual({ outcome: 'resolved' });
+
       const answered = await untilAnswered(apiA, threadId, 'Report built.');
       const answeredInput = JSON.stringify(asking.calls.at(-1)?.messages);
+
       expect(answeredInput).toContain(
         '1. Period: Which period should the report cover?\\nAnswer: Month',
       );
+
       expect(answeredInput).toContain(
         '2. Parts: Which parts do you need?\\nAnswer: Tables; Charts; own answer: Also the totals',
       );
+
       expect(
         answered.decisions.find(
           (decision) => decision.decisionId === card.decisionId,
@@ -459,20 +493,26 @@ describe('instructions, questions and skills: server integration (real AppModule
 
       // The owner skips the next card: the model reads "no answer", not "nobody can answer"
       await apiA.send(threadId, skipTask);
+
       const skipped = await openCard(
         apiA,
         threadId,
         AGENTS_QUESTION_CONFIRMATION,
       );
+
       expect(await apiA.decide(skipped.decisionId, { approve: true })).toEqual({
         outcome: 'resolved',
       });
+
       const done = await untilAnswered(apiA, threadId, 'Second report built.');
       const skippedInput = JSON.stringify(skipping.calls.at(-1)?.messages);
+
       expect(skippedInput).toContain(
         '1. Period: Which period should the report cover?\\nAnswer: no answer',
       );
+
       expect(skippedInput).not.toContain('Nobody can answer');
+
       expect(
         done.decisions.find(
           (decision) => decision.decisionId === skipped.decisionId,
@@ -499,13 +539,16 @@ describe('instructions, questions and skills: server integration (real AppModule
       const personalB = 'AG3-PERSONAL-B: call me Boris';
       await seedInstructions(a.id, personalA);
       await seedInstructions(b.id, personalB);
+
       const readOrganisation = () =>
         expectBody(
           apiRequest(harness.app, admin, 'get', '/admin/instructions'),
           200,
           OrganisationInstructionsSchema,
         );
+
       const before = await readOrganisation();
+
       try {
         // The administrator writes the text; a plain user can neither read nor replace it
         await expectBody(
@@ -515,18 +558,22 @@ describe('instructions, questions and skills: server integration (real AppModule
           200,
           OrganisationInstructionsSchema,
         );
+
         for (const refused of [
           apiA.raw('get', '/admin/instructions'),
           apiA.raw('put', '/admin/instructions', { text: 'AG3 hijacked' }),
-        ])
+        ]) {
           expect((await expectError(refused, 403)).errorCode).toBe(
             'ADMIN_REQUIRED',
           );
+        }
+
         expect((await readOrganisation()).text).toBe(organisation);
 
         const rootTask = 'AG-INT-3: A starts a helper';
         const helperTask = 'AG-INT-3: the helper assignment of A';
         const ownTask = 'AG-INT-3: B asks something';
+
         const rootOfA = harness.model.script(
           { task: rootTask },
           [
@@ -545,16 +592,20 @@ describe('instructions, questions and skills: server integration (real AppModule
           ],
           { thereafter: { text: 'A noted.' } },
         );
+
         const helperOfA = harness.model.script({ task: helperTask }, [], {
           thereafter: { text: 'Helper done.' },
         });
+
         const rootOfB = harness.model.script({ task: ownTask }, [], {
           thereafter: { text: 'B answered.' },
         });
+
         const { id: threadA } = await apiA.createThread();
         await apiA.send(threadA, rootTask);
         const { id: threadB } = await apiB.createThread();
         await apiB.send(threadB, ownTask);
+
         await waitFor(
           () => apiA.history(threadA),
           (view) =>
@@ -563,21 +614,26 @@ describe('instructions, questions and skills: server integration (real AppModule
             view.entries.at(-1)?.kind === 'model_answer',
           "A's chat after the helper's report",
         );
+
         await untilAnswered(apiB, threadB, 'B answered.');
 
         const promptsOfA = [...rootOfA.calls, ...helperOfA.calls].map(
           toldState,
         );
+
         // The chat's two calls and the helper's one
         expect(promptsOfA.length).toBeGreaterThanOrEqual(3);
         expect(helperOfA.calls.length).toBeGreaterThanOrEqual(1);
+
         for (const prompt of promptsOfA) {
           expect(prompt).toContain(`${ORGANISATION_HEADING}\n${organisation}`);
           expect(prompt).toContain(`${PERSONAL_HEADING}\n${personalA}`);
           expect(prompt).not.toContain('AG3-PERSONAL-B');
         }
+
         const promptsOfB = rootOfB.calls.map(toldState);
         expect(promptsOfB.length).toBeGreaterThanOrEqual(1);
+
         for (const prompt of promptsOfB) {
           expect(prompt).toContain(`${ORGANISATION_HEADING}\n${organisation}`);
           expect(prompt).toContain(`${PERSONAL_HEADING}\n${personalB}`);
@@ -604,6 +660,7 @@ describe('instructions, questions and skills: server integration (real AppModule
           message?: unknown;
           fields?: Record<string, unknown>;
         };
+
         return record.message === message ? [record.fields ?? {}] : [];
       } catch {
         return [];
@@ -632,6 +689,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       const apiA = chatApi(harness.app, a);
 
       const ownText = 'AG4 own procedure: first check the totals, then answer';
+
       const ownSkill = await createRecord(
         harness.app,
         a,
@@ -649,6 +707,7 @@ describe('instructions, questions and skills: server integration (real AppModule
           ],
         }),
       );
+
       const foreignSkill = await createRecord(
         harness.app,
         b,
@@ -656,6 +715,7 @@ describe('instructions, questions and skills: server integration (real AppModule
           text: 'AG4-FOREIGN-SECRET steps',
         }),
       );
+
       const skilled = await createRecord(
         harness.app,
         a,
@@ -676,6 +736,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         ),
         422,
       );
+
       expect([unseen.errorCode, unseen.reason]).toEqual([
         'RECORD_REJECTED',
         'skill_not_visible',
@@ -683,6 +744,7 @@ describe('instructions, questions and skills: server integration (real AppModule
 
       // A plugin agent that preloads the plugin's skill, given to `a`; then the skill leaves the plugin with the next release
       const plugin = await createPlugin(harness.app, leader, pluginName('ag4'));
+
       const pluginSkill = await copyIntoPlugin(
         harness.app,
         leader,
@@ -697,6 +759,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         ).id,
         plugin.id,
       );
+
       const pluginAgentCopy = await copyIntoPlugin(
         harness.app,
         leader,
@@ -711,7 +774,9 @@ describe('instructions, questions and skills: server integration (real AppModule
         ).id,
         plugin.id,
       );
+
       if (pluginAgentCopy.kind !== 'agent') throw new Error('not an agent');
+
       const pluginAgent = await putRecord(
         harness.app,
         leader,
@@ -724,41 +789,53 @@ describe('instructions, questions and skills: server integration (real AppModule
           content: { ...pluginAgentCopy.content, skills: [pluginSkill.id] },
         },
       );
+
       if (pluginAgent.kind !== 'agent') throw new Error('not an agent');
+
       await releasePlugin(harness.app, leader, plugin.id);
+
       await setPluginAudience(harness.app, leader, plugin.id, {
         userIds: [a.id],
       });
+
       await setPluginEnabled(harness.app, a, plugin.id);
+
       const removed = await apiRequest(
         harness.app,
         leader,
         'delete',
         `/library/${pluginSkill.id}`,
       );
+
       expect(removed.status).toBe(204);
       await releasePlugin(harness.app, leader, plugin.id);
+
       // `a` is not the plugin's lead: he already reads the record under its listed name, `<plugin>:<name>`
       const pluginAgentName = (await getRecord(harness.app, a, pluginAgent.id))
         .name;
 
       const scriptTool = skillScriptToolName(ownSkill.id, 'sum');
+
       const refusedRead = (name: string) => [
         'refused',
         'record_unavailable',
         `There is no skill "${name}" in your catalogue.`,
       ];
+
       const rootTask = 'AG-INT-4: use the skills';
       const helperTask = 'AG-INT-4: the skilled helper assignment';
       const namedTask = 'AG-INT-4: an agent under the name of a skill';
       const pluginTask = 'AG-INT-4: the plugin agent assignment';
+
       const readBoth = [
         { tool: READ_SKILL_TOOL, args: { name: ownSkill.name } },
         { tool: READ_SKILL_TOOL, args: { name: foreignSkill.name } },
       ];
+
       const named = harness.model.script({ task: namedTask }, [], {
         thereafter: { text: 'Named done.' },
       });
+
       const root = harness.model.script(
         { task: rootTask },
         [
@@ -796,16 +873,20 @@ describe('instructions, questions and skills: server integration (real AppModule
         ],
         { thereafter: { text: 'Root done.' } },
       );
+
       const helper = harness.model.script(
         { task: helperTask },
         [{ calls: readBoth }],
         { thereafter: { text: 'Helper done.' } },
       );
+
       const pluginRun = harness.model.script({ task: pluginTask }, [], {
         thereafter: { text: 'Plugin agent done.' },
       });
+
       const { id: threadId } = await apiA.createThread();
       await apiA.send(threadId, rootTask);
+
       const view = await waitFor(
         () => apiA.history(threadId),
         (read) =>
@@ -821,19 +902,25 @@ describe('instructions, questions and skills: server integration (real AppModule
         ['success', null, expect.stringContaining(ownText)],
         refusedRead(foreignSkill.name),
       ]);
+
       const [firstCall] = root.calls;
       if (firstCall === undefined) throw new Error('the chat made no call');
+
       const catalogue = listUnder(firstCall, CATALOGUE_HEADINGS.skills).join(
         '\n',
       );
+
       expect(catalogue).toContain(ownSkill.name);
       expect(catalogue).not.toContain(foreignSkill.name);
+
       // The script of the read skill is a tool of the next step and runs
       expect(resultsOf(view, scriptTool)).toEqual([
         ['success', null, 'AG4 script ran'],
       ]);
+
       // a skill's name starts what a missing name starts, a temporary agent: the skill's text is not its prompt
       expect(named.calls.length).toBeGreaterThanOrEqual(1);
+
       expect(
         named.calls.filter((call) => toldState(call).includes(ownText)),
       ).toEqual([]);
@@ -843,6 +930,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         view.agents.find((agent) => agent.description === 'AG4 skilled helper')
           ?.agentId ?? '',
       );
+
       expect(resultsOf(helperPage, READ_SKILL_TOOL)).toEqual([
         ['success', null, expect.stringContaining(ownText)],
         refusedRead(foreignSkill.name),
@@ -853,6 +941,7 @@ describe('instructions, questions and skills: server integration (real AppModule
       expect(pluginRun.calls[0]?.instructions).toContain(
         pluginAgent.content.prompt,
       );
+
       expect(
         logged('preloaded skills read').filter(
           (fields) =>
@@ -870,6 +959,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         ...named.calls,
         ...pluginRun.calls,
       ]);
+
       expect(
         ['AG4-FOREIGN-SECRET', 'AG4-PLUGIN-SECRET'].filter((secret) =>
           allCalls.includes(secret),
@@ -884,6 +974,7 @@ describe('instructions, questions and skills: server integration (real AppModule
     async () => {
       const a = await user();
       const apiA = chatApi(harness.app, a);
+
       const report = {
         title: 'AG5 report',
         blocks: [
@@ -891,12 +982,15 @@ describe('instructions, questions and skills: server integration (real AppModule
           { kind: 'metrics', items: [{ label: 'Tasks', value: '3' }] },
         ],
       };
+
       const malformed = {
         blocks: [
           { kind: 'table', columns: ['Task', 'State'], rows: [['Build']] },
         ],
       };
+
       const task = 'AG-INT-5: show the results';
+
       harness.model.script(
         { task },
         [
@@ -909,6 +1003,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         ],
         { thereafter: { text: 'Shown.' } },
       );
+
       const { id: threadId } = await apiA.createThread();
       await apiA.send(threadId, task);
       const view = await untilAnswered(apiA, threadId, 'Shown.');
@@ -921,6 +1016,7 @@ describe('instructions, questions and skills: server integration (real AppModule
           'blocks.0.rows.0: One cell per column is required',
         ],
       ]);
+
       // The arguments the web renders the report from come back as the model wrote them
       expect(
         view.entries.flatMap((entry) =>
@@ -932,6 +1028,7 @@ describe('instructions, questions and skills: server integration (real AppModule
         [PRESENT_TOOL, report],
         [PRESENT_TOOL, malformed],
       ]);
+
       expect(
         view.entries.find(
           (entry) =>

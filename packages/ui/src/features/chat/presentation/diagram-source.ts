@@ -9,6 +9,7 @@ const QUOTED = /"[^"]*"/g;
  */
 const INLINE_IMAGE =
   /((?:^|,)\s*["']?img["']?\s*:\s*)(?:"\s*(?:https?:|\/\/)[^"]*"|'\s*(?:https?:|\/\/)[^']*'|(?:https?:|\/\/)[^,]*)|"[^"]*"/gi;
+
 const LINE_IMAGE =
   /((?:^|\n)\s*["']?img["']?\s*:\s*)(?:"\s*(?:https?:|\/\/)[^"]*"|'\s*(?:https?:|\/\/)[^']*'|(?:https?:|\/\/)[^\n]*)|"[^"]*"/gi;
 
@@ -19,11 +20,13 @@ const LINE_IMAGE =
 export function withoutExternalImages(source: string): string {
   return source.replaceAll(NODE_DATA, (_, data: string) => {
     const inLines = data.replaceAll(QUOTED, '').includes('\n');
+
     const emptied = data.replace(
       inLines ? LINE_IMAGE : INLINE_IMAGE,
       (match: string, key: string | undefined) =>
         key === undefined ? match : `${key}""`,
     );
+
     return `@{${emptied}}`;
   });
 }

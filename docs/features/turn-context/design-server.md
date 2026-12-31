@@ -118,7 +118,7 @@ Follows the [code system](../../code-system/README.md).
 | Условие лимита в захвате | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | условие запроса поиска готовой задачи и частичный индекс по владельцу работающих задач |
 | Модель в событии истории | — | extended | поле содержимого `event`; `chat.model` и модель корня в дереве агентов — модели следующего и текущего хода, а не упавшего вызова (KD-8) |
 | Сборщик сообщений провайдера `buildProviderMessages` | — | extended | пропускает `failed` и `continued`, как записи состояния вызова (KD-5) |
-| Время шага | `CLOCK` runtime | reused | тот же токен часов, что у `ModelClient`; тесты фиксируют дату |
+| Время шага | системное время, `new Date()` | reused | то же время, что у `ModelClient`; тесты задают дату через `vi.setSystemTime` |
 
 ## Acceptance Criteria
 
@@ -696,3 +696,4 @@ stateDiagram-v2
 | 1.8 | 2026-12-24 | `retryable` — `false` и при отказе модели отвечать (`model_refused`) |
 | 1.9 | 2026-12-26 | По коду: агента отдают дерево беседы и история агента |
 | 1.10 | 2026-12-30 | Режим согласования держится и при открытой карточке `propose_steps` корня (KD-4, Flow 2, инвариант 1; personal-assistant design-core) |
+| 1.11 | 2026-12-31 | По коду: время шага — системное (Building-block Inventory) |

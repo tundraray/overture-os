@@ -11,10 +11,9 @@ import {
   type ItemRef,
 } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { ConfirmDialog, FormError } from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { ItemShareDialog } from './item-share-dialog';
 
@@ -66,6 +65,7 @@ export function useOwnerActions(
               id,
               ...describeApiError(cause),
             });
+
             return <FormError>{t('failed')}</FormError>;
           }}
         />
@@ -86,6 +86,7 @@ export function useDocumentDownload(): (
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const t = useTranslations('chat.files');
+
   return async (id, title) => {
     try {
       const { text } = await apiClient.getDocument(id);
@@ -95,6 +96,7 @@ export function useDocumentDownload(): (
         id,
         ...describeApiError(error),
       });
+
       toast.error(t('downloadFailed', { name: title }));
     }
   };

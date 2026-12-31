@@ -13,8 +13,10 @@ export async function issueLoginRequest(
   request: NewIdentityLoginRequestRow,
 ): Promise<string> {
   const expired = await providers.deleteExpiredLoginRequests();
-  if (expired > 0)
+  if (expired > 0) {
     logger.debug('expired sign-in requests deleted', { count: expired });
+  }
+
   return providers.insertLoginRequest({
     ...request,
     expiresAt: new Date(Date.now() + LOGIN_REQUEST_TTL_MS),

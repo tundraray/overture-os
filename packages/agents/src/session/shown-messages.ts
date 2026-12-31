@@ -45,10 +45,12 @@ export class ShownMessages {
     entries: readonly Entry[],
   ): Promise<Entry[]> {
     const stored: readonly HistoryEntry[] = entries;
+
     const shown = await this.contents(
       readerId,
       stored.filter(isMessage).map((entry) => entry.content),
     );
+
     // A message's content keeps its shape; TypeScript cannot correlate it with the kind across the spread.
     return entries.map((entry) =>
       isMessage(entry)
@@ -66,12 +68,15 @@ export class ShownMessages {
       readerId,
       messages.flatMap(({ mentions }) => mentions),
     );
+
     const fileIds = messages.flatMap(({ files }) => files.map(({ id }) => id));
+
     const hidden = new Set(
       fileIds.length === 0
         ? []
         : await this.fileRows.hiddenSnapshots(fileIds, readerId),
     );
+
     return (message) => ({
       ...message,
       files: message.files.filter((file) => !hidden.has(file.id)),
@@ -107,11 +112,13 @@ export class ShownMessages {
     const rootIds = mentions.flatMap(
       (mention) => mentionedRootOf(mention) ?? [],
     );
+
     const closed = new Set(
       rootIds.length === 0
         ? []
         : await this.conversationRows.closedRoots(rootIds, readerId),
     );
+
     return (mention) => {
       const rootId = mentionedRootOf(mention);
       return rootId !== null && closed.has(rootId);

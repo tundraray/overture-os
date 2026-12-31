@@ -15,6 +15,7 @@ export function parseOrValidationFailed<T extends ZodType>(
   if (result.success) {
     return result.data;
   }
+
   throw apiError(
     400,
     'VALIDATION_FAILED',

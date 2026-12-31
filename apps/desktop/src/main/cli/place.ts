@@ -28,6 +28,7 @@ const PlaceSchema = z.object({
   /** The names on the disk by the ids of the files. */
   files: z.record(z.string(), z.string()),
 });
+
 export type Place = z.infer<typeof PlaceSchema>;
 
 type SavedPlace =
@@ -50,8 +51,10 @@ const nameOf = (id: string) =>
 
 const placeFolder = (userId: string, placeId: string) =>
   join(employeeFolder(userId), 'places', nameOf(placeId));
+
 const placeFile = (userId: string, placeId: string) =>
   join(placeFolder(userId, placeId), 'place.json');
+
 const sessionFile = (userId: string, conversationId: string) =>
   join(
     employeeFolder(userId),
@@ -129,14 +132,17 @@ async function download(
     method: 'GET',
     signal,
   });
+
   if (!response.ok) {
     const refusal = apiErrorFields(
       await response.json().catch(() => undefined),
     );
+
     throw new DownloadError(
       refusal?.bodyMessage ?? `The server answered ${response.status}.`,
     );
   }
+
   const bytes = Buffer.from(await response.arrayBuffer());
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, bytes);
@@ -150,6 +156,7 @@ async function folderFor(
 ): Promise<string | null> {
   if (saved?.used || source === null) return saved?.folder ?? null;
   if ('folder' in source) return source.folder;
+
   return (await readProject(userId, source.projectId)).folder;
 }
 
@@ -180,22 +187,26 @@ export async function preparePlace(
   if (!(await folderOpens(folder))) return { status: 'folder_unavailable' };
 
   const names: Place['files'] = {};
+
   for (const file of files) {
     const name = safeName(file.name);
     const target = join(filesFolder(userId, placeId), file.id, name);
     names[file.id] = name;
     if (saved?.files[file.id] === name && (await isFile(target))) continue;
+
     try {
       await download(file, target, send, signal);
     } catch (error) {
       const reason =
         error instanceof DownloadError ? error.message : failureText(error);
+
       // The original message may hold the path.
       logger.info('file of a place not saved', {
         fileId: file.id,
         errorName: (error as Error).name,
         code: (error as NodeJS.ErrnoException).code,
       });
+
       return {
         status: 'file_not_saved',
         file: file.name,
@@ -203,6 +214,7 @@ export async function preparePlace(
       };
     }
   }
+
   const place = await changeJsonFile(
     placeFile(userId, placeId),
     PlaceSchema,
@@ -213,6 +225,7 @@ export async function preparePlace(
       files: { ...now?.files, ...names },
     }),
   );
+
   logger.info('place prepared', { files: files.length });
   return { status: 'ready', place };
 }

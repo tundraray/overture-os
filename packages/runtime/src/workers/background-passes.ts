@@ -27,6 +27,7 @@ export class BackgroundPasses {
     if (this.passes.some((registered) => registered.name === pass.name)) {
       throw new Error(`Background pass "${pass.name}" is already registered`);
     }
+
     this.passes.push(pass);
   }
 

@@ -54,12 +54,15 @@ export class AgentFactory {
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
     const agentClass = AGENT_CLASSES[ctx.type];
-    if (agentClass === undefined)
+    if (agentClass === undefined) {
       throw new Error(
         `Task ${ctx.taskId} of type "${ctx.type}" is not an agent's`,
       );
+    }
+
     const agent = await this.moduleRef.create(agentClass);
     await agent.start(ctx);
+
     this.logger.info('agent started for its step', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -68,6 +71,7 @@ export class AgentFactory {
       stepNo: ctx.stepNo,
       durationMs: Date.now() - startedAt,
     });
+
     return agent.step(ctx);
   }
 }

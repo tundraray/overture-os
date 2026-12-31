@@ -16,7 +16,7 @@ import {
 
 import { SYSTEM_ACTOR } from '../src/audit/audit-log';
 
-import { expectBody, expectError } from './support/api';
+import { expectBody, expectRefusal, expectSignInRefused } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { apiRequest, createUser, signInWithPassword } from './support/session';
 
@@ -40,16 +40,21 @@ const COMMAND_SOURCES = [
 function assertCommandBuilt(): void {
   const entry = join(API_DIR, COMMAND_ENTRY);
   const hint = 'run `pnpm --filter api build` before this test';
-  if (!existsSync(entry))
+  if (!existsSync(entry)) {
     throw new Error(`${COMMAND_ENTRY} is missing: ${hint}`);
+  }
+
   const builtAt = statSync(entry).mtimeMs;
+
   const stale = COMMAND_SOURCES.filter(
     (source) => statSync(join(API_DIR, source)).mtimeMs > builtAt,
   );
-  if (stale.length > 0)
+
+  if (stale.length > 0) {
     throw new Error(
       `${COMMAND_ENTRY} is older than ${stale.join(', ')}: ${hint}`,
     );
+  }
 }
 
 /** An `@AdminOnly` route every check of the admin right calls. */
@@ -78,19 +83,24 @@ function runSuperAdminCommand(
   const databaseUrl = harness.app
     .get(ConfigService)
     .getOrThrow<string>('DATABASE_URL');
+
   const child = spawn(
     process.execPath,
     ['--env-file-if-exists=.env', COMMAND_ENTRY, ...args],
     { cwd: API_DIR, env: { ...process.env, DATABASE_URL: databaseUrl } },
   );
+
   let stdout = '';
   let stderr = '';
+
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
     stdout += chunk;
   });
+
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
     stderr += chunk;
   });
+
   return new Promise((resolve, reject) => {
     child.once('error', reject);
     child.stdin.once('error', reject);
@@ -123,6 +133,7 @@ async function accountRows(
     'SELECT id, status, password_hash AS "passwordHash" FROM app.identity_users WHERE login = $1',
     [login],
   );
+
   return rows;
 }
 
@@ -132,29 +143,6 @@ function expectNoSecretsIn(run: CommandRun, secrets: readonly string[]): void {
     expect(run.stdout).not.toContain(secret);
     expect(run.stderr).not.toContain(secret);
   }
-}
-
-async function expectRefusal(
-  response: ReturnType<typeof apiRequest>,
-  status: number,
-  errorCode: string,
-): Promise<void> {
-  expect((await expectError(response, status)).errorCode).toBe(errorCode);
-}
-
-function expectSignInRefused(
-  login: string,
-  password: string,
-  errorCode: 'INVALID_CREDENTIALS' | 'ACCOUNT_DISABLED',
-): Promise<void> {
-  return expectRefusal(
-    apiRequest(harness.app, null, 'post', '/auth/password', {
-      login,
-      password,
-    }),
-    401,
-    errorCode,
-  );
 }
 
 describe('enterprise-access / identity - E2E (operator command + real Postgres)', () => {
@@ -169,6 +157,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       'DELETE FROM app.identity_users WHERE id = ANY($1::uuid[])',
       [createdUserIds],
     );
+
     await harness?.close();
   }, TEST_TIMEOUT_MS);
 
@@ -183,6 +172,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       // A password typed as an argument is refused without echoing it, and no account is made.
       const typedPassword = `typed-${randomUUID()}`;
       const typedLogin = `igor-typed-${randomUUID()}`;
+
       for (const args of [
         [...igorArgs(typedLogin), '--password', typedPassword],
         [...igorArgs(typedLogin), typedPassword],
@@ -191,6 +181,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         expect(refused.exitCode).toBe(1);
         expectNoSecretsIn(refused, [typedPassword, firstPassword]);
       }
+
       expect(await accountRows(typedLogin)).toEqual([]);
 
       // Step 1 - When: the operator runs the command with the password on standard input;
@@ -199,14 +190,18 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         igorArgs(login),
         firstPassword,
       );
+
       expect(created.exitCode).toBe(0);
       const [account, ...extra] = await accountRows(login);
       expect(extra).toEqual([]);
+
       expect(account).toMatchObject({
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         status: 'active',
       });
+
       if (account === undefined) throw new Error(`No account for ${login}`);
+
       createdUserIds.push(account.id);
       expect(created.stdout).toContain('Super-administrator created');
       expect(created.stdout).toContain(account.id);
@@ -216,32 +211,42 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       // holds the command's change with actor `system`
       let igor = await signInWithPassword(app, login, firstPassword);
       expect(igor.id).toBe(account.id);
+
       const me = await expectBody(
         apiRequest(app, igor, 'get', '/auth/me'),
         200,
         CurrentUserSchema,
       );
+
       expect(me.isAdmin).toBe(true);
+
       const roles = await expectBody(
         apiRequest(app, igor, 'get', ADMIN_ROUTE),
         200,
         RoleListSchema,
       );
+
       const builtinRole = roles.find(
         (role) => role.builtinKind === 'super_admin',
       );
-      if (builtinRole === undefined)
+
+      if (builtinRole === undefined) {
         throw new Error('No built-in role in GET /admin/roles');
+      }
+
       const builtin = { id: builtinRole.id, name: builtinRole.name };
+
       const igorView = await expectBody(
         apiRequest(app, igor, 'get', `/admin/users/${igor.id}`),
         200,
         AdminUserDetailSchema,
       );
+
       expect(igorView).toMatchObject({
         status: 'active',
         adminRight: { roles: [builtin] },
       });
+
       const { rows: audit } = await harness.pool.query<{
         before: unknown;
         after: unknown;
@@ -251,6 +256,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           ORDER BY at, id`,
         [SYSTEM_ACTOR, igor.id],
       );
+
       expect(audit).toEqual([
         {
           before: null,
@@ -261,11 +267,13 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       // Step 3 - When: delete, rename and take the admin right off the built-in role;
       // Then: 409 BUILTIN_ROLE each, and the role is unchanged
       const builtinPath = `/admin/roles/${builtin.id}`;
+
       await expectRefusal(
         apiRequest(app, igor, 'delete', builtinPath),
         409,
         'BUILTIN_ROLE',
       );
+
       for (const change of [
         { name: `e2e-renamed-${randomUUID()}` },
         { isAdmin: false },
@@ -276,6 +284,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           'BUILTIN_ROLE',
         );
       }
+
       expect(
         await expectBody(
           apiRequest(app, igor, 'get', builtinPath),
@@ -291,6 +300,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
       // Step 4 - Assigning the built-in role to another user gives him the admin right, as any role
       const user = await createUser(app, igor);
       createdUserIds.push(user.id);
+
       await expectBody(
         apiRequest(
           app,
@@ -301,6 +311,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         200,
         AdminUserDetailSchema,
       );
+
       await expectBody(
         apiRequest(app, user, 'get', ADMIN_ROUTE),
         200,
@@ -317,11 +328,18 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           AdminUserSummarySchema,
         ),
       ).toMatchObject({ status: 'disabled' });
-      await expectSignInRefused(login, firstPassword, 'ACCOUNT_DISABLED');
+
+      await expectSignInRefused(
+        harness.app,
+        login,
+        firstPassword,
+        'ACCOUNT_DISABLED',
+      );
 
       const repaired = await runSuperAdminCommand(igorArgs(login), newPassword);
       expect(repaired.exitCode).toBe(0);
       const repairedRows = await accountRows(login);
+
       expect(repairedRows).toEqual([
         {
           id: account.id,
@@ -329,7 +347,9 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           passwordHash: expect.any(String),
         },
       ]);
+
       expect(repaired.stdout).toContain('Super-administrator repaired');
+
       // The repair ends the account's sessions, as a password reset does.
       expect(
         (
@@ -339,14 +359,22 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
           )
         ).rowCount,
       ).toBe(0);
+
       expectNoSecretsIn(repaired, [
         newPassword,
         repairedRows[0]?.passwordHash ?? '',
       ]);
 
-      await expectSignInRefused(login, firstPassword, 'INVALID_CREDENTIALS');
+      await expectSignInRefused(
+        harness.app,
+        login,
+        firstPassword,
+        'INVALID_CREDENTIALS',
+      );
+
       igor = await signInWithPassword(app, login, newPassword);
       expect(igor.id).toBe(account.id);
+
       expect(
         (
           await expectBody(
@@ -368,6 +396,7 @@ describe('enterprise-access / identity - E2E (operator command + real Postgres)'
         200,
         AdminUserDetailSchema,
       );
+
       await expectRefusal(
         apiRequest(app, user, 'get', ADMIN_ROUTE),
         403,

@@ -15,13 +15,16 @@ describe('pairBrief', () => {
     'keeps both answers in order with attempt first = %s',
     (attemptFirst, [first, second]) => {
       const brief = pairBrief(PAST, BASE, ATTEMPT, attemptFirst);
+
       const answers = brief.matchAll(
         /<data\b[^>]*\bsource="answer of run (\d+)"[^>]*>\s*([^<]+?)\s*<\/data>/g,
       );
+
       expect(Array.from(answers, ([, run, text]) => [run, text])).toEqual([
         ['1', first],
         ['2', second],
       ]);
+
       expect(brief).not.toMatch(/version|hypothesis|cost|attempt|base/i);
     },
   );

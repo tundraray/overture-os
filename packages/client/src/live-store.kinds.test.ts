@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createLiveStore, type LiveEventSource } from './live-store';
+import { createLiveStore } from './live-store';
 import { silentAnnouncer } from './testing';
 
 /** `EventSource.OPEN`; Node has no `EventSource`. */
 const OPEN = 1;
 
 /** The raw source: a row sends a body the shared test source would not let through its types (an unknown kind). */
-class RawSource extends EventTarget implements LiveEventSource {
+class RawSource extends EventTarget {
   readyState = OPEN;
   close(): void {}
   send(type: string, body: string): void {
@@ -82,21 +82,26 @@ describe('live-store - subscription by kind', () => {
     '$row reaches only the subscribers of its kind and thread; an unknown one reaches all as ready',
     ({ type, body, called }) => {
       let source: RawSource | undefined;
+
+      vi.stubGlobal('EventSource', function () {
+        source = new RawSource();
+        return source;
+      });
+
       const live = createLiveStore({
-        openEventSource: () => {
-          source = new RawSource();
-          return source;
-        },
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });
+
       void live.watch(null);
+
       const seen = {
         feedX: [] as string[],
         list: [] as string[],
         attention: [] as string[],
         notice: [] as string[],
       };
+
       // The feed of thread X and the conversation list, as design-web subscribes them; each also listens to `ready`.
       live.onChange(
         {
@@ -106,10 +111,13 @@ describe('live-store - subscription by kind', () => {
         },
         () => seen.feedX.push('change'),
       );
+
       live.onReady(() => seen.feedX.push('ready'));
+
       live.onChange({ kinds: ['state', 'summary', 'deleted'] }, () =>
         seen.list.push('change'),
       );
+
       live.onReady(() => seen.list.push('ready'));
       live.onAttention(() => seen.attention.push('attention'));
       live.onNotice(() => seen.notice.push('notice'));

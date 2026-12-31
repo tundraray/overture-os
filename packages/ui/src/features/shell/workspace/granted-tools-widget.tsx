@@ -6,17 +6,17 @@ import { useTranslations } from 'use-intl';
 
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
 
-import { ApprovalButton } from '../../../approval-card';
-import { nearestSurvivingKey } from '../../../history-focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { MoreRows } from '../../../more-rows';
 import {
+  ApprovalButton,
+  MoreRows,
   OverviewWidget,
   PREVIEW_ITEMS,
   rowName,
+  selectedPillElement,
   type WidgetItems,
-} from '../../../overview-widget';
-import { selectedPillElement } from '../../../workspace-panel';
+} from '../../../elements';
+import { nearestSurvivingKey } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { useFeed } from '../../chat/feed/feed-context';
 
 /** A row's own state while its revocation is on its way or after it failed. */
@@ -52,8 +52,9 @@ export function GrantedToolsWidget({
   // A row that left takes its state along: the same tool allowed again starts clean.
   const shown = new Set(tools.map(keyOf));
   const kept = Object.entries(states).filter(([key]) => shown.has(key));
-  if (kept.length < Object.keys(states).length)
+  if (kept.length < Object.keys(states).length) {
     setStates(Object.fromEntries(kept));
+  }
 
   if (feed === null) return null;
 
@@ -68,9 +69,12 @@ export function GrantedToolsWidget({
   const revoke = async (granted: GrantedTool): Promise<void> => {
     const key = keyOf(granted);
     if (states[key] === 'busy') return;
+
     const setRow = (state: RowState): void =>
       setStates((all) => ({ ...all, [key]: state }));
+
     setRow('busy');
+
     try {
       await feed.revokeTool(granted);
     } catch {
@@ -78,7 +82,9 @@ export function GrantedToolsWidget({
       setRow(stillGranted(key) ? 'failed' : undefined);
       return;
     }
+
     setRow(undefined);
+
     announcer
       .getState()
       .announce('announce.toolRevoked', { tool: nameOf(granted) });
@@ -204,21 +210,27 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
     order.current = tools.map(keyOf);
     const held = focused.current;
     if (held === null || document.activeElement !== document.body) return;
+
     focused.current = null;
+
     const buttons = new Map(
       Array.from(
         ref.current?.querySelectorAll<HTMLElement>('[data-granted-tool]') ?? [],
         (row) => [row.dataset.grantedTool, row.querySelector('button')],
       ),
     );
+
     const isThere = (key: string): boolean => buttons.has(key);
+
     // From «N more» the nearest row is the last one; a row that only moved keeps the focus itself.
-    const key =
-      held === MORE
-        ? before.findLast(isThere)
-        : isThere(held)
-          ? held
-          : nearestSurvivingKey(before, held, isThere);
+    const keyToFocus = () => {
+      if (held === MORE) return before.findLast(isThere);
+
+      return isThere(held) ? held : nearestSurvivingKey(before, held, isThere);
+    };
+
+    const key = keyToFocus();
+
     const target = key === undefined ? null : buttons.get(key);
     (target ?? selectedPillElement())?.focus();
   }, [tools]);

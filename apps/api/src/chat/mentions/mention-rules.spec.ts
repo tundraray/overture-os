@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { AgentHistoryEntry } from '@overture-os/agents';
 
-import {
-  conversationSnapshot,
-  SNAPSHOT_CUT_LINE,
-  snapshotPlacement,
-} from './mention-rules';
+import { conversationSnapshot, snapshotPlacement } from './mention-rules';
 
-const CUT_ENDING = `\n${SNAPSHOT_CUT_LINE}`;
+const CUT_ENDING =
+  '\n[The text is cut here: it was longer than the file size limit]';
+
 const CUT_ENDING_BYTES = Buffer.byteLength(CUT_ENDING, 'utf8');
 
 // where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut
@@ -62,15 +60,18 @@ describe('snapshotPlacement', () => {
       expect(expected).toEqual({ kind: 'inline' });
       return;
     }
+
     expect({
       kind: placement.kind,
       text: placement.bytes.toString('utf8'),
     }).toEqual(expected);
+
     expect(placement.bytes.byteLength).toBeLessThanOrEqual(maxFileBytes);
   });
 });
 
 const AT = new Date('2026-12-02T10:00:00.000Z');
+
 const message = (
   seq: number,
   kind: 'task' | 'user_message',
@@ -89,6 +90,7 @@ const message = (
     installationId: null,
   },
 });
+
 const answer = (seq: number, text: string): AgentHistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -153,6 +155,7 @@ describe('conversationSnapshot', () => {
       message(7, 'user_message', 'Why?'),
       answer(8, 'A config change'),
     ];
+
     expect(conversationSnapshot(entries)).toBe(
       'User: Find the outage cause\n\nAgent: The cache expired\n\nUser: Why?\n\nAgent: A config change',
     );

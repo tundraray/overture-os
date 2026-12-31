@@ -2,10 +2,9 @@
 
 import type { CliCall } from '@overture-os/contracts';
 
-import { diffFromPatch, type LineDiff } from '../../../documents/line-diff';
-import { FileEdit } from '../../../documents/text-diff';
-import { CutLine } from '../../../folder-result-view';
-import { cn } from '../../../utils';
+import { diffFromPatch, FileEdit, type LineDiff } from '../../../documents';
+import { CutLine } from '../../../elements';
+import { cn } from '../../../lib';
 
 type EditedFile = Extract<
   CliCall,

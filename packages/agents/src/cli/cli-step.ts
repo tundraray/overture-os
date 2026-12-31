@@ -115,22 +115,28 @@ export async function runCliStep(
 ): Promise<StepResult> {
   const { state, plan, prelude, startedAt } = work;
   if (plan.interrupted) return stopStep(agent, ctx, work);
+
   const { turn: marked, lastTurnAfterSeq } = cliOf(state.session);
+
   const holds =
     marked === null
       ? plan.compact
       : isCompaction(state.entries, marked) ||
         (await openCards(agent, ctx)).size > 0;
+
   const starts =
     marked === null &&
     (plan.compact ||
       ctx.messages.some(isQueuedMessage) ||
       (state.entries.length === 1 && state.lastSeq === FIRST_SEQ));
+
   if (holds) ctx.leaveInQueue(ctx.messages.filter(isQueuedMessage));
 
   const prepared = await ctx.guardWithDelivery(async () => {
-    if (prelude !== undefined)
+    if (prelude !== undefined) {
       await agent.history.append(ctx.taskId, await prelude.write());
+    }
+
     const delivered = await agent.history.append(
       ctx.taskId,
       await entriesOf(agent, {
@@ -141,41 +147,56 @@ export async function runCliStep(
         messages: ctx.messages,
       }),
     );
+
     if (starts && !plan.compact) {
-      if (prelude !== undefined)
+      if (prelude !== undefined) {
         await agent.conversationRows.update(ctx.taskId, prelude.patch);
+      }
+
       // Before the first turn the CLI has got nothing, the messages of an interrupted start included.
       const first =
         lastTurnAfterSeq === null ? undefined : delivered.find(isMessage);
+
       return markTurn(agent, ctx.taskId, first?.seq ?? FIRST_SEQ);
     }
+
     const mark = starts ? newMark(state.lastSeq + 1) : marked;
+
     await agent.conversationRows.update(ctx.taskId, {
       ...prelude?.patch,
       cli: { turn: mark },
     });
+
     return mark;
   });
+
   const goesOn = (): StepResult => {
     ctx.logger.info(
       'agent step finished',
       stepLogFields(ctx, STEP_KIND, startedAt, 'continue'),
     );
+
     return { outcome: 'continue' };
   };
+
   if (prepared.outcome === 'fenced') return goesOn();
 
   let turn: TurnToRun | null =
     prepared.value === null ? null : { mark: prepared.value, starts };
+
   while (turn !== null) {
     if (turn.starts && (await ownerDisabled(agent, ctx))) {
       if (!(await refuseDisabled(agent, ctx))) return goesOn();
+
       break;
     }
+
     const end = await followTurn(agent, ctx, turn);
     if (end.kind === 'left') return goesOn();
+
     turn = end.next && { mark: end.next, starts: true };
   }
+
   return restAfterTurn(agent, ctx, startedAt);
 }
 
@@ -197,7 +218,9 @@ async function stopStep(
       ({ kind }) => kind === AgentMessageKindSchema.enum.interrupt,
     ) + 1,
   );
+
   ctx.leaveInQueue(ctx.messages.slice(stopped.length));
+
   const keep = (): Promise<void> =>
     keepStopped(
       agent,
@@ -210,19 +233,24 @@ async function stopStep(
       },
       stopped,
     );
+
   const { turn } = cliOf(state.session);
   if (turn !== null) {
-    if (await stopTurn(agent, ctx, turn, keep))
+    if (await stopTurn(agent, ctx, turn, keep)) {
       return restAfterTurn(agent, ctx, startedAt);
+    }
+
     ctx.leaveInQueue(ctx.messages);
     return { outcome: 'continue' };
   }
+
   await ctx.guardWithDelivery(async () => {
     const events = (await prelude?.write()) ?? [];
     await keep();
     await agent.history.append(ctx.taskId, events);
     await agent.sessions.interrupted(ctx.taskId, prelude?.patch ?? {});
   });
+
   return restAfterTurn(agent, ctx, startedAt);
 }
 
@@ -239,11 +267,14 @@ async function stopTurn(
     mark,
     keep,
   );
+
   if (cards.waiting) await ctx.guard(() => cards.withdraw());
+
   const waitMs = Math.max(
     0,
     Math.min(STOP_MS, ctx.deadline - STEP_RESERVE_MS - Date.now()),
   );
+
   const ending = agent.turns.attach({
     address,
     turn: {
@@ -256,6 +287,7 @@ async function stopTurn(
     accept: (batch) => attached.accept(batch),
     reject: () => attached.reject(),
   });
+
   ctx.yieldSlot();
   const end = await ending;
   await attached.settled();
@@ -263,6 +295,7 @@ async function stopTurn(
   if (ctx.signal.aborted) return false;
   // The computer had less time than it may need: the next step asks it again.
   if (end.status === 'detached' && waitMs < STOP_MS) return false;
+
   const gone = end.status === 'turn_unknown' || end.status === 'ended';
   return attached.interrupt(gone ? null : 'computer_offline');
 }
@@ -275,12 +308,14 @@ function cliOf({
   readonly cli: ConversationCli | null;
 }): ConversationCli {
   if (cli === null) throw new Error(`Conversation ${taskId} has no CLI`);
+
   return cli;
 }
 
 async function sessionOf(agent: CliAgent, { taskId }: StepContext) {
   const session = await agent.sessions.get(taskId);
   if (session === undefined) throw new Error(`Agent ${taskId} has no session`);
+
   return session;
 }
 
@@ -301,8 +336,10 @@ async function refuseDisabled(
     await agent.history.append(ctx.taskId, [
       failedEvent(FAILURE_REASONS.owner_disabled, null),
     ]);
+
     await agent.conversationRows.update(ctx.taskId, { cli: { turn: null } });
   });
+
   return outcome === 'committed';
 }
 
@@ -316,10 +353,12 @@ async function takeTurn(
   const session = await sessionOf(agent, ctx);
   const cli: RunningCli = { ...cliOf(session), turn: mark };
   const entries = await agent.history.visible(ctx.taskId);
+
   const messages = entries.filter(
     (entry): entry is MessageEntry =>
       isMessage(entry) && entry.seq >= mark.fromSeq,
   );
+
   const cards = new RequestCards(
     agent,
     ctx,
@@ -329,6 +368,7 @@ async function takeTurn(
     // The first message is the assignment or a word of the agent above, not the user's own.
     ctx.parentId !== null && messages[0]?.kind !== 'user_message',
   );
+
   const actions = new ActionCalls(
     agent,
     ctx,
@@ -337,6 +377,7 @@ async function takeTurn(
     foldCalls(entries),
     () => void attached.heard(),
   );
+
   const attached = new AttachedTurn(
     agent,
     ctx,
@@ -346,6 +387,7 @@ async function takeTurn(
     actions,
     { messageIds: messages.map(messageIdOf), stops },
   );
+
   return {
     cli,
     messages: messages.map(toTurnMessage),
@@ -372,10 +414,13 @@ async function followTurn(
   { mark, starts }: TurnToRun,
 ): Promise<TurnEnd> {
   const turn = await takeTurn(agent, ctx, mark);
+
   const unsubscribe = agent.questions.hear(ctx.rootId, ({ taskId, status }) => {
-    if (taskId === ctx.taskId || (status !== undefined && isFinished(status)))
+    if (taskId === ctx.taskId || (status !== undefined && isFinished(status))) {
       void turn.attached.heard();
+    }
   });
+
   try {
     return await attachUntilClosed(agent, ctx, turn, starts);
   } finally {
@@ -403,9 +448,11 @@ async function attachUntilClosed(
   const offered = starts && !compacts ? await actions.offered() : [];
   const projectId = starts ? await projectOf(agent, ctx) : null;
   let starting = starts;
+
   for (;;) {
     const waitMs = until - Date.now();
     if (waitMs <= 0 || ctx.signal.aborted) return LEFT;
+
     const ending = agent.turns.attach({
       address,
       turn: {
@@ -429,24 +476,30 @@ async function attachUntilClosed(
       accept: (batch) => attached.accept(batch),
       reject: () => attached.reject(),
     });
+
     ctx.yieldSlot();
     // Only now: the command is on its way, and a message that came before the step heard the tree is not missed.
     void attached.heard();
     const end = await ending;
     await attached.settled();
     if (attached.closed) return { kind: 'closed', next: attached.next };
+
     const failure = failureOf(end, starting);
-    if (failure !== null)
+    if (failure !== null) {
       return (await attached.fail(failure))
         ? { kind: 'closed', next: null }
         : LEFT;
+    }
     // The computer forgot the turn, or says it gave up its end, which the server never got.
-    if (end.status === 'turn_unknown' || end.status === 'ended')
+    if (end.status === 'turn_unknown' || end.status === 'ended') {
       return (await attached.interrupt('turn_lost'))
         ? { kind: 'closed', next: null }
         : LEFT;
+    }
     if (attached.released.signal.aborted) return LEFT;
+
     starting = false;
+
     await agent.turns.untilConnected(
       address,
       AbortSignal.any([
@@ -465,6 +518,7 @@ async function projectOf(
 ): Promise<string | null> {
   const root = await agent.conversationRows.find(rootId);
   if (root === undefined) throw new Error(`Conversation ${rootId} is missing`);
+
   return root.projectId;
 }
 
@@ -474,6 +528,7 @@ function failureOf(
   starting: boolean,
 ): Extract<CliTurnResult, { status: 'refused' }> | null {
   if (end.status === 'refused') return end;
+
   return end.status === 'offline' && starting
     ? { status: 'refused', reason: 'desktop_offline' }
     : null;
@@ -493,6 +548,7 @@ async function restAfterTurn(
     ctx.parentId === null
       ? ({ outcome: 'wait' } as const)
       : await childResult(agent, ctx);
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(
@@ -503,6 +559,7 @@ async function restAfterTurn(
       result.outcome === 'fail' ? { reason: result.reason } : {},
     ),
   );
+
   return result;
 }
 
@@ -511,20 +568,26 @@ async function childResult(
   ctx: StepContext,
 ): Promise<StepResult> {
   const { lastTurnAfterSeq } = cliOf(await sessionOf(agent, ctx));
+
   const entries = (await agent.history.visible(ctx.taskId)).filter(
     ({ seq }) => seq > (lastTurnAfterSeq ?? 0),
   );
+
   const { storeFromChars } = await readToolResultSettings(agent.settingsRows);
+
   const end = entries.findLast(
     (entry) =>
       entry.kind === 'event' &&
       (entry.content.event === 'failed' ||
         entry.content.event === 'interrupted'),
   );
+
   if (end?.kind === 'event') {
     const { reason, detail } = end.content;
-    if (reason === null || reason === 'computer_offline')
+    if (reason === null || reason === 'computer_offline') {
       return { outcome: 'wait' };
+    }
+
     return {
       outcome: 'fail',
       reason,
@@ -535,6 +598,7 @@ async function childResult(
       commit: () => agent.sessions.failed(ctx.taskId, {}),
     };
   }
+
   const report =
     entries.findLast(
       (entry) =>
@@ -542,6 +606,7 @@ async function childResult(
         entry.content.parentCallId === undefined &&
         entry.content.text !== '',
     ) ?? null;
+
   return {
     outcome: 'complete',
     result: {

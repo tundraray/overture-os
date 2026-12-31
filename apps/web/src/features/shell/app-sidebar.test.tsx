@@ -32,6 +32,7 @@ function emulateExitAnimation(): void {
       },
     ],
   });
+
   onTestFinished(() => {
     Reflect.deleteProperty(Element.prototype, 'getAnimations');
   });
@@ -57,11 +58,13 @@ describe('AppSidebar — mobile shelf', () => {
 
     const drawer = await screen.findByRole('dialog', { name: 'Chat history' });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
+
     await waitFor(() =>
       expect(
         within(drawer).getByRole('button', { name: 'New chat' }),
       ).toHaveFocus(),
     );
+
     // «Close menu» is the shelf's first Tab stop, before the rail and «New chat».
     expect(drawer.querySelector('a[href], button')).toBe(
       within(drawer).getByRole('button', { name: 'Close menu' }),
@@ -72,6 +75,7 @@ describe('AppSidebar — mobile shelf', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Chat history' })).toBeNull(),
     );
+
     expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus();
   });
 
@@ -84,14 +88,17 @@ describe('AppSidebar — mobile shelf', () => {
         ),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', width: 375, pointer: 'coarse' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const drawer = await screen.findByRole('dialog', { name: 'Chat history' });
+
     const link = await within(drawer).findByRole('link', {
       name: 'Conversation B',
     });
+
     // The router is a spy: keep jsdom from following the href.
     link.addEventListener('click', (event) => event.preventDefault());
 
@@ -101,6 +108,7 @@ describe('AppSidebar — mobile shelf', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Chat history' })).toBeNull(),
     );
+
     await afterExitAnimation();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
@@ -119,6 +127,7 @@ describe('AppSidebar — mobile shelf', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Chat history' })).toBeNull(),
     );
+
     await afterExitAnimation();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });

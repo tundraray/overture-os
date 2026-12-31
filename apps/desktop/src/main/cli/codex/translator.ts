@@ -77,6 +77,7 @@ export function openTranslator({
     thinking: [],
     lastText: '',
   };
+
   const threads = new Map([[threadId, main]]);
   const open = new Map<string, OpenCall>();
   const signIns = new Set(signInsShown);
@@ -99,8 +100,10 @@ export function openTranslator({
   function answer(thread: Thread, calls: CliCall[]): void {
     const { text, thinking, agent } = thread;
     if (text) thread.lastText = text.text;
+
     thread.text = undefined;
     thread.thinking = [];
+
     emit({
       kind: 'answer',
       generationId: text?.generationId ?? randomUUID(),
@@ -113,11 +116,13 @@ export function openTranslator({
 
   function flush(thread: Thread): void {
     if (thread.text?.text) answer(thread, []);
+
     thread.text = undefined;
   }
 
   function openCall(thread: Thread, callId: string, body: CallBody): void {
     if (open.has(callId)) return;
+
     open.set(callId, { name: body.name, output: outputTail() });
     const call = { callId, ...body } as CliCall;
     const { text } = thread;
@@ -153,13 +158,15 @@ export function openTranslator({
 
   /** Ends the commands that still run, for the program goes with the turn. */
   function closeCommands(withAnswer: boolean): void {
-    for (const [callId, { name, output }] of open)
-      if (['cli_command', 'cli_read', 'cli_search'].includes(name))
+    for (const [callId, { name, output }] of open) {
+      if (['cli_command', 'cli_read', 'cli_search'].includes(name)) {
         closeCall(callId, {
           outcome: 'interrupted',
           ...textPart(output.read().toString()),
           ...(withAnswer && { withAnswer }),
         });
+      }
+    }
   }
 
   function finish(end: ProgramEnd): void {
@@ -167,16 +174,20 @@ export function openTranslator({
     for (const thread of threads.values()) flush(thread);
     if (compact && !isCompacted) emit({ kind: 'compacted', ok: false });
     if (end.outcome !== 'failed') closeCommands(end.outcome === 'completed');
+
     stateChanged();
     onEnd(end);
   }
 
   function settle(): void {
     stateChanged();
+
     const isWorking = [...threads.values()].some(
       ({ turn }) => turn.state !== 'none',
     );
+
     if (isWorking || (actions.size > 0 && !isInterrupted)) return;
+
     finish({ outcome: isInterrupted ? 'interrupted' : outcome });
   }
 
@@ -189,6 +200,7 @@ export function openTranslator({
       agent.isOpen = false;
       closeCall(agent.callId, { outcome: result, ...textPart(lastText) });
     }
+
     settle();
   }
 
@@ -202,7 +214,9 @@ export function openTranslator({
     task: string,
   ): void {
     if (threads.has(id)) return;
+
     openCall(parent, callId, { name: 'cli_agent', args: { task } });
+
     threads.set(id, {
       id,
       turn: { state: 'asked' },
@@ -216,9 +230,11 @@ export function openTranslator({
   function reopenAgent(thread: Thread): void {
     const { agent } = thread;
     if (!agent || agent.isOpen) return;
+
     agent.callId = randomUUID();
     agent.isOpen = true;
     thread.lastText = '';
+
     openCall(agent.parent, agent.callId, {
       name: 'cli_agent',
       args: { task: agent.task },
@@ -229,13 +245,16 @@ export function openTranslator({
     parent: Thread,
     { id, kind, agentThreadId, agentPath }: ItemOf<'subAgentActivity'>,
   ): void {
-    if (kind === 'started')
+    if (kind === 'started') {
       openAgent(parent, agentThreadId, id, agentPath.split('/').at(-1) ?? '');
+    }
+
     const agent = threads.get(agentThreadId);
     // A sub-agent that works tells of its end by its own turn.
     const isEnd = kind === 'completed' || kind === 'interrupted';
-    if (isEnd && agent && agent.turn.state !== 'open')
+    if (isEnd && agent && agent.turn.state !== 'open') {
       leaveTurn(agent, kind === 'completed' ? 'success' : 'interrupted');
+    }
   }
 
   // -------------------------------------------------------------------------------------------------
@@ -247,13 +266,16 @@ export function openTranslator({
   function onStarted(thread: Thread, item: Item): void {
     if (isAction(item)) {
       if (thread.text?.done) flush(thread);
+
       actions.add(item.id);
-    } else if (isRunning(item))
+    } else if (isRunning(item)) {
       openCall(thread, item.id, runningCall(item, folder));
-    else if (item.type === 'userMessage') flush(thread);
-    else if (item.type === 'agentMessage') {
+    } else if (item.type === 'userMessage') {
+      flush(thread);
+    } else if (item.type === 'agentMessage') {
       // The answer a message of the user has cut off gets no end of its own.
       flush(thread);
+
       thread.text = {
         itemId: item.id,
         generationId: randomUUID(),
@@ -268,7 +290,9 @@ export function openTranslator({
     { id, text, questions }: ItemOf<'agentMessage'>,
   ): void {
     if (thread.text?.itemId !== id) flush(thread);
+
     const generationId = thread.text?.generationId ?? randomUUID();
+
     const form =
       questions &&
       formOf(
@@ -278,20 +302,25 @@ export function openTranslator({
           options: options?.map((label) => ({ label, description: '' })) ?? [],
         })),
       );
+
     if (form) {
       // The text only repeats the question.
       thread.text = undefined;
+
       tell(thread, {
         name: 'cli_question',
         args: { questions: form, waits: false },
       });
-    } else thread.text = { itemId: id, generationId, text, done: true };
+    } else {
+      thread.text = { itemId: id, generationId, text, done: true };
+    }
   }
 
   function onRunningCompleted(thread: Thread, item: RunningItem): void {
     openCall(thread, item.id, runningCall(item, folder));
     const output = open.get(item.id)?.output.read().toString() ?? '';
     const result = runningResult(item, output);
+
     // The program words a call the stop has cut off as a failed or a declined one.
     closeCall(
       item.id,
@@ -311,6 +340,7 @@ export function openTranslator({
       onRunningCompleted(thread, item);
       return;
     }
+
     switch (item.type) {
       case 'agentMessage':
         onMessage(thread, item);
@@ -329,18 +359,22 @@ export function openTranslator({
             ...(item.action?.url && { url: item.action.url }),
           },
         });
+
         return;
       case 'subAgentActivity':
         onAgentActivity(thread, item);
         return;
       case 'collabAgentToolCall': {
         const [agentThreadId] = item.receiverThreadIds;
-        if (item.tool === 'spawnAgent' && agentThreadId !== undefined)
+        if (item.tool === 'spawnAgent' && agentThreadId !== undefined) {
           openAgent(thread, agentThreadId, item.id, shown(item.prompt ?? ''));
+        }
+
         return;
       }
       case 'contextCompaction':
         if (thread !== main) return;
+
         flush(thread);
         isCompacted = true;
         emit({ kind: 'compacted', ok: true });
@@ -358,12 +392,13 @@ export function openTranslator({
 
   function onStatus(thread: Thread, status: string): void {
     const { state } = thread.turn;
-    if (status === 'active' && state !== 'open')
+    if (status === 'active' && state !== 'open') {
       thread.turn = { state: 'woken' };
+    }
     // It worked and has stopped without a turn of its own.
-    else if (status === 'idle' && state === 'woken')
+    else if (status === 'idle' && state === 'woken') {
       leaveTurn(thread, 'success');
-    else if (status === 'systemError' && state !== 'open') {
+    } else if (status === 'systemError' && state !== 'open') {
       if (thread === main) finish({ outcome: 'failed' });
       else leaveTurn(thread, 'error');
     }
@@ -382,6 +417,7 @@ export function openTranslator({
         interrupted: 'interrupted',
         failed: 'error',
       } as const;
+
       leaveTurn(thread, results[status]);
     } else if (status === 'failed' && !isInterrupted) {
       finish({ outcome: 'failed', ...(error && { error }) });
@@ -395,14 +431,18 @@ export function openTranslator({
     if (isOver || method === 'serverRequest/resolved') return;
     if (method === 'mcpServer/startupStatus/updated') {
       const { name, failureReason } = params;
-      if (failureReason !== 'reauthenticationRequired' || signIns.has(name))
+      if (failureReason !== 'reauthenticationRequired' || signIns.has(name)) {
         return;
+      }
+
       signIns.add(name);
       notice(main, { kind: 'mcp_sign_in', server: name });
       return;
     }
+
     const thread = threads.get(params.threadId);
     if (!thread) return;
+
     switch (method) {
       case 'thread/status/changed':
         onStatus(thread, params.status.type);
@@ -423,9 +463,11 @@ export function openTranslator({
         return;
       case 'item/agentMessage/delta':
         if (thread.text?.itemId !== params.itemId) return;
+
         thread.text.text += params.delta;
         // Only the text of the conversation's own answer is shown while it is written.
         if (thread === main) write(thread.text.generationId, params.delta);
+
         return;
       case 'item/commandExecution/outputDelta':
         open.get(params.itemId)?.output.add(Buffer.from(params.delta));
@@ -440,6 +482,7 @@ export function openTranslator({
             })),
           },
         });
+
         return;
       case 'model/rerouted':
         notice(thread, {
@@ -477,13 +520,17 @@ export function openTranslator({
     /** The program has gone: what its open calls did is unknown. */
     lose(): void {
       if (isOver) return;
+
       isOver = true;
       for (const thread of threads.values()) flush(thread);
-      for (const [callId, { output }] of open)
+
+      for (const [callId, { output }] of open) {
         closeCall(callId, {
           outcome: 'unknown',
           ...textPart(output.read().toString()),
         });
+      }
+
       stateChanged();
     },
     task: (id: string): string | undefined => threadOf(id).agent?.task,
@@ -496,4 +543,5 @@ export function openTranslator({
       closeCall(callId, { outcome: result, text: '', cut: false }),
   };
 }
+
 export type Translator = ReturnType<typeof openTranslator>;

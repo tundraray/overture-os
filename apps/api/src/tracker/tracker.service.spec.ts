@@ -1,6 +1,10 @@
 import type { TrackerAccess, TrackerWhen } from '@overture-os/contracts';
 
-import { taskRow, trackerOver } from '../../test/support/tracker-store';
+import {
+  atTrackerTime,
+  taskRow,
+  trackerOver,
+} from '../../test/support/tracker-store';
 import { errorCodeOf } from '../common/api-error';
 
 import type { TrackerService } from './tracker.service';
@@ -14,9 +18,12 @@ const DAILY: TrackerWhen = {
 const codeOf = (work: Promise<unknown>): Promise<string> =>
   work.then(() => 'done', errorCodeOf);
 
+atTrackerTime();
+
 // Red if a user reads or changes by its id a task or an activity that is not theirs, or one as the other.
 describe('an id that names nothing of the user', () => {
   type Operation = (service: TrackerService, id: string) => Promise<unknown>;
+
   const onTask: [string, Operation][] = [
     ['reads a task', (service, id) => service.get(id, 'boris')],
     ['reads its runs', (service, id) => service.runs(id, 'boris')],
@@ -31,6 +38,7 @@ describe('an id that names nothing of the user', () => {
     ],
     ['deletes a task', (service, id) => service.delete(id, 'boris')],
   ];
+
   const changesTime: Operation = (service, id) =>
     service.updateActivityTime(id, 'boris', { when: DAILY, paused: true });
 
@@ -63,11 +71,14 @@ describe('an id that names nothing of the user', () => {
           status: wrongKind === 'assistant' ? 'in_progress' : null,
         }),
       ];
+
       const before = structuredClone(rows);
       const { service } = trackerOver(rows);
 
-      for (const id of [...before.map((row) => row.id), 'not-a-uuid'])
+      for (const id of [...before.map((row) => row.id), 'not-a-uuid']) {
         expect(await codeOf(operation(service, id))).toBe(code);
+      }
+
       expect(rows).toEqual(before);
     },
   );

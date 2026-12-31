@@ -94,9 +94,11 @@ describe('an MCP response becomes one outcome and read-only comes only from read
   // call whose request may have run is `unknown` and must not be repeated unchecked. A `run_code` script's call
   // goes through the same function.
   const failed = (why: string) => `The call to backoffice failed: ${why}.`;
+
   const maybeDone = (why: string) =>
     `The call to backoffice got no answer: ${why}. The action may have been carried out. ` +
     'Do not repeat it before checking whether it was.';
+
   it.each<[boolean, McpFailureReason, McpOutcomeResult]>([
     [
       true,
@@ -191,6 +193,7 @@ describe('an MCP response becomes one outcome and read-only comes only from read
 describe("a direct call's answer keeps its links apart from its text", () => {
   const mask = (text: string): string =>
     text.replaceAll('tok-secret', '[REDACTED]');
+
   const link = (fields: {
     uri: string;
     name: string;
@@ -279,8 +282,10 @@ describe("a direct call's answer keeps its links apart from its text", () => {
   });
 
   const PNG_BASE64 = 'iVBORw0KGgo=';
+
   const image = (data: string, mimeType: string) =>
     ({ type: 'image', data, mimeType }) as const;
+
   it.each<
     [
       string,

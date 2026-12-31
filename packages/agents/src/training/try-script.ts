@@ -43,8 +43,10 @@ export function createTryScriptTool(
   ): Promise<readonly string[] | ToolRefusal> {
     const base = await trainingBase(deps, caller);
     if ('kind' in base) return base;
+
     const { content } = base;
     if (owner === null) return content.servers;
+
     return (
       content.subagents.find((subagent) => subagent.name === owner)?.servers ??
       refused(`The base version has no subagent ${owner}.`)
@@ -63,6 +65,7 @@ export function createTryScriptTool(
       async review(args, caller) {
         const servers = await ownerServers(caller, args.owner);
         if ('kind' in servers) return servers;
+
         const tools = await deps.registry.declaredMcpTools(servers);
         return {
           kind: 'card',
@@ -81,6 +84,7 @@ export function createTryScriptTool(
       const { args, caller } = input;
       const servers = await ownerServers(caller, args.owner);
       if ('kind' in servers) return servers;
+
       return deps.runCode.codeRun(
         {
           code: args.code,

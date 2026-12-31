@@ -22,23 +22,30 @@ import {
 } from '@overture-os/client';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-} from '../../dropdown-menu';
-import { anchorFocusTarget, focusShellTarget } from '../../focus';
-import { formatMonth, type Formatter } from '../../formats';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { ShellLink } from '../../shell-link';
-import { Skeleton } from '../../skeleton';
-import type { ShellTranslator } from '../../translators';
-import { RailUserMenu } from '../../user-menu';
+  RailUserMenu,
+  Skeleton,
+} from '../../elements';
+import {
+  anchorFocusTarget,
+  focusShellTarget,
+  formatMonth,
+  useAppPlatform,
+  useLogger,
+  type Formatter,
+  type ShellTranslator,
+} from '../../lib';
+import {
+  SCREEN_EDIT,
+  useShellActions,
+  useShellServices,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { SECTIONS } from './section-list';
 import { useCurrentTheme } from './use-current-theme';
@@ -75,6 +82,7 @@ function spendText(
       amount: format.number(costUsd, 'usd'),
     });
   }
+
   return spend.kind === 'error' ? t('spend.unavailable') : t('spend.loading');
 }
 
@@ -128,6 +136,7 @@ export function UserMenu({
   const signOut = async (): Promise<void> => {
     const { held } = leaveGuard.getState();
     if (!(await leaveGuard.confirmLeave())) return;
+
     try {
       await platform.signOut();
     } catch (error) {
@@ -193,10 +202,11 @@ export function UserMenu({
             href={ACCOUNT_THEME_PATH}
             onNavigate={() => {
               // A page that opens focuses the section from its address; the open one is told here.
-              if (path === ACCOUNT_PATH)
+              if (path === ACCOUNT_PATH) {
                 focusShellTarget(anchorFocusTarget(THEME_SECTION_ID), logger, {
                   byCommand: true,
                 });
+              }
             }}
           />
         }

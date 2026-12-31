@@ -12,6 +12,7 @@ async function key(): Promise<string> {
     path: '/api/push/key',
     schema: PushKeySchema,
   });
+
   return publicKey;
 }
 
@@ -28,6 +29,7 @@ async function sendTest(endpoint: string): Promise<PushOutcome> {
     body: { endpoint },
     schema: PushTestResponseSchema,
   });
+
   return outcome;
 }
 

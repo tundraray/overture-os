@@ -73,18 +73,25 @@ export function listEntriesOf({
   listedLevels: Map<string, NotificationLevel | null>;
 } {
   const listedLevels = new Map<string, NotificationLevel | null>();
+
   const entries = items.flatMap((item): ThreadListEntry[] => {
     if (item.status !== 'regular') return [];
-    if (item.remoteId !== undefined && item.remoteId === assistantThreadId)
+    if (item.remoteId !== undefined && item.remoteId === assistantThreadId) {
       return [];
+    }
+
     // `toRemoteMetadata` puts both flags in `custom`; a thread made in this tab has them from its create.
     const custom =
       item.custom ??
       (item.remoteId === undefined ? undefined : createdCustom(item.remoteId));
+
     if (typeof custom?.archivedAt === 'string') return [];
+
     const projectId =
       typeof custom?.projectId === 'string' ? custom.projectId : null;
+
     if (!isRowShown(shown, { threadId: item.remoteId, projectId })) return [];
+
     const listedLevel = listedLevelOf(custom?.notificationLevel);
     listedLevels.set(item.id, listedLevel);
     return [
@@ -113,5 +120,6 @@ export function listEntriesOf({
       },
     ];
   });
+
   return { entries, listedLevels };
 }

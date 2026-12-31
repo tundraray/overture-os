@@ -36,6 +36,7 @@ function sqlStateOf(error: unknown): string | undefined {
     const { code } = current as { code?: unknown };
     if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
   }
+
   return undefined;
 }
 
@@ -46,6 +47,7 @@ function isDriverConnectionError(error: unknown): boolean {
     if (typeof code === 'string' && NETWORK_ERRORS.has(code)) return true;
     if (DRIVER_CONNECTION_ERROR.test(current.message)) return true;
   }
+
   return false;
 }
 
@@ -58,8 +60,10 @@ function isDriverConnectionError(error: unknown): boolean {
 export function mustRetryTransaction(error: unknown): boolean {
   // First: `EPIPE` has the form of a SQLSTATE.
   if (isDriverConnectionError(error)) return true;
+
   const state = sqlStateOf(error);
   if (state === undefined) return false;
+
   return (
     state.startsWith('40') ||
     state === FAILED_TRANSACTION ||
@@ -92,12 +96,15 @@ export async function withTxRetry<T>(
 ): Promise<T> {
   const { db, logger, operation, taskId } = options;
   if (db.inTransaction) return db.transaction(fn);
+
   for (let retry = 1; ; retry += 1) {
     try {
       return await db.transaction(fn);
     } catch (error) {
-      if (retry > DEADLOCK_RETRIES || sqlStateOf(error) !== DEADLOCK)
+      if (retry > DEADLOCK_RETRIES || sqlStateOf(error) !== DEADLOCK) {
         throw error;
+      }
+
       logger.warn('engine transaction deadlocked; repeating it', {
         operation,
         taskId,
@@ -126,6 +133,7 @@ export async function inSavepoint<T>(
     return { ok: true, value: await db.savepoint(fn) };
   } catch (error) {
     if (mustRetryTransaction(error)) throw error;
+
     return { ok: false, error };
   }
 }

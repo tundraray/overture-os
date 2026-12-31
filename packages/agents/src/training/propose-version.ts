@@ -150,6 +150,7 @@ const ProposeArgsSchema = z.object({
       'Training only: the number of an assessed attempt of this round to build the version on; omit to build on the base',
     ),
 });
+
 type ProposeArgs = z.infer<typeof ProposeArgsSchema>;
 
 const SUMMARY_TASK = 4;
@@ -166,8 +167,10 @@ function unknownSubagent(
     const index = entries.findIndex(
       (entry) => !kept.some((subagent) => subagent.name === entry.name),
     );
+
     if (index !== -1) return `${field}.${index}.name: no such subagent`;
   }
+
   return null;
 }
 
@@ -181,6 +184,7 @@ async function unusableServer(
     deps.access.tools(ownerId),
     deps.registry.declaredMcpTools(servers),
   ]);
+
   return servers.find(
     (server) =>
       access.kind === 'owner_disabled' ||
@@ -202,23 +206,33 @@ async function testRunRefusal(
   proposed: readonly AgentVersionRow[],
 ): Promise<string | null> {
   const { tests } = training;
-  if (!roundJudged(tests, 1 + proposed.length))
+  if (!roundJudged(tests, 1 + proposed.length)) {
     return 'Propose a version only after every test of the last round is judged.';
+  }
+
   const pool = await deps.sessionTaskRows.list(training.id);
+
   const status = (number: number) =>
     pool.find((task) => task.number === number)?.status;
+
   const fix =
     proposed.length === 0 &&
     roundFailed(tests, 1) &&
     status(FIX_TASK) === inProgress;
-  if (!fix && status(SUMMARY_TASK) !== completed)
+
+  if (!fix && status(SUMMARY_TASK) !== completed) {
     return 'Propose a version only to fix the failures of the first round or on a request of the user after the summary.';
+  }
+
   const unfinished = await deps.trainingRows.unfinishedOf(training.agentId);
   const running = unfinished.find((row) => row.description === null);
-  if (running !== undefined)
+  if (running !== undefined) {
     return `Tell the user that a training of this agent is running, started at ${running.roundStartedAt.toISOString()}, and no version can be proposed until it ends. This request is not kept: the user must ask again after the training ends.`;
-  if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null)
+  }
+  if ((await deps.agentRows.findAny(training.agentId))?.deletedAt != null) {
     return 'The agent was deleted: no version can be proposed.';
+  }
+
   return null;
 }
 
@@ -240,20 +254,24 @@ function proposalAttempt(
   from: number | undefined,
 ): ProposalAttempt {
   const open = openAttemptOf(training);
-  if (open === undefined)
+  if (open === undefined) {
     return {
       kind: 'refused',
       text: 'There is no open attempt: a version is proposed only for an attempt the platform opened.',
     };
-  if (open.versionId !== null)
+  }
+  if (open.versionId !== null) {
     return {
       kind: 'refused',
       text: `Attempt ${open.number} has its version already.`,
     };
+  }
   if (from === undefined) return { kind: 'open', attempt: open, from: null };
+
   const built = training.attempts.find(
     (attempt) => attempt.round === training.round && attempt.number === from,
   );
+
   return built?.outcome == null
     ? {
         kind: 'refused',
@@ -292,18 +310,25 @@ function proposedSkills(input: {
       author: header?.author ?? null,
     };
   });
+
   const pins: RecordPin[] = [];
+
   for (const name of input.names) {
     const key = name.toLowerCase();
+
     const based = input.baseSkills.find(
       (skill) => skill.name.toLowerCase() === key,
     );
+
     const pin =
       input.basePins.find((each) => each.versionId === based?.id) ??
       toPin(nameWinner(candidates, 'skill', name));
+
     if (pin === undefined) return { kind: 'unknown', name };
+
     pins.push(pin);
   }
+
   return { kind: 'pins', pins };
 }
 
@@ -333,44 +358,60 @@ function draftTargets(input: {
   | { readonly kind: 'refused'; readonly text: string } {
   const mine = input.listed.filter((header) => header.mine);
   const ownAgent = mine.some((header) => header.id === input.agentId);
+
   const named = (name: string) => (each: { readonly name: string }) =>
     each.name.toLowerCase() === name.toLowerCase();
+
   const targets: DraftTarget[] = [];
+
   for (const draft of input.drafts) {
     const { name } = draft;
-    if (input.drafts.filter(named(name)).length > 1)
+    if (input.drafts.filter(named(name)).length > 1) {
       return refused(`draftSkills: skill ${name} is drafted more than once.`);
+    }
+
     const based = input.baseSkills.find(named(name));
+
     const own = mine.find(
       (header) => header.kind === 'skill' && named(name)(header),
     );
+
     if (based !== undefined) {
       const editable =
         mine.some((header) => header.id === based.recordId) ||
         (based.draft && based.ownerId === input.ownerId);
-      if (!editable)
+
+      if (!editable) {
         return refused(
           `draftSkills: skill ${name} is not the user's: no new version of it can be written.`,
         );
+      }
+
       targets.push({ draft, recordId: based.recordId });
     } else if (own === undefined) {
-      if (!ownAgent)
+      if (!ownAgent) {
         return refused(
           `draftSkills: a new skill ${name} can be added only to the user's own agent.`,
         );
-      if (mine.some(named(name)))
+      }
+      if (mine.some(named(name))) {
         return refused(
           `draftSkills: the name ${name} is taken by a record of the user.`,
         );
+      }
+
       targets.push({ draft, recordId: null });
     } else {
-      if (!ownAgent)
+      if (!ownAgent) {
         return refused(
           `draftSkills: skill ${name} cannot be attached to this agent.`,
         );
+      }
+
       targets.push({ draft, recordId: own.id });
     }
   }
+
   return { kind: 'targets', targets };
 }
 
@@ -380,11 +421,13 @@ function draftedPins(
   written: readonly RecordPin[],
 ): RecordPin[] {
   const result = [...pins];
+
   for (const pin of written) {
     const index = result.findIndex((each) => each.recordId === pin.recordId);
     if (index === -1) result.push(pin);
     else result[index] = pin;
   }
+
   return result;
 }
 
@@ -407,8 +450,10 @@ async function versionContent(
   attempt: AssessedAttempt,
 ): Promise<DeepAgentContent> {
   const version = await deps.agentRows.findVersion(attempt.versionId);
-  if (version === undefined)
+  if (version === undefined) {
     throw new Error(`Version ${attempt.versionId} is not found`);
+  }
+
   return DeepAgentContentSchema.parse(version.content);
 }
 
@@ -463,51 +508,66 @@ export function createProposeVersionTool(deps: {
     async execute({ args, caller, callId }) {
       const base = await trainingBase(deps, caller);
       if ('kind' in base) return base;
+
       const { training } = base;
       let content: DeepAgentContent;
       let attempt: Attempt | undefined;
       if (training.description === null) {
         const open = proposalAttempt(training, args.from);
         if (open.kind === 'refused') return refused(open.text);
+
         attempt = open.attempt;
+
         content =
           open.from === null
             ? base.content
             : await versionContent(deps, open.from);
       } else {
-        if (args.from !== undefined)
+        if (args.from !== undefined) {
           return refused('from: only a training builds on an attempt.');
-        if (args.draftSkills.length > 0)
+        }
+        if (args.draftSkills.length > 0) {
           return refused(
             'draftSkills: a test run cannot write skills; name skills the user may attach in skills.',
           );
+        }
+
         const proposed = await deps.agentRows.trainingVersions(training.id);
         const refusal = await testRunRefusal(deps, training, proposed);
         if (refusal !== null) return refused(refusal);
+
         // A test run builds each version from its latest one, which `trainingBase` reads.
         content = base.content;
       }
+
       const removed = args.removeSubagents.find(
         (name) => !content.subagents.some((subagent) => subagent.name === name),
       );
-      if (removed !== undefined)
+
+      if (removed !== undefined) {
         return refused(`removeSubagents: no such subagent ${removed}`);
+      }
       if (
         content.finalSubagent !== null &&
         args.removeSubagents.includes(content.finalSubagent)
-      )
+      ) {
         return refused(
           `removeSubagents: ${content.finalSubagent} writes the final answer and cannot be removed`,
         );
+      }
+
       const kept = content.subagents.filter(
         (subagent) => !args.removeSubagents.includes(subagent.name),
       );
+
       const unknown = unknownSubagent(kept, {
         subagentPrompts: args.subagentPrompts,
         subagentModels: args.subagentModels,
         subagentServers: args.subagentServers,
       });
+
       if (unknown !== null) return refused(unknown);
+
       const servers = [
         ...new Set([
           ...(args.servers ?? []),
@@ -515,31 +575,39 @@ export function createProposeVersionTool(deps: {
           ...args.newSubagents.flatMap((added) => added.servers),
         ]),
       ];
+
       const unusable =
         servers.length === 0
           ? undefined
           : await unusableServer(deps, caller.ownerId, servers);
-      if (unusable !== undefined)
+
+      if (unusable !== undefined) {
         return refused(
           `Server ${unusable} is not available to the user: name only servers the user may use.`,
         );
+      }
+
       const models = [
         args.model,
         ...args.subagentModels.map((entry) => entry.model),
         ...args.newSubagents.map((added) => added.model),
       ].filter((model): model is string => typeof model === 'string');
+
       if (models.length > 0) {
         const available = new Set(
           (await deps.access.chatModels(caller.ownerId)).map(
             (model) => model.id,
           ),
         );
+
         const missing = models.find((model) => !available.has(model));
-        if (missing !== undefined)
+        if (missing !== undefined) {
           return refused(
             `Model ${missing} is not available to the user: pick one from list_models.`,
           );
+        }
       }
+
       let skills = content.skills;
       let drafts: DraftTarget[] = [];
       if (args.skills !== undefined || args.draftSkills.length > 0) {
@@ -549,6 +617,7 @@ export function createProposeVersionTool(deps: {
             ? []
             : deps.library.attachableSkills(caller.ownerId, training.agentId),
         ]);
+
         const planned = draftTargets({
           drafts: args.draftSkills,
           baseSkills,
@@ -556,8 +625,11 @@ export function createProposeVersionTool(deps: {
           ownerId: caller.ownerId,
           agentId: training.agentId,
         });
+
         if (planned.kind === 'refused') return refused(planned.text);
+
         drafts = planned.targets;
+
         if (args.skills !== undefined) {
           // A new draft named in skills has no record yet: its written pair takes its place below.
           const newDrafts = new Set(
@@ -565,6 +637,7 @@ export function createProposeVersionTool(deps: {
               recordId === null ? [draft.name.toLowerCase()] : [],
             ),
           );
+
           const proposed = proposedSkills({
             names: args.skills.filter(
               (name) => !newDrafts.has(name.toLowerCase()),
@@ -574,28 +647,35 @@ export function createProposeVersionTool(deps: {
             attachable,
             listed: caller.listed,
           });
+
           if (proposed.kind === 'unknown') {
             const names = [
               ...new Set(
                 [...baseSkills, ...attachable].map((skill) => skill.name),
               ),
             ].sort((a, b) => a.localeCompare(b));
+
             return refused(
               `skills: skill ${proposed.name} is not found or cannot be attached to this agent; skills you may name: ${names.join(', ') || 'none'}.`,
             );
           }
+
           skills = proposed.pins;
         }
+
         const added = drafts.filter(
           ({ recordId }) =>
             recordId === null ||
             !skills.some((pin) => pin.recordId === recordId),
         ).length;
-        if (skills.length + added > RECORD_SKILLS_MAX)
+
+        if (skills.length + added > RECORD_SKILLS_MAX) {
           return refused(
             `skills: a version preloads at most ${RECORD_SKILLS_MAX} skills, drafts included.`,
           );
+        }
       }
+
       const parsed = DeepAgentContentSchema.safeParse({
         ...content,
         prompt: args.prompt ?? content.prompt,
@@ -606,6 +686,7 @@ export function createProposeVersionTool(deps: {
             const entryOf = <T extends { readonly name: string }>(
               entries: readonly T[],
             ) => entries.find((entry) => entry.name === subagent.name);
+
             const model = entryOf(args.subagentModels);
             return {
               ...subagent,
@@ -626,8 +707,11 @@ export function createProposeVersionTool(deps: {
         maxTurns: args.maxTurns ?? content.maxTurns,
         skills,
       });
+
       if (!parsed.success) return refused(z.prettifyError(parsed.error));
+
       const written: (RecordPin & { readonly draft: 'new' | 'version' })[] = [];
+
       for (const { draft, recordId } of drafts) {
         const { name, description, ...skillContent } = draft;
         if (recordId === null) {
@@ -640,6 +724,7 @@ export function createProposeVersionTool(deps: {
             content: skillContent,
             trainingId: training.id,
           });
+
           written.push({
             recordId: inserted.id,
             versionId: inserted.versionId,
@@ -652,27 +737,34 @@ export function createProposeVersionTool(deps: {
             trainingId: training.id,
             hypothesis: null,
           });
+
           if (version.outcome === 'number_taken') throw numberTaken();
+
           written.push({ recordId, versionId: version.id, draft: 'version' });
         }
       }
+
       const pins = draftedPins(
         parsed.data.skills,
         written.map(({ recordId, versionId }) => ({ recordId, versionId })),
       );
+
       const created = await deps.agentRows.createVersion({
         agentId: training.agentId,
         content: { ...parsed.data, skills: pins },
         trainingId: training.id,
         hypothesis: args.hypothesis,
       });
+
       if (created.outcome === 'number_taken') throw numberTaken();
-      if (attempt !== undefined)
+      if (attempt !== undefined) {
         await deps.trainingRows.update(training.id, {
           attempts: training.attempts.map((each) =>
             each === attempt ? { ...each, versionId: created.id } : each,
           ),
         });
+      }
+
       logger.info('trainer proposed a version', {
         trainingId: training.id,
         agentId: training.agentId,
@@ -698,6 +790,7 @@ export function createProposeVersionTool(deps: {
         })),
         callId,
       });
+
       return done(`Version ${created.number} proposed; it is not active.`);
     },
   };

@@ -37,10 +37,13 @@ export function activatableAttempt(facts: {
   readonly versionId: string;
 }): AssessedAttempt | undefined {
   if (facts.status === 'running') return undefined;
+
   const round = facts.attempts.filter(
     (attempt) => attempt.round === facts.round,
   );
+
   if (round.some((attempt) => attempt.activatedAt !== null)) return undefined;
+
   return round.find(
     (attempt): attempt is AssessedAttempt =>
       attempt.versionId === facts.versionId && attempt.outcome !== null,
@@ -62,8 +65,10 @@ export function pinActivation(facts: {
   /** The record is among the skills the starter may attach to this agent. */
   readonly attachable: boolean;
 }): 'activate' | 'keep' | 'unavailable' {
-  if (facts.skill.draft && facts.skill.trainingId === facts.trainingId)
+  if (facts.skill.draft && facts.skill.trainingId === facts.trainingId) {
     return 'activate';
+  }
+
   return facts.attachable ? 'keep' : 'unavailable';
 }
 
@@ -81,6 +86,7 @@ export function trainerClosedReason(facts: {
 }): TrainerClosedReason | null {
   if (facts.testRun) return 'test_run';
   if (facts.agentDeleted) return 'agent_deleted';
+
   return trainingStatus(facts.rootStatus) === 'running' ? 'working' : null;
 }
 
@@ -99,6 +105,7 @@ export function trainingOf(
   closedReason: TrainerClosedReason | null,
 ): ConversationTraining {
   if (row === undefined) return null;
+
   const testRun = row.description !== null;
   return {
     agentId: agent?.deletedAt === null ? row.agentId : null,

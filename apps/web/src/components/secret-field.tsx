@@ -58,12 +58,14 @@ export function SecretField({
   const labelId = `${id}-label`;
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+
   const describedBy = [
     hint !== undefined ? hintId : null,
     error !== undefined ? errorId : null,
   ]
     .filter((part) => part !== null)
     .join(' ');
+
   const hintText =
     hint === undefined ? null : (
       <FieldDescription
@@ -73,6 +75,7 @@ export function SecretField({
         {hint}
       </FieldDescription>
     );
+
   /** Where focus goes once the next commit has rendered it: the field after "Replace", "Replace" after the cancel. */
   const pendingFocus = useRef<FocusTarget | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -82,6 +85,7 @@ export function SecretField({
   useEffect(() => {
     if (pendingFocus.current === 'input') inputRef.current?.focus();
     if (pendingFocus.current === 'replace') replaceRef.current?.focus();
+
     pendingFocus.current = null;
   });
 

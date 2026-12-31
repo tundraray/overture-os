@@ -10,7 +10,7 @@ import {
 
 import type { Language } from '@overture-os/contracts';
 
-import { formats } from '../formats';
+import { formats } from '../lib/formats';
 
 /** Component tests render in English, the product's default interface language; Russian is checked where a test asks for it. */
 const TEST_LANGUAGE: Language = 'en';

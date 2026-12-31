@@ -23,15 +23,17 @@ import {
   AdminRadioField,
   AdminSelectField,
   AdminTextField,
-} from '../../admin-form';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { FormError } from '../../form-feedback';
-import { Textarea } from '../../textarea';
-import { cn } from '../../utils';
+  Button,
+  CAPTION,
+  ConfirmDialog,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormError,
+  Textarea,
+} from '../../elements';
+import { cn, useLogger } from '../../lib';
 
 import { schemaText } from './agent-script-change';
 import { describeLibraryError, type LibraryErrorText } from './library-errors';
@@ -46,6 +48,7 @@ const TYPED_FIELDS = [
   'inputFields',
   'outputFields',
 ] as const;
+
 type TypedField = (typeof TYPED_FIELDS)[number];
 type SchemaField = Extract<TypedField, 'inputFields' | 'outputFields'>;
 type FieldErrors = Partial<Record<TypedField, string>>;
@@ -56,6 +59,7 @@ function parseSchema(
   optional: boolean,
 ): { value: unknown } | null {
   if (optional && text.trim() === '') return { value: null };
+
   try {
     return { value: JSON.parse(text) as unknown };
   } catch {
@@ -86,6 +90,7 @@ function MonoArea({
   const describedBy = [hint === undefined ? null : `${id}-hint`, `${id}-error`]
     .filter((part) => part !== null)
     .join(' ');
+
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <FieldLabel htmlFor={id} className="text-ui text-foreground font-medium">
@@ -166,11 +171,13 @@ function ScriptForm({
   const inSkill = subagents === null;
   const formRef = useRef<HTMLDivElement>(null);
   const [values, setValues] = useState(initial);
+
   const [schemas, setSchemas] = useState<Record<SchemaField, string>>({
     inputFields: schemaText(initial.inputFields),
     outputFields:
       initial.outputFields === null ? '' : schemaText(initial.outputFields),
   });
+
   const [errors, setErrors] = useState<FieldErrors>({});
   const [refusal, setRefusal] = useState<LibraryErrorText | null>(null);
   const [saving, setSaving] = useState(false);
@@ -178,6 +185,7 @@ function ScriptForm({
   useEffect(() => {
     formRef.current?.querySelector('input')?.focus();
   }, []);
+
   useEffect(() => {
     formRef.current
       ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -186,6 +194,7 @@ function ScriptForm({
 
   const set = <Key extends keyof Script>(key: Key, value: Script[Key]) =>
     setValues((current) => ({ ...current, [key]: value }));
+
   const fieldError = (key: TypedField) => errors[key];
 
   const schemaError = (field: SchemaField, reason: string): string =>
@@ -196,37 +205,52 @@ function ScriptForm({
     const found: FieldErrors = {};
     const input = parseSchema(schemas.inputFields, false);
     const output = parseSchema(schemas.outputFields, true);
-    if (input === null)
+    if (input === null) {
       found.inputFields = schemaError('inputFields', t('errors.notJson'));
-    if (output === null)
+    }
+    if (output === null) {
       found.outputFields = schemaError('outputFields', t('errors.notJson'));
+    }
+
     const parsed = ScriptSchema.safeParse({
       ...values,
       inputFields: input === null ? [] : input.value,
       outputFields: output === null ? null : output.value,
     });
+
     const issues = parsed.error?.issues ?? [];
+
     for (const issue of issues) {
       const key = TYPED_FIELDS.find((field) => field === issue.path[0]);
-      if (key !== undefined && key !== 'inputFields' && key !== 'outputFields')
+      if (
+        key !== undefined &&
+        key !== 'inputFields' &&
+        key !== 'outputFields'
+      ) {
         found[key] ??= t(`errors.${key}`);
+      }
     }
+
     for (const [key, parsedSchema] of [
       ['inputFields', input],
       ['outputFields', output],
     ] as const) {
       const fieldIssues = issues.filter((issue) => issue.path[0] === key);
-      if (fieldIssues.length > 0)
+      if (fieldIssues.length > 0) {
         found[key] ??= schemaError(
           key,
           scriptSchemaReason(tLibrary, fieldIssues, parsedSchema?.value),
         );
+      }
     }
+
     const name = values.name.toLowerCase();
-    if (otherNames.some((other) => other.toLowerCase() === name))
+    if (otherNames.some((other) => other.toLowerCase() === name)) {
       found.name ??= inSkill
         ? tSkill('scriptNameTaken')
         : t('errors.nameTaken');
+    }
+
     return parsed.success && Object.keys(found).length === 0
       ? { script: parsed.data }
       : { errors: found };
@@ -234,14 +258,17 @@ function ScriptForm({
 
   async function submit() {
     if (saving) return;
+
     setRefusal(null);
     const checked = check();
     if ('errors' in checked) {
       setErrors(checked.errors);
       return;
     }
+
     setErrors({});
     setSaving(true);
+
     try {
       await onSave(checked.script);
     } catch (error) {
@@ -253,7 +280,9 @@ function ScriptForm({
 
   async function reread() {
     if (onReread === undefined) return;
+
     setSaving(true);
+
     try {
       await onReread();
     } catch (error) {
@@ -264,8 +293,10 @@ function ScriptForm({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement))
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) {
       return;
+    }
+
     event.preventDefault();
     void submit();
   };
@@ -516,10 +547,12 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const tErrors = useTranslations('errors');
   const logger = useLogger();
   const sectionRef = useRef<HTMLElement>(null);
+
   const [editing, setEditing] = useScriptEditing(
     scripts.length,
     edit?.onFormOpen,
   );
+
   const [deleting, setDeleting] = useState<number | null>(null);
   /** The last delete was refused for a version conflict: closing the dialog re-reads the record. */
   const deleteConflict = useRef(false);
@@ -527,9 +560,11 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
 
   useEffect(() => {
     if (saved === null) return;
+
     sectionRef.current
       ?.querySelector<HTMLElement>(`[data-script-edit="${saved}"]`)
       ?.focus();
+
     const timer = setTimeout(() => setSaved(null), 4000);
     return () => clearTimeout(timer);
   }, [saved]);
@@ -547,6 +582,7 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
         ? [...scripts, script]
         : scripts.map((current, index) => (index === at ? script : current)),
     );
+
     setEditing(null);
     setSaved(script.name);
   }
@@ -602,9 +638,12 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
           open={deleting !== null}
           onOpenChange={(open) => {
             if (open) return;
+
             askDelete(null);
             if (!deleteConflict.current) return;
+
             deleteConflict.current = false;
+
             edit.onReread().catch((error: unknown) => {
               logger.warn(
                 'library: record reread failed',
@@ -624,6 +663,7 @@ export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
             const refusal = describeLibraryError(tErrors, cause, {
               where: 'script',
             });
+
             deleteConflict.current = refusal.place.at === 'conflict';
             return <FormError>{refusal.text}</FormError>;
           }}
@@ -674,6 +714,7 @@ export function SkillScripts({
 
   useEffect(() => {
     if (done === null) return;
+
     sectionRef.current
       ?.querySelector<HTMLElement>(`[data-script-edit="${done}"]`)
       ?.focus();
@@ -681,11 +722,13 @@ export function SkillScripts({
 
   const finish = (at: Editing, script: Script): Promise<void> => {
     const next = asSkillScript(script);
+
     onChange(
       at === 'new'
         ? [...scripts, next]
         : scripts.map((current, index) => (index === at ? next : current)),
     );
+
     setEditing(null);
     setDone(next.name);
     return Promise.resolve();

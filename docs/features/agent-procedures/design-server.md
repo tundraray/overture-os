@@ -289,9 +289,9 @@ type ProcedureResult =
 | packages/contracts/src/agents/library.ts | Definition, схемы, cross-reference validation |
 | packages/agents/src/deep/deep-agent.ts, deep/procedures/ | Объявление, состояние последовательности, выбор следующего действия |
 | packages/agents/src/agent/step/tool-step.ts | Общая проверка и исполнение, kind-specific открытие, получение raw результата до форматирования |
-| packages/agents/src/session/history-entries.ts, call-state.ts, call-records.ts | Новый origin, fold, checked result, существующий commit |
+| packages/agents/src/session/history-entries.ts, call-state.ts, tools/call-records.ts | Новый origin, fold, checked result, существующий commit |
 | packages/agents/src/deep/task-delegation.ts, tools/agents/start-child.ts | Обычное ожидание и доверенный read-only контекст ребёнка |
-| packages/agents/src/session/sessions.ts, tools/tool.ts, agent/step/turn-tools.ts, rules/call-rule.ts | Передача режима и единое правило доступности/вызова |
+| packages/agents/src/session/sessions.ts, tools/tool.ts, agent/step/turn-tools.ts, tools/call-rule.ts | Передача режима и единое правило доступности/вызова |
 | packages/db/src/schema/messages.ts, repositories/messages.repository.ts | CHECK, учёт origin в чтении |
 | packages/agents/src/training/propose-version.ts, training prompt/reads | Предложение и чтение процедур с существующей версией |
 
@@ -324,6 +324,7 @@ type ProcedureResult =
 |---|---|
 | 2026-12-09 | Первый проект дизайна: исполнение, версия, журнал, read-only scope, контракты и Trainer. |
 | 2026-12-30 | По коду: поручения — функции `checkDelegations`, `openDelegations`, `delegationClosings`, `closeWithResult`, вызов из скрипта — `CodeCalls.call`; правила повторов нет |
+| 2026-12-31 | По коду: пути `call-records.ts` и `call-rule.ts` |
 
 ### Уточнение хранения результатов операций (2026-12-10)
 

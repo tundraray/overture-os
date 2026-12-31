@@ -99,11 +99,13 @@ function checkRefusalOf(
   error: unknown,
 ): DataTableResult {
   const network = isApiRequestError(error) && error.kind === 'network';
+
   const text = network
     ? t('providers.checkNoConnection')
     : t('providers.checkFailed', {
         message: error instanceof Error ? error.message : String(error),
       });
+
   return {
     state: 'failed',
     text,
@@ -124,16 +126,19 @@ function offConsequences(
       name: model.name,
     })),
   };
+
   const chat = defaults?.chatModel ?? null;
   const embedding = defaults?.embeddingModel ?? null;
   const phrases: string[] = [];
-  if (chat !== null && modelProvider(chat) === provider.name)
+  if (chat !== null && modelProvider(chat) === provider.name) {
     phrases.push(t('providers.offChat', { model: formatModel(chat, names) }));
+  }
   if (embedding !== null && modelProvider(embedding) === provider.name) {
     phrases.push(
       t('providers.offEmbedding', { model: formatModel(embedding, names) }),
     );
   }
+
   return phrases;
 }
 
@@ -163,6 +168,7 @@ function KeyCell({ provider }: { provider: ModelProviderView }) {
       </span>
     );
   }
+
   return <span className="text-muted-foreground">{t('noKey')}</span>;
 }
 
@@ -198,9 +204,11 @@ export function ModelProvidersTable({
   const removing = useRecordDialog<ModelProviderView>();
   // the provider whose model list is open; its "Load models" waits until the window closes.
   const loading = useRecordDialog<ModelProviderView>();
+
   const [results, setResults] = useState<
     Readonly<Record<string, DataTableResult>>
   >({});
+
   // The menu item is unavailable while a check runs; this also stops a second start from elsewhere.
   const checking = useRef(new Set<string>());
 
@@ -209,39 +217,48 @@ export function ModelProvidersTable({
       const next = { ...current };
       if (result === null) delete next[name];
       else next[name] = result;
+
       return next;
     });
 
   const checkConnection = async (name: string): Promise<void> => {
     if (checking.current.has(name)) return;
+
     checking.current.add(name);
+
     // Pending first: the `status` region then announces the outcome as a change of its text.
     setResult(name, {
       state: 'pending',
       text: t('providers.checking'),
       announcement: t('providers.checkingName', { name }),
     });
+
     const durationMs = startTimer();
+
     try {
       const check = await adminApi.modelProviders.check(name);
+
       // The provider's `message` is a foreign system's text: it is shown, never logged.
       logger.info(CHECK_EVENT, {
         provider: name,
         result: check.result,
         durationMs: durationMs(),
       });
+
       setResult(
         name,
         checkResultOf(t, name, check, formatListTime(format, new Date())),
       );
     } catch (error) {
       const where = { provider: name, durationMs: durationMs() };
-      if (isApiRequestError(error))
+      if (isApiRequestError(error)) {
         logger.warn(`${CHECK_EVENT}: refused`, {
           ...where,
           ...describeApiError(error),
         });
-      else logger.error(`${CHECK_EVENT}: failed`, { ...where, error });
+      } else {
+        logger.error(`${CHECK_EVENT}: failed`, { ...where, error });
+      }
       if (isNotFound(error)) {
         // The provider is gone: the re-read takes its row away, and the outcome with it.
         setResult(name, null);
@@ -261,6 +278,7 @@ export function ModelProvidersTable({
         `tr[data-row-key="${CSS.escape(name)}"] [aria-haspopup="menu"]`,
       )
       ?.focus();
+
     void checkConnection(name);
   };
 
@@ -268,6 +286,7 @@ export function ModelProvidersTable({
     await rereadOnNotFound(reloadAll)(() =>
       adminApi.modelProviders.update(name, { enabled }),
     );
+
     reloadAll();
   };
 
@@ -285,11 +304,13 @@ export function ModelProvidersTable({
       }
       // A provider already gone is the outcome asked for; the re-read shows it.
       if (!isNotFound(error)) throw error;
+
       logger.warn(
         'admin: model provider remove: already gone',
         describeApiError(error),
       );
     }
+
     reloadAll();
     toast.success(t('providers.removed'));
   };
@@ -306,6 +327,7 @@ export function ModelProvidersTable({
     const consequences = provider.enabled
       ? offConsequences(t, provider, defaults, catalog)
       : [];
+
     return {
       key: provider.name,
       name: provider.name,

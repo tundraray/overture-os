@@ -21,9 +21,8 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { TextPopover } from '../../popover';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { cn } from '../../utils';
+import { TextPopover, TooltipIconButton } from '../../elements';
+import { cn } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import { useCommentAction } from './comment-action';
@@ -43,41 +42,51 @@ export function useTextFocused(
   toolbar: RefObject<HTMLElement | null>,
 ): boolean {
   const [focused, setFocused] = useState(false);
+
   useEffect(() => {
     const isHere = (target: EventTarget | null): boolean =>
       target instanceof Node &&
       (element.contains(target) || toolbar.current?.contains(target) === true);
+
     const onFocusIn = ({ target }: FocusEvent): void =>
       setFocused(isHere(target));
+
     const onFocusOut = ({ relatedTarget }: FocusEvent): void =>
       setFocused(isHere(relatedTarget));
+
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
+
     return () => {
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
     };
   }, [element, toolbar]);
+
   return focused;
 }
 
 /** Whether the pointer is down in the text: a selection it makes is not finished. */
 function usePressing({ element }: BlockEditor): boolean {
   const [pressing, setPressing] = useState(false);
+
   useEffect(() => {
     const onPress = ({ target }: PointerEvent): void => {
       if (target instanceof Node && element.contains(target)) setPressing(true);
     };
+
     const onRelease = (): void => setPressing(false);
     document.addEventListener('pointerdown', onPress);
     document.addEventListener('pointerup', onRelease);
     document.addEventListener('pointercancel', onRelease);
+
     return () => {
       document.removeEventListener('pointerdown', onPress);
       document.removeEventListener('pointerup', onRelease);
       document.removeEventListener('pointercancel', onRelease);
     };
   }, [element]);
+
   return pressing;
 }
 
@@ -102,16 +111,20 @@ export function FormatToolbar({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== 'F10' || !event.altKey) return;
+
       const first = toolbarRef.current?.querySelector('button');
       if (!first) return;
+
       event.preventDefault();
       first.focus();
     };
+
     element.addEventListener('keydown', onKeyDown);
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [element]);
 
   if (selected === null || !focused || pressing) return null;
+
   return (
     <TextPopover
       anchor={anchor}
@@ -130,6 +143,7 @@ export function FormatToolbar({
         onMouseDown={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
+
           event.preventDefault();
           event.stopPropagation();
           view.focus();
@@ -191,6 +205,7 @@ export function CommentButton({
   const action = useCommentAction();
   const selected = useStore(menus.state, (state) => state.selected);
   if (action === null) return null;
+
   return (
     <>
       {view.editable && (

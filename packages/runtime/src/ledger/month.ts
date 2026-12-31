@@ -16,6 +16,7 @@ export function monthWindowUtc(month: string): { from: Date; to: Date } {
   if (match === null) {
     throw new Error(`Invalid month "${month}": expected YYYY-MM`);
   }
+
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   return {

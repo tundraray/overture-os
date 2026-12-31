@@ -55,6 +55,7 @@ function grantBody(
 ): CreateGrantBody {
   const holderId =
     holder.kind === 'role' ? { roleId: holder.id } : { userId: holder.id };
+
   const quotaUsd = values.quota === null ? null : quotaUsdOf(values.quota);
   return {
     ...holderId,
@@ -62,6 +63,12 @@ function grantBody(
     target: { kind: 'model', model: values.model },
     ...(quotaUsd === null ? {} : { quotaUsd }),
   };
+}
+
+function listStateOf(failed: boolean, loading: boolean): ModelListState {
+  if (failed) return 'error';
+
+  return loading ? 'loading' : 'ready';
 }
 
 type GrantDialogProps = {
@@ -109,11 +116,14 @@ function GrantForm({
   const tModels = useTranslations('admin.models');
   const locale = useLocale();
   const models = useResource(adminApi.models.list, 'models');
+
   const providers = useResource(
     adminApi.modelProviders.list,
     'model-providers',
   );
+
   const held = heldModels(grants, effect);
+
   // chat models that work, a model without tools too; one already held cannot be chosen.
   const modelRows = modelOptions({
     models: models.data ?? [],
@@ -126,15 +136,16 @@ function GrantForm({
     ...modelListRow(tModels, option),
     unavailable: held.has(option.value) ? t('dialog.held') : null,
   }));
+
   const failed = [models, providers].filter(
     (resource) => resource.status === 'error',
   );
-  const listState: ModelListState =
-    failed.length > 0
-      ? 'error'
-      : models.data === undefined || providers.data === undefined
-        ? 'loading'
-        : 'ready';
+
+  const listState = listStateOf(
+    failed.length > 0,
+    models.data === undefined || providers.data === undefined,
+  );
+
   const initialValues: GrantValues = {
     model: '',
     quota: effect === 'allow' ? '' : null,

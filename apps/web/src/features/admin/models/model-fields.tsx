@@ -103,10 +103,12 @@ export function modelValuesOf(
   model: ModelSource,
 ): ModelValues {
   const modelName = model.id.slice(provider.length + 1);
+
   const pricesText = (prices: Record<PriceField, number | null>) =>
     priceRecord((field) => reportedPriceText(format, prices[field]));
+
   const base = { provider, modelName, name: model.name ?? modelName };
-  if (model.purpose === 'embedding')
+  if (model.purpose === 'embedding') {
     return {
       ...base,
       purpose: 'embedding',
@@ -118,6 +120,8 @@ export function modelValuesOf(
       dimensions: model.dimensions === null ? '' : String(model.dimensions),
       ...NEW_CHAT_FIELDS,
     };
+  }
+
   return {
     ...base,
     purpose: 'chat',
@@ -149,10 +153,12 @@ export const newModelValues = (provider: string | null): ModelValues => ({
 /** A number the field rule already accepted; a `null` here is a defect of the rule, not of the input. */
 function numberOf(text: string): number {
   const value = parseDecimal(text);
-  if (value === null)
+  if (value === null) {
     throw new Error(
       `model form: «${text}» passed the field rule but is not a number`,
     );
+  }
+
   return value;
 }
 
@@ -162,10 +168,12 @@ const ratesOf = (prices: PriceTexts): PriceRates =>
 /** Tokens the field rule accepted, digits optionally grouped by three. */
 function tokensOf(text: string): number {
   const tokens = parseGroupedInteger(text);
-  if (tokens === null)
+  if (tokens === null) {
     throw new Error(
       `model form: «${text}» passed the field rule but is not a token count`,
     );
+  }
+
   return tokens;
 }
 
@@ -207,8 +215,10 @@ export function chatFieldsOf(values: ModelValues) {
  * field of the other purpose. A field left empty is not sent: its absence means none.
  */
 export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
-  if (values.provider === null)
+  if (values.provider === null) {
     throw new Error('model form: no provider passed the field rule');
+  }
+
   const id = `${values.provider}/${values.modelName.trim()}`;
   const name = values.name.trim();
   if (values.purpose === 'embedding') {
@@ -220,8 +230,10 @@ export function createBodyOf(values: ModelValues): CreateCatalogModelBody {
       dimensions: numberOf(values.dimensions),
     };
   }
+
   const { contextWindowTokens, maxOutputTokens, description, ...always } =
     chatFieldsOf(values);
+
   return {
     id,
     name,
@@ -350,6 +362,7 @@ export function LongContextPrices({
       'longContext',
       on ? { aboveInputTokens: '', prices: NO_PRICES } : null,
     );
+
     if (!on) LONG_ERROR_KEYS.forEach(form.clearError);
   };
 
@@ -459,12 +472,15 @@ function ReasoningLevelsField({ form }: { form: AdminFormApi<ModelValues> }) {
   const legendId = useId();
   const hintId = useId();
   const chosen = new Set(form.values.reasoningLevels);
+
   const toggle = (level: ModelReasoningLevel, on: boolean): void => {
     const next = new Set(chosen);
     if (on) next.add(level);
     else next.delete(level);
+
     form.set('reasoningLevels', ascendingLevels([...next]));
   };
+
   return (
     <FieldSet className="gap-2" aria-describedby={hintId}>
       <FieldLegend

@@ -30,6 +30,7 @@ const viewOf = (compactable: boolean): ConversationView => {
       }),
     ],
   });
+
   return { ...view, chat: { ...view.chat, compactable } };
 };
 
@@ -45,6 +46,7 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
     async ({ status }) => {
       let compactable = true;
       const compacts: string[] = [];
+
       server.use(
         threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
         http.get(`${API}/api/threads/k1`, () => HttpResponse.json(THREAD)),
@@ -67,12 +69,14 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
               );
         }),
       );
+
       const user = userEvent.setup();
       renderWithRuntime({ pathname: '/chat/k1' });
       await screen.findByText('Q3 closed above plan.');
       const field = screen.getByRole('textbox', { name: 'Message' });
 
       await user.type(field, '/');
+
       await user.click(
         await screen.findByRole('option', { name: /Compact context/ }),
       );
@@ -81,11 +85,13 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
       expect(field).toHaveValue('');
       await user.clear(field);
       await user.type(field, '/');
+
       await waitFor(() =>
         expect(
           screen.queryByRole('option', { name: /Compact context/ }),
         ).toBeNull(),
       );
+
       expect(screen.queryByRole('alert')).toBeNull();
     },
   );

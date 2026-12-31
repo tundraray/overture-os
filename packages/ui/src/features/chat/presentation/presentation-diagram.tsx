@@ -8,7 +8,7 @@ import {
   type PresentBlock,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
+import { useLogger } from '../../../lib';
 
 import { withoutExternalImages } from './diagram-source';
 
@@ -100,10 +100,12 @@ export function useDiagramDrawing(source: string): string | null | undefined {
 
   useEffect(() => {
     let current = true;
+
     void (async () => {
       // A Mermaid chunk that fails to load is a refused drawing too, so its block shows why instead of staying empty.
       try {
         const { default: mermaid } = await import('mermaid');
+
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
@@ -116,6 +118,7 @@ export function useDiagramDrawing(source: string): string | null | undefined {
           fontFamily: getComputedStyle(document.body).fontFamily,
           themeCSS: THEME_CSS,
         });
+
         const { svg } = await mermaid.render(id, withoutExternalImages(source));
         if (current) setDrawing({ source, svg });
       } catch (error) {
@@ -124,9 +127,11 @@ export function useDiagramDrawing(source: string): string | null | undefined {
           sourceChars: source.length,
           error: error instanceof Error ? error.message : String(error),
         });
+
         if (current) setDrawing({ source, svg: null });
       }
     })();
+
     return () => {
       current = false;
     };
@@ -160,14 +165,17 @@ export function PresentationDiagram({ diagram }: { diagram: Diagram }) {
   const logger = useLogger();
   const admitted = isPlainMermaidDiagram(diagram.source);
   const sourceChars = diagram.source.length;
+
   useEffect(() => {
     if (!admitted) logger.warn('chat: diagram refused', { sourceChars });
   }, [admitted, logger, sourceChars]);
+
   const failed = (
     <p className="text-muted-foreground mt-2 text-caption">
       {t('diagramFailed')}
     </p>
   );
+
   return (
     <figure className="min-w-0">
       <figcaption className="font-medium">{diagram.title}</figcaption>
@@ -208,6 +216,7 @@ function DrawnDiagram({
   const svg = useDiagramDrawing(source);
   if (svg === undefined) return null;
   if (svg === null) return failed;
+
   return (
     <div className="mt-2">
       <DiagramDrawing svg={svg} label={label} />

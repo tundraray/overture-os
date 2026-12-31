@@ -27,20 +27,22 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import { focusShellTarget } from '../../focus';
-import { FormError, FormNote } from '../../form-feedback';
-import { isSaveShortcut } from '../../keyboard-shortcuts';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { PageFooter } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { cn } from '../../utils';
+import { FormError, FormNote, PageFooter } from '../../elements';
+import {
+  builtinName,
+  cn,
+  focusShellTarget,
+  isSaveShortcut,
+  useAppPlatform,
+} from '../../lib';
+import {
+  leaveTo,
+  SCREEN_EDIT,
+  useAdminTitles,
+  useFollowUp,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 
 import {
   AgentFields,
@@ -83,6 +85,7 @@ export type RecordEditorProps = {
 /** Server errors at a field of the form; the rest show above the panel. */
 function fieldErrorOf(error: LibraryErrorText | null): AgentFieldErrors {
   if (error?.place.at !== 'field') return {};
+
   return { [error.place.field]: error.text };
 }
 
@@ -92,15 +95,18 @@ function refusedServer(
   allowed: readonly string[],
 ): { server?: string } {
   if (definition.kind !== 'agent') return {};
+
   const server = definition.content.servers.find(
     (name) => name !== ALL_SERVERS && !allowed.includes(name),
   );
+
   return server === undefined ? {} : { server };
 }
 
 function formErrorOf(error: LibraryErrorText | null): ReactNode {
   if (error === null || error.place.at === 'screen') return null;
   if (Object.keys(fieldErrorOf(error)).length > 0) return null;
+
   return error.text;
 }
 
@@ -112,15 +118,20 @@ function formErrorOf(error: LibraryErrorText | null): ReactNode {
  */
 export function useCreatedHandoff(page: string | null): boolean {
   const { createdHandoff } = useShellServices();
+
   const [created] = useState(
     () => page !== null && createdHandoff.getState().page === page,
   );
+
   const taken = useRef(false);
+
   useEffect(() => {
     if (taken.current || page === null) return;
+
     taken.current = true;
     createdHandoff.take(page);
   }, [page, createdHandoff]);
+
   return created;
 }
 
@@ -139,8 +150,10 @@ export function RecordEditor({
   const recordAction = useRecordAction();
   const system = mode === 'system';
   const client = libraryClientOf(mode);
+
   const { libraryIndex, leaveGuard, announcer, createdHandoff } =
     useShellServices();
+
   const inChat = useInChat();
   const platform = useAppPlatform();
   const { replaceAddress, logger } = platform;
@@ -155,8 +168,10 @@ export function RecordEditor({
   const { state, view, dispatch } = useRecordForm(source);
   const { saved, values, base } = state;
   const [checked, setChecked] = useState<AgentFieldErrors>({});
+
   const [conflictError, setConflictError] =
     useState<RecordConflictError | null>(null);
+
   const [gone, setGone] = useState(false);
   /** A script of the skill is under edit: its text is not in the form yet, so the skill is not saved without it. */
   const [scriptOpen, setScriptOpen] = useState(false);
@@ -185,16 +200,21 @@ export function RecordEditor({
   // Focus order: the page's title once the editor is on screen; a new system record — its field "Name".
   const newSystem = system && saved === null;
   const focusName = useRef(newSystem);
+
   useEffect(() => {
-    if (focusName.current)
+    if (focusName.current) {
       formRef.current?.querySelector<HTMLElement>('[id$="-name"]')?.focus();
-    else focusShellTarget('page-title', logger);
+    } else {
+      focusShellTarget('page-title', logger);
+    }
   }, [logger]);
 
   // A record just created opens "Saved".
   const createdShown = useRef(false);
+
   useEffect(() => {
     if (createdShown.current || !created || !('saved' in source)) return;
+
     createdShown.current = true;
     dispatch({ type: 'saved', record: source.saved });
   }, [created, source, dispatch]);
@@ -206,6 +226,7 @@ export function RecordEditor({
   // Runs after the commit that shows the errors (and unfolds "More"), so the field can take focus.
   useEffect(() => {
     if (errorsShown === 0) return;
+
     formRef.current
       ?.querySelector<HTMLElement>('[aria-invalid="true"]')
       ?.focus();
@@ -221,6 +242,7 @@ export function RecordEditor({
   const input = (next: EditorDefinition, field: AgentField | null): void => {
     dispatch({ type: 'input', values: next });
     if (field === null) return;
+
     // The check's error at the edited field goes; a server's stays until the next save (use-record-form).
     setChecked((current) => {
       const next = { ...current };
@@ -253,13 +275,18 @@ export function RecordEditor({
             () => client.create(definition),
           ),
         );
+
         dispatch({ type: 'saved', record });
         void libraryIndex.refresh();
+
         const nextPage = system
           ? adminRecordPath('library', record.id)
           : recordPath(record.id);
-        if (!system)
+
+        if (!system) {
           toast.success(tLibrary('editor.created', { kind: record.kind }));
+        }
+
         followUp(() => {
           // The new page's editor takes what it shows: "Saved", or the notice of a company record.
           createdHandoff.put(nextPage);
@@ -267,8 +294,10 @@ export function RecordEditor({
           leaveGuard.release(SCREEN_EDIT);
           replaceAddress(nextPage);
         });
+
         return;
       }
+
       const result = editorRecordOf(
         await recordAction(
           {
@@ -285,6 +314,7 @@ export function RecordEditor({
             }),
         ),
       );
+
       dispatch({ type: 'saved', record: result });
       void libraryIndex.refresh();
       announcer.getState().announce('announce.saved');
@@ -292,12 +322,15 @@ export function RecordEditor({
       // `recordAction` has logged the refusal.
       if (cause instanceof RecordConflictError) {
         setConflictError(cause);
+
         dispatch({
           type: 'conflict',
           saved: cause.saved?.kind === definition.kind ? cause.saved : null,
         });
+
         return;
       }
+
       const text = describeLibraryError(t, cause, {
         where: 'editor',
         admin: system,
@@ -309,10 +342,12 @@ export function RecordEditor({
             : undefined,
         ...refusedServer(definition, choices.servers),
       });
+
       if (text.place.at === 'screen') {
         setGone(true);
         return;
       }
+
       dispatch({ type: 'failed', error: text });
       setErrorsShown((count) => count + 1);
     }
@@ -322,8 +357,10 @@ export function RecordEditor({
   const passes = (): boolean => {
     const found =
       values.kind === 'agent' ? validateAgent(values) : validateSkill(values);
+
     setChecked(found);
     if (Object.keys(found).length === 0) return true;
+
     setErrorsShown((count) => count + 1);
     return false;
   };
@@ -336,6 +373,7 @@ export function RecordEditor({
       return;
     }
     if (!passes()) return;
+
     dispatch({ type: 'save' });
     void send(values, view.version);
   };
@@ -343,6 +381,7 @@ export function RecordEditor({
   /** Saves the typed values over the version saved elsewhere, as its next version. */
   const saveMine = (): void => {
     if (saving || scriptOpen || !passes()) return;
+
     const version = view.conflict?.saved?.version ?? view.version;
     dispatch({ type: 'saveMine' });
     void send(values, version);
@@ -392,9 +431,11 @@ export function RecordEditor({
           kind: values.kind,
         })
       : builtinName(record, locale);
+
   // The panel offers no "Use in chat" and no owner's launch hint; a plugin's record leads back to its plugin instead.
   const usable =
     !system && plugin === null && record !== null && canUseInChat(record);
+
   const conflictText =
     view.conflict === null || conflictError === null
       ? null
@@ -405,6 +446,52 @@ export function RecordEditor({
             changedFieldLabel(tLibrary, field),
           ),
         }).text;
+
+  // A record never changes its kind: the base and the values are of one kind.
+  const kindFields = (): ReactNode => {
+    if (values.kind === 'agent' && base.kind === 'agent') {
+      return (
+        <AgentFields
+          mode={mode}
+          recordId={saved?.id ?? null}
+          base={base}
+          values={values}
+          onChange={input}
+          errors={errors}
+          choices={choices}
+          candidates={candidates}
+        />
+      );
+    }
+
+    return values.kind === 'skill' ? (
+      <SkillFields
+        values={values}
+        onChange={input}
+        onScriptOpen={setScriptOpen}
+        errors={errors}
+      />
+    ) : null;
+  };
+
+  const nextStep = () => {
+    if (plugin !== null) {
+      return {
+        label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
+        run: () => leave(recordPath(plugin.id)),
+      };
+    }
+
+    if (!usable) return null;
+
+    return {
+      label: tLibrary('row.useInChat'),
+      run: () =>
+        inChat({
+          record: { id: record.id, kind: record.kind, name: record.name },
+        }),
+    };
+  };
 
   return (
     <>
@@ -487,26 +574,7 @@ export function RecordEditor({
         )}
         {/* A disabled fieldset disables every native field inside while the save runs. */}
         <fieldset disabled={saving} className="contents">
-          {/* A record never changes its kind: the base and the values are of one kind. */}
-          {values.kind === 'agent' && base.kind === 'agent' ? (
-            <AgentFields
-              mode={mode}
-              recordId={saved?.id ?? null}
-              base={base}
-              values={values}
-              onChange={input}
-              errors={errors}
-              choices={choices}
-              candidates={candidates}
-            />
-          ) : values.kind === 'skill' ? (
-            <SkillFields
-              values={values}
-              onChange={input}
-              onScriptOpen={setScriptOpen}
-              errors={errors}
-            />
-          ) : null}
+          {kindFields()}
         </fieldset>
         {conflictText !== null && (
           <ConflictBlock
@@ -524,26 +592,7 @@ export function RecordEditor({
             status={view.status}
             isNew={saved === null}
             scriptOpen={scriptOpen}
-            nextStep={
-              plugin === null
-                ? usable
-                  ? {
-                      label: tLibrary('row.useInChat'),
-                      run: () =>
-                        inChat({
-                          record: {
-                            id: record.id,
-                            kind: record.kind,
-                            name: record.name,
-                          },
-                        }),
-                    }
-                  : null
-                : {
-                    label: tLibrary('editor.toPlugin', { plugin: plugin.name }),
-                    run: () => leave(recordPath(plugin.id)),
-                  }
-            }
+            nextStep={nextStep()}
             onDiscard={discard}
             // A new system record leaves back to the tab "System".
             onCancel={
@@ -563,9 +612,11 @@ function editorRecordOf(record: RecordDetail): EditorRecord {
     record.kind === 'deep_agent' ||
     record.kind === 'plugin' ||
     record.kind === 'app'
-  )
+  ) {
     throw new Error(
       `library: the editor got a ${record.kind} record ${record.id}`,
     );
+  }
+
   return record;
 }

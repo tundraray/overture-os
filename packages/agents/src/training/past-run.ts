@@ -37,6 +37,7 @@ export function firstPhrase(text: string): string {
   const [first = ''] = taskQuestion(text)
     .trim()
     .split(/(?<=[.!?])\s|\n/u);
+
   return first.slice(0, FIRST_PHRASE_MAX);
 }
 
@@ -58,6 +59,7 @@ function hidesRecord(call: {
   readonly args: unknown;
 }): boolean {
   if (isMemorySearch(call)) return true;
+
   const { args } = call;
   return (
     call.server === null &&
@@ -93,8 +95,10 @@ export async function pastRun(
   conversation: string,
 ) {
   const row = await deps.conversationRows.find(conversation);
-  if (row === undefined)
+  if (row === undefined) {
     throw new Error(`Past task ${conversation} has no conversation`);
+  }
+
   const task = await deps.tasks.get(conversation, row.ownerId);
   return { row, task };
 }
@@ -110,6 +114,11 @@ export function answerOf(task: {
     : (task.failure?.message ?? null);
 }
 
+/** The arguments of a call that is not hidden: a rejected one keeps only its scope. */
+function uncheckedArgs<T>(args: T, rejected: boolean) {
+  return rejected ? { scope: 'agent' } : args;
+}
+
 /**
  * The tool calls of one run with their outcomes; a memory search and a memory call of the user's scope without
  * what they read, and one
@@ -117,13 +126,17 @@ export function answerOf(task: {
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
   const entries = await history.after(runId, 0);
+
   const origins = new Map(
     foldCalls(entries).map(({ callId, origin }) => [callId, origin]),
   );
+
   return entries.flatMap((entry) => {
     if (entry.kind !== 'tool_result') return [];
+
     const { callId, tool, server, args, outcome, refusalReason, text } =
       entry.content;
+
     const origin = origins.get(callId);
     const hidden = hidesRecord({ tool, server, args });
     const rejected = rejectedByCheck(refusalReason);
@@ -141,9 +154,7 @@ async function callsOf(history: PastRunDeps['history'], runId: string) {
         server,
         args: hidden
           ? hiddenArgs({ tool, server })
-          : rejected
-            ? { scope: 'agent' }
-            : args,
+          : uncheckedArgs(args, rejected),
         outcome,
         refusalReason,
         text: hidden ? null : text,
@@ -240,6 +251,7 @@ export async function profiledCalls(
       foldCalls(await history.after(id, 0)),
     ),
   );
+
   return folded.flat().flatMap(({ callId, tool, server, args, result }) =>
     result === null ||
     hidesRecord({ tool, server, args }) ||

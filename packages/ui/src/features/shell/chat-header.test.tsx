@@ -1,46 +1,77 @@
-import { describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { expect, it, vi } from 'vitest';
 
-import { SIDEBAR_DEFAULT_WIDTH } from '../../shell';
-import { SidebarProvider } from '../../sidebar';
-import { render, screen } from '../../test-support';
+import { SidebarProvider } from '../../elements/sidebar';
+import { TooltipProvider } from '../../elements/tooltip';
+import { PageHeaderSlotProvider } from '../../shared/page-header';
+import {
+  createTestLiveSource,
+  createTestShellServices,
+  render,
+  screen,
+  server,
+  waitFor,
+} from '../../test-support';
+import { TestAppPlatform } from '../../testing/app-platform';
 
-import { ChatHeaderView, type HeaderTitle } from './chat-header';
+import { ChatHeader } from './chat-header';
+import { ChatRuntimeProvider } from './chat-runtime-provider';
 
-type ViewOptions = { title: HeaderTitle; workspaceOpen?: boolean };
+const THREAD = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c41';
 
-function renderHeaderView({ title, workspaceOpen = false }: ViewOptions) {
-  return render(
-    <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-      <ChatHeaderView
-        title={title}
-        workspaceOpen={workspaceOpen}
-        onToggleWorkspace={vi.fn()}
-        onNewChat={vi.fn()}
-      />
-    </SidebarProvider>,
+// Catches: «New chat» or another title over a conversation that is still opening or is gone.
+it('the title is a skeleton while the conversation opens and is empty once it is not found', async () => {
+  const opened = Promise.withResolvers<void>();
+
+  server.use(
+    http.get('/api/threads', () =>
+      HttpResponse.json({ threads: [], nextCursor: null }),
+    ),
+    http.get('/api/threads/:id', async () => {
+      await opened.promise;
+      return HttpResponse.json(
+        {
+          statusCode: 404,
+          message: 'Thread not found',
+          errorCode: 'THREAD_NOT_FOUND',
+        },
+        { status: 404 },
+      );
+    }),
   );
-}
 
-describe('ChatHeaderView — title by HeaderTitle', () => {
-  it('loading: the h1 is busy with a skeleton and does not show «New chat» yet', () => {
-    renderHeaderView({ title: { kind: 'loading' } });
+  createTestLiveSource();
+  const services = createTestShellServices();
 
-    const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading).toHaveAttribute('aria-busy', 'true');
-    expect(heading).toHaveTextContent('');
-    expect(heading.querySelector('[data-slot="skeleton"]')).not.toBeNull();
-    expect(screen.queryByText('New chat')).toBeNull();
-  });
+  const address = `/chat/${THREAD}`;
 
-  it('empty: the h1 shows no title, no skeleton and no «New chat»', () => {
-    renderHeaderView({ title: { kind: 'empty' } });
+  render(
+    <TestAppPlatform
+      overrides={{ usePath: () => address, address: () => address }}
+    >
+      <SidebarProvider>
+        <TooltipProvider>
+          <ChatRuntimeProvider services={services}>
+            <PageHeaderSlotProvider>
+              <ChatHeader
+                placeView="opening"
+                workspaceOpen={false}
+                onToggleWorkspace={vi.fn()}
+              />
+            </PageHeaderSlotProvider>
+          </ChatRuntimeProvider>
+        </TooltipProvider>
+      </SidebarProvider>
+    </TestAppPlatform>,
+  );
 
-    const heading = screen.getByRole('heading', { level: 1 });
-    expect(heading).toHaveTextContent('');
-    expect(heading).not.toHaveAttribute('aria-busy');
-    expect(heading.querySelector('[data-slot="skeleton"]')).toBeNull();
-    expect(
-      screen.queryByRole('heading', { level: 1, name: 'New chat' }),
-    ).toBeNull();
-  });
+  const heading = screen.getByRole('heading', { level: 1 });
+  expect(heading).toHaveAttribute('aria-busy', 'true');
+  expect(heading).toHaveTextContent('');
+  expect(heading.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+
+  opened.resolve();
+  await waitFor(() => expect(heading).not.toHaveAttribute('aria-busy'));
+  expect(heading).toHaveTextContent('');
+  expect(heading.querySelector('[data-slot="skeleton"]')).toBeNull();
 });

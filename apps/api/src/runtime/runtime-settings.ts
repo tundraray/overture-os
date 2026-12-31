@@ -1,6 +1,6 @@
 import { parseRuntimeConfig, type RuntimeConfig } from '@overture-os/runtime';
 
-/** The variables of Runtime settings plus `NODE_ENV`, which turns crash points off in production. */
+/** The variables of Runtime settings. */
 const RUNTIME_VARIABLES = [
   'RUNTIME_WORKERS',
   'RUNTIME_CONCURRENCY',
@@ -9,10 +9,8 @@ const RUNTIME_VARIABLES = [
   'RUNTIME_MAX_RECOVERIES',
   'RUNTIME_STEP_MS',
   'RUNTIME_SHUTDOWN_GRACE_MS',
-  'RUNTIME_CRASH_AT',
   'DB_POOL_MAX',
   'INBOX_PAYLOAD_MAX_BYTES',
-  'NODE_ENV',
 ] as const;
 
 /**

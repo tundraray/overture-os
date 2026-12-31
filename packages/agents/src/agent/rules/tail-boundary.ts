@@ -24,8 +24,10 @@ export interface TailBoundary {
  */
 function ownEntries(entries: readonly HistoryEntry[]): HistoryEntry[] {
   const lastSummary = entries.findLast((entry) => entry.kind === 'compaction');
+
   const coveredThrough =
     lastSummary?.kind === 'compaction' ? lastSummary.content.throughSeq : 0;
+
   return entries.filter(
     (entry) => entry.seq > coveredThrough && entry.kind !== 'compaction',
   );
@@ -40,8 +42,10 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
   let current: HistoryEntry[] = [];
   let open = new Set<string>();
   let answered = false;
+
   for (const entry of entries) {
     current.push(entry);
+
     if (entry.kind === 'model_answer') {
       answered = true;
       open = new Set(entry.content.toolCalls.map((call) => call.callId));
@@ -53,7 +57,9 @@ function wholeSteps(entries: readonly HistoryEntry[]): HistoryEntry[][] {
       answered = false;
     }
   }
+
   if (current.length === 0) return steps;
+
   const last = steps.pop();
   return [...steps, [...(last ?? []), ...current]];
 }
@@ -80,17 +86,22 @@ export function tailBoundary(input: {
   readonly outputRoom: number;
 }): TailBoundary {
   const steps = wholeSteps(ownEntries(input.entries));
+
   const room = Math.floor(
     (input.threshold - input.outputRoom) / TAIL_SHARE_DIVISOR,
   );
+
   // The first step always goes to the summary.
   let first = steps.length;
+
   while (first > 1) {
     const isLast = first === steps.length;
     const withStep = steps.slice(first - 1).flat();
     if (!isLast && tokensOf(withStep) > room) break;
+
     first -= 1;
   }
+
   const tail = steps.slice(first).flat();
   const covered = first === 0 ? undefined : steps[first - 1]!.at(-1);
   return {

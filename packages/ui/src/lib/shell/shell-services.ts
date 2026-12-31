@@ -29,10 +29,10 @@ import type {
 } from '@overture-os/client';
 import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
 
-import type { AnnouncerStore } from '../../announcer-store';
-import type { EditDrafts } from '../../documents/edit-drafts';
-import type { LeaveGuard } from '../../documents/leave-guard';
+import type { AnnouncerStore } from '../index';
 
+import type { EditDrafts } from './edit-drafts';
+import type { LeaveGuard } from './leave-guard';
 import type { NotificationsStore } from './notifications';
 import type { ShellSlots } from './shell-slots';
 
@@ -132,16 +132,17 @@ export type ShellServices = {
   slots: ShellSlots;
 };
 
-/** Exported for tests that render a bare `Thread`, which announces through the shell's announcer. */
 export const ShellServicesContext = createContext<ShellServices | null>(null);
 
 /** The shell's live streams, announcer, feed stores and API client for the screens' components. */
 export function useShellServices(): ShellServices {
   const services = useContext(ShellServicesContext);
-  if (services === null)
+  if (services === null) {
     throw new Error(
       'useShellServices must be used inside ShellActionsProvider',
     );
+  }
+
   return services;
 }
 

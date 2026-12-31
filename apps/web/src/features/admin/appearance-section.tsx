@@ -49,20 +49,24 @@ export function AppearanceSection() {
     const order = ++latestChoice.current;
     setPending(theme);
     setError(null);
+
     try {
       const after = await adminApi.appearance.save({ theme });
       logger.info(`${LOG_EVENT}: saved`, { theme: after.theme });
       toast.success(tCommon('saved'));
       currentUser.setOrganizationTheme(after.theme);
       if (currentUser.getState().user?.theme === null) chooseTheme(after.theme);
+
       setSaved(after.theme);
       if (order === latestChoice.current) setPending(null);
     } catch (cause) {
       setPending(null);
+
       const refusal = describeRefusal(tErrors, cause, {
         logEvent: LOG_EVENT,
         logger,
       });
+
       if (refusal !== null) setError(refusal.text);
     }
   };

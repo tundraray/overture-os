@@ -40,6 +40,7 @@ export function decideAudience(input: AudienceInput):
       readonly reason: Extract<LibraryRejectReason, 'holder_not_found'>;
     } {
   const { body, current, everyoneRoleId } = input;
+
   const holders: ItemAudienceBody = {
     everyone:
       body.everyone ??
@@ -48,17 +49,22 @@ export function decideAudience(input: AudienceInput):
     roles: body.roles.filter(({ id }) => id !== everyoneRoleId),
     users: body.users,
   };
+
   if (
     !input.isAdmin &&
     (holders.everyone !== current.everyone ||
       !sameHolders(holders.roles, current.roles))
-  )
+  ) {
     return { kind: 'admin_required' };
+  }
+
   const roles = new Set(input.existingRoleIds);
   const users = new Set(input.existingUserIds);
+
   const missing =
     holders.roles.some(({ id }) => !roles.has(id)) ||
     holders.users.some(({ id }) => !users.has(id));
+
   return missing
     ? { kind: 'refused', reason: 'holder_not_found' }
     : { kind: 'allowed', holders };

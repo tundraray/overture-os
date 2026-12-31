@@ -188,7 +188,7 @@ Follows the [code system](../../code-system/README.md). Пакет `code-runner`
 | `scriptEndingOf` | — | new — KD-14 | чистая функция: конец задачи скрипта → исход, причина и текст; одна на представления, доставку и профиль запуска тренера |
 | Доставка (`packages/agents/src/agent/step/deliver.ts`) | — | extended — KD-14 | конец задачи `code_run` пишет запись `notice`, а не `child_report` |
 | `stop_agent`, `list_agents`, раздел `scripts` состояния, `ControlOperations.stop` | — | extended — KD-12 | видят и останавливают скрипт по id его задачи; `message_agent` и остальные операции отвечают на него как на отсутствующего агента |
-| `callRecords.close`, `closeOpen`, `markIntent` (`packages/agents/src/session/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
+| `callRecords.close`, `closeOpen`, `markIntent` (`packages/agents/src/tools/call-records.ts`) | [repository-over-transaction.md](../../code-system/patterns/repository-over-transaction.md) | extended — KD-6, KD-7 | `tool_result` вызова `run_code` закрывает и его открытые строки вызовов из кода, кроме вызова, который ушёл в фон (Invariant 4); `markIntent` пишет намерение и читающего запуска |
 | `kindTools` вида агента (`FILES_AND_CODE`) | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended — KD-3 | называет `run_code` среди собственных инструментов агента |
 | `ToolRegistry.toolsFor` | — | reused — KD-15 | даёт набор для `searchTools` |
 | Схема аргументов инструмента (`inputSchema`) | — | reused — KD-15 | модель и скрипт видят одну и ту же схему |
@@ -963,7 +963,7 @@ sequenceDiagram
 - Процесс исполнителя стартует через `spawn(process.execPath, …)` с `--permission`, малым `--max-old-space-size`, пустым `env` и тремя каналами `pipe`; слушателя SIGUSR1 под `--permission` у него и так нет. Кроме чтения, разрешений нет: ни сети, ни записи файлов, ни дочерних процессов, ни потоков, ни нативных модулей, ни WASI, ни инспектора.
 - Модель разрешений проверяет путь чтения по написанию, а не по реальному пути, поэтому ссылка внутри разрешённого каталога ведёт за его пределы. Чтение разрешено только абсолютным каталогам, где ни одна ссылка не ведёт за разрешённые пути: каталогу исполнителя `packages/code-runner/src/executor` (рядом с собранным API — его `.js`-копии), в котором ссылок нет, и трём записям хранилища pnpm — `quickjs-emscripten-core`, `@jitl/quickjs-wasmfile-release-sync` и `@jitl/quickjs-ffi-types`. Запись разрешается целиком, каталогом `node_modules/.pnpm/<имя>@<версия>/node_modules`, потому что core находит `@jitl/quickjs-ffi-types` через ссылку в своей записи, а эта ссылка ведёт в другую разрешённую запись. Корень пакета `code-runner` с его `node_modules` не разрешается никогда.
 - Пути записей процесс API вычисляет при старте по реальному пути пакетов, а не зашивает. Процесс исполнителя импортирует QuickJS по абсолютному пути, который ему передаёт процесс API: голое имя пакета искало бы его в неразрешённом `packages/code-runner/node_modules`.
-- Путь входа — параметр `entryPath` функции запуска, поэтому тесты исполняют враждебный вход (`packages/code-runner/test/support/hostile-entry.ts`) с теми же флагами; вход теста тоже лежит в каталоге без ссылок, вне каталога, который читает рабочий процесс исполнителя. Флаги и пути проверены спайком на Windows и Linux ([spike-node-permissions.md](./spike-node-permissions.md)).
+- Путь входа один — `executor/executor-main` рядом с модулем процесса API. Тест исполняет враждебный вход (`packages/code-runner/test/support/hostile-entry.ts`), подменяя `spawn` из `node:child_process`: вместо пути исполнителя подставляется путь тестового входа и добавляется чтение его каталога, а остальные флаги, окружение и каналы остаются те же. Каталог тестового входа тоже без ссылок и лежит вне каталога, который читает рабочий процесс исполнителя. Флаги и пути проверены спайком на Windows и Linux ([spike-node-permissions.md](./spike-node-permissions.md)).
 
 **RunOutcome**
 
@@ -1360,3 +1360,5 @@ stateDiagram-v2
 | 1.19 | 2026-12-26 | По коду: скрипты дочерних агентов видны в их вкладках правой панели |
 | 1.20 | 2026-12-26 | По коду: скрипты показывает плашка над полем ввода вместе с деревом агентов |
 | 1.21 | 2026-12-30 | Вызов из кода проверяет и исполняет `CodeCalls.call` (KD-2, C3, Contract Definitions) |
+| 1.22 | 2026-12-31 | По коду: путь `call-records.ts` |
+| 1.23 | 2026-12-31 | По коду: путь входа исполнителя постоянный, тест враждебного входа подменяет `spawn` (Contract Definitions) |

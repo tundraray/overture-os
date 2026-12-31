@@ -9,17 +9,17 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ApprovalButton } from '../../approval-card';
 import {
+  ApprovalButton,
   ErrorLine,
+  Textarea,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../card-parts';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Textarea } from '../../textarea';
+} from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 type Pressed = 'confirm' | 'change';
 
@@ -32,19 +32,23 @@ const HINT_CLASS = 'text-muted-foreground text-caption font-medium';
 export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   const logger = useLogger();
   const { currentUser } = useShellServices();
+
   const capUsd = useStore(
     currentUser,
     (state) => state.user?.trainingCapUsd ?? null,
   );
+
   const t = useTranslations('chat.testRun.plan');
   const tAgents = useTranslations('agents');
   const format = useFormatter();
   const commentId = useId();
   const content = TrainerPlanCardSchema.safeParse(confirmation.content);
+
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
     Pressed,
     DecisionRequest
   >(onDecide);
+
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<string>({ busy, onCancel: clearFailure });
 
@@ -52,8 +56,10 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
     logger.error('[web-feed] trainer plan card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
+
   const plan = content.data;
   const editing = draft !== null;
   const empty = draft === null || draft.trim() === '';
@@ -64,6 +70,7 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
       decisionId: confirmation.decisionId,
       action: which,
     });
+
     void decide(
       which,
       comment === undefined
@@ -71,16 +78,19 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
         : { approve: false, comment: comment.trim() },
     );
   };
+
   const sendChange = (): void => {
     if (busy || draft === null) return;
     if (empty) {
       fieldRef.current?.focus();
       return;
     }
+
     send('change', draft);
   };
 
   const title = t('title', { name: plan.name });
+
   const rows: [string, ReactNode][] = [
     [t('what'), plan.description],
     [
@@ -101,10 +111,10 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
       </ol>,
     ],
   ];
+
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
       narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}

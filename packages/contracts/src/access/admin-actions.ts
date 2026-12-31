@@ -28,6 +28,7 @@ const ActionCallSchema = z.object({
   outcome: ToolOutcomeSchema.nullable(),
   refusalReason: ToolRefusalReasonSchema.nullable(),
 });
+
 export type ActionCall = z.infer<typeof ActionCallSchema>;
 
 /** One external action of a user's agent: a direct change or the run of a changing script. */

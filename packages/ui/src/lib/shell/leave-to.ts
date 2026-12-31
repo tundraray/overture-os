@@ -1,5 +1,6 @@
-import type { AppPlatform } from '../../app-platform';
-import { leaveThenGo, type LeaveGuard } from '../../documents/leave-guard';
+import type { AppPlatform } from '../index';
+
+import { leaveThenGo, type LeaveGuard } from './leave-guard';
 
 type LeaveToInput = {
   platform: Pick<AppPlatform, 'navigate' | 'opensHere'>;
@@ -20,6 +21,7 @@ export function leaveTo({
     navigate(address);
     return;
   }
+
   leaveThenGo(leaveGuard, () => {
     navigate(address);
     arrived?.();

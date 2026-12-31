@@ -6,10 +6,9 @@ import { useStore } from 'zustand';
 
 import type { SeedTarget } from '@overture-os/client';
 
-import { COMPOSER_ICON_BUTTON } from '../../../composer-add-menu';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { cn } from '../../../utils';
+import { COMPOSER_ICON_BUTTON, TooltipIconButton } from '../../../elements';
+import { cn } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** Plan mode of the target's next message (composerSeed), read by the toggle and the field's placeholder. */
 export function usePlanMode(target: SeedTarget): boolean {

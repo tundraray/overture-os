@@ -18,14 +18,19 @@ export function PlaceFailure({
 }): ReactNode {
   const t = useTranslations('errors.cliFailure');
   const tCli = useTranslations('chat.cli');
-  if (place.status === 'file_not_saved')
+  if (place.status === 'file_not_saved') {
     return tCli('fileNotSaved', { file: place.file, reason: place.reason });
+  }
+
   const unavailable =
     folder === null ? t('folder_unavailable') : t('folderAt', { path: folder });
-  if (!started)
+
+  if (!started) {
     return place.status === 'folder_not_chosen'
       ? t('folder_not_chosen', { cli: cliNameOf(executor) })
       : unavailable;
+  }
+
   return (
     <>
       {unavailable} {t('folderStep')} <NewChatButton />

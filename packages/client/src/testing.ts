@@ -1,7 +1,9 @@
-import type { LiveEvent } from '@overture-os/contracts';
+import { vi } from 'vitest';
 
+import { type ChipRecord, type LiveEvent } from '@overture-os/contracts';
+
+import { type Pill } from './composer-choices';
 import type { Draft } from './draft';
-import type { LiveEventSource, OpenEventSource } from './live-store';
 import {
   liveTail,
   settledFeed,
@@ -28,8 +30,8 @@ export type OpenedLiveSource = {
 export type SourceChoice = { url?: string };
 
 export type TestLiveSource = {
-  /** Passed to `ChatShell` in place of `new EventSource(url)`; the shell's both streams open through it. */
-  open: OpenEventSource;
+  /** What `new EventSource(url)` answers with; the shell's both streams open through it. */
+  open: (url: string) => EventTarget;
   /** Every source opened so far, oldest first. */
   opened: readonly OpenedLiveSource[];
   /** The chosen source while it is open. */
@@ -49,7 +51,7 @@ export type TestLiveSource = {
   fail: (options?: SourceChoice & { closed?: boolean }) => void;
 };
 
-class TestEventSource extends EventTarget implements LiveEventSource {
+class TestEventSource extends EventTarget {
   readyState = CONNECTING;
   closed = false;
   readonly url: string;
@@ -78,8 +80,8 @@ class TestEventSource extends EventTarget implements LiveEventSource {
 const MAIN_STREAM = 0;
 
 /**
- * The event source injected into `LiveStore` (a test environment has no `EventSource`): it records what the store
- * opens and lets the test push the frames the server would send. Each frame is delivered inside `around`: a test that
+ * Stands in for the global `EventSource`, which a test environment does not have, until the test's globals are
+ * restored: it records what the live stores open and lets the test push the frames the server would send. Each frame is delivered inside `around`: a test that
  * draws the stores wraps it for its renderer.
  */
 export function createTestLiveSource(
@@ -106,23 +108,29 @@ export function createTestLiveSource(
     choice?: SourceChoice,
   ): TestEventSource => {
     const source = current(choice);
-    if (source === undefined)
+    if (source === undefined) {
       throw new Error(`test live source: no open source to ${action}`);
+    }
+
     return source;
   };
 
-  return {
+  const testSource: TestLiveSource = {
     open: (url) => {
       const stream = justClosed?.stream ?? streams++;
       justClosed = null;
+
       const source = new TestEventSource(url, stream, (closed) => {
         justClosed = closed;
       });
+
       sources.push(source);
+
       mostOpen = Math.max(
         mostOpen,
         sources.filter((opened) => !opened.closed).length,
       );
+
       return source;
     },
     mostOpenAtOnce: () => mostOpen,
@@ -137,8 +145,10 @@ export function createTestLiveSource(
     },
     emit: (type, data, choice) => {
       const source = requireCurrent(`emit «${type}»`, choice);
+
       around(() => {
         source.readyState = OPEN;
+
         source.dispatchEvent(
           new MessageEvent(type, { data: JSON.stringify(data) }),
         );
@@ -146,12 +156,19 @@ export function createTestLiveSource(
     },
     fail: ({ closed = false, url } = {}) => {
       const source = requireCurrent('fail', { url });
+
       around(() => {
         source.readyState = closed ? CLOSED : CONNECTING;
         source.dispatchEvent(new Event('error'));
       });
     },
   };
+
+  vi.stubGlobal('EventSource', function (url: string) {
+    return testSource.open(url);
+  });
+
+  return testSource;
 }
 
 /** An announcer that says nothing, for a live store whose phrases the test does not check. */
@@ -165,4 +182,48 @@ export function feedMessages(
 ): FeedMessage[] {
   const settled = settledFeed(view, new Map());
   return [...settled.messages, ...liveTail(settled, draft, optimistic)];
+}
+
+export const LOGS_CHIP: ChipRecord = {
+  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
+  kind: 'agent',
+  name: 'Log review',
+};
+
+export const OUTAGE_PILL: Pill = {
+  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
+  title: 'Payment outage',
+};
+
+/** A draft with only the answer's text, as a text part at offset 0 makes it. */
+export const answerDraft = (text: string): Draft => ({
+  text,
+  reasoning: '',
+  generationId: 'generation-1',
+  textAt: 0,
+  reasoningAt: null,
+  calls: [],
+});
+
+/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
+export const callDraft = (
+  ...calls: readonly [callId: string, tool: string, args: string][]
+): Draft => ({
+  text: '',
+  reasoning: '',
+  generationId: 'generation-1',
+  textAt: null,
+  reasoningAt: null,
+  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
+});
+
+/** Local wall-clock time in the test zone (Europe/Berlin, set in vitest.config.ts). */
+export function localDate(
+  year: number,
+  month: number,
+  day: number,
+  hours = 12,
+  minutes = 0,
+): Date {
+  return new Date(year, month - 1, day, hours, minutes);
 }

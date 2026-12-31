@@ -195,6 +195,7 @@ export class ConversationSearchRepository {
     const result = await this.db.client.execute<ConversationSearchRow>(
       this.pageQuery(input),
     );
+
     return result.rows;
   }
 
@@ -205,24 +206,30 @@ export class ConversationSearchRepository {
    */
   private pageQuery(input: ConversationSearchInput): SQL {
     const query = WORDS_QUERY;
+
     const inThread =
       input.threadId === undefined
         ? sql``
         : sql`and ${place.id}::text = ${input.threadId} and ${place.parentId} is null`;
+
     const live = sql`${task.taskId} = ${place.id} and ${root.id} = ${task.rootId}
       and ${seenByOwner({ conversation: place, task, root }, input.ownerId)} ${inThread}`;
+
     /** A built-in start tool (an MCP tool of the same name has a server and is searched). */
     const notStartTool = (content: AnyPgColumn) =>
       sql`not ((${content} ->> 'server') is null and (${content} ->> 'tool') in (${sql.join(START_TOOLS.map(literal), sql`, `)}))`;
+
     const after = input.after
       ? sql`(found.at < ${input.after.at.toISOString()}::timestamptz
           or (found.at = ${input.after.at.toISOString()}::timestamptz and found.key collate "C" < ${input.after.key}))`
       : undefined;
+
     /** One condition on the root of the found place: it holds for the three kinds of places. */
     const archived = input.archived
       ? sql`exists (select 1 from ${conversations} ${root}
           where ${root.id} = found.root_id and ${root.archivedAt} is not null)`
       : undefined;
+
     const pageWhere = and(after, archived);
     return sql`
       with ${wordsOf(input.query, input.loose)},
@@ -314,6 +321,7 @@ export class ConversationSearchRepository {
       ) fragment
       order by page.at desc, page.key collate "C" desc`;
   }
+
   /**
    * The owner's sent texts after `after`, starred first, newest first within each group, `limit + 1` rows; the
    * headline is built for the first `limit` only.
@@ -322,6 +330,7 @@ export class ConversationSearchRepository {
     const result = await this.db.client.execute<SentTextRow>(
       this.promptsQuery(input),
     );
+
     return result.rows;
   }
 
@@ -332,25 +341,31 @@ export class ConversationSearchRepository {
    */
   private promptsQuery(input: SentTextInput): SQL {
     const searched = input.query !== undefined;
+
     const words = searched
       ? sql`with ${wordsOf(input.query ?? '', input.loose)},`
       : sql`with`;
+
     const match = searched
       ? sql`${searchVector(messageText(entry.content))} @@ ${WORDS_QUERY} and`
       : sql``;
+
     const inThread =
       input.threadId === undefined
         ? sql``
         : sql`and ${place.id} = ${input.threadId}`;
+
     const after = input.after
       ? sql`where listed.starred < ${input.after.starred}
           or (listed.starred = ${input.after.starred} and (listed.at < ${input.after.at.toISOString()}::timestamptz
             or (listed.at = ${input.after.at.toISOString()}::timestamptz and listed.key collate "C" < ${input.after.key})))`
       : sql``;
+
     const headline = searched
       ? sql`case when page.n <= ${input.limit}
           then ts_headline(${SEARCH_CONFIG}, ${searchedText(sql`page.text`)}, ${WORDS_QUERY}, ${WHOLE_TEXT_OPTIONS}) end`
       : sql`null::text`;
+
     return sql`
       ${words}
       sent as (

@@ -12,11 +12,10 @@ import {
 } from '@overture-os/client';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
 
-import { orderAgents } from '../../../agent-tree';
-import { useAppPlatform } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsMobile } from '../../../sidebar';
-import { useWaitingStack } from '../../../waiting-stack';
+import { useIsMobile } from '../../../elements';
+import { useAppPlatform } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { orderAgents, useWaitingStack } from '../../../shared';
 import { ConversationAgents } from '../cards/conversation-agents';
 import { DelayedTray } from '../cards/delayed-tray';
 import { QueueTray } from '../cards/queue-tray';
@@ -40,10 +39,12 @@ const NO_DELAYED: readonly DelayedMessage[] = [];
 const FeedTrayArea: FC = () => {
   const area = useRef<HTMLDivElement>(null);
   const view = useFeedSelector((state) => state.view, null);
+
   const optimistic = useFeedSelector(
     (state) => state.optimistic,
     NO_OPTIMISTIC,
   );
+
   const agents = useMemo(() => orderAgents(view?.children ?? []), [view]);
   const scripts = useMemo(() => runningScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
@@ -88,17 +89,23 @@ function useDecisionTarget(
   reveal: (decisionId: string) => void,
 ): void {
   const { feedTargets } = useShellServices();
+
   const open = useEffectEvent((decisionId: string) => {
-    if (decisions.some((decision) => decision.decisionId === decisionId))
+    if (decisions.some((decision) => decision.decisionId === decisionId)) {
       reveal(decisionId);
+    }
   });
+
   useEffect(() => {
     if (source === null) return;
+
     const feedSource = sourceOfKey(source);
+
     const take = (): void => {
       const taken = feedTargets.take(feedSource, 'decision');
       if (taken !== null) open(taken.decisionId);
     };
+
     take();
     return feedTargets.subscribe(take);
   }, [feedTargets, source]);

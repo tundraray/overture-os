@@ -38,12 +38,14 @@ export class McpServersRepository {
       .select()
       .from(mcpServers)
       .where(eq(mcpServers.name, name));
+
     return row;
   }
 
   /** The registered servers among the names, in one query. */
   async findMany(names: readonly string[]): Promise<McpServerRow[]> {
     if (names.length === 0) return [];
+
     return this.db.client
       .select()
       .from(mcpServers)
@@ -66,6 +68,7 @@ export class McpServersRepository {
     names: readonly string[] | '*',
   ): Promise<McpServerRow[]> {
     if (names !== '*' && names.length === 0) return [];
+
     const enabled = eq(mcpServers.enabled, true);
     return this.db.client
       .select()
@@ -85,6 +88,7 @@ export class McpServersRepository {
       .values(server)
       .onConflictDoNothing()
       .returning();
+
     return row;
   }
 
@@ -97,14 +101,19 @@ export class McpServersRepository {
       .select()
       .from(mcpServers)
       .where(eq(mcpServers.name, name));
+
     if (before === undefined) return undefined;
+
     const [after] = await this.db.client
       .update(mcpServers)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(mcpServers.name, name))
       .returning();
-    if (after === undefined)
+
+    if (after === undefined) {
       throw new Error(`MCP server ${name} vanished during its update`);
+    }
+
     return { before, after };
   }
 
@@ -114,6 +123,7 @@ export class McpServersRepository {
       .delete(mcpServers)
       .where(eq(mcpServers.name, name))
       .returning();
+
     return row;
   }
 }

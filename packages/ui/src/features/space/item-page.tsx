@@ -5,14 +5,10 @@ import { useTranslations } from 'use-intl';
 
 import { spacePath } from '@overture-os/client';
 
-import { isNotFound } from '../../admin-errors';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { TabLoading } from '../../tab-state';
-import { ThreadNotice } from '../../thread-notice';
-import type { Resource } from '../../use-resource';
+import { PageContainer, TabLoading } from '../../elements';
+import { isNotFound, type Resource } from '../../lib';
+import { useFocusPageTitle, useSpaceFilter } from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 
 /** The frame of a document's or a file's page: loading, not found, a failed read, and the item once it is read. */
 export function ItemPage<T>({
@@ -23,12 +19,14 @@ export function ItemPage<T>({
   children: (data: T) => ReactNode;
 }) {
   if (isNotFound(error)) return <ThreadNotice variant="item-not-found" />;
-  if (data === undefined)
+  if (data === undefined) {
     return status === 'error' ? (
       <ThreadNotice variant="item-load-error" onRetry={reload} />
     ) : (
       <ItemPageLoading />
     );
+  }
+
   return <LoadedItem>{children(data)}</LoadedItem>;
 }
 

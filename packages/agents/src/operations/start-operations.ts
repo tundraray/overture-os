@@ -51,6 +51,7 @@ function restartSource(run: RunStart, session: Session): StartSource {
   ) {
     return { kind: 'restart', run };
   }
+
   return {
     kind: 'record',
     recordId: run.version.agentId,
@@ -109,6 +110,7 @@ export class StartOperations {
     const { type, builtinKey } = assistant
       ? { type: ASSISTANT_TASK_TYPE, builtinKey: ASSISTANT_BUILTIN_KEY }
       : { type: CHAT_TASK_TYPE, builtinKey: CHAT_BUILTIN_KEY };
+
     const started = await this.starts.startRun(
       ownerId,
       {
@@ -118,6 +120,7 @@ export class StartOperations {
       },
       { parentId: null, callerModel: null },
     );
+
     const created = await this.createRoot(
       ownerId,
       {
@@ -141,6 +144,7 @@ export class StartOperations {
           : { after: (rootId) => this.writeTitle(rootId, ownerId, title) }),
       },
     );
+
     started.done(created.agentId, created.agentId);
     return created;
   }
@@ -162,6 +166,7 @@ export class StartOperations {
     ...message
   }: CliStartRequest): Promise<{ agentId: string }> {
     const version = await this.library.version(versionId);
+
     const created = await this.createRoot(
       ownerId,
       {
@@ -179,6 +184,7 @@ export class StartOperations {
         after: (rootId) => this.writeTitle(rootId, ownerId, title),
       },
     );
+
     this.logger.info('cli conversation started', {
       ownerId,
       rootId: agentId,
@@ -186,6 +192,7 @@ export class StartOperations {
       versionId,
       installationId,
     });
+
     return created;
   }
 
@@ -204,28 +211,34 @@ export class StartOperations {
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
     const task = await agentTask(this.tasks, agentId, ownerId);
     // Nothing of a training is restarted.
-    if ((await trainingIdOf(this.tasks, task)) !== null)
+    if ((await trainingIdOf(this.tasks, task)) !== null) {
       throw agentNotFound(agentId);
-    if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null)
+    }
+    if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null) {
       throw new AgentsError(
         'RETRY_NOT_AVAILABLE',
         `The conversation ${agentId} with a CLI is not restarted`,
       );
+    }
     if (!isFinished(task.status)) {
       throw new AgentsError(
         'NOT_FINISHED',
         `Agent ${agentId} is ${task.status}, not finished`,
       );
     }
+
     const session = await this.sessions.get(agentId);
-    if (session === undefined)
+    if (session === undefined) {
       throw new Error(`Finished agent ${agentId} has no session`);
+    }
+
     const restarted: RunStart = {
       version: await this.library.version(session.versionId),
       name: session.name,
       subagent: session.origin.subagent,
       model: session.model,
     };
+
     // the same assignment and parent; the version by the start table, the model by the chain
     // with the same parent. The history starts anew, and a restarted fork does not inherit its parent's.
     const started =
@@ -239,9 +252,11 @@ export class StartOperations {
             },
           )
         : this.sameCliRun(ownerId, task.parentId, restarted);
+
     // A restarted child keeps the call that started the agent it replaces; its task keeps its files,
     // its mentions with their snapshots and what the user had open.
     const assignment = await this.history.task(agentId);
+
     const restartStart: SessionStart = {
       run: started.run,
       description: session.description,
@@ -266,6 +281,7 @@ export class StartOperations {
         ? {}
         : { cli: newCli(session.cli, session.cli) }),
     };
+
     const created =
       task.parentId === null
         ? await this.createRoot(ownerId, restartStart, { type: CHAT_TASK_TYPE })
@@ -277,6 +293,7 @@ export class StartOperations {
             // same tracker tasks, but the user restarts it himself, so it has no permission of theirs.
             { ...agentTaskInputOf(task.input), grantingTaskIds: undefined },
           );
+
     started.done(created.agentId, task.rootId);
     return created;
   }
@@ -310,9 +327,12 @@ export class StartOperations {
   /** The model of the parent's conversation, the second link of the chain; `null` for a root. */
   private async parentModel(parentId: string | null): Promise<string | null> {
     if (parentId === null) return null;
+
     const parent = await this.sessions.get(parentId);
-    if (parent === undefined)
+    if (parent === undefined) {
       throw new Error(`Parent agent ${parentId} has no session`);
+    }
+
     return parent.model;
   }
 

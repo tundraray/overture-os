@@ -24,6 +24,7 @@ export function openActionServer(
     { name: ACTIONS_SERVER, version: '1.0.0' },
     { capabilities: { tools: {} } },
   );
+
   mcp.server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: actions.map(({ name, description, argsSchema }) => ({
       name,
@@ -31,23 +32,30 @@ export function openActionServer(
       inputSchema: { ...argsSchema, type: 'object' as const },
     })),
   }));
+
   mcp.server.setRequestHandler(
     CallToolRequestSchema,
     async ({ params }, { signal }) => {
       const { name: action, arguments: args = {} } = params;
-      if (!actions.some(({ name }) => name === action))
+      if (!actions.some(({ name }) => name === action)) {
         throw new McpError(ErrorCode.InvalidParams, 'There is no such action.');
+      }
+
       const reply = await ask(
         { kind: 'action', callId: randomUUID(), action, args },
         signal,
       );
-      if (reply.kind !== 'action')
+
+      if (reply.kind !== 'action') {
         throw new Error('An action was answered as another request');
+      }
+
       return {
         content: [{ type: 'text' as const, text: reply.text }],
         isError: reply.outcome !== 'success',
       };
     },
   );
+
   return mcp;
 }

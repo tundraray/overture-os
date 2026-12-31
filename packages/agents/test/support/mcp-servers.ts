@@ -48,14 +48,18 @@ export async function connectAccount(
   options: { readonly account: string; readonly isAdmin?: boolean },
 ): Promise<McpConnectResult> {
   const isAdmin = options.isAdmin ?? false;
+
   const begun = await harness.agents.mcpAccounts.begin({
     ownerId,
     server,
     target: isAdmin ? 'admin' : 'user',
     redirectUrl: mcpRedirectUrl(server),
   });
-  if (begun.kind !== 'redirect')
+
+  if (begun.kind !== 'redirect') {
     throw new Error(`Connecting ${ownerId} to ${server} was refused`);
+  }
+
   const authorizationUrl = new URL(begun.authorizationUrl);
   authorizationUrl.searchParams.set('fixture_account', options.account);
   const response = await fetch(authorizationUrl, { redirect: 'manual' });
@@ -65,6 +69,7 @@ export async function connectAccount(
       `The authorization address answered ${response.status} without a redirect`,
     );
   }
+
   const returned = new URL(location);
   const back = returned.searchParams;
   return harness.agents.mcp.finishConnect({
@@ -85,3 +90,10 @@ function optionalParam<Name extends string>(
   const value = params.get(name);
   return value === null ? {} : ({ [name]: value } as Record<Name, string>);
 }
+
+/** The `logs` tools as the model names them, in the registry's order (by tool name). */
+export const LOGS_TOOLS = [
+  `mcp__${LOGS_SERVER}__aggregate_logs`,
+  `mcp__${LOGS_SERVER}__get_trace`,
+  `mcp__${LOGS_SERVER}__search_logs`,
+];

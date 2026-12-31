@@ -18,9 +18,11 @@ function reasonFor(outputFields: unknown): string {
     owner: null,
     outputFields,
   });
+
   const issues = (parsed.error?.issues ?? []).filter(
     (issue) => issue.path[0] === 'outputFields',
   );
+
   return scriptSchemaReason(t, issues, outputFields);
 }
 

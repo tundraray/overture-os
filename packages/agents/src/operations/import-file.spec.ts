@@ -122,6 +122,7 @@ describe('importedTitle', () => {
 });
 
 const AT = '2026-12-01T10:00:00.000Z';
+
 const message = {
   text: 'Hi',
   tools: [],
@@ -131,12 +132,14 @@ const message = {
   context: null,
   installationId: null,
 };
+
 const task = {
   seq: 1,
   kind: 'task',
   createdAt: AT,
   content: message,
 };
+
 const answer = {
   seq: 2,
   kind: 'model_answer',
@@ -148,12 +151,14 @@ const answer = {
     firstTokenAt: null,
   },
 };
+
 const record = (seq: number, kind: string, content: object) => ({
   seq,
   kind,
   createdAt: AT,
   content: { callId: 'c1', ...content },
 });
+
 const exportText = (entries: object[], toolResults: object[] = []): string =>
   JSON.stringify({
     format: 'overture-os.conversation',
@@ -163,6 +168,7 @@ const exportText = (entries: object[], toolResults: object[] = []): string =>
     documents: [],
     files: [],
   });
+
 const nested = (depth: number): string =>
   `${'['.repeat(depth)}${']'.repeat(depth)}`;
 
@@ -260,6 +266,7 @@ describe('importedEntries leaves the ties to the source behind', () => {
     kind: 'agent',
     name: 'Log review',
   };
+
   const parsed = parseImportFile(
     exportText([
       {
@@ -301,8 +308,10 @@ describe('importedEntries leaves the ties to the source behind', () => {
   );
 
   it('drops the mark of a task, the computer, the plan mode, the subagent tasks, the reasoning parts and the order that names them', () => {
-    if (parsed.kind !== 'file')
+    if (parsed.kind !== 'file') {
       throw new Error('the fixture is not an export file');
+    }
+
     expect(
       importedEntries(parsed.file.entries).map((entry) => entry.content),
     ).toEqual([

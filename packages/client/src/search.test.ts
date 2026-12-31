@@ -47,7 +47,9 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       .mockResolvedValueOnce(
         searchResponse([conversationMatch({ threadId: 't-1', seq: 2 })]),
       );
+
     const feedTargets = createFeedTargetStore();
+
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets,
@@ -63,9 +65,11 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       ['payment', { archived: false, threadId: 't-1' }],
       ['payment', { cursor: 'cursor-2', archived: false, threadId: 't-1' }],
     ]);
+
     expect(store.getState().matches.map((match) => match.seq)).toEqual([
       9, 5, 2,
     ]);
+
     expect(feedTargets.getState().target).toEqual({
       kind: 'place',
       source: { kind: 'thread', threadId: 't-1' },
@@ -81,12 +85,14 @@ describe('createSearchStore — a search scoped to one conversation', () => {
       .mockResolvedValue(
         searchResponse([conversationMatch({ threadId: 't-1', seq: 4 })]),
       );
+
     const store = createSearchStore({
       api: { searchConversations },
       feedTargets: createFeedTargetStore(),
       panel: { open: vi.fn() },
       logger,
     });
+
     store.scope('t-1');
     await typeAndSettle(store, 'payment');
 

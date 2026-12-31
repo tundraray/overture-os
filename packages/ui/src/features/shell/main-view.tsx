@@ -9,17 +9,21 @@ import {
   parseShellRoute,
 } from '@overture-os/client';
 
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { lazyScreen, PageLoadError, WidePageLoading } from '../../lazy-screen';
+import { lazyScreen, PageLoadError, WidePageLoading } from '../../elements';
+import {
+  focusShellTarget,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+} from '../../lib';
 import {
   useChatPlace,
   useConversationFeed,
   useMainViewState,
-} from '../../lib/shell/main-view-state';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { DeletedNotice, ThreadNotice } from '../../thread-notice';
+  useShellActions,
+  useShellServices,
+} from '../../lib/shell';
+import { DeletedNotice, ThreadNotice } from '../../shared';
 import { ArchivedStrip } from '../archive/archived-strip';
 import { FeedProvider } from '../chat/feed/feed-context';
 import {
@@ -48,6 +52,7 @@ const ArchiveScreen = lazyScreen(
   () => import('../archive/archive-screen').then((m) => m.ArchiveScreen),
   { Loading: WidePageLoading, Fallback: PageLoadError },
 );
+
 const NotificationCentreScreen = lazyScreen(
   () =>
     import('../notification-centre/notification-centre-screen').then(
@@ -86,11 +91,13 @@ export const THREAD_COMPONENTS: ThreadComponents = {
   UserMessageBody: EditableUserMessage,
   SelectionAction: AskAsideSelectionAction,
 };
+
 /** A project's page: a new chat under the project's lists. */
 const PROJECT_COMPONENTS: ThreadComponents = {
   ...THREAD_COMPONENTS,
   EmptyPage: ProjectOverview,
 };
+
 /** The open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
 const DELETED_THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
@@ -110,6 +117,7 @@ export function MainView() {
   if (route.kind === 'archive') return <ArchiveScreen />;
   if (route.kind === 'notifications') return <NotificationCentreScreen />;
   if (!isChatRoute(route)) return <SectionScreen path={path} />;
+
   return (
     <ProjectPageProvider
       projectId={route.kind === 'project' ? route.projectId : undefined}
@@ -117,6 +125,15 @@ export function MainView() {
       <ConversationView />
     </ProjectPageProvider>
   );
+}
+
+function threadComponentsOf(
+  deleted: boolean,
+  projectId: string | undefined,
+): ThreadComponents {
+  if (deleted) return DELETED_THREAD_COMPONENTS;
+
+  return projectId === undefined ? THREAD_COMPONENTS : PROJECT_COMPONENTS;
 }
 
 function ConversationView() {
@@ -127,33 +144,42 @@ function ConversationView() {
   const project = useProjectPage();
   const place = useChatPlace();
   const feed = useConversationFeed();
+
   // The run labels and the cards read the library list on entering each conversation.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex, routeThreadId]);
+
   // Until the runtime has put the first read into the thread, a URL thread keeps the skeleton
   // (no welcome flash while the list is still loading).
   const bodyLoading = useAuiState(
     (s) => s.thread.isLoading && s.thread.messages.length === 0,
   );
+
   const notFound = view.kind === 'not-found';
+
   // The conversation a chip was put for is gone — the chip goes to a new one. A
   // conversation that was open here stays on its notice with what was typed in it.
   useEffect(() => {
     if (!notFound || routeThreadId === undefined) return;
+
     const chips = composerSeed.getState().chips.get(routeThreadId) ?? [];
     if (
       chips.every(composerSeed.isSavedChip) ||
       feeds.known(routeThreadId)?.getState().view != null
-    )
+    ) {
       return;
+    }
+
     composerSeed.move(routeThreadId, NEW_THREAD_TARGET);
     leaveTo('/');
     focusShellTarget('composer', logger);
   }, [notFound, routeThreadId, composerSeed, feeds, leaveTo, logger]);
 
-  if (project.missing)
+  if (project.missing) {
     return <ThreadNotice variant="project-not-found" typedIn={place} />;
+  }
+
   switch (view.kind) {
     // One element for both kinds: the composer is not remounted when the history arrives.
     case 'thread':
@@ -162,13 +188,10 @@ function ConversationView() {
         <FeedProvider feed={feed}>
           <MessageEditProvider>
             <Thread
-              components={
-                view.kind === 'thread' && view.deleted
-                  ? DELETED_THREAD_COMPONENTS
-                  : project.projectId === undefined
-                    ? THREAD_COMPONENTS
-                    : PROJECT_COMPONENTS
-              }
+              components={threadComponentsOf(
+                view.kind === 'thread' && view.deleted,
+                project.projectId,
+              )}
               historyPending={
                 view.kind === 'switching' ||
                 (routeThreadId !== undefined && bodyLoading)
@@ -188,11 +211,14 @@ function ConversationView() {
       );
     case 'load-error': {
       const onRetry = () => {
-        if (view.retry === 'switch' && routeThreadId !== undefined)
+        if (view.retry === 'switch' && routeThreadId !== undefined) {
           retrySwitch(routeThreadId);
-        if (view.retry === 'history' && mainRemoteId !== undefined)
+        }
+        if (view.retry === 'history' && mainRemoteId !== undefined) {
           retryHistory(mainRemoteId);
+        }
       };
+
       return (
         <ThreadNotice
           variant="load-error"

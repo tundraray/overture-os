@@ -86,6 +86,7 @@ function profile(entries: readonly RunEntryCount[], tree = TREE) {
 describe('the profile of a run', () => {
   it('counts every call of the run and the agents below it once, cache apart', async () => {
     const numbers = await profile([]);
+
     expect(numbers).toMatchObject({
       ending: 'completed',
       durationMs: 90_000,
@@ -137,6 +138,7 @@ describe('the profile of a run', () => {
   ])('%s -> %s', async (_name, entry, kind) => {
     const { errors, toolCalls } = await profile([entry]);
     expect(toolCalls).toBe(1);
+
     expect(errors).toEqual({
       invalidArguments: kind === 'invalidArguments' ? 1 : 0,
       refusals: kind === 'refusals' ? 1 : 0,
@@ -153,6 +155,7 @@ describe('the profile of a run', () => {
       type: CODE_RUN_TASK_TYPE,
       ...end,
     });
+
     const { errors, subagents } = await profile(
       [],
       [
@@ -164,6 +167,7 @@ describe('the profile of a run', () => {
         script('stopped', { status: 'stopped' }),
       ],
     );
+
     expect(errors.procedures).toBe(1);
     expect(subagents).toBe(3);
   });

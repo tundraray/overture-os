@@ -7,7 +7,7 @@ import { useTranslations } from 'use-intl';
 
 import { feedSeqOf, isOwnTextMessage } from '@overture-os/client';
 
-import { StarAction } from '../../../message-actions';
+import { StarAction } from '../../../elements';
 import { useFeed } from '../feed/feed-context';
 
 import { messageTextOf } from './to-main-chat';
@@ -28,18 +28,22 @@ export const MessageStar: FC = () => {
   // The mark the user set until the feed's own catches up; null — the feed's.
   const [pressed, setPressed] = useState<boolean | null>(null);
   const seq = feedSeqOf(id);
-  if (feed === null || seq === null || !isOwnTextMessage({ text, custom }))
+  if (feed === null || seq === null || !isOwnTextMessage({ text, custom })) {
     return null;
+  }
 
   const starred = pressed ?? custom['starred'] === true;
+
   const toggle = async (): Promise<void> => {
     setPressed(!starred);
+
     try {
       await feed.setStar(seq, !starred);
     } catch {
       // The feed logged the refusal; the icon returns and the notice names it.
       toast.error(t('failed'));
     }
+
     setPressed(null);
   };
 

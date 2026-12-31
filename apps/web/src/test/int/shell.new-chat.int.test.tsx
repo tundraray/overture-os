@@ -10,9 +10,9 @@ import {
   threadList,
   threadSummary,
 } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -21,13 +21,17 @@ const API = 'http://api.test';
 /** Records `METHOD /path` of every request the shell sends, in order. */
 function recordRequests(): string[] {
   const requests: string[] = [];
+
   const record = ({ request }: { request: Request }) => {
     requests.push(`${request.method} ${new URL(request.url).pathname}`);
   };
+
   server.events.on('request:start', record);
+
   onTestFinished(() => {
     server.events.removeListener('request:start', record);
   });
+
   return requests;
 }
 
@@ -54,6 +58,7 @@ describe('Shell: new chat lifecycle', () => {
     const threadA = threadSummary({ id: 'a', title: 'Conversation A' });
     const threadB = threadSummary({ id: 'b', title: 'Conversation B' });
     let createCalls = 0;
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(threadList([threadA, threadB])),
@@ -78,15 +83,20 @@ describe('Shell: new chat lifecycle', () => {
         );
       }),
     );
+
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/chat/a',
       pointer: 'fine',
     });
+
     const history = screen.getByRole('navigation', { name: 'Chat history' });
+
     const linkA = await within(history).findByRole('link', {
       name: 'Conversation A',
     });
+
     await waitFor(() => expect(linkA).toHaveAttribute('aria-current', 'page'));
     await screen.findByText('Message 2');
 
@@ -94,8 +104,11 @@ describe('Shell: new chat lifecycle', () => {
     const sidebarNewChat = screen
       .getAllByRole('button', { name: 'New chat' })
       .find((button) => button.closest('[data-slot="sidebar"]') !== null);
-    if (sidebarNewChat === undefined)
+
+    if (sidebarNewChat === undefined) {
       throw new Error('SB-03 «New chat» is not rendered');
+    }
+
     await user.click(sidebarNewChat);
     expect(router.push).toHaveBeenCalledWith('/');
     setPathname('/');
@@ -106,6 +119,7 @@ describe('Shell: new chat lifecycle', () => {
     const leaveLink = within(history).getByRole('link', {
       name: 'Conversation B',
     });
+
     leaveLink.addEventListener('click', (event) => event.preventDefault());
     await user.click(leaveLink);
     setPathname('/chat/b');
@@ -114,12 +128,15 @@ describe('Shell: new chat lifecycle', () => {
     const linkB = within(history).getByRole('link', { name: 'Conversation B' });
     await waitFor(() => expect(linkB).toHaveAttribute('aria-current', 'page'));
     expect(createCalls).toBe(0);
+
     expect(
       within(history)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Conversation A', 'Conversation B']);
+
     expect(within(history).queryByText('New chat')).toBeNull();
+
     await waitFor(() =>
       expect(document.title).toBe('Conversation B — Overture OS'),
     );
@@ -165,16 +182,19 @@ describe('Shell: new chat lifecycle', () => {
     window.history.replaceState(null, '', '/');
     const live = createTestLiveSource();
     const watchUrl = `${API}/api/events?watch=thread%3At-1`;
+
     const threadT1 = threadSummary({
       id: 't-1',
       title: null,
       updatedAt: '2026-10-28T11:00:00.000Z',
     });
+
     let readySent = false;
     let accepted = false;
     const sourcesAtCreate: string[][] = [];
     const atSend: { openUrl: string | undefined; ready: boolean }[] = [];
     const sendBodies: unknown[] = [];
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -217,14 +237,17 @@ describe('Shell: new chat lifecycle', () => {
         HttpResponse.json(threadSummary({ id: 't-1', title: null })),
       ),
     );
+
     const requests = recordRequests();
     const replaceSpy = vi.spyOn(window.history, 'replaceState');
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/',
       pointer: 'fine',
       liveSource: live,
     });
+
     const history = screen.getByRole('navigation', { name: 'Chat history' });
     await within(history).findByRole('link', { name: 'Old conversation' });
 
@@ -233,14 +256,17 @@ describe('Shell: new chat lifecycle', () => {
       screen.getByRole('textbox', { name: 'Message' }),
       'Make a plan',
     );
+
     await user.keyboard('{Enter}');
     await waitFor(() => expect(live.current()?.url).toBe(watchUrl));
     readySent = true;
     live.emit('ready', {});
     await screen.findByText('Done.');
+
     await waitFor(() =>
       expect(replaceSpy).toHaveBeenCalledWith(null, '', '/chat/t-1'),
     );
+
     setPathname('/chat/t-1');
 
     // Assert: create → the stream watches the new thread and is ready → send
@@ -248,12 +274,15 @@ describe('Shell: new chat lifecycle', () => {
       'POST /api/threads',
       'POST /api/threads/t-1/messages',
     ]);
+
     expect(sourcesAtCreate).toHaveLength(1);
     expect(sourcesAtCreate[0]).not.toContain(watchUrl);
     expect(atSend).toEqual([{ openUrl: watchUrl, ready: true }]);
+
     expect(sendBodies).toEqual([
       { text: 'Make a plan', sendKey: expect.any(String) },
     ]);
+
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
 
@@ -262,24 +291,29 @@ describe('Shell: new chat lifecycle', () => {
       level: 2,
       name: 'Today',
     });
+
     const todayList = within(history).getByRole('list', { name: 'Today' });
+
     await waitFor(() =>
       expect(within(todayList).getAllByRole('link')[0]).toHaveAttribute(
         'href',
         '/chat/t-1',
       ),
     );
+
     const [first, second] = within(todayList).getAllByRole('link');
     expect(today).toBeInTheDocument();
     expect(first.textContent).toMatch(/^New chat/);
     expect(first).toHaveAttribute('aria-current', 'page');
     expect(second).toHaveTextContent('Old conversation');
     expect(second).not.toHaveAttribute('aria-current');
+
     for (const label of ['Yesterday', 'Previous 7 days', 'Older']) {
       expect(
         within(history).queryByRole('heading', { level: 2, name: label }),
       ).toBeNull();
     }
+
     await waitFor(() => expect(document.title).toBe('New chat — Overture OS'));
   });
 
@@ -297,11 +331,14 @@ describe('Shell: new chat lifecycle', () => {
   it('a refused first message removes the conversation just created, without a toast, and keeps the text and the refusal on the new chat', async () => {
     // Arrange: every first message is refused
     const TEXT = 'Make a plan';
+
     const REFUSAL =
       "The Haiku model isn't available to you — the chat didn't start";
+
     const live = createTestLiveSource();
     let created = 0;
     const deleteCalls: string[] = [];
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -337,16 +374,21 @@ describe('Shell: new chat lifecycle', () => {
         return new HttpResponse(null, { status: 404 });
       }),
     );
+
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/',
       pointer: 'fine',
       liveSource: live,
     });
+
     const history = screen.getByRole('navigation', { name: 'Chat history' });
     await within(history).findByRole('link', { name: 'Old conversation' });
+
     const composer = (): HTMLElement =>
       screen.getByRole('textbox', { name: 'Message' });
+
     /**
      * Sends what the field holds as the first message of conversation `id`, which is refused. The pathname follows the
      * URL as Next does: `/chat/<id>` once the shell writes it, back to `/` once the shell leaves the removed one.
@@ -378,6 +420,7 @@ describe('Shell: new chat lifecycle', () => {
           .map((link) => link.textContent),
       ).toEqual(['Old conversation']),
     );
+
     expect(await screen.findByText(REFUSAL)).toBeVisible();
     await waitFor(() => expect(composer()).toHaveValue(TEXT));
     expect(screen.getByText('How can I help?')).toBeVisible();
@@ -402,6 +445,7 @@ describe('Shell: new chat lifecycle', () => {
         HttpResponse.json({}, { status: 500 }),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', pointer: 'fine' });
     const composer = await screen.findByRole('textbox', { name: 'Message' });
@@ -409,6 +453,7 @@ describe('Shell: new chat lifecycle', () => {
     await user.type(composer, 'Make a plan{Enter}');
 
     await waitFor(() => expect(composer).toHaveValue('Make a plan'));
+
     expect(
       Object.entries(localStorage).filter(([key]) =>
         key.startsWith('aos_composer:'),
@@ -424,6 +469,7 @@ describe('Shell: new chat lifecycle', () => {
   it('«Skills» in «+» offers own and plugin skills told apart, and the chosen one becomes the skill chip', async () => {
     // Arrange: Anna's agent, her skill «Code review» agents do not take themselves, the namesake of the plugin «db-tools»
     const pluginSkill = fixtureId(12);
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library`, () =>
@@ -448,6 +494,7 @@ describe('Shell: new chat lifecycle', () => {
         ]),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/', pointer: 'fine' });
 
@@ -459,12 +506,15 @@ describe('Shell: new chat lifecycle', () => {
       within(screen.getByRole('group', { name: group }))
         .getAllByRole('menuitem')
         .map((item) => item.textContent);
+
     expect(
       await screen.findByRole('group', { name: 'Skills' }),
     ).toBeInTheDocument();
+
     expect(itemsOf('Agents')).toEqual([
       'Log reviewLooks for the causes of errors in the logs',
     ]);
+
     expect(itemsOf('Skills')).toEqual([
       'Code reviewHow to review codeby hand',
       'Code review· plugin db-toolsHow to review migrations',
@@ -485,6 +535,7 @@ describe('Shell: new chat lifecycle', () => {
     const RECORD = fixtureId(10);
     const thread = threadSummary({ id: 'a', title: 'Conversation A' });
     const sendBodies: unknown[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
@@ -507,6 +558,7 @@ describe('Shell: new chat lifecycle', () => {
         );
       }),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/a', pointer: 'fine' });
     await screen.findByText('Done.');
@@ -515,11 +567,13 @@ describe('Shell: new chat lifecycle', () => {
     // Act: `@log` narrows the list to «Log review»; Enter chooses it
     await user.type(field, 'Collect the status @log');
     const list = await screen.findByRole('listbox', { name: 'Agents' });
+
     expect(
       within(list)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual([expect.stringMatching(/^Log review/)]);
+
     expect(field).toHaveAttribute('role', 'combobox');
     await user.keyboard('{Enter}');
 
@@ -527,12 +581,14 @@ describe('Shell: new chat lifecycle', () => {
     expect(
       await screen.findByRole('group', { name: 'Log review' }),
     ).toBeVisible();
+
     expect(field).toHaveValue('Collect the status ');
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(sendBodies).toEqual([]);
 
     // Act + Assert: the send carries this record
     await user.type(field, 'from the logs{Enter}');
+
     await waitFor(() =>
       expect(sendBodies).toEqual([
         {

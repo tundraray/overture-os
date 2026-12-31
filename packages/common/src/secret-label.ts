@@ -20,5 +20,6 @@ export function isSecretLabel(label: string): boolean {
     .replaceAll(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
     .replaceAll(/(\p{Lu})(\p{Lu}\p{Ll})/gu, '$1 $2')
     .match(/\p{L}+/gu);
+
   return words !== null && SECRET_WORDS.test(words.join(' ').toLowerCase());
 }

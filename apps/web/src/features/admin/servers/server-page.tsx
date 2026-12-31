@@ -85,6 +85,7 @@ type ConnectFailure = 'connect_failed' | 'tools_failed';
 function takeConnectFailure(server: string): ConnectFailure | null {
   const outcome = takeAdminConnectReturn();
   if (outcome === null) return null;
+
   logger.info('admin: server connect returned', { server, outcome });
   return outcome === 'connected' ? null : outcome;
 }
@@ -109,10 +110,12 @@ export function ServerPage({
   const { navigate } = useShellServices();
   /** The refusal of the last refresh, above the tools. */
   const [toolsError, setToolsError] = useState<ReactNode>(null);
+
   /** The failed connection return, above the tools until the next refresh. */
   const [connectFailure, setConnectFailure] = useState<ConnectFailure | null>(
     null,
   );
+
   const returned = useRef<ConnectFailure | null>(null);
 
   // Read once on mount; a second run of the effect finds the address already clean and keeps the outcome.
@@ -125,17 +128,21 @@ export function ServerPage({
   const server = useResource(async () => {
     const view = await adminApi.servers.get(name);
     if (returned.current !== null) setConnectFailure(returned.current);
+
     returned.current = null;
     return view;
   }, `server:${name}`);
+
   const access = useServerAccess(name);
   const [refreshing, setRefreshing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  if (isNotFound(server.error))
+  if (isNotFound(server.error)) {
     return <ThreadNotice variant="record-not-found" section="servers" />;
+  }
+
   const data = server.data;
-  if (data === undefined)
+  if (data === undefined) {
     return (
       <RecordPlaceholder
         section="servers"
@@ -143,6 +150,7 @@ export function ServerPage({
         loadFailed={t('loadFailed')}
       />
     );
+  }
 
   const toolsNotice: ReactNode =
     toolsError ??
@@ -160,18 +168,22 @@ export function ServerPage({
     setToolsError(null);
     setConnectFailure(null);
     setRefreshing(true);
+
     try {
       const { added, removed } = await change(() =>
         adminApi.servers.refreshTools(name),
       );
+
       logger.info('admin: server tools refresh: done', {
         server: name,
         added: added.length,
         removed: removed.length,
       });
+
       toast.success(
         t('refreshed', { added: added.length, removed: removed.length }),
       );
+
       server.reload();
       access.read.reload();
     } catch (error) {
@@ -180,6 +192,7 @@ export function ServerPage({
         logger.info('admin: server tools refresh: no own token', {
           server: name,
         });
+
         setToolsError(t.rich('noOwnToken', { link: myAccessLink }));
         return;
       }
@@ -189,9 +202,11 @@ export function ServerPage({
           'admin: server tools refresh: connecting the admin account',
           { server: name },
         );
+
         navigate(adminApi.servers.connectUrl(name));
         return;
       }
+
       setToolsError(
         describeRefusal(tErrors, error, {
           logEvent: 'admin: server tools refresh',

@@ -20,10 +20,13 @@ function schemaOf(
 function onlyField(schema: RequestedSchema): FormField {
   const built = elicitationForm(schema, TOOL);
   if (built.kind !== 'form') throw new Error(`refused: ${built.detail}`);
+
   const [step] = built.form.steps;
   if (step?.kind !== 'fields') throw new Error('a request is one fields step');
+
   const field = step.sections[0]?.fields[0];
   if (field === undefined) throw new Error('no field');
+
   return field;
 }
 

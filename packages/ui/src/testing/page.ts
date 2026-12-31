@@ -54,12 +54,15 @@ const FEATURE_RULES: readonly {
 function evaluateQuery(query: string): boolean {
   const fixed = media.queries[query];
   if (fixed !== undefined) return fixed;
+
   return query.split(/\s+and\s+/).every((feature) => {
     const trimmed = feature.trim();
+
     for (const rule of FEATURE_RULES) {
       const match = rule.pattern.exec(trimmed);
       if (match !== null) return rule.matches(match[1]);
     }
+
     return false;
   });
 }
@@ -74,6 +77,7 @@ class TestMediaQueryList extends EventTarget implements MediaQueryList {
   onchange:
     ((this: MediaQueryList, event: MediaQueryListEvent) => unknown) | null =
     null;
+
   private readonly legacyListeners = new Set<LegacyMediaListener>();
   private lastMatches: boolean;
 
@@ -99,11 +103,14 @@ class TestMediaQueryList extends EventTarget implements MediaQueryList {
   notifyIfChanged(): void {
     const matches = this.matches;
     if (matches === this.lastMatches) return;
+
     this.lastMatches = matches;
+
     const event: MediaQueryListEvent = Object.assign(new Event('change'), {
       matches,
       media: this.media,
     });
+
     this.dispatchEvent(event);
     this.onchange?.call(this, event);
     for (const listener of this.legacyListeners) listener.call(this, event);
@@ -130,6 +137,7 @@ window.matchMedia = (query: string): MediaQueryList => {
   liveQueryLists.add(list);
   return list;
 };
+
 window.innerWidth = DEFAULT_MEDIA.width;
 
 class NoopResizeObserver implements ResizeObserver {
@@ -159,9 +167,11 @@ if (typeof window.PointerEvent !== 'function') {
 }
 
 Element.prototype.scrollIntoView = function scrollIntoView() {};
+
 Element.prototype.hasPointerCapture = function hasPointerCapture() {
   return false;
 };
+
 Element.prototype.setPointerCapture = function setPointerCapture() {};
 Element.prototype.releasePointerCapture = function releasePointerCapture() {};
 

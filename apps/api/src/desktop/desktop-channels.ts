@@ -13,7 +13,7 @@ import type {
   DesktopEvent,
 } from '@overture-os/contracts';
 
-import { httpError } from '../common/api-error';
+import { httpError } from '../common';
 
 /** How often a channel gets a `ping`: the desktop app closes one that stays silent. */
 const PING_MS = 20_000;
@@ -55,8 +55,10 @@ export class DesktopChannels implements BeforeApplicationShutdown {
 
   beforeApplicationShutdown(): void {
     this.stopped = true;
-    for (const { subscriber } of Array.from(this.channels.values()))
+
+    for (const { subscriber } of Array.from(this.channels.values())) {
       subscriber.complete();
+    }
   }
 
   /** The stream of an installation; the one it had before closes with its commands. */
@@ -67,20 +69,25 @@ export class DesktopChannels implements BeforeApplicationShutdown {
         subscriber.complete();
         return undefined;
       }
+
       this.channels.get(key)?.subscriber.complete();
       const channel: Channel = { subscriber, waiting: new Map() };
       this.channels.set(key, channel);
       tell(channel, { type: 'ready', data: {} });
       this.openings.emit(key);
+
       const ping = setInterval(
         () => tell(channel, { type: 'ping', data: {} }),
         PING_MS,
       );
+
       return () => {
         clearInterval(ping);
         if (this.channels.get(key) === channel) this.channels.delete(key);
-        for (const close of Array.from(channel.waiting.values()))
+
+        for (const close of Array.from(channel.waiting.values())) {
           close(CONNECTION_LOST);
+        }
       };
     });
   }
@@ -92,6 +99,7 @@ export class DesktopChannels implements BeforeApplicationShutdown {
   /** Resolves when the installation has a stream, or when the signal is aborted. */
   opened(address: DesktopAddress, signal: AbortSignal): Promise<void> {
     if (this.isOpen(address) || signal.aborted) return Promise.resolve();
+
     const key = keyOf(address);
     return new Promise((resolve) => {
       const done = () => {
@@ -99,6 +107,7 @@ export class DesktopChannels implements BeforeApplicationShutdown {
         signal.removeEventListener('abort', done);
         resolve();
       };
+
       this.openings.on(key, done);
       signal.addEventListener('abort', done);
     });
@@ -113,6 +122,7 @@ export class DesktopChannels implements BeforeApplicationShutdown {
     const channel = this.channels.get(keyOf(address));
     if (channel === undefined) return Promise.resolve({ outcome: 'offline' });
     if (signal?.aborted) return Promise.resolve(CONNECTION_LOST);
+
     const { commandId } = command;
     return new Promise((resolve) => {
       const close = (end: CommandEnd) => {
@@ -121,10 +131,12 @@ export class DesktopChannels implements BeforeApplicationShutdown {
         signal?.removeEventListener('abort', giveUp);
         resolve(end);
       };
+
       const giveUp = () => {
         close(CONNECTION_LOST);
         tell(channel, { type: 'stop', data: { commandId } });
       };
+
       const timer = setTimeout(giveUp, waitMs);
       signal?.addEventListener('abort', giveUp);
       channel.waiting.set(commandId, close);
@@ -140,6 +152,7 @@ export class DesktopChannels implements BeforeApplicationShutdown {
   ): void {
     const close = this.channels.get(keyOf(address))?.waiting.get(commandId);
     if (close === undefined) throw httpError('COMMAND_NOT_FOUND');
+
     close(result);
   }
 }

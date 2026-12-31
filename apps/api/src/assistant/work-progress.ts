@@ -1,6 +1,7 @@
 import { isQuestion } from '@overture-os/agents';
 import { subAgentPath, TaskStatusSchema } from '@overture-os/contracts';
 import type { TreeTaskRow, UnfinishedTaskRow } from '@overture-os/db';
+import { isFinished } from '@overture-os/runtime';
 
 import type { WorkRecords } from './work-records';
 import { subtrees, type WorkScope } from './work-scope';
@@ -35,8 +36,7 @@ export const directionPlace = ({
   path: subAgentPath(rootId, taskId),
 });
 
-const { completed, failed, stopped, waiting } = TaskStatusSchema.enum;
-const ENDED: readonly string[] = [completed, failed, stopped];
+const { failed, waiting } = TaskStatusSchema.enum;
 
 /** What goes on in the directions of an item and what waits or failed inside it. */
 export function progressOf(
@@ -48,6 +48,7 @@ export function progressOf(
   }: Pick<WorkRecords, 'unfinished' | 'waitingForSlot'>,
 ): WorkProgress {
   const inside = new Set(scope.tasks.map(({ taskId }) => taskId));
+
   const blocks = unfinished
     .filter((task) => inside.has(task.taskId) && !isRootAtRest(task))
     .flatMap((task): WorkBlock[] => {
@@ -55,29 +56,36 @@ export function progressOf(
         const { card, description } = cardOf(task);
         return [{ kind: 'card', card, name: description, at: task.createdAt }];
       }
+
       const name = workerName(task);
-      if (isInterrupted(task))
+      if (isInterrupted(task)) {
         return [{ kind: 'interrupted', name, at: task.updatedAt }];
+      }
+
       return waitingForSlot.has(task.taskId)
         ? [{ kind: 'waits_for_place', name, at: task.createdAt }]
         : [];
     });
+
   const isHeld = (task: UnfinishedTaskRow): boolean =>
     isQuestion(task) || isInterrupted(task) || waitingForSlot.has(task.taskId);
+
   // Somebody under the direction works, or nobody under it waits for the user or a place.
   const isWorkedOn = ({ taskId }: TreeTaskRow): boolean => {
     const ids = new Set(
       subtrees(scope.tasks, [taskId]).map((task) => task.taskId),
     );
+
     const under = unfinished.filter((task) => ids.has(task.taskId));
     return (
       under.some((task) => !isHeld(task) && task.status !== waiting) ||
       !under.some(isHeld)
     );
   };
+
   return {
     working: directions
-      .filter((task) => !ENDED.includes(task.status) && isWorkedOn(task))
+      .filter((task) => !isFinished(task.status) && isWorkedOn(task))
       .map(directionPlace),
     blocks: [
       ...blocks,

@@ -37,9 +37,11 @@ export function choiceReason(
   place: ModelPlace,
 ): ModelChoiceReason | null {
   if (readiness !== null) return readiness;
+
   const checks = PLACE_CHECKS[place];
   if (checks.quota && model.exhausted === true) return 'quota_exhausted';
   if (checks.tools && model.toolCalling === false) return 'tools_not_supported';
+
   return null;
 }
 
@@ -55,6 +57,7 @@ export function choiceFor(
 ): ModelChoice {
   const levels =
     models.find((row) => row.model === model)?.reasoningLevels ?? [];
+
   const kept = level !== 'off' && levels.includes(level);
   return {
     model,
@@ -90,13 +93,17 @@ export function modelMenu(
         row.unavailableReason !== 'model_disabled' || row.model === current,
     )
     .map((row) => ({ model: row, reason: menuReason(row) }));
+
   if (!shown.some((row) => row.model.main)) return { main: [], others: shown };
+
   const own = shown.find(
     (row) => row.model.model === current && row.reason !== null,
   );
+
   const main = shown
     .filter((row) => row.model.main && row !== own)
     .sort(byNameWorkingFirst);
+
   return {
     main: own === undefined ? main : [own, ...main],
     others: shown.filter((row) => !row.model.main && row !== own),
@@ -118,11 +125,13 @@ export function depthItems(
   levels: readonly ModelReasoningLevel[],
 ): DepthItem[] {
   const recommended = recommendedReasoningLevel(levels);
+
   const sorted = [...levels].sort(
     (a, b) =>
       ReasoningLevelSchema.options.indexOf(a) -
       ReasoningLevelSchema.options.indexOf(b),
   );
+
   return sorted.map((level, index) => ({
     level,
     recommended: level === recommended,
@@ -159,7 +168,9 @@ export type ModelNames = {
 export function formatModel(modelId: string, names?: ModelNames): string {
   const named = names?.models.find((row) => row.model === modelId);
   if (named !== undefined) return named.name;
+
   const family = MODEL_FAMILY.exec(modelId)?.[1];
   if (family === undefined) return modelId;
+
   return capitalize(family);
 }

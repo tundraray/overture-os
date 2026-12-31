@@ -27,7 +27,9 @@ type AdminScreenProps = { section: AdminSection; page: AdminPage };
 export function AdminScreen({ section, page }: AdminScreenProps) {
   const pageKey =
     page.kind === 'record' || page.kind === 'memory' ? page.key : null;
+
   const focusedFor = useRef<string | null>(null);
+
   // Runs after every render: a move to another anchor while the screen stays mounted (a library tab to
   // `/admin/library#library-settings`) changes no prop the focus depends on. The hash is read here, not in render:
   // the router writes the address after the render, before effects.
@@ -35,9 +37,11 @@ export function AdminScreen({ section, page }: AdminScreenProps) {
     const hash = window.location.hash;
     const at = [section, page.kind, pageKey, hash].join('|');
     if (focusedFor.current === at) return;
+
     focusedFor.current = at;
     // A new system record's editor leads focus to its field "Name".
     if (page.kind === 'new' && page.recordKind !== undefined) return;
+
     // A setting form's anchor (the palette's «Settings») leads focus to the form's heading instead.
     focusShellTarget(hashFocusTarget(hash) ?? 'page-title', logger);
   });

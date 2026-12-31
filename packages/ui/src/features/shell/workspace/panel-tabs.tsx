@@ -28,21 +28,27 @@ import {
   type ThreadDocumentsView,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { agentDescription } from '../../../builtin-name';
-import { fileKindIcon } from '../../../conversation-file';
-import { isHeld } from '../../../documents/leave-guard';
-import { focusShellTarget } from '../../../focus';
-import { formatListTime } from '../../../formats';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { pluginName } from '../../../plugin-action';
-import { SessionTaskList } from '../../../session-task-list';
-import { useKeyboardInset } from '../../../use-keyboard-inset';
-import type { Resource } from '../../../use-resource';
-import { selectedPillElement } from '../../../workspace-panel';
-import { WorkspaceTabs } from '../../../workspace-tabs';
+import {
+  fileKindIcon,
+  selectedPillElement,
+  WorkspaceTabs,
+} from '../../../elements';
+import {
+  agentDescription,
+  focusShellTarget,
+  formatListTime,
+  pluginName,
+  useKeyboardInset,
+  useLogger,
+  type Resource,
+} from '../../../lib';
+import {
+  isHeld,
+  useIsAssistant,
+  useShellServices,
+  type ChatTasks,
+} from '../../../lib/shell';
+import { PANEL_TAB_ICON, SessionTaskList } from '../../../shared';
 import { MyMemoryTable } from '../../account/my-memory-table';
 import { ActivityTab } from '../../activities/activity-tab';
 import { AgentTab } from '../../agents/agent-tab';
@@ -60,7 +66,6 @@ import { RunTab } from '../../training/run-tab';
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
-import { PANEL_TAB_ICON } from './panel-tab-icons';
 import { FocusSchema } from './schema-panel';
 
 /** What the tabs of the conversation on screen read besides their params. */
@@ -83,6 +88,7 @@ const PanelDataContext = createContext<PanelData | null>(null);
 function usePanelData(): PanelData {
   const data = useContext(PanelDataContext);
   if (data === null) throw new Error('PanelDataContext is missing');
+
   return data;
 }
 
@@ -339,6 +345,7 @@ const viewOf = (tab: PanelTab): AnyTabView =>
 function PillIcon({ tab }: { tab: PanelTab }) {
   const Icon =
     tab.kind === 'file' ? fileKindIcon(tab.name) : PANEL_TAB_ICON[tab.kind];
+
   // eslint-disable-next-line react-hooks/static-components -- fileKindIcon only selects module-level icon components.
   return <Icon aria-hidden />;
 }
@@ -356,9 +363,11 @@ export function menuViews({
   const views: PanelTab[] = [{ kind: 'schema' }, { kind: 'outline' }];
   if (assistant) views.unshift({ kind: 'activity', activityId: null });
   if (run === null && chatTasks.tabShown) views.push({ kind: 'tasks' });
-  if ((documents.data?.documents.length ?? 0) > 0)
+  if ((documents.data?.documents.length ?? 0) > 0) {
     views.push({ kind: 'documents' });
+  }
   if (run !== null) views.push({ kind: 'run' });
+
   // Every conversation has its files view and, after it, the user's memory.
   views.push({ kind: 'files' }, { kind: 'memory' });
   return views;
@@ -381,14 +390,17 @@ function pluginTabs(
 /** A tab of a plugin that is turned off closes as soon as the list says so. */
 function useCloseTurnedOff(plugins: readonly PluginActions[] | undefined) {
   const { panel } = useShellServices();
+
   useEffect(() => {
     const off = new Set(
       plugins
         ?.filter((plugin) => !plugin.enabled)
         .map((plugin) => plugin.appId),
     );
-    for (const tab of panel.getState().tabs)
+
+    for (const tab of panel.getState().tabs) {
       if (tab.kind === 'app' && off.has(tab.appId)) panel.close(tabKey(tab));
+    }
   }, [panel, plugins]);
 }
 
@@ -411,21 +423,25 @@ export function PanelTabs({
   const { panel, leaveGuard, editDrafts } = useShellServices();
   const keyboardInset = useKeyboardInset();
   const logger = useLogger();
+
   const focusBeside = useCallback(
     () => focusShellTarget('beside-composer', logger),
     [logger],
   );
+
   const { common } = useMessages();
   const assistant = useIsAssistant(data.threadId);
   const views = menuViews({ ...data, assistant });
   const plugins = data.plugins.data;
   useCloseTurnedOff(plugins);
+
   const closeTab = (key: string): void => {
     const close = (): void => {
       panel.close(key);
       editDrafts.dropCancelled(key);
       requestAnimationFrame(() => selectedPillElement()?.focus());
     };
+
     if (isHeld(leaveGuard.getState(), key)) {
       void leaveGuard.confirmLeave(key).then((leave) => {
         if (leave) close();
@@ -448,6 +464,7 @@ export function PanelTabs({
       >
         {(tab, onClose) => {
           if (tab === null) return <OverviewTab data={data} views={views} />;
+
           const { Body } = viewOf(tab);
           return <Body tab={tab} onClose={onClose} />;
         }}

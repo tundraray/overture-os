@@ -46,15 +46,18 @@ describe('LanguageSection', () => {
     },
   ])('$name', async ({ status, checked, language, applied, alert }) => {
     const applyLanguage = vi.fn();
+
     server.use(
       http.put(
         '/api/auth/me/language',
         () => new HttpResponse(null, { status }),
       ),
     );
+
     const services = createTestShellServices();
     services.currentUser.setState({ user: currentUser({ language: 'ru' }) });
     const user = userEvent.setup();
+
     render(
       <TestAppPlatform overrides={{ applyLanguage }}>
         <ShellServicesContext.Provider value={services}>
@@ -72,6 +75,7 @@ describe('LanguageSection', () => {
     } else {
       await waitFor(() => expect(applyLanguage).toHaveBeenCalled());
     }
+
     expect(screen.getByRole('radio', { name: checked })).toBeChecked();
     expect(applyLanguage.mock.calls.flat()).toEqual(applied);
     expect(services.currentUser.getState().user?.language).toBe(language);

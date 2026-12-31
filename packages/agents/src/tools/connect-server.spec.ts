@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -12,8 +12,6 @@ import {
 } from './connect-server';
 import type { OutsideToolInput, ToolCaller } from './tool';
 
-const SILENT = createLogger({ sinks: [], minLevel: 'error' });
-
 // a connection card takes `approve: false` always and `approve: true` only with a token on a
 // `token` server; a token on an `oauth` card or a card of another kind is refused.
 // Catches: an approval without a token, or a token on a card that takes none, passing.
@@ -22,6 +20,7 @@ describe('which decisions a card takes', () => {
     kind: AGENTS_CONNECT_CONFIRMATION,
     mode,
   });
+
   const question = { kind: AGENTS_QUESTION_CONFIRMATION, mode: null };
 
   it.each<
@@ -101,7 +100,7 @@ it.each([
         mode: 'token',
       }),
     },
-    logger: SILENT,
+    logger: silentLogger,
   });
 
   const caller = {
@@ -112,6 +111,7 @@ it.each([
       { server: 'tracker', url: 'https://tracker.example/mcp', note: '' },
     ],
   } as unknown as ToolCaller;
+
   const review = await tool.confirmation?.review?.({ server }, caller);
 
   expect(review).toMatchObject(
@@ -125,7 +125,7 @@ it.each([
 it('connect_server without a decision is refused unattended', async () => {
   const tool = createConnectServerTool({
     accounts: { connectCard: async () => undefined },
-    logger: SILENT,
+    logger: silentLogger,
   });
 
   const result = await tool.execute({

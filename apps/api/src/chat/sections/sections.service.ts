@@ -4,8 +4,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import type { Section } from '@overture-os/contracts';
 import { ConversationSectionsRepository, Db } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { httpError, isUuid } from '../../common';
 
 import { sectionOrder } from './section-order';
 
@@ -41,7 +40,9 @@ export class SectionsService {
     const section = isUuid(sectionId)
       ? await this.sections.rename(sectionId, ownerId, name)
       : undefined;
+
     if (section === undefined) throw httpError('SECTION_NOT_FOUND');
+
     return section;
   }
 
@@ -49,6 +50,7 @@ export class SectionsService {
   async remove(sectionId: string, ownerId: string): Promise<void> {
     const deleted =
       isUuid(sectionId) && (await this.sections.delete(sectionId, ownerId));
+
     if (!deleted) throw httpError('SECTION_NOT_FOUND');
   }
 
@@ -59,13 +61,16 @@ export class SectionsService {
   async reorder(ownerId: string, sectionIds: readonly string[]): Promise<void> {
     const order = await this.db.transaction(async () => {
       const current = await this.sections.list(ownerId);
+
       const next = sectionOrder(
         current.map((section) => section.id),
         sectionIds,
       );
+
       await this.sections.writeOrder(ownerId, next);
       return next;
     });
+
     this.logger.info('sections reordered', {
       ownerId,
       sections: order.length,

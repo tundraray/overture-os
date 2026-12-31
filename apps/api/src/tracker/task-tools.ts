@@ -33,10 +33,9 @@ import {
   IdentityUsersRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { CLOCK, inSavepoint, type Clock } from '@overture-os/runtime';
+import { inSavepoint } from '@overture-os/runtime';
 
-import { errorCodeOf } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
+import { errorCodeOf, isUuid } from '../common';
 
 import {
   localTime,
@@ -75,12 +74,15 @@ const MANAGE_DESCRIPTION = [
 const NOT_FOUND = refused(
   `taskId: the user has no such task. Take the id from ${LIST_TASKS_TOOL}.`,
 );
+
 const CHAT_NEEDS_TIME = refused(
   'chat: only a task with a rule writes to this chat or to a new chat each time',
 );
+
 const IN_ASSISTANT = refused(
   `chat: a task cannot write to your conversation with the user. For a reminder or a repeated check here start an activity with a rule by ${MANAGE_ACTIVITY_TOOL}.`,
 );
+
 const END_NEEDS_RULE = refused('rule: endDate needs a rule');
 
 /** What the chat of a call and its user are to the tools. */
@@ -104,6 +106,7 @@ interface Acted {
 function chatText({ conversation, newChatPerRun }: TrackerTaskView): string {
   if (newChatPerRun) return 'a new chat each run';
   if (conversation === null) return 'its own chat, opened by the first run';
+
   const whose = conversation.own ? 'its own chat' : 'a chat the user chose';
   return conversation.deleted
     ? `${whose}, deleted`
@@ -139,13 +142,16 @@ const listedTask = (task: TrackerTaskView): string =>
 
 /** The refusal the model reads of an error of the service; an unexpected error is thrown on. */
 function refusalOf(error: unknown): ToolRefusal {
-  if (error instanceof AgentsError && error.refusal !== null)
+  if (error instanceof AgentsError && error.refusal !== null) {
     return refused(
       `The task cannot start now: ${error.refusal.reason}. Nothing was created.`,
       error.refusal.reason,
     );
+  }
+
   const time = timeRefusalOf(error);
   if (time !== undefined) return time;
+
   switch (errorCodeOf(error)) {
     case 'TRACKER_TASK_NOT_FOUND':
       return NOT_FOUND;
@@ -181,8 +187,9 @@ export class TaskTools implements OnModuleInit {
           this.tracker.timeZoneOf(ownerId),
           this.tracker.listViews(ownerId, args),
         ]);
+
         return [
-          `Now: ${localTime(this.clock.now(), timeZone)} (${timeZone})`,
+          `Now: ${localTime(new Date(), timeZone)} (${timeZone})`,
           tasks.length === 0 ? 'Tasks: none' : `Tasks (${tasks.length}):`,
           ...tasks.map(listedTask),
         ].join('\n');
@@ -207,7 +214,9 @@ export class TaskTools implements OnModuleInit {
           taskId !== undefined && isUuid(taskId)
             ? await this.tasks.findOwned(taskId, ownerId)
             : undefined;
+
         if (task === undefined) return NOT_FOUND;
+
         const content: TrackerDeletionContent = { title: task.title };
         return { kind: 'card', content };
       },
@@ -221,6 +230,7 @@ export class TaskTools implements OnModuleInit {
     }),
     execute: async ({ args, caller, callId, installationId }) => {
       const call = TaskCallSchema.parse(args);
+
       // A refused start takes its own writes back and leaves the step its result.
       const result = await inSavepoint(this.db, () =>
         this.act(call, {
@@ -229,9 +239,12 @@ export class TaskTools implements OnModuleInit {
           installationId: installationId ?? null,
         }),
       );
+
       if (!result.ok) return refusalOf(result.error);
       if ('kind' in result.value) return result.value;
+
       const { task, accessDropped } = result.value;
+
       this.logger.info('task changed in words', {
         agentId: caller.agentId,
         callId,
@@ -239,6 +252,7 @@ export class TaskTools implements OnModuleInit {
         taskId: task.id,
         accessDropped,
       });
+
       return done(
         [
           taskLine(task),
@@ -256,7 +270,6 @@ export class TaskTools implements OnModuleInit {
     private readonly tracker: TrackerService,
     private readonly tasks: TrackerTasksRepository,
     private readonly users: IdentityUsersRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker.task_tools' });
@@ -272,6 +285,7 @@ export class TaskTools implements OnModuleInit {
     caller: Caller,
   ): Promise<Acted | ToolRefusal> {
     const { ownerId } = caller;
+
     switch (call.action) {
       case 'create':
         return this.create(call, caller);
@@ -303,9 +317,11 @@ export class TaskTools implements OnModuleInit {
     const { ownerId, installationId } = caller;
     const task = { title, instruction, agentId };
     if (time.rule === undefined) {
-      if (time.endDate !== undefined && time.endDate !== null)
+      if (time.endDate !== undefined && time.endDate !== null) {
         return END_NEEDS_RULE;
+      }
       if (chat !== undefined && chat !== 'own') return CHAT_NEEDS_TIME;
+
       return {
         task: await this.tracker.create(
           ownerId,
@@ -316,6 +332,7 @@ export class TaskTools implements OnModuleInit {
       };
     }
     if (await this.isAssistantChat(chat, caller)) return IN_ASSISTANT;
+
     return {
       task: await this.tracker.create(
         ownerId,
@@ -345,20 +362,25 @@ export class TaskTools implements OnModuleInit {
   ): Promise<Acted | ToolRefusal> {
     const { ownerId, rootId } = caller;
     const saved = await this.tracker.get(taskId, ownerId);
+
     const when = whenWith(
       saved.when,
       time,
       await this.tracker.timeZoneOf(ownerId),
     );
+
     if (when === null) return NO_RULE;
-    if (chat !== undefined && chat !== 'own' && !(when ?? saved.when))
+    if (chat !== undefined && chat !== 'own' && !(when ?? saved.when)) {
       return CHAT_NEEDS_TIME;
+    }
     if (await this.isAssistantChat(chat, caller)) return IN_ASSISTANT;
+
     const place =
       chat ??
       (when !== undefined && hasLostChat(saved)
         ? await this.placeOfLost(rootId)
         : undefined);
+
     return {
       task: await this.tracker.update(
         taskId,

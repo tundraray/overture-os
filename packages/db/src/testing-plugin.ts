@@ -93,8 +93,10 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
         .insert(agents)
         .values({ ...record, offerInChat: true })
         .returning({ id: agents.id });
+
       return row.id;
     };
+
     const activate = async (
       agentId: string,
       content: unknown,
@@ -103,10 +105,12 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
         .insert(agentVersions)
         .values({ agentId, number: 1, content })
         .returning({ id: agentVersions.id });
+
       await tx
         .update(agents)
         .set({ activeVersionId: version.id })
         .where(eq(agents.id, agentId));
+
       return version.id;
     };
 
@@ -114,34 +118,40 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
       .update(agents)
       .set({ builtinKey: null, deletedAt: sql`now()` })
       .where(eq(agents.id, SHIPPED_PLUGIN_ID));
+
     const pluginId = await insert({
       kind: 'plugin',
       name: 'Project folder',
       description: 'Notes and files of the project folder',
       builtinKey: PLUGIN_KEY,
     });
+
     const appId = await insert({
       kind: 'app',
       name: 'Project folder',
       description: 'The notes of the project folder',
       pluginId,
     });
+
     const skillId = await insert({
       kind: 'skill',
       name: 'folder-notes',
       description: 'How to keep the notes of the project folder',
       pluginId,
     });
+
     const appVersionId = await activate(
       appId,
       AppContentSchema.parse(APP_CONTENT),
     );
+
     const skillVersionId = await activate(
       skillId,
       SkillContentSchema.parse({
         text: 'Read the notes of the project folder before you add a new one.',
       }),
     );
+
     await activate(
       pluginId,
       PluginContentSchema.parse({
@@ -152,6 +162,7 @@ export function insertTestPlugin(db: Database): Promise<TestPlugin> {
         servers: [],
       }),
     );
+
     return { pluginId, appId, skillId };
   });
 }
@@ -166,6 +177,7 @@ export function removeTestPlugin(
 ): Promise<void> {
   return db.transaction(async (tx) => {
     await tx.delete(agents).where(eq(agents.id, pluginId));
+
     await tx
       .update(agents)
       .set({ builtinKey: PLUGIN_KEY, deletedAt: null })

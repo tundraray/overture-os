@@ -26,6 +26,7 @@ export interface StoppedMessagesDeps extends Pick<
 /** What the user had open, without its snapshot: the send takes a new one. */
 function screenOf(context: MessageContext | null): Screen | null {
   const screen = context?.screen ?? null;
+
   switch (screen?.kind) {
     case undefined:
       return null;
@@ -59,12 +60,14 @@ export async function keepStopped(
   messages: readonly StepMessage[],
 ): Promise<void> {
   const { taskId, rootId, ownerId } = agent;
+
   const own = messages.flatMap((message) => {
     const content = userMessageOf(message);
     return content === undefined
       ? []
       : [{ content, sentAt: message.createdAt }];
   });
+
   await deps.history.append(
     taskId,
     await entriesOf(deps, {
@@ -74,7 +77,8 @@ export async function keepStopped(
       ),
     }),
   );
-  for (const { content, sentAt } of own)
+
+  for (const { content, sentAt } of own) {
     await deps.delayedRows.insert({
       conversationId: taskId,
       ownerId,
@@ -92,9 +96,12 @@ export async function keepStopped(
       },
       refusal: SendRefusalSchema.enum.interrupted,
     });
-  if (own.length > 0)
+  }
+
+  if (own.length > 0) {
     await signalConversation(deps.signals, {
       ownerId,
       event: { type: 'change', data: { threadId: rootId, kind: 'state' } },
     });
+  }
 }

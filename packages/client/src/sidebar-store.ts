@@ -101,12 +101,14 @@ export function createSidebarStore({
     folded: false,
     placed: 0,
   }));
+
   const { getState, setState } = store;
   let keeper: ProjectSidebarKeeper | null = null;
   /** One save at a time: the server gets the sets in the order they were made. */
   let saves = Promise.resolve();
   /** The saves on their way, by project. */
   const saving = new Map<string, number>();
+
   const countSave = (id: string, by: 1 | -1): void =>
     void saving.set(id, (saving.get(id) ?? 0) + by);
 
@@ -126,10 +128,13 @@ export function createSidebarStore({
   /** A setting left to this computer: the project's where the app keeps one for each, else the ordinary one. */
   function showOnComputer(change: SidebarChange): void {
     const { projectId: id, ordinary: before } = getState();
-    if (id !== null && keeper?.own !== undefined)
+    if (id !== null && keeper?.own !== undefined) {
       put(id, ({ own }) => ({ own: { ...own, ...change } }));
-    else setState({ ordinary: { ...before, ...change } });
+    } else {
+      setState({ ordinary: { ...before, ...change } });
+    }
   }
+
   function saveOnComputer(id: string | null, change: SidebarChange): void {
     if (id !== null && keeper?.own !== undefined) keeper.own.save(id, change);
     else saveOrdinary(change);
@@ -147,6 +152,7 @@ export function createSidebarStore({
     settled: (saved: boolean) => void = () => {},
   ): void {
     countSave(id, 1);
+
     saves = saves
       .then(() => send(id, getState().projects[id]?.marked ?? {}))
       .then(
@@ -162,9 +168,11 @@ export function createSidebarStore({
       keeper = next;
     },
     enter: (projectId) => {
-      if (projectId !== getState().projectId)
+      if (projectId !== getState().projectId) {
         setState(({ placed }) => ({ projectId, placed: placed + 1 }));
+      }
       if (projectId === null) return;
+
       void keeper?.own?.read(projectId).then((own) =>
         // A change made while the settings were read is newer than they are.
         place(projectId, (project) => ({ own: { ...own, ...project.own } })),
@@ -173,12 +181,14 @@ export function createSidebarStore({
     receive: (projectId, marked) => {
       // An answer that left the server before the employee's last change would take it back.
       if ((saving.get(projectId) ?? 0) > 0) return;
+
       const shown = getState().projects[projectId]?.marked;
       if (
         shown?.sidebarOpen !== marked.sidebarOpen ||
         shown?.sidebarWidth !== marked.sidebarWidth
-      )
+      ) {
         place(projectId, () => ({ marked }));
+      }
     },
     change: (change) => {
       const state = getState();
@@ -190,6 +200,7 @@ export function createSidebarStore({
         saveOnComputer(id, change);
         return;
       }
+
       put(id, (project) => ({ marked: { ...project.marked, ...change } }));
       saveMarked(id, keeper);
     },
@@ -197,26 +208,36 @@ export function createSidebarStore({
       const state = getState();
       const { projectId: id } = state;
       if (id === null || keeper === null) return;
+
       const value = only(sidebarSettingsOf(state), field);
+
       const add = () =>
         put(id, ({ marked }) => ({ marked: { ...marked, ...value } }));
+
       const remove = () =>
         put(id, ({ marked }) => ({ marked: without(marked, field) }));
+
       if (on) {
         add();
+
         saveMarked(id, keeper, (saved) => {
           if (!saved) remove();
         });
+
         return;
       }
+
       showOnComputer(value);
       remove();
+
       saveMarked(id, keeper, (saved) => {
         if (saved) {
           saveOnComputer(id, value);
           return;
         }
+
         add();
+
         setState(({ ordinary: now }) => ({
           ordinary: { ...now, ...only(state.ordinary, field) },
         }));

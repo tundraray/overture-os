@@ -24,6 +24,7 @@ import {
   LoadError,
   Popover,
   PopoverContent,
+  sameSet,
   ShellLink,
   Table,
   TableBody,
@@ -45,7 +46,6 @@ import {
   ROLE_LEVELS,
   roleGives,
   rolePickStart,
-  samePicked,
 } from '../levels/role-coverage';
 import { SaveBar, saveOnShortcut } from '../levels/save-bar';
 import {
@@ -84,8 +84,10 @@ export function useServerAccess(server: string): ServerAccessState {
       adminApi.servers.access(server),
       audienceApi.roles(),
     ]);
+
     return { access, roles };
   }, `server-access:${server}`);
+
   const { shown, draft } = useLevelDraft<
     ServerAccess,
     RoleLevel,
@@ -94,7 +96,7 @@ export function useServerAccess(server: string): ServerAccessState {
     read: read.data?.access,
     rowsOf,
     blank: NO_ROLE_LEVEL,
-    sameMarks: samePicked,
+    sameMarks: sameSet,
     startPick: (_role, from, access) =>
       rolePickStart(access?.tools ?? null, from.level),
     save: (changed) =>
@@ -108,6 +110,7 @@ export function useServerAccess(server: string): ServerAccessState {
       }),
     logEvent: 'admin: server access',
   });
+
   return { read, access: shown, draft };
 }
 
@@ -141,10 +144,12 @@ export function ServerAccessTab({
   const [query, setQuery] = useState('');
   const caption = t('caption', { server });
 
-  if (read.status === 'error' && access === undefined)
+  if (read.status === 'error' && access === undefined) {
     return <LoadError message={t('loadFailed')} onRetry={read.reload} />;
+  }
+
   const roles = read.data?.roles;
-  if (access === undefined || roles === undefined)
+  if (access === undefined || roles === undefined) {
     return (
       <DataTable
         caption={caption}
@@ -156,12 +161,16 @@ export function ServerAccessTab({
         state={{ status: 'loading' }}
       />
     );
+  }
 
   const saving = draft.status === 'saving';
+
   const nameOf = (role: AccessRole): string =>
     builtinRoleName(role.name, locale);
+
   const superAdmin = roles.find((role) => role.builtinKind === 'super_admin');
   const savedIds = new Set(access.roles.map((role) => role.id));
+
   // A role stays while it has access or a change: one moved to "None" keeps its row with the dot until the save.
   const rows: AccessRole[] = [
     ...access.roles,
@@ -177,14 +186,18 @@ export function ServerAccessTab({
         Number(a.builtinKind === 'everyone') ||
       nameOf(a).localeCompare(nameOf(b), locale),
   );
+
   const shownIds = new Set(rows.map((role) => role.id));
+
   const addable = roles.filter(
     (role) => role.builtinKind !== 'super_admin' && !shownIds.has(role.id),
   );
 
   const needle = query.trim().toLocaleLowerCase();
+
   const found = (role: AccessRole): boolean =>
     nameOf(role).toLocaleLowerCase().includes(needle);
+
   const visible = rows.filter(found);
   const superAdminShown = superAdmin !== undefined && found(superAdmin);
 
@@ -390,14 +403,18 @@ function GrantRoles({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const none = roles.length === 0;
   const needle = query.trim().toLocaleLowerCase();
+
   const shown = roles.filter((role) =>
     role.name.toLocaleLowerCase().includes(needle),
   );
+
   const picked = roles.filter((role) => checked.has(role.id));
 
   const changeOpen = (next: boolean): void => {
     if (next && (none || disabled)) return;
+
     setOpen(next);
+
     if (!next) {
       setQuery('');
       setChecked(new Set());
@@ -453,6 +470,7 @@ function GrantRoles({
                       const next = new Set(current);
                       if (on) next.add(role.id);
                       else next.delete(role.id);
+
                       return next;
                     })
                   }

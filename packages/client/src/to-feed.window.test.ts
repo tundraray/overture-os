@@ -43,14 +43,17 @@ describe('the feed build - partial history window', () => {
         seenThroughSeq: row.seenThroughSeq,
       }),
     );
+
     const messages = feedMessages(view);
 
     expect(lacksTask(view)).toBe(row.lacksTask);
+
     expect(messages.map((message) => message.id)).toEqual([
       'turn-50',
       'seq-51',
       'turn-51',
     ]);
+
     expect(
       newDividerSeq(
         messages,

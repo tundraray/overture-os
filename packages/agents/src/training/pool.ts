@@ -117,24 +117,31 @@ export function poolWrite(
   // A later status of the same task wins.
   const statuses = new Map(change.statuses ?? []);
   const kept = pool.filter((task) => !change.deleted?.includes(task.number));
+
   const summary = kept.find(
     (task) => task.subject === TRAINING_TASK_SUBJECTS.summary,
   );
+
   const others = [...kept.filter((task) => task !== summary), ...added];
   const summaryAt = Math.max(...others.map((task) => task.number)) + 1;
   const moved = summary !== undefined && summary.number !== summaryAt;
+
   const written = kept.flatMap((task) => {
     const status = statuses.get(task.number) ?? task.status;
-    if (task === summary)
+    if (task === summary) {
       return moved || status !== task.status
         ? [{ ...task, number: summaryAt, status }]
         : [];
+    }
+
     return status === task.status ? [] : [{ ...task, status }];
   });
+
   const deleted = [
     ...(change.deleted ?? []),
     ...(summary !== undefined && moved ? [summary.number] : []),
   ];
+
   return {
     // Deletions go first, so an added task may take the summary's old number.
     written: [...written, ...added],

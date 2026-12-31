@@ -13,11 +13,10 @@ import type {
   PluginPlace,
 } from '@overture-os/contracts';
 
-import { ownedRoot } from '../chat/threads/owned-root';
-import { httpError } from '../common/api-error';
-import { LibraryService } from '../library/library.service';
-import type { ShippedPlugin } from '../library/library.types';
-import { ProjectsService } from '../projects/projects.service';
+import { ownedRoot } from '../chat';
+import { httpError } from '../common';
+import { LibraryService, type ShippedPlugin } from '../library';
+import { ProjectsService } from '../projects';
 
 import { appFunctionResult } from './app-function-result';
 
@@ -34,10 +33,12 @@ function targetOf(
 function actionResult(
   answer: Awaited<ReturnType<ActionOperations['read']>>,
 ): AppFunctionResult | null {
-  if (answer.kind === 'refuse')
+  if (answer.kind === 'refuse') {
     throw httpError(
       answer.reason === 'plugin_off' ? 'PLUGIN_OFF' : 'VALIDATION_FAILED',
     );
+  }
+
   return appFunctionResult(answer);
 }
 
@@ -80,11 +81,14 @@ export class PluginActionsService {
     installationId: string | null,
   ): Promise<AppFunctionResult | null> {
     const rootId = await this.rootIdOf(ownerId, threadId);
+
     const plugin = (await this.library.shippedPlugins(ownerId)).find(
       (candidate) => candidate.key === key,
     );
+
     const target = plugin && targetOf(plugin, action);
     if (target === undefined) throw httpError('ACTION_NOT_FOUND');
+
     return actionResult(
       await this.actions.press(target, {
         ownerId,
@@ -112,8 +116,10 @@ export class PluginActionsService {
     const { viewerId: ownerId, installationId, args, signal } = call;
     const place = await this.placeOf(ownerId, call);
     const target = targetOf(plugin, call.functionName);
-    if (target === undefined || target.action.changes)
+    if (target === undefined || target.action.changes) {
       throw httpError('APP_FUNCTION_NOT_FOUND');
+    }
+
     return actionResult(
       await this.actions.read(
         target,
@@ -128,12 +134,14 @@ export class PluginActionsService {
     ownerId: string,
     { threadId, projectId }: PluginPlace,
   ): Promise<ActionPlace> {
-    if (threadId !== undefined)
+    if (threadId !== undefined) {
       return {
         kind: 'conversation',
         rootId: await this.rootIdOf(ownerId, threadId),
       };
+    }
     if (projectId === undefined) return { kind: 'none' };
+
     const project = await this.projects.seen(projectId, ownerId);
     return { kind: 'project', projectId: project.id };
   }

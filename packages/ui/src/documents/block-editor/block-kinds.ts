@@ -2,10 +2,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
-import {
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '../../visualization-fence';
+import { INLINE_VIS_LANGUAGE, MERMAID_LANGUAGE } from '../../lib';
 
 /** The kinds of a text block, in the order of the menu that turns one into another. */
 export const TEXT_KINDS = [
@@ -75,12 +72,14 @@ export function readVerbatim(raw: string): {
 } {
   const [first = '', ...rest] = raw.split(/\r?\n/);
   const fence = /^(?:`{3,}|~{3,})\s*(\S*)(.*)$/.exec(first);
-  if (fence !== null)
+  if (fence !== null) {
     return {
       kind: FENCE_KINDS[fence[1]] ?? 'asIs',
       info: fence[2].trim(),
       code: rest.slice(0, -1).join('\n'),
     };
+  }
+
   return {
     kind: raw.startsWith('<') ? 'asIs' : 'formula',
     info: '',
@@ -88,23 +87,24 @@ export function readVerbatim(raw: string): {
   };
 }
 
+function headingKind(level: unknown): BlockKind {
+  if (level === 1) return 'heading1';
+  if (level === 2) return 'heading2';
+
+  return level === 3 ? 'heading3' : 'heading';
+}
+
 /** The kind of a block of the document. */
 export function blockKind(node: Node): BlockKind {
   switch (node.type.name) {
-    case 'heading': {
-      const { level } = node.attrs;
-      return level === 1
-        ? 'heading1'
-        : level === 2
-          ? 'heading2'
-          : level === 3
-            ? 'heading3'
-            : 'heading';
-    }
+    case 'heading':
+      return headingKind(node.attrs.level);
     case 'bullet_list':
     case 'ordered_list':
-      if (typeof node.firstChild?.attrs.checked === 'boolean')
+      if (typeof node.firstChild?.attrs.checked === 'boolean') {
         return 'taskList';
+      }
+
       return node.type.name === 'ordered_list' ? 'numberedList' : 'bulletList';
     case 'blockquote':
       return 'quote';

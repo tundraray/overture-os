@@ -8,21 +8,26 @@ import { useStore } from 'zustand';
 import { appPath, recordPath } from '@overture-os/client';
 import type { PluginActions } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useLogger, type AppLogger } from '../../app-platform';
-import { buttonVariants } from '../../button';
-import { focusShellTarget } from '../../focus';
 import {
-  useShellServices,
-  type ShellServices,
-} from '../../lib/shell/shell-services';
-import { pluginName } from '../../plugin-action';
-import { ShellLink } from '../../shell-link';
-import { isMobileViewport } from '../../sidebar';
-import { TabLoading, TabState } from '../../tab-state';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import type { Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  buttonVariants,
+  isMobileViewport,
+  TabLoading,
+  TabState,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../elements';
+import {
+  cn,
+  focusShellTarget,
+  isNotFound,
+  pluginName,
+  useLogger,
+  type AppLogger,
+  type Resource,
+} from '../../lib';
+import { useShellServices, type ShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';
@@ -100,6 +105,7 @@ function PluginTab({
 } & TabPlugins) {
   const { common } = useMessages();
   const actions = plugins.data?.find((item) => item.appId === record.id);
+
   const plugin = useMemo(
     () =>
       actions === undefined || place === null
@@ -107,7 +113,9 @@ function PluginTab({
         : { actions, place, projectId },
     [actions, place, projectId],
   );
+
   if (place === null) return <TabLoading />;
+
   return (
     <TabState
       resource={{
@@ -195,6 +203,7 @@ function AppTabView({
 /** Shows the conversation's field with the focus in it: below 768 px the shelf covers it, so the shelf closes. */
 function showField(panel: ShellServices['panel'], logger: AppLogger): void {
   if (isMobileViewport() && panel.getState().open) panel.toggle();
+
   focusShellTarget('composer', logger);
 }
 

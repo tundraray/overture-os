@@ -70,16 +70,20 @@ function roundsOf({
   proposed,
 }: Parameters<typeof testRunSummary>[0]): TestRunSummary['rounds'] {
   if (row.baseVersionId === null) return [];
+
   const starts = [
     successfulCalls(entries, CREATE_AGENT_TOOL)[0],
     ...successfulCalls(entries, PROPOSE_VERSION_TOOL),
   ].slice(0, 1 + proposed);
+
   return starts.map((start, index) => {
     const round = index + 1;
-    if (start === undefined)
+    if (start === undefined) {
       throw new Error(
         `Round ${round} of test run ${row.id} has no starting call`,
       );
+    }
+
     const judged = roundJudged(row.tests, round);
     return {
       startCallId: start.callId,

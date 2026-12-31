@@ -24,24 +24,30 @@ export async function closeSentCalls(
 ): Promise<void> {
   const { taskId, rootId, ownerId, status } = end;
   if (status === 'completed') return;
+
   const visible = openCalls(await agent.history.visible(taskId));
   // A parked call may stand before the last compaction, where the visible history does not show it.
   const parked = await readParkedCalls(agent, end);
+
   const open = new Map(
     [...parked.map(({ call }) => call), ...visible].map((call) => [
       call.callId,
       call,
     ]),
   );
+
   for (const call of open.values()) {
     const wasSent = call.state === ToolCallStateSchema.enum.sending;
     if (isDelegated(call) || !(wasSent || isActionCall(call))) continue;
+
     const ending = endingAtEnd(call, status);
+
     await agent.callRecords.close(
       { agentId: taskId, rootId, ownerId: agentOwner(end) },
       call,
       ending,
     );
+
     agent.logger.info('open call of an ended agent closed', {
       agentId: taskId,
       rootId,

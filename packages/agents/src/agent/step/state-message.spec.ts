@@ -47,10 +47,13 @@ const NOTHING: CurrentState = {
 
 const list = (source: string, heading: string, lines: string): string =>
   `${heading}\n<data source="${source}" author="agent model">\n${lines}\n</data>`;
+
 const tasks = (lines: string): string =>
   list('your task list', 'Your task list (task_list), by number:', lines);
+
 const files = (lines: string): string =>
   list('your files', 'Your files (read a text file with read_file):', lines);
+
 const agents = (lines: string): string =>
   list(
     'your agents',

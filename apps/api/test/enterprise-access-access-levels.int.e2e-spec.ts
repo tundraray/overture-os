@@ -37,6 +37,7 @@ import { chatApi, expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { pointBuiltinsAt } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
+import { toolOutcomesOf } from './support/record-tools';
 import {
   apiRequest,
   createUser,
@@ -73,6 +74,7 @@ async function createRole(
     201,
     RoleSummarySchema,
   );
+
   roleIds.push(role.id);
   return role;
 }
@@ -119,6 +121,7 @@ async function levelAudit(
       WHERE kind = 'admin_change' AND object_id = $1 AND after ? 'server'`,
     [objectId],
   );
+
   return rows.sort((a, b) => a.server.localeCompare(b.server));
 }
 
@@ -130,6 +133,7 @@ async function chatter(session: Session): Promise<Session> {
     { userId: session.id },
     { effect: 'allow', target: { kind: 'model', model: MODEL } },
   );
+
   return session;
 }
 
@@ -141,15 +145,6 @@ function offeredOf(
   return availableTools(call)
     .filter((name) => name.startsWith(`mcp__${server}__`))
     .sort();
-}
-
-/** `<outcome> <refusal reason>` of every result of `tool` in the history, in order. */
-function resultsOf(view: ConversationView, tool: string): string[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [`${entry.content.outcome} ${entry.content.refusalReason}`]
-      : [],
-  );
 }
 
 /** The calls of `tool` that reached the fixture servers. */
@@ -175,14 +170,17 @@ async function turn(
   view: ConversationView;
 }> {
   const answer = `${task}: done`;
+
   const script = harness.model.script({ task }, [
     ...calls.map((call) => ({ calls: [call] })),
     { text: answer },
   ]);
+
   const api = chatApi(harness.app, session);
   const id = threadId ?? (await api.createThread()).id;
   await api.send(id, task);
   await script.called(calls.length + 1);
+
   const view = await waitFor(
     () => api.history(id),
     (history) =>
@@ -194,6 +192,7 @@ async function turn(
       ),
     `the turn "${task}"`,
   );
+
   return { threadId: id, modelCalls: script.calls, view };
 }
 
@@ -222,8 +221,10 @@ async function builtinRole(kind: 'super_admin' | 'everyone') {
     200,
     RoleListSchema,
   );
+
   const role = roles.find((listed) => listed.builtinKind === kind);
   if (role === undefined) throw new Error(`no built-in role ${kind}`);
+
   return role;
 }
 
@@ -233,12 +234,15 @@ describe('enterprise-access / access-levels - integration', () => {
       workers: true,
       mcpServers: ['logs', 'backoffice', 'tracker'],
     });
+
     harness.model.completeText({ text: 'Levels title' });
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     userIds.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
   }, TEST_TIMEOUT_MS);
 
@@ -252,12 +256,14 @@ describe('enterprise-access / access-levels - integration', () => {
           'DELETE FROM app.audit_events WHERE object_id = ANY($1::text[])',
           [roleIds],
         );
+
         await removeRunRows(harness.pool, {
           models: [MODEL],
           roles: roleIds,
           users: userIds,
         });
       }
+
       await harness?.close();
     }
   }, TEST_TIMEOUT_MS);
@@ -269,6 +275,7 @@ describe('enterprise-access / access-levels - integration', () => {
     async () => {
       const app = harness.app;
       const anya = await chatter(await user('Anna'));
+
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/users/${anya.id}/levels`, {
           servers: [{ server: LOGS_SERVER, level: 'all' }],
@@ -276,9 +283,11 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         UserLevelsSchema,
       );
+
       const igor = await seedSuperAdmin(app, `e2e-igor-${randomUUID()}`);
       userIds.push(igor.id);
       await chatter(igor);
+
       expect(
         (await patchTool(LOGS_SERVER, 'get_trace', { enabled: false })).enabled,
       ).toBe(false);
@@ -288,6 +297,7 @@ describe('enterprise-access / access-levels - integration', () => {
           tool: GET_TRACE,
           args: { traceId: 'd4'.repeat(16) },
         };
+
         for (const [session, who] of [
           [anya, 'Anna'],
           [igor, 'Igor'],
@@ -297,21 +307,26 @@ describe('enterprise-access / access-levels - integration', () => {
             `UC-4: ${who} reads the trace`,
             [traceCall],
           );
+
           // Not offered; the call the model still asks is outside the turn's tools: refused
           // `tool_not_in_definition` as its result
           expect(offeredOf(modelCalls[0], LOGS_SERVER)).not.toContain(
             GET_TRACE,
           );
-          expect(resultsOf(view, GET_TRACE), who).toEqual([
+
+          expect(toolOutcomesOf(view, GET_TRACE), who).toEqual([
             'refused tool_not_in_definition',
           ]);
         }
+
         expect(callsReached('get_trace')).toBe(0);
+
         const audit = await auditOf(harness.pool, {
           kind: 'access_denied',
           objectType: 'tool',
           actors: [anya.id, igor.id],
         });
+
         // `access_denied` is written only for a call from code; a direct call of a tool outside the turn's tools has none
         expect(audit).toEqual([]);
       } finally {
@@ -329,6 +344,7 @@ describe('enterprise-access / access-levels - integration', () => {
       const app = harness.app;
       const everyone = await builtinRole('everyone');
       const newcomer = await chatter(await user('Newcomer'));
+
       const saveEveryone = (level: 'read' | 'none') =>
         expectBody(
           apiRequest(app, admin, 'put', `/admin/roles/${everyone.id}/levels`, {
@@ -337,11 +353,14 @@ describe('enterprise-access / access-levels - integration', () => {
           200,
           RoleLevelsSchema,
         );
+
       const noteCall = {
         tool: CREATE_NOTE,
         args: { orderId: 'ord-0000e005', text: 'UC-5 note' },
       };
+
       await saveEveryone('read');
+
       try {
         // No roles of his own: the read tool runs, the changing one is not in his turn's tools — `tool_not_in_definition`
         // — and reaches no server
@@ -350,13 +369,19 @@ describe('enterprise-access / access-levels - integration', () => {
           'UC-5: read the order, write a note',
           [{ tool: GET_ORDER, args: { orderId: 'ord-0000e005' } }, noteCall],
         );
+
         const firstSet = offeredOf(first.modelCalls[0], BACKOFFICE_SERVER);
         expect(firstSet).toContain(GET_ORDER);
         expect(firstSet).not.toContain(CREATE_NOTE);
-        expect(resultsOf(first.view, 'get_order')).toEqual(['success null']);
-        expect(resultsOf(first.view, CREATE_NOTE)).toEqual([
+
+        expect(toolOutcomesOf(first.view, 'get_order')).toEqual([
+          'success null',
+        ]);
+
+        expect(toolOutcomesOf(first.view, CREATE_NOTE)).toEqual([
           'refused tool_not_in_definition',
         ]);
+
         expect(callsReached('create_incident_note')).toBe(0);
 
         // The administrator corrects the class to "reads", audited with the class before and after
@@ -365,6 +390,7 @@ describe('enterprise-access / access-levels - integration', () => {
             readOnly: true,
           }),
         ).toMatchObject({ readOnly: true, overridden: true });
+
         const { rows } = await harness.pool.query<{
           before: unknown;
           after: unknown;
@@ -373,6 +399,7 @@ describe('enterprise-access / access-levels - integration', () => {
             WHERE kind = 'admin_change' AND object_type = 'mcp_tool' AND object_id = $1 AND actor = $2`,
           [`${BACKOFFICE_SERVER}/create_incident_note`, admin.id],
         );
+
         expect(rows).toEqual([
           {
             before: { enabled: true, readOnly: false, serverReadOnly: null },
@@ -387,20 +414,25 @@ describe('enterprise-access / access-levels - integration', () => {
           [noteCall],
           first.threadId,
         );
+
         expect(offeredOf(second.modelCalls[0], BACKOFFICE_SERVER)).toContain(
           CREATE_NOTE,
         );
-        expect(resultsOf(second.view, 'create_incident_note')).toEqual([
+
+        expect(toolOutcomesOf(second.view, 'create_incident_note')).toEqual([
           'success null',
         ]);
+
         expect(
           second.view.decisions.filter(
             (decision) => decision.kind === AGENTS_TOOL_CONFIRMATION,
           ),
         ).toEqual([]);
+
         expect(callsReached('create_incident_note')).toBe(1);
       } finally {
         await saveEveryone('none');
+
         await patchTool(BACKOFFICE_SERVER, 'create_incident_note', {
           readOnly: null,
         });
@@ -416,6 +448,7 @@ describe('enterprise-access / access-levels - integration', () => {
     async () => {
       const app = harness.app;
       const role = await createRole('sre');
+
       // Three levels, one on an unknown server: 422 and not one row changed.
       const invalid = await expectError(
         apiRequest(app, admin, 'put', `/admin/roles/${role.id}/levels`, {
@@ -427,15 +460,18 @@ describe('enterprise-access / access-levels - integration', () => {
         }),
         422,
       );
+
       expect(invalid).toMatchObject({
         errorCode: 'LEVELS_INVALID',
         reason: 'server_unknown',
       });
+
       expect(levelsOf(await roleLevels(role.id))).toEqual({
         [LOGS_SERVER]: ['none', []],
         [BACKOFFICE_SERVER]: ['none', []],
         [TRACKER_SERVER]: ['none', []],
       });
+
       expect(await levelAudit(role.id)).toEqual([]);
 
       // Three valid levels: saved, and one audit record per level with the level before and after.
@@ -454,11 +490,13 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         RoleLevelsSchema,
       );
+
       expect(levelsOf(saved)).toEqual({
         [LOGS_SERVER]: ['read', []],
         [BACKOFFICE_SERVER]: ['pick', ['get_order', 'search_orders']],
         [TRACKER_SERVER]: ['all', []],
       });
+
       // In the helper's order, by server name: backoffice, logs, tracker
       expect(await levelAudit(role.id)).toEqual([
         { server: BACKOFFICE_SERVER, before: 'none', after: 'pick' },
@@ -468,6 +506,7 @@ describe('enterprise-access / access-levels - integration', () => {
 
       // From the server page: two roles get "Read only"; each role's page shows it, one record per role.
       const onCall = await createRole('on-call');
+
       const access = await expectBody(
         apiRequest(
           app,
@@ -484,16 +523,19 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         ServerAccessSchema,
       );
+
       expect(
         access.roles
           .filter((row) => row.id === role.id || row.id === onCall.id)
           .map((row) => row.level),
       ).toEqual(['read', 'read']);
+
       for (const held of [role, onCall]) {
         expect(levelsOf(await roleLevels(held.id))[BACKOFFICE_SERVER]).toEqual([
           'read',
           [],
         ]);
+
         expect(
           (await levelAudit(held.id)).filter(
             (entry) => entry.server === BACKOFFICE_SERVER,
@@ -504,6 +546,7 @@ describe('enterprise-access / access-levels - integration', () => {
       // A personal level of Anna leaves Boris's personal level as it was.
       const anya = await user('Anna');
       const boris = await user('Boris');
+
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/users/${boris.id}/levels`, {
           servers: [{ server: LOGS_SERVER, level: 'denied' }],
@@ -511,6 +554,7 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         UserLevelsSchema,
       );
+
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/users/${anya.id}/levels`, {
           servers: [
@@ -524,11 +568,13 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         UserLevelsSchema,
       );
+
       const borisLevels = await expectBody(
         apiRequest(app, admin, 'get', `/admin/users/${boris.id}/levels`),
         200,
         UserLevelsSchema,
       );
+
       expect(
         borisLevels.servers.find((row) => row.server === LOGS_SERVER)?.personal,
       ).toEqual({ level: 'denied', marks: [] });
@@ -555,16 +601,19 @@ describe('enterprise-access / access-levels - integration', () => {
         ['patch', `/admin/roles/${everyone.id}`, { isAdmin: true }],
         ['delete', `/admin/roles/${everyone.id}`],
       ];
+
       for (const [method, path, body] of refusals) {
         const refused = await expectError(
           apiRequest(app, admin, method, path, body),
           409,
         );
+
         expect(refused.errorCode, `${method} ${path}`).toBe('BUILTIN_ROLE');
       }
 
       // «SRE» with levels, a model with a quota, a user and the admin right.
       const sre = await createRole('sre');
+
       await expectBody(
         apiRequest(app, admin, 'put', `/admin/roles/${sre.id}/levels`, {
           servers: [
@@ -579,6 +628,7 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         RoleLevelsSchema,
       );
+
       await grantTo(
         app,
         admin,
@@ -589,6 +639,7 @@ describe('enterprise-access / access-levels - integration', () => {
           quotaUsd: 50,
         },
       );
+
       await expectBody(
         apiRequest(
           app,
@@ -599,6 +650,7 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         AdminUserDetailSchema,
       );
+
       await expectBody(
         apiRequest(app, admin, 'patch', `/admin/roles/${sre.id}`, {
           isAdmin: true,
@@ -610,18 +662,22 @@ describe('enterprise-access / access-levels - integration', () => {
       // The copy has the same levels and model grant with its quota, and no users or admin right.
       const copy = await createRole('sre-intern', sre.id);
       expect(copy).toMatchObject({ isAdmin: false, memberCount: 0 });
+
       expect(levelsOf(await roleLevels(copy.id))).toEqual(
         levelsOf(await roleLevels(sre.id)),
       );
+
       expect(levelsOf(await roleLevels(copy.id))[LOGS_SERVER]).toEqual([
         'all',
         [],
       ]);
+
       const copyGrants = await expectBody(
         apiRequest(app, admin, 'get', `/admin/grants?roleId=${copy.id}`),
         200,
         z.array(GrantSchema),
       );
+
       // Only the model grant: `/api/admin/grants` lists none of the copy's level rows
       expect(copyGrants.map((grant) => [grant.effect, grant.quotaUsd])).toEqual(
         [['allow', 50]],
@@ -629,6 +685,7 @@ describe('enterprise-access / access-levels - integration', () => {
 
       // A copy of "Super administrator" is refused and makes no role.
       const refusedName = runName(`super-copy-${randomUUID().slice(0, 8)}`);
+
       const refusedCopy = await expectError(
         apiRequest(app, admin, 'post', '/admin/roles', {
           name: refusedName,
@@ -636,12 +693,15 @@ describe('enterprise-access / access-levels - integration', () => {
         }),
         409,
       );
+
       expect(refusedCopy.errorCode).toBe('BUILTIN_ROLE');
+
       const rolesAfter = await expectBody(
         apiRequest(app, admin, 'get', '/admin/roles'),
         200,
         RoleListSchema,
       );
+
       expect(rolesAfter.map((listed) => listed.name)).not.toContain(
         refusedName,
       );

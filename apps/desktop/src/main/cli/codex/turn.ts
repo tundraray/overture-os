@@ -27,9 +27,11 @@ const ACTION_TIMEOUT_S = 3600;
 /** A picture goes as a picture, any other file by its path in the text. */
 function inputOf({ text, files }: CliMessage) {
   const isPicture = ({ kind }: CliMessage['files'][number]) => kind === 'image';
+
   const paths = files
     .filter((file) => !isPicture(file))
     .map(({ path }) => path);
+
   const whole = [text, paths.join('\n')].filter(Boolean).join('\n\n');
   return [
     ...files
@@ -69,17 +71,22 @@ async function openThread(
       if (
         error instanceof RefusedError &&
         isSessionMissing(error.failure.detail)
-      )
+      ) {
         throw new CliError({ reason: 'cli_session_missing' });
+      }
+
       throw error;
     }
+
     return session.id;
   }
+
   const { thread } = await program.call(
     'thread/start',
     { cwd: folder, config: servers },
     ThreadSchema,
   );
+
   return thread.id;
 }
 
@@ -96,6 +103,7 @@ function leadTurn(
   /** Codex can go on with a session only once a turn has started in it. */
   let isLasting = run.session !== undefined;
   let saving = Promise.resolve();
+
   const translator = openTranslator({
     ...run,
     threadId,
@@ -110,6 +118,7 @@ function leadTurn(
     translator.ask();
     await program.call(method, { threadId, ...params }, AnySchema);
   }
+
   const startWith = (messages: readonly CliMessage[]) =>
     startTurn('turn/start', {
       input: messages.flatMap(inputOf),
@@ -124,12 +133,14 @@ function leadTurn(
     turnId?: string;
   }): Promise<void> {
     try {
-      if (turnId !== undefined)
+      if (turnId !== undefined) {
         await program.call(
           'turn/interrupt',
           { threadId: id, turnId },
           AnySchema,
         );
+      }
+
       // An interrupted turn leaves its command running.
       await program.call(
         'thread/backgroundTerminals/clean',
@@ -147,42 +158,51 @@ function leadTurn(
 
   function onNotification(notification: Notification): void {
     const { method, params } = notification;
-    if (method === 'serverRequest/resolved')
+    if (method === 'serverRequest/resolved') {
       requests.resolved(params.requestId);
-    if (method === 'item/started' && params.item.type === 'fileChange')
+    }
+    if (method === 'item/started' && params.item.type === 'fileChange') {
       requests.noteEdit(
         params.item.id,
         params.item.changes.flatMap(({ path, kind }) =>
           kind.move_path ? [path, kind.move_path] : [path],
         ),
       );
-    if (method === 'turn/started')
+    }
+    if (method === 'turn/started') {
       logger.info('codex turn started', {
         threadId: params.threadId,
         turnId: params.turn.id,
       });
-    if (method === 'turn/completed')
+    }
+    if (method === 'turn/completed') {
       logger.info('codex turn completed', {
         threadId: params.threadId,
         turnId: params.turn.id,
         status: params.turn.status,
         errorInfo: params.turn.error?.codexErrorInfo,
       });
+    }
+
     const known = translator.signInsShown().length;
     translator.take(notification);
     const signInsShown = translator.signInsShown();
+
     const isFirstTurn =
       !isLasting && method === 'turn/started' && params.threadId === threadId;
+
     if (isFirstTurn) isLasting = true;
     if (isFirstTurn || (isLasting && signInsShown.length > known)) {
       saving = saving.then(() =>
         run.saveSession({ id: threadId, signInsShown }),
       );
+
       saving.catch(over.reject);
     }
     // A sub-agent that starts while the turn is being stopped is stopped too.
-    if (stopping && method === 'turn/started')
+    if (stopping && method === 'turn/started') {
       void stopSession({ threadId: params.threadId, turnId: params.turn.id });
+    }
   }
 
   program.listen({
@@ -201,11 +221,13 @@ function leadTurn(
       const resetAt = resetTime(
         await program.call('account/rateLimits/read', {}, RateLimitsSchema),
       );
+
       return resetAt === undefined ? {} : { resetAt };
     } catch (error) {
       logger.warn('codex limits not read', {
         errorName: (error as Error).name,
       });
+
       return {};
     }
   }
@@ -215,6 +237,7 @@ function leadTurn(
     await stopping;
     await saving;
     if (end.outcome !== 'failed') return end;
+
     const failure = failureOf(end.error);
     return {
       outcome: 'failed',
@@ -231,9 +254,11 @@ function leadTurn(
         { threadId, expectedTurnId: turnId, input: inputOf(message) },
         AnySchema,
       );
+
       return true;
     } catch (error) {
       if (!translator.isOver() && !(error instanceof RefusedError)) throw error;
+
       return false;
     }
   }
@@ -245,20 +270,25 @@ function leadTurn(
     send: async (message: CliMessage): Promise<'taken' | 'ended'> => {
       /** The turn that takes no more messages: its end is on the way. */
       let closing: string | undefined;
+
       while (!translator.isOver()) {
         const turn = translator.turn();
         if (turn.state === 'none') {
           await startWith([message]);
           return 'taken';
         }
+
         const changed = translator.changed();
         if (turn.state === 'open' && turn.id !== closing) {
           if (await steered(turn.id, message)) return 'taken';
+
           closing = turn.id;
           continue;
         }
+
         await changed;
       }
+
       return 'ended';
     },
     interrupt: async (): Promise<void> => {
@@ -276,16 +306,20 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   const program = connect(run.launch(['app-server']), logger);
   await program.initialize();
   if (await needsSignIn(program)) throw new CliError({ reason: 'cli_sign_in' });
+
   const http =
     actions.length > 0
       ? await openActionHttp(run.actionServer, logger)
       : undefined;
+
   try {
     const threadId = await openThread(program, run, http);
+
     logger.info('codex session ready', {
       threadId,
       resumed: run.session !== undefined,
     });
+
     const choice = await modelChoice(program, run);
     const turn = leadTurn(program, run, threadId, http, choice);
     const end = turn.end.finally(() => http?.close());

@@ -7,15 +7,14 @@ import { useLocale, useTranslations } from 'use-intl';
 import type { Tray, TrayEntry } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { agentDescription } from '../../../builtin-name';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   entryText,
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
-} from '../../../message-tray';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import { agentDescription, cn } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { AssistantSource } from '../thread/source-caption';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
@@ -30,9 +29,12 @@ function useAnnounceNewEntries(entries: readonly TrayEntry[]): void {
   const { announcer } = useShellServices();
   const userCount = countUser(entries);
   const previous = useRef(userCount);
+
   useEffect(() => {
-    if (userCount > previous.current)
+    if (userCount > previous.current) {
       announcer.getState().announce('announce.messageQueued');
+    }
+
     previous.current = userCount;
   }, [announcer, userCount]);
 }
@@ -56,6 +58,7 @@ export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const locale = LanguageSchema.parse(useLocale());
   const disclosure = useTrayDisclosure(folded);
   useAnnounceNewEntries(entries);
+
   // Entries present at first render (a reload, a re-read) do not animate; only later ones open.
   const [initialIds] = useState(
     () => new Set(entries.map((entry) => entry.id)),

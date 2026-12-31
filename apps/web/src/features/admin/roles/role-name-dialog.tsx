@@ -119,10 +119,12 @@ function CreateRoleForm({
   const locale = useLocale();
   const roles = useResource(audienceApi.roles, 'roles:copy');
   const createdRef = useRef<RoleRef | null>(null);
+
   // Every role but "Super administrator": its copy is refused; the chosen one stands even before the read.
   const samples =
     roles.data?.filter((entry) => entry.builtinKind !== 'super_admin') ??
     (copyOf === undefined ? [] : [copyOf]);
+
   const options = [
     { value: NO_COPY, label: t('noCopy') },
     ...samples.map((entry) => ({
@@ -146,12 +148,14 @@ function CreateRoleForm({
         const createdRole = await adminApi.roles.create(
           copyFrom === NO_COPY ? { name } : { name, copyFrom },
         );
+
         createdRef.current = createdRole;
       }}
       submitLabel={t('createSubmit')}
       onSaved={() => {
-        if (createdRef.current !== null)
+        if (createdRef.current !== null) {
           onCreated(createdRef.current.id, createdRef.current.name);
+        }
       }}
       logEvent="admin: role create"
     >

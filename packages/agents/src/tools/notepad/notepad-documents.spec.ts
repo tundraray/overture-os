@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import { DOCUMENT_MAX_CHARS } from '@overture-os/contracts';
 import type {
   DocumentsRepository,
@@ -34,7 +34,8 @@ const PROPOSED_AGAIN_AT = '2026-01-01T00:00:02.000Z';
 
 /** Rows of one document in memory: the row's pointer and `updated_at`, and its versions. */
 function documentStore() {
-  let clock = 1_000;
+  let clock = 1000;
+
   const row = {
     id: 7,
     currentVersion: null as number | null,
@@ -42,15 +43,19 @@ function documentStore() {
     proposal: null as Proposal | null,
     proposalAt: null as Date | null,
   };
+
   const versions: Version[] = [];
+
   const rows = {
     async insert() {
       row.updatedAt = new Date(clock++);
       return { id: row.id, title: 'Report' };
     },
     async insertVersion(version: NewDocumentVersionRow) {
-      if (versions.some((taken) => taken.version === version.version))
+      if (versions.some((taken) => taken.version === version.version)) {
         throw new Error(`version ${version.version} is taken`);
+      }
+
       versions.push({
         version: version.version,
         kind: version.kind,
@@ -67,6 +72,7 @@ function documentStore() {
     },
     async touchAtVersion(_id: number, version: number) {
       if (row.currentVersion !== version) return false;
+
       row.updatedAt = new Date(clock++);
       return true;
     },
@@ -79,6 +85,7 @@ function documentStore() {
         authorId: change.authorId,
         base: row.proposal?.base ?? change.base,
       };
+
       row.proposalAt = new Date(
         row.proposalAt === null ? PROPOSED_AT : PROPOSED_AGAIN_AT,
       );
@@ -94,6 +101,7 @@ function documentStore() {
     },
     async clearProposal(_id: number, at: Date) {
       if (row.proposalAt?.getTime() !== at.getTime()) return false;
+
       row.proposal = null;
       row.proposalAt = null;
       row.updatedAt = new Date(clock++);
@@ -101,20 +109,24 @@ function documentStore() {
     },
     async movePointer(change: { expected: number | null; next: number }) {
       if (row.currentVersion !== change.expected) return false;
+
       row.currentVersion = change.next;
       return true;
     },
     async touch(_id: number, readUpdatedAt: Date) {
       if (row.updatedAt.getTime() !== readUpdatedAt.getTime()) return false;
+
       row.updatedAt = new Date(clock++);
       return true;
     },
   };
+
   /** What a tool reads before it writes: the row and the saved text of its current version. */
   const read = (): NotepadDocumentRow & { userId: string } => {
     const current = versions.find(
       (version) => version.version === row.currentVersion,
     )!;
+
     return {
       id: row.id,
       conversationId: RUN,
@@ -128,11 +140,14 @@ function documentStore() {
       userId: USER,
     };
   };
+
   /** The holders the document is open to. */
   const holders: ShareRow[] = [];
+
   const shares: Pick<SharesRepository, 'holders'> = {
     holders: async () => holders,
   };
+
   return {
     rows: rows as unknown as DocumentsRepository,
     row,
@@ -143,25 +158,16 @@ function documentStore() {
   };
 }
 
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: () => {},
-    info: () => {},
-    warn: () => {},
-    error: () => {},
-    child: () => logger,
-  };
-  return logger;
-}
-
 /** A document created by the deep agent with the text `Intro.` and the service over it. */
 async function createdDocument() {
   const store = documentStore();
+
   const documents = new NotepadDocuments(
     store.rows,
     store.shares,
-    loggerDouble(),
+    silentLogger,
   );
+
   await documents.create({
     conversationId: RUN,
     title: 'Report',
@@ -170,6 +176,7 @@ async function createdDocument() {
     text: 'Intro.',
     authorId: CREATOR,
   });
+
   return { ...store, documents };
 }
 
@@ -204,6 +211,7 @@ async function proposedOverEdit(document: CreatedDocument) {
     text: 'Edited.',
     expectedVersion: 1,
   });
+
   return agentWrote(document);
 }
 
@@ -232,6 +240,7 @@ async function proposedOverShared(document: CreatedDocument) {
     userId: 'colleague',
     level: 'view',
   });
+
   return agentWrote(document);
 }
 
@@ -599,11 +608,13 @@ describe('NotepadDocuments: versions of a write', () => {
       case: `the user ${which} a proposal an agent changed since — refused, the text and the proposal stay`,
       act: async (document: CreatedDocument) => {
         await proposedOverEdit(document);
+
         await document.documents.writeByAgent(
           document.read(),
           append('More.'),
           SECOND_WRITER,
         );
+
         return act(document);
       },
       outcome: { kind: 'proposal_changed' },
@@ -645,11 +656,14 @@ describe('NotepadDocuments: versions of a write', () => {
     const result = await act(document);
 
     if (outcome !== undefined) expect(result).toMatchObject(outcome);
+
     expect(document.versions).toEqual(versions);
     expect(document.row.currentVersion).toBe(pointer);
+
     expect(document.row.proposal).toEqual(
       'proposal' in expected ? expected.proposal : null,
     );
+
     // Every write that lands moves `updated_at`; a refusal before the user's lock leaves it.
     expect(document.row.updatedAt.getTime() > touchedAt).toBe(
       'locked' in expected ? expected.locked : versions.length > 1,

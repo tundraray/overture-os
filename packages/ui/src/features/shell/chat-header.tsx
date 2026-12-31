@@ -27,37 +27,43 @@ import {
   type ThreadForksResponse,
 } from '@overture-os/contracts';
 
-import { useAppPath } from '../../app-platform';
-import { Button, buttonVariants } from '../../button';
-import { CliName } from '../../cli-name';
-import { ConversationFindButton } from '../../conversation-find';
-import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
-import { ShimmerLabel } from '../../documents/form-parts';
-import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
-import { selectMainItem } from '../../lib/shell/main-thread';
 import {
+  Button,
+  buttonVariants,
+  ConversationFindButton,
+  ForksMenu,
+  ForksMenuItems,
+  ShellHeader,
+  ShimmerLabel,
+  Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipIconButton,
+  TooltipTrigger,
+  useSidebar,
+} from '../../elements';
+import {
+  cn,
+  PROJECT_ICON,
+  TRACKER_ICON,
+  useAppPath,
+  useResource,
+  WINDOW_TABS_ATTRIBUTE,
+  type Resource,
+} from '../../lib';
+import {
+  selectMainItem,
   useConversationFeed,
+  useConversationName,
   useMainViewState,
-  type PlaceView,
-} from '../../lib/shell/main-view-state';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import {
+  useProjectName,
+  useShellActions,
   useShellServices,
   useShellStatus,
-} from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { useProjectName } from '../../lib/shell/use-project-name';
-import { PageHeaderSlot } from '../../page-header';
-import { PROJECT_ICON } from '../../project-icon';
-import { ShellLink } from '../../shell-link';
-import { ShellHeader, useSidebar } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  type PlaceView,
+  type TourStepName,
+} from '../../lib/shell';
+import { CliName, PageHeaderSlot, ShellLink } from '../../shared';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import { useConversationProject } from '../projects/use-conversation-project';
 
@@ -71,13 +77,13 @@ import { RunButton } from './workspace/workspace-panel';
  * Title content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on a missing or deleted
  * chat (no title, no skeleton), `text` otherwise.
  */
-export type HeaderTitle =
+type HeaderTitle =
   | { kind: 'hidden' }
   | { kind: 'loading' }
   | { kind: 'empty' }
   | { kind: 'text'; text: string; pending: boolean };
 
-export type ChatHeaderViewProps = {
+type ChatHeaderViewProps = {
   title: HeaderTitle;
   /** Who answers in the conversation, before its title: a CLI; an agent on a model is not named. */
   agent?: ReactNode;
@@ -114,11 +120,12 @@ const ACTION = buttonVariants({
   size: 'sm',
   className: 'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:touch:size-10',
 });
+
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
 /** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
-export function ChatHeaderView({
+function ChatHeaderView({
   title,
   agent,
   workspaceOpen,
@@ -245,7 +252,9 @@ export function ChatHeaderView({
       )}
     </ShellHeader>
   );
+
   if (!twoRows) return chrome;
+
   return (
     <>
       {chrome}
@@ -338,22 +347,30 @@ export function ChatHeader({
   const route = parseShellRoute(useAppPath());
   const threadTitle = useHeaderTitle();
   const routeTitle = ROUTE_TITLES[route.kind];
-  const title: HeaderTitle =
-    route.kind === 'notifications'
-      ? { kind: 'text', text: tCentre('title'), pending: false }
-      : routeTitle === undefined
-        ? threadTitle
-        : { kind: 'text', text: t(routeTitle), pending: false };
+
+  const headerTitle = (): HeaderTitle => {
+    if (route.kind === 'notifications') {
+      return { kind: 'text', text: tCentre('title'), pending: false };
+    }
+    if (routeTitle === undefined) return threadTitle;
+
+    return { kind: 'text', text: t(routeTitle), pending: false };
+  };
+
+  const title = headerTitle();
+
   const training = useFeedStoreSelector(
     useConversationFeed(),
     (state) => state.view?.training ?? null,
     null,
   );
+
   const cli = useFeedStoreSelector(
     useConversationFeed(),
     (state) => cliOf(state.view)?.executor ?? state.startingCli,
     null,
   );
+
   // "Progress and outcome" in place of the panel button: in a training's own conversation, whose view needs its
   // agent, and in a chat whose test run has its first round.
   const run =
@@ -364,6 +381,14 @@ export function ChatHeader({
       : training.isRoot && training.agentId !== null)
       ? training
       : null;
+
+  const heading = (): ReactNode => {
+    if (isPageRoute(route)) return <PageHeaderSlot />;
+
+    return tabs !== undefined && route.kind === 'account' ? (
+      <PageTitle title={title} />
+    ) : undefined;
+  };
 
   return (
     <ChatHeaderView
@@ -381,13 +406,7 @@ export function ChatHeader({
       }
       hasNews={hasNews}
       tabs={tabs}
-      heading={
-        isPageRoute(route) ? (
-          <PageHeaderSlot />
-        ) : tabs !== undefined && route.kind === 'account' ? (
-          <PageTitle title={title} />
-        ) : undefined
-      }
+      heading={heading()}
       titleOnTab={route.kind === 'project'}
       action={
         route.kind === 'chat' &&
@@ -449,6 +468,7 @@ function ProjectButton() {
   const projectId = useConversationProject() ?? null;
   const name = useProjectName(projectId);
   if (projectId === null || name === null) return null;
+
   const label = t('ofChat', { name });
   return (
     <WithTooltip label={label}>
@@ -476,12 +496,15 @@ function ProjectButton() {
  */
 function TrackerTaskCaption() {
   const t = useTranslations('tracker');
+
   const task = useFeedStoreSelector(
     useConversationFeed(),
     (state) => (state.view?.kind === 'thread' ? state.view.trackerTask : null),
     null,
   );
+
   if (task === null) return null;
+
   const caption = t('caption', { title: task.title });
   return (
     <WithTooltip label={caption}>
@@ -513,7 +536,9 @@ function ForksButton() {
     (state) => (state.view?.kind === 'thread' ? state.view.thread : null),
     null,
   );
+
   if (thread === null || thread.forkCount === 0) return null;
+
   return (
     <ForksMenu count={thread.forkCount}>
       <ForksList threadId={thread.id} forkCount={thread.forkCount} />
@@ -571,19 +596,23 @@ function useHeaderTitle(): HeaderTitle {
   const { view, routeThreadId } = useMainViewState();
   const mainItem = useAuiState(selectMainItem);
   const remoteId = mainItem?.remoteId;
+
   const titleWaiting = useShellStatus(
     (s) => remoteId !== undefined && Boolean(s.titleWaiting[remoteId]),
   );
 
   if (routeThreadId === undefined) return { kind: 'hidden' };
-  if (view.kind === 'not-found' || view.kind === 'load-error')
+  if (view.kind === 'not-found' || view.kind === 'load-error') {
     return { kind: 'empty' };
+  }
   if (
     view.kind === 'switching' ||
     mainItem === undefined ||
     remoteId !== routeThreadId
-  )
+  ) {
     return { kind: 'loading' };
+  }
+
   const title = mainItem.title?.trim() ?? '';
   return {
     kind: 'text',

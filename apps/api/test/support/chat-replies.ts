@@ -1,6 +1,6 @@
-import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   userText,
+  type AgentTurnMessage,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedModel,
@@ -44,14 +44,18 @@ export function chatReplies(model: ScriptedModel): {
   ): ChatReplyAnswer => {
     for (const message of [...messages].reverse()) {
       if (message.role !== 'user') continue;
+
       const text = userText(message.content);
       const route = routes.find(({ marker }) => text.includes(marker));
       if (route === undefined) continue;
+
       route.calls.push(call);
       return route.replies[route.calls.length - 1] ?? route.thereafter;
     }
+
     throw new Error('No chat reply answers this call');
   };
+
   model.script({ agent: BUILTIN.chat.name }, [], { thereafter: answer });
 
   return {

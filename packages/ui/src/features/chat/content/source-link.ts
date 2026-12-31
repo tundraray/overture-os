@@ -9,6 +9,7 @@ export function toolSourceOf(part: {
   readonly type: string;
 }): ToolSource | null {
   if (part.type !== 'source') return null;
+
   return (
     ToolSourceSchema.safeParse({
       number: Reflect.get(part, 'number'),
@@ -27,10 +28,13 @@ export function sourcesBefore(
   textId: string | null,
 ): readonly ToolSource[] {
   const sources: ToolSource[] = [];
+
   for (const part of parts) {
     if (part.type === 'text' && part.id === textId) break;
+
     const source = toolSourceOf(part);
     if (source !== null) sources.push(source);
   }
+
   return sourcesByNumber(sources);
 }

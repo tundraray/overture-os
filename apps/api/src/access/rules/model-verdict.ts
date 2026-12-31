@@ -28,19 +28,24 @@ export interface ModelVerdictInput {
  */
 export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
   if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
-  if (input.catalogued?.purpose !== 'chat')
+  if (input.catalogued?.purpose !== 'chat') {
     return { kind: 'refused', reason: 'model_not_connected' };
+  }
   // A property of the model goes before the rights: the user sees why the model is off, not "no right".
-  if (!input.catalogued.enabled)
+  if (!input.catalogued.enabled) {
     return { kind: 'refused', reason: 'model_disabled' };
-  if (!input.catalogued.toolCalling)
+  }
+  if (!input.catalogued.toolCalling) {
     return { kind: 'refused', reason: 'tools_not_supported' };
+  }
+
   const access = input.access.model(input.catalogued.id);
   if (!access.allowed) {
     const reason =
       input.access.allowedModels().length === 0
         ? 'no_models_allowed'
         : 'model_not_allowed';
+
     return { kind: 'refused', reason };
   }
   if (
@@ -56,6 +61,7 @@ export function modelVerdict(input: ModelVerdictInput): ModelVerdict {
       month: input.month,
     };
   }
+
   return {
     kind: 'allowed',
     price: {
@@ -85,10 +91,13 @@ export function embeddingVerdict(
   input: EmbeddingVerdictInput,
 ): EmbeddingVerdict {
   if (!input.active) return { kind: 'refused', reason: 'owner_disabled' };
-  if (input.model === undefined)
+  if (input.model === undefined) {
     return { kind: 'refused', reason: 'model_not_configured' };
-  if (!input.model.enabled)
+  }
+  if (!input.model.enabled) {
     return { kind: 'refused', reason: 'model_disabled' };
+  }
+
   return {
     kind: 'allowed',
     model: input.model.id,

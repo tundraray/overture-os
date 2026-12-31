@@ -8,7 +8,8 @@ import {
 } from '@overture-os/client';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   act,
@@ -16,7 +17,6 @@ import {
   ShellServicesProvider,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { Thread } from '../thread/thread.aui';
 
 import { FeedProvider } from './feed-context';
@@ -40,6 +40,7 @@ function Feed({ feed }: { feed: FeedStore }) {
 }
 
 const TEXT = 'word '.repeat(200).trim();
+
 const search = (callId: string) => ({
   callId,
   tool: 'search',
@@ -67,7 +68,9 @@ it('a written text stays whole while the working agent goes on', async () => {
         ...later,
       ],
     });
+
   let view = viewWith();
+
   const feed = createFeedStore({
     source: { kind: 'thread', threadId: view.thread.id },
     // The store's only call here is the read of the view.
@@ -77,14 +80,18 @@ it('a written text stays whole while the working agent goes on', async () => {
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
+
   const { container } = render(
     <ShellServicesProvider>
       <Feed feed={feed} />
     </ShellServicesProvider>,
   );
+
   const shown = () =>
     container.querySelector('[data-slot="answer-text"]')?.textContent;
+
   const part = { agentId: 'root', offset: 0 };
 
   act(() =>
@@ -95,6 +102,7 @@ it('a written text stays whole while the working agent goes on', async () => {
       text: TEXT,
     }),
   );
+
   await waitFor(() => expect(shown()).toBe(TEXT));
 
   act(() =>
@@ -107,6 +115,7 @@ it('a written text stays whole while the working agent goes on', async () => {
       text: '{',
     }),
   );
+
   expect(shown()).toBe(TEXT);
 
   view = viewWith(
@@ -120,6 +129,7 @@ it('a written text stays whole while the working agent goes on', async () => {
       },
     }),
   );
+
   await act(() => feed.load());
   expect(shown()).toBe(TEXT);
 
@@ -131,5 +141,6 @@ it('a written text stays whole while the working agent goes on', async () => {
       text: 'Next',
     }),
   );
+
   expect(shown()).toBe(TEXT);
 });

@@ -42,6 +42,7 @@ function LimitField({
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (saving) return;
+
     setFormError(null);
     const limit = fileSettingsRules({ maxFileMb: text });
     if (!limit.ok) {
@@ -49,7 +50,9 @@ function LimitField({
       document.getElementById(id)?.focus();
       return;
     }
+
     setSaving(true);
+
     try {
       await adminApi.files.save({ maxFileMb: limit.maxFileMb });
       logger.info(`${LOG_EVENT}: saved`);
@@ -60,6 +63,7 @@ function LimitField({
         logEvent: LOG_EVENT,
         logger,
       });
+
       if (refusal !== null) setFormError(refusal.text);
     } finally {
       setSaving(false);

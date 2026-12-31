@@ -14,14 +14,21 @@ import {
   type DocumentComment,
 } from '@overture-os/contracts';
 
-import type { AnnouncementKey } from '../../../announcer-store';
-import { useLogger } from '../../../app-platform';
-import type { CommentPhrase } from '../../../documents/block-editor/comment-marks';
-import type { CommentPlace } from '../../../documents/comment-place';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
-import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { useResource, type Resource } from '../../../use-resource';
+import type {
+  CommentPhrase,
+  CommentPlace,
+} from '../../../documents/block-editor';
+import {
+  useLogger,
+  useResource,
+  type AnnouncementKey,
+  type Resource,
+} from '../../../lib';
+import {
+  useReloadOnReconnect,
+  useReloadOnThreadChange,
+  useShellServices,
+} from '../../../lib/shell';
 
 export type CommentsFilter = 'open' | 'resolved';
 
@@ -68,24 +75,29 @@ export function useComments({
   const locale = LanguageSchema.parse(useLocale());
   const { announcer } = useShellServices();
   const logger = useLogger();
+
   const resource: Resource<DocumentComment[]> = useResource(
     async () => (enabled ? (await commentsApi.list(documentId)).comments : []),
     `${documentId}|${enabled}`,
     'comments',
   );
+
   useReloadOnThreadChange(
     enabled && resource.status !== 'error' ? liveThreadId : null,
     resource.reload,
   );
+
   useReloadOnReconnect(resource, { enabled: enabled && liveThreadId === null });
   const [filter, setFilter] = useState<CommentsFilter>('open');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewComment | null>(null);
   const [draftText, setDraftText] = useState('');
+
   /** Where each phrase starts in the text; null — it is not there. A phrase not looked up yet is absent. */
   const [starts, setStarts] = useState<ReadonlyMap<string, number | null>>(
     new Map(),
   );
+
   /** The phrase to show once the text is on the page. */
   const [goTo, setGoTo] = useState<{ id: string; focus: boolean } | null>(null);
   const focusAfter = useRef<FocusAfter | null>(null);
@@ -93,15 +105,18 @@ export function useComments({
 
   const { data, status } = resource;
   const loaded = status === 'ready' ? data : undefined;
+
   const shown = useMemo(() => {
     const at = ({ id, position }: DocumentComment): number => {
       const start = starts.get(id);
       return start === null ? Infinity : (start ?? position);
     };
+
     return (loaded ?? [])
       .filter((comment) => isOpen(comment) === (filter === 'open'))
       .toSorted((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
   }, [loaded, filter, starts]);
+
   const phrases = useMemo(
     (): CommentPhrase[] => [
       ...(loaded ?? []).map((comment) => ({
@@ -114,18 +129,23 @@ export function useComments({
     ],
     [loaded, draft],
   );
+
   const openCount = (loaded ?? []).filter(isOpen).length;
 
   const focusCard = (id: string | null): void => {
     const list = listRef.current;
+
     const card =
       id === null ? null : list?.querySelector(`[data-comment-id="${id}"]`);
+
     const target = card ?? list?.querySelector('h2');
     if (target instanceof HTMLElement) target.focus();
   };
+
   // Focus waits for the list the change brought.
   useEffect(() => {
     if (focusAfter.current === null || listRef.current === null) return;
+
     const { cardId } = focusAfter.current;
     focusAfter.current = null;
     focusCard(cardId);
@@ -136,10 +156,12 @@ export function useComments({
     const at = shown.findIndex((comment) => comment.id === id);
     return { cardId: (shown[at + 1] ?? shown[at - 1])?.id ?? null };
   };
+
   const select = (id: string): void => {
     setFilter('open');
     setSelectedId(id);
   };
+
   /** Sends one change and has the list read again; focus goes where `focus` says once the new list is drawn. */
   async function change<T>({
     action,
@@ -168,6 +190,7 @@ export function useComments({
         ...fields,
         ...describeApiError(cause),
       });
+
       throw cause;
     }
   }
@@ -196,6 +219,7 @@ export function useComments({
     /** Begins a comment on the phrase; words typed for an earlier phrase stay. */
     startNew: (place: CommentPlace): void => {
       if (updatedAt === undefined) return;
+
       setFilter('open');
       setDraft({ place, documentUpdatedAt: updatedAt, stale: false });
     },
@@ -205,7 +229,9 @@ export function useComments({
     },
     sendNew: async (text: string): Promise<SendRefusal | null> => {
       if (draft === null) return null;
+
       const { place, documentUpdatedAt } = draft;
+
       try {
         const added = await change({
           action: 'add',
@@ -215,6 +241,7 @@ export function useComments({
           focus: ({ id }) => ({ cardId: id }),
           announcement: 'announce.commentAdded',
         });
+
         setDraft(null);
         setDraftText('');
         setSelectedId(added.id);
@@ -225,6 +252,7 @@ export function useComments({
           setDraft({ ...draft, stale: true });
           onTextChanged();
         }
+
         return refusal;
       }
     },
@@ -237,6 +265,7 @@ export function useComments({
           focus: () => ({ cardId: id }),
           announcement: 'announce.replyAdded',
         });
+
         return null;
       } catch (cause) {
         return refusalOf(cause);
@@ -278,7 +307,9 @@ export type Comments = ReturnType<typeof useComments>;
 
 function refusalOf(cause: unknown): SendRefusal {
   if (!isApiRequestError(cause)) return 'sendFailed';
+
   const codes = ThreadsErrorCodeSchema.enum;
+
   switch (cause.code) {
     case codes.DOCUMENT_VERSION_CONFLICT:
       return 'textChanged';

@@ -23,15 +23,10 @@ import {
   listenChannel,
   type DatabaseConnection,
 } from '@overture-os/db';
-import {
-  CLOCK,
-  RUNTIME_TREE_CHANNEL,
-  type CancelTimer,
-  type Clock,
-} from '@overture-os/runtime';
+import { RUNTIME_TREE_CHANNEL } from '@overture-os/runtime';
 
-import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents/delta-publisher';
-import { PushService } from '../../push/push.service';
+import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents';
+import { PushService } from '../../push';
 
 import {
   deltaTargets,
@@ -110,7 +105,7 @@ export class LiveHub
   /** Signals are handled one after another, so the parts of one agent keep their order. */
   private signals: Promise<void> = Promise.resolve();
   private releaseListener: (() => void) | undefined;
-  private cancelReconnect: CancelTimer | undefined;
+  private reconnectTimer: NodeJS.Timeout | undefined;
   private stopped = false;
 
   constructor(
@@ -118,7 +113,6 @@ export class LiveHub
     private readonly database: DatabaseConnection,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     private readonly push: PushService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -131,7 +125,7 @@ export class LiveHub
 
   beforeApplicationShutdown(): void {
     this.stopped = true;
-    this.cancelReconnect?.();
+    clearTimeout(this.reconnectTimer);
     for (const stream of Array.from(this.streams)) stream.subscriber.complete();
     this.releaseListener?.();
     this.releaseListener = undefined;
@@ -147,10 +141,12 @@ export class LiveHub
         subscriber.complete();
         return undefined;
       }
+
       const stream: HubStream = { ownerId, watch, subscriber };
       this.streams.add(stream);
       subscriber.next(READY);
       const ping = setInterval(() => subscriber.next(PING), PING_MS);
+
       return () => {
         clearInterval(ping);
         this.streams.delete(stream);
@@ -182,25 +178,28 @@ export class LiveHub
   }
 
   private scheduleReconnect(): void {
-    this.cancelReconnect = this.clock.setTimer(RECONNECT_MS, () => {
-      this.cancelReconnect = undefined;
+    this.reconnectTimer = setTimeout(() => {
       this.reconnect().catch((error: unknown) => {
         this.logger.warn('live hub reconnect failed, retrying', { error });
         if (!this.stopped) this.scheduleReconnect();
       });
-    });
+    }, RECONNECT_MS);
   }
 
   private async reconnect(): Promise<void> {
     if (this.stopped) return;
+
     await this.open();
+
     if (this.stopped) {
       this.beforeApplicationShutdown();
       return;
     }
+
     this.logger.info('live hub LISTEN restored', {
       streams: this.streams.size,
     });
+
     for (const stream of this.streams) stream.subscriber.next(READY);
   }
 
@@ -230,8 +229,10 @@ export class LiveHub
     const signal = RuntimeTreeSignalSchema.parse(JSON.parse(payload));
     const events = runtimeChanges(signal);
     if (events.length === 0) return;
+
     const ownerId = await this.conversations.rootOwner(signal.rootId);
     if (ownerId === undefined) return;
+
     for (const event of events) this.send(RUNTIME_TREE_CHANNEL, ownerId, event);
   }
 
@@ -244,16 +245,22 @@ export class LiveHub
     const { ownerId, event } = ConversationChangeSignalSchema.parse(
       JSON.parse(payload),
     );
+
     if (noteTargets(ownerId, this.streams).length === 0) {
-      if (event.type === 'attention')
+      if (event.type === 'attention') {
         this.push.sendAttention(ownerId, event.data);
+      }
       if (event.type === 'notice') this.push.sendNotice(ownerId, event.data);
+
       return;
     }
+
     const checked =
       event.type === 'attention' ||
       (event.type === 'change' && event.data.kind !== 'deleted');
+
     if (checked && !(await this.seenByOwner(event.data.threadId))) return;
+
     this.send(CONVERSATION_CHANGE_CHANNEL, ownerId, event);
   }
 
@@ -269,6 +276,7 @@ export class LiveHub
     event: ConversationChangeSignal['event'],
   ): void {
     const targets = noteTargets(ownerId, this.streams);
+
     this.logger.info('live event sent', {
       channel,
       type: event.type,
@@ -276,6 +284,7 @@ export class LiveHub
       ownerId,
       streams: targets.length,
     });
+
     const message = messageEvent(event);
     for (const stream of targets) stream.subscriber.next(message);
   }
@@ -288,8 +297,10 @@ export class LiveHub
     const delta = TextDeltaSchema.parse(JSON.parse(payload));
     const targets = deltaTargets(delta, this.streams);
     if (targets.length === 0) return;
+
     const { ownerId: _ownerId, rootId, ...data } = delta;
     if (!(await this.seenByOwner(rootId))) return;
+
     const event = messageEvent({ type: 'delta', data });
     for (const stream of targets) stream.subscriber.next(event);
   }

@@ -5,7 +5,7 @@ import {
   type PathTarget,
 } from '@overture-os/contracts';
 
-import type { TaskReading } from '../tracker/tracker-view';
+import type { TaskReading } from '../tracker/state';
 
 import type {
   ActivityWork,
@@ -53,11 +53,13 @@ function groupBy<Row>(
   keyOf: (row: Row) => string,
 ): Map<string, Row[]> {
   const groups = new Map<string, Row[]>();
+
   for (const row of rows) {
     const group = groups.get(keyOf(row));
     if (group === undefined) groups.set(keyOf(row), [row]);
     else group.push(row);
   }
+
   return groups;
 }
 
@@ -68,6 +70,7 @@ function groupBy<Row>(
 function stateWith(inside: readonly WorkState[], own: WorkState): WorkState {
   const [first, ...rest] = inside;
   if (first === undefined) return own;
+
   const best = strongest([first, ...rest]);
   return own.cause.kind !== 'idle' && strengthOf(own) < strengthOf(best)
     ? own
@@ -97,6 +100,7 @@ function agentItems(
   namedBefore: Date | null,
 ): WorkItem[] {
   if (assistant === null) return [];
+
   const { rootId, runs } = assistant;
   return runs.flatMap((run) => {
     const state = runWorkState(run, work, { rootId, namedBefore });
@@ -122,9 +126,11 @@ function activityItem(
 ): WorkItem {
   const { row, path } = activity;
   const place = { name: row.title, path };
+
   const [term] = [nextRun(row.nextRunAt), ...inside.map((item) => item.term)]
     .flatMap((item) => item ?? [])
     .toSorted((a, b) => a.at.getTime() - b.at.getTime());
+
   return {
     ...place,
     kind: 'activity',
@@ -144,6 +150,7 @@ function withActivities(
 ): WorkItem[] {
   const holderOf = ({ path }: WorkItem) =>
     activities.find(({ itemPaths }) => itemPaths.includes(path));
+
   return [
     ...activities.map((activity) =>
       activityItem(
@@ -160,7 +167,9 @@ function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
   const linked = new Set(
     records.activities.flatMap(({ itemPaths }) => itemPaths),
   );
+
   const openTasks = new Set(records.tasks.map(({ row }) => row.task.id));
+
   // A conversation a run opened is inside its task, unless the task is done or an activity links to the conversation.
   const taskOf = new Map(
     records.taskLinks
@@ -170,22 +179,28 @@ function itemsOf(records: WorkRecords, namedBefore: Date | null): WorkItem[] {
       )
       .map(({ conversationId, taskId }) => [conversationId, taskId]),
   );
+
   const inside: { taskId: string; state: WorkState }[] = [];
   const chats: WorkItem[] = [];
+
   for (const conversation of records.conversations) {
     const state = conversationWorkState(conversation, records);
     if (state === null) continue;
+
     const taskId = taskOf.get(conversation.root.rootId);
     if (taskId === undefined) chats.push(chatItem(conversation, state));
     else inside.push({ taskId, state });
   }
+
   const insideOf = groupBy(inside, ({ taskId }) => taskId);
+
   const tasks = records.tasks.map((reading) =>
     taskItem(
       reading,
       (insideOf.get(reading.row.task.id) ?? []).map(({ state }) => state),
     ),
   );
+
   return withActivities(
     [...tasks, ...agentItems(records, namedBefore), ...chats],
     records,
@@ -218,6 +233,7 @@ export function workItems(records: WorkRecords): WorkItem[] {
   return itemsOf(records, namedBefore).toSorted((a, b) => {
     const byGroup = strengthOf(a.state) - strengthOf(b.state);
     if (byGroup !== 0) return byGroup;
+
     const [endA, endB] = [end(a), end(b)];
     return endA === endB
       ? a.state.at.getTime() - b.state.at.getTime()

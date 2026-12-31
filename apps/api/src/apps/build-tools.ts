@@ -27,12 +27,14 @@ import {
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
 
-import { IdentityDirectory } from '../identity/identity-directory';
-import type { SaveResult } from '../library/library.types';
-import { appComponentLibrary } from '../library/records/app-library';
-import { appProgramProblems } from '../library/records/app-program';
-import { LibraryRecords } from '../library/records/library-records';
-import { LibrarySave } from '../library/records/library-save';
+import { IdentityDirectory } from '../identity';
+import {
+  appComponentLibrary,
+  appProgramProblems,
+  LibraryRecords,
+  LibrarySave,
+  type SaveResult,
+} from '../library';
 
 import {
   appEditTarget,
@@ -170,6 +172,7 @@ export class BuildTools implements OnModuleInit {
       }),
       execute: async ({ args, caller, callId, prepared }) => {
         const call = this.callOf(CREATE_APP_TOOL, caller, callId);
+
         const result = await this.saving.save({
           scope: 'user',
           author: prepared.author,
@@ -187,6 +190,7 @@ export class BuildTools implements OnModuleInit {
           servers: [],
           models: [],
         });
+
         return this.answered(call, null, result, args.name, prepared.trial);
       },
     };
@@ -200,10 +204,12 @@ export class BuildTools implements OnModuleInit {
     loggedArgs: ({ appId, name }) => ({ appId, name }),
     prepare: async ({ args, caller }) => {
       const author = await this.identity.viewerOf(caller.ownerId);
+
       const target = appEditTarget(
         await this.records.visibleOne(author, args.appId),
         caller.ownerId,
       );
+
       return {
         author,
         target,
@@ -224,10 +230,12 @@ export class BuildTools implements OnModuleInit {
     execute: async ({ args, caller, callId, prepared }) => {
       const call = this.callOf(EDIT_APP_TOOL, caller, callId);
       const { target, trial } = prepared;
-      if (target.kind === 'refused')
+      if (target.kind === 'refused') {
         return this.refused(call, args.appId, target.refusal, trial);
+      }
+
       const { record } = target;
-      if (hasAppError(trial))
+      if (hasAppError(trial)) {
         return this.refused(
           call,
           record.id,
@@ -237,7 +245,10 @@ export class BuildTools implements OnModuleInit {
           },
           trial,
         );
+      }
+
       const name = args.name ?? record.name;
+
       const result = await this.saving.save({
         scope: 'user',
         author: prepared.author,
@@ -252,6 +263,7 @@ export class BuildTools implements OnModuleInit {
         servers: [],
         models: [],
       });
+
       return this.answered(call, record.id, result, name, trial);
     },
   };
@@ -279,9 +291,10 @@ export class BuildTools implements OnModuleInit {
     scope: AppStoreScope,
   ): Promise<TrialOutcome> {
     if (args.kind === 'waits') return { kind: 'not_tried' };
+
     const { input } = args;
     if (!isJsonObject(input)) return INVALID_ARGUMENTS;
-    if (target.kind === 'function')
+    if (target.kind === 'function') {
       return functionOutcome(
         await this.functions.trial({
           scope,
@@ -290,6 +303,8 @@ export class BuildTools implements OnModuleInit {
           signal: new AbortController().signal,
         }),
       );
+    }
+
     const answer = await this.mcpApps.callTool(
       {
         ownerId: scope.viewerId,
@@ -298,6 +313,7 @@ export class BuildTools implements OnModuleInit {
       },
       { tool: target.tool, args: input },
     );
+
     const data = appToolData(name, answer);
     return data.failure === null
       ? { kind: 'value', value: data.result }
@@ -316,8 +332,10 @@ export class BuildTools implements OnModuleInit {
     const functionNames = content.functions.map((fn) => fn.name);
     if (
       appProgramProblems({ program: content.program, functionNames }).length > 0
-    )
+    ) {
       return [];
+    }
+
     return Promise.all(
       calls(content).map(async (call) => ({
         statement: call.statement,
@@ -359,6 +377,7 @@ export class BuildTools implements OnModuleInit {
       trial: trialFields(trial),
       durationMs: Date.now() - call.startedAt,
     });
+
     return refused(refusal.text, refusal.reason);
   }
 
@@ -370,19 +389,24 @@ export class BuildTools implements OnModuleInit {
     name: string,
     trial: readonly TrialResult[],
   ): ToolRunResult {
-    if (result.outcome === 'refused')
+    if (result.outcome === 'refused') {
       return this.refused(call, appId, buildRefusalOf(result, name), trial);
+    }
+
     const app = { appId: result.record.id, version: result.record.version };
+
     call.log.info('app build tool call', {
       ...app,
       outcome: 'saved',
       trial: trialFields(trial),
       durationMs: Date.now() - call.startedAt,
     });
+
     const saved =
       call.tool === CREATE_APP_TOOL
         ? `Saved: the new app ${app.appId}, version ${app.version}. The user opens it from this conversation or his library.`
         : `Saved: app ${app.appId} is now in version ${app.version}.`;
+
     const report = trialReport(trial, FIX_SAVED_APP);
     const text = report === '' ? saved : `${saved}\n\n${report}`;
     return { ...done(text), app };

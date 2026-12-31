@@ -20,10 +20,12 @@ export function procedureReadTool(
 
   // Only the platform's own read tools and its local task list are admitted.
   if (tool.kind === 'external') return null;
+
   const { confirmation, readOnly } = tool.tool;
   if (tool.kind === 'own' && tool.name === RUN_CODE_TOOL) {
     const reading = confirmation?.withoutCard;
     if (reading?.argsSchema === undefined) return null;
+
     return {
       ...tool,
       description: reading.description,
@@ -31,8 +33,10 @@ export function procedureReadTool(
     };
   }
   if (confirmation !== undefined) return null;
-  if (tool.kind === 'own' && scriptNameOf(tool.name, null) !== null)
+  if (tool.kind === 'own' && scriptNameOf(tool.name, null) !== null) {
     return tool;
+  }
   if (TASK_LIST_TOOLS.some((name) => name === tool.name)) return tool;
+
   return readOnly === true ? tool : null;
 }

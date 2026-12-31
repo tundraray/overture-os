@@ -25,10 +25,12 @@ export const namedAssistant = (
 export function useAssistant(): NamedAssistant | null {
   const { currentUser } = useShellServices();
   const t = useTranslations('common.builtinNames');
+
   const assistant = useStore(
     currentUser,
     (state) => state.user?.assistant ?? null,
   );
+
   return assistant === null ? null : namedAssistant(assistant, t('assistant'));
 }
 

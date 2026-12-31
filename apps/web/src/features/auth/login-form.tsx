@@ -56,12 +56,14 @@ type FieldErrors = { login?: string; password?: string };
 export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   const t = useTranslations('login');
   const returnPath = nextPath(next);
+
   // Keep the password form disabled until React can handle the submission.
   const ready = useSyncExternalStore(
     noSubscription,
     () => true,
     () => false,
   );
+
   const [providers, setProviders] = useState<ProviderButtonList | null>(null);
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
@@ -74,6 +76,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
 
   useEffect(() => {
     let active = true;
+
     authApi
       .providers()
       .then((list) => {
@@ -84,6 +87,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
         logger.error('login: provider list failed', describeApiError(cause));
         if (active) setProviders([]);
       });
+
     return () => {
       active = false;
     };
@@ -95,10 +99,12 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   }, [formReason]);
 
   const providerName = providers?.find((item) => item.id === provider)?.name;
+
   const queryReason =
     providers === null && signInErrorNamesProvider(error)
       ? null
       : loginReasonOf({ reason, error, providerName });
+
   const shownReason = formReason ?? queryReason;
   const busy = !ready || submitting || leavingTo !== null;
 
@@ -106,16 +112,21 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
+
     const errors: FieldErrors = {
       login: login.trim() === '' ? t('loginRequired') : undefined,
       password: password === '' ? t('passwordRequired') : undefined,
     };
+
     setFieldErrors(errors);
+
     if (errors.login !== undefined || errors.password !== undefined) {
       (errors.login !== undefined ? loginRef : passwordRef).current?.focus();
       return;
     }
+
     setSubmitting(true);
+
     try {
       await authApi.signInWithPassword({ login: login.trim(), password });
       logger.info('login: password sign-in succeeded');
@@ -125,10 +136,13 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
         isApiRequestError(cause) &&
         (cause.code === IdentityErrorCode.INVALID_CREDENTIALS ||
           cause.code === IdentityErrorCode.ACCOUNT_DISABLED);
-      if (refused)
+
+      if (refused) {
         logger.warn('login: password sign-in refused', describeApiError(cause));
-      else
+      } else {
         logger.error('login: password sign-in failed', describeApiError(cause));
+      }
+
       setSubmitting(false);
       setFormReason(passwordFailureReason(cause));
       setPassword('');
@@ -171,6 +185,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
             disabled={busy}
             onChange={(value) => {
               setPassword(value);
+
               setFieldErrors((current) => ({
                 ...current,
                 password: undefined,
@@ -261,5 +276,6 @@ function passwordFailureReason(cause: unknown): LoginReasonView {
   ) {
     return { key: 'accountDisabled', tone: 'error' };
   }
+
   return signInFailedReason(undefined);
 }

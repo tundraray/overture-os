@@ -32,13 +32,16 @@ type MessageTree = { [key: string]: string | MessageTree };
 /** `over` laid on `base`, key by key, so a text missing from `over` shows from `base`. */
 function overlay(base: MessageTree, over: MessageTree): MessageTree {
   const result: MessageTree = { ...base };
+
   for (const [key, value] of Object.entries(over)) {
     const under = base[key];
+
     result[key] =
       typeof value === 'object' && typeof under === 'object'
         ? overlay(under, value)
         : value;
   }
+
   return result;
 }
 

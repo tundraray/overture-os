@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../../button';
+import { Button } from '../../../elements';
 
 import { ComposerPlacementContext } from './composer-placement';
 
@@ -38,8 +38,10 @@ const selectedText = (): string =>
 /** The root of the message the selection starts in. */
 const selectedMessage = (): HTMLElement | null => {
   const node = document.getSelection()?.anchorNode ?? null;
+
   const element =
     node instanceof Element ? node : (node?.parentElement ?? null);
+
   return element?.closest<HTMLElement>('[data-message-id]') ?? null;
 };
 
@@ -68,16 +70,19 @@ export function useSelectedFragment(): {
     selectedText,
     noSelection,
   );
+
   const messageId = useSyncExternalStore(
     subscribeToSelection,
     selectedMessageId,
     noSelection,
   );
+
   const answerSeq = useSyncExternalStore(
     subscribeToSelection,
     selectedAnswerSeq,
     noAnswer,
   );
+
   return { quote: { text, messageId }, answerSeq };
 }
 

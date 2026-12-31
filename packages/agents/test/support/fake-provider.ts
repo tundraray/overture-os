@@ -18,7 +18,7 @@ import type { ModelProviderKind } from '@overture-os/contracts';
 /** The usage every answer reports: 10 000 input tokens, 8 000 of them read from the cache, 20 output tokens. */
 export const FAKE_USAGE = {
   inputTokens: 10_000,
-  cacheReadTokens: 8_000,
+  cacheReadTokens: 8000,
   outputTokens: 20,
 } as const;
 
@@ -102,6 +102,7 @@ function sseData(data: unknown): string {
 function anthropicEvents(reply: FakeReply, callId: string): string[] {
   const event = (data: { readonly type: string } & Record<string, unknown>) =>
     `event: ${data.type}\n${sseData(data)}`;
+
   const messageStart = event({
     type: 'message_start',
     message: {
@@ -119,6 +120,7 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
       },
     },
   });
+
   const finish = (stopReason: string) => [
     event({
       type: 'message_delta',
@@ -127,6 +129,7 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
     }),
     event({ type: 'message_stop' }),
   ];
+
   if (reply.kind === 'reasoning_cut') {
     return [
       messageStart,
@@ -146,6 +149,7 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
       ...finish('max_tokens'),
     ];
   }
+
   const opening = [
     messageStart,
     event({
@@ -161,8 +165,11 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
       }),
     ),
   ];
+
   if (reply.kind === 'hold') return opening;
+
   const { toolCall } = reply;
+
   const tool =
     toolCall === undefined
       ? []
@@ -187,6 +194,7 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
           }),
           event({ type: 'content_block_stop', index: 1 }),
         ];
+
   return [
     ...opening,
     event({ type: 'content_block_stop', index: 0 }),
@@ -198,13 +206,18 @@ function anthropicEvents(reply: FakeReply, callId: string): string[] {
 /** Gemini reports the whole prompt and its cached part. */
 function geminiEvents(reply: FakeReply): string[] {
   if (reply.kind === 'reasoning_cut') return noReasoningCut('gemini');
+
   const candidate = (fields: Record<string, unknown>) =>
     sseData({ candidates: [{ index: 0, ...fields }] });
+
   const opening = textParts(reply).map((text) =>
     candidate({ content: { role: 'model', parts: [{ text }] } }),
   );
+
   if (reply.kind === 'hold') return opening;
+
   const { toolCall } = reply;
+
   const tool =
     toolCall === undefined
       ? []
@@ -218,6 +231,7 @@ function geminiEvents(reply: FakeReply): string[] {
             },
           }),
         ];
+
   return [
     ...opening,
     ...tool,
@@ -235,8 +249,10 @@ function geminiEvents(reply: FakeReply): string[] {
 
 /** OpenAI streams the usage in a last chunk without choices (`stream_options.include_usage`). */
 function openAIEvents(reply: FakeReply, callId: string): string[] {
-  if (reply.kind === 'reasoning_cut')
+  if (reply.kind === 'reasoning_cut') {
     return noReasoningCut('openai_compatible');
+  }
+
   const chunk = (fields: Record<string, unknown>) =>
     sseData({
       id: 'chatcmpl-fake',
@@ -245,17 +261,22 @@ function openAIEvents(reply: FakeReply, callId: string): string[] {
       model: 'fake',
       ...fields,
     });
+
   const choice = (
     delta: Record<string, unknown>,
     finishReason: string | null = null,
   ) => chunk({ choices: [{ index: 0, delta, finish_reason: finishReason }] });
+
   const opening = textParts(reply).map((text, index) =>
     choice(
       index === 0 ? { role: 'assistant', content: text } : { content: text },
     ),
   );
+
   if (reply.kind === 'hold') return opening;
+
   const { toolCall } = reply;
+
   const tool =
     toolCall === undefined
       ? []
@@ -274,6 +295,7 @@ function openAIEvents(reply: FakeReply, callId: string): string[] {
             ],
           }),
         ];
+
   return [
     ...opening,
     ...tool,
@@ -317,8 +339,11 @@ const WIRE_FORMATS: Readonly<Record<ModelProviderKind, WireFormat>> = {
 /** The whole body of a request as text. */
 export async function readBody(request: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request)
+
+  for await (const chunk of request) {
     chunks.push(Buffer.from(chunk as Uint8Array));
+  }
+
   return Buffer.concat(chunks).toString('utf8');
 }
 
@@ -352,6 +377,7 @@ export async function startFakeProvider(
   ): Promise<void> {
     const bodyText = await readBody(request);
     const headers = headersOf(request);
+
     const recorded: RecordedRequest = {
       url: request.url ?? '',
       key: headers[wire.keyHeader] ?? null,
@@ -360,16 +386,21 @@ export async function startFakeProvider(
       body: bodyText === '' ? null : JSON.parse(bodyText),
       aborted: false,
     };
+
     requests.push(recorded);
+
     response.on('close', () => {
       if (!response.writableEnded) recorded.aborted = true;
     });
+
     const reply =
       request.method === 'POST' && wire.isTurn(recorded.url)
         ? replies.shift()
         : undefined;
+
     if (reply === undefined) {
       response.writeHead(400, { 'content-type': 'application/json' });
+
       response.end(
         JSON.stringify({
           error: {
@@ -377,15 +408,21 @@ export async function startFakeProvider(
           },
         }),
       );
+
       return;
     }
+
     answered += 1;
+
     response.writeHead(200, {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache',
     });
-    for (const event of wire.events(reply, `fake_${answered}`))
+
+    for (const event of wire.events(reply, `fake_${answered}`)) {
       response.write(event);
+    }
+
     if (reply.kind !== 'hold') response.end();
   }
 
@@ -396,6 +433,7 @@ export async function startFakeProvider(
       );
     });
   });
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {

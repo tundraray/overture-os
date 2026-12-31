@@ -5,6 +5,9 @@ The HTTP API on NestJS and the composition point of the backend: `AppModule` wir
 ## Rules here
 
 - One NestJS module per area, one directory per module under `src/`.
+- The folders of `src/` are layers: a folder imports only the ones before it in the list of `overture/folder-order` in `.oxlintrc.json`, through their `index.ts` (from a nested layer its parent is `../index`); files of one folder import each other directly, never their own index. `cli/` and the files in the root of `src/` stand above them all.
+- An `index.ts` names only what another folder or a root file uses, with an inline `type` only for a name every importer uses as a type: a class injected through a constructor stays a value, or Nest loses its metadata. Specs, `test/`, `src/cli/` and `src/instrument.ts` import files directly.
+- `sideEffects` in `package.json` names the entry files, so a CLI bundle leaves out the modules of an index it does not use; a new file that acts on import is added there.
 - Controllers are thin: take the owner from `req.user`, validate the body with a zod schema from `@overture-os/contracts`, call one service, return its result. No rules and no queries in a controller.
 - A step every route repeats (taking the owner, an id that must exist, an admin-change audit record) is one decorator, pipe or service method, not code per route.
 - Errors: every code's status and message live in `API_ERRORS` (`src/common/api-error.ts`); a service throws `httpError(code)`, and a controller that calls the agents or runtime packages marks itself `@PackageErrors(notFoundCode)`. There is no other mapping of package errors to HTTP. An area's `*.errors.ts` holds only builders whose body has more fields.

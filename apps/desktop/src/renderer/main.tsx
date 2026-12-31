@@ -47,6 +47,7 @@ function SignIn() {
   async function signIn() {
     setWaiting(true);
     setError(false);
+
     try {
       await window.desktop.signIn();
     } catch {
@@ -90,18 +91,21 @@ function SignIn() {
 /** Covers the window and every open dialog, and lets nothing under it be used; what is under it stays as it was. */
 function BlockingScreen({ children }: { children: ReactNode }) {
   const screen = useRef<HTMLDialogElement>(null);
+
   useLayoutEffect(() => {
     const dialog = screen.current;
     dialog?.showModal();
     // Esc would close the dialog under this screen, and the shortcuts would act on the workspace.
     const block = (event: KeyboardEvent) => event.stopPropagation();
     window.addEventListener('keydown', block, true);
+
     return () => {
       window.removeEventListener('keydown', block, true);
       // Closing gives focus back to where it was.
       dialog?.close();
     };
   }, []);
+
   return (
     <dialog
       ref={screen}
@@ -140,13 +144,15 @@ async function nextWorkspace(
     previous.services.currentUser.setState({ user });
     return { ...previous, user };
   }
-  if (previous !== null)
+  if (previous !== null) {
     await closeWorkspace(previous, {
       expired: state.status === 'signed-out' && state.expired,
     }).catch((error: unknown) =>
       logger.error('session not closed in order', { error }),
     );
+  }
   if (user === null) return null;
+
   // Late notices of the previous employee's requests.
   toast.dismiss();
   return openWorkspace(user);
@@ -157,10 +163,12 @@ function App() {
   const current = useRef(workspace);
   const user = workspace?.user ?? null;
   const timeZone = useComputerTimeZone();
+
   const show = useCallback((next: Workspace | null) => {
     current.current = next;
     setWorkspace(next);
   }, []);
+
   const changeUser = useCallback(
     (change: UserChange) => {
       const open = current.current;
@@ -168,12 +176,15 @@ function App() {
     },
     [show],
   );
+
   const [status, setStatus] = useState<
     'checking' | 'reconnecting' | 'ready' | 'failed'
   >('checking');
+
   /** The session event brings the answer; only a failure is told here. */
   const open = useCallback(() => {
     setStatus('checking');
+
     void window.desktop
       .currentUser()
       .catch(() =>
@@ -182,23 +193,27 @@ function App() {
         ),
       );
   }, []);
+
   useEffect(() => {
     const unsubscribe = window.desktop.onSession((state) => {
       if (state.status === 'reconnecting') {
         setStatus('reconnecting');
         return;
       }
+
       void nextWorkspace(current.current, state).then((next) => {
         show(next);
         setStatus('ready');
       });
     });
+
     open();
     return unsubscribe;
   }, [open, show]);
 
   useEffect(() => {
     document.documentElement.lang = user?.language ?? 'en';
+
     // Until the server answers and after an expired session the window keeps the saved theme.
     if (user === null) {
       document.title = APP_NAME;

@@ -18,28 +18,35 @@ import type {
   TrackerTaskView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { RecordAvatar } from '../../data-table';
 import {
+  Button,
+  ConfirmDialog,
+  DefinitionLongText,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { shellTargetElement } from '../../focus';
-import { FormError } from '../../form-feedback';
-import { formatComingTime, formatDay } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { failedText } from '../../server-text';
-import { TabReloadError } from '../../tab-state';
-import { ThreadTitleField } from '../../thread-title-field';
-import { useResource, type Resource } from '../../use-resource';
+  FormError,
+  RecordAvatar,
+  TabReloadError,
+  ThreadTitleField,
+} from '../../elements';
+import {
+  failedText,
+  formatComingTime,
+  formatDay,
+  isNotFound,
+  shellTargetElement,
+  useLogger,
+  useResource,
+  type Resource,
+} from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnAnyChange,
+  useShellServices,
+} from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { LastRun } from './last-run';
 import { PreviousRuns } from './previous-runs';
@@ -56,7 +63,7 @@ export function useLiveTask(id: string): Resource<TrackerTaskView> {
   return task;
 }
 
-/** The open task: its time and actions, the last run with the answer and the runs before it. */
+/** The open task: its time and actions, what it asks for, the last run with the answer and the runs before it. */
 export function TaskPane({
   task,
   stale,
@@ -79,7 +86,9 @@ export function TaskPane({
 }) {
   const t = useTranslations('tracker.task');
   const tRun = useTranslations('tracker.run');
+  const tForm = useTranslations('tracker.form');
   const titleId = useId();
+  const instructionId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -90,6 +99,7 @@ export function TaskPane({
     setRenaming(false);
     menuRef.current?.focus();
   };
+
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-6">
       {stale && <TabReloadError text={t('loadFailed')} onRetry={onChanged} />}
@@ -140,6 +150,12 @@ export function TaskPane({
         </div>
         <TaskTime task={task} />
       </div>
+      <section aria-labelledby={instructionId} className="flex flex-col gap-2">
+        <h3 id={instructionId} className="text-ui font-medium">
+          {tForm('instruction')}
+        </h3>
+        <DefinitionLongText text={task.instruction} collapsible />
+      </section>
       {task.lastRun === null ? (
         <p className="text-ui text-muted-foreground">{tRun('none')}</p>
       ) : (
@@ -172,13 +188,16 @@ type ChangeTask = (
 function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
   const tErrors = useTranslations('errors');
   const logger = useLogger();
+
   return async (patch) => {
     const durationMs = startTimer();
+
     const fields = () => ({
       taskId,
       changed: Object.keys(patch),
       durationMs: durationMs(),
     });
+
     try {
       const changed = await trackerApi.change(taskId, patch);
       logger.info('tracker: task changed', fields());
@@ -189,9 +208,11 @@ function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
         ...fields(),
         ...describeApiError(cause),
       });
+
       // A deleted task is read again: its place says that it is gone.
       if (isNotFound(cause)) onChanged();
       else toast.error(failedText(tErrors, 'save', cause));
+
       return null;
     }
   };
@@ -200,14 +221,20 @@ function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
 /** Politely says that the agent answered while the task is open. */
 function useAnnounceAnswer({ lastRun }: TrackerTaskView): void {
   const { announcer } = useShellServices();
+
   const answeredRun =
     lastRun !== null && lastRun.answer !== null ? lastRun.id : null;
+
   const known = useRef(answeredRun);
+
   useEffect(() => {
     if (known.current === answeredRun) return;
+
     known.current = answeredRun;
-    if (answeredRun !== null)
+
+    if (answeredRun !== null) {
       announcer.getState().announce('tracker.run.answered');
+    }
   }, [answeredRun, announcer]);
 }
 
@@ -240,18 +267,21 @@ function TaskMenu({
   async function resume(): Promise<void> {
     const resumed = await change({ paused: false });
     if (resumed === null) return;
-    if (resumed.nextRunAt === null) toast.warning(t('timePassed'));
-    else
+    if (resumed.nextRunAt === null) {
+      toast.warning(t('timePassed'));
+    } else {
       toast.success(
         t('resumed', {
           when: formatComingTime(format, tFormats, resumed.nextRunAt),
         }),
       );
+    }
   }
 
   async function remove(): Promise<void> {
     const durationMs = startTimer();
     const fields = () => ({ taskId: task.id, durationMs: durationMs() });
+
     try {
       await trackerApi.remove(task.id);
     } catch (cause) {
@@ -259,8 +289,10 @@ function TaskMenu({
         ...fields(),
         ...describeApiError(cause),
       });
+
       throw cause;
     }
+
     logger.info('tracker: task deleted', fields());
     toast.success(t('deleted'));
     followUp(onDeleted);
@@ -318,8 +350,10 @@ function TaskTime({ task }: { task: TrackerTaskView }) {
   const { when, agent, conversation } = task;
   const next = useNextRunText()(task);
   const repeats = repeatsText(t, when);
+
   const chosenChat =
     conversation === null || conversation.own ? null : conversation;
+
   const unusual = [
     agent?.name,
     when !== null && otherZoneLabel(when.timeZone),
@@ -332,6 +366,7 @@ function TaskTime({ task }: { task: TrackerTaskView }) {
       }),
     task.access === 'full' && t('task.fullAccess'),
   ].filter((part) => typeof part === 'string');
+
   return (
     <div className="flex flex-col gap-1 text-caption wrap-break-word text-muted-foreground tabular-nums">
       <p>

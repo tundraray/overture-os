@@ -5,10 +5,8 @@ import { useTranslations } from 'use-intl';
 
 import type { Form, FormAnswers } from '@overture-os/contracts';
 
-import { ErrorLine } from '../card-parts';
-import { QuestionFlow, type FlowStep } from '../question-flow';
-import { useHeightFollow } from '../use-height-follow';
-import { cn } from '../utils';
+import { ErrorLine, QuestionFlow, type FlowStep } from '../elements';
+import { cn, useHeightFollow } from '../lib';
 
 import { isStepAnswered, type FieldDraft, type FormDraft } from './form-draft';
 import { FieldsStepBody } from './form-fields';
@@ -17,6 +15,19 @@ import type { FormSteps } from './use-form-steps';
 
 /** An agent's question, or a server's request in the middle of its tool's call (question-card.md, Variants & Sizes). */
 export type FormKind = 'question' | 'elicitation';
+
+const yesOrNo = (value: boolean) => (value ? 'yes' : 'no');
+
+function stepState(
+  index: number,
+  { current, reached }: FormSteps,
+  answered: boolean,
+): FlowStep['state'] {
+  if (index === current) return 'current';
+  if (index > reached) return 'future';
+
+  return answered ? 'answered' : 'unanswered';
+}
 
 /** The step chips over the steps: each step's label, its state and its spoken name. */
 function useFlowSteps(
@@ -41,18 +52,9 @@ function useFlowSteps(
       answered:
         index === reviewIndex || index === current || index > reached
           ? 'other'
-          : answered
-            ? 'yes'
-            : 'no',
+          : yesOrNo(answered),
     }),
-    state:
-      index === current
-        ? 'current'
-        : index > reached
-          ? 'future'
-          : answered
-            ? 'answered'
-            : 'unanswered',
+    state: stepState(index, steps, answered),
   }));
 }
 

@@ -1,8 +1,8 @@
 import type {
   AgentConfirmation,
   AgentView as AgentsAgentView,
-  RunOrigin,
 } from '@overture-os/agents';
+import type { RunOrigin } from '@overture-os/contracts';
 import type { StepMessage } from '@overture-os/runtime';
 
 import {
@@ -89,7 +89,6 @@ function message(seq: number, kind: string, payload: unknown): StepMessage {
     seq,
     kind,
     payload,
-    revive: false,
     createdAt: CREATED,
   };
 }
@@ -97,6 +96,7 @@ function message(seq: number, kind: string, payload: unknown): StepMessage {
 describe('conversation view maps confirmations, the agent tree and the pending queue', () => {
   it("confirmation: an open MCP request of a deep agent step carries the step's origin", () => {
     const views = [agent('root', null), agent('a1', 'root', STEP_ORIGIN)];
+
     expect(toConfirmation(confirmation({}), views)).toEqual({
       decisionId: 'd1',
       agentId: 'a1',
@@ -127,6 +127,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
       ...STEP_ORIGIN,
       author: { id: AUTHOR_ID, name: 'Anna', disabled: true },
     };
+
     const step = {
       ...agent('s1', 'c1', origin),
       firstRun: true,
@@ -163,6 +164,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
 
     const ids = (nodes: ReturnType<typeof toAgentTree>): unknown =>
       nodes.map((node) => ({ id: node.agentId, children: ids(node.children) }));
+
     expect(ids(toAgentTree(views, 'root'))).toEqual([
       { id: 'a', children: [{ id: 'a1', children: [] }] },
       { id: 'b', children: [] },
@@ -174,6 +176,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
     const child = '00000000-0000-4000-8000-00000000000a';
     const question = '00000000-0000-4000-8000-00000000000b';
     const script = '00000000-0000-4000-8000-00000000000c';
+
     const messages = [
       message(5, 'child_finished', {
         taskId: question,
@@ -194,6 +197,13 @@ describe('conversation view maps confirmations, the agent tree and the pending q
         context: null,
       }),
       message(3, 'interrupt', {}),
+      message(8, 'user_message', {
+        text: 'sum up the day',
+        trackerTaskId: 't1',
+        files: [],
+        mentions: [],
+        context: null,
+      }),
       message(6, 'child_waiting', { agentId: child, waitsFor: 'answer' }),
       message(2, 'agent_message', { text: 'from parent', fromAgentId: 'p' }),
       message(7, 'child_finished', {

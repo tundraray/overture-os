@@ -1,0 +1,192 @@
+import type { ReactNode } from 'react';
+
+import { formatModel, isApiRequestError } from '@overture-os/client';
+import {
+  AccessErrorCode,
+  GrantInvalidReasonSchema,
+  IdentityErrorCode,
+  IdentityValidationReason,
+  McpErrorCode,
+  ModelDefaultInvalidReasonSchema,
+  ModelProviderErrorCode,
+  ModelProviderInvalidReasonSchema,
+  type GrantEffect,
+} from '@overture-os/contracts';
+
+import { enErrors as errorMessages } from '../translations';
+
+import { fieldErrorText } from './form-rules';
+import { hasMessage } from './has-message';
+import { failedText } from './server-text';
+import type { ErrorsTranslator } from './translators';
+
+/** A field of a panel form that a refusal can name. */
+export type AdminFieldTarget =
+  'login' | 'email' | 'password' | 'name' | 'modelName' | 'quota';
+
+/**
+ * An error under a field of a panel form or in the form's error block. A field shows a catalogue text; the block may quote the server, so it gets a node with its language mark.
+ */
+export type AdminErrorText =
+  | { target: 'form'; text: ReactNode }
+  | { target: AdminFieldTarget; text: string };
+
+/** What the form knows about the request that the error alone does not say. */
+export type AdminErrorContext = {
+  /** The effect of the grant being added: `GRANT_EXISTS` names a permission or a block by it. */
+  grantEffect?: GrantEffect;
+  /** The form's phrase around a failed server check: "Couldn't register" or "Couldn't save". */
+  checkFailed?: 'register' | 'save';
+  /** The model provider the form saves or adds a model of: "the {provider} provider is gone" names it. */
+  providerName?: string;
+};
+
+const VALIDATION_FAILED = 'VALIDATION_FAILED';
+
+/** A 404: the record the request names, or a part of it, is gone. */
+export const isNotFound = (error: unknown): boolean =>
+  isApiRequestError(error) && error.kind === 'not_found';
+
+/**
+ * Wraps a screen's changes: a 404 (and whatever `also` names) reads the screen's resource again, so the
+ * screen shows what the server holds, and the refusal still reaches the control that sent the change.
+ */
+export const rereadOnNotFound =
+  (reload: () => void, also: (error: unknown) => boolean = () => false) =>
+  async <T>(request: () => Promise<T>): Promise<T> => {
+    try {
+      return await request();
+    } catch (error) {
+      if (isNotFound(error) || also(error)) reload();
+
+      throw error;
+    }
+  };
+
+/** "Show more" with a cursor the server no longer accepts (plan Notes 6). */
+export const isListChanged = (error: unknown): boolean =>
+  isApiRequestError(error) &&
+  error.code === VALIDATION_FAILED &&
+  error.reason === IdentityValidationReason.INVALID_CURSOR;
+
+/** The field a code's message belongs to; any other code with a message shows in the form's block. */
+const FIELD_OF_CODE: Readonly<Partial<Record<string, AdminFieldTarget>>> = {
+  [IdentityErrorCode.LOGIN_TAKEN]: 'login',
+  [IdentityErrorCode.EMAIL_TAKEN]: 'email',
+  [IdentityErrorCode.ROLE_NAME_TAKEN]: 'name',
+  [McpErrorCode.MCP_SERVER_NAME_TAKEN]: 'name',
+  [AccessErrorCode.MODEL_ID_TAKEN]: 'modelName',
+  [ModelProviderErrorCode.MODEL_PROVIDER_NAME_TAKEN]: 'name',
+};
+
+const form = (text: ReactNode): AdminErrorText => ({ target: 'form', text });
+
+/**
+ * A refused panel request as the panel's own message at its field or form, in the page's language. `null` for
+ * `ADMIN_REQUIRED` — the shared 403 handler takes the screen away, the form shows nothing. A code or reason without a
+ * message reads "Couldn't save: {reason}" with the server's own text marked English.
+ */
+export function describeAdminError(
+  t: ErrorsTranslator,
+  error: unknown,
+  context: AdminErrorContext = {},
+): AdminErrorText | null {
+  if (!isApiRequestError(error) || error.kind === 'network') {
+    return form(failedText(t, 'save', error));
+  }
+
+  const { code, reason } = error;
+
+  switch (code) {
+    case IdentityErrorCode.ADMIN_REQUIRED:
+      return null;
+    case ModelProviderErrorCode.MODEL_PROVIDER_NOT_FOUND:
+      if (context.providerName !== undefined) {
+        return form(
+          t('admin.providerGone', { provider: context.providerName }),
+        );
+      }
+
+      break;
+    case AccessErrorCode.MODEL_PROVIDER_INVALID: {
+      const invalid = ModelProviderInvalidReasonSchema.safeParse(reason);
+      if (!invalid.success) break;
+      if (invalid.data === 'embeddings_not_supported') {
+        return form(t('admin.embeddingsNotSupported'));
+      }
+      if (context.providerName !== undefined) {
+        return form(
+          t('admin.providerUnknown', { provider: context.providerName }),
+        );
+      }
+
+      break;
+    }
+    case AccessErrorCode.MODEL_DEFAULT_INVALID: {
+      const invalid = ModelDefaultInvalidReasonSchema.safeParse(reason);
+      if (!invalid.success || typeof error.model !== 'string') break;
+
+      const model = formatModel(error.model);
+      if (invalid.data === 'tools_not_supported') {
+        return form(t('library.modelNoTools', { model }));
+      }
+
+      return form(
+        invalid.data === 'model_unknown'
+          ? t('admin.defaultModel.model_unknown', { model })
+          : t('admin.defaultModel.wrongPurpose', { model }),
+      );
+    }
+    case VALIDATION_FAILED:
+      if (reason === IdentityValidationReason.WEAK_PASSWORD) {
+        return {
+          target: 'password',
+          text: fieldErrorText(t, 'passwordLength'),
+        };
+      }
+      if (isListChanged(error)) return form(t('admin.listChanged'));
+
+      break;
+    case AccessErrorCode.GRANT_EXISTS:
+      if (context.grantEffect !== undefined) {
+        return form(t('admin.grantExists', { effect: context.grantEffect }));
+      }
+
+      break;
+    case AccessErrorCode.GRANT_INVALID: {
+      const invalid = GrantInvalidReasonSchema.safeParse(reason);
+      if (!invalid.success) break;
+
+      return invalid.data === 'quota_out_of_range'
+        ? { target: 'quota', text: fieldErrorText(t, 'quotaRange') }
+        : form(t('admin.grantInvalid'));
+    }
+    case IdentityErrorCode.PROVIDER_CHECK_FAILED:
+      if (hasMessage(errorMessages.admin.providerCheck, reason)) {
+        return form(t(`admin.providerCheck.${reason}`));
+      }
+
+      break;
+    case McpErrorCode.MCP_SERVER_CHECK_FAILED:
+      if (hasMessage(errorMessages.admin.mcpCheck, reason)) {
+        const text = t(`admin.mcpCheck.${reason}`);
+        return form(
+          context.checkFailed === undefined
+            ? text
+            : t(`admin.mcpCheckFailed.${context.checkFailed}`, {
+                reason: text,
+              }),
+        );
+      }
+
+      break;
+    default:
+      if (hasMessage(errorMessages.admin.code, code)) {
+        const text = t(`admin.code.${code}`);
+        const field = FIELD_OF_CODE[code];
+        return field === undefined ? form(text) : { target: field, text };
+      }
+  }
+
+  return form(failedText(t, 'save', error));
+}

@@ -11,8 +11,8 @@ import {
   type SharedSubject,
 } from '@overture-os/db';
 
-import { apiError, httpError } from '../../common/api-error';
-import { IdentityDirectory } from '../../identity/identity-directory';
+import { apiError, httpError } from '../../common';
+import { IdentityDirectory } from '../../identity';
 
 import { decideAudience } from './audience-rules';
 
@@ -49,6 +49,7 @@ export class Audiences {
       this.identity.roleNames(roles.map(({ id }) => id)),
       this.identity.userNames(users.map(({ id }) => id)),
     ]);
+
     return {
       everyone,
       roles: withLevels(roleNames, roles),
@@ -70,10 +71,12 @@ export class Audiences {
   }> {
     const { isAdmin, subject, body } = change;
     const before = await this.of(subject);
+
     const existing = await this.identity.existing({
       roleIds: body.roles.map(({ id }) => id),
       userIds: body.users.map(({ id }) => id),
     });
+
     const decision = decideAudience({
       isAdmin,
       current: before,
@@ -82,9 +85,12 @@ export class Audiences {
       existingUserIds: existing.userIds,
       everyoneRoleId: await this.roles.builtinId('everyone'),
     });
+
     if (decision.kind === 'admin_required') throw httpError('ADMIN_REQUIRED');
-    if (decision.kind === 'refused')
+    if (decision.kind === 'refused') {
       throw httpError('RECORD_REJECTED', decision.reason);
+    }
+
     await this.shares.replace(subject, decision.holders);
     return { before, after: decision.holders };
   }
@@ -112,8 +118,9 @@ export function assertViewOnly({
     [everyone ?? view, ...[...roles, ...users].map(({ level }) => level)].some(
       (level) => level !== view,
     )
-  )
+  ) {
     throw apiError(400, 'VALIDATION_FAILED', [
       `level: only the level ${view} is allowed`,
     ]);
+  }
 }

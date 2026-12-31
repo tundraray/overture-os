@@ -6,11 +6,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import type { TaskCardData } from '@overture-os/client';
 import type { TrackerTaskView, TrackerWhen } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { formatComingTime, formatDay } from '../../formats';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { useNow } from '../../use-now';
-import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
+import {
+  formatComingTime,
+  formatDay,
+  isNotFound,
+  TRACKER_ICON,
+  useNow,
+} from '../../lib';
+import type { OpenCard } from '../../lib/shell';
+import { CompactCard } from '../chat/cards/compact-card';
 
 import { ruleText } from './rule-text';
 import { useLiveTask } from './task-pane';
@@ -29,7 +33,7 @@ export function TaskCard({
 }) {
   const t = useTranslations('tracker');
   const { data: task, error } = useLiveTask(data.taskId);
-  if (task === undefined && isNotFound(error))
+  if (task === undefined && isNotFound(error)) {
     return (
       <CompactCard
         Icon={TRACKER_ICON}
@@ -39,15 +43,18 @@ export function TaskCard({
         onOpen={onOpen}
       />
     );
+  }
 
   // The user may have given full access back since the call.
   const readOnlyNow = data.accessDropped && task?.access !== 'full';
+
   const line = [
     readOnlyNow ? t('card.readOnly') : t(`card.${data.action}`),
     task !== undefined && !timeTells(task) && t(`state.${task.state}`),
   ]
     .filter((part) => part !== false)
     .join(' · ');
+
   return (
     <CompactCard
       Icon={TRACKER_ICON}
@@ -80,6 +87,7 @@ function TaskTimeRow({
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const now = useNow();
+
   const text = [
     paused && t('state.paused'),
     nextRunAt !== null && formatComingTime(format, tFormats, nextRunAt, now),
@@ -90,6 +98,7 @@ function TaskTimeRow({
   ]
     .filter((part) => part !== false)
     .join(' · ');
+
   const Icon = paused ? PauseIcon : ClockIcon;
   return (
     <p

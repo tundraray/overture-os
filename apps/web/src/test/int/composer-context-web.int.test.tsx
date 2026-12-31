@@ -44,6 +44,7 @@ function serveConversation(view: () => ConversationView) {
 /** The bodies of the sends to the conversation; `answer` decides each status (202 by default). */
 function recordSends(answer: () => 202 | 409 = () => 202): unknown[] {
   const bodies: unknown[] = [];
+
   server.use(
     http.post(`${API}/api/threads/${THREAD}/messages`, async ({ request }) => {
       bodies.push(await request.json());
@@ -59,6 +60,7 @@ function recordSends(answer: () => 202 | 409 = () => 202): unknown[] {
           );
     }),
   );
+
   return bodies;
 }
 
@@ -68,6 +70,7 @@ const field = (): HTMLTextAreaElement =>
 describe('composer-context / web - the composer carries context, repeats and sends later', () => {
   it('`@` lists the user own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Billing' });
+
     const view = conversationView({
       thread,
       entries: [
@@ -94,8 +97,10 @@ describe('composer-context / web - the composer carries context, repeats and sen
         }),
       ],
     });
+
     serveConversation(() => view);
     const queries: { q: string | null; threadId: string | null }[] = [];
+
     server.use(
       http.get(`${API}/api/mentions`, ({ request }) => {
         const params = new URL(request.url).searchParams;
@@ -114,9 +119,11 @@ describe('composer-context / web - the composer carries context, repeats and sen
         } satisfies MentionOptionsResponse);
       }),
     );
+
     let refuse = true;
     const sends = recordSends(() => (refuse ? 409 : 202));
     const forks: unknown[] = [];
+
     server.use(
       http.post(`${API}/api/threads/${THREAD}/fork`, async ({ request }) => {
         forks.push(await request.json());
@@ -128,6 +135,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
         );
       }),
     );
+
     const user = userEvent.setup();
     const shell = renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Look at billing');
@@ -140,13 +148,16 @@ describe('composer-context / web - the composer carries context, repeats and sen
     // `@` and a part of the title list the task; the choice is a pill, the typed part goes
     const message = field();
     await user.type(message, 'Compare with @bill');
+
     const option = await screen.findByRole('option', {
       name: 'Billing task, task',
     });
+
     expect(queries.at(-1)).toEqual({ q: 'bill', threadId: THREAD });
     expect(screen.getByText('Tasks')).toBeInTheDocument();
     await user.click(option);
     expect(message).toHaveValue('Compare with ');
+
     expect(
       screen.getByRole('group', { name: /Mention: task .Billing task./ }),
     ).toBeInTheDocument();
@@ -155,12 +166,15 @@ describe('composer-context / web - the composer carries context, repeats and sen
     await user.type(message, 'it{Enter}');
     await waitFor(() => expect(sends).toHaveLength(1));
     await waitFor(() => expect(message).toHaveValue('Compare with it'));
+
     expect(
       screen.getByRole('group', { name: /Mention: task .Billing task./ }),
     ).toBeInTheDocument();
+
     refuse = false;
     await user.type(message, '{Enter}');
     await waitFor(() => expect(sends).toHaveLength(2));
+
     expect(sends).toEqual([
       {
         text: 'Compare with it',
@@ -173,6 +187,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
         mentions: [{ kind: 'task', id: TASK }],
       },
     ]);
+
     await waitFor(() =>
       expect(
         screen.queryByRole('group', { name: /Mention: task .Billing task./ }),
@@ -183,21 +198,29 @@ describe('composer-context / web - the composer carries context, repeats and sen
     const original = screen
       .getByText('Look at billing')
       .closest<HTMLElement>('[data-role="user"]');
+
     if (original === null) throw new Error('no own message');
+
     await user.click(within(original).getByRole('button', { name: 'Edit' }));
+
     const editor = screen
       .getByRole('textbox', { name: 'Edit' })
       .closest<HTMLElement>('[data-slot="aui_user-message-edit"]');
+
     if (editor === null) throw new Error('no edit field');
+
     expect(
       within(editor).getByRole('group', {
         name: /Mention: conversation .Outage review./,
       }),
     ).toBeInTheDocument();
+
     await user.click(within(editor).getByRole('button', { name: 'Send' }));
+
     await waitFor(() =>
       expect(shell.router.push).toHaveBeenCalledWith(`/chat/${FORK}`),
     );
+
     expect(forks).toEqual([
       {
         edit: {
@@ -219,6 +242,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
   //   (5) the new conversation's field not saved.
   it('↑ in the empty field repeats the last own message; the field survives a reload until it is sent, in a new conversation too', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Reports' });
+
     const view = conversationView({
       thread,
       entries: [
@@ -244,9 +268,11 @@ describe('composer-context / web - the composer carries context, repeats and sen
         }),
       ],
     });
+
     serveConversation(() => view);
     const sends = recordSends();
     const user = userEvent.setup();
+
     const reload = async (pathname: string) => {
       const shell = renderWithRuntime({ pathname });
       await screen.findByRole('textbox', { name: 'Message' });
@@ -286,6 +312,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
   it('«Send later» needs a message; the delayed message leaves the field for the scheduled block, shows its refusal after a live event, and goes by «Send now» or «Delete»', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Team' });
     let delayed: DelayedMessage[] = [];
+
     const view = () =>
       conversationView({
         thread,
@@ -299,7 +326,9 @@ describe('composer-context / web - the composer carries context, repeats and sen
         ],
         delayed,
       });
+
     serveConversation(view);
+
     const row = (text: string, refusal: DelayedMessage['refusal']) => ({
       id: DELAYED,
       text,
@@ -311,8 +340,10 @@ describe('composer-context / web - the composer carries context, repeats and sen
       createdAt: fixtureTime(3),
       refusal,
     });
+
     const created: unknown[] = [];
     const calls: string[] = [];
+
     server.use(
       http.post(`${API}/api/threads/${THREAD}/delayed`, async ({ request }) => {
         created.push(await request.json());
@@ -343,44 +374,56 @@ describe('composer-context / web - the composer carries context, repeats and sen
         },
       ),
     );
+
     const user = userEvent.setup();
     const shell = renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Hi');
 
     // unavailable on an empty field
     await user.click(screen.getByRole('button', { name: 'Add' }));
+
     expect(
       await screen.findByRole('menuitem', { name: /Send later/ }),
     ).toHaveAttribute('aria-disabled', 'true');
+
     await user.keyboard('{Escape}');
 
     // a preset term; the field empties, the block shows the message
     await user.type(field(), 'Ping the team');
     await user.click(screen.getByRole('button', { name: 'Add' }));
+
     await user.click(
       await screen.findByRole('menuitem', { name: /Send later/ }),
     );
+
     await user.click(await screen.findByRole('button', { name: /In an hour/ }));
+
     const block = await screen.findByRole('region', {
       name: 'Scheduled messages',
     });
+
     expect(within(block).getByText('Ping the team')).toBeInTheDocument();
     expect(field()).toHaveValue('');
+
     expect(created).toEqual([
       { text: 'Ping the team', sendAt: expect.any(String) },
     ]);
+
     const { sendAt } = created[0] as { sendAt: string };
     expect(new Date(sendAt).getTime()).toBeGreaterThan(Date.now());
 
     // the server refused it; a live `change state` re-reads the block with the reason
     delayed = [row('Ping the team', 'conversation_closed')];
+
     await waitFor(() =>
       expect(shell.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${THREAD}`,
       ),
     );
+
     shell.live.emit('ready', {});
     shell.live.emit('change', { threadId: THREAD, kind: 'state' });
+
     expect(
       await within(block).findByText(
         'Not sent: the conversation no longer accepts messages',
@@ -389,6 +432,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
 
     // «Send now» sends this row and the block goes
     await user.click(within(block).getByRole('button', { name: 'Send now' }));
+
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: 'Scheduled messages' }),
@@ -398,15 +442,19 @@ describe('composer-context / web - the composer carries context, repeats and sen
     // «Delete» of a row already gone: the row goes without an error
     delayed = [row('Ping again', null)];
     shell.live.emit('change', { threadId: THREAD, kind: 'state' });
+
     const again = await screen.findByRole('region', {
       name: 'Scheduled messages',
     });
+
     await user.click(within(again).getByRole('button', { name: 'Delete' }));
+
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: 'Scheduled messages' }),
       ).toBeNull(),
     );
+
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls).toEqual([`send ${DELAYED}`, `delete ${DELAYED}`]);
   });
@@ -414,6 +462,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
   it('«My prompts» searches this conversation or all, puts the chosen text at the caret and stars it; the feed star of the own message puts and takes off the star', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Reports' });
     let starredSeqs: number[] = [];
+
     const view = () =>
       conversationView({
         thread,
@@ -431,9 +480,11 @@ describe('composer-context / web - the composer carries context, repeats and sen
         ],
         starredSeqs,
       });
+
     serveConversation(view);
     const scopes: (string | null)[] = [];
     const stars: string[] = [];
+
     server.use(
       http.get(`${API}/api/prompts`, ({ request }) => {
         scopes.push(new URL(request.url).searchParams.get('threadId'));
@@ -467,7 +518,9 @@ describe('composer-context / web - the composer carries context, repeats and sen
           stars.push(
             `put ${String(params['threadId'])} ${String(params['seq'])}`,
           );
+
           if (params['threadId'] === THREAD) starredSeqs = [1];
+
           return new HttpResponse(null, { status: 204 });
         },
       ),
@@ -477,11 +530,13 @@ describe('composer-context / web - the composer carries context, repeats and sen
           stars.push(
             `delete ${String(params['threadId'])} ${String(params['seq'])}`,
           );
+
           starredSeqs = [];
           return new HttpResponse(null, { status: 204 });
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Sent');
@@ -490,14 +545,19 @@ describe('composer-context / web - the composer carries context, repeats and sen
     const own = screen
       .getByText('Send the weekly report')
       .closest<HTMLElement>('[data-role="user"]');
+
     if (own === null) throw new Error('no own message');
+
     const feedStar = within(own).getByRole('button', { name: 'Favourite' });
     expect(feedStar).toHaveAttribute('aria-pressed', 'false');
     await user.click(feedStar);
+
     await waitFor(() =>
       expect(feedStar).toHaveAttribute('aria-pressed', 'true'),
     );
+
     await user.click(feedStar);
+
     await waitFor(() =>
       expect(feedStar).toHaveAttribute('aria-pressed', 'false'),
     );
@@ -506,21 +566,27 @@ describe('composer-context / web - the composer carries context, repeats and sen
     await user.type(field(), 'Before  after');
     field().setSelectionRange(7, 7);
     await user.click(screen.getByRole('button', { name: 'Add' }));
+
     await user.click(
       await screen.findByRole('menuitem', { name: /My prompts/ }),
     );
+
     const dialog = await screen.findByRole('dialog', { name: 'My prompts' });
     await within(dialog).findByRole('group', { name: 'Favourites' });
+
     await user.click(
       within(dialog).getByRole('radio', { name: 'This conversation' }),
     );
+
     await waitFor(() => expect(scopes).toEqual([null, THREAD]));
 
     // 4 in the dialog: the star of a row calls its own message
     const rowStars = within(dialog).getAllByRole('button', {
       name: 'Favourite',
     });
+
     await user.click(rowStars[1] as HTMLElement);
+
     await waitFor(() =>
       expect(rowStars[1]).toHaveAttribute('aria-pressed', 'true'),
     );
@@ -529,9 +595,11 @@ describe('composer-context / web - the composer carries context, repeats and sen
     await user.click(
       within(dialog).getByRole('button', { name: /^Send the weekly report,/ }),
     );
+
     await waitFor(() =>
       expect(field()).toHaveValue('Before Send the weekly report after'),
     );
+
     expect(stars).toEqual([
       `put ${THREAD} 1`,
       `delete ${THREAD} 1`,

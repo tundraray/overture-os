@@ -11,10 +11,8 @@ import {
   type FormField,
 } from '@overture-os/contracts';
 
-import { Checkbox } from '../checkbox';
-import { Input } from '../input';
-import { Textarea } from '../textarea';
-import { cn } from '../utils';
+import { Checkbox, Input, Textarea } from '../elements';
+import { cn } from '../lib';
 
 import { DateField } from './date-field';
 import { FIELD_SURFACE, type FieldInputProps } from './field-input';
@@ -39,13 +37,16 @@ function FieldInput({
   field: Exclude<FormField, { kind: 'checkbox' }>;
 }) {
   const { id, describedBy, invalid, disabled, value, onChange, onBlur } = input;
+
   const aria = {
     id,
     'aria-describedby': describedBy,
     'aria-invalid': invalid || undefined,
     'aria-required': field.required || undefined,
   };
+
   const text = typeof value === 'string' ? value : '';
+
   switch (field.kind) {
     case 'text':
       return (
@@ -77,9 +78,11 @@ function FieldInput({
     case 'number': {
       const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
         if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+
         event.preventDefault();
         onChange(stepped(text, event.key === 'ArrowUp' ? 1 : -1));
       };
+
       return (
         <span className="flex items-center gap-2">
           <Input
@@ -89,8 +92,9 @@ function FieldInput({
             disabled={disabled}
             onChange={(event) => {
               const next = event.target.value;
-              if ((field.integer ? INTEGER_TEXT : NUMBER_TEXT).test(next))
+              if ((field.integer ? INTEGER_TEXT : NUMBER_TEXT).test(next)) {
                 onChange(next);
+              }
             }}
             onKeyDown={onKeyDown}
             onBlur={onBlur}
@@ -179,6 +183,7 @@ export function FieldRow({
   const ids = { optional: `${id}-o`, hint: `${id}-h`, error: `${id}-e` };
   // A checkbox always has a value, so it is never marked optional.
   const optional = !field.required && field.kind !== 'checkbox';
+
   const describedBy =
     [
       optional ? ids.optional : null,
@@ -187,12 +192,14 @@ export function FieldRow({
     ]
       .filter((part) => part !== null)
       .join(' ') || undefined;
+
   const notes = (
     <FieldNotes ids={ids} optional={optional} hint={field.hint} error={error} />
   );
+
   const columns = field.kind !== 'multiline';
 
-  if (field.kind === 'checkbox')
+  if (field.kind === 'checkbox') {
     return (
       <div className="grid gap-1.5 @min-[35rem]:grid-cols-[8.5rem_minmax(0,1fr)] @min-[35rem]:gap-x-3">
         <div className="flex min-w-0 flex-col gap-1 @min-[35rem]:col-start-2">
@@ -214,6 +221,7 @@ export function FieldRow({
         </div>
       </div>
     );
+  }
 
   return (
     <div

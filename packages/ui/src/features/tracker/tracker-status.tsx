@@ -14,8 +14,8 @@ import { useTranslations } from 'use-intl';
 
 import type { ActivityStatus, TrackerTaskState } from '@overture-os/contracts';
 
-import { FadeSlot } from '../../status-glyph';
-import { cn } from '../../utils';
+import { FadeSlot, toneTransition } from '../../elements';
+import { cn } from '../../lib';
 
 /** A state of a task of the user or a status of an activity of the assistant. */
 type ShownStatus = TrackerTaskState | ActivityStatus;
@@ -34,8 +34,6 @@ const STATUS_LOOK: Record<ShownStatus, StatusLook> = {
   not_scheduled: { Icon: CircleIcon, tone: 'text-muted-foreground' },
   cancelled: { Icon: CircleSlashIcon, tone: 'text-muted-foreground' },
 };
-
-const toneTransition = 'transition-colors duration-(--duration-fast)';
 
 /** The status's icon in its fixed slot, cross-fading on a change; decorative. */
 export function TrackerStatusGlyph({ status }: { status: ShownStatus }) {

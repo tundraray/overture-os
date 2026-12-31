@@ -12,8 +12,10 @@ interface EventWithExceptions {
  */
 export function maskSentryEvent<T extends EventWithExceptions>(event: T): T {
   for (const exception of event.exception?.values ?? []) {
-    if (exception.value !== undefined)
+    if (exception.value !== undefined) {
       exception.value = maskSecrets(withoutQueryParamsText(exception.value));
+    }
   }
+
   return event;
 }

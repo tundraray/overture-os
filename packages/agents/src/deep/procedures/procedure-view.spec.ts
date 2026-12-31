@@ -81,6 +81,7 @@ const collect: CallState = {
     procedureValue: { kind: 'valid', fields: { count: 1 } },
   },
 };
+
 const analyze: CallState = {
   ...parent,
   callId: 'analyze-call',
@@ -100,6 +101,7 @@ describe('procedure progress', () => {
       status: 'pending',
       operations: [{ status: 'pending' }, { status: 'pending' }],
     });
+
     expect(
       procedureView(definition, parent, [collect, analyze], false),
     ).toMatchObject({
@@ -120,6 +122,7 @@ describe('procedure progress', () => {
         procedureValue: { kind: 'valid', fields: { cause: 'Timeout' } },
       },
     };
+
     const incomplete: CallState = {
       ...parent,
       state: 'done',
@@ -129,6 +132,7 @@ describe('procedure progress', () => {
         text: '{"kind":"incomplete","reason":"required evidence is missing"}',
       },
     };
+
     expect(
       procedureView(definition, incomplete, [collect, checked], false),
     ).toMatchObject({
@@ -155,11 +159,13 @@ describe('procedure progress', () => {
         procedureValue: { kind: 'invalid', reason: 'invalid count' },
       },
     };
+
     const incomplete: CallState = {
       ...parent,
       state: 'done',
       result: { ...result(parent.callId), outcome: 'tool_error' },
     };
+
     expect(
       procedureView(definition, incomplete, [invalid], false),
     ).toMatchObject({

@@ -24,6 +24,7 @@ const ReadFileArgsSchema = z.object({
     .describe('The id of the file, as the line about it names it.'),
   ...PageArgsShape,
 });
+
 type ReadFileArgs = z.infer<typeof ReadFileArgsSchema>;
 
 const SaveFileArgsSchema = z.object({
@@ -32,6 +33,7 @@ const SaveFileArgsSchema = z.object({
   ),
   content: z.string().describe('The whole text of the file.'),
 });
+
 type SaveFileArgs = z.infer<typeof SaveFileArgsSchema>;
 
 const READ_DESCRIPTION =
@@ -75,11 +77,13 @@ export function createFileTools(
     mode: 'outside',
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
+
       const found = await files.agentText(
         await files.ofAgent(caller.agentId),
         caller.ownerId,
         args.fileId,
       );
+
       const logged = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -88,6 +92,7 @@ export function createFileTools(
         fileId: args.fileId,
         offset: args.offset,
       };
+
       if (found.kind !== 'text') {
         logger.info('file read', {
           ...logged,
@@ -95,11 +100,14 @@ export function createFileTools(
           kind: found.kind === 'not_text' ? found.file.kind : null,
           durationMs: Date.now() - startedAt,
         });
+
         return toolError(
           found.kind === 'not_found' ? FILE_NOT_FOUND : FILE_NOT_TEXT,
         );
       }
+
       const page = await readPage(settingsRows, found.text, args);
+
       logger.info('file read', {
         ...logged,
         found: true,
@@ -110,6 +118,7 @@ export function createFileTools(
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
+
       return pageAnswer(page, args.offset);
     },
   };
@@ -128,6 +137,7 @@ export function createFileTools(
         name: args.name,
         content: args.content,
       });
+
       const logged = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -135,21 +145,26 @@ export function createFileTools(
         callId,
         name: args.name,
       };
+
       if (written.kind === 'too_large') {
         logger.info('file not saved: larger than the limit', {
           ...logged,
           size: Buffer.byteLength(args.content, 'utf8'),
           limitMb: written.limitMb,
         });
+
         return toolError(`file is larger than ${written.limitMb} MB`);
       }
+
       const { file } = written;
+
       logger.info('file saved', {
         ...logged,
         fileId: file.id,
         mediaType: file.mediaType,
         size: file.size,
       });
+
       return {
         kind: 'done',
         outcome: 'success',

@@ -53,6 +53,7 @@ function valuesOf(provider: ModelProviderView | null): ProviderValues {
       apiKey: undefined,
     };
   }
+
   return {
     kind: provider.kind,
     name: provider.name,
@@ -83,10 +84,12 @@ function updateBodyOf(
   { baseUrl, apiKey }: ProviderValues,
 ): UpdateModelProviderBody {
   const url = baseUrl.trim();
+
   const address =
     url === (provider.baseUrl ?? '')
       ? {}
       : { baseUrl: url === '' ? null : url };
+
   return { ...address, ...typedKey(apiKey) };
 }
 
@@ -100,6 +103,7 @@ function ProviderFields({
   const t = useTranslations('admin.models');
   const { values } = form;
   const kindText = providerKindText(t, values.kind);
+
   const kindOptions = ModelProviderKindSchema.options.map((kind) => {
     const text = providerKindText(t, kind);
     return { value: kind, label: text.label, hint: text.hint ?? undefined };
@@ -209,6 +213,7 @@ export function ModelProviderDialog({
 
   const changeOpen = (next: boolean): void => {
     onOpenChange(next);
+
     if (!next && gone.current) {
       gone.current = false;
       reloadAll();
@@ -220,8 +225,10 @@ export function ModelProviderDialog({
       savedName.current = (
         await adminApi.modelProviders.create(createBodyOf(values))
       ).name;
+
       return;
     }
+
     try {
       savedName.current = (
         await adminApi.modelProviders.update(
@@ -231,6 +238,7 @@ export function ModelProviderDialog({
       ).name;
     } catch (error) {
       if (isNotFound(error)) gone.current = true;
+
       throw error;
     }
   };
@@ -239,6 +247,7 @@ export function ModelProviderDialog({
     const name = savedName.current;
     onOpenChange(false);
     reloadAll();
+
     // An edit always changed the address or the key (`hasChange`), so the check is offered after either save.
     toast.success(
       adding

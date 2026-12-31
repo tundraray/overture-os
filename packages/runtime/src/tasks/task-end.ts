@@ -125,6 +125,8 @@ export async function writeHeld(
     },
     change,
   );
+
   if (!row) throw new Error(`Write of held task ${task.taskId} matched no row`);
+
   return row;
 }

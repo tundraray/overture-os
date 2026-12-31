@@ -28,8 +28,9 @@ export function createdDocumentCard(
     typeof artifact !== 'object' ||
     artifact === null ||
     !('outcome' in artifact)
-  )
+  ) {
     return null;
+  }
   if (artifact.outcome === null) {
     const title = stringField(args, 'title');
     const text = stringField(args, 'text');
@@ -40,8 +41,10 @@ export function createdDocumentCard(
     artifact.server !== null ||
     artifact.outcome !== 'success' ||
     typeof result !== 'string'
-  )
+  ) {
     return null;
+  }
+
   const named = parseDocumentLine(result);
   return named === null
     ? null
@@ -55,12 +58,15 @@ export function arrivingTextOf(
 ): string | null {
   for (const call of draft?.calls ?? []) {
     if (call.tool !== NOTEPAD_APPEND_TOOL) continue;
+
     const args = parsePartialJsonObject(call.args);
     const text = stringField(args, 'text');
     if (text && args?.['document'] === documentId) return text;
   }
+
   return null;
 }
+
 export function reportDocumentOf(
   entry: Extract<HistoryEntry, { kind: 'child_report' }>,
   inheritedThrough: number,

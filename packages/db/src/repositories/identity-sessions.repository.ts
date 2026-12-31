@@ -54,8 +54,11 @@ export class IdentitySessionsRepository {
       .insert(identitySessions)
       .values({ tokenHash, userId, source, installationId })
       .returning({ id: identitySessions.id });
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_sessions insert returned no row');
+    }
+
     return row.id;
   }
 
@@ -119,6 +122,7 @@ export class IdentitySessionsRepository {
       .innerJoin(identityUsers, eq(identityUsers.id, identitySessions.userId))
       .innerJoin(settings, eq(settings.key, SIGN_IN_SETTINGS))
       .where(eq(identitySessions.tokenHash, tokenHash));
+
     return row;
   }
 

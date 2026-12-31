@@ -7,9 +7,7 @@ import {
 
 import type { ShellRoute } from '@overture-os/client';
 
-import { PROJECT_ICON } from '../../project-icon';
-import { TRACKER_ICON } from '../../tracker-icon';
-import type { ShellTranslator } from '../../translators';
+import { PROJECT_ICON, TRACKER_ICON, type ShellTranslator } from '../../lib';
 
 type Section = {
   Icon: LucideIcon;

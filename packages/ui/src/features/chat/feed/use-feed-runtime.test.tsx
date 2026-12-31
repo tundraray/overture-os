@@ -7,7 +7,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  ApiRequestError,
   createFeedStore,
   type CliChip,
   type FeedStore,
@@ -20,7 +19,7 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   act,
   createTestShellServices,
@@ -30,18 +29,20 @@ import {
   waitFor,
 } from '../../../test-support';
 
-import { neverSaved, sendFromSeat, useFeedRuntime } from './use-feed-runtime';
+import { sendFromSeat, useFeedRuntime } from './use-feed-runtime';
 
 async function loadedFeed(view: ConversationView): Promise<FeedStore> {
   const api = {
     getConversation: vi.fn(() => Promise.resolve(view)),
   } as unknown as ThreadsApiClient;
+
   const feed = createFeedStore({
     source: { kind: 'thread', threadId: view.thread.id },
     api,
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
   return feed;
 }
@@ -91,14 +92,17 @@ describe('useFeedRuntime - running state and queue', () => {
   ])('$row', async ({ view, running }) => {
     const user = userEvent.setup();
     const feed = await loadedFeed(view);
+
     const send = vi.fn<(text: string) => Promise<void>>(() =>
       Promise.resolve(),
     );
+
     render(<Harness feed={feed} send={send} />);
 
     expect(screen.getByRole('status', { name: 'running' })).toHaveTextContent(
       running,
     );
+
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'first');
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
     await user.keyboard('{Enter}');
@@ -119,6 +123,7 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
   //   answer down; a draft part written into the settled turn, so the next piece draws it twice.
   it('keeps the messages of finished turns and draws each draft part once', async () => {
     const call = { callId: 'c1', tool: 'search', server: null, args: {} };
+
     const feed = await loadedFeed(
       conversationView({
         chat: { ...base, status: 'working' },
@@ -137,8 +142,10 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
         ],
       }),
     );
+
     const { result } = renderHook(() => useFeedRuntime(feed, NO_TOOLS, noSend));
     const held = () => result.current.thread.getState().messages;
+
     const piece = (
       kind: 'reasoning' | 'text',
       offset: number,
@@ -153,6 +160,7 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
           text,
         }),
       );
+
     /** The ids of the messages the runtime holds now and did not hold before the pieces. */
     const rebuiltBy = (write: () => void): string[] => {
       const before = new Set(held());
@@ -161,15 +169,18 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
         .filter((message) => !before.has(message))
         .map((message) => message.id);
     };
+
     expect(held()).toHaveLength(6);
 
     expect(rebuiltBy(() => piece('reasoning', 0, 'Look'))).toEqual(['turn-5']);
+
     expect(
       rebuiltBy(() => {
         piece('text', 0, 'Hel');
         piece('text', 3, 'lo');
       }),
     ).toEqual(['turn-5']);
+
     expect(
       held()
         .at(-1)
@@ -179,42 +190,6 @@ describe('useFeedRuntime - a piece of the answer rebuilds only the turn being wr
             : part.type,
         ),
     ).toEqual(['tool-call', 'reasoning:Look', 'text:Hello']);
-  });
-});
-
-describe('neverSaved - the first message of a new conversation did not go', () => {
-  const failure = (status?: number) =>
-    new ApiRequestError({
-      kind: status === undefined ? 'network' : 'http',
-      method: 'POST',
-      path: '/api/threads/t-1/messages',
-      status,
-    });
-
-  // Catches: a delete of a conversation the server never had; a conversation the server did save left in the list with
-  //   its message back in the field, to be sent and paid for twice.
-  it.each([
-    { row: 'refused', uploadFailed: false, cause: failure(409), saved: false },
-    {
-      row: 'a file did not upload',
-      uploadFailed: true,
-      cause: failure(),
-      saved: false,
-    },
-    {
-      row: 'no answer came',
-      uploadFailed: false,
-      cause: failure(),
-      saved: true,
-    },
-    {
-      row: 'server error',
-      uploadFailed: false,
-      cause: failure(502),
-      saved: true,
-    },
-  ])('$row: may be saved - $saved', ({ uploadFailed, cause, saved }) => {
-    expect(neverSaved({ uploadFailed, cause })).toBe(!saved);
   });
 });
 
@@ -233,10 +208,12 @@ describe('sendFromSeat - the first message to a CLI', () => {
     const view = conversationView();
     const target = view.thread.id;
     const steps: string[] = [];
+
     const sendThreadMessage = vi.fn(() => {
       steps.push('server');
       return Promise.resolve({ messageId: 'm-1' });
     });
+
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: target },
       api: {
@@ -246,16 +223,22 @@ describe('sendFromSeat - the first message to a CLI', () => {
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     const composerSeed = createTestShellServices().composerSeed;
     composerSeed.put(target, { cli: CODEX });
     composerSeed.chooseFolder(target, 'C:/work');
     composerSeed.chooseCli(target, { model: 'old', effort: null });
+
     const preparePlace = vi.fn(() => {
       steps.push('computer');
-      if (picked !== null)
+
+      if (picked !== null) {
         composerSeed.chooseCli(target, { model: picked, effort: null });
+      }
+
       return Promise.resolve(place);
     });
+
     await sendFromSeat(feed, 'fix it', {
       composerSeed,
       target,
@@ -267,6 +250,7 @@ describe('sendFromSeat - the first message to a CLI', () => {
         preparePlace,
       },
     });
+
     return {
       feed,
       composerSeed,
@@ -284,11 +268,13 @@ describe('sendFromSeat - the first message to a CLI', () => {
     });
 
     expect(steps).toEqual(['computer', 'server']);
+
     expect(preparePlace).toHaveBeenCalledWith(
       target,
       { folder: 'C:/work' },
       [],
     );
+
     expect(sendThreadMessage).toHaveBeenCalledWith(
       target,
       'fix it',

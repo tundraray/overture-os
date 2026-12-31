@@ -86,6 +86,7 @@ import {
 
 const { queued, running, waiting, stopped, completed, failed } =
   TaskStatusSchema.enum;
+
 const { children } = WaitReasonSchema.enum;
 const { interrupt } = AgentMessageKindSchema.enum;
 
@@ -101,6 +102,7 @@ function shownResult(entry: StoredResult): ShownResult {
     procedureValue: _procedureValue,
     ...content
   } = entry.content;
+
   return { ...entry, content };
 }
 
@@ -201,11 +203,13 @@ export class ViewOperations {
     // A task without a session — not an agent's, or a defect — is not shown.
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
+
     // An open question, which the tree holds, changes the status only of an agent waiting for its children.
     const tree =
       task.status === waiting && task.waitReason === children
         ? await this.tasks.listTree(task.rootId, ownerId)
         : [];
+
     const [view] = await this.views([{ task, session, tree }], ownerId);
     return view;
   }
@@ -226,10 +230,12 @@ export class ViewOperations {
     scripts: BackgroundScript[];
   }> {
     const tree = await this.tree(rootId, ownerId);
+
     const [agents, confirmations] = await Promise.all([
       this.agentsOf(tree, ownerId),
       this.confirmationsOf(tree, installationId),
     ]);
+
     return {
       agents,
       confirmations,
@@ -242,9 +248,11 @@ export class ViewOperations {
     ownerId: string,
   ): Promise<AgentView[]> {
     const agents = agentTasksOf(tree);
+
     const found = await this.sessions.getMany(
       agents.map((task) => task.taskId),
     );
+
     return this.views(
       agents.flatMap((task) => {
         const session = found.get(task.taskId);
@@ -277,20 +285,24 @@ export class ViewOperations {
     limit,
   }: HistoryWindowRequest): Promise<HistoryWindow> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    if (afterSeq !== undefined)
+    if (afterSeq !== undefined) {
       return {
         entries: await this.pageAfter(task, ownerId, afterSeq, limit),
         // Entry 1 is the session's `task`, which is shown: a page after any later entry has older ones.
         hasOlder: afterSeq > 0,
       };
+    }
+
     const stored = await this.entries.pageBefore(
       task.taskId,
       beforeSeq,
       limit + 1,
     );
+
     const derived = (await this.derivedEntries(task, ownerId)).filter(
       (entry) => beforeSeq === undefined || entry.seq < beforeSeq,
     );
+
     const shown = [...(await this.shown(task, ownerId, stored)), ...derived];
     return {
       entries: shown.slice(-limit),
@@ -336,6 +348,7 @@ export class ViewOperations {
     ownerId: string,
   ): Promise<AgentHistoryEntry[]> {
     if (task.status !== stopped) return [];
+
     return stopEntries(
       { history: this.entries, messageRows: this.messageRows },
       { task, parent: await parentOf(this.tasks, task, ownerId) },
@@ -356,15 +369,19 @@ export class ViewOperations {
       stored,
       task.status === stopped,
     );
+
     const entries = await this.shownMessages.entries(ownerId, stored);
     return entries.map((entry) => {
       if (entry.kind === 'tool_result') return shownResult(entry);
       if (entry.kind === 'action_call') {
         const [call] = calls.get(entry.seq) ?? [];
-        if (call === undefined)
+        if (call === undefined) {
           throw new Error(`Call ${entry.content.call.callId} has no state`);
+        }
+
         return { ...entry, content: { call } };
       }
+
       return entry.kind === 'model_answer'
         ? {
             ...entry,
@@ -389,20 +406,25 @@ export class ViewOperations {
   ): Promise<AgentConfirmation[]> {
     // A question's input is the confirmation request and its result is the decision.
     const questions = tree.filter(isQuestion);
+
     const requests = questions.map((question) => ({
       question,
       ...QuestionInputSchema.parse(question.input),
     }));
+
     const displays = await this.registry.displays(
       requests.map(({ payload }) => payload),
     );
+
     return requests.map(
       ({ question, kind, payload }, index): AgentConfirmation => {
         const status = confirmationStatus(question.status);
+
         const resolved =
           status === 'resolved'
             ? ConfirmationResolutionSchema.parse(question.result)
             : null;
+
         const card = {
           decisionId: question.taskId,
           agentId: payload.agentId,
@@ -440,11 +462,13 @@ export class ViewOperations {
           resolvedAt: status === 'resolved' ? question.finishedAt : null,
           ...displays[index],
         };
+
         const confirmationKind = ConfirmationKindSchema.parse(kind);
         if (confirmationKind === AGENTS_ELICITATION_CONFIRMATION) {
           const request = ElicitationQuestionSchema.parse(
             question.input,
           ).payload;
+
           return {
             ...card,
             kind: confirmationKind,
@@ -454,6 +478,7 @@ export class ViewOperations {
             serverMessage: request.serverMessage,
           };
         }
+
         switch (confirmationKind) {
           case AGENTS_QUESTION_CONFIRMATION:
             return {
@@ -488,10 +513,12 @@ export class ViewOperations {
   async taskList(agentId: string, ownerId: string): Promise<AgentTasksView> {
     // The owner check first: the list is read only for the owner's session.
     const agent = await agentTask(this.tasks, agentId, ownerId);
+
     const [tasks, delegations] = await Promise.all([
       this.sessionTaskRows.list(agentId),
       this.delegationsOf(agent, ownerId),
     ]);
+
     return {
       delegations,
       tasks: tasks.map((task) => ({
@@ -512,18 +539,23 @@ export class ViewOperations {
   async run(agentId: string, ownerId: string): Promise<DeepAgentRun> {
     const task = await agentTask(this.tasks, agentId, ownerId).catch(
       (error: unknown) => {
-        if (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND')
+        if (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND') {
           throw runNotFound(agentId, error);
+        }
+
         throw error;
       },
     );
+
     const session = await this.sessions.get(agentId);
     if (
       task.parentId === null ||
       session?.origin.kind !== 'deep_agent' ||
       session.origin.subagent !== null
-    )
+    ) {
       throw runNotFound(agentId);
+    }
+
     const brief = await this.entries.taskText(agentId);
     return {
       origin: session.origin,
@@ -535,6 +567,7 @@ export class ViewOperations {
   private async tree(rootId: string, ownerId: string): Promise<Task[]> {
     const tasks = await this.tasks.listTree(rootId, ownerId);
     if (tasks.length === 0) throw agentNotFound(rootId);
+
     return tasks;
   }
 
@@ -551,18 +584,22 @@ export class ViewOperations {
     const tree = await this.tasks.listTree(agent.rootId, ownerId);
     const children = tree.filter((task) => task.parentId === agent.taskId);
     if (children.length === 0) return [];
+
     const found = await this.sessions.getMany(
       children.map((task) => task.taskId),
     );
+
     const callIds = new Set(
       [...found.values()].flatMap((session) =>
         session.startCallId === null ? [] : [session.startCallId],
       ),
     );
+
     const records = await this.entries.callRecords(agent.taskId, [...callIds]);
     const byId = new Map(children.map((task) => [task.taskId, task]));
     return records.flatMap((record) => {
       if (record.kind !== 'tool_sent') return [];
+
       return (record.content.taskIds ?? []).flatMap((childId) => {
         const task = byId.get(childId);
         const session = found.get(childId);
@@ -583,10 +620,12 @@ export class ViewOperations {
     ownerId: string,
   ): Promise<AgentView[]> {
     const tasks = agents.map(({ task }) => task);
+
     // Only a queued or running agent can have an `interrupt` waiting in its queue.
     const active = tasks.filter(
       ({ status }) => status === queued || status === running,
     );
+
     const interrupted =
       active.length === 0
         ? new Set<string>()
@@ -594,6 +633,7 @@ export class ViewOperations {
             active.map((task) => task.taskId),
             interrupt,
           );
+
     const waitingForSlot = await this.tasks.waitingForSlot(ownerId, tasks);
     return agents.map(({ task, session, tree }) =>
       toAgentView(task, session, {
@@ -611,8 +651,10 @@ export class ViewOperations {
     agentId: string,
   ): Promise<DeepAgentContent | null> {
     const session = await this.sessions.get(agentId);
-    if (session === undefined)
+    if (session === undefined) {
       throw new Error(`Agent ${agentId} has no session`);
+    }
+
     const version = await this.library.version(session.versionId);
     return version.kind === 'deep_agent' ? version.content : null;
   }
@@ -626,24 +668,30 @@ export class ViewOperations {
     const byAnswer = new Map<number, AnswerToolCall[]>();
     const answers = stored.filter((entry) => entry.kind === 'model_answer');
     const actions = stored.filter((entry) => entry.kind === 'action_call');
+
     const callIds = [
       ...answers.flatMap((answer) => answer.content.toolCalls),
       ...actions.map((action) => action.content.call),
     ].map((call) => call.callId);
+
     const parentIds = answers.flatMap((answer) =>
       answer.content.toolCalls
         .filter((call) => procedureNameOf(call.tool, call.server) !== null)
         .map((call) => call.callId),
     );
+
     const [records, operations] = await Promise.all([
       this.entries.callRecords(agentId, callIds),
       this.entries.procedureRecords(agentId, parentIds),
     ]);
+
     const all = foldCalls(
       [...answers, ...records, ...operations].sort((a, b) => a.seq - b.seq),
     );
+
     const calls = all.filter((call) => call.origin.kind !== 'procedure');
     const displays = await this.registry.displays(calls);
+
     const content = calls.some(
       ({ tool, server }) =>
         scriptNameOf(tool, server) !== null ||
@@ -651,13 +699,17 @@ export class ViewOperations {
     )
       ? await this.versionContent(agentId)
       : null;
+
     for (const [index, call] of calls.entries()) {
       const ofAnswer = byAnswer.get(call.answerSeq) ?? [];
       const name = procedureNameOf(call.tool, call.server);
+
       const definition = content?.procedures.find(
         (procedure) => procedure.name === name,
       );
+
       const agentIds = launchedAgentIds(call);
+
       ofAnswer.push({
         callId: call.callId,
         tool: call.tool,
@@ -673,8 +725,10 @@ export class ViewOperations {
           : { procedure: procedureView(definition, call, all, shownClosed) }),
         ...(agentIds === undefined ? {} : { agentIds }),
       });
+
       byAnswer.set(call.answerSeq, ofAnswer);
     }
+
     return byAnswer;
   }
 }
@@ -713,15 +767,18 @@ async function stopEntries(
   const visible = await deps.history.visible(task.taskId);
   const lastSeq = await deps.messageRows.lastSeq(task.taskId);
   const open = openCalls(visible);
+
   const internal = new Set(
     open
       .filter((call) => call.origin.kind === 'procedure')
       .map((call) => call.callId),
   );
+
   const records = [
     ...interruptedResults(open, stoppedAt),
     stopEvent(stoppedTogether(task, parent)),
   ];
+
   // Each record keeps its own kind and content; TypeScript cannot correlate them across the spread.
   return records
     .map(

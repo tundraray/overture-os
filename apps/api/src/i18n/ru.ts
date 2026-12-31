@@ -39,8 +39,10 @@ export const ru: ApiTexts = {
       },
       tasks: (names, more) => {
         const quoted = names.map((name) => `«${name}»`).join(', ');
-        if (names.length + more === 1)
+        if (names.length + more === 1) {
           return `Задача ${quoted} может использовать этот сервер.`;
+        }
+
         return `Этот сервер могут использовать задачи: ${quoted}${more === 0 ? '' : ` и ещё ${more}`}.`;
       },
     },

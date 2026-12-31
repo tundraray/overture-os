@@ -2,14 +2,7 @@ export {
   createCodeRunner,
   type BridgeRequest,
   type CodeRunner,
-  type CodeRunnerOptions,
   type RequestAnswer,
   type RunOutcome,
-  type RunRequest,
 } from './code-runner';
-export type {
-  FailReason,
-  RunBudgets,
-  RunLimits,
-  ScriptError,
-} from './executor/protocol';
+export type { FailReason, RunBudgets, RunLimits } from './executor/protocol';

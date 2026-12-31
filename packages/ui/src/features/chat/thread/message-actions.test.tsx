@@ -7,7 +7,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Announcer } from '../../../announcer';
+import { Announcer } from '../../../elements/announcer';
+import { Toaster } from '../../../elements/toaster';
+import { TooltipProvider } from '../../../elements/tooltip';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -20,8 +22,6 @@ import {
   waitFor,
   within,
 } from '../../../test-support';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
 
 import type { ThreadComponents } from './thread-context';
 import { Thread } from './thread.aui';
@@ -99,9 +99,11 @@ type Gate = { open: () => void; wait: Promise<void> };
 
 function createGate(): Gate {
   let open = () => {};
+
   const wait = new Promise<void>((resolve) => {
     open = resolve;
   });
+
   return { open, wait };
 }
 
@@ -113,18 +115,22 @@ describe('Message action bar — without overrides only «Copy», always reachab
     const { container } = renderThread(TWO_EXCHANGES);
 
     const roots = messageRoots(container);
+
     expect(roots.map((root) => root.dataset.role)).toEqual([
       'user',
       'assistant',
       'user',
       'assistant',
     ]);
+
     for (const root of roots) {
       expect(within(root).getAllByRole('button', { name: COPY })).toHaveLength(
         1,
       );
+
       expect(within(root).getAllByRole('button')).toHaveLength(1);
     }
+
     for (const forbidden of [
       /edit/i,
       /refresh/i,
@@ -136,12 +142,15 @@ describe('Message action bar — without overrides only «Copy», always reachab
     ]) {
       expect(screen.queryByRole('button', { name: forbidden })).toBeNull();
     }
+
     expect(container).not.toHaveTextContent(/\d+\s*\/\s*\d+/);
 
     await user.dblClick(screen.getByText('First question'));
+
     expect(screen.getAllByRole('textbox')).toEqual([
       screen.getByRole('textbox', { name: 'Message' }),
     ]);
+
     expect(screen.getByText('First question')).toBeInTheDocument();
   });
 
@@ -149,6 +158,7 @@ describe('Message action bar — without overrides only «Copy», always reachab
   it('during a run no message has «Copy»; every message has it again once the run ends', async () => {
     const user = userEvent.setup();
     const gate = createGate();
+
     const adapter: ChatModelAdapter = {
       async *run() {
         yield { content: [{ type: 'text', text: 'Partial' }] };
@@ -156,32 +166,39 @@ describe('Message action bar — without overrides only «Copy», always reachab
         yield { content: [{ type: 'text', text: 'Partial answer' }] };
       },
     };
+
     const { container } = renderThread(TWO_EXCHANGES.slice(0, 2), adapter);
 
     await user.type(
       screen.getByRole('textbox', { name: 'Message' }),
       'New question{Enter}',
     );
+
     expect(await screen.findByText('Partial')).toBeInTheDocument();
 
     const running = messageRoots(container);
+
     expect(running.map((root) => root.dataset.role)).toEqual([
       'user',
       'assistant',
       'user',
       'assistant',
     ]);
+
     expect(screen.queryByRole('button', { name: COPY })).toBeNull();
 
     await act(async () => {
       gate.open();
     });
+
     expect(await screen.findByText('Partial answer')).toBeInTheDocument();
+
     await waitFor(() => {
-      for (const root of messageRoots(container))
+      for (const root of messageRoots(container)) {
         expect(
           within(root).getByRole('button', { name: COPY }),
         ).toBeInTheDocument();
+      }
     });
   });
 
@@ -208,9 +225,11 @@ describe('Message action bar — without overrides only «Copy», always reachab
 
   it('a refused clipboard shows a notice and announces nothing', async () => {
     const user = userEvent.setup();
+
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
       new DOMException('denied', 'NotAllowedError'),
     );
+
     renderThread(TWO_EXCHANGES);
     render(<Toaster />);
 
@@ -244,16 +263,21 @@ describe('Message action bar — replies without text', () => {
     ]);
 
     const roots = messageRoots(container);
+
     expect(
       // One call is its own row, named by the tool (run-activity.md: a series of one step).
       within(roots[1]).getByRole('button', { name: /search/ }),
     ).toBeInTheDocument();
+
     expect(within(roots[1]).queryByRole('button', { name: COPY })).toBeNull();
     expect(within(roots[3]).queryByRole('button', { name: COPY })).toBeNull();
-    for (const reply of [roots[1], roots[3]])
+
+    for (const reply of [roots[1], roots[3]]) {
       expect(
         reply.querySelector('[data-slot="aui_assistant-message-footer"]'),
       ).toBeNull();
+    }
+
     expect(
       within(roots[0]).getByRole('button', { name: COPY }),
     ).toBeInTheDocument();

@@ -3,7 +3,7 @@
 import { UnplugIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { COMPACTING_ICON, MarkLine } from '../../../history-mark';
+import { COMPACTING_ICON, MarkLine } from '../../../elements';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { useCli } from './use-cli';

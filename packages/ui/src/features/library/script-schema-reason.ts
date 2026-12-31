@@ -22,6 +22,24 @@ function fieldAt(value: unknown, index: number): Record<string, unknown> {
     : {};
 }
 
+/** What is wrong with one part of a field, in plain words. */
+function partReason(
+  t: LibraryTranslator,
+  code: z.core.$ZodIssue['code'],
+  field: Record<string, unknown>,
+  part: FieldPart,
+): string {
+  if (code === 'custom') return t('scripts.errors.schema.nameRepeats');
+
+  if (field[part] === undefined) {
+    return t(`scripts.errors.schema.${PART_REASON[part].missing}`);
+  }
+
+  return part === 'type'
+    ? t('scripts.errors.schema.badType', { type: String(field.type) })
+    : t(`scripts.errors.schema.${PART_REASON[part].invalid}`);
+}
+
 /** One issue of a schema field in plain words: which field, then what is wrong with it. */
 function issueReason(
   t: LibraryTranslator,
@@ -32,27 +50,27 @@ function issueReason(
   if (typeof index !== 'number') {
     if (issue.code === 'too_small') return t('scripts.errors.schema.tooFew');
     if (issue.code === 'too_big') return t('scripts.errors.schema.tooMany');
+
     return t('scripts.errors.schema.notList');
   }
+
   const field = fieldAt(value, index);
   const position = index + 1;
+
   const where =
     typeof field.name === 'string' && field.name !== ''
       ? t('scripts.errors.schema.fieldNamed', { position, name: field.name })
       : t('scripts.errors.schema.field', { position });
-  if (!isPart(part))
+
+  if (!isPart(part)) {
     return t('scripts.errors.schema.at', {
       where,
       what: t('scripts.errors.schema.notObject'),
     });
-  const what =
-    issue.code === 'custom'
-      ? t('scripts.errors.schema.nameRepeats')
-      : field[part] === undefined
-        ? t(`scripts.errors.schema.${PART_REASON[part].missing}`)
-        : part === 'type'
-          ? t('scripts.errors.schema.badType', { type: String(field.type) })
-          : t(`scripts.errors.schema.${PART_REASON[part].invalid}`);
+  }
+
+  const what = partReason(t, issue.code, field, part);
+
   return t('scripts.errors.schema.at', { where, what });
 }
 

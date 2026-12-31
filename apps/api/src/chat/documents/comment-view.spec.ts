@@ -24,6 +24,7 @@ const comment: DocumentCommentRow = {
   resolvedAt: null,
   handedAt: AT,
 };
+
 const reply: DocumentCommentRow = {
   ...comment,
   id: 'reply',
@@ -54,6 +55,7 @@ describe('toDocumentComments', () => {
     resolvedAt: null,
     canDelete: false,
   };
+
   const shownReply = {
     id: 'reply',
     author: { id: ANNA, name: 'anna@example.com' },

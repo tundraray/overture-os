@@ -19,10 +19,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   MENU_ROW,
-} from '../../../dropdown-menu';
-import type { NotificationPermissionState } from '../../../lib/shell/notifications';
-import { ShellLink } from '../../../shell-link';
-import { useMediaQuery } from '../../../use-media-query';
+} from '../../../elements';
+import { useMediaQuery } from '../../../lib';
+import type { NotificationPermissionState } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 
 /** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {
@@ -82,6 +82,7 @@ export function ThreadNotificationsMenu({
               onChoose(null);
               return;
             }
+
             const parsed = NotificationLevelSchema.safeParse(value);
             if (parsed.success) onChoose(parsed.data);
           }}
@@ -124,12 +125,14 @@ function BrowserNotificationAction({
   onEnable,
 }: Pick<RowNotifications, 'permission' | 'onEnable'>) {
   const t = useTranslations('shell.thread');
-  if (permission === 'default')
+  if (permission === 'default') {
     return (
       <DropdownMenuItem onClick={onEnable} className={MENU_ROW}>
         {t('enableInBrowser')}
       </DropdownMenuItem>
     );
+  }
+
   return (
     <DropdownMenuItem
       className={MENU_ROW}

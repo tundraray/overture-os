@@ -77,10 +77,12 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const [deleting, setDeleting] = useState(false);
   const [grantingAdmin, setGrantingAdmin] = useState(false);
 
-  if (isNotFound(role.error))
+  if (isNotFound(role.error)) {
     return <ThreadNotice variant="record-not-found" section="roles" />;
+  }
+
   const data = role.data;
-  if (data === undefined)
+  if (data === undefined) {
     return (
       <RecordPlaceholder
         section="roles"
@@ -88,6 +90,7 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
         loadFailed={t('loadFailed')}
       />
     );
+  }
 
   const name = builtinRoleName(data.name, locale);
 
@@ -107,16 +110,19 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
 
   const kind = data.builtinKind;
   const copyAction = { label: t('copy'), onSelect: () => setCopying(true) };
-  const actions =
-    kind === 'super_admin'
-      ? []
-      : kind === 'everyone'
-        ? [copyAction]
-        : [
-            { label: t('rename'), onSelect: () => setRenaming(true) },
-            copyAction,
-            { label: t('remove'), onSelect: () => setDeleting(true) },
-          ];
+
+  const actionsOfRole = () => {
+    if (kind === 'super_admin') return [];
+    if (kind === 'everyone') return [copyAction];
+
+    return [
+      { label: t('rename'), onSelect: () => setRenaming(true) },
+      copyAction,
+      { label: t('remove'), onSelect: () => setDeleting(true) },
+    ];
+  };
+
+  const actions = actionsOfRole();
 
   return (
     <>
@@ -265,6 +271,7 @@ function RightsTab({
 /** "Members": read only, each name links to the user's page. */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
+
   const rows: DataTableRow[] = members.map((member) => ({
     key: member.id,
     name: member.name,

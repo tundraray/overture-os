@@ -67,11 +67,14 @@ const SILENT = new Set([
 ]);
 
 function resultText({ content }: ToolResult): string {
-  if (content === undefined || typeof content === 'string')
+  if (content === undefined || typeof content === 'string') {
     return content ?? '';
+  }
+
   return content
     .map((block) => {
       if (block.type === 'text') return block.text;
+
       return block.type === 'tool_reference'
         ? block.tool_name
         : `[${block.type}]`;
@@ -89,11 +92,13 @@ function exitCodeOf(
     const code = /^Exit code (\d+)/.exec(text)?.[1];
     return code === undefined ? undefined : Number(code);
   }
+
   // Another code than 0 that is no failure, such as a search without a match, comes as a remark.
   const isRemarked =
     typeof output === 'object' &&
     output !== null &&
     'returnCodeInterpretation' in output;
+
   return isRemarked ? undefined : 0;
 }
 
@@ -134,6 +139,7 @@ export function openTranslator({
     parent: string | null,
   ): void {
     const thought = textPart(thinking.join('\n\n')).text;
+
     emit({
       kind: 'answer',
       generationId: generationOf(messageId),
@@ -142,16 +148,20 @@ export function openTranslator({
       calls,
       ...(parent !== null && { parentCallId: parent }),
     });
+
     pieces.set(messageId, (pieces.get(messageId) ?? 0) + 1);
   }
 
   function flush(parent: string | null): void {
     const draft = drafts.get(parent);
     if (!draft) return;
+
     drafts.delete(parent);
     const { text, calls } = draft;
-    if (parent !== null && text.length > 0)
+    if (parent !== null && text.length > 0) {
       lastTexts.set(parent, text.join('\n\n'));
+    }
+
     for (const call of calls) open.set(call.callId, call);
     answer(draft, parent);
   }
@@ -159,6 +169,7 @@ export function openTranslator({
   function draftOf(messageId: string, parent: string | null): Draft {
     const current = drafts.get(parent);
     if (current?.messageId === messageId) return current;
+
     flush(parent);
     const draft: Draft = { messageId, text: [], thinking: [], calls: [] };
     drafts.set(parent, draft);
@@ -172,14 +183,18 @@ export function openTranslator({
     input: unknown,
   ): void {
     if (seen.has(callId)) return;
+
     seen.add(callId);
+
     const body =
       list.change(tool, callId, input) ?? callOf(tool, input, folder);
+
     draft().calls.push({ callId, ...body });
   }
 
   function close(callId: string, result: CallResult): void {
     if (!open.delete(callId)) return;
+
     background.delete(callId);
     emit({ kind: 'result', callId, ...result });
   }
@@ -190,14 +205,17 @@ export function openTranslator({
     outcome: 'success' | 'refused',
   ): void {
     const callId = randomUUID();
+
     emit({
       kind: 'answer',
       generationId: callId,
       text: '',
       calls: [{ callId, ...call } as CliCall],
     });
+
     emit({ kind: 'result', callId, outcome, text: '', cut: false });
   }
+
   const notice = (args: Notice): void =>
     tell(
       { name: 'cli_notice', args },
@@ -213,18 +231,22 @@ export function openTranslator({
   }: AssistantMessage): void {
     // The text of a failure comes with the end of the turn.
     if (error !== undefined) return;
+
     const draft = () => draftOf(id, parent);
+
     for (const block of content) {
-      if (block.type === 'text' && block.text !== '')
+      if (block.type === 'text' && block.text !== '') {
         draft().text.push(block.text);
-      else if (block.type === 'thinking' && block.thinking !== '')
+      } else if (block.type === 'thinking' && block.thinking !== '') {
         draft().thinking.push(block.thinking);
-      else if (
+      } else if (
         block.type === 'tool_use' &&
         mcpToolOf(block.name)?.server !== ACTIONS_SERVER
-      )
+      ) {
         addCall(draft, block.id, block.name, block.input);
+      }
     }
+
     // Nothing tells the end of a sub-agent's answer, and its call may run for long.
     if (parent !== null && drafts.get(parent)?.calls.length) flush(parent);
   }
@@ -233,21 +255,28 @@ export function openTranslator({
     const callId = block.tool_use_id;
     const call = open.get(callId);
     if (!call) return;
+
     list.created(callId, output);
     // The answer of a call left in the background only says that it has started.
     if (background.has(callId)) return;
+
     flush(callId);
     const isError = block.is_error === true;
+
     const said =
       (call.name === 'cli_agent' && lastTexts.get(callId)) || resultText(block);
+
     const { text, cut } = textPart(said);
+
     const exitCode =
       call.name === 'cli_command'
         ? exitCodeOf(isError, said, output)
         : undefined;
+
     let outcome: CliCallOutcome = isError ? 'error' : 'success';
     if (refused.has(callId)) outcome = 'refused';
     else if (isError && interrupted) outcome = 'interrupted';
+
     close(callId, {
       outcome,
       // The program words a stopped call as one the user has refused.
@@ -262,22 +291,27 @@ export function openTranslator({
     tool_use_result: output,
   }: UserMessage): void {
     if (typeof content === 'string') return;
+
     for (const block of content) {
       if (block.type !== 'tool_result') continue;
+
       flush(parent);
       onResult(block, output);
     }
   }
 
   function onStream(event: StreamEvent): void {
-    if (event.type === 'message_start') liveMessage = event.message.id;
-    else if (event.type === 'message_stop') flush(null);
-    else if (
+    if (event.type === 'message_start') {
+      liveMessage = event.message.id;
+    } else if (event.type === 'message_stop') {
+      flush(null);
+    } else if (
       liveMessage !== undefined &&
       event.type === 'content_block_delta' &&
       event.delta.type === 'text_delta'
-    )
+    ) {
       write(generationOf(liveMessage), event.delta.text);
+    }
   }
 
   function onTaskEnd({
@@ -286,7 +320,9 @@ export function openTranslator({
     summary,
   }: SDKTaskNotificationMessage): void {
     if (callId === undefined || !background.has(callId)) return;
+
     flush(callId);
+
     close(callId, {
       outcome: status === 'completed' ? 'success' : 'error',
       ...textPart(lastTexts.get(callId) ?? summary),
@@ -296,6 +332,7 @@ export function openTranslator({
   function onServers(servers: SDKSystemMessage['mcp_servers']): void {
     for (const { name, status } of servers) {
       if (status !== 'needs-auth' || signIns.has(name)) continue;
+
       signIns.add(name);
       notice({ kind: 'mcp_sign_in', server: name });
     }
@@ -308,13 +345,18 @@ export function openTranslator({
         return true;
       case 'task_started':
         tasks.set(message.task_id, message);
-        if (message.is_backgrounded && message.tool_use_id !== undefined)
+
+        if (message.is_backgrounded && message.tool_use_id !== undefined) {
           background.add(message.tool_use_id);
+        }
+
         return true;
       case 'task_updated': {
         const callId = tasks.get(message.task_id)?.tool_use_id;
-        if (message.patch.is_backgrounded && callId !== undefined)
+        if (message.patch.is_backgrounded && callId !== undefined) {
           background.add(callId);
+        }
+
         return true;
       }
       case 'task_notification':
@@ -327,8 +369,10 @@ export function openTranslator({
         emit({ kind: 'compacted', ok: true });
         return true;
       case 'status':
-        if (message.compact_result === 'failed')
+        if (message.compact_result === 'failed') {
           emit({ kind: 'compacted', ok: false });
+        }
+
         return true;
       case 'model_refusal_fallback':
         notice({
@@ -336,6 +380,7 @@ export function openTranslator({
           selected: message.original_model,
           actual: message.fallback_model,
         });
+
         return true;
       case 'local_command_output':
         answer(
@@ -347,6 +392,7 @@ export function openTranslator({
           },
           null,
         );
+
         return true;
       default:
         return false;
@@ -365,13 +411,16 @@ export function openTranslator({
         case 'stream_event':
           // Only the main agent's text is shown while it is written.
           if (message.parent_tool_use_id === null) onStream(message.event);
+
           return;
         case 'system':
           if (onSystem(message)) return;
       }
+
       const { type } = message;
       const kind = 'subtype' in message ? `${type}/${message.subtype}` : type;
       if (SILENT.has(type) || SILENT.has(kind)) return;
+
       const data = textPart(JSON.stringify(message)).text;
       tell({ name: 'cli_other', args: { title: kind, data } }, 'success');
     },
@@ -384,8 +433,10 @@ export function openTranslator({
     ): { call: CliCall | undefined } & Pick<CliPermission, 'subagentTask'> {
       const task = agentId === undefined ? undefined : tasks.get(agentId);
       const parent = task?.tool_use_id ?? null;
+
       const draft = () =>
         drafts.get(parent) ?? draftOf(`request-${callId}`, parent);
+
       addCall(draft, callId, tool, input);
       flush(parent);
       return {
@@ -406,15 +457,20 @@ export function openTranslator({
     finish(end: CliEnd['outcome'] | 'lost'): void {
       for (const parent of drafts.keys()) flush(parent);
       const nothing = { text: '', cut: false };
-      for (const [callId, { name }] of open)
-        if (end === 'lost') close(callId, { outcome: 'unknown', ...nothing });
-        else if (end === 'completed' && name === 'cli_command')
+
+      for (const [callId, { name }] of open) {
+        if (end === 'lost') {
+          close(callId, { outcome: 'unknown', ...nothing });
+        } else if (end === 'completed' && name === 'cli_command') {
           close(callId, {
             outcome: 'interrupted',
             ...nothing,
             withAnswer: true,
           });
+        }
+      }
     },
   };
 }
+
 export type Translator = ReturnType<typeof openTranslator>;

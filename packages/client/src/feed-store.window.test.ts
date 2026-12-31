@@ -31,21 +31,25 @@ function storeOver(script: Answer[]): {
   queries: HistoryQuery[];
 } {
   const queries: HistoryQuery[] = [];
+
   const api = {
     getConversation: vi.fn(async (_id: string, query: HistoryQuery) => {
       const answer = script[queries.length];
       queries.push(query);
       if (answer === undefined) throw new Error('read outside the script');
+
       return answer();
     }),
     unstarMessage: vi.fn(async () => undefined),
   } as unknown as ThreadsApiClient;
+
   const store = createFeedStore({
     source: { kind: 'thread', threadId: THREAD },
     api,
     announcer: silentAnnouncer,
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   return { store, queries };
 }
 
@@ -92,6 +96,7 @@ describe('feed-store - windows', () => {
       () => Promise.reject(new Error('network down')),
       () => conversationView({ entries: answers(48, 49), hasOlder: true }),
     ]);
+
     await store.load();
 
     await store.loadEarlier();
@@ -112,8 +117,10 @@ describe('feed-store - windows', () => {
       () => conversationView({ entries: answers(43) }),
       () => conversationView({ entries: [] }),
     ]);
+
     await store.load();
     const shown: number[][] = [];
+
     store.subscribe(() => {
       const seqs = seqsOf(store);
       if (seqs.join() !== shown.at(-1)?.join()) shown.push(seqs);
@@ -129,11 +136,13 @@ describe('feed-store - windows', () => {
       { afterSeq: 40 },
       { afterSeq: 42 },
     ]);
+
     // One change holds the match with both its sides; the rest of the history lands below it, nothing twice.
     expect(shown).toEqual([
       [38, 39, 40, 41, 42],
       [38, 39, 40, 41, 42, 43],
     ]);
+
     expect(store.getState().view?.hasOlder).toBe(true);
   });
 
@@ -160,12 +169,14 @@ describe('feed-store - windows', () => {
         conversationView({ entries: answers(48, 49, 50), nextAfterSeq: 50 }),
       () => conversationView({ entries: answers(51, 52), starredSeqs: [52] }),
     ]);
+
     const starredOf = (): number[] => {
       const { view } = store.getState();
       return view?.kind === 'thread'
         ? [...view.starredSeqs].sort((a, b) => a - b)
         : [];
     };
+
     await store.load();
     await store.load();
     await store.loadEarlier();
@@ -236,12 +247,14 @@ it.each<{
         seq: 10,
         content: { toolCalls: [call(done)] },
       });
+
     const { store, queries } = storeOver([
       () => conversationView({ entries: [parent(false), ...answers(11)] }),
       () => conversationView({ entries: [next] }),
       () => conversationView({ entries: [parent(true), ...answers(11), next] }),
       () => conversationView({ entries: [] }),
     ]);
+
     await store.load();
     await store.load();
     expect(seqsOf(store)).toEqual([10, 11, 12]);

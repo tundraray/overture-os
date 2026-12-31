@@ -2,6 +2,8 @@ import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
+import overture from '../../oxlint-rules.mjs';
+
 /**
  * The direction between the areas that live here: `shell` fills the shared shell of `@overture-os/ui` with the admin
  * panel and imports the others; `admin` → `account`. No area imports `shell`: what it takes from the shell comes from
@@ -11,6 +13,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 const AREAS_BELOW = { auth: [], account: [], admin: ['account'] };
 const AREAS = [...Object.keys(AREAS_BELOW), 'shell'];
 const AREA_TESTS = ['src/**/*.test.ts', 'src/**/*.test.tsx'];
+
 const areaRules = Object.entries(AREAS_BELOW).map(([area, below]) => ({
   files: [`src/features/${area}/**`],
   ignores: AREA_TESTS,
@@ -36,6 +39,14 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   ...areaRules,
+  {
+    plugins: { overture },
+    rules: {
+      'overture/blank-lines': 'error',
+      curly: ['error', 'multi-line', 'consistent'],
+      'no-nested-ternary': 'error',
+    },
+  },
   {
     // The shared layers below the areas see an area's types only, never its code.
     files: ['src/lib/**', 'src/components/**', 'src/hooks/**'],

@@ -29,10 +29,9 @@ import {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
-import { documentNumber } from '../../common/document-number';
-import { ASSISTANT_NAMES } from '../../i18n/texts';
-import { TaskReader } from '../../tracker/task-reader';
-import { stateOf } from '../../tracker/tracker-view';
+import { documentNumber } from '../../common';
+import { ASSISTANT_NAMES } from '../../i18n';
+import { stateOf, TaskReader } from '../../tracker/state';
 
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
@@ -87,8 +86,10 @@ export class MentionsService {
   ): Promise<MentionSnapshots> {
     const mentions: Mention[] = [];
     const files: FileSummary[] = [];
+
     const maxFileBytes =
       refs.length === 0 ? 0 : (await this.files.maxFileMb()) * MEGABYTE;
+
     for (const ref of refs) {
       const mentioned = await this.read(ownerId, ref);
       if (mentioned === undefined) {
@@ -96,6 +97,7 @@ export class MentionsService {
         this.logger.info('mention unavailable', { ownerId, ref });
         continue;
       }
+
       const file = await storedSnapshot(this.files, {
         ownerId,
         kind: ref.kind,
@@ -104,13 +106,16 @@ export class MentionsService {
         maxFileBytes,
         snapshotOf: { mentionedRootId: mentionedRootOf(ref) },
       });
+
       if (file !== undefined) files.push(file);
+
       mentions.push({
         ...ref,
         title: mentioned.title,
         text: file === undefined ? mentioned.text : null,
         fileId: file?.id ?? null,
       });
+
       // The snapshot's text never goes to the log.
       this.logger.info('mention snapshot', {
         ownerId,
@@ -119,6 +124,7 @@ export class MentionsService {
         fileId: file?.id ?? null,
       });
     }
+
     return { mentions, files };
   }
 
@@ -133,6 +139,7 @@ export class MentionsService {
   ): Promise<MentionOptionsResponse> {
     const titleFragment = query.q === '' ? undefined : query.q;
     const filter = titleFragment === undefined ? {} : { titleFragment };
+
     const [roots, documents, tasks] = await Promise.all([
       // One more: the current conversation may be among them.
       this.conversations.roots(ownerId, {
@@ -157,6 +164,7 @@ export class MentionsService {
         ...filter,
       }),
     ]);
+
     return {
       conversations: roots
         .map(toRootSession)
@@ -189,9 +197,11 @@ export class MentionsService {
     refs: readonly MentionRef[],
   ): Promise<MentionRef[]> {
     const distinct = distinctMentionRefs(refs);
+
     const open = await Promise.all(
       distinct.map((ref) => this.opens(ownerId, ref)),
     );
+
     return distinct.filter((_, index) => !open[index]);
   }
 
@@ -235,7 +245,9 @@ export class MentionsService {
   ): Promise<Mentioned | undefined> {
     const root = await this.conversationOps.root(threadId, ownerId);
     if (root === undefined) return undefined;
+
     const entries: AgentHistoryEntry[] = [];
+
     for (;;) {
       const page = await this.views.history({
         agentId: threadId,
@@ -243,9 +255,11 @@ export class MentionsService {
         afterSeq: entries.at(-1)?.seq ?? 0,
         limit: HISTORY_PAGE_SIZE,
       });
+
       entries.push(...page);
       if (page.length < HISTORY_PAGE_SIZE) break;
     }
+
     return {
       title:
         root.type === ASSISTANT_TASK_TYPE
@@ -258,6 +272,7 @@ export class MentionsService {
   private async assistantName(ownerId: string): Promise<string> {
     const user = await this.users.findById(ownerId);
     if (user === undefined) throw new Error(`User ${ownerId} has no row`);
+
     return assistantNameOf(user, ASSISTANT_NAMES);
   }
 
@@ -277,8 +292,10 @@ export class MentionsService {
     documentId: string,
   ) {
     // The rows are bound to the tree only, so the root is checked first.
-    if ((await this.conversationOps.root(threadId, ownerId)) === undefined)
+    if ((await this.conversationOps.root(threadId, ownerId)) === undefined) {
       return undefined;
+    }
+
     const id = documentNumber(documentId);
     return id === undefined
       ? undefined
@@ -291,8 +308,10 @@ export class MentionsService {
   ): Promise<Mentioned | undefined> {
     const row = await this.trackerTasks.findListed(taskId, ownerId);
     if (row === undefined) return undefined;
+
     const [reading] = await this.taskReader.read([row], ownerId);
     if (reading === undefined) throw new Error(`Task ${taskId} was not read`);
+
     const { title, instruction } = row.task;
     return {
       title,

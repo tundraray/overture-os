@@ -85,6 +85,7 @@ interface InheritedTail {
 function boundaryFields(boundary: ForkBoundary | undefined) {
   if (boundary === undefined) return null;
   if (boundary.kind === 'through') return boundary;
+
   return {
     kind: boundary.kind,
     seq: boundary.seq,
@@ -157,6 +158,7 @@ export class ConversationCopies {
     const { threadId, ownerId, boundary } = request;
     const startedAt = Date.now();
     const result = await this.forkOf(request);
+
     this.logger.info('agents.fork answered', {
       threadId,
       ownerId,
@@ -169,6 +171,7 @@ export class ConversationCopies {
           }),
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -178,45 +181,59 @@ export class ConversationCopies {
     boundary,
   }: ForkRequest): Promise<ForkResult> {
     const reason = await readForkRefusal(this.tasks, threadId, ownerId);
+
     const inherited =
       boundary === undefined
         ? undefined
         : await this.inheritedThrough(threadId, boundary);
+
     if (inherited === null) return { kind: 'not_a_message' };
+
     const throughSeq = inherited?.throughSeq;
     const edit = boundary?.kind === 'edit' ? boundary : undefined;
     // The edit takes the files of the message it replaces; without text it needs some.
     // The snapshot files of its mentions and open document are not among them: the edit brings its own.
     const keptFiles = inherited?.files ?? [];
-    if (edit?.text === '' && keptFiles.length === 0)
+    if (edit?.text === '' && keptFiles.length === 0) {
       return { kind: 'empty_edit' };
+    }
+
     const editedFiles = [...keptFiles, ...(edit?.snapshotFiles ?? [])];
     if (reason !== null) return { kind: 'refused', reason };
+
     const session = await this.sessions.get(threadId);
     const source = await this.sessionRows.root(threadId, ownerId);
-    if (session === undefined || source === undefined)
+    if (session === undefined || source === undefined) {
       throw new Error(`Conversation ${threadId} has no root session`);
+    }
+
     // The fork runs where the source's next turn would: on its saved choice, else its own.
     const turn = session.nextChoice ?? {
       model: session.model,
       reasoning: session.reasoning,
     };
+
     const run: RunStart = {
       version: await this.library.version(session.versionId),
       name: session.name,
       subagent: session.origin.subagent,
       model: turn.model,
     };
+
     const started = await this.starts.startRun(
       ownerId,
       { kind: 'restart', run },
       { parentId: null, callerModel: null },
     );
+
     const [first] = await this.history.through(threadId, 1);
-    if (first?.kind !== 'task')
+    if (first?.kind !== 'task') {
       throw new Error(`Conversation ${threadId} has no task entry first`);
+    }
+
     // An edit of the first message: the edited text is the fork's first entry, and the fork answers it.
     const firstEdited = edit !== undefined && throughSeq === 0;
+
     const firstEntry = firstEdited
       ? {
           text: edit.text,
@@ -231,6 +248,7 @@ export class ConversationCopies {
           screen: first.content.context?.screen,
           installationId: null,
         };
+
     const { agentId } = await this.starts.createAgent({
       task: {
         type: CHAT_TASK_TYPE,
@@ -272,16 +290,19 @@ export class ConversationCopies {
             withTasks: boundary === undefined,
           });
         }
+
         await this.sessionRows.titleRootIfEmpty(
           forkId,
           ownerId,
           source.title ?? '',
         );
+
         // A title typed by hand stays protected in the fork.
         await this.sessionRows.update(forkId, {
           titleSetByHand: source.titleSetByHand,
         });
-        if (edit !== undefined && !firstEdited)
+
+        if (edit !== undefined && !firstEdited) {
           await this.inbox.enqueue({
             recipientId: forkId,
             ownerId,
@@ -300,8 +321,10 @@ export class ConversationCopies {
             },
             revive: true,
           });
+        }
       },
     });
+
     started.done(agentId, agentId);
     return { kind: 'forked', threadId: agentId };
   }
@@ -319,6 +342,7 @@ export class ConversationCopies {
   async importConversation(request: ImportRequest): Promise<ImportResult> {
     const startedAt = Date.now();
     const result = await this.imported(request);
+
     this.logger.info('agents.importConversation answered', {
       ownerId: request.ownerId,
       bytes: Buffer.byteLength(request.text, 'utf8'),
@@ -326,6 +350,7 @@ export class ConversationCopies {
       ...importOutcomeFields(result),
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -336,31 +361,42 @@ export class ConversationCopies {
   }: ImportRequest): Promise<ImportResult> {
     const parsed = parseImportFile(text);
     if (parsed.kind === 'invalid') return parsed;
+
     const exported = parsed.file;
+
     const files = exported.files.map((file) => ({
       ...file,
       bytes: Buffer.from(file.data, 'base64'),
       newId: randomUUID(),
     }));
+
     const limitMb = await this.files.maxFileMb();
     const large = files.find((file) => exceedsFileLimit(file.bytes, limitMb));
-    if (large !== undefined)
+    if (large !== undefined) {
       return { kind: 'file_too_large', fileName: large.name, limitMb };
+    }
+
     const started = await this.starts.startRun(
       ownerId,
       { kind: 'builtin', builtinKey: CHAT_BUILTIN_KEY },
       { parentId: null, callerModel: null },
     );
+
     const fileIds = new Map(files.map((file) => [file.id, file.newId]));
     const mentionedRoots = mentionedRootsByFile(exported.entries);
+
     const [first, ...rest] = withNewFileIds(
       importedEntries(exported.entries),
       fileIds,
     );
-    if (first?.kind !== 'task')
+
+    if (first?.kind !== 'task') {
       throw new Error('An export file without its task entry first');
+    }
+
     const toolResults = withNewFileIds(exported.toolResults, fileIds);
     const task = first.content;
+
     const { agentId } = await this.starts.createAgent({
       task: { type: CHAT_TASK_TYPE, ownerId, waiting: true },
       start: {
@@ -375,7 +411,7 @@ export class ConversationCopies {
         firstEntryAt: new Date(first.createdAt),
       },
       after: async (rootId) => {
-        for (const file of files)
+        for (const file of files) {
           await this.files.importFile({
             id: file.newId,
             ownerId,
@@ -386,7 +422,10 @@ export class ConversationCopies {
             declaredType: file.mediaType,
             createdAt: new Date(file.createdAt),
           });
+        }
+
         const documentIds = new Map<number, number>();
+
         for (const document of exported.documents) {
           const row = await this.documents.create({
             conversationId: rootId,
@@ -400,10 +439,13 @@ export class ConversationCopies {
               updatedAt: new Date(document.updatedAt),
             },
           });
+
           documentIds.set(document.id, row.id);
         }
+
         const entries = withNewReportDocuments(rest, documentIds);
-        for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK)
+
+        for (let at = 0; at < entries.length; at += IMPORT_INSERT_CHUNK) {
           await this.messageRows.insert(
             entries.slice(at, at + IMPORT_INSERT_CHUNK).map((entry) => ({
               conversationId: rootId,
@@ -414,13 +456,18 @@ export class ConversationCopies {
               createdAt: new Date(entry.createdAt),
             })),
           );
-        for (const result of toolResults)
+        }
+
+        for (const result of toolResults) {
           await this.resultRows.insert({ taskId: rootId, ...result });
+        }
+
         await this.endInheritedHistory({
           targetId: rootId,
           throughSeq: (rest.at(-1) ?? first).seq,
           reason: IMPORTED_REASON,
         });
+
         await this.sessionRows.titleRootIfEmpty(
           rootId,
           ownerId,
@@ -428,6 +475,7 @@ export class ConversationCopies {
         );
       },
     });
+
     started.done(agentId, agentId);
     return {
       kind: 'imported',
@@ -446,18 +494,23 @@ export class ConversationCopies {
   private async copyHistory(request: HistoryCopy): Promise<void> {
     const startedAt = Date.now();
     const { sourceId, targetId, withTasks } = request;
+
     const throughSeq =
       request.throughSeq ?? (await this.messageRows.lastSeq(sourceId));
+
     const entries = await this.messageRows.copy(
       sourceId,
       targetId,
       FIRST_COPIED_SEQ,
       throughSeq,
     );
+
     const results = await this.resultRows.copy(sourceId, targetId, throughSeq);
+
     const tasks = withTasks
       ? await this.sessionTaskRows.copy(sourceId, targetId)
       : 0;
+
     const { eventSeq, closedCalls } = await this.endInheritedHistory({
       targetId,
       forkedFromId: sourceId,
@@ -470,6 +523,7 @@ export class ConversationCopies {
           }
         : {}),
     });
+
     this.logger.info('history copied', {
       sourceId,
       targetId,
@@ -500,6 +554,7 @@ export class ConversationCopies {
       openCalls(await this.history.visible(targetId)),
       new Date(),
     );
+
     const appended = await this.history.append(targetId, [
       ...closing,
       {
@@ -507,7 +562,9 @@ export class ConversationCopies {
         content: { event: HistoryEventSchema.enum.forked, reason, model: null },
       },
     ]);
+
     const eventSeq = appended.at(-1)!.seq;
+
     // The fork starts read through its last entry.
     await this.sessionRows.update(targetId, {
       forkedFromId,
@@ -515,6 +572,7 @@ export class ConversationCopies {
       seenThroughSeq: eventSeq,
       lastInputTokens,
     });
+
     return { eventSeq, closedCalls: closing.length };
   }
 
@@ -535,8 +593,10 @@ export class ConversationCopies {
     const entry = last?.seq === seq ? last : undefined;
     const throughSeq = inheritedThrough(entry, boundary);
     if (throughSeq === null) return null;
+
     const isMessage = entry?.kind === 'task' || entry?.kind === 'user_message';
     if (!isMessage) return { throughSeq, files: [] };
+
     return { throughSeq, files: attachedFiles(entry.content) };
   }
 }

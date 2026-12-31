@@ -128,24 +128,31 @@ export class AgentsRegistration
       history: this.history,
       logger: this.logger.child({ service: 'agents.partial-answer' }),
     };
+
     this.interruptHooks.register(PARTIAL_ANSWER_HOOK, async (task) => {
       await writePartialAnswer(partialAnswer, task, 'interrupt');
       await this.sessionRows.setFollowedByAssistant(task.taskId, false);
     });
+
     const sentCalls = {
       history: this.history,
       tasks: this.tasks,
       callRecords: this.callRecords,
       logger: this.logger.child({ service: 'agents.sent-calls' }),
     };
+
     this.endHooks.register(SENT_CALLS_HOOK, async (end) => {
-      if (AGENT_TASK_TYPES.includes(end.type))
+      if (AGENT_TASK_TYPES.includes(end.type)) {
         await closeSentCalls(sentCalls, end);
+      }
     });
+
     this.endHooks.register(PARTIAL_ANSWER_HOOK, async (end) => {
-      if (end.status === 'stopped')
+      if (end.status === 'stopped') {
         await writePartialAnswer(partialAnswer, end, 'stop');
+      }
     });
+
     const cliEnd = {
       history: this.history,
       sessions: this.sessions,
@@ -158,13 +165,15 @@ export class AgentsRegistration
       signals: this.signals,
       logger: this.logger.child({ service: 'agents.cli-end' }),
     };
+
     // Ahead of the delivered messages: the results of the calls precede the event that ends the turn.
     this.endHooks.register(CLI_END_HOOK, async (end) => {
       if (end.type === CLI_AGENT_TASK_TYPE) await endCliTurn(cliEnd, end);
     });
+
     this.endHooks.register(DELIVERED_MESSAGES_HOOK, async (end) => {
       // Only an agent has a history to write into.
-      if (AGENT_TASK_TYPES.includes(end.type))
+      if (AGENT_TASK_TYPES.includes(end.type)) {
         await writeDelivered(
           {
             history: this.history,
@@ -175,25 +184,32 @@ export class AgentsRegistration
           },
           end,
         );
+      }
     });
+
     this.endHooks.register(CONVERSATION_FAILED_HOOK, async (end) => {
       if (
         end.status === 'failed' &&
         end.parentId === null &&
         AGENT_TASK_TYPES.includes(end.type)
-      )
+      ) {
         await this.news.failed({
           rootId: end.rootId,
           ownerId: agentOwner(end),
         });
+      }
     });
+
     this.endHooks.register(CONVERSATION_STOPPED_HOOK, async (end) => {
-      if (end.status === 'stopped')
+      if (end.status === 'stopped') {
         await this.sessionRows.setFollowedByAssistant(end.taskId, false);
+      }
     });
+
     this.endHooks.register(SCRIPT_END_HOOK, async (end) => {
       if (end.type === CODE_RUN_TASK_TYPE) await this.codeRunTask.ended(end);
     });
+
     const reviewSummary = {
       tasks: this.tasks,
       history: this.history,
@@ -201,10 +217,13 @@ export class AgentsRegistration
       modelCalls: this.modelCalls,
       logger: this.logger.child({ service: 'agents.review' }),
     };
+
     this.endHooks.register(REVIEW_SUMMARY_HOOK, async (end) => {
-      if (end.type === MEMORY_REVIEW_TASK_TYPE)
+      if (end.type === MEMORY_REVIEW_TASK_TYPE) {
         await logReviewSummary(reviewSummary, end);
+      }
     });
+
     // The agent task types the runtime runs: every step builds and starts the task's agent anew (`AgentFactory`).
     for (const type of AGENT_TASK_TYPES) {
       this.handlers.register({
@@ -213,6 +232,7 @@ export class AgentsRegistration
         step: (ctx) => this.factory.step(ctx),
       });
     }
+
     this.handlers.register({
       type: CODE_RUN_TASK_TYPE,
       inputSchema: ScriptTaskInputSchema,
@@ -227,6 +247,7 @@ export class AgentsRegistration
   onApplicationBootstrap(): void {
     const startedAt = Date.now();
     this.registry.seal();
+
     this.logger.info('agents started', {
       tools: this.registry.toolNames(),
       allowHttpUrls: this.config.allowHttpUrls,

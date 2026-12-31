@@ -19,7 +19,6 @@ export interface StepMessage {
   /** Message kind of the upper layer; `child_finished` is the runtime's own. */
   readonly kind: string;
   readonly payload: unknown;
-  readonly revive: boolean;
   readonly createdAt: Date;
 }
 

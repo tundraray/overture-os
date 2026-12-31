@@ -130,8 +130,10 @@ function YAxis({
  * tilted, and thinned only when even tilted ones would overlap.
  */
 function xLabelLayout(labels: readonly string[], band: number) {
-  if (longestOf(labels) * LABEL_CHAR <= band)
+  if (longestOf(labels) * LABEL_CHAR <= band) {
     return { labels, tilted: false, every: 1, height: LABEL_LINE };
+  }
+
   const short = labels.map(shortLabel);
   return {
     labels: short,
@@ -170,10 +172,12 @@ function AxisPlot({ chart, width }: PlotProps) {
   const { labels, left, plotWidth } = useYAxis(scale.ticks, width);
   const band = plotWidth / chart.points.length;
   const x = (i: number) => left + (i + 0.5) * band;
+
   const xLabels = xLabelLayout(
     chart.points.map((p) => p.label),
     band,
   );
+
   const barWidth = (band * 0.8) / chart.series.length;
   return (
     <Drawing
@@ -189,7 +193,7 @@ function AxisPlot({ chart, width }: PlotProps) {
         right={width - RIGHT}
       />
       {chart.series.map((_, s) => {
-        if (chart.variant === 'bar')
+        if (chart.variant === 'bar') {
           return chart.points.map((point, i) => {
             const value = point.values[s] ?? null;
             return value === null ? null : (
@@ -204,13 +208,17 @@ function AxisPlot({ chart, width }: PlotProps) {
               />
             );
           });
+        }
+
         // Runs of present values: each run is one line, and in an area chart one filled shape down to zero.
         const runs: { i: number; value: number }[][] = [];
+
         for (const [i, point] of chart.points.entries()) {
           const value = point.values[s] ?? null;
           if (value === null) runs.push([]);
           else (runs.at(-1) ?? runs[runs.push([]) - 1]).push({ i, value });
         }
+
         return (
           <g key={s}>
             {runs
@@ -221,6 +229,7 @@ function AxisPlot({ chart, width }: PlotProps) {
                     ({ i, value }, k) => `${k ? 'L' : 'M'}${x(i)},${y(value)}`,
                   )
                   .join(' ');
+
                 return (
                   <g key={r}>
                     {chart.variant === 'area' && (
@@ -322,14 +331,18 @@ function PieSlices({ chart, width }: PlotProps) {
   const radius = PIE_SIZE / 2 - 8;
   const inner = radius * 0.55;
   let angle = -Math.PI / 2;
+
   const at = (r: number, a: number) =>
     `${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}`;
+
   return shares.map((share, i) => {
     if (share === null || share === 0 || total === 0) return null;
+
     const sweep = (share / total) * Math.PI * 2;
     const start = angle;
     angle += sweep;
-    if (sweep >= Math.PI * 2 - 1e-6)
+
+    if (sweep >= Math.PI * 2 - 1e-6) {
       return (
         <circle
           key={i}
@@ -341,6 +354,8 @@ function PieSlices({ chart, width }: PlotProps) {
           strokeWidth={radius - inner}
         />
       );
+    }
+
     const large = sweep > Math.PI ? 1 : 0;
     return (
       <path
@@ -431,16 +446,25 @@ const PLOTS: Record<Chart['variant'], (props: PlotProps) => ReactNode> = {
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return;
+
     const measure = () => setWidth(element.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
+
   return [ref, width] as const;
+}
+
+function legendNames(chart: Chart) {
+  if (chart.variant === 'pie') return chart.points.map((p) => p.label);
+
+  return chart.variant === 'scatter' ? chart.series.slice(1) : chart.series;
 }
 
 /** Bounded, static chart from validated numeric values; nulls are gaps, never zeroes. */
@@ -450,6 +474,7 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
     given.variant === 'pie' && given.points.length > CHART_COLORS
       ? { ...given, variant: 'bar' }
       : given;
+
   const Plot = PLOTS[chart.variant];
   const [plotRef, width] = useWidth();
   return (
@@ -463,15 +488,7 @@ export function PresentationChart({ chart: given }: { chart: Chart }) {
       <div ref={plotRef} className="mt-2">
         <Plot chart={chart} width={width} />
       </div>
-      <Legend
-        names={
-          chart.variant === 'pie'
-            ? chart.points.map((p) => p.label)
-            : chart.variant === 'scatter'
-              ? chart.series.slice(1)
-              : chart.series
-        }
-      />
+      <Legend names={legendNames(chart)} />
       <ValuesTable chart={chart} />
     </figure>
   );

@@ -3,8 +3,8 @@
 import { libraryApi } from '@overture-os/client';
 import type { TrainingView } from '@overture-os/contracts';
 
-import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { useResource } from '../../use-resource';
+import { useResource } from '../../lib';
+import { useReloadOnThreadChange } from '../../lib/shell';
 
 /** A training read on open and, once it is read, again on each live change of its conversation. */
 export function useTrainingView(
@@ -16,6 +16,7 @@ export function useTrainingView(
     `training:${agentId}:${trainingId}`,
     'library',
   );
+
   // The training's conversation is its root's: its id is the training's.
   useReloadOnThreadChange(data === undefined ? null : trainingId, reload);
   return data;

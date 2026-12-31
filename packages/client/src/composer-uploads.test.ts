@@ -65,6 +65,7 @@ describe('attach checks each file against the limit', () => {
       currentUser: { getState: () => ({ user: null }) },
       logger: { warn: () => {} },
     });
+
     attachFiles({
       composerSeed,
       target: NEW_THREAD_TARGET,
@@ -73,10 +74,13 @@ describe('attach checks each file against the limit', () => {
       uploadFile,
       logger: { info: () => {}, error: () => {} },
     });
+
     const state = composerSeed.getState();
+
     expect(
       (state.files.get(NEW_THREAD_TARGET) ?? []).map((tile) => tile.file.name),
     ).toEqual(tiles);
+
     expect(state.refusals.get(NEW_THREAD_TARGET)).toEqual(refusal);
   });
 });

@@ -7,27 +7,29 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { isRowShown, type NotificationCentreStore } from '@overture-os/client';
 import {
+  ATTENTION_GROUPS,
   threadPath,
   type ConversationState,
   type ThreadListItem,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { ConversationStateGlyph } from '../../conversation-state';
-import { formatListTime } from '../../formats';
-import { nearestSurvivingKey } from '../../history-focus';
-import { useAccess, useShellServices } from '../../lib/shell/shell-services';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { PageContainer } from '../../page-container';
-import { ReadError } from '../../read-error';
-import { ShellLink } from '../../shell-link';
-import { ShowMoreButton } from '../../show-more-button';
-import { Skeleton } from '../../skeleton';
-import { useNow } from '../../use-now';
+import {
+  Button,
+  ConversationStateGlyph,
+  PageContainer,
+  ReadError,
+  ShowMoreButton,
+  Skeleton,
+} from '../../elements';
+import { formatListTime, nearestSurvivingKey, useNow } from '../../lib';
+import {
+  useAccess,
+  useConversationName,
+  useShellServices,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
-/** The groups of the centre in screen order. */
-const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;
-type Group = (typeof GROUPS)[number];
+type Group = (typeof ATTENTION_GROUPS)[number];
 
 /** The counts' field of each group. */
 const COUNT_OF = {
@@ -61,6 +63,7 @@ export function NotificationCentreScreen() {
   const { notificationCentre: store } = useShellServices();
   const access = useAccess();
   const t = useTranslations('notificationCentre');
+
   const {
     status,
     threads: loaded,
@@ -74,9 +77,11 @@ export function NotificationCentreScreen() {
     store.getState,
     store.getInitialState,
   );
+
   const threads = loaded.filter(({ id, projectId }) =>
     isRowShown(access, { threadId: id, projectId }),
   );
+
   const rootRef = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLParagraphElement>(null);
   const [marked, setMarked] = useState(false);
@@ -86,27 +91,32 @@ export function NotificationCentreScreen() {
   // Set by a successful «Mark all as read»: focus goes to the first waiting row once the centre is read again.
   const focusAfterMark = useRef(false);
 
-  const ids = GROUPS.flatMap((group) =>
+  const ids = ATTENTION_GROUPS.flatMap((group) =>
     rowsOf(threads, group).map((thread) => thread.id),
   );
 
   const focusRow = (threadId: string | undefined): void => {
     focused.current = threadId ?? null;
-    if (threadId === undefined) emptyRef.current?.focus();
-    else
+
+    if (threadId === undefined) {
+      emptyRef.current?.focus();
+    } else {
       rootRef.current
         ?.querySelector<HTMLElement>(rowSelector(threadId))
         ?.focus();
+    }
   };
 
   useLayoutEffect(() => {
     const before = shownIds.current;
     shownIds.current = ids;
+
     if (focusAfterMark.current) {
       focusAfterMark.current = false;
       focusRow(rowsOf(threads, 'waiting_for_you')[0]?.id);
       return;
     }
+
     const left = focused.current;
     if (left === null || ids.includes(left)) return;
     // Focus went elsewhere before the row left: nothing to hand on.
@@ -117,16 +127,20 @@ export function NotificationCentreScreen() {
       focused.current = null;
       return;
     }
+
     focusRow(nearestSurvivingKey(before, left, (id) => ids.includes(id)));
   });
 
   const markAll = async (): Promise<void> => {
     if (store.getState().marking) return;
+
     setMarked(false);
+
     if (!(await store.markAllSeen())) {
       toast.error(t('markFailed'));
       return;
     }
+
     focusAfterMark.current = true;
     setMarked(true);
   };
@@ -162,7 +176,7 @@ export function NotificationCentreScreen() {
         {status === 'ready' && ids.length > 0 && (
           <>
             {toMark && <MarkAllButton marking={marking} onMark={markAll} />}
-            {GROUPS.map((group) => (
+            {ATTENTION_GROUPS.map((group) => (
               <GroupSection
                 key={group}
                 group={group}
@@ -228,6 +242,7 @@ function GroupSection({
   const tThread = useTranslations('shell.thread');
   const conversationName = useConversationName();
   if (rows.length === 0) return null;
+
   const name = t(`groups.${group}`);
   return (
     <section className="flex flex-col gap-1">
@@ -295,10 +310,12 @@ function MorePages({
   const t = useTranslations('notificationCentre');
   if (nextCursor === null) return null;
   if (loadingMore) return <RowsSkeleton />;
-  if (failed)
+  if (failed) {
     return (
       <ReadError text={t('loadFailed')} onRetry={() => void store.loadMore()} />
     );
+  }
+
   return (
     <ShowMoreButton
       label={t('showMore')}

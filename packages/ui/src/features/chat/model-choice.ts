@@ -10,5 +10,6 @@ export function pickerPlace(
 ): PickerPlace {
   if (feed === null) return 'none';
   if (feed.view === null) return 'skeleton';
+
   return feed.view.kind === 'thread' ? 'button' : 'none';
 }

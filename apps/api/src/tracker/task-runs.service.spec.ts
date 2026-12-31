@@ -10,7 +10,6 @@ import type {
 
 import {
   assignNamed,
-  clockAt,
   silentLogger,
   taskRow,
   transactionsOver,
@@ -25,6 +24,7 @@ async function passTwice(task: TrackerTaskRow, now: string) {
   const readAsDue = structuredClone(rows);
   const sent: string[] = [];
   const runs: NewTrackerTaskRunRow[] = [];
+
   const service = new TaskRunsService(
     transactionsOver(rows),
     {
@@ -55,9 +55,10 @@ async function passTwice(task: TrackerTaskRow, now: string) {
         sent.push(text);
       },
     } as unknown as ConversationsService,
-    clockAt(now),
     silentLogger,
   );
+
+  vi.setSystemTime(now);
   await service.pass();
   await service.pass();
   return {
@@ -66,6 +67,10 @@ async function passTwice(task: TrackerTaskRow, now: string) {
     nextRunAt: task.nextRunAt?.toISOString() ?? null,
   };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 // Red if a term two passes have read is sent by both, or every term missed while the server was down gets a run.
 it.each<{

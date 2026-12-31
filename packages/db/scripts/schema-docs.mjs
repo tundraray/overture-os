@@ -24,13 +24,16 @@ function readTables() {
 function namedIn(node) {
   let call = node;
   let name;
+
   while (ts.isCallExpression(call) || ts.isPropertyAccessExpression(call)) {
     if (ts.isCallExpression(call)) {
       const [first] = call.arguments;
       name = first && ts.isStringLiteral(first) ? first.text : undefined;
     }
+
     call = call.expression;
   }
+
   return name;
 }
 
@@ -43,7 +46,9 @@ function noteOf(node, source) {
     .getLeadingCommentRanges(source, node.getFullStart())
     ?.map(({ pos, end }) => source.slice(pos, end))
     .findLast((text) => text.startsWith('/**'));
+
   if (comment === undefined) return '';
+
   return comment
     .replaceAll(/^\/\*\*|\*\/$/g, '')
     .replaceAll(/^\s*\* ?/gm, '')
@@ -60,24 +65,31 @@ function noteOf(node, source) {
 /** Notes of the columns by `table.column`. */
 function readNotes() {
   const notes = new Map();
+
   for (const file of readdirSync(SCHEMA)) {
     const source = readFileSync(new URL(file, SCHEMA), 'utf8');
+
     const visit = (node) => {
       if (
         ts.isCallExpression(node) &&
         node.expression.getText() === 'app.table'
       ) {
         const [name, columns] = node.arguments;
+
         for (const column of columns.properties) {
           const key =
             namedIn(column.initializer) ?? snakeCase(column.name.getText());
+
           notes.set(`${name.text}.${key}`, noteOf(column, source));
         }
       }
+
       ts.forEachChild(node, visit);
     };
+
     visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
   }
+
   return notes;
 }
 
@@ -100,6 +112,7 @@ const primaryKeyOf = (table) => [
 
 function tableBlock(table, notes) {
   const keys = new Set(primaryKeyOf(table));
+
   const rows = Object.values(table.columns).map((column) => {
     const links = foreignKeysOf(table)
       .filter(({ columnsFrom }) => columnsFrom.includes(column.name))
@@ -107,16 +120,19 @@ function tableBlock(table, notes) {
         ({ tableTo, columnsFrom, columnsTo, onDelete }) =>
           `\`${tableTo}.${columnsTo[columnsFrom.indexOf(column.name)]}\`, ${onDelete}`,
       );
+
     const type = [
       column.type,
       column.notNull ? '' : ' null',
       column.default === undefined ? '' : ` = ${column.default}`,
       column.generated ? ' generated' : '',
     ].join('');
+
     const name = `\`${column.name}\`${keys.has(column.name) ? ' PK' : ''}`;
     const note = notes.get(`${table.name}.${column.name}`) ?? '';
     return [name, `\`${type}\``, links.join('; '), note];
   });
+
   const unique = [
     ...Object.values(table.uniqueConstraints).map(
       ({ columns }) => `(${columns.join(', ')})`,
@@ -128,9 +144,11 @@ function tableBlock(table, notes) {
         return `(${over.join(', ')})${where ? ` where ${shortSql(where)}` : ''}`;
       }),
   ];
+
   const checks = Object.values(table.checkConstraints).map(({ value }) =>
     shortSql(value),
   );
+
   return [
     '| Column | Type | Reference, on delete | Note |',
     '|---|---|---|---|',
@@ -153,9 +171,11 @@ function diagramBlock(tables) {
       return `    ${tableTo} ${required ? '||' : '|o'}--${single ? 'o|' : 'o{'} ${table.name} : "${columnsFrom.join(', ')}"`;
     }),
   );
+
   const alone = tables
     .filter(({ name }) => !links.some((link) => link.includes(` ${name} `)))
     .map(({ name }) => `    ${name}`);
+
   return ['```mermaid', 'erDiagram', ...links, ...alone, '```'].join('\n');
 }
 
@@ -167,6 +187,7 @@ const notes = readNotes();
 const text = readFileSync(DOCUMENT, 'utf8').replaceAll('\r\n', '\n');
 
 const described = [...text.matchAll(TABLE_BLOCK)].map(([, , name]) => name);
+
 const wrong = [
   ...[...tables.keys()]
     .filter((name) => !described.includes(name))
@@ -175,6 +196,7 @@ const wrong = [
     .filter((name, at) => !tables.has(name) || described.indexOf(name) !== at)
     .map((name) => `block of a missing or repeated table ${name}`),
 ];
+
 if (wrong.length > 0) throw new Error(`docs/database.md: ${wrong.join('; ')}`);
 
 const filled = text
@@ -183,6 +205,7 @@ const filled = text
     const inSection = [...section.matchAll(TABLE_BLOCK)].map(([, , name]) =>
       tables.get(name),
     );
+
     return section
       .replaceAll(
         TABLE_BLOCK,
@@ -195,4 +218,5 @@ const filled = text
       );
   })
   .join('');
+
 writeFileSync(DOCUMENT, filled);

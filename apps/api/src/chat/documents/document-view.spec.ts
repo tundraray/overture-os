@@ -49,6 +49,7 @@ describe('toDocument', () => {
     'updatedAt',
     'writing',
   ];
+
   const edited = [
     ...read,
     'person',
@@ -95,6 +96,7 @@ describe('toDocument', () => {
       proposalBase: null,
       ...change,
     };
+
     expect(toDocument({ access: 'view', item: written }, false).writing).toBe(
       writing,
     );

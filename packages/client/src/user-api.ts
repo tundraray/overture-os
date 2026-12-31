@@ -50,6 +50,7 @@ async function saveLanguage(language: Language): Promise<void> {
 /** 204; the user's default notification level. */
 async function saveNotificationLevel(level: NotificationLevel): Promise<void> {
   const body: NotificationLevelBody = { level };
+
   await apiRequest({
     path: '/api/auth/me/notification-level',
     method: 'PUT',
@@ -66,6 +67,7 @@ async function saveTheme(theme: ThemeId | null): Promise<void> {
 /** 204; an empty name brings the default back; 400 `VALIDATION_FAILED` for a name over the limit. */
 async function saveAssistantName(name: string): Promise<void> {
   const body: AssistantNameBody = { name };
+
   await apiRequest({
     path: '/api/auth/me/assistant-name',
     method: 'PUT',

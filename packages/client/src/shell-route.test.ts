@@ -46,6 +46,7 @@ describe('lib/shell-route', () => {
     'builds $path for thread id "$id" and parses it back to the same id',
     ({ id, path }) => {
       expect(threadPath(id)).toBe(path);
+
       expect(parseShellRoute(threadPath(id))).toEqual({
         kind: 'chat',
         threadId: id,
@@ -55,6 +56,7 @@ describe('lib/shell-route', () => {
 
   // the user's library pages; `new/agent` is parsed before a record id, and a deep agent has no form.
   const libraryList = { kind: 'library', page: { kind: 'list' } };
+
   it.each([
     { pathname: '/library', expected: libraryList },
     {
@@ -106,6 +108,7 @@ describe('lib/shell-route', () => {
   );
 
   const usersList = { kind: 'admin', section: 'users', page: { kind: 'list' } };
+
   it.each([
     { pathname: '/admin', expected: usersList },
     {
@@ -168,16 +171,20 @@ describe('lib/shell-route', () => {
 
   it('builds panel addresses that parse back to the same section and page', () => {
     expect(adminPath('roles')).toBe('/admin/roles');
+
     expect(adminRecordPath('servers', 'my srv/1')).toBe(
       '/admin/servers/my%20srv%2F1',
     );
+
     expect(parseShellRoute(adminRecordPath('servers', 'new'))).toEqual({
       kind: 'admin',
       section: 'servers',
       page: { kind: 'record', key: 'new' },
     });
+
     expect(adminNewPath('sign-in')).toBe('/admin/sign-in/new');
     expect(adminNewPath('servers')).toBe('/admin/register-server');
+
     expect(adminRecordTabPath('servers', 'a/b', 'access')).toBe(
       '/admin/servers/a%2Fb/access',
     );
@@ -190,6 +197,7 @@ describe('lib/shell-route', () => {
     section: 'library',
     page: { kind: 'list', tab },
   });
+
   it.each([
     { pathname: '/admin/library', expected: libraryTab('system') },
     { pathname: '/admin/library/plugins', expected: libraryTab('plugins') },
@@ -228,10 +236,12 @@ describe('lib/shell-route', () => {
 
   it('encodes a record id and a tab into an address that parses back to the same page', () => {
     expect(recordPath('a/b')).toBe('/library/a%2Fb');
+
     expect(parseShellRoute(recordPath('a/b'))).toEqual({
       kind: 'library',
       page: { kind: 'record', id: 'a/b' },
     });
+
     expect(memoryPath('a/b')).toBe('/library/a%2Fb/memory');
     expect(adminMemoryPath('a/b')).toBe('/admin/library/a%2Fb/memory');
   });

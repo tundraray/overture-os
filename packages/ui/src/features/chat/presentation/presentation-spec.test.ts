@@ -10,6 +10,7 @@ const report = {
     { kind: 'progress', label: 'Tasks', completed: 2, total: 3 },
   ],
 };
+
 const success = { server: null, state: 'done', outcome: 'success' };
 
 describe('committed presentation', () => {

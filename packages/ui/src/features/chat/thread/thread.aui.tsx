@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   type FC,
+  type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
@@ -28,15 +29,20 @@ import {
   type UnreadRange,
 } from '@overture-os/client';
 
-import { Button } from '../../../button';
-import { ChatFeed, ChatFrame } from '../../../chat';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { UPPER_THIRD_CLASS } from '../../../search-result';
-import { Skeleton } from '../../../skeleton';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { cn } from '../../../utils';
+import {
+  Button,
+  ChatFeed,
+  ChatFrame,
+  Skeleton,
+  TooltipIconButton,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import {
+  useBesideTab,
+  useShellServices,
+  useThreadTaken,
+} from '../../../lib/shell';
+import { UPPER_THIRD_CLASS } from '../../../shared';
 import { NewDivider } from '../cards/event-line';
 import { CliClosed, useCliClosed } from '../cli/cli-closed';
 import { CliCompacting } from '../cli/cli-lines';
@@ -168,6 +174,7 @@ const ThreadRoot: FC<{
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
+
   const training = useThreadTraining();
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
@@ -178,18 +185,23 @@ const ThreadRoot: FC<{
   // The column takes files where a composer with tiles stands — the seeded one, or a trainer's while it takes a
   // message.
   const attach = useAttachFiles(seedTarget);
+
   const trainer =
     training !== null && isTrainerConversation(training) ? training : null;
+
   const takesFiles = useTakesMessages();
   // The training line in a training.
   const trainerPlaceholder = t('training.placeholder');
+
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
   );
+
   const dividerSeq = useAuiState((s) =>
     newDividerSeq(s.thread.messages, unread, windowStart),
   );
+
   useOpenOnNewDivider({
     feedRef,
     unread,
@@ -198,14 +210,121 @@ const ThreadRoot: FC<{
     mark,
     historyPending,
   });
+
   // A quote goes over the field only where the seeded composer stands — the conversation and the beside one.
   const cliClosed = useCliClosed();
+
   const takesQuote =
     seedTarget !== undefined &&
     !DeletedNotice &&
     training === null &&
     cliClosed === null;
+
   const placement = useThreadComposerPlacement();
+
+  const conversationComposer = (): ReactNode =>
+    seedTarget === undefined ? (
+      <Composer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        chip={null}
+      />
+    ) : (
+      <SeededComposer
+        sendBlocked={sendBlocked}
+        placeholder={placeholder}
+        target={seedTarget}
+      />
+    );
+
+  const composerArea = (): ReactNode => {
+    if (DeletedNotice) return <DeletedNotice />;
+    if (trainer !== null) {
+      return (
+        <TrainerFooter
+          training={trainer}
+          target={seedTarget}
+          composer={
+            <>
+              <FeedTray />
+              {seedTarget === undefined ? (
+                <Composer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  chip={null}
+                />
+              ) : (
+                <TrainerComposer
+                  sendBlocked={sendBlocked}
+                  placeholder={trainerPlaceholder}
+                  target={seedTarget}
+                />
+              )}
+            </>
+          }
+        />
+      );
+    }
+    if (training !== null) {
+      return (
+        <>
+          <FeedTray />
+          <TrainingLine testRun={training.testRun} />
+        </>
+      );
+    }
+
+    return (
+      <>
+        {ArchivedNotice && <ArchivedNotice />}
+        <FeedTray />
+        {cliClosed === null ? (
+          conversationComposer()
+        ) : (
+          <CliClosed reason={cliClosed} />
+        )}
+      </>
+    );
+  };
+
+  const feedBody = (): ReactNode => {
+    if (Feed) {
+      return (
+        <div data-slot="aui_feed-replacement" className="mb-6 px-2">
+          <Feed />
+        </div>
+      );
+    }
+    if (historyPending) return <ThreadHistorySkeleton />;
+
+    return (
+      <>
+        <AuiIf condition={isHistoryLoadingView}>
+          <ThreadHistorySkeleton />
+        </AuiIf>
+
+        {FeedHeader && (
+          <div
+            data-slot="aui_feed-header"
+            className="mb-6 flex flex-col gap-y-3 px-2"
+          >
+            <FeedHeader />
+          </div>
+        )}
+
+        <ThreadLoadEarlier />
+        {isEmpty && EmptyPage && <EmptyPage />}
+
+        <ChatFeed data-slot="aui_message-group">
+          <ThreadPrimitive.Messages>
+            {() => <ThreadMessage />}
+          </ThreadPrimitive.Messages>
+        </ChatFeed>
+        <CliCompacting />
+        <ThoughtAnnouncer />
+      </>
+    );
+  };
 
   return (
     <ComposerPlacementContext value={takesQuote ? placement : null}>
@@ -229,61 +348,7 @@ const ThreadRoot: FC<{
                   // the composer gets what the composer leaves and scrolls.
                   <ThreadPrimitive.ViewportFooter className="has-data-[slot=waiting-stack]:max-h-[100cqh]">
                     {!(isEmpty && EmptyPage) && <ThreadScrollToBottom />}
-                    {DeletedNotice ? (
-                      <DeletedNotice />
-                    ) : trainer === null ? (
-                      training === null ? (
-                        <>
-                          {ArchivedNotice && <ArchivedNotice />}
-                          <FeedTray />
-                          {cliClosed === null ? (
-                            seedTarget === undefined ? (
-                              <Composer
-                                sendBlocked={sendBlocked}
-                                placeholder={placeholder}
-                                chip={null}
-                              />
-                            ) : (
-                              <SeededComposer
-                                sendBlocked={sendBlocked}
-                                placeholder={placeholder}
-                                target={seedTarget}
-                              />
-                            )
-                          ) : (
-                            <CliClosed reason={cliClosed} />
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <FeedTray />
-                          <TrainingLine testRun={training.testRun} />
-                        </>
-                      )
-                    ) : (
-                      <TrainerFooter
-                        training={trainer}
-                        target={seedTarget}
-                        composer={
-                          <>
-                            <FeedTray />
-                            {seedTarget === undefined ? (
-                              <Composer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                chip={null}
-                              />
-                            ) : (
-                              <TrainerComposer
-                                sendBlocked={sendBlocked}
-                                placeholder={trainerPlaceholder}
-                                target={seedTarget}
-                              />
-                            )}
-                          </>
-                        }
-                      />
-                    )}
+                    {composerArea()}
                     {!historyPending && !EmptyPage && (
                       <AuiIf
                         condition={(s) =>
@@ -296,39 +361,7 @@ const ThreadRoot: FC<{
                   </ThreadPrimitive.ViewportFooter>
                 }
               >
-                {Feed ? (
-                  <div data-slot="aui_feed-replacement" className="mb-6 px-2">
-                    <Feed />
-                  </div>
-                ) : historyPending ? (
-                  <ThreadHistorySkeleton />
-                ) : (
-                  <>
-                    <AuiIf condition={isHistoryLoadingView}>
-                      <ThreadHistorySkeleton />
-                    </AuiIf>
-
-                    {FeedHeader && (
-                      <div
-                        data-slot="aui_feed-header"
-                        className="mb-6 flex flex-col gap-y-3 px-2"
-                      >
-                        <FeedHeader />
-                      </div>
-                    )}
-
-                    <ThreadLoadEarlier />
-                    {isEmpty && EmptyPage && <EmptyPage />}
-
-                    <ChatFeed data-slot="aui_message-group">
-                      <ThreadPrimitive.Messages>
-                        {() => <ThreadMessage />}
-                      </ThreadPrimitive.Messages>
-                    </ChatFeed>
-                    <CliCompacting />
-                    <ThoughtAnnouncer />
-                  </>
-                )}
+                {feedBody()}
               </ChatFrame>
             </ThreadPrimitive.Root>
           </FileDropZone>
@@ -382,9 +415,11 @@ function useOpenOnNewDivider({
 }): void {
   const alignedFor = useRef<UnreadRange | null>(null);
   const openedWith = useRef<{ range: UnreadRange; start: number | null }>(null);
+
   useEffect(() => {
-    if (unread !== null && openedWith.current?.range !== unread)
+    if (unread !== null && openedWith.current?.range !== unread) {
       openedWith.current = { range: unread, start: windowStart };
+    }
     if (
       unread === null ||
       dividerSeq === null ||
@@ -392,12 +427,17 @@ function useOpenOnNewDivider({
       historyPending ||
       alignedFor.current === unread ||
       openedWith.current?.start !== windowStart
-    )
+    ) {
       return;
+    }
+
     const feed = feedRef.current;
+
     const divider =
       feed?.querySelector<HTMLElement>(NEW_DIVIDER_SELECTOR) ?? null;
+
     if (feed === null || divider === null) return;
+
     alignedFor.current = unread;
     return alignInUpperThird(divider, feed);
   }, [feedRef, unread, dividerSeq, windowStart, mark, historyPending]);
@@ -407,18 +447,16 @@ const ThreadMessage: FC = () => {
   const role = useAuiState((s) => s.message.role);
   const isFeedPart = useAuiState((s) => feedKindOf(s) === 'part');
   const dividerSeq = useContext(NewDividerContext);
+
   const afterDivider = useAuiState(
     (s) => dividerSeq !== null && messageSeqsOf(s.message).includes(dividerSeq),
   );
 
-  const message = isFeedPart ? (
-    <FeedPartMessage />
-  ) : role === 'user' ? (
-    <UserMessage />
-  ) : (
-    <AssistantMessage />
-  );
+  const ownMessage = role === 'user' ? <UserMessage /> : <AssistantMessage />;
+  const message = isFeedPart ? <FeedPartMessage /> : ownMessage;
+
   if (!afterDivider) return message;
+
   return (
     <>
       <NewDivider className={UPPER_THIRD_CLASS} />
@@ -439,8 +477,10 @@ const nextFocusable = (start: Element) => {
     const target = element.matches(FOCUSABLE_SELECTOR)
       ? element
       : element.querySelector(FOCUSABLE_SELECTOR);
+
     if (target instanceof HTMLElement) return target;
   }
+
   return null;
 };
 
@@ -455,11 +495,14 @@ const ThreadLoadEarlier: FC = () => {
   const aui = useAui();
   const { announcer } = useShellServices();
   const loading = useAuiState((s) => s.thread.isLoadingEarlier);
+
   const failed =
     useFeedSelector((state) => state.earlierFailed, false) && !loading;
+
   const visible = useAuiState(
     (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
   );
+
   const slotRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef<Element | null>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -471,9 +514,11 @@ const ThreadLoadEarlier: FC = () => {
     const focused = focusedRef.current;
     const slot = slotRef.current;
     if (visible || !focused || focused.isConnected || !slot) return;
+
     focusedRef.current = null;
     const active = document.activeElement;
     if (active && active !== document.body) return;
+
     // The focus moves to the first loaded entry without scrolling: the feed has just been held in place.
     nextFocusable(slot)?.focus({ preventScroll: true });
   }, [visible]);
@@ -485,6 +530,7 @@ const ThreadLoadEarlier: FC = () => {
       return;
     }
     if (!loading || !retriedRef.current) return;
+
     retriedRef.current = false;
     slotRef.current?.querySelector<HTMLElement>(LOAD_EARLIER_SELECTOR)?.focus();
   }, [failed, loading]);
@@ -493,7 +539,7 @@ const ThreadLoadEarlier: FC = () => {
     if (loading) announcer.getState().announce('announce.loadingEarlier');
   }, [loading, announcer]);
 
-  if (failed)
+  if (failed) {
     return (
       <div
         ref={slotRef}
@@ -515,6 +561,7 @@ const ThreadLoadEarlier: FC = () => {
         </Button>
       </div>
     );
+  }
 
   return (
     <div

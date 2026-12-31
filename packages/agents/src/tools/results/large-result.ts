@@ -13,7 +13,7 @@ import { done, type ToolRunResult } from '../tool';
  */
 
 /** A line of a stored text ends at its line break or at this many characters, whichever comes first. */
-const LINE_MAX_CHARS = 2_000;
+const LINE_MAX_CHARS = 2000;
 
 /** A search shows at most this many matching lines. */
 const SEARCH_MAX_MATCHES = 100;
@@ -55,6 +55,7 @@ const TOO_LARGE = ' Output too large: ';
 export function fullChars(text: string): number {
   const prefix = `${STORED_RESULT_MARK}${TOO_LARGE}`;
   if (!text.startsWith(prefix)) return text.length;
+
   return Number.parseInt(text.slice(prefix.length), 10);
 }
 
@@ -102,16 +103,20 @@ export function resultForModel(
 export function linesOf(text: string): string[] {
   const lines: string[] = [];
   let start = 0;
+
   while (start < text.length) {
     const lineBreak = text.indexOf('\n', start);
     const lineEnd = lineBreak === -1 ? text.length : lineBreak + 1;
+
     const end =
       lineEnd - start > LINE_MAX_CHARS
         ? safeEnd(text, start + LINE_MAX_CHARS)
         : lineEnd;
+
     lines.push(text.slice(start, end));
     start = end;
   }
+
   return lines;
 }
 
@@ -120,7 +125,7 @@ export function linesOf(text: string): string[] {
  * within `maxTokens`, at least one. The text is a banner line, a line break and the body — an exact
  * substring of `text`, so consecutive pages join into it.
  */
-export function pageOf(
+function pageOf(
   text: string,
   request: {
     readonly offset: number;
@@ -131,23 +136,30 @@ export function pageOf(
   const lines = linesOf(text);
   const total = lines.length;
   if (request.offset > total) return { kind: 'past_end', total };
+
   const maxLines = request.limit ?? total;
   let body = '';
   let bytes = 0;
   let count = 0;
+
   for (const line of lines.slice(request.offset - 1)) {
     if (count === maxLines) break;
+
     const nextBytes = bytes + utf8Bytes(line);
     if (count > 0 && tokensOfBytes(nextBytes) > request.maxTokens) break;
+
     body += line;
     bytes = nextBytes;
     count += 1;
   }
+
   const lastLine = request.offset + count - 1;
+
   const banner =
     lastLine < total
       ? `[partial view: lines ${request.offset}-${lastLine} of ${total}; next page at offset ${lastLine + 1}. Do not answer from this page alone.]`
       : `[lines ${request.offset}-${total} of ${total}: end of the text.]`;
+
   return {
     kind: 'page',
     text: `${banner}\n${body}`,
@@ -219,24 +231,33 @@ export function searchOf(
 ): StoredSearch {
   const needle = pattern.toLowerCase();
   const matches: string[] = [];
+
   for (const [index, line] of linesOf(text).entries()) {
-    if (line.toLowerCase().includes(needle))
+    if (line.toLowerCase().includes(needle)) {
       matches.push(`${index + 1}: ${line.replace(/\n$/, '')}`);
+    }
   }
+
   if (matches.length === 0) return { kind: 'none' };
+
   const shown: string[] = [];
   let bytes = 0;
+
   for (const match of matches.slice(0, SEARCH_MAX_MATCHES)) {
     const nextBytes = bytes + utf8Bytes(match) + 1;
     if (shown.length > 0 && tokensOfBytes(nextBytes) > request.maxTokens) break;
+
     shown.push(match);
     bytes = nextBytes;
   }
+
   const counts = `${shown.length} of ${matches.length} matching lines`;
+
   const header =
     shown.length < matches.length
       ? `[${counts}; refine the pattern to see the rest]`
       : `[${counts}]`;
+
   return {
     kind: 'found',
     text: [header, ...shown].join('\n'),

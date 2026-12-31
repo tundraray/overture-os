@@ -12,7 +12,6 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/react": "0.15.40",
     "@base-ui/react": "^1.9.0",
     "@overture-os/client": "workspace:*",
     "@overture-os/common": "workspace:*",
@@ -31,6 +30,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@assistant-ui/react": "0.15.40",
     "@tailwindcss/turbopack": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^7.0.1",

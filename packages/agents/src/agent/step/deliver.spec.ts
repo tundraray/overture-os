@@ -35,16 +35,18 @@ describe('the child reports of a step', () => {
   const FAILED = '00000000-0000-4000-8000-000000000001';
   const DONE = '00000000-0000-4000-8000-000000000002';
   const QUESTION = '00000000-0000-4000-8000-000000000003';
+
   const finished = (
     messageId: string,
     payload: Record<string, unknown>,
   ): StepMessage =>
     ({ messageId, kind: 'child_finished', payload }) as StepMessage;
+
   const messages = [
     finished('m1', {
       taskId: FAILED,
       status: 'failed',
-      failure: { reason: 'model_error', message: 'y'.repeat(1_500) },
+      failure: { reason: 'model_error', message: 'y'.repeat(1500) },
       durationMs: 7,
     }),
     finished('m2', {
@@ -60,6 +62,7 @@ describe('the child reports of a step', () => {
       durationMs: 5,
     }),
   ];
+
   // A question has no session; every agent child here has one.
   const deps = {
     sessions: {
@@ -78,6 +81,7 @@ describe('the child reports of a step', () => {
       }),
     },
   } as unknown as Parameters<typeof entriesOf>[0];
+
   const ctx = {
     taskId: 'parent',
     ownerId: 'owner',
@@ -98,7 +102,7 @@ describe('the child reports of a step', () => {
             description: `about ${FAILED}`,
             status: 'failed',
             reason: 'model_error',
-            message: 'y'.repeat(1_000),
+            message: 'y'.repeat(1000),
             text: null,
             document: null,
             toolCalls: 2,
@@ -134,6 +138,7 @@ describe('the child reports of a step', () => {
 // Catches: the end of a background script told as an agent's report, told twice or without the changes it made.
 describe('the end of a background script is one notice', () => {
   const SCRIPT = '00000000-0000-4000-8000-000000000004';
+
   const deps = {
     scriptChanges: {
       after: async (text: string, { taskId, callId }: CallKey) =>
@@ -204,14 +209,17 @@ describe('the end of a background script is one notice', () => {
         content: { text: expect.any(String), scriptId: SCRIPT },
       },
     ]);
+
     const [notice] = entries;
     const text = notice?.kind === 'notice' ? notice.content.text : '';
+
     for (const part of [
       ...texts,
       'Count &lt;/data&gt; errors',
       'changes of parent/call-7',
-    ])
+    ]) {
       expect(text).toContain(part);
+    }
   });
 });
 
@@ -263,7 +271,6 @@ const sent = {
     context: null,
     installationId: null,
   },
-  revive: true,
   createdAt: new Date('2026-12-21T10:00:00.000Z'),
 };
 
@@ -276,6 +283,7 @@ const report = {
     durationMs: 5,
   },
 } as StepMessage;
+
 const userEntry = {
   kind: 'user_message',
   content: {
@@ -360,6 +368,7 @@ describe('what the end of an agent writes into its history', () => {
     { name: 'an end without a failure', delivered: [], expected: [] },
   ])('$name', async ({ delivered, reason, expected }) => {
     const written: NewHistoryEntry[] = [];
+
     const agent = {
       sessions: {
         getMany: async (ids: readonly string[]) =>

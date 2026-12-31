@@ -186,6 +186,7 @@ describe('the compact command is offered', () => {
     answered: true,
     delegating: false,
   } as const;
+
   it.each<[string, Partial<Parameters<typeof isCompactable>[0]>, boolean]>([
     ['idle with an answer since the compaction', {}, true],
     ['a stopped root with an answer', { rootStatus: 'stopped' }, true],

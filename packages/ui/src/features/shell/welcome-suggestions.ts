@@ -1,6 +1,6 @@
 import type { SuggestionConfig } from '@assistant-ui/react';
 
-import type { ChatTranslator } from '../../translators';
+import type { ChatTranslator } from '../../lib';
 
 const NEW_CHAT_STARTERS = [
   'meetingPlan',

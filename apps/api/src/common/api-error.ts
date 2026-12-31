@@ -244,6 +244,7 @@ export function apiError(
     errorCode,
     message,
   };
+
   return new HttpException(
     reason === undefined ? body : { ...body, reason },
     status,
@@ -303,8 +304,10 @@ export function httpErrorWith<F extends object>(
 export function errorCodeOf(error: unknown): string {
   if (error instanceof HttpException) {
     const body = error.getResponse();
-    if (typeof body === 'object' && 'errorCode' in body)
+    if (typeof body === 'object' && 'errorCode' in body) {
       return String(body.errorCode);
+    }
   }
+
   return error instanceof Error ? error.name : 'unknown';
 }

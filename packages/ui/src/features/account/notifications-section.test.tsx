@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { currentUser } from '@overture-os/contracts/testing';
 
-import type { AppPlatform } from '../../app-platform';
+import { Toaster } from '../../elements/toaster';
+import type { AppPlatform } from '../../lib/app-platform';
 import type { NotificationPermissionState } from '../../lib/shell/notifications';
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
@@ -15,7 +16,6 @@ import {
   waitFor,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
-import { Toaster } from '../../toaster';
 
 import { NotificationsSection } from './notifications-section';
 
@@ -29,9 +29,11 @@ function renderSection({
 }) {
   const services = createTestShellServices();
   services.notifications.setState({ permission });
+
   services.currentUser.setState({
     user: currentUser({ notificationLevel: 'all' }),
   });
+
   render(
     <TestAppPlatform overrides={overrides}>
       <ShellServicesContext.Provider value={services}>
@@ -40,6 +42,7 @@ function renderSection({
       </ShellServicesContext.Provider>
     </TestAppPlatform>,
   );
+
   return services;
 }
 
@@ -86,18 +89,22 @@ describe('NotificationsSection', () => {
   it('the browser is asked only by the button; its refusal is told and shows the «blocked» line', async () => {
     const user = userEvent.setup();
     const { notifications } = renderSection({ permission: 'default' });
+
     const ask = vi.spyOn(notifications, 'ask').mockImplementation(async () => {
       notifications.setState({ permission: 'denied' });
       return 'denied';
     });
+
     const button = enableButton();
     if (button === null) throw new Error('no enable button');
+
     expect(ask).not.toHaveBeenCalled();
     await user.click(button);
 
     expect(
       await screen.findByText(/The browser didn't allow notifications/),
     ).toBeInTheDocument();
+
     expect(screen.getByText(/blocked notifications/)).toBeInTheDocument();
     expect(enableButton()).toBeNull();
     expect(ask).toHaveBeenCalledTimes(1);
@@ -122,6 +129,7 @@ describe('NotificationsSection', () => {
     async ({ show, role, text }) => {
       const shown = vi.fn(show);
       const user = userEvent.setup();
+
       renderSection({
         overrides: {
           canEnableNotifications: false,
@@ -133,6 +141,7 @@ describe('NotificationsSection', () => {
           },
         },
       });
+
       expect(enableButton()).toBeNull();
 
       await user.click(
@@ -140,6 +149,7 @@ describe('NotificationsSection', () => {
       );
 
       expect(await screen.findByRole(role)).toHaveTextContent(text);
+
       expect(shown).toHaveBeenCalledWith({
         key: '/account#notifications',
         title: 'Overture OS',
@@ -169,12 +179,14 @@ describe('NotificationsSection', () => {
     '$name — the checked level and CurrentUser follow the answer',
     async ({ status, checked, level, alert }) => {
       const bodies: unknown[] = [];
+
       server.use(
         http.put('/api/auth/me/notification-level', async ({ request }) => {
           bodies.push(await request.json());
           return new HttpResponse(null, { status });
         }),
       );
+
       const user = userEvent.setup();
       const services = renderSection({ permission: 'granted' });
 
@@ -185,15 +197,19 @@ describe('NotificationsSection', () => {
       await waitFor(() =>
         expect(screen.queryByRole('alert') !== null).toBe(alert),
       );
-      if (alert)
+
+      if (alert) {
         expect(screen.getByRole('alert')).toHaveTextContent(
           "Couldn't save: try again.",
         );
+      }
+
       await waitFor(() =>
         expect(services.currentUser.getState().user?.notificationLevel).toBe(
           level,
         ),
       );
+
       expect(screen.getByRole('radio', { name: checked })).toBeChecked();
       expect(bodies).toEqual([{ level: 'decisions_and_failures' }]);
     },

@@ -19,10 +19,13 @@ interface CallArgument {
 
 /** The leaves of a call's arguments at any depth, in their order. */
 function argumentsOf(args: unknown, name = ''): CallArgument[] {
-  if (Array.isArray(args))
+  if (Array.isArray(args)) {
     return args.flatMap((item) => argumentsOf(item, name));
-  if (args === null || typeof args !== 'object')
+  }
+  if (args === null || typeof args !== 'object') {
     return [{ name, value: args, secret: false }];
+  }
+
   return Object.entries(args).flatMap(([key, value]) => {
     const path = name === '' ? key : `${name}.${key}`;
     return isSecretLabel(key)
@@ -34,6 +37,7 @@ function argumentsOf(args: unknown, name = ''): CallArgument[] {
 /** Whether the value of an argument that is no secret tells what a call acts on: a number, or a text without spaces of at most 200 characters. */
 function isIdentifying(value: unknown): value is string | number {
   if (typeof value === 'number') return true;
+
   return (
     typeof value === 'string' &&
     value !== '' &&
@@ -65,14 +69,20 @@ export function actionArguments(
 ): Pick<ActionCall, 'target' | 'otherArgs'> {
   const isContent =
     isCodeRunCall(tool, server) && scriptNameOf(tool, server) === null;
+
   const target: ActionCall['target'] = [];
   const sizes = new Map<string, number | null>();
+
   for (const { name, value, secret } of argumentsOf(args)) {
-    if (secret) sizes.set(name, null);
-    else if (!isContent && isIdentifying(value))
+    if (secret) {
+      sizes.set(name, null);
+    } else if (!isContent && isIdentifying(value)) {
       target.push({ name, value: mask(shownText(value)) });
-    else sizes.set(name, (sizes.get(name) ?? 0) + sizeOf(value));
+    } else {
+      sizes.set(name, (sizes.get(name) ?? 0) + sizeOf(value));
+    }
   }
+
   return {
     target,
     otherArgs: [...sizes].map(([name, chars]) => ({ name, chars })),

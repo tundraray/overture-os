@@ -57,6 +57,7 @@ export function agentsModule(
     { provide: CLI_ACCESS, useValue: NO_CLI },
     { provide: ON_TEXT_DELTA, useValue: ports.onTextDelta },
   ];
+
   return AgentsModule.forRootAsync({
     imports: [{ module: PortsModule, providers, exports: providers }],
     useFactory: () => config,

@@ -15,18 +15,23 @@ it('asks for confirmation again when the browser switches accounts and stays on 
     state: 'a'.repeat(43),
     challenge: 'b'.repeat(43),
   };
+
   const first = currentUser();
+
   const second = currentUser({
     id: fixtureId(2),
     name: 'Paul Smith',
     email: 'paul@corp.example',
   });
+
   let signedIn = first;
   let submitted: unknown;
+
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json(signedIn)),
     http.post('/api/auth/desktop/authorize', async ({ request }) => {
       submitted = await request.json();
+
       if (signedIn === first) {
         signedIn = second;
         return HttpResponse.json(
@@ -38,9 +43,11 @@ it('asks for confirmation again when the browser switches accounts and stays on 
           { status: 409 },
         );
       }
+
       return new HttpResponse(null, { status: 401 });
     }),
   );
+
   const user = userEvent.setup();
   render(<DesktopLogin request={login} />);
 
@@ -48,6 +55,7 @@ it('asks for confirmation again when the browser switches accounts and stays on 
     user.click(
       screen.getByRole('button', { name: 'Continue with this account' }),
     );
+
   expect(await screen.findByText(first.email)).toBeInTheDocument();
   expect(submitted).toBeUndefined();
   await confirm();
@@ -55,8 +63,10 @@ it('asks for confirmation again when the browser switches accounts and stays on 
   expect(screen.queryByText(first.email)).not.toBeInTheDocument();
   expect(submitted).toEqual({ ...login, confirmedUserId: first.id });
   await confirm();
+
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Couldn’t confirm your account.',
   );
+
   expect(submitted).toEqual({ ...login, confirmedUserId: second.id });
 });

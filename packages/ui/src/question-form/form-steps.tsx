@@ -10,10 +10,8 @@ import {
   type FormAnswers,
 } from '@overture-os/contracts';
 
-import { Button } from '../button';
-import { OptionList } from '../option-list';
-import { Textarea } from '../textarea';
-import { cn } from '../utils';
+import { Button, OptionList, Textarea } from '../elements';
+import { cn } from '../lib';
 
 import { useAnswerRows } from './answer-text';
 import { FIELD_SURFACE } from './field-input';
@@ -73,13 +71,17 @@ function StepDescription({ children }: { children: ReactNode }) {
 /** The mark of a step with several answers (part 8): «several allowed», «choose {N}», «{N} to {M}», «up to {M}». */
 function useSelectionMark(): (step: ChoiceStep) => string | null {
   const t = useTranslations('agents.question');
+
   return ({ multiSelect, minSelected, maxSelected }) => {
     if (!multiSelect) return null;
-    if (minSelected !== undefined && minSelected === maxSelected)
+    if (minSelected !== undefined && minSelected === maxSelected) {
       return t('chooseExactly', { count: minSelected });
-    if (minSelected !== undefined && maxSelected !== undefined)
+    }
+    if (minSelected !== undefined && maxSelected !== undefined) {
       return t('chooseRange', { min: minSelected, max: maxSelected });
+    }
     if (maxSelected !== undefined) return t('chooseUpTo', { max: maxSelected });
+
     return t('multiSelect');
   };
 }
@@ -119,6 +121,7 @@ export function ChoiceStepBody({
 
   useEffect(() => {
     if (!focusOther.current) return;
+
     focusOther.current = false;
     otherRef.current?.focus();
   });
@@ -129,6 +132,7 @@ export function ChoiceStepBody({
       otherChosen: chosen,
       selected: chosen && single ? [] : choice.selected,
     });
+
     focusOther.current = chosen;
   };
 
@@ -171,6 +175,7 @@ export function ChoiceStepBody({
             selected,
             otherChosen: single ? false : choice.otherChosen,
           });
+
           if (single) onPick();
         }}
         other={

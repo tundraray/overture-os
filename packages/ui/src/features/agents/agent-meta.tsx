@@ -9,8 +9,8 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { AgentMetaLine } from '../../agent-meta-line';
-import { builtinName } from '../../builtin-name';
+import { builtinName } from '../../lib';
+import { AgentMetaLine } from '../../shared';
 import { ChangedAfterRun, runRecord } from '../chat/cards/launch-context';
 import { useFeedSelector, useOpenAgent } from '../chat/feed/feed-context';
 import { RecordLabel, useLiveRecord } from '../library/record-label';
@@ -23,14 +23,18 @@ import { RecordLabel, useLiveRecord } from '../library/record-label';
 export function AgentMeta({ agent }: { agent: AgentPageView['agent'] }) {
   const record = runRecord(agent);
   const openAgent = useOpenAgent();
+
   const trainerId = useFeedSelector(
     (state) => state.view?.training?.trainingId ?? null,
     null,
   );
+
   const line = (
     <AgentMetaLine agent={agent} openAgent={openAgent} trainerId={trainerId} />
   );
+
   if (record === null) return line;
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {line}

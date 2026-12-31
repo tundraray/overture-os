@@ -14,38 +14,29 @@ import {
   START_AGENT_TOOL,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
-  type ConversationView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import {
   chatApi,
   expectBody,
   expectError,
+  untilAnswered,
   type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import { BUILTIN, pointBuiltinsAt } from './support/library';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { BUILTIN } from './support/library';
+import { apiRequest, createUser, type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 240_000;
 /** The model of the file's built-in records: the chat and its subagent run on it. */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
+
 /** A position after every conversation: the page after it holds the whole dates list. */
 const FAR_CURSOR = Buffer.from(
   JSON.stringify({
@@ -53,6 +44,7 @@ const FAR_CURSOR = Buffer.from(
     i: 'ffffffff-ffff-4fff-bfff-ffffffffffff',
   }),
 ).toString('base64url');
+
 /** A cursor whose row id is not a uuid: the database would refuse it (500) if the route let it through. */
 const NON_UUID_CURSOR = Buffer.from(
   JSON.stringify({ u: Date.UTC(2026, 0, 1), i: 'not-a-uuid' }),
@@ -91,27 +83,6 @@ interface ExportFile {
 }
 
 const NoBodySchema = z.unknown();
-
-/** Waits until the conversation is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}" in ${threadId}`,
-  );
-}
 
 /** A send with the user's uploaded files. */
 function sendFiles(
@@ -160,10 +131,12 @@ function importRequest(
 /** The export file of the conversation as its owner gets it. */
 async function exportText(api: ChatApi, threadId: string): Promise<string> {
   const answer = await api.raw('get', `/threads/${threadId}/export`);
-  if (answer.status !== 200)
+  if (answer.status !== 200) {
     throw new Error(
       `Export answered ${answer.status}: ${JSON.stringify(answer.body)}`,
     );
+  }
+
   return answer.text;
 }
 
@@ -184,6 +157,7 @@ async function download(
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.on('end', () => done(null, Buffer.concat(chunks)));
     });
+
   return { status: answer.status, bytes: answer.body as Buffer };
 }
 
@@ -249,6 +223,7 @@ function archivePage(api: ChatApi, cursor?: string) {
 function search(api: ChatApi, q: string, archived: boolean) {
   const query = new URLSearchParams({ q });
   if (archived) query.set('archived', 'true');
+
   return expectBody(
     api.raw('get', `/search?${query.toString()}`),
     200,
@@ -282,11 +257,7 @@ let harness: TestApp;
 
 describe('history-organisation / server - integration (real AppModule + real Postgres, scripted model)', () => {
   let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations, sections and files by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
 
@@ -309,40 +280,22 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'history-organisation',
     });
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-    const role = await allowRole(harness.app, admin, {
-      name: 'history-organisation',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-    roleId = role.id;
-    await role.add(admin);
-    user = async () => {
-      const session = await createUser(harness.app, admin);
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+
+    admin = suiteRows.admin;
+    await suiteRows.role.add(admin);
+    user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -353,6 +306,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     async () => {
       const api = chatApi(harness.app, await user());
       const sections = sectionsOf(api);
+
       const [c1, c2, c3, c4, c5] = [
         await conversation(api, '[ho1-1]', 'HO1 one'),
         await conversation(api, '[ho1-2]', 'HO1 two'),
@@ -360,6 +314,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         await conversation(api, '[ho1-4]', 'HO1 four'),
         await conversation(api, '[ho1-5]', 'HO1 five'),
       ];
+
       const work = await sections.create('HO1 Work');
       const home = await sections.create('HO1 Home');
       const empty = await sections.create('  HO1 Empty  ');
@@ -373,6 +328,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       // One place at a time: a pinned one into a section is unpinned, a sectioned one pinned leaves its section.
       await place(api, c1, { place: 'section', sectionId: home.id });
       await place(api, c3, { place: 'pinned' });
+
       expect(await layout(api)).toEqual({
         pinned: [c3, c2],
         sections: [
@@ -382,6 +338,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         ],
         dates: [c5],
       });
+
       expect(await api.getThread(c1)).toMatchObject({
         pinned: false,
         sectionId: home.id,
@@ -394,6 +351,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const archived4 = await api.getThread(c4);
       expect(archived4).toMatchObject({ sectionId: work.id, pinned: false });
       expect(archived4.archivedAt).not.toBeNull();
+
       expect(
         (await archivePage(api)).threads.map(({ id, sectionId }) => [
           id,
@@ -403,6 +361,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         [c5, null],
         [c4, work.id],
       ]);
+
       expect(await layout(api)).toEqual({
         pinned: [c3, c2],
         sections: [
@@ -417,21 +376,27 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       await archive(api, c5, false);
       await sections.remove(work.id);
       expect(await api.getThread(c4)).toMatchObject({ sectionId: null });
+
       expect((await archivePage(api)).threads.map(({ id }) => id)).toEqual([
         c4,
       ]);
+
       await archive(api, c4, false);
       await sections.remove(home.id);
+
       expect(await api.getThread(c4)).toMatchObject({
         sectionId: null,
         archivedAt: null,
       });
+
       const first = await layout(api);
+
       expect(first).toEqual({
         pinned: [c3, c2],
         sections: [[empty.id, []]],
         dates: expect.arrayContaining([c1, c4, c5]) as string[],
       });
+
       expect(first.dates).toHaveLength(3);
       expect(await archivePage(api)).toEqual({ threads: [], nextCursor: null });
 
@@ -447,6 +412,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           'get',
           `${path}?cursor=${NON_UUID_CURSOR}`,
         );
+
         expect({
           path,
           errorCode: (await expectError(answer, 400)).errorCode,
@@ -468,6 +434,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const second = await sectionsA.create('HO2 Second');
       await place(apiA, thread, { place: 'section', sectionId: first.id });
       const own = await conversation(apiAdmin, '[ho2-admin]', 'HO2 admin');
+
       // Read marks: `thread` is read, so a foreign `/unread` would show it unread again; `unread`
       // keeps its new answer, so a foreign `/seen` would clear it; `untitled` has no hand-set title, so a foreign `/title`
       // would rename it.
@@ -476,17 +443,20 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         204,
         NoBodySchema,
       );
+
       const unread = await conversation(apiA, '[ho2-unread]', 'HO2 unread');
       replies.on('[ho2-untitled]', { text: 'HO2 untitled answered.' });
       const { id: untitled } = await apiA.createThread();
       await apiA.send(untitled, '[ho2-untitled] start');
       await untilAnswered(apiA, untitled, 'HO2 untitled answered.');
+
       // The first title comes in the background; the snapshot waits for it.
       await waitFor(
         () => apiA.getThread(untitled),
         (summary) => summary.title !== null,
         'the first title of the untitled conversation',
       );
+
       const before = await apiA.listThreads();
 
       /** Each route with the id it takes: A's conversation, or A's section. */
@@ -497,6 +467,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         foreign: string;
         code: string;
       };
+
       const ofThread = (
         label: string,
         method: Method,
@@ -508,6 +479,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         foreign: thread,
         code: 'THREAD_NOT_FOUND',
       });
+
       const ofSection = (
         label: string,
         method: Method,
@@ -519,6 +491,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         foreign: first.id,
         code: 'SECTION_NOT_FOUND',
       });
+
       const routes: readonly Route[] = [
         ofThread('pin', 'put', (id) => ({
           path: `/threads/${id}/place`,
@@ -560,15 +533,19 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           body: { place: 'section', sectionId: id },
         })),
       ];
+
       for (const route of routes) {
         const request = (id: string) => {
           const { path, body } = route.call(id);
           return apiAdmin.raw(route.method, path, body);
         };
+
         const { label } = route;
         const foreign = await request(route.foreign);
+
         for (const missing of [randomUUID(), 'not-a-uuid']) {
           const answer = await request(missing);
+
           expect({
             route: label,
             missing,
@@ -581,6 +558,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
             body: answer.body as unknown,
           });
         }
+
         expect({
           route: label,
           errorCode: (await expectError(foreign, 404)).errorCode,
@@ -595,11 +573,13 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       expect((await archivePage(apiAdmin)).threads).toEqual([]);
 
       expect(await apiA.listThreads()).toEqual(before);
+
       // The snapshot holds what each foreign mark or title would have changed.
       const rows = [
         ...before.threads,
         ...(before.sections ?? []).flatMap((section) => section.threads),
       ];
+
       expect(
         [thread, unread, untitled].map((id) => {
           const row = rows.find((candidate) => candidate.id === id);
@@ -610,10 +590,12 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         ['new_answer', true],
         ['new_answer', false],
       ]);
+
       expect(before.sections?.map(({ id, name }) => ({ id, name }))).toEqual([
         first,
         second,
       ]);
+
       expect(await apiA.getThread(thread)).toMatchObject({
         pinned: false,
         sectionId: first.id,
@@ -627,22 +609,26 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     'an archived conversation keeps working, is found as archived, exports and outlines like a live one, and a delete takes it out of the archive and the search',
     async () => {
       const api = chatApi(harness.app, await user());
+
       const archived = await conversation(
         api,
         '[ho3-a]',
         'HO3 Zephyrledger review',
         'HO3 first answer.',
       );
+
       const live = await conversation(
         api,
         '[ho3-live]',
         'HO3 Zephyrledger plan',
       );
+
       await archive(api, archived, true);
       const before = await api.getThread(archived);
 
       // A message to the archived conversation: the chat starts a subagent and answers after its report.
       const prompt = 'HO3 count the ledger rows';
+
       harness.model.script({ task: prompt }, [
         {
           text: 'HO3 sub step',
@@ -650,6 +636,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         },
         { text: 'HO3 sub final' },
       ]);
+
       replies.on('[ho3-b]', { text: 'HO3 done.' }, [
         {
           calls: [
@@ -665,16 +652,20 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         },
         { text: 'HO3 started.' },
       ]);
+
       const long = `[ho3-b] ${'x'.repeat(250)}`;
       await api.send(archived, long);
       await untilAnswered(api, archived, 'HO3 done.');
       const after = await api.getThread(archived);
       expect(after.archivedAt).toBe(before.archivedAt);
       expect(after.updatedAt > before.updatedAt).toBe(true);
+
       expect((await archivePage(api)).threads.map(({ id }) => id)).toEqual([
         archived,
       ]);
+
       expect((await layout(api)).dates).toEqual([live]);
+
       expect(
         (await api.threadAgents(archived)).map(
           ({ description }) => description,
@@ -706,11 +697,14 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         (await search(api, 'zephyrledger', archivedOnly)).matches.map(
           ({ threadId, archivedAt }) => [threadId, archivedAt],
         );
+
       const archivedMatches = await matches(true);
       expect(archivedMatches.length).toBeGreaterThan(0);
+
       expect(new Set(archivedMatches.map((match) => match.join()))).toEqual(
         new Set([[archived, after.archivedAt].join()]),
       );
+
       expect(
         new Set((await matches(false)).map((match) => match.join())),
       ).toEqual(
@@ -720,6 +714,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       await api.deleteThread(archived);
       expect((await archivePage(api)).threads).toEqual([]);
       expect(await matches(true)).toEqual([]);
+
       expect(
         (await matches(false)).map(([threadId]) => threadId),
       ).not.toContain(archived);
@@ -736,6 +731,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const apiB = chatApi(harness.app, b);
       const bytes = Buffer.from('HO4 attached notes: two payments failed.');
       const attached = await upload(a, 'ho4-notes.txt', bytes);
+
       const first = replies.on('[ho4-a]', { text: 'HO4 summary written.' }, [
         {
           calls: [
@@ -750,35 +746,46 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           ],
         },
       ]);
+
       const { id: source } = await apiA.createThread();
+
       await sendFiles(apiA, source, '[ho4-a] summarise the notes', [
         attached.id,
       ]);
+
       await untilAnswered(apiA, source, 'HO4 summary written.');
       await apiA.renameThread(source, 'HO4 Payment errors');
 
       const exported = await apiA.raw('get', `/threads/${source}/export`);
       expect(exported.status).toBe(200);
+
       expect(exported.headers['content-type']).toBe(
         'application/json; charset=utf-8',
       );
+
       expect(exported.headers['content-disposition']).toBe('attachment');
       const text = exported.text;
       const file = JSON.parse(text) as ExportFile;
+
       expect(file).toMatchObject({
         format: 'overture-os.conversation',
         title: 'HO4 Payment errors',
       });
+
       expect(file.entries.map(({ seq }) => seq)).toEqual(
         file.entries.map((_, index) => index + 1),
       );
+
       expect(file.entries[0]?.kind).toBe('task');
+
       expect(file.documents.map(({ title, text }) => [title, text])).toEqual([
         ['HO4 Summary', 'HO4 document text'],
       ]);
+
       expect(file.files.map(({ id, name, data }) => [id, name, data])).toEqual([
         [attached.id, 'ho4-notes.txt', bytes.toString('base64')],
       ]);
+
       const lastSeq = file.entries.at(-1)?.seq;
       const modelCalls = first.calls.length;
 
@@ -787,6 +794,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         201,
         ThreadSummarySchema,
       );
+
       expect(imported).toMatchObject({
         title: 'HO4 Payment errors (import)',
         forkedFrom: { threadId: null, title: null, throughSeq: lastSeq },
@@ -794,6 +802,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         sectionId: null,
         archivedAt: null,
       });
+
       expect(first.calls).toHaveLength(modelCalls);
       expect((await apiB.listThreads()).threads[0]?.id).toBe(imported.id);
       const waiting = await apiB.history(imported.id);
@@ -803,16 +812,20 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const again = JSON.parse(
         await exportText(apiB, imported.id),
       ) as ExportFile;
+
       const [newFile] = again.files;
       expect(newFile?.id).not.toBe(attached.id);
+
       expect(
         again.files.map(({ name, data, createdAt }) => [name, data, createdAt]),
       ).toEqual(
         file.files.map(({ name, data, createdAt }) => [name, data, createdAt]),
       );
+
       expect(
         again.documents.map(({ id: _id, ...document }) => document),
       ).toEqual(file.documents.map(({ id: _id, ...document }) => document));
+
       expect(again.entries.filter(({ seq }) => seq <= (lastSeq ?? 0))).toEqual(
         JSON.parse(
           JSON.stringify(file.entries).replaceAll(
@@ -821,19 +834,24 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           ),
         ),
       );
+
       expect(again.entries.at(-1)).toMatchObject({
         kind: 'event',
         content: { event: 'forked' },
       });
+
       const fromImported = await download(b, newFile?.id ?? '');
+
       expect([fromImported.status, fromImported.bytes.equals(bytes)]).toEqual([
         200,
         true,
       ]);
+
       expect((await download(b, attached.id)).status).toBe(404);
 
       // The author's side is untouched.
       expect(await exportText(apiA, source)).toBe(text);
+
       expect((await apiA.listThreads()).threads.map(({ id }) => id)).toEqual([
         source,
       ]);
@@ -843,11 +861,14 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       await apiB.send(imported.id, '[ho4-b] make it shorter');
       await untilAnswered(apiB, imported.id, 'HO4 shorter.');
       const lines = inputLines(next.calls[0]?.messages ?? []);
+
       expect(lines.some((line) => line.includes('[ho4-a] summarise'))).toBe(
         true,
       );
+
       expect(lines).toContain(`assistant: HO4 summary written. []`);
       expect(lines.at(-1)).toBe('user: [ho4-b] make it shorter');
+
       expect(
         lines.findIndex((line) => line.startsWith('user: [event] forked')),
       ).toBeGreaterThan(0);
@@ -861,20 +882,24 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const author = await user();
       const importer = await user();
       const outsider = await createUser(harness.app, admin);
-      users.push(outsider.id);
+      suiteRows!.users.push(outsider.id);
       const apiAuthor = chatApi(harness.app, author);
+
       const attached = await upload(
         author,
         'ho5-notes.txt',
         Buffer.from('HO5 notes'),
       );
+
       replies.on('[ho5]', { text: 'HO5 answered.' });
       const { id: source } = await apiAuthor.createThread();
       await sendFiles(apiAuthor, source, '[ho5] hello', [attached.id]);
       await untilAnswered(apiAuthor, source, 'HO5 answered.');
+
       const base = JSON.parse(
         await exportText(apiAuthor, source),
       ) as ExportFile;
+
       const withFile = (data: Buffer): string =>
         JSON.stringify({
           ...base,
@@ -884,18 +909,22 @@ describe('history-organisation / server - integration (real AppModule + real Pos
             data: data.toString('base64'),
           })),
         });
+
       const deep = JSON.stringify({
         ...base,
         toolResults: [{ callId: 'c1', value: 'DEEP', text: '' }],
       }).replace('"DEEP"', `${'['.repeat(100_000)}${']'.repeat(100_000)}`);
+
       const { format: _format, ...unmarked } = base;
 
       const settings = z.object({ maxFileMb: z.number() });
+
       const { maxFileMb } = await expectBody(
         apiRequest(harness.app, admin, 'get', '/admin/files'),
         200,
         settings,
       );
+
       await expectBody(
         apiRequest(harness.app, admin, 'put', '/admin/files', {
           maxFileMb: 1,
@@ -903,6 +932,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         200,
         settings,
       );
+
       try {
         const rows: readonly {
           row: string;
@@ -958,9 +988,11 @@ describe('history-organisation / server - integration (real AppModule + real Pos
             body: { errorCode: 'START_REFUSED' },
           },
         ];
+
         for (const { row, session, file, status, body } of rows) {
           const answer = await importRequest(session, file());
           expect({ row, status: answer.status }).toEqual({ row, status });
+
           expect({ row, body: answer.body as unknown }).toMatchObject({
             row,
             body,
@@ -975,21 +1007,27 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           settings,
         );
       }
+
       for (const session of [importer, outsider]) {
         const api = chatApi(harness.app, session);
         expect((await api.listThreads()).threads).toEqual([]);
+
         const { rows } = await harness.pool.query<{ count: number }>(
           'select count(*)::int as count from app.files where owner_id = $1',
           [session.id],
         );
+
         expect(rows[0]?.count).toBe(0);
       }
 
       // A history over the bind limit of one insert: 14 000 messages after the first.
       const [task, answer] = base.entries;
-      if (task === undefined || answer?.kind !== 'model_answer')
+      if (task === undefined || answer?.kind !== 'model_answer') {
         throw new Error('The base export is not a task and an answer');
+      }
+
       const messages = 14_000;
+
       const long = JSON.stringify({
         ...base,
         title: 'HO5 long',
@@ -1016,21 +1054,27 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           ),
         ],
       });
+
       const apiImporter = chatApi(harness.app, importer);
+
       const imported = await expectBody(
         importRequest(importer, long),
         201,
         ThreadSummarySchema,
       );
+
       expect(imported).toMatchObject({
         title: 'HO5 long (import)',
         forkedFrom: { throughSeq: messages + 1 },
       });
+
       const { rows } = await outline(apiImporter, imported.id);
       expect(rows).toHaveLength(messages + 1);
+
       expect(rows.map(({ seq }) => seq)).toEqual(
         rows.map((_, index) => index + 1),
       );
+
       expect(rows.at(-1)).toMatchObject({
         author: 'agent',
         text: `HO5 answer ${messages - 1}`,
@@ -1043,9 +1087,11 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     'PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
     async () => {
       const api = chatApi(harness.app, await user());
+
       const callsOnly = {
         calls: [{ tool: 'ho6_no_such_tool', args: {} }],
       };
+
       /** One conversation: its messages in order, each answered with text, or with a calls-only answer and then a provider error. */
       type Row = {
         label: string;
@@ -1054,6 +1100,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         /** Whether the row's mark goes down: a guard that the rows cover both outcomes. */
         lowered: boolean;
       };
+
       const rows: readonly Row[] = [
         {
           label: 'read answer',
@@ -1083,8 +1130,10 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           lowered: true,
         },
       ];
+
       for (const row of rows) {
         const { id } = await api.createThread();
+
         for (const { marker, answer } of row.turns) {
           if (answer === 'text') {
             replies.on(marker, { text: `${marker} answered.` });
@@ -1093,6 +1142,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
           } else {
             replies.on(marker, modelError(), [callsOnly]);
             await api.send(id, `${marker} ask`);
+
             await waitFor(
               () => api.history(id),
               (view) => view.chat.status === 'failed',
@@ -1100,19 +1150,24 @@ describe('history-organisation / server - integration (real AppModule + real Pos
             );
           }
         }
-        if (row.readFirst)
+
+        if (row.readFirst) {
           await expectBody(
             api.raw('put', `/threads/${id}/seen`, {}),
             204,
             NoBodySchema,
           );
+        }
+
         const view = await api.history(id);
         const markBefore = view.seenThroughSeq;
+
         const lastAnswer = view.entries.findLast(
           (entry) =>
             entry.kind === 'model_answer' &&
             entry.content.toolCalls.length === 0,
         );
+
         const expected =
           lastAnswer === undefined
             ? markBefore
@@ -1127,6 +1182,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
         const listed = (await api.listThreads()).threads.find(
           (thread) => thread.id === id,
         );
+
         expect({
           row: row.label,
           mark: (await api.history(id)).seenThroughSeq,

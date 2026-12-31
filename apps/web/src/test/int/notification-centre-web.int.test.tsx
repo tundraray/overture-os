@@ -24,11 +24,13 @@ const waiting = {
   state: 'waiting_for_you' as const,
   stateAt: fixtureTime(30),
 };
+
 const answered = {
   ...threadSummary({ id: fixtureId(92), title: 'Quarterly summary' }),
   state: 'new_answer' as const,
   stateAt: fixtureTime(20),
 };
+
 const failed = {
   ...threadSummary({ id: fixtureId(93), title: 'Nightly export' }),
   state: 'failed' as const,
@@ -47,10 +49,13 @@ describe('attention-push / notification centre - the bell, the groups and «Mark
   it('the bell sums the counts, the screen groups the rows; «Mark all as read» marks them and re-reads both', async () => {
     let marked = false;
     const marks: string[] = [];
+
     server.use(
       http.get(`${API}/api/threads`, ({ request }) => {
-        if (new URL(request.url).searchParams.get('filter') !== 'attention')
+        if (new URL(request.url).searchParams.get('filter') !== 'attention') {
           return HttpResponse.json(threadList([]));
+        }
+
         return HttpResponse.json(
           marked
             ? centrePage([waiting], {
@@ -72,6 +77,7 @@ describe('attention-push / notification centre - the bell, the groups and «Mark
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/notifications' });
 
@@ -80,10 +86,12 @@ describe('attention-push / notification centre - the bell, the groups and «Mark
         name: 'Notifications, need action: 4',
       }),
     ).not.toHaveLength(0);
+
     const groups = (): string[] =>
       screen
         .getAllByRole('heading', { level: 2 })
         .map((heading) => heading.textContent ?? '');
+
     await waitFor(() =>
       expect(groups()).toEqual([
         expect.stringContaining('Waiting for you, 1'),
@@ -91,10 +99,12 @@ describe('attention-push / notification centre - the bell, the groups and «Mark
         expect.stringContaining('Failed, 1'),
       ]),
     );
+
     const rows = screen
       .getAllByRole('link')
       .map((link) => link.getAttribute('aria-label') ?? '')
       .filter((name) => /refund|summary|export/.test(name));
+
     expect(rows).toEqual([
       expect.stringContaining('Approve the refund, waiting for you'),
       expect.stringContaining('Quarterly summary, new answer'),
@@ -108,10 +118,13 @@ describe('attention-push / notification centre - the bell, the groups and «Mark
         name: 'Notifications, need action: 1',
       }),
     ).not.toHaveLength(0);
+
     await waitFor(() =>
       expect(groups()).toEqual([expect.stringContaining('Waiting for you, 1')]),
     );
+
     expect(marks).toEqual(['PUT']);
+
     expect(
       screen.queryByRole('button', { name: 'Mark all as read' }),
     ).toBeNull();

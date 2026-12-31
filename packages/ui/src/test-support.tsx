@@ -1,16 +1,8 @@
-import { act } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { createStore } from 'zustand/vanilla';
 
-import {
-  createTestLiveSource as createLiveSource,
-  type TestLiveSource,
-} from '@overture-os/client/testing';
-
-import {
-  createShellServices,
-  type CreateShellServicesOptions,
-} from './features/shell/create-shell-services';
+import { WaitingFrameContext } from './elements/card-parts';
+import { createShellServices } from './features/shell/create-shell-services';
 import type {
   NotificationsState,
   NotificationsStore,
@@ -20,20 +12,19 @@ import {
   type ShellServices,
 } from './lib/shell/shell-services';
 import type { ShellSections } from './lib/shell/shell-slots';
-import { createTestIntl, createTestRender } from './testing';
 import { silentLogger } from './testing/app-platform';
+import { createTestIntl } from './testing/intl';
+import { createTestLiveSource } from './testing/live-source';
+import { createTestRender } from './testing/render';
 import { uiMessages } from './translations';
 
 export * from '@testing-library/react';
+export { createTestLiveSource };
 export { server } from './testing/server';
 
 const { TestIntlProvider, testTranslator } = createTestIntl(uiMessages);
 export { TestIntlProvider, testTranslator };
 export const { render, renderHook } = createTestRender(TestIntlProvider);
-
-/** The test event source of the live store, its frames delivered in `act`: the stores they reach re-render the shell. */
-export const createTestLiveSource = (): TestLiveSource =>
-  createLiveSource((deliver) => act(deliver));
 
 /** Notifications of a browser that shows none, as of a page without https. */
 const testNotifications = (): NotificationsStore =>
@@ -59,11 +50,8 @@ const testNotifications = (): NotificationsStore =>
 const NO_SECTIONS: ShellSections = { AdminSidebarNav: () => null };
 
 /** The shell's real services in an app without sections. */
-export const createTestShellServices = (
-  options: Pick<CreateShellServicesOptions, 'openEventSource'> = {},
-): ShellServices =>
+export const createTestShellServices = (): ShellServices =>
   createShellServices({
-    ...options,
     logger: silentLogger,
     notifications: testNotifications(),
     sections: NO_SECTIONS,
@@ -78,3 +66,18 @@ export function ShellServicesProvider({ children }: { children: ReactNode }) {
     </ShellServicesContext.Provider>
   );
 }
+
+/** A card as the open card of the waiting stack shows it. */
+export const inStack = (card: ReactElement) => (
+  <WaitingFrameContext.Provider
+    value={{
+      head: null,
+      matter: null,
+      expanded: true,
+      bodyId: 'body',
+      fold: () => undefined,
+    }}
+  >
+    {card}
+  </WaitingFrameContext.Provider>
+);

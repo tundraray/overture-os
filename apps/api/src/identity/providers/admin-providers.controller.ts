@@ -9,9 +9,7 @@ import {
   type UpdateProviderBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import { AdminOnly } from '../admin-only.decorator';
-import type { AuthedRequest } from '../auth-user';
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../../common';
 
 import { ProvidersService } from './providers.service';
 

@@ -27,10 +27,10 @@ import {
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { audienceFields } from '../library/records/audience-fields';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+import { audienceFields } from '../library';
 
 import { ProjectsService } from './projects.service';
 

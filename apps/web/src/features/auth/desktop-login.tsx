@@ -27,17 +27,22 @@ export function DesktopLogin({
   request: DesktopLoginQuery | null;
 }) {
   const t = useTranslations('login.desktop');
+
   const [account, setAccount] = useState<CurrentUser | 'loading' | 'failed'>(
     'loading',
   );
+
   const [submission, setSubmission] = useState<'idle' | 'pending' | 'changed'>(
     'idle',
   );
+
   const pending = submission === 'pending';
 
   useEffect(() => {
     if (!request || account !== 'loading') return;
+
     let active = true;
+
     userApi.me().then(
       (user) => {
         if (active) setAccount(user);
@@ -54,15 +59,19 @@ export function DesktopLogin({
               next: window.location.pathname + window.location.search,
             }),
           );
+
           return;
         }
+
         logger.error(
           'desktop sign-in account read failed',
           describeApiError(error),
         );
+
         setAccount('failed');
       },
     );
+
     return () => {
       active = false;
     };
@@ -70,19 +79,23 @@ export function DesktopLogin({
 
   async function confirm(body: DesktopAuthorizeBody) {
     setSubmission('pending');
+
     try {
       const { callbackUrl } = await authApi.authorizeDesktop(body);
       window.location.replace(callbackUrl);
     } catch (error) {
       const details = describeApiError(error);
-      if (details.status && details.status < 500)
+      if (details.status && details.status < 500) {
         logger.info('desktop sign-in refused', details);
-      else logger.error('desktop sign-in failed', details);
+      } else {
+        logger.error('desktop sign-in failed', details);
+      }
       if (details.code === IdentityErrorCode.ACCOUNT_CHANGED) {
         setSubmission('changed');
         setAccount('loading');
         return;
       }
+
       setAccount('failed');
     }
   }

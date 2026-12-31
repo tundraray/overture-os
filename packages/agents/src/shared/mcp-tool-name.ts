@@ -17,8 +17,10 @@ export function mcpToolNameParts(
   name: string,
 ): { readonly server: string; readonly tool: string } | null {
   if (!isMcpToolName(name)) return null;
+
   const rest = name.slice(`${MCP_TOOL_PREFIX}__`.length);
   const split = rest.indexOf('__');
   if (split <= 0 || split + 2 === rest.length) return null;
+
   return { server: rest.slice(0, split), tool: rest.slice(split + 2) };
 }

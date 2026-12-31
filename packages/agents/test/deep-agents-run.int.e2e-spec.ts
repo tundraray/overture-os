@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  WAITING_RULE,
-  type AgentHistoryEntry,
-  type AgentView,
-} from '@overture-os/agents';
+import { type AgentHistoryEntry, type AgentView } from '@overture-os/agents';
 import {
   conversationMessages,
   createLatch,
@@ -22,6 +18,8 @@ import {
   holdCall,
   type FixtureFiles,
 } from '@overture-os/mcp-fixture';
+
+import { WAITING_RULE } from '../src/tools/agents/start-agent';
 
 import {
   childReportsOf,
@@ -181,11 +179,13 @@ async function rootWithWaitingBrief(
     ],
     { thereafter: { text: 'Noted.' } },
   );
+
   const { agentId: rootId } = await harness.sessions.start({
     ownerId,
     prompt: conversation.task,
     description: 'Conversation',
   });
+
   await waitFor(
     () => historyOf(harness, rootId, ownerId),
     (entries) =>
@@ -196,11 +196,13 @@ async function rootWithWaitingBrief(
       ),
     `root ${rootId} to answer its task`,
   );
+
   await harness.sessions.send({
     agentId: rootId,
     ownerId,
     text: conversation.followUp,
   });
+
   const [request] = await waitFor(
     async () =>
       (await harness.sessions.confirmations(rootId, ownerId)).filter(
@@ -209,6 +211,7 @@ async function rootWithWaitingBrief(
     (open) => open.length === 1,
     `the brief of root ${rootId} to wait for a decision`,
   );
+
   return { rootId, rootScript, decisionId: request.decisionId };
 }
 
@@ -239,10 +242,12 @@ function lastToolOutput(
 ): { toolName: string; output: unknown }[] {
   const messages = conversationMessages(script.calls[call - 1].messages);
   const last = messages.at(-1)!;
-  if (last.role !== 'tool')
+  if (last.role !== 'tool') {
     throw new Error(
       `Call ${call} does not end with a tool result: ${inputLines(messages).join(' | ')}`,
     );
+  }
+
   return last.results.map((result) => ({
     toolName: result.toolName,
     output: result.output,
@@ -287,6 +292,7 @@ const RUN_BRIEF = {
   boundaries: 'payments service and its gateway only',
   result: 'causes with the evidence for each',
 } as const;
+
 /** The deep agent's task: the confirmed brief as `start_deep_agent` writes it. */
 const RUN_TASK =
   '{"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC?","boundaries":"payments service and its gateway only","result":"causes with the evidence for each"}';
@@ -305,7 +311,9 @@ function assignment(description: string): string {
 
 const PLAN_REPORT =
   '1. authorization errors - logs\n2. gateway timeouts - logs';
+
 const GATHER_A_REPORT = 'Issuer declines rose at 10:40 UTC (get_trace).';
+
 /** The answer agent's report: the run's report, literally. */
 const ANSWER_TEXT =
   'Card payments failed because issuer declines rose at 10:40 UTC. Gateway timeouts: no data, the gather agent failed.';
@@ -334,6 +342,7 @@ async function startDeepResearch(
   ownerId: string,
 ): Promise<DeepResearchRun> {
   const deepAgentId = harness.library.add(deepResearchRecord());
+
   // Each answer of the deep agent wakes it once, with every result of its task calls:
   // two plans (the second over the limit), both gather subagents at once, the answer, then the closing text.
   const coordinatorScript = model.script({ task: RUN_TASK }, [
@@ -365,18 +374,24 @@ async function startDeepResearch(
     },
     { text: 'The answer is ready.' },
   ]);
+
   model.script({ task: assignment(PLAN_DESCRIPTION) }, [{ text: PLAN_REPORT }]);
+
   model.script({ task: assignment(GATHER_A_DESCRIPTION) }, [
     { calls: [{ tool: GET_TRACE, args: TRACE }] },
     { text: GATHER_A_REPORT },
   ]);
+
   const gatherFailure = createLatch();
+
   model.script({ task: assignment(GATHER_B_DESCRIPTION) }, [], {
     thereafter: modelError(undefined, gatherFailure),
   });
+
   model.script({ task: assignment(ANSWER_DESCRIPTION) }, [
     { text: ANSWER_TEXT },
   ]);
+
   const root = await rootWithWaitingBrief(harness, model, ownerId, {
     task: 'Why did card payments fail yesterday?',
     firstReply: 'Root reply one: which period?',
@@ -385,6 +400,7 @@ async function startDeepResearch(
     brief: RUN_BRIEF,
     deepAgent: DEEP_RESEARCH,
   });
+
   expect(
     await harness.sessions.resolveConfirmation({
       decisionId: root.decisionId,
@@ -392,11 +408,13 @@ async function startDeepResearch(
       approve: true,
     }),
   ).toEqual({ outcome: 'resolved' });
+
   const [coordinator] = await waitFor(
     () => deepAgentsUnder(harness, root.rootId, ownerId),
     (found) => found.length > 0,
     'the coordinator of the run',
   );
+
   return {
     deepAgentId,
     rootId: root.rootId,
@@ -422,6 +440,7 @@ async function completeGatherThenFail(
       ),
     'the first gather agent to complete',
   );
+
   run.gatherFailure.open();
 }
 
@@ -452,6 +471,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
       const coordinatorHeld = createLatch();
       const harness = await createDeepAgentsHarness(model);
       const deepAgentId = harness.library.add(deepResearchRecord());
+
       try {
         // Confirm with a corrected question.
         const coordinatorA = model.script(
@@ -461,6 +481,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           [],
           { thereafter: { latch: coordinatorHeld } },
         );
+
         const a = await rootWithWaitingBrief(harness, model, ownerA, {
           task: 'Why did payments fail yesterday? (A)',
           firstReply: 'Root reply one (A): which service and which period?',
@@ -481,6 +502,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           boundaries: 'payments service only',
           result: 'a short list of causes',
         };
+
         expect(
           (await harness.sessions.confirmations(a.rootId, ownerA))
             .filter((c) => c.status === 'open')
@@ -500,6 +522,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             content: askedBrief,
           },
         ]);
+
         expect(await namesUnder(harness, a.rootId, ownerA)).toEqual([
           ROOT_NAME,
         ]);
@@ -519,11 +542,13 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             },
           }),
         ).toEqual({ outcome: 'resolved' });
+
         const [coordinator] = await waitFor(
           () => deepAgentsUnder(harness, a.rootId, ownerA),
           (found) => found.length > 0,
           'the coordinator of row A',
         );
+
         expect(coordinator).toMatchObject({
           parentId: a.rootId,
           name: 'deep-research',
@@ -543,17 +568,22 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           coordinator.agentId,
           ownerA,
         );
+
         expect(coordinatorHistory[0]).toMatchObject({
           kind: 'task',
           content: {
             text: '{"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?","boundaries":"payments service only, no refunds","result":"causes with the evidence for each"}',
           },
         });
+
         expect(JSON.stringify(coordinatorHistory)).not.toContain('Root reply');
+
         expect(JSON.stringify(coordinatorHistory)).not.toContain(
           'Why did payments fail yesterday (A)?',
         );
+
         await coordinatorA.called(1);
+
         expect(inputLines(coordinatorA.calls[0].messages)).toEqual([
           'user: {"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?","boundaries":"payments service only, no refunds","result":"causes with the evidence for each"}',
         ]);
@@ -567,12 +597,15 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             text: `Deep agent "deep-research" started in the background, run id ${coordinator.agentId}. Confirmed brief: {"question":"Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?","boundaries":"payments service only, no refunds","result":"causes with the evidence for each"}\nIts answer will arrive as a message when it finishes. ${WAITING_RULE}`,
           },
         ]);
+
         await a.rootScript.called(3);
         const [rootSeesA] = lastToolOutput(a.rootScript, 3);
         expect(rootSeesA.toolName).toBe('start_deep_agent');
+
         expect(String(rootSeesA.output)).toContain(
           `run id ${coordinator.agentId}`,
         );
+
         expect(String(rootSeesA.output)).toContain(
           'Why did card payments fail yesterday between 10:00 and 12:00 UTC (A)?',
         );
@@ -585,6 +618,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             approve: true,
           }),
         ).toEqual({ outcome: 'already_resolved' });
+
         expect(await deepAgentsUnder(harness, a.rootId, ownerA)).toHaveLength(
           1,
         );
@@ -597,6 +631,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           [],
           { thereafter: { latch: coordinatorHeld } },
         );
+
         const b = await rootWithWaitingBrief(harness, model, ownerB, {
           task: 'Which merchants had declines? (B)',
           firstReply: 'Root reply one (B): over which period?',
@@ -609,6 +644,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           },
           deepAgent: DEEP_RESEARCH,
         });
+
         await expect(
           harness.sessions.resolveConfirmation({
             decisionId: b.decisionId,
@@ -622,11 +658,13 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             },
           }),
         ).rejects.toMatchObject({ code: 'INVALID_ARGUMENTS' });
+
         expect(
           (await harness.sessions.confirmations(b.rootId, ownerB))
             .filter((c) => c.status === 'open')
             .map((open) => open.decisionId),
         ).toEqual([b.decisionId]);
+
         expect(await namesUnder(harness, b.rootId, ownerB)).toEqual([
           ROOT_NAME,
         ]);
@@ -638,12 +676,15 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         const coordinatorsB = await waitFor(
           () => deepAgentsUnder(harness, b.rootId, ownerB),
           (found) => found.length > 0,
           'the coordinator of row B',
         );
+
         expect(coordinatorsB).toHaveLength(1);
+
         expect(
           (await historyOf(harness, coordinatorsB[0].agentId, ownerB))[0],
         ).toMatchObject({
@@ -652,8 +693,10 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             text: '{"question":"Which merchants saw declined payments last week (B)?","boundaries":"","result":""}',
           },
         });
+
         await coordinatorB.called(1);
         await b.rootScript.called(3);
+
         expect(await deepAgentsUnder(harness, b.rootId, ownerB)).toHaveLength(
           1,
         );
@@ -671,6 +714,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           },
           deepAgent: DEEP_RESEARCH,
         });
+
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: c.decisionId,
@@ -678,7 +722,9 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             approve: false,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await c.rootScript.called(3);
+
         expect(lastToolOutput(c.rootScript, 3)).toEqual([
           {
             toolName: 'start_deep_agent',
@@ -686,14 +732,17 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
               '<data source="tool start_deep_agent" author="agents">\n[rejected]\nThe user declined this call, so it did not run.\n</data>',
           },
         ]);
+
         expect(
           startDeepAgentResults(await historyOf(harness, c.rootId, ownerC)),
         ).toMatchObject([{ outcome: 'rejected', refusalReason: null }]);
+
         expect(
           (await harness.sessions.confirmations(c.rootId, ownerC)).filter(
             (request) => request.status === 'open',
           ),
         ).toEqual([]);
+
         expect(await namesUnder(harness, c.rootId, ownerC)).toEqual([
           ROOT_NAME,
         ]);
@@ -714,6 +763,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
       const gatherRead = fixture.latch('gather-read');
       fixture.setFaults([holdCall('get_trace', TRACE, gatherRead)]);
       const harness = await createDeepAgentsHarness(model, fixture);
+
       try {
         const run = await startDeepResearch(harness, model, ownerId);
 
@@ -724,13 +774,16 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           (calls) => calls.length === 1,
           'the first gather agent read on the fixture',
         );
+
         await run.gatherFailure.reached();
+
         const whileHeld = await childrenOf(
           harness,
           run.rootId,
           run.coordinatorId,
           ownerId,
         );
+
         expect(
           whileHeld
             .filter((child) => child.name === GATHER_AGENT)
@@ -754,6 +807,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             failureReason: null,
           },
         ]);
+
         gatherRead.release();
         await completeGatherThenFail(harness, run, ownerId);
 
@@ -771,6 +825,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           run.coordinatorId,
           ownerId,
         );
+
         expect(taskResults(coordinatorHistory)).toEqual([
           ['deep-research-plan', 'refused', 'run_limit'],
           ['deep-research-plan', 'success', null],
@@ -785,13 +840,16 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             (child) => child.agentId,
           ),
         ).toEqual([run.coordinatorId]);
+
         const steps = await childrenOf(
           harness,
           run.rootId,
           run.coordinatorId,
           ownerId,
         );
+
         expect(steps).toHaveLength(4);
+
         expect(
           steps.map(({ name, description, status }) => ({
             name,
@@ -825,6 +883,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
 
         // The run view reads the same run: its record and brief.
         const view = await harness.sessions.run(run.coordinatorId, ownerId);
+
         expect(view).toMatchObject({
           origin: { recordId: run.deepAgentId, version: 1 },
           brief: {
@@ -840,6 +899,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
         const gatherResults = lastToolOutput(run.coordinatorScript, 3);
         expect(gatherResults).toHaveLength(2);
         expect(String(gatherResults[0]?.output)).toContain(GATHER_A_REPORT);
+
         expect(String(gatherResults[1]?.output)).toMatch(
           /The subagent failed: provider_unavailable: .+\./,
         );
@@ -850,6 +910,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           (reports) => reports.length > 0,
           'the run report at the root',
         );
+
         expect(
           rootReports.map(({ agentId, status, reason, text }) => ({
             agentId,
@@ -880,6 +941,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
       const ownerId = await newUser();
       const harness = await createDeepAgentsHarness(model);
       harness.library.add(limitsRecord());
+
       try {
         // Two tasks to `answer` (each fails), then texts until the turn limit: 2 task calls, 4 texts, then turn_limit.
         const coordinatorScript = model.script(
@@ -906,10 +968,12 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           ],
           { thereafter: { text: 'I could not get the answer.' } },
         );
+
         // The answer agent's model fails on every attempt.
         model.script({ agent: LIMITS_ANSWER_AGENT }, [], {
           thereafter: modelError(),
         });
+
         const root = await rootWithWaitingBrief(harness, model, ownerId, {
           deepAgent: LIMITS_DEEP_AGENT,
           task: 'Check the final step (INT-3 B)',
@@ -922,6 +986,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             result: '',
           },
         });
+
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: root.decisionId,
@@ -929,6 +994,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         const [coordinator] = await waitFor(
           () => deepAgentsUnder(harness, root.rootId, ownerId),
           (found) => found.length > 0,
@@ -942,6 +1008,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           status: 'failed',
           failureReason: 'turn_limit',
         });
+
         expect(coordinatorScript.calls).toHaveLength(6);
 
         // Both runs of the answer agent failed.
@@ -968,10 +1035,12 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
 
         // Every text answer after the second failure is met by a notice, not by the end of the session.
         const history = await historyOf(harness, coordinator.agentId, ownerId);
+
         const secondFailure = history.filter(
           (entry) =>
             entry.kind === 'tool_result' && entry.content.tool === 'task',
         )[1];
+
         expect(secondFailure).toMatchObject({
           content: {
             outcome: 'tool_error',
@@ -980,6 +1049,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             ),
           },
         });
+
         const textsAfter = history.flatMap((entry, index) =>
           entry.kind === 'model_answer' &&
           entry.seq > secondFailure.seq &&
@@ -987,7 +1057,9 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
             ? [index]
             : [],
         );
+
         expect(textsAfter.length).toBeGreaterThanOrEqual(1);
+
         for (const index of textsAfter) {
           expect(history[index + 1]).toMatchObject({
             kind: 'notice',
@@ -1003,6 +1075,7 @@ describe('deep agents: the brief and the deep agent run (in-process runtime + ag
           (reports) => reports.length > 0,
           'the run report at the root',
         );
+
         expect(
           rootReports.map(({ agentId, status, reason }) => ({
             agentId,

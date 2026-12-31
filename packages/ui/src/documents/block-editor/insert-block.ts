@@ -31,11 +31,13 @@ export type InsertKind =
 /** An empty block of the kind: a table is 3 × 3 with a header, a heading is of level 2. */
 function newBlock(ctx: Ctx, kind: InsertKind): Node {
   const paragraph = paragraphSchema.type(ctx).create();
+
   const list = (type: NodeType, item: Record<string, unknown>): Node =>
     type.create(
       null,
       listItemSchema.type(ctx).create({ spread: false, ...item }, paragraph),
     );
+
   switch (kind) {
     case 'heading':
       return headingSchema.type(ctx).create({ level: 2 });
@@ -83,17 +85,22 @@ export function insertBlock(
     tr.replaceWith(at, $from.after(), block);
   } else {
     let { depth } = $from;
+
     const fitsBelow = (): boolean => {
       const below = $from.indexAfter(depth - 1);
       return $from.node(depth - 1).canReplaceWith(below, below, block.type);
     };
+
     while (depth > 1 && !fitsBelow()) depth -= 1;
     at = $from.after(depth);
     tr.insert(at, block);
   }
+
   const after = at + block.nodeSize;
-  if (kind === 'divider' && tr.doc.resolve(after).nodeAfter === null)
+  if (kind === 'divider' && tr.doc.resolve(after).nodeAfter === null) {
     tr.insert(after, paragraph.create());
+  }
+
   return tr
     .setSelection(
       Selection.near(tr.doc.resolve(kind === 'divider' ? after : at + 1)),
@@ -110,8 +117,10 @@ export function emptyParagraphAt(
   const paragraph = paragraphSchema.type(ctx);
   const block = tr.doc.nodeAt(pos);
   if (block === null) throw new Error('no block stands there');
-  if (block.type === paragraph && block.content.size === 0)
+  if (block.type === paragraph && block.content.size === 0) {
     return tr.setSelection(TextSelection.create(tr.doc, pos + 1));
+  }
+
   const below = pos + block.nodeSize;
   tr.insert(below, paragraph.create());
   return tr.setSelection(TextSelection.create(tr.doc, below + 1));

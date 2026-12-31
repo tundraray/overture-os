@@ -4,10 +4,9 @@ import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
-  projectTarget,
 } from '@overture-os/client';
 
-import type { AppPlatform } from '../../app-platform';
+import type { AppPlatform } from '../../lib/app-platform';
 
 import { syncUrlWithThread } from './url-sync';
 
@@ -19,7 +18,7 @@ function setup(pathname: string) {
   };
 }
 
-const PROJECT = projectTarget('p');
+const PROJECT = 'project:p';
 
 describe('features/shell/url-sync: syncUrlWithThread', () => {
   it.each([
@@ -41,8 +40,9 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     ({ from, remoteId, to, target }) => {
       const deps = setup(from);
       const status = createShellStatusStore();
-      if (target !== undefined)
+      if (target !== undefined) {
         status.getState().setStartedFrom(remoteId, target);
+      }
 
       syncUrlWithThread({ remoteId, platform: deps, status });
 
@@ -60,7 +60,7 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     ({ failed, to }) => {
       const deps = setup('/chat/t-1');
       const status = createShellStatusStore();
-      if (failed)
+      if (failed) {
         status.getState().setNewThreadSendFailure({
           target: PROJECT,
           threadId: 't-1',
@@ -71,6 +71,7 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
           cause: null,
           context: { where: 'first_message' },
         });
+      }
 
       syncUrlWithThread({ remoteId: undefined, platform: deps, status });
 
@@ -97,8 +98,9 @@ describe('features/shell/url-sync: syncUrlWithThread', () => {
     ({ pathname, remoteId, target }) => {
       const deps = setup(pathname);
       const status = createShellStatusStore();
-      if (target !== undefined && remoteId !== undefined)
+      if (target !== undefined && remoteId !== undefined) {
         status.getState().setStartedFrom(remoteId, target);
+      }
 
       syncUrlWithThread({ remoteId, platform: deps, status });
 

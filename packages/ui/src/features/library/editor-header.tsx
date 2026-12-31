@@ -14,14 +14,15 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { Button, buttonVariants } from '../../button';
 import {
+  Button,
+  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { ShellLink } from '../../shell-link';
+} from '../../elements';
+import { builtinName } from '../../lib';
+import { ShellLink } from '../../shared';
 
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
@@ -65,6 +66,7 @@ export function EditorHeaderActions({
   const [adding, setAdding] = useState(false);
   const system = mode === 'system';
   const inChat = useInChat();
+
   // One's own record goes into a plugin the viewer leads.
   const addable =
     useLedPlugins().length > 0 &&
@@ -145,6 +147,7 @@ function MemoryButton({
 }) {
   const t = useTranslations('library');
   if (record.kind !== 'deep_agent') return null;
+
   return (
     <ShellLink
       href={adminMemoryPath(record.id)}
@@ -209,16 +212,19 @@ function EditorMenu({
   const deepAgent = record.kind === 'deep_agent';
   const inPlugin = record.plugin !== null;
   const waitReason = changed ? t('editor.header.saveFirst') : null;
+
   const waiting = {
     disabled: changed,
     title: waitReason ?? undefined,
     'aria-describedby': changed ? reasonId : undefined,
   };
+
   // The chat does not change a record others see.
   const sharedReason =
     record.mine && hasHolders(record.audience)
       ? t('editor.header.refineShared')
       : null;
+
   const refining =
     sharedReason === null
       ? waiting
@@ -227,6 +233,7 @@ function EditorMenu({
           title: sharedReason,
           'aria-describedby': sharedReasonId,
         };
+
   return (
     <DropdownMenu>
       <MenuTrigger

@@ -5,12 +5,14 @@ import { useTranslations } from 'use-intl';
 
 import { isPageRoute, parseShellRoute } from '@overture-os/client';
 
-import { useAppPath } from '../../app-platform';
-import { selectMainItem } from '../../lib/shell/main-thread';
-import { useMainViewState } from '../../lib/shell/main-view-state';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { APP_NAME, pageTitle } from '../../page-title';
-import { useDocumentTitle } from '../../use-document-title';
+import { APP_NAME, pageTitle } from '../../elements';
+import { useAppPath } from '../../lib';
+import {
+  selectMainItem,
+  useConversationName,
+  useMainViewState,
+} from '../../lib/shell';
+import { useDocumentTitle } from '../../shared';
 
 /**
  * The browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS"; a missing chat → "Chat
@@ -36,8 +38,10 @@ export function DocumentTitle() {
     if (routeThreadId === undefined) return pageTitle(t('sidebar.newChat'));
     if (view.kind === 'not-found') return pageTitle(t('notice.notFound.title'));
     if (view.kind === 'load-error') return APP_NAME;
-    if (view.kind === 'switching' || mainRemoteId !== routeThreadId)
+    if (view.kind === 'switching' || mainRemoteId !== routeThreadId) {
       return undefined;
+    }
+
     return pageTitle(conversationName({ id: routeThreadId, title: mainTitle }));
   })();
 

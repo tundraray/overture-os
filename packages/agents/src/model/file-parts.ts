@@ -40,6 +40,7 @@ export interface FileModel {
 /** The delivery of one file by its kind, the model's marks and the provider's thresholds, the call total aside. */
 function deliveryByKind(file: FileSummary, model: FileModel): FileDelivery {
   const { vision, pdf, limits } = model;
+
   switch (file.kind) {
     case 'text':
       return { kind: 'read_file' };
@@ -51,8 +52,10 @@ function deliveryByKind(file: FileSummary, model: FileModel): FileDelivery {
         : { kind: 'withheld', reason: 'pdf_not_accepted' };
     case 'image':
       if (!vision) return { kind: 'withheld', reason: 'no_vision' };
-      if (!limits.imageTypes.includes(file.mediaType))
+      if (!limits.imageTypes.includes(file.mediaType)) {
         return { kind: 'withheld', reason: 'image_format_not_accepted' };
+      }
+
       return base64Size(file.size) > limits.maxImageBytes
         ? { kind: 'withheld', reason: 'too_large' }
         : { kind: 'bytes' };
@@ -72,13 +75,18 @@ export function fileDeliveries(
     size: base64Size(file.size),
     delivery: deliveryByKind(file, model),
   }));
+
   let left = model.limits.maxCallBytes;
+
   for (const one of [...decided].reverse()) {
     if (one.delivery.kind !== 'bytes') continue;
-    if (one.size > left)
+    if (one.size > left) {
       one.delivery = { kind: 'withheld', reason: 'too_large' };
-    else left -= one.size;
+    } else {
+      left -= one.size;
+    }
   }
+
   return decided.map((one) => one.delivery);
 }
 
@@ -90,13 +98,17 @@ const REASON_TEXT: Readonly<Record<WithheldReason, string>> = {
   not_readable: 'the file cannot be read',
 };
 
+/** How the model gets the file, in the words of its line. */
+function deliveryText(delivery: FileDelivery): string {
+  if (delivery.kind === 'bytes') return 'its content follows';
+  if (delivery.kind === 'read_file') return 'read its text with read_file';
+
+  return `not shown: ${REASON_TEXT[delivery.reason]}`;
+}
+
 /** The line the model reads about an attachment: id, name, kind, size and how it gets the file. */
 export function fileLine(file: FileSummary, delivery: FileDelivery): string {
-  const how =
-    delivery.kind === 'bytes'
-      ? 'its content follows'
-      : delivery.kind === 'read_file'
-        ? 'read its text with read_file'
-        : `not shown: ${REASON_TEXT[delivery.reason]}`;
+  const how = deliveryText(delivery);
+
   return `[File ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes: ${how}]`;
 }

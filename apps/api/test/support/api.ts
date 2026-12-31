@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import type { Response } from 'supertest';
 import type { App } from 'supertest/types.js';
+import { expect } from 'vitest';
 import { z } from 'zod';
 
 import {
@@ -28,6 +29,7 @@ import {
   type DecisionRequest,
   type DecisionResponse,
   type DeepAgentRunView,
+  type HistoryEntry,
   type InheritedHistory,
   type InterruptResponse,
   type RestartResponse,
@@ -63,6 +65,7 @@ export async function expectBody<T>(
       `Expected ${status}, got ${answered.status}: ${JSON.stringify(answered.body)}`,
     );
   }
+
   return schema.parse(answered.body);
 }
 
@@ -146,6 +149,7 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
     path: string,
     body?: object,
   ): Promise<Response> => apiRequest(app, session, method, path, body);
+
   const ok = <T>(
     status: number,
     schema: z.ZodType<T>,
@@ -259,5 +263,96 @@ export function untilAnswered(
       );
     },
     `the answer "${text}"`,
+  );
+}
+
+/** Waits until the chat of the conversation is free, nothing waits in its queue and the view satisfies `done`. */
+export function untilIdle(
+  api: ChatApi,
+  threadId: string,
+  done: (view: ConversationView) => boolean,
+  what: string,
+): Promise<ConversationView> {
+  return waitFor(
+    () => api.history(threadId),
+    (view) =>
+      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
+    what,
+  );
+}
+
+/** Whether the model answered `text` anywhere in the history. */
+export function hasAnswer(view: ConversationView, text: string): boolean {
+  return view.entries.some(
+    (entry) => entry.kind === 'model_answer' && entry.content.text === text,
+  );
+}
+
+/**
+ * Waits until the conversation is free with the answer `text` in its history; entries may follow the answer, as
+ * after a child's report.
+ */
+export function untilHasAnswer(
+  api: ChatApi,
+  threadId: string,
+  text: string,
+): Promise<ConversationView> {
+  return untilIdle(
+    api,
+    threadId,
+    (view) => hasAnswer(view, text),
+    `the answer "${text}"`,
+  );
+}
+
+export type UserEntry = Extract<
+  HistoryEntry,
+  { kind: 'task' | 'user_message' }
+>;
+
+/** The user's messages of a conversation, in order: the first is the root's `task`. */
+export function userEntries(view: ConversationView): UserEntry[] {
+  return view.entries.filter(
+    (entry): entry is UserEntry =>
+      entry.kind === 'task' || entry.kind === 'user_message',
+  );
+}
+
+/** Waits until the conversation is free with `count` messages of the user, the last answered. */
+export function untilMessagesAnswered(
+  api: ChatApi,
+  threadId: string,
+  count: number,
+): Promise<ConversationView> {
+  return untilIdle(
+    api,
+    threadId,
+    (view) =>
+      userEntries(view).length === count &&
+      view.entries.at(-1)?.kind === 'model_answer',
+    `${count} answered messages in ${threadId}`,
+  );
+}
+
+/** Fails unless the response is `status` with `errorCode`. */
+export async function expectRefusal(
+  response: Promise<Response> | Response,
+  status: number,
+  errorCode: string,
+): Promise<void> {
+  expect((await expectError(response, status)).errorCode).toBe(errorCode);
+}
+
+/** Fails unless `POST /api/auth/password` refuses `login` and `password` with 401 `errorCode`. */
+export function expectSignInRefused(
+  app: INestApplication<App>,
+  login: string,
+  password: string,
+  errorCode: 'INVALID_CREDENTIALS' | 'ACCOUNT_DISABLED',
+): Promise<void> {
+  return expectRefusal(
+    apiRequest(app, null, 'post', '/auth/password', { login, password }),
+    401,
+    errorCode,
   );
 }

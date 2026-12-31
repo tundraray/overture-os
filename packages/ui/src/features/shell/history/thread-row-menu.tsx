@@ -18,34 +18,30 @@ import { useTranslations } from 'use-intl';
 
 import type { Mark, MarkItems, ThreadListEntry } from '@overture-os/client';
 
-import { ArchiveThreadItem, ChatHistoryActions } from '../../../chat-sidebar';
 import {
+  ArchiveThreadItem,
+  ChatHistoryActions,
+  CopyThreadLinkItem,
+  DeleteThreadItem,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  MENU_ROW,
-} from '../../../dropdown-menu';
-import { shellTargetElement } from '../../../focus';
-import { THREAD_ACTIONS_ATTRIBUTE } from '../../../history-focus';
-import type { RowSelection } from '../../../history-selection';
-import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
-import { useExportThread } from '../../../lib/shell/use-export-thread';
-import {
-  MoveToSectionMenu,
-  type RowPlace,
-} from '../../../move-to-section-menu';
-import { useSidebar } from '../../../sidebar';
-import {
-  CopyThreadLinkItem,
-  DeleteThreadItem,
   ExportThreadItem,
-} from '../../../thread-menu-items';
-import { selectedPillElement } from '../../../workspace-panel';
+  MENU_ROW,
+  MoveToSectionMenu,
+  selectedPillElement,
+  useSidebar,
+  type RowPlace,
+} from '../../../elements';
+import { shellTargetElement, THREAD_ACTIONS_ATTRIBUTE } from '../../../lib';
+import { useCopyThreadLink, useExportThread } from '../../../lib/shell';
 import {
   ThreadNotificationsMenu,
   type RowNotifications,
 } from '../notifications/thread-notifications-menu';
+
+import type { RowSelection } from './history-selection';
 
 type FocusTarget = () => HTMLElement | null | false;
 
@@ -124,6 +120,7 @@ export function ThreadRowMenu({
               onClick={() => {
                 takeFocus(() => selectedPillElement() ?? false);
                 if (isMobile) setOpenMobile(false);
+
                 onOpenBeside(opener.current);
               }}
             >

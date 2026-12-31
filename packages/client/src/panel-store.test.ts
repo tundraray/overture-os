@@ -5,11 +5,9 @@ import { currentUser } from '@overture-os/contracts/testing';
 
 import { NEW_THREAD_TARGET } from './composer-seed';
 import type { CurrentUserState } from './current-user';
-import { projectTarget } from './new-chat-target';
 import {
   besideTabOf,
   createPanelStore,
-  panelStorageKey,
   screenOf,
   tabKey,
   type PanelStore,
@@ -18,17 +16,20 @@ import {
 
 const A = 'thread-a';
 const B = 'thread-b';
-const PROJECT = projectTarget('p1');
+const PROJECT = 'project:p1';
+
 const DOC_1: PanelTab = {
   kind: 'document',
   documentId: 1,
   name: 'Plan',
 };
+
 const DOC_2: PanelTab = {
   kind: 'document',
   documentId: 2,
   name: 'Notes',
 };
+
 const BESIDE_1: PanelTab = { kind: 'beside', threadId: 'thread-c' };
 const BESIDE_2: PanelTab = { kind: 'beside', threadId: 'thread-d' };
 
@@ -37,15 +38,18 @@ const AGENT_2: PanelTab = { kind: 'agent', agentId: 'a2', name: 'Log reader' };
 
 const noLog = { warn: () => undefined };
 const saved = new Map<string, string>();
+
 const storage = () => ({
   getItem: (key: string) => saved.get(key) ?? null,
   setItem: (key: string, value: string) => void saved.set(key, value),
   removeItem: (key: string) => void saved.delete(key),
 });
+
 beforeEach(() => saved.clear());
 
 const ANNA = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c61';
 const BORIS = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c62';
+
 const newStore = (userId = ANNA): PanelStore =>
   createPanelStore({
     logger: noLog,
@@ -183,11 +187,13 @@ describe('panel store', () => {
       act: (store) => {
         store.open(A, DOC_1);
         store.show(B);
+
         expect(panelOf(store)).toEqual({
           tabs: [],
           selected: null,
           open: false,
         });
+
         store.show(A);
         return store;
       },
@@ -216,9 +222,10 @@ describe('panel store', () => {
       name: 'a value that does not parse reads as an empty panel',
       act: () => {
         saved.set(
-          panelStorageKey(ANNA, A),
+          `aos_panel_tabs:${ANNA}:${A}`,
           '{"tabs":[{"kind":"nope"}],"selected":null,"open":true}',
         );
+
         return storeOnA();
       },
       panel: { tabs: [], selected: null, open: false },
@@ -228,9 +235,10 @@ describe('panel store', () => {
       name: 'a saved Overview with tabs open reads as Overview after a reload',
       act: () => {
         saved.set(
-          panelStorageKey(ANNA, A),
+          `aos_panel_tabs:${ANNA}:${A}`,
           '{"tabs":[{"kind":"schema"},{"kind":"files"}],"selected":null,"open":true}',
         );
+
         return storeOnA();
       },
       panel: { tabs: ['schema', 'files'], selected: null, open: true },
@@ -308,11 +316,13 @@ describe('panel store', () => {
       name: 'open for a conversation not on screen changes only its saved value',
       act: (store) => {
         store.open(B, { kind: 'run' });
+
         expect(panelOf(store)).toEqual({
           tabs: [],
           selected: null,
           open: false,
         });
+
         store.show(B);
         return store;
       },
@@ -439,17 +449,22 @@ describe('the open document or file a message goes with', () => {
     threadId: A,
     name: 'q3.csv',
   };
+
   const document = (documentId: number, version: number) => ({
     kind: 'document',
     documentId,
     version,
   });
+
   const file = { kind: 'file', fileId: 'f1' };
+
   /** Opens a document's tab, which then shows `version` of it; null — its current text without a number. */
   const read = (store: PanelStore, tab: PanelTab, version: number | null) => {
     store.open(A, tab);
-    if (tab.kind === 'document')
+
+    if (tab.kind === 'document') {
       store.showDocument(A, tab.documentId, { title: tab.name, version });
+    }
   };
 
   it.each<{

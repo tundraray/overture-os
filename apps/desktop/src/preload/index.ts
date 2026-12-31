@@ -8,6 +8,7 @@ async function invoke<T>(
 ): Promise<T> {
   const reply: Reply<T> = await ipcRenderer.invoke(name, ...args);
   if (!reply.ok) throw new Error(reply.message);
+
   return reply.value;
 }
 
@@ -17,6 +18,7 @@ function subscribe<T extends unknown[]>(
 ): () => void {
   const receive = (_event: unknown, ...args: T) => listener(...args);
   ipcRenderer.on(channel, receive);
+
   return () => {
     ipcRenderer.off(channel, receive);
   };

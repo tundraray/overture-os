@@ -10,7 +10,7 @@ export * from './agents/library';
 export * from './agents/memory';
 export * from './agents/runtime';
 export * from './agents/training';
-export { ONE_LINE, type TypedField } from './agents/typed-fields';
+export { type TypedField } from './agents/typed-fields';
 export * from './conversations/activities';
 export * from './conversations/addresses';
 export * from './conversations/apps';

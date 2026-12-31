@@ -8,14 +8,14 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ApprovalButton } from '../../approval-card';
 import {
+  ApprovalButton,
   ErrorLine,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../card-parts';
+} from '../../elements';
+import { useLogger } from '../../lib';
 import { RecordLabel } from '../library/record-label';
 
 type Pressed = 'take' | 'create';
@@ -29,6 +29,7 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('chat.testRun.offer');
   const tAgents = useTranslations('agents');
   const content = TrainerOfferCardSchema.safeParse(confirmation.content);
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     Pressed,
     DecisionRequest
@@ -38,8 +39,10 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
     logger.error('[web-feed] trainer offer card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
+
   const { agent, why } = content.data;
 
   const send = (which: Pressed): void => {
@@ -47,6 +50,7 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
       decisionId: confirmation.decisionId,
       action: which,
     });
+
     void decide(which, { approve: which === 'take' });
   };
 
@@ -54,7 +58,6 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       narrow="column"
       body={

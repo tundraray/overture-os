@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'use-intl';
 
-import type { TrainingLineProps } from '../../lib/shell/shell-slots';
+import type { TrainingLineProps } from '../../lib/shell';
 
 /**
  * A past-task replay of a training, a test run's trainer and the agents below it take no message; a training's own

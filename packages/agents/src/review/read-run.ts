@@ -16,6 +16,7 @@ import {
 const RunArgsSchema = z.object({
   run: z.uuid().describe('The id of a run, as your task lists it'),
 });
+
 type RunArgs = z.infer<typeof RunArgsSchema>;
 
 const NO_SUCH_RUN: ToolRunResult = refused('no such run in this review');
@@ -44,6 +45,7 @@ export function createReadRunTool(
     async execute({ args, caller, callId }) {
       const task = await deps.tasks.get(caller.agentId, caller.ownerId);
       const runs = agentTaskInputOf(task.input).memoryReview?.runs ?? [];
+
       const result = runs.includes(args.run)
         ? await storedAnswer(
             deps,
@@ -51,6 +53,7 @@ export function createReadRunTool(
             await readPastRun(deps, await pastRunTree(deps, args.run)),
           )
         : NO_SUCH_RUN;
+
       logger.info('review run read', {
         reviewId: caller.agentId,
         ownerId: caller.ownerId,
@@ -62,6 +65,7 @@ export function createReadRunTool(
             ? (result.stored?.text ?? result.text).length
             : 0,
       });
+
       return result;
     },
   };

@@ -1,12 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@overture-os/common';
-import { systemClock, type Clock } from '@overture-os/runtime';
+import { silentLogger } from '@overture-os/common/testing';
 
-import type { ModelVerdict } from '../shared/access-gate';
 import {
+  ALLOWED_VERDICT,
   createLatch,
   createProviderRegistryDouble,
+  FIXTURE_USAGE,
   userText,
   type Latch,
 } from '../testing';
@@ -24,32 +24,6 @@ interface HeldCall {
   readonly held: Latch;
 }
 
-const USAGE = {
-  inputTokens: 10,
-  outputTokens: 2,
-  cacheReadTokens: 0,
-  cacheWriteTokens: 0,
-};
-
-/** The verdict every call of these tests goes with. */
-const ALLOWED: ModelVerdict = {
-  kind: 'allowed',
-  price: {
-    prices: {
-      inputUsdPerMTok: 3,
-      outputUsdPerMTok: 15,
-      cacheReadUsdPerMTok: 0.3,
-      cacheWriteUsdPerMTok: 3.75,
-    },
-    longContext: null,
-  },
-  reasoningLevels: [],
-  vision: false,
-  pdfInput: false,
-  maxOutputTokens: null,
-  contextWindowTokens: null,
-};
-
 /** The port: each task's call streams its parts, holds at its latch, then answers or fails as its row says. */
 function heldPort(
   callsByTask: ReadonlyMap<string, HeldCall>,
@@ -57,56 +31,46 @@ function heldPort(
   return {
     async streamTurn(call, { onText, signal }) {
       const task = call.messages[0];
+
       const held =
         task?.role === 'user'
           ? callsByTask.get(userText(task.content))
           : undefined;
+
       if (held === undefined) throw new Error('No held call for this task');
+
       for (const part of held.parts) onText(part);
       await held.held.pass(signal);
+
       if (held.end === 'model_error') {
         const error = new Error('provider status 503');
         error.name = 'AI_APICallError';
         throw Object.assign(error, { statusCode: 503 });
       }
+
       return {
         finishReason: 'stop',
         text: held.parts.join(''),
         reasoning: [],
         toolCalls: [],
-        usage: USAGE,
+        usage: FIXTURE_USAGE,
       };
     },
   };
 }
 
-function loggerDouble(): Logger {
-  const logger: Logger = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => logger,
-  };
-  return logger;
-}
-
-function modelClientOver(
-  turnClient: AgentTurnModelClient,
-  clock: Clock = systemClock,
-): ModelClient {
-  const logger = loggerDouble();
+function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
+  const logger = silentLogger;
   return new ModelClient(
     turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
     logger,
     {
-      model: async () => ALLOWED,
+      model: async () => ALLOWED_VERDICT,
       defaultChatModel: async () => 'anthropic/claude-default',
     },
     createProviderRegistryDouble({ anthropic: 'ready' }),
     async () => {},
-    clock,
     { bytesOf: async () => undefined },
     () => {},
   );
@@ -131,9 +95,9 @@ function startCall(
     reasoning: 'off',
     payerId: 'owner-1',
     purpose: 'turn',
-    verdict: ALLOWED,
+    verdict: ALLOWED_VERDICT,
     signal: options.signal,
-    logger: loggerDouble(),
+    logger: silentLogger,
   });
 }
 
@@ -200,17 +164,20 @@ describe('ModelClient holds the text of a running agent call until the call ends
     ],
   ])('%s', async (_, row) => {
     const held = createLatch();
+
     const client = modelClientOver(
       heldPort(
         new Map([['agent-1', { parts: row.parts, end: row.end, held }]]),
       ),
     );
+
     const controller = new AbortController();
 
     const running = startCall(client, 'agent-1', {
       streamsText: row.streamsText,
       signal: controller.signal,
     });
+
     await held.reached();
     expect(textOf(client, 'agent-1')).toBe(row.whileRunning);
 
@@ -220,10 +187,12 @@ describe('ModelClient holds the text of a running agent call until the call ends
     } else {
       held.open();
     }
+
     const outcome = await running.then(
       (result) => result.kind,
       () => 'aborted' as const,
     );
+
     expect(outcome).toBe(row.result);
     expect(client.partialOf('agent-1')).toBeNull();
   });
@@ -231,6 +200,7 @@ describe('ModelClient holds the text of a running agent call until the call ends
   it('keeps the text of each of two running calls by its own task', async () => {
     const heldA = createLatch();
     const heldB = createLatch();
+
     const client = modelClientOver(
       heldPort(
         new Map([
@@ -253,6 +223,7 @@ describe('ModelClient holds the text of a running agent call until the call ends
         ]),
       ),
     );
+
     const signal = new AbortController().signal;
 
     const callA = startCall(client, 'agent-a', { streamsText: true, signal });
@@ -263,38 +234,39 @@ describe('ModelClient holds the text of a running agent call until the call ends
       'Answer A',
       'Answer B',
     ]);
+
     heldA.open();
     await callA;
+
     expect([textOf(client, 'agent-a'), textOf(client, 'agent-b')]).toEqual([
       '',
       'Answer B',
     ]);
+
     heldB.open();
     await callB;
   });
 });
 
-/** A part of the answer as the port streams it, at the clock's time `at`. */
+/** A part of the answer as the port streams it, at the time `at`. */
 interface TimedPart {
   readonly kind: 'text' | 'reasoning' | 'toolArgs';
   readonly at: string;
 }
 
-/** The clock the port moves: each part arrives at its own time, the call ends at `END`. */
-function movedClock(): Clock & { set(iso: string): void } {
-  let now = new Date('2026-12-12T10:00:00.000Z');
-  return {
-    now: () => now,
-    setTimer: (...args) => systemClock.setTimer(...args),
-    set(iso) {
-      now = new Date(iso);
-    },
-  };
-}
-
+/** The time the call starts, and the one it ends at. */
+const START = '2026-12-12T10:00:00.000Z';
 const END = '2026-12-12T10:00:09.000Z';
 
 describe('ModelClient takes the time of the first part of any kind', () => {
+  beforeEach(() => {
+    vi.setSystemTime(START);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // Rows (the parts in order -> `firstTokenAt` of the answer and of the held partial text).
   // Catches: the time taken from the first text part only, or from the end of the call (the partial answer).
   // @category: core-functionality  @dependency: ModelClient  @complexity: low
@@ -316,41 +288,47 @@ describe('ModelClient takes the time of the first part of any kind', () => {
       '2026-12-12T10:00:03.000Z',
     ],
   ])('%s', async (_, parts, firstTokenAt) => {
-    const clock = movedClock();
     const held = createLatch();
+
     const port: AgentTurnModelClient = {
       async streamTurn(_call, { onText, onReasoning, onToolArgs, signal }) {
         for (const part of parts) {
-          clock.set(part.at);
+          vi.setSystemTime(part.at);
           if (part.kind === 'text') onText('Answer');
           else if (part.kind === 'reasoning') onReasoning?.('Thinking');
           else onToolArgs?.({ callId: 'call-1', tool: 'search', text: '{' });
         }
+
         await held.pass(signal);
-        clock.set(END);
+        vi.setSystemTime(END);
         return {
           finishReason: 'stop',
           text: 'Answer',
           reasoning: [],
           toolCalls: [],
-          usage: USAGE,
+          usage: FIXTURE_USAGE,
         };
       },
     };
-    const client = modelClientOver(port, clock);
+
+    const client = modelClientOver(port);
 
     const running = startCall(client, 'agent-1', {
       streamsText: true,
       signal: new AbortController().signal,
     });
+
     await held.reached();
     const partial = client.partialOf('agent-1');
+
     expect(partial).toEqual({
       generationId: expect.any(String),
       text: 'Answer',
       firstTokenAt,
     });
+
     held.open();
+
     // The partial answer a stop writes and the stored answer are of one model call.
     expect(await running).toMatchObject({
       kind: 'answer',

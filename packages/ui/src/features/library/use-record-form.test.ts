@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   RecordDetailSchema,
   type RecordAudience,
+  type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
 import {
@@ -11,22 +12,19 @@ import {
   recordSummary,
 } from '@overture-os/contracts/testing';
 
-import { testTranslator } from '../../test-support';
+import { act, renderHook, testTranslator } from '../../test-support';
 
 import { type LibraryErrorText } from './library-errors';
+import { changedFieldLabel, type AgentDefinition } from './record-rules';
 import {
-  changedFieldLabel,
-  type AgentDefinition,
-  type AgentRecord,
-} from './record-rules';
-import {
-  initialRecordForm,
-  recordFormReducer,
-  recordFormView,
+  useRecordForm,
   type RecordFormAction,
   type RecordFormInit,
   type RecordFormStatus,
 } from './use-record-form';
+
+/** A saved agent record. */
+type AgentRecord = Extract<RecordDetail, { kind: 'agent' }>;
 
 const t = testTranslator('library');
 const RECORD_ID = fixtureId(11);
@@ -46,16 +44,20 @@ function agentRecord(overrides: Partial<RecordSummary>): AgentRecord {
     connectedSkills: [],
     content: agentContent(),
   });
+
   if (record.kind !== 'agent') throw new Error('the fixture is not an agent');
+
   return record;
 }
 
 /** Version 3 — the edit starts from it; version 4 — saved elsewhere with another description. */
 const startV3 = agentRecord({ version: 3 });
+
 const theirsV4 = agentRecord({
   version: 4,
   description: 'Reviews logs and metrics',
 });
+
 const savedV4 = agentRecord({ version: 4, name: 'Log and metrics review' });
 
 const START = agent('Log review');
@@ -70,10 +72,12 @@ const NAME_TAKEN: LibraryErrorText = {
 const SHARED: RecordAudience = { everyone: true, roles: [], users: [] };
 
 const edited: RecordFormInit = { saved: startV3 };
+
 const input = (values: AgentDefinition): RecordFormAction => ({
   type: 'input',
   values,
 });
+
 const conflictWith = (saved: AgentRecord | null): RecordFormAction => ({
   type: 'conflict',
   saved,
@@ -282,16 +286,22 @@ const rows: Row[] = [
   },
 ];
 
-describe('recordFormReducer', () => {
+describe('useRecordForm', () => {
   it.each(rows)(
     '$name',
     ({ init, actions, status, values, version, conflict, error, audience }) => {
-      const state = actions.reduce(recordFormReducer, initialRecordForm(init));
-      const view = recordFormView(state);
+      const { result } = renderHook(() => useRecordForm(init));
+
+      act(() => {
+        for (const action of actions) result.current.dispatch(action);
+      });
+
+      const { state, view } = result.current;
 
       expect(view.status).toBe(status);
       expect(state.values).toEqual(values);
       expect(view.version).toBe(version);
+
       if (conflict !== undefined) {
         const shown = view.conflict && {
           saved: view.conflict.saved?.version ?? null,
@@ -299,11 +309,13 @@ describe('recordFormReducer', () => {
             changedFieldLabel(t, field),
           ),
         };
+
         expect(shown).toEqual(conflict);
       }
       if (error !== undefined) expect(state.error).toEqual(error);
-      if (audience !== undefined)
+      if (audience !== undefined) {
         expect(state.saved?.audience).toEqual(audience);
+      }
     },
   );
 });

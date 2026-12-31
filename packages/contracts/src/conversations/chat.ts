@@ -95,8 +95,8 @@ export const AGENTS_CLI_PERMISSION_CONFIRMATION = 'agents.cli_permission';
 export const AGENTS_CLI_PLAN_CONFIRMATION = 'agents.cli_plan';
 
 /** Bounds of an order of steps. */
-export const ACTION_PLAN_STEPS_MIN = 1;
-export const ACTION_PLAN_STEPS_MAX = 20;
+const ACTION_PLAN_STEPS_MIN = 1;
+const ACTION_PLAN_STEPS_MAX = 20;
 
 /**
  * Arguments of `propose_steps` and the content of its `agents.action_plan` card: the steps of the order of actions,
@@ -135,7 +135,7 @@ const SeqSchema = z.number().int().nonnegative();
 // Mentions
 
 /** At most this many mentions in one message. */
-export const MENTIONS_MAX = 10;
+const MENTIONS_MAX = 10;
 /** A snapshot longer than this many characters is written as a conversation file. */
 export const MENTION_INLINE_MAX_CHARS = 8000;
 
@@ -174,6 +174,7 @@ export type ShownMentionRef = z.infer<typeof ShownMentionRefSchema>;
 /** The root conversation the mention leads to; `null` — a tracker task, or a closed mention that names none. */
 export function mentionedRootOf(ref: ShownMentionRef): string | null {
   if (ref.id === null || ref.kind === 'task') return null;
+
   return ref.kind === 'document' ? ref.threadId : ref.id;
 }
 
@@ -201,6 +202,7 @@ export function distinctMentionRefs<Ref extends MentionRef>(
 /** The reference of a mention, without its snapshot. */
 export function mentionRefOf(mention: Mention): ShownMentionRef {
   if (mention.id === null) return { kind: mention.kind, id: null };
+
   return mention.kind === 'document'
     ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
     : { kind: mention.kind, id: mention.id };
@@ -223,6 +225,7 @@ const MentionSnapshotShape = {
   text: z.string().nullable(),
   fileId: IdSchema.nullable(),
 };
+
 export const MentionSchema = z.union([
   z.discriminatedUnion('kind', [
     MentionRefSchema.options[0].extend(MentionSnapshotShape),
@@ -310,6 +313,7 @@ const ToolChoiceSchema = z.discriminatedUnion('kind', [
   PlanToolSchema,
   TrainerToolSchema,
 ]);
+
 export type ToolChoice = z.infer<typeof ToolChoiceSchema>;
 
 /** The `tools` of a request: each record once, plan mode and the trainer at most once each. */
@@ -350,6 +354,7 @@ export function choosesTrainer(
 /** A message's tool as a request names it. */
 export function toToolChoice(tool: MessageTool): ToolChoice {
   if (!('id' in tool)) return tool;
+
   return { kind: tool.kind === 'skill' ? 'skill' : 'agent', id: tool.id };
 }
 
@@ -361,6 +366,7 @@ const hasTextOrFiles = (body: {
   text: string;
   files?: readonly string[] | undefined;
 }): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+
 const NEEDS_TEXT_OR_FILES = {
   message: 'A message needs text or files',
   path: ['text'],
@@ -665,7 +671,7 @@ export const AgentNodeSchema: z.ZodType<AgentNode> = AgentViewSchema.extend({
 // History
 
 /** How a child agent ended, as its parent learns it. */
-const ChildEndSchema = AgentStatusSchema.extract([
+export const ChildEndSchema = AgentStatusSchema.extract([
   'completed',
   'failed',
   'stopped',
@@ -836,11 +842,7 @@ export const toolResultFields = {
 };
 
 /** The end of a tool call: its outcome and what it returned. */
-export const ToolResultEntrySchema = entry(
-  'tool_result',
-  z.object(toolResultFields),
-);
-export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
+const ToolResultEntrySchema = entry('tool_result', z.object(toolResultFields));
 
 /**
  * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it: a `model_answer` carries its tool
@@ -964,13 +966,16 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
  * both split history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
-  if (entry.kind === 'model_answer')
+  if (entry.kind === 'model_answer') {
     return (
       entry.content.toolCalls.length === 0 &&
       entry.content.parentCallId === undefined
     );
-  if (entry.kind === 'event')
+  }
+  if (entry.kind === 'event') {
     return TURN_END_EVENTS.includes(entry.content.event);
+  }
+
   return false;
 }
 

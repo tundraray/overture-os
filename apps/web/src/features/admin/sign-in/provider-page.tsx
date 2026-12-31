@@ -71,8 +71,10 @@ function updateBodyOf(
   const options: NonNullable<UpdateProviderBody['options']> = {};
   if (type === 'oidc' && issuer.trim() !== '') options.issuer = issuer.trim();
   if (clientId.trim() !== '') options.clientId = clientId.trim();
-  if (clientSecret !== undefined && clientSecret !== '')
+  if (clientSecret !== undefined && clientSecret !== '') {
     options.clientSecret = clientSecret;
+  }
+
   return Object.keys(options).length === 0
     ? { name: name.trim() }
     : { name: name.trim(), options };
@@ -91,15 +93,18 @@ export function ProviderPage({ id }: { id: string }) {
   const t = useTranslations('admin.signIn');
   const tErrors = useTranslations('errors.admin.code');
   const router = useRouter();
+
   const provider = useResource(
     () => adminApi.providers.get(id),
     `provider:${id}`,
   );
+
   /** Counts the saved settings: each one gives the switch a fresh start, without the refusal of an older enable. */
   const [saves, setSaves] = useState(0);
 
-  if (isNotFound(provider.error))
+  if (isNotFound(provider.error)) {
     return <ThreadNotice variant="record-not-found" section="sign-in" />;
+  }
 
   const data = provider.data;
   if (data === undefined) {

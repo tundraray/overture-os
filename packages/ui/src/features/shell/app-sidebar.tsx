@@ -11,26 +11,35 @@ import {
   PROJECTS_PATH,
 } from '@overture-os/client';
 
-import { useAppPath, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ChatSidebar, SidebarNavigation } from '../../chat-sidebar';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { HistorySelectionProvider } from '../../history-selection';
-import { offerShown } from '../../lib/shell/notifications';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { PROJECT_ICON } from '../../project-icon';
-import { ShellLink } from '../../shell-link';
-import { Sidebar, useSidebar } from '../../sidebar';
-import { SidebarContent } from '../../sidebar-menu';
-import { useMediaQuery } from '../../use-media-query';
-import { USER_MENU_ATTRIBUTE } from '../../user-menu';
+import {
+  Button,
+  ChatSidebar,
+  Sidebar,
+  SidebarContent,
+  SidebarNavigation,
+  USER_MENU_ATTRIBUTE,
+  useSidebar,
+} from '../../elements';
+import {
+  focusShellTarget,
+  PROJECT_ICON,
+  THREAD_LINK_ATTRIBUTE,
+  useAppPath,
+  useLogger,
+  useMediaQuery,
+} from '../../lib';
+import {
+  offerShown,
+  useAdminRight,
+  useEnableNotifications,
+  useShellActions,
+  useShellServices,
+  type TourStepName,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 import { ConversationSearch } from '../search/conversation-search';
 
+import { HistorySelectionProvider } from './history/history-selection';
 import { ImportThreadAction } from './history/import-thread';
 import { SendToSelectedDialog } from './history/send-to-selected-dialog';
 import { ThreadHistoryList } from './history/thread-history-list';
@@ -69,12 +78,14 @@ export function AppSidebar() {
   // header title or the composer), so the drawer must not pull focus back to "Menu" after its exit transition.
   const actionOwnsFocus = useRef(false);
   const newChatShortcut = useShortcutLabel('new-chat');
+
   // "New chat" shows its shortcut inline only where a keyboard is likely: ≥ 1024 px with a fine pointer.
   const showShortcutHint =
     useMediaQuery('(min-width: 1024px) and (pointer: fine)') && !isMobile;
 
   const finalFocus = (): HTMLElement | false | null => {
     if (!actionOwnsFocus.current) return focusMenuButton();
+
     actionOwnsFocus.current = false;
     return false;
   };
@@ -87,6 +98,7 @@ export function AppSidebar() {
 
   const onScreenPick = (): void => {
     if (!isMobile) return;
+
     onMobilePick();
     focusShellTarget('page-title', logger);
   };
@@ -137,6 +149,7 @@ export function AppSidebar() {
               'aria-keyshortcuts': 'Control+Shift+O Meta+Shift+O',
               onClick: () => {
                 if (isMobile) onMobilePick();
+
                 newChat();
               },
               children: t('newChat'),
@@ -150,6 +163,7 @@ export function AppSidebar() {
               <ImportThreadAction
                 onClick={() => {
                   if (isMobile) onMobilePick();
+
                   importFromFile();
                 }}
               />

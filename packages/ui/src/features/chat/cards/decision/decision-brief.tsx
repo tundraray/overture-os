@@ -6,8 +6,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { libraryApi, recordPath } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { builtinName } from '../../../../builtin-name';
-import { useResource } from '../../../../use-resource';
+import { builtinName, useResource } from '../../../../lib';
 import { RecordLabel } from '../../../library/record-label';
 import { useRecordNamed } from '../launch-context';
 
@@ -18,8 +17,10 @@ import { useRecordNamed } from '../launch-context';
 export function BriefRecordLabel({ deepAgentName }: { deepAgentName: string }) {
   const locale = LanguageSchema.parse(useLocale());
   const found = useRecordNamed('deep_agent', deepAgentName);
+
   const live =
     found == null ? found : { ...found, name: builtinName(found, locale) };
+
   return live == null ? null : (
     <RecordLabel summary={live} variant="under" href={recordPath(live.id)} />
   );
@@ -41,14 +42,18 @@ export function SelfLearningNote({ deepAgentName }: { deepAgentName: string }) {
  */
 function SelfLearningLine({ deepAgentId }: { deepAgentId: string }) {
   const t = useTranslations('agents');
+
   const record = useResource(
     () => libraryApi.get(deepAgentId),
     deepAgentId,
     'library',
   );
+
   const learns =
     record.data?.kind === 'deep_agent' && record.data.content.selfLearning;
+
   if (!learns) return null;
+
   return (
     <p className="text-foreground flex items-start gap-1.5 text-caption font-medium">
       <InfoIcon aria-hidden className="text-info mt-px size-3.5 shrink-0" />

@@ -23,11 +23,9 @@ import {
   type PanelTabKind,
 } from '@overture-os/client';
 
-import { useAppPath } from '../../../app-platform';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { noSubscription } from '../../../no-subscription';
-import type { OpenAgent } from '../../../subagent-row';
+import { noSubscription, useAppPath } from '../../../lib';
+import { useBesideTab, useShellServices } from '../../../lib/shell';
+import type { OpenAgent } from '../../../shared';
 
 const FeedContext = createContext<FeedStore | null>(null);
 
@@ -81,7 +79,9 @@ export function useFeedRetry(): { retrying: boolean; retry: () => void } {
     retrying: feed !== null && retried === feed,
     retry: () => {
       if (feed === null) return;
+
       setRetried(feed);
+
       void feed
         .load()
         .finally(() =>
@@ -137,6 +137,7 @@ export function useOpenTab(
   const route = parseShellRoute(useAppPath());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (kind === null || !isChatRoute(route)) return null;
+
   return beside !== null &&
     threadId !== onScreen &&
     PANEL_CONVERSATION_TABS.has(kind)

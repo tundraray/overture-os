@@ -12,6 +12,7 @@ const REASONS: Partial<Record<string, CliFailureReason>> = {
   organizationSpendLimitExceeded: 'cli_billing',
   gatewaySpendLimitExceeded: 'cli_billing',
 };
+
 /** What an error of the connection means by the code of the provider's answer. */
 const STATUS_REASONS: Partial<Record<number, CliFailureReason>> = {
   401: 'cli_sign_in',
@@ -21,12 +22,14 @@ const STATUS_REASONS: Partial<Record<number, CliFailureReason>> = {
 function reasonOf(info: TurnError['codexErrorInfo']): CliFailureReason {
   if (info === null) return 'cli_failed';
   if (typeof info === 'string') return REASONS[info] ?? 'cli_failed';
+
   const [details] = Object.values(info);
   return STATUS_REASONS[details?.httpStatusCode ?? 0] ?? 'cli_failed';
 }
 
 export function failureOf(error: TurnError | undefined): CliFailure {
   if (!error) return { reason: 'cli_failed' };
+
   const reason = reasonOf(error.codexErrorInfo);
   return {
     reason,
@@ -42,6 +45,7 @@ export function resetTime({ rateLimits }: RateLimits): string | undefined {
       ? [window.resetsAt]
       : [],
   );
+
   return times.length === 0
     ? undefined
     : new Date(Math.max(...times) * 1000).toISOString();

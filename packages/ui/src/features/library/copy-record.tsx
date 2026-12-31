@@ -21,21 +21,24 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { failedText } from '../../server-text';
-import type { LibraryTranslator } from '../../translators';
+  FormError,
+} from '../../elements';
+import {
+  builtinName,
+  failedText,
+  useAppPlatform,
+  useLogger,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';
@@ -81,19 +84,24 @@ async function planCopy(
   records: ReadonlyMap<string, RecordSummary> | null,
 ): Promise<CopyPlan> {
   const dropped = droppedOf(record.missingRights);
+
   const detail =
     'content' in record || record.kind === 'skill'
       ? record
       : await libraryApi.get(record.id);
+
   const connected = 'connectedSkills' in detail ? detail.connectedSkills : [];
   const skillNames = new Map(connected.map((skill) => [skill.id, skill.name]));
+
   const hiddenSkills = connected
     .filter((skill) => records?.has(skill.id) !== true)
     .map((skill) => skill.name);
+
   const allServers =
     record.author === null && 'content' in detail && hasAllServers(detail)
       ? (await libraryApi.choices()).servers
       : null;
+
   return { record, dropped, allServers, skillNames, hiddenSkills };
 }
 
@@ -112,14 +120,18 @@ function copiedNotice(
   skillNames: ReadonlyMap<string, string>,
 ): { title: string; description: string | undefined } {
   const { name } = result.record;
+
   const removedSkills = result.removedSkills.flatMap(
     (id) => skillNames.get(id) ?? [],
   );
+
   const runsNowhere =
     result.replacedModels.length === 0 &&
     result.record.missingRights.some((right) => right.model !== null);
+
   const replaced = (from: string, to: string): string =>
     t('copy.replaced', { from: formatModel(from), to: formatModel(to) });
+
   const details = [
     ...(result.removedServers.length === 0
       ? []
@@ -140,6 +152,7 @@ function copiedNotice(
       ? []
       : [t('copy.removedSkills', { names: removedSkills.join(', ') })]),
   ];
+
   return {
     title: runsNowhere
       ? t('copy.noModels', { name })
@@ -182,8 +195,10 @@ export function useCopyRecord(): CopyRecord {
       { recordId: record.id, kind: record.kind, action: 'copy', version: null },
       () => libraryApi.copy(record.id, locale),
     );
+
     void libraryIndex.refresh();
     const notice = copiedNotice(tLibrary, result, skillNames);
+
     toast.success(notice.title, {
       description: notice.description,
       action: {
@@ -192,6 +207,7 @@ export function useCopyRecord(): CopyRecord {
           leaveThenGo(() => navigate(recordPath(result.record.id))),
       },
     });
+
     announcer
       .getState()
       .announce('announce.copySaved', { name: result.record.name });
@@ -199,9 +215,11 @@ export function useCopyRecord(): CopyRecord {
 
   async function copy(record: CopySource): Promise<void> {
     if (pending) return;
+
     setPending(true);
     setError(null);
     let next: CopyPlan;
+
     try {
       next = await planCopy(record, libraryIndex.getState().records);
     } catch (cause) {
@@ -209,10 +227,12 @@ export function useCopyRecord(): CopyRecord {
         recordId: record.id,
         ...describeApiError(cause),
       });
+
       setError(failedText(t, 'copy', cause));
       setPending(false);
       return;
     }
+
     if (
       next.dropped.length > 0 ||
       next.allServers !== null ||
@@ -222,6 +242,7 @@ export function useCopyRecord(): CopyRecord {
       setPending(false);
       return;
     }
+
     try {
       await run(next);
     } catch (cause) {
@@ -234,8 +255,10 @@ export function useCopyRecord(): CopyRecord {
 
   async function confirm(): Promise<void> {
     if (plan === null || pending) return;
+
     setPending(true);
     setError(null);
+
     try {
       await run(plan);
       setPlan(null);
@@ -248,6 +271,7 @@ export function useCopyRecord(): CopyRecord {
 
   const close = (open: boolean): void => {
     if (open || pending) return;
+
     setPlan(null);
     setError(null);
   };
@@ -324,10 +348,14 @@ function CopyLines({
 }) {
   const t = useTranslations('library');
   if (parts.length === 0) return null;
+
   const single =
     parts.length === 1 && parts[0]?.subagent === null ? parts[0] : null;
-  if (single !== null)
+
+  if (single !== null) {
     return <p>{`${heading} ${single.servers.join(', ')}`}</p>;
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <p>{heading}</p>

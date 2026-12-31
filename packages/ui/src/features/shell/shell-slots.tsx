@@ -45,7 +45,7 @@ import {
   type CliTool,
 } from '@overture-os/contracts';
 
-import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
+import type { FeedWidgets, ShellSections, ShellSlots } from '../../lib/shell';
 import { AppCard } from '../apps/app-card';
 import { ConnectCard } from '../chat/cards/connect-card';
 import { ActionCard } from '../chat/cards/decision/action-card';
@@ -67,11 +67,7 @@ import { cliCallOf } from '../chat/cli/cli-call';
 import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
 import { CliOfflineLine } from '../chat/cli/cli-lines';
 import { CliRow } from '../chat/cli/cli-row';
-import {
-  feedPartComponents,
-  feedToolkit,
-  type FeedWidgets,
-} from '../chat/feed/feed-widgets';
+import { feedPartComponents, feedToolkit } from '../chat/feed/feed-widgets';
 import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';

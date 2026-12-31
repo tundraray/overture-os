@@ -34,8 +34,10 @@ export async function saveCallImages(
   const saved: FileSummary[] = [];
   const lines: string[] = [];
   let tooLarge = 0;
+
   for (const [index, image] of call.images.entries()) {
     const number = index + 1;
+
     const written = await files.saveBytes({
       ownerId: call.ownerId,
       agentId: call.agentId,
@@ -43,19 +45,25 @@ export async function saveCallImages(
       bytes: image.bytes,
       declaredType: image.declaredType,
     });
+
     if (written.kind === 'too_large') {
       tooLarge += 1;
+
       lines.push(
         `Image ${number}: ${image.declaredType}, ${image.bytes.byteLength} bytes, not saved: larger than the file limit of ${written.limitMb} MB.`,
       );
+
       continue;
     }
+
     const { file } = written;
     saved.push(file);
+
     lines.push(
       `Image ${number}: saved as file ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes.`,
     );
   }
+
   logger.info('tool call images saved', {
     callId: call.callId,
     agentId: call.agentId,
@@ -63,5 +71,6 @@ export async function saveCallImages(
     sizes: call.images.map((image) => image.bytes.byteLength),
     tooLarge,
   });
+
   return { file: saved[0] ?? null, lines };
 }

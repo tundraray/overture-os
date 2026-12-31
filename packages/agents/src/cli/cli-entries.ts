@@ -31,6 +31,7 @@ export function openCliCalls(entries: readonly HistoryEntry[]): OpenCliCalls {
   const times = new Map(
     entries.map(({ seq, createdAt }) => [seq, createdAt.toISOString()]),
   );
+
   return new Map(
     openCalls(entries)
       .filter(isCliCall)
@@ -99,6 +100,7 @@ export function cliEntries(
 ): CliBatchEntries {
   const time = at.toISOString();
   const open = new Map(before);
+
   const entries = events.flatMap((event): NewHistoryEntry[] => {
     switch (event.kind) {
       case 'answer': {
@@ -108,8 +110,11 @@ export function cliEntries(
           server: null,
           args,
         }));
-        for (const call of toolCalls)
+
+        for (const call of toolCalls) {
           open.set(call.callId, { call, startedAt: time });
+        }
+
         return [
           {
             kind: 'model_answer',
@@ -139,6 +144,7 @@ export function cliEntries(
       case 'result': {
         const call = open.get(event.callId);
         if (call === undefined) return [];
+
         open.delete(event.callId);
         return [
           {
@@ -177,6 +183,7 @@ export function cliEntries(
       }
     }
   });
+
   return { entries, open };
 }
 

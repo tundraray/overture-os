@@ -30,26 +30,30 @@ import {
   type ShellStatusState,
 } from '@overture-os/client';
 
-import { Announcer } from '../../announcer';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { ConversationFind } from '../../conversation-find';
-import { focusShellTarget, type FocusTarget } from '../../focus';
-import { ChatTasksContext, type ChatTasks } from '../../lib/shell/chat-tasks';
+import { Announcer, ConversationFind, WorkspaceLayout } from '../../elements';
 import {
+  focusShellTarget,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+  type FocusTarget,
+} from '../../lib';
+import {
+  ChatTasksContext,
   useChatPlace,
   useConversationFeed,
   useMainViewState,
   usePlaceView,
-} from '../../lib/shell/main-view-state';
-import {
+  usePluginActions,
   useShellServices,
   useShellStatus,
+  type ChatTasks,
   type ShellServices,
-} from '../../lib/shell/shell-services';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
-import { PageHeaderSlotProvider } from '../../page-header';
-import { useAttentionNotifications } from '../../use-attention-notifications';
-import { WorkspaceLayout } from '../../workspace-panel';
+} from '../../lib/shell';
+import {
+  PageHeaderSlotProvider,
+  useAttentionNotifications,
+} from '../../shared';
 import { useThreadDocuments } from '../chat/cards/notepad-document';
 import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
 import { ProjectSidebarWatch } from '../projects/project-sidebar';
@@ -138,8 +142,10 @@ function ShellMain({
   const placeView = usePlaceView();
   // Screens other than a chat and a closed conversation or project have no panel, and its button is hidden.
   const workspaceAllowed = isChatRoute(route) && placeView !== 'closed';
+
   const { conversationFind, feedTargets, live, panel, status } =
     useShellServices();
+
   const logger = useLogger();
   const feed = useConversationFeed();
   // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation.
@@ -148,18 +154,22 @@ function ShellMain({
   // The panel follows the conversation or the new chat on screen: its tabs come back.
   const { mainRemoteId } = useMainViewState();
   const place = useChatPlace();
+
   useEffect(() => {
     panel.show(place);
   }, [panel, place]);
 
   // From here on the conversation is told from its page by its own address.
   const openedThreadId = route.kind === 'chat' ? route.threadId : undefined;
+
   const justStarted = useShellStatus(
     (s) => openedThreadId !== undefined && openedThreadId in s.startedFrom,
   );
+
   useEffect(() => {
-    if (justStarted && openedThreadId !== undefined)
+    if (justStarted && openedThreadId !== undefined) {
       status.getState().setStartedFrom(openedThreadId, null);
+    }
   }, [justStarted, openedThreadId, status]);
 
   return (
@@ -251,14 +261,19 @@ function PanelContentData({
   const documents = useThreadDocuments(threadId);
   const target = useStore(panel, (state) => state.place);
   const conversationProject = useConversationProject();
+
   const projectId =
     threadId === null ? projectIdOfTarget(target) : conversationProject;
+
   // A new chat's id is reserved before the server has the conversation: until its first read nothing else finds it.
   const saved = useFeedSelector(({ view }) => view !== null, false);
+
   const place = useMemo(() => {
     if (threadId !== null) return saved ? { threadId } : null;
+
     return projectId == null ? {} : { projectId };
   }, [threadId, saved, projectId]);
+
   const plugins = usePluginActions();
   const run = useFeedSelector(selectRun, null);
   const focus = useFeedSelector(selectFocus, null);
@@ -288,8 +303,10 @@ function SkipLink() {
   const route = parseShellRoute(useAppPath());
   const panel = isPageRoute(route) && !isChatRoute(route);
   const target: FocusTarget = panel ? 'page-title' : 'composer';
+
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
     event.preventDefault();
+
     document
       .querySelector<HTMLElement>(`[data-shell-focus="${target}"]`)
       ?.focus();
@@ -313,10 +330,12 @@ function SkipLink() {
  */
 function AdminRightWatch() {
   const { currentUser } = useShellServices();
+
   useEffect(() => {
     setAdminRequiredHandler(() => currentUser.revokeAdmin());
     return () => setAdminRequiredHandler(null);
   }, [currentUser]);
+
   return null;
 }
 
@@ -329,6 +348,7 @@ function NotFoundWatch() {
   const services = useShellServices();
   const { status, feeds, panel, currentUser } = services;
   const { mainRemoteId } = useMainViewState();
+
   useEffect(
     () =>
       watchNotFound({
@@ -343,20 +363,25 @@ function NotFoundWatch() {
       }),
     [status, feeds, panel, currentUser, services, mainRemoteId],
   );
+
   useEffect(() => {
     const reads = createCoalescedRunner(() => aui.threads.reload(), {
       minIntervalMs: 0,
     });
+
     const stop = status.subscribe((state, before) => {
       if (closedOf(state) === closedOf(before)) return;
+
       reads.request().catch(() => undefined);
       services.notificationCentre.refresh();
     });
+
     return () => {
       stop();
       reads.cancel();
     };
   }, [aui, status, services]);
+
   return null;
 }
 
@@ -376,10 +401,12 @@ const closedOf = ({
  */
 function SessionWatch() {
   const { onSessionEnd } = useAppPlatform();
+
   useEffect(() => {
     setUnauthorizedHandler(onSessionEnd);
     return () => setUnauthorizedHandler(null);
   }, [onSessionEnd]);
+
   return null;
 }
 
@@ -414,12 +441,15 @@ function MessageLinkTarget() {
 
   useEffect(() => {
     if (threadId === undefined) return;
+
     const url = new URL(address(), window.location.origin);
     if (!url.searchParams.has(MESSAGE_PARAM)) return;
+
     const seq = messageSeqOf(url.searchParams);
     url.searchParams.delete(MESSAGE_PARAM);
     replaceAddress(`${url.pathname}${url.search}${url.hash}`);
     if (seq === null) return;
+
     feedTargets.open({
       kind: 'place',
       source: { kind: 'thread', threadId },
@@ -439,6 +469,7 @@ function AttentionNotifications() {
   const user = useStore(currentUser, (state) => state.user);
   const route = parseShellRoute(useAppPath());
   const openThreadId = route.kind === 'chat' ? route.threadId : undefined;
+
   useAttentionNotifications({
     live,
     openThreadId,
@@ -447,6 +478,7 @@ function AttentionNotifications() {
     openPath: useOpenPath(),
     logger,
   });
+
   return null;
 }
 
@@ -456,16 +488,20 @@ function AttentionNotifications() {
  */
 function PageTop({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const top = ref.current;
     const page = top?.parentElement;
     if (!top || !page) return;
+
     const observer = new ResizeObserver(() =>
       page.style.setProperty('--page-top', `${top.offsetHeight}px`),
     );
+
     observer.observe(top);
     return () => observer.disconnect();
   }, []);
+
   return (
     <div
       ref={ref}
@@ -484,6 +520,7 @@ function ConnectionBar({ live }: { live: LiveStore }) {
   const t = useTranslations('shell');
   const lost = useStore(live, (state) => state.connection === 'lost');
   if (!lost) return null;
+
   return (
     <div className="bg-muted text-foreground flex h-8 w-full shrink-0 items-center gap-2 px-4 text-ui">
       <CloudOff aria-hidden="true" className="size-4 shrink-0" />

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import {
   CliTurnEventsSchema,
   type CliEvent,
@@ -21,6 +21,7 @@ import {
 } from '@overture-os/contracts';
 
 import type { AskServer } from '../command-channel';
+import { isRunning } from '../testing';
 
 import type { CliAdapter, CliEnd } from './adapter';
 
@@ -57,14 +58,17 @@ const fakeAdapter: CliAdapter = {
   check: () => Promise.reject(new Error('not asked here')),
   start: async ({ launch, emit, ask, messages }) => {
     const child = launch([system.script]);
+
     const tell = (line: object) =>
       child.stdin.write(`${JSON.stringify(line)}\n`);
+
     const end = Promise.withResolvers<CliEnd>();
     let generation = 0;
+
     createInterface({ input: child.stdout }).on('line', (line) => {
       const said = JSON.parse(line);
       if (said.end) return end.resolve({ outcome: 'completed' });
-      if (said.ask)
+      if (said.ask) {
         return void ask(
           {
             kind: 'permission',
@@ -78,6 +82,8 @@ const fakeAdapter: CliAdapter = {
           ({ kind }) => tell({ answer: kind }),
           () => {},
         );
+      }
+
       emit({
         kind: 'answer',
         generationId: `g${++generation}`,
@@ -93,6 +99,7 @@ const fakeAdapter: CliAdapter = {
           : [],
       });
     });
+
     for (const { text } of messages) tell({ message: text });
     return {
       send: async ({ text }) => {
@@ -104,18 +111,19 @@ const fakeAdapter: CliAdapter = {
     };
   },
 };
+
 vi.mock('./adapters', () => ({ CLI_ADAPTERS: { codex: fakeAdapter } }));
 const { createTurns } = await import('./turns');
 const { filesFolder, preparePlace, readPlace } = await import('./place');
 const { changeProject } = await import('../employee-projects');
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 const TURN = '00000000-0000-4000-8000-0000000000a1';
 const PLACE = 'thread-1';
 
 /** The server's side of a turn: takes events as the route does and answers as told. */
 function openServer() {
   const history: CliEvent[] = [];
+
   const server = {
     history,
     /** What the program asks for now, by the last request. */
@@ -126,27 +134,35 @@ function openServer() {
       const { events, requests } = CliTurnEventsSchema.parse(
         JSON.parse(init.body as string),
       );
+
       if (typeof server.mode === 'number') {
         server.refusals += 1;
         return new Response(null, { status: server.mode });
       }
+
       const accepted = history.length;
-      for (const event of events)
+
+      for (const event of events) {
         if (event.number > history.length) history.push(event);
+      }
+
       if (server.mode === 'answer_lost' && history.length > accepted) {
         server.mode = 'attached';
         throw new Error('The answer is lost');
       }
+
       server.requests = requests;
       return Response.json({ accepted: history.length });
     }) as AskServer,
     texts: () =>
       history.flatMap((event) => (event.kind === 'answer' ? [event.text] : [])),
   };
+
   return server;
 }
 
 const message = (text: string) => ({ id: `m-${text}`, text, files: [] });
+
 const command = (texts: string[], change: Partial<CliTurn> = {}): CliTurn => ({
   turnId: TURN,
   conversationId: 'thread-1',
@@ -156,6 +172,7 @@ const command = (texts: string[], change: Partial<CliTurn> = {}): CliTurn => ({
   stop: false,
   ...change,
 });
+
 const START = {
   model: null,
   effort: null,
@@ -164,20 +181,12 @@ const START = {
   actions: [],
 };
 
-const isRunning = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 beforeAll(() => {
   system.base = realpathSync.native(mkdtempSync(join(tmpdir(), 'cli-turn-')));
   system.script = join(system.base, 'program.cjs');
   writeFileSync(system.script, PROGRAM);
 });
+
 afterAll(() => {
   rmSync(system.base, { recursive: true, force: true, maxRetries: 10 });
 });
@@ -186,13 +195,14 @@ afterAll(() => {
 async function openPlace(placeId: string): Promise<void> {
   const folder = join(system.base, `project-${placeId}`);
   mkdirSync(folder);
+
   await preparePlace(
     { placeId, source: { folder }, files: [] },
     {
       userId: 'anna',
       send: () => Promise.reject(new Error('no files')),
       signal: new AbortController().signal,
-      logger,
+      logger: silentLogger,
     },
   );
 }
@@ -203,15 +213,17 @@ it('goes on without the channel and tells the server everything once', async () 
   await openPlace(PLACE);
   vi.stubEnv('CLAUDECODE', '1');
   vi.stubEnv('ANTHROPIC_BASE_URL', 'https://provider.test');
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   const employee = { userId: 'anna', send: server.send };
+
   const run = (body: CliTurn, signal = new AbortController().signal) =>
     turns.run(body, signal, employee);
 
   server.mode = 'answer_lost';
   const channel = new AbortController();
   const lost = run(command(['env'], { start: START }), channel.signal);
+
   await vi.waitFor(
     () => expect(server.texts()).toEqual(['env', ',https://provider.test']),
     20_000,
@@ -230,11 +242,13 @@ it('goes on without the channel and tells the server everything once', async () 
   const again = run(command(['env', 'ask', 'more']));
   await vi.waitFor(() => expect(server.requests).toHaveLength(1), 10_000);
   const { requestId } = server.requests[0];
+
   const decision = {
     turnId: TURN,
     requestId,
     answer: { kind: 'allow' as const },
   };
+
   expect(turns.answer(decision)).toBe('accepted');
   expect(turns.answer(decision)).toBe('accepted');
   expect(turns.answer({ ...decision, requestId: 'other' })).toBe('gone');
@@ -243,6 +257,7 @@ it('goes on without the channel and tells the server everything once', async () 
   const last = run(command(['env', 'ask', 'more', 'finish']));
   await expect(last).resolves.toEqual({ status: 'ended' });
   await expect(again).resolves.toEqual({ status: 'ended' });
+
   expect(server.texts().toSorted()).toEqual(
     [
       'env',
@@ -253,14 +268,17 @@ it('goes on without the channel and tells the server everything once', async () 
       'finish',
     ].toSorted(),
   );
+
   expect(server.history.map(({ number }) => number)).toEqual([
     1, 2, 3, 4, 5, 6, 7,
   ]);
+
   expect(server.history.at(-1)).toMatchObject({
     kind: 'end',
     outcome: 'completed',
     messageIds: ['m-env', 'm-ask', 'm-more', 'm-finish'],
   });
+
   // A turn that is over is not started again.
   await expect(run(command(['env']))).resolves.toEqual({
     status: 'turn_unknown',
@@ -269,22 +287,25 @@ it('goes on without the channel and tells the server everything once', async () 
 
 // Catches: the reason a turn did not start is lost with the step that was attached, and the feed names another one.
 it('tells why it did not start to the step that comes later', async () => {
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   server.mode = 409;
   const employee = { userId: 'anna', send: server.send };
   const channel = new AbortController();
   const body = { placeId: 'no-place', conversationId: 'no-place' };
+
   const started = turns.run(
     command(['env'], { ...body, start: START }),
     channel.signal,
     employee,
   );
+
   channel.abort(new Error('channel lost'));
   await expect(started).rejects.toThrow('channel lost');
   await vi.waitFor(() => expect(server.refusals).toBeGreaterThan(1));
 
   server.mode = 'attached';
+
   await expect(
     turns.run(
       command(['env', 'more'], body),
@@ -307,6 +328,7 @@ it('tells why it did not start to the step that comes later', async () => {
 // Catches: a CLI another agent started has no folder or no file of its assignment, which no window has prepared.
 it('works in the folder of the project with the files of its messages', async () => {
   const PROJECT = '00000000-0000-4000-8000-0000000000c1';
+
   const file: FileSummary = {
     id: '00000000-0000-4000-8000-0000000000f1',
     name: 'plan.md',
@@ -314,18 +336,22 @@ it('works in the folder of the project with the files of its messages', async ()
     kind: 'text',
     size: 4,
   };
+
   const folder = join(system.base, 'project-assigned');
   mkdirSync(folder);
   await changeProject('anna', PROJECT, (saved) => ({ ...saved, folder }));
   const server = openServer();
+
   const body = command(['env', 'finish'], {
     placeId: 'assigned',
     conversationId: 'assigned',
     start: { ...START, projectId: PROJECT },
   });
+
   body.messages[0].files.push(file);
 
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
+
   await expect(
     turns.run(body, new AbortController().signal, {
       userId: 'anna',
@@ -337,17 +363,20 @@ it('works in the folder of the project with the files of its messages', async ()
   ).resolves.toEqual({ status: 'ended' });
 
   expect(server.history.at(-1)).toMatchObject({ outcome: 'completed' });
+
   expect(await readPlace('anna', 'assigned')).toEqual({
     folder,
     used: true,
     files: { [file.id]: file.name },
   });
+
   expect(
     readFileSync(
       join(filesFolder('anna', 'assigned'), file.id, file.name),
       'utf8',
     ),
   ).toBe('plan');
+
   await turns.close();
 });
 
@@ -363,25 +392,28 @@ it.concurrent.each([
   },
 ])('leaves no process after $by', async ({ by, placeId, end }) => {
   await openPlace(placeId);
-  const turns = createTurns(logger);
+  const turns = createTurns(silentLogger);
   const server = openServer();
   const employee = { userId: 'anna', send: server.send };
   const channel = new AbortController();
+
   const started = turns.run(
     command(['work'], { start: START, placeId, conversationId: placeId }),
     channel.signal,
     employee,
   );
+
   await vi.waitFor(() => expect(server.texts()).toHaveLength(2), 20_000);
   const pid = Number(server.texts()[1].slice('pid '.length));
   expect(isRunning(pid)).toBe(true);
 
-  if (by === 'a stop')
+  if (by === 'a stop') {
     await expect(
       turns.run(command(['work'], { stop: true }), channel.signal, employee),
     ).resolves.toEqual({ status: 'ended' });
-  else if (end) await turns.close();
-  else {
+  } else if (end) {
+    await turns.close();
+  } else {
     server.mode = 410;
     channel.abort(new Error('channel lost'));
     await expect(started).rejects.toThrow('channel lost');
@@ -392,12 +424,15 @@ it.concurrent.each([
   {
     // Its end is told only after the last process has gone.
     expect(isRunning(pid)).toBe(false);
+
     expect(server.history.slice(2)).toEqual([
       { kind: 'end', number: 3, messageIds: ['m-work'], ...end },
     ]);
+
     await expect(started).resolves.toEqual({ status: 'ended' });
   } else {
     await vi.waitFor(() => expect(isRunning(pid)).toBe(false), 50_000);
   }
+
   await turns.close();
 });

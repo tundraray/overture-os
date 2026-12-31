@@ -25,6 +25,7 @@ export function inRootLaunchSet(header: RecordHeader): boolean {
   if (isPlatformStarted(header.builtinKey)) return false;
   if (header.kind === 'app') return false;
   if (header.kind === 'skill') return header.offerInChat;
+
   return header.mine || header.offerInChat;
 }
 
@@ -62,6 +63,7 @@ export function descriptionLine(text: string): string {
 
 function whose(header: RecordHeader): string {
   if (header.mine) return OWN_MARK;
+
   return header.author === null ? SYSTEM_MARK : `by ${header.author.name}`;
 }
 
@@ -84,12 +86,14 @@ function byName(left: RecordHeader, right: RecordHeader): number {
   const rightName = right.name.toLowerCase();
   if (leftName !== rightName) return leftName < rightName ? -1 : 1;
   if (left.id === right.id) return 0;
+
   return left.id < right.id ? -1 : 1;
 }
 
 /** Own records first, then the others; by name without case, then by id. */
 function displayOrder(left: RecordHeader, right: RecordHeader): number {
   if (left.mine !== right.mine) return left.mine ? -1 : 1;
+
   return byName(left, right);
 }
 
@@ -110,21 +114,27 @@ export function chatListing({
   const offered = nameWinners(headers)
     .filter(inRootLaunchSet)
     .sort(displayOrder);
+
   const countOf = (header: RecordHeader): number =>
     sessionCounts.get(header.id) ?? 0;
 
   const described = new Set(offered.map((header) => header.id));
+
   let size = offered.reduce(
     (sum, header) => sum + listingLine(header, true).length,
     0,
   );
+
   const dropOrder = [...offered].sort(
     (left, right) => countOf(left) - countOf(right) || byName(left, right),
   );
+
   for (const header of dropOrder) {
     if (size <= budget) break;
+
     size -=
       listingLine(header, true).length - listingLine(header, false).length;
+
     described.delete(header.id);
   }
 
@@ -132,6 +142,7 @@ export function chatListing({
     offered
       .filter((header) => header.kind === kind)
       .map((header) => listingLine(header, described.has(header.id)));
+
   return {
     agents: linesOf('agent'),
     deepAgents: linesOf('deep_agent'),

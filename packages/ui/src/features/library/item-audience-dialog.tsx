@@ -13,7 +13,6 @@ import {
   type Language,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
 import {
   Dialog,
   DialogContent,
@@ -21,10 +20,9 @@ import {
   DialogHeader,
   DialogTitle,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { LibraryTranslator } from '../../translators';
-import { useResource } from '../../use-resource';
+} from '../../elements';
+import { useLogger, useResource, type LibraryTranslator } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { describeLibraryError } from './library-errors';
 import {
@@ -66,6 +64,7 @@ const holdersOf = (
     roles,
     users,
   });
+
   return withLevels
     ? holders
     : holders.map(({ kind, id, name }) => ({ kind, id, name }));
@@ -102,13 +101,17 @@ export function ItemAudienceDialog({
 function ItemAudienceForm(props: AudienceFormProps) {
   const t = useTranslations('library.share');
   const { item } = props;
+
   const audience = useResource(
     item.read,
     `${item.kind}:${item.id}`,
     'audience',
   );
-  if (audience.data !== undefined)
+
+  if (audience.data !== undefined) {
     return <LoadedForm {...props} audience={audience.data} />;
+  }
+
   return audience.status === 'error' ? (
     <LoadFailed text={t('failed')} onRetry={audience.reload} />
   ) : (
@@ -129,6 +132,7 @@ function LoadedForm({
   const { currentUser } = useShellServices();
   const admin = useStore(currentUser, (state) => state.user?.isAdmin === true);
   const withLevels = hasLevels(item);
+
   const saved = useMemo(
     () => holdersOf(t, locale, audience, withLevels),
     [t, locale, audience, withLevels],
@@ -139,20 +143,25 @@ function LoadedForm({
       chosen
         .filter((holder) => holder.kind === kind)
         .map(({ id, level = 'view' }) => ({ id, level }));
+
     const answer = await item.save({
       everyone: levelsOf('everyone')[0]?.level ?? null,
       roles: levelsOf('role'),
       users: levelsOf('user'),
     });
+
     logger.info('audience: saved', {
       item: item.kind,
       id: item.id,
       holders: chosen.length,
     });
+
     const holders = holdersText(t, holdersOf(t, locale, answer, withLevels));
+
     toast.success(
       holders === null ? t('share.nowOnlyYou') : t('share.nowSee', { holders }),
     );
+
     onDone();
   }
 
@@ -174,6 +183,7 @@ function LoadedForm({
           id: item.id,
           ...describeApiError(cause),
         });
+
         return describeLibraryError(tErrors, cause, { where: 'share' }).text;
       }}
     />

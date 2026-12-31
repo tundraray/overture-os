@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
-  agentNode,
   conversationView,
   fixtureId,
   historyEntry,
@@ -13,7 +12,11 @@ import {
   threadSummary,
 } from '@overture-os/contracts/testing';
 
-import { server, threadListHandler } from '@/test/msw-server';
+import {
+  serveForkableThread,
+  server,
+  threadListHandler,
+} from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
 const API = 'http://api.test';
@@ -23,6 +26,7 @@ describe('Shell: workspace panel', () => {
     // Arrange
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const user = userEvent.setup();
+
     renderWithRuntime({
       pathname: '/',
       media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
@@ -64,6 +68,7 @@ describe('Shell: the beside conversation', () => {
     const answer = Array<string>(40).fill('words').join(' ');
     const quote = `${Array<string>(33).fill('words').join(' ')}…`;
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
+
     const entries = [
       historyEntry({
         kind: 'task',
@@ -72,24 +77,14 @@ describe('Shell: the beside conversation', () => {
       }),
       historyEntry({ kind: 'model_answer', seq: 2, content: { text: answer } }),
     ];
-    let busy = true;
-    let forkAnswer: 'refused' | 'created' = 'refused';
-    const forkBodies: unknown[] = [];
+
+    const fork = serveForkableThread({
+      thread,
+      entries,
+      branch: threadSummary({ id: BRANCH, title: 'Analysis' }),
+    });
+
     server.use(
-      threadListHandler(() => HttpResponse.json(threadList([thread]))),
-      http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
-      http.get(`${API}/api/threads/${SOURCE}/history`, () =>
-        HttpResponse.json(
-          conversationView({
-            thread,
-            entries,
-            // A subagent still works: the server would refuse the fork.
-            agents: busy
-              ? [agentNode({ agentId: 'a1', status: 'working' })]
-              : [],
-          }),
-        ),
-      ),
       http.get(`${API}/api/threads/${BRANCH}/history`, () =>
         HttpResponse.json(
           conversationView({
@@ -98,55 +93,46 @@ describe('Shell: the beside conversation', () => {
           }),
         ),
       ),
-      http.post(`${API}/api/threads/${SOURCE}/fork`, async ({ request }) => {
-        forkBodies.push(await request.json());
-        return forkAnswer === 'refused'
-          ? HttpResponse.json(
-              {
-                statusCode: 409,
-                message: 'The conversation cannot be forked now',
-                errorCode: 'FORK_REFUSED',
-                reason: 'answering',
-              },
-              { status: 409 },
-            )
-          : HttpResponse.json(
-              threadSummary({ id: BRANCH, title: 'Analysis' }),
-              { status: 201 },
-            );
-      }),
     );
+
     const user = userEvent.setup();
+
     const view = renderWithRuntime({
       pathname: `/chat/${SOURCE}`,
       media: DESKTOP,
     });
+
     await screen.findByText('What failed overnight?');
     expect(screen.queryByRole('button', { name: 'Ask aside' })).toBeNull();
 
     // The subagent finished: the re-read shows the button at the answer
-    busy = false;
+    fork.busy = false;
+
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${SOURCE}`,
       ),
     );
+
     view.live.emit('ready', {});
+
     const ask = await screen.findByRole('button', {
       name: 'Ask aside',
     });
 
     // Refused: the notice, no tab
     await user.click(ask);
+
     expect(
       await screen.findByText(
         "Can't branch the chat right now: the agent is still answering.",
       ),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('tab', { name: 'Analysis' })).toBeNull();
 
     // Created: the tab shows the branch with the quote over its own field, its text empty; the conversation stays
-    forkAnswer = 'created';
+    fork.forkAnswer = 'created';
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     const tab = await screen.findByRole('tab', { name: 'Analysis' });
     expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -154,17 +140,22 @@ describe('Shell: the beside conversation', () => {
     // The conversation row names the branch as text.
     expect(within(panel).queryByRole('link', { name: 'Analysis' })).toBeNull();
     expect(await within(panel).findByText('Analysis')).toBeVisible();
+
     expect(
       await within(panel).findByText('What failed overnight?'),
     ).toBeVisible();
+
     const field = within(panel).getByRole('textbox', { name: 'Message' });
+
     expect(
       await within(panel).findByRole('group', { name: 'Quote' }),
     ).toHaveTextContent(quote);
+
     expect(field).toHaveValue('');
     await waitFor(() => expect(field).toHaveFocus());
-    expect(forkBodies).toEqual([{ throughSeq: 2 }, { throughSeq: 2 }]);
+    expect(fork.forkBodies).toEqual([{ throughSeq: 2 }, { throughSeq: 2 }]);
     expect(view.router.push).not.toHaveBeenCalled();
+
     expect(
       screen.getByRole('button', { name: 'Ask aside' }),
     ).toBeInTheDocument();
@@ -176,6 +167,7 @@ describe('Shell: the beside conversation', () => {
     const main = threadSummary({ id: MAIN, title: 'Incident analysis' });
     const beside = threadSummary({ id: BESIDE, title: 'Release notes' });
     const sent: { threadId: unknown; text: unknown }[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([main, beside]))),
       http.get(`${API}/api/threads/${MAIN}`, () => HttpResponse.json(main)),
@@ -216,11 +208,14 @@ describe('Shell: the beside conversation', () => {
         },
       ),
     );
+
     const user = userEvent.setup();
+
     const view = renderWithRuntime({
       pathname: `/chat/${MAIN}`,
       media: DESKTOP,
     });
+
     await screen.findByText('What failed overnight?');
 
     await user.click(
@@ -228,15 +223,19 @@ describe('Shell: the beside conversation', () => {
         name: 'Actions for chat “Release notes”',
       }),
     );
+
     await user.click(
       await screen.findByRole('menuitem', { name: 'Open beside' }),
     );
+
     const panel = await screen.findByRole('tabpanel', {
       name: 'Release notes',
     });
+
     expect(
       await within(panel).findByText('Draft the release notes'),
     ).toBeVisible();
+
     expect(within(panel).queryByText('What failed overnight?')).toBeNull();
 
     // The tab's field sends to B. Focused as the keyboard would: without layout, jsdom gives a pointer press to the
@@ -244,18 +243,22 @@ describe('Shell: the beside conversation', () => {
     const field = within(panel).getByRole('textbox', { name: 'Message' });
     act(() => field.focus());
     await user.keyboard('Add the date{Enter}');
+
     await waitFor(() =>
       expect(sent).toEqual([{ threadId: BESIDE, text: 'Add the date' }]),
     );
 
     // Each stream’s answer parts: B’s through the beside stream, A’s through the main one
     const besideStream = `${API}/api/events?watch=thread%3A${BESIDE}`;
+
     await waitFor(() =>
       expect(view.live.current({ url: besideStream })).toBeDefined(),
     );
+
     expect(view.live.current()?.url).toBe(
       `${API}/api/events?watch=thread%3A${MAIN}`,
     );
+
     view.live.emit(
       'delta',
       {
@@ -267,6 +270,7 @@ describe('Shell: the beside conversation', () => {
       },
       { url: besideStream },
     );
+
     view.live.emit('delta', {
       agentId: MAIN,
       generationId: 'generation-1',
@@ -274,6 +278,7 @@ describe('Shell: the beside conversation', () => {
       offset: 0,
       text: 'Findings for A',
     });
+
     expect(await within(panel).findByText('Notes for B')).toBeVisible();
     expect(screen.getAllByText('Notes for B')).toHaveLength(1);
     const mainPart = await screen.findByText('Findings for A');
@@ -286,6 +291,7 @@ describe('Shell: the beside conversation', () => {
   it('«To main chat» of an answer in the beside conversation sends its text as the main conversation’s next message', async () => {
     const answer = 'The log collector failed at 03:12.';
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
+
     const entries = [
       historyEntry({
         kind: 'task',
@@ -294,7 +300,9 @@ describe('Shell: the beside conversation', () => {
       }),
       historyEntry({ kind: 'model_answer', seq: 2, content: { text: answer } }),
     ];
+
     const sent: { threadId: unknown; body: unknown }[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
@@ -322,14 +330,17 @@ describe('Shell: the beside conversation', () => {
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${SOURCE}`, media: DESKTOP });
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
     const panel = await screen.findByRole('tabpanel', { name: 'Analysis' });
+
     // Only the branch's answer has it; the main feed's answer has «Ask aside» instead.
     const toMain = await within(panel).findByRole('button', {
       name: 'To main chat',
     });
+
     expect(screen.getAllByRole('button', { name: 'To main chat' })).toEqual([
       toMain,
     ]);
@@ -339,12 +350,15 @@ describe('Shell: the beside conversation', () => {
     expect(
       await within(panel).findByRole('button', { name: 'Sent' }),
     ).toBeInTheDocument();
+
     expect(sent).toEqual([
       { threadId: SOURCE, body: { text: answer, sendKey: expect.any(String) } },
     ]);
+
     const mainField = screen
       .getAllByRole('textbox', { name: 'Message' })
       .find((field) => !panel.contains(field));
+
     expect(mainField).toHaveValue('');
   });
 });

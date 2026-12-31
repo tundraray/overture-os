@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 
-import { NoNulPipe } from './common/no-nul.pipe';
+import { NoNulPipe } from './common';
 
 /**
  * Room for a deep agent with tens of scripts of 64 KiB each and for the largest batch of a CLI's events: an
@@ -10,9 +10,9 @@ import { NoNulPipe } from './common/no-nul.pipe';
 const JSON_BODY_LIMIT = '8mb';
 
 /**
- * HTTP surface shared by `main.ts` and the e2e test app: global `/api` prefix, the JSON body limit and the refusal of
- * U+0000 in every body, query and path parameter. Bodies are validated per route by `ZodValidationPipe`. No CORS: the
- * browser reaches the API only through the web's `/api` forwarding, on the web's own origin.
+ * The HTTP surface: global `/api` prefix, the JSON body limit and the refusal of U+0000 in every body, query and path
+ * parameter. Bodies are validated per route by `ZodValidationPipe`. No CORS: the browser reaches the API only through
+ * the web's `/api` forwarding, on the web's own origin.
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');

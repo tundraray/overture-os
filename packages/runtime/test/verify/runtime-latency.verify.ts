@@ -9,7 +9,7 @@ import {
   type RuntimeChild,
 } from '../support/runtimeChild';
 import { handlersFor } from '../support/runtimeChildHandlers';
-import { closeRuntimeDb, recoveriesOf, statusesOf } from '../support/runtimeDb';
+import { closeRuntimeDb, recoveriesOf, statusOf } from '../support/runtimeDb';
 import {
   createRuntimeHarness,
   type RuntimeHarness,
@@ -31,9 +31,11 @@ async function holdRuntime(holdType: string): Promise<RuntimeHarness> {
     handlers: [],
     config: { workers: false },
   });
+
   for (const handler of handlersFor({ hold: holdType }, control.runtimeDb)) {
     control.handlers.register(handler);
   }
+
   return control;
 }
 
@@ -43,11 +45,8 @@ async function startedAgain(taskId: string): Promise<boolean> {
     statusOf(taskId),
     recoveriesOf([taskId]),
   ]);
-  return status === 'running' && recoveries.get(taskId) === 1;
-}
 
-async function statusOf(taskId: string): Promise<string | undefined> {
-  return (await statusesOf([taskId])).get(taskId);
+  return status === 'running' && recoveries.get(taskId) === 1;
 }
 
 /** Creates a root task of the hold type and waits until the child runs its step. */
@@ -62,10 +61,12 @@ async function runningHold(
     ownerId,
     input: {},
   });
+
   await child.until(async () => (await statusOf(taskId)) === 'running', {
     what: `task ${taskId} to run`,
     timeoutMs: WAIT_MS,
   });
+
   return taskId;
 }
 
@@ -79,24 +80,30 @@ describe('UC-N1: a step killed with its process starts again within 60 s', () =>
       const control = await holdRuntime(holdType);
       const children = new Children();
       const ownerId = await newUser();
+
       try {
         const first = await children.start({
           types: { hold: holdType },
           settings: DEFAULT_SETTINGS,
         });
+
         const taskId = await runningHold(control, first, holdType, ownerId);
 
         await first.kill();
         const killedAt = Date.now();
+
         const second = await children.start({
           types: { hold: holdType },
           settings: DEFAULT_SETTINGS,
         });
+
         await second.until(() => startedAgain(taskId), {
           what: 'the lost step to start again',
           timeoutMs: WAIT_MS,
         });
+
         const resumedMs = Date.now() - killedAt;
+
         logger.info('UC-N1: step started again after the kill', {
           durationMs: resumedMs,
         });

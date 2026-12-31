@@ -46,12 +46,17 @@ export function plainCharacters(
           ? '['
           : asReference(bracket),
     );
+
   const dollars = brackets.match(/(?<!\\)\$/g)?.length ?? 0;
   if (dollars === 0 || (whole && dollars === 1)) return brackets;
+
   // The first pass marks the money, which reads as text as it is; every other dollar could open a formula.
   return escapeCurrencyDollars(brackets).replaceAll(
     /\\(.)|\$/gs,
-    (found, escaped: string | undefined) =>
-      escaped === undefined ? '\\$' : escaped === '$' ? '$' : found,
+    (found, escaped: string | undefined) => {
+      if (escaped === undefined) return '\\$';
+
+      return escaped === '$' ? '$' : found;
+    },
   );
 }

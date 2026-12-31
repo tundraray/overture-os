@@ -23,8 +23,11 @@ export class RuntimeInboxRepository {
       .insert(runtimeInbox)
       .values(message)
       .returning({ seq: runtimeInbox.seq });
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('runtime_inbox insert returned no row');
+    }
+
     return row.seq;
   }
 
@@ -65,6 +68,7 @@ export class RuntimeInboxRepository {
         ),
       )
       .orderBy(asc(runtimeInbox.seq));
+
     return rows.map((row) => row.message);
   }
 
@@ -83,6 +87,7 @@ export class RuntimeInboxRepository {
           eq(runtimeInbox.kind, kind),
         ),
       );
+
     return new Set(rows.map((row) => row.taskId));
   }
 
@@ -117,6 +122,7 @@ export class RuntimeInboxRepository {
         ),
       )
       .limit(1);
+
     return rows.length > 0;
   }
 }

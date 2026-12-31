@@ -13,6 +13,7 @@ import { mcpToolName, type ToolAccess } from '../shared';
 
 /** A schema property that carries a human title. */
 const TitledSchema = z.object({ title: z.string().min(1) });
+
 /** A schema that describes arguments inside it: an object by its properties, a list by the schema of its items. */
 const NestedSchema = z.object({
   properties: z.record(z.string(), z.unknown()).optional().catch(undefined),
@@ -95,6 +96,7 @@ const StoredMcpToolsSchema = z.array(StoredMcpToolSchema).nullable();
 export function storedMcpTools(row: McpServerTools): McpTool[] | null {
   const listed = StoredMcpToolsSchema.parse(row.tools);
   if (listed === null) return null;
+
   const notReviewed = new Set(row.newTools);
   return listed.map((tool) => {
     const setting = row.toolSettings[tool.tool] ?? {};
@@ -124,6 +126,7 @@ export function allowedServerTools(
   access: ToolAccess,
 ): McpTool[] {
   if (!row.enabled || access.kind === 'owner_disabled') return [];
+
   return (storedMcpTools(row) ?? []).filter(
     (tool) => tool.enabled && access.allows(tool),
   );
@@ -168,8 +171,10 @@ export function mcpAppCallVerdict(
   const tool = mcpAppTools(server).find(
     (candidate) => candidate.tool === toolName,
   );
+
   if (tool === undefined) return { kind: 'refused', reason: 'no_access' };
   if (!tool.readOnly) return { kind: 'refused', reason: 'not_read_only' };
+
   return { kind: 'allowed', tool };
 }
 
@@ -214,6 +219,7 @@ function uiOf(
 ): Pick<ListedMcpTool, 'resourceUri' | 'modelVisible'> {
   const meta = ToolUiMetaSchema.safeParse(listed._meta);
   if (!meta.success) return {};
+
   const { resourceUri, visibility } = meta.data.ui;
   return {
     ...(resourceUri === undefined ? {} : { resourceUri }),
@@ -226,10 +232,12 @@ function uiOf(
 /** A tool as the server listed it; its human name is its `title`, or `annotations.title` when it has only that. */
 export function toMcpTool(serverId: string, listed: Tool): ListedMcpTool {
   const title = listed.title ?? listed.annotations?.title;
+
   const inputSchema: JsonSchemaObject = {
     ...listed.inputSchema,
     type: 'object',
   };
+
   return {
     name: mcpToolName(serverId, listed.name),
     server: serverId,
@@ -260,6 +268,7 @@ function argLabelsOf(
 function titlesIn(schema: unknown, prefix: string): [string, string][] {
   const nested = NestedSchema.safeParse(schema);
   if (!nested.success) return [];
+
   const { properties = {}, items } = nested.data;
   return [
     ...Object.entries(properties).flatMap(([key, property]) => {

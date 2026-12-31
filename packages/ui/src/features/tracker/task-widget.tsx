@@ -5,7 +5,6 @@ import { useTranslations } from 'use-intl';
 import { trackerApi, type FeedView } from '@overture-os/client';
 import type { TrackerTaskSummary } from '@overture-os/contracts';
 
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import {
   itemsOfResource,
   OverviewList,
@@ -14,9 +13,9 @@ import {
   RowLine,
   rowName,
   type WidgetItems,
-} from '../../overview-widget';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { useResource } from '../../use-resource';
+} from '../../elements';
+import { TRACKER_ICON, useResource } from '../../lib';
+import { useReloadOnAnyChange } from '../../lib/shell';
 import { usePanelControls } from '../chat/cards/compact-card';
 import { useOpenTab } from '../chat/feed/feed-context';
 
@@ -42,6 +41,7 @@ export function TaskWidget({
 }) {
   if (widget.status !== 'ready') return <TasksFrame widget={widget} />;
   if (widget.items.length === 0) return null;
+
   return (
     <TasksRead ids={widget.items.map(({ id }) => id)} openerId={openerId} />
   );
@@ -57,10 +57,13 @@ function TasksRead({
 }) {
   const list = useResource(() => trackerApi.list(''), 'list', 'tracker');
   useReloadOnAnyChange(list.reload);
+
   const place = ({ id, nextRunAt }: TrackerTaskSummary): number => {
     if (id === openerId) return -Infinity;
+
     return nextRunAt === null ? Number.MAX_VALUE : Date.parse(nextRunAt);
   };
+
   return (
     <TasksFrame
       widget={itemsOfResource(list, (tasks) =>
@@ -96,6 +99,7 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
   const openTask = useOpenTab('task');
   const controls = usePanelControls();
   const aside = useNextRunText()(task) ?? tState(task.state);
+
   const row = (
     <RowLine
       icon={<TrackerStatusGlyph status={task.state} />}
@@ -103,7 +107,9 @@ function TaskRow({ task }: { task: TrackerTaskSummary }) {
       aside={aside}
     />
   );
+
   if (openTask === null) return row;
+
   return (
     <button
       type="button"

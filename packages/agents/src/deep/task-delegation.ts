@@ -51,8 +51,8 @@ import {
 } from './delegation-rules';
 
 /** Field limits of the `task` tool contract. */
-const ASSIGNMENT_MAX_LENGTH = 8_000;
-const ITEM_MAX_LENGTH = 2_000;
+const ASSIGNMENT_MAX_LENGTH = 8000;
+const ITEM_MAX_LENGTH = 2000;
 const ANSWER_FIELDS_MAX = 10;
 
 /** An item: its text, or its text with the files only its subagent gets. */
@@ -133,6 +133,16 @@ function describeTask(
   ].join('\n');
 }
 
+/** Which shape of `task` the call takes; null — neither. */
+function taskForm(
+  description: TaskArgs['description'],
+  items: TaskArgs['items'],
+): 'single' | 'list' | null {
+  if (description !== undefined) return 'single';
+
+  return items === undefined ? null : 'list';
+}
+
 /** The fields of a call the log may name: never the assignment, the instruction, the items or the fields' texts. */
 function loggedTaskArgs({
   subagentType,
@@ -143,12 +153,7 @@ function loggedTaskArgs({
 }: TaskArgs): Record<string, unknown> {
   return {
     subagentType: descriptionLine(subagentType).slice(0, 80),
-    form:
-      description === undefined
-        ? items === undefined
-          ? null
-          : 'list'
-        : 'single',
+    form: taskForm(description, items),
     items: items?.length ?? null,
     answerFields: answerFields?.length ?? null,
     files: files ?? null,
@@ -216,6 +221,7 @@ function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
             ...(brief.result === '' ? [] : [`Result: ${brief.result}`]),
           ].join('\n'),
         ];
+
   return [...briefLines, body].join('\n\n');
 }
 
@@ -226,7 +232,7 @@ function partsOf(accepted: AcceptedDelegation): {
   files: readonly FileSummary[];
 }[] {
   const { form } = accepted;
-  if (form.kind === 'single')
+  if (form.kind === 'single') {
     return [
       {
         description: form.description,
@@ -234,6 +240,8 @@ function partsOf(accepted: AcceptedDelegation): {
         files: form.files,
       },
     ];
+  }
+
   return form.items.map((item) => ({
     description: item.text,
     body: `${form.instruction}\n\nItem: ${item.text}`,
@@ -259,11 +267,13 @@ function singleEnding(
       stored: undefined,
     };
   }
+
   const { text, stored } = resultForModel(
     call.callId,
     { value: end.answer, text: end.answer },
     settings,
   );
+
   return {
     call,
     ending: { outcome: 'success', resultText: text, childTaskId },
@@ -278,12 +288,14 @@ function listEnding(
   ends: readonly SubagentEnd[],
 ): DelegationClosing {
   const items = (args.items ?? []).map(itemText);
+
   const table = resultTable({
     rows: ends.map((end, index) => ({ ...end, item: items[index] ?? '' })),
     answerFields: (args.answerFields ?? []).map((field) => field.name),
     callId: call.callId,
     maxChars: TASK_TABLE_MAX_CHARS,
   });
+
   return {
     call,
     ending: { outcome: 'success', resultText: table.text },
@@ -298,11 +310,13 @@ export async function checkDelegations(
 ): Promise<DelegationDecision> {
   const { agentId, depth } = agent.caller;
   const runs = await agent.messageRows.singleTaskRuns(agentId, TASK_TOOL);
+
   const namesFiles = calls.some(
     ({ args }) =>
       (args.files ?? []).length > 0 ||
       (args.items ?? []).some((item) => typeof item !== 'string'),
   );
+
   return decideDelegations({
     calls,
     team: delegationTeam(agent.version.content),
@@ -333,14 +347,18 @@ export async function openDelegations(
 ): Promise<void> {
   const brief = await briefOf(agent.history, caller.agentId);
   const startedAt = new Date().toISOString();
+
   for (const delegation of accepted) {
     const { callId, origin } = delegation.call;
     const run = subagentStart(agent.run, delegation);
-    if (run === null)
+    if (run === null) {
       throw new Error(
         `Subagent ${delegation.subagent} left the team of ${caller.agentId}`,
       );
+    }
+
     const taskIds: string[] = [];
+
     for (const { description, body, files } of partsOf(delegation)) {
       const taskId = await startChild(
         { sessions: agent.sessions, maxDepth: agent.runtimeTools.maxDepth },
@@ -355,7 +373,9 @@ export async function openDelegations(
           ...(origin.kind === 'procedure' ? { procedureReadOnly: true } : {}),
         },
       );
+
       taskIds.push(taskId);
+
       logger.info('task delegation started', {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -370,6 +390,7 @@ export async function openDelegations(
         files: files.map((file) => file.id),
       });
     }
+
     await agent.history.append(caller.agentId, [
       { kind: 'tool_sent', content: { callId, startedAt, taskIds } },
     ]);
@@ -392,6 +413,7 @@ export async function delegationClosings(
     const taskIds = call.delegation?.taskIds ?? [];
     const ends = taskIds.map((taskId) => subagentEnd(finished.get(taskId)));
     const args = TaskArgsSchema.parse(call.args);
+
     logger.info('task delegation closed', {
       agentId,
       ownerId,
@@ -403,13 +425,16 @@ export async function delegationClosings(
         reason: finished.get(taskId)?.failure?.reason ?? null,
       })),
     });
+
     const [childTaskId] = taskIds;
     const [end] = ends;
+
     const single =
       args.description !== undefined &&
       ends.length === 1 &&
       childTaskId !== undefined &&
       end !== undefined;
+
     return single
       ? singleEnding(call, childTaskId, end, settings)
       : listEnding(call, args, ends);
@@ -422,7 +447,9 @@ export async function closeWithResult(
   { call, ending, stored }: DelegationClosing,
 ): Promise<HistoryEntry | undefined> {
   const closed = await callRecords.close(caller, call, ending);
-  if (closed !== undefined && stored !== undefined)
+  if (closed !== undefined && stored !== undefined) {
     await callRecords.storeResult(caller.agentId, call.callId, stored);
+  }
+
   return closed;
 }

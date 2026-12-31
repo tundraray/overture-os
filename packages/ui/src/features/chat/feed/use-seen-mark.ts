@@ -11,7 +11,7 @@ import {
   type UnreadRange,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
+import { useLogger } from '../../../lib';
 
 type Opened = { feed: FeedStore; range: UnreadRange };
 
@@ -34,8 +34,10 @@ export function useSeenMark(
 
   useEffect(() => {
     if (feed === null) return;
+
     const { view: held } = feed.getState();
     if (held !== null && held.kind !== 'thread') return;
+
     // A store is created, and read, when its conversation is first opened in the tab; on a return its view is older
     // than the opening.
     const returning = openedFeeds.has(feed);
@@ -44,10 +46,12 @@ export function useSeenMark(
     let disposed = false;
     let fixed = false;
     let marker: ReturnType<typeof createSeenMarker> | undefined;
+
     const follow = (state: FeedState): void => {
       if (disposed || state.view?.kind !== 'thread') return;
       if (!fixed) {
         fixed = true;
+
         setOpened({
           feed,
           range: {
@@ -56,7 +60,9 @@ export function useSeenMark(
           },
         });
       }
+
       const { threadId, seenThroughSeq } = state.view;
+
       marker ??= createSeenMarker({
         api,
         threadId,
@@ -67,19 +73,25 @@ export function useSeenMark(
             throughSeq,
           }),
       });
+
       marker.observe(state.lastSeq, seenThroughSeq);
     };
 
     let afterOpening = !returning || held === null;
+
     const unsubscribe = feed.subscribe((state) => {
       if (afterOpening) follow(state);
     });
-    if (afterOpening) follow(feed.getState());
-    else
+
+    if (afterOpening) {
+      follow(feed.getState());
+    } else {
       void feed.load().then(() => {
         afterOpening = true;
         follow(feed.getState());
       });
+    }
+
     return () => {
       disposed = true;
       unsubscribe();

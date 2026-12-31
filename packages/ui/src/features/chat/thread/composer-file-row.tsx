@@ -9,11 +9,9 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { AttachmentLines, AttachmentRow } from '../../../attachment-row';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { AttachmentLines, AttachmentRow } from '../../../elements';
+import { focusShellTarget, useAppPlatform, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 /** «Attach» for the files of one choice, paste or drop; the composer then announces them once. */
 export type AttachAction = (files: readonly File[]) => void;
@@ -27,9 +25,11 @@ export function useAttachFiles(
 ): AttachAction | null {
   const { composerSeed, currentUser, announcer } = useShellServices();
   const { uploadFile, logger } = useAppPlatform();
+
   const attach = useCallback(
     (files: readonly File[]) => {
       if (target === undefined || files.length === 0) return;
+
       const tiles = attachFiles({
         composerSeed,
         target,
@@ -38,15 +38,18 @@ export function useAttachFiles(
         uploadFile,
         logger,
       });
+
       const { announce } = announcer.getState();
       const [first] = tiles;
-      if (tiles.length === 1 && first !== undefined)
+      if (tiles.length === 1 && first !== undefined) {
         announce('announce.fileAttached', { name: first.file.name });
-      else if (tiles.length > 1)
+      } else if (tiles.length > 1) {
         announce('announce.filesAttached', { count: tiles.length });
+      }
     },
     [announcer, composerSeed, currentUser, logger, target, uploadFile],
   );
+
   return target === undefined ? null : attach;
 }
 

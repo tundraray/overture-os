@@ -13,22 +13,29 @@ import {
   type TrackerWhen,
 } from '@overture-os/contracts';
 
-import { AdminSelectField } from '../../admin-form';
 import {
+  AdminSelectField,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import { CAPTION } from '../../documents/form-parts';
-import { FieldError } from '../../field';
-import { formatComingTime, formats, localDate } from '../../formats';
-import { Input } from '../../input';
-import { OnceFields, TimeInput } from '../../once-fields';
-import { defaultOnce, parseTime, utcOffset } from '../../send-later-terms';
-import { useDebouncedValue } from '../../use-debounced-value';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  FieldError,
+  Input,
+  OnceFields,
+  TimeInput,
+} from '../../elements';
+import {
+  cn,
+  defaultOnce,
+  formatComingTime,
+  formats,
+  localDate,
+  parseTime,
+  useDebouncedValue,
+  useResource,
+  utcOffset,
+} from '../../lib';
 
 import { DAYS } from './rule-text';
 
@@ -99,7 +106,9 @@ export function defaultTimeDraft(now: Date): TimeDraft {
 export function timeDraftOf(when: TrackerWhen | null, now: Date): TimeDraft {
   const defaults = defaultTimeDraft(now);
   if (when === null) return { ...defaults, kind: 'none' };
+
   const { rule, timeZone, endDate } = when;
+
   const draft = {
     ...defaults,
     kind: rule.kind,
@@ -107,6 +116,7 @@ export function timeDraftOf(when: TrackerWhen | null, now: Date): TimeDraft {
     endDate: endDate ?? defaults.endDate,
     timeZone,
   };
+
   switch (rule.kind) {
     case 'once':
       return { ...draft, once: { date: rule.date, time: rule.time } };
@@ -131,10 +141,13 @@ function checkRule(
       ? { rule: { kind, hours: Number(hours) } }
       : { error: 'hours' };
   }
+
   const time = parseTime(draft[kind].time);
-  if (kind === 'weekdays' && draft.weekdays.days.length === 0)
+  if (kind === 'weekdays' && draft.weekdays.days.length === 0) {
     return { error: 'noDays' };
+  }
   if (time === null) return { error: 'time' };
+
   switch (kind) {
     case 'once':
       return { rule: { kind, date: draft.once.date, time } };
@@ -153,8 +166,10 @@ export function checkTime(
 ): { when: TrackerWhen | null } | { error: TimeError } {
   const { kind, timeZone } = draft;
   if (!hasTime(kind)) return { when: null };
+
   const checked = checkRule(kind, draft);
   if ('error' in checked) return checked;
+
   const endDate = isRepeating(kind) && draft.ends ? draft.endDate : null;
   return { when: { rule: checked.rule, timeZone, endDate } };
 }
@@ -164,8 +179,10 @@ export function timeRefusal(cause: unknown, kind: TimeKind): TimeError | null {
   if (
     !isApiRequestError(cause) ||
     cause.code !== TrackerErrorCodeSchema.enum.TRACKER_TIME_INVALID
-  )
+  ) {
     return null;
+  }
+
   switch (TrackerTimeInvalidReasonSchema.parse(cause.reason)) {
     case 'past':
       return isRepeating(kind) ? 'noRuns' : 'past';
@@ -212,61 +229,78 @@ export function TimeRuleField({
   // The preview reads only a time that can be saved; an unsavable one shows «—».
   const checked = checkTime(draft);
   const savedRunAt = saved?.nextRunAt ?? null;
+
   const requestKey =
     'when' in checked && checked.when !== null && savedRunAt === null
       ? JSON.stringify(checked.when)
       : '';
+
   const readKey = useDebouncedValue(requestKey, PREVIEW_DELAY_MS);
+
   const preview = useResource(
     async () => {
       if (readKey === '') return null;
+
       const when = TrackerWhenSchema.parse(JSON.parse(readKey));
+
       try {
         return await trackerApi.nextRun(when);
       } catch (cause) {
         // A time without a run ahead is an expected answer while typing, not a failed read.
         const refused = timeRefusal(cause, when.rule.kind);
         if (refused !== null) return { refused };
+
         throw cause;
       }
     },
     readKey,
     'tracker',
   );
+
   const refused =
     preview.data != null && 'refused' in preview.data
       ? preview.data.refused
       : null;
+
   // While the next read is on its way the last answer stays, so the line does not blink on every keystroke.
   const readyAt =
     preview.data != null && 'nextRunAt' in preview.data
       ? preview.data.nextRunAt
       : null;
+
   const [shownAt, setShownAt] = useState<string | null>(null);
   if (readyAt !== null && readyAt !== shownAt) setShownAt(readyAt);
+
   const nextRunAt =
     savedRunAt ??
     (requestKey === '' || preview.status === 'error' || refused !== null
       ? null
       : shownAt);
+
   // The preview's refusal of the time on screen is shown before any save.
   const shownError: TimeError | null =
     error ?? (saved === null && readKey === requestKey ? refused : null);
+
   const endError =
     isRepeating(kind) &&
     (shownError === 'noRuns' || shownError === 'noSuchDate')
       ? shownError
       : null;
+
   const ruleError =
     endError !== null || shownError === 'unknownZone' ? null : shownError;
+
   const invalid = (rule: TimeError): boolean => ruleError === rule;
+
   const describedBy = (rule: TimeError): string | undefined =>
     invalid(rule) ? errorId : undefined;
 
   const set = (next: Partial<TimeDraft>): void =>
     onChange({ ...draft, ...next });
+
   const toggleDay = (day: number): void => {
     const { days } = draft.weekdays;
+
     set({
       weekdays: {
         ...draft.weekdays,
@@ -275,6 +309,12 @@ export function TimeRuleField({
           : [...days, day],
       },
     });
+  };
+
+  const onceError = () => {
+    if (invalid('noSuchDate') || invalid('past')) return 'past';
+
+    return invalid('time') ? 'time' : null;
   };
 
   const timeInput = (value: string, apply: (time: string) => void) => (
@@ -315,13 +355,7 @@ export function TimeRuleField({
               <OnceFields
                 value={draft.once}
                 onChange={(once) => set({ once })}
-                error={
-                  invalid('noSuchDate') || invalid('past')
-                    ? 'past'
-                    : invalid('time')
-                      ? 'time'
-                      : null
-                }
+                error={onceError()}
                 errorId={errorId}
               />
             )}
@@ -475,11 +509,13 @@ export function TimeZoneField({
   const t = useTranslations('tracker.rule');
   const id = useId();
   const [started] = useState(value);
+
   const zones = useMemo(() => {
     const known = Intl.supportedValuesOf('timeZone');
     const all = known.includes(started) ? known : [started, ...known];
     return all.map((zone) => ({ value: zone, label: zoneLabel(zone) }));
   }, [started]);
+
   const chosen = zones.find((zone) => zone.value === value) ?? null;
 
   return (

@@ -88,6 +88,7 @@ export function procedureStoredResult(
 ): StoredToolResult | undefined {
   if (stored != null) return stored;
   if (value?.kind !== 'valid') return undefined;
+
   return { value: value.fields, text: JSON.stringify(value.fields, null, 2) };
 }
 
@@ -234,6 +235,7 @@ export function lostEnding(
 const STOPPED_ACTION_TEXT =
   'The user stopped this action while it ran. Part of its changes may have been made. ' +
   'Check what was done before repeating it.';
+
 /** The same for an action on the user's computer. */
 const STOPPED_ON_COMPUTER_TEXT =
   'The user stopped this action while it ran on their computer. Part of its changes may have been made. ' +
@@ -253,6 +255,7 @@ function interruptedEnding(call: CutOffCall): CallEnding {
   const { interrupted } = ToolOutcomeSchema.enum;
   if (call.sentAt === null) return { outcome: interrupted };
   if (!isActionCall(call)) return lostEnding(call, 'stopped');
+
   return call.installationId === undefined
     ? { outcome: interrupted, resultText: STOPPED_ACTION_TEXT }
     : {
@@ -347,20 +350,27 @@ export class CallRecords {
   ): Promise<ClosedResult | undefined> {
     const { agentId: taskId } = agent;
     const records = await this.history.callRecords(taskId, [call.callId]);
-    if (records.some((record) => record.kind === 'tool_result'))
+    if (records.some((record) => record.kind === 'tool_result')) {
       return undefined;
+    }
+
     const sent = records.find((record) => record.kind === 'tool_sent');
+
     const closing = {
       ...call,
       args: sent?.content.args === undefined ? call.args : sent.content.args,
       sentAt: sent?.content.startedAt ?? null,
     };
+
     if (isCodeRunCall(call.tool, call.server) && ending.background !== true) {
       const run = { taskId, callId: call.callId };
-      if (!this.backgroundRuns.drop(run))
+      if (!this.backgroundRuns.drop(run)) {
         await this.codeCallRows.closeOpenOfRun(run);
+      }
     }
+
     const decided = records.some((record) => record.kind === 'tool_decision');
+
     const appended = await this.history.append(taskId, [
       ...(decision === undefined || decided
         ? []
@@ -371,11 +381,14 @@ export class CallRecords {
         ending.finishedAt ?? new Date(),
       ),
     ]);
+
     const result = appended.at(-1);
-    if (result?.kind !== 'tool_result')
+    if (result?.kind !== 'tool_result') {
       throw new Error(`The result of call ${call.callId} was not appended`);
+    }
+
     const pair = actionPairOf(call);
-    if (pair !== null)
+    if (pair !== null) {
       await this.audit(
         pluginActionCallEntry({
           ownerId: agent.ownerId,
@@ -391,6 +404,8 @@ export class CallRecords {
           args: maskValue(closing.args, this.mask),
         }),
       );
+    }
+
     return result;
   }
 
@@ -400,8 +415,10 @@ export class CallRecords {
     { callId, tool, server }: AnswerCall,
     ending: CallEnding,
   ): Promise<CallEnding> {
-    if (!isCodeRunCall(tool, server) || ending.background === true)
+    if (!isCodeRunCall(tool, server) || ending.background === true) {
       return ending;
+    }
+
     const run = { taskId, callId };
     const text = await this.scriptChanges.after(ending.resultText ?? '', run);
     return text === '' ? ending : { ...ending, resultText: text };
@@ -431,8 +448,9 @@ export class CallRecords {
     agent: CallingAgent,
     calls: readonly CallState[],
   ): Promise<void> {
-    for (const call of calls)
+    for (const call of calls) {
       await this.close(agent, call, interruptedEnding(call));
+    }
   }
 
   /** Closes the open calls of plugins' actions of an agent whose turn is over; its other calls stay as they are. */
@@ -440,9 +458,11 @@ export class CallRecords {
     agent: CallingAgent,
     end: Extract<TaskStatus, 'stopped' | 'failed'>,
   ): Promise<void> {
-    for (const call of openCalls(await this.history.visible(agent.agentId)))
-      if (isActionCall(call))
+    for (const call of openCalls(await this.history.visible(agent.agentId))) {
+      if (isActionCall(call)) {
         await this.close(agent, call, endingAtEnd(call, end));
+      }
+    }
   }
 
   /**
@@ -471,6 +491,7 @@ export class CallRecords {
   async recordDecision(call: CallKey, decision: CallDecision): Promise<void> {
     const records = await this.history.callRecords(call.taskId, [call.callId]);
     if (records.some((record) => record.kind === 'tool_decision')) return;
+
     await this.history.append(call.taskId, [
       decisionEntry(call.callId, decision),
     ]);
@@ -490,8 +511,10 @@ export class CallRecords {
     ) {
       return false;
     }
+
     const edited = call.args === undefined ? {} : { args: call.args };
     const granted = grant === undefined ? {} : { grant };
+
     await this.history.append(call.taskId, [
       ...(asked || grant !== undefined
         ? [
@@ -511,6 +534,7 @@ export class CallRecords {
         },
       },
     ]);
+
     return true;
   }
 }

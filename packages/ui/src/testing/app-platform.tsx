@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { openBrowserAddress } from '../address-confirm';
+import { openBrowserAddress } from '../lib/address-confirm';
 import {
   AppPlatformContext,
   type AppLinkProps,
   type AppLogger,
   type AppPlatform,
-} from '../app-platform';
+} from '../lib/app-platform';
 
 /** A link that navigates nowhere: a plain click only asks `onNavigate`. */
 const TestLink = ({ href, onNavigate, onClick, ...props }: AppLinkProps) => (
@@ -16,6 +16,7 @@ const TestLink = ({ href, onNavigate, onClick, ...props }: AppLinkProps) => (
     onClick={(event) => {
       onClick?.(event);
       if (event.defaultPrevented) return;
+
       event.preventDefault();
       onNavigate?.({ preventDefault: () => undefined });
     }}

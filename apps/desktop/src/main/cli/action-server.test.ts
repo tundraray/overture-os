@@ -12,6 +12,7 @@ it('turns a call into a request and withdraws the one the program cancels', asyn
     withdrawn: AbortSignal;
     reply: (reply: CliReply) => void;
   }[] = [];
+
   const server = openActionServer(
     [
       {
@@ -23,10 +24,12 @@ it('turns a call into a request and withdraws the one the program cancels', asyn
     (request, withdrawn) =>
       new Promise((reply) => asked.push({ request, withdrawn, reply })),
   );
+
   const [here, there] = InMemoryTransport.createLinkedPair();
   await server.connect(there);
   const client = new Client({ name: 'cli', version: '1' });
   await client.connect(here);
+
   const call = (signal?: AbortSignal) =>
     client.callTool(
       { name: 'plugin__mail__send', arguments: { to: 'anna' } },
@@ -36,12 +39,15 @@ it('turns a call into a request and withdraws the one the program cancels', asyn
 
   const sent = call();
   await vi.waitFor(() => expect(asked).toHaveLength(1));
+
   expect(asked[0].request).toMatchObject({
     kind: 'action',
     action: 'plugin__mail__send',
     args: { to: 'anna' },
   });
+
   asked[0].reply({ kind: 'action', outcome: 'refused', text: 'Not allowed' });
+
   expect(await sent).toMatchObject({
     content: [{ type: 'text', text: 'Not allowed' }],
     isError: true,

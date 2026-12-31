@@ -1,5 +1,6 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
+import { FIXTURE_PRICES } from '@overture-os/contracts/testing';
 
 import { effectiveAccess } from './effective-access';
 import type { GrantRow } from './grant-rows';
@@ -9,25 +10,20 @@ const A = 'anthropic/a';
 const B = 'anthropic/b';
 const MONTH = '2026-11';
 
-const PRICES = {
-  inputUsdPerMTok: 1,
-  outputUsdPerMTok: 5,
-  cacheWriteUsdPerMTok: 1.25,
-  cacheReadUsdPerMTok: 0.1,
-};
 const LONG_PRICES = {
   inputUsdPerMTok: 2,
   outputUsdPerMTok: 7.5,
   cacheWriteUsdPerMTok: 2.5,
   cacheReadUsdPerMTok: 0.2,
 };
+
 /** The catalogue row of `A` with one price. */
 const MODEL_A = {
   id: A,
   name: 'A',
   purpose: 'chat',
   provider: 'anthropic',
-  prices: PRICES,
+  prices: FIXTURE_PRICES,
   longContext: null,
   reasoningLevels: [],
   vision: false,
@@ -39,6 +35,7 @@ const MODEL_A = {
   main: false,
   enabled: true,
 } satisfies CatalogModel;
+
 /** An embedding model of the catalogue under an allow. */
 const EMBEDDING = {
   id: 'google/e',
@@ -49,7 +46,9 @@ const EMBEDDING = {
   dimensions: 768,
   enabled: true,
 } satisfies CatalogModel;
+
 const ROLE = { kind: 'role', id: 'r1' } as const;
+
 const allowEmbedding: GrantRow = {
   id: 'g5',
   holder: ROLE,
@@ -57,9 +56,10 @@ const allowEmbedding: GrantRow = {
   target: { kind: 'model', model: EMBEDDING.id },
   quotaUsd: null,
 };
+
 const ALLOWED: ModelVerdict = {
   kind: 'allowed',
-  price: { prices: PRICES, longContext: null },
+  price: { prices: FIXTURE_PRICES, longContext: null },
   reasoningLevels: [],
   vision: false,
   pdfInput: false,
@@ -74,6 +74,7 @@ const allowA20: GrantRow = {
   target: { kind: 'model', model: A },
   quotaUsd: 20,
 };
+
 const allowANoQuota: GrantRow = {
   id: 'g2',
   holder: ROLE,
@@ -81,6 +82,7 @@ const allowANoQuota: GrantRow = {
   target: { kind: 'model', model: A },
   quotaUsd: null,
 };
+
 const allowB: GrantRow = {
   id: 'g3',
   holder: ROLE,
@@ -88,6 +90,7 @@ const allowB: GrantRow = {
   target: { kind: 'model', model: B },
   quotaUsd: null,
 };
+
 const allowServer: GrantRow = {
   id: 'g4',
   holder: ROLE,
@@ -230,7 +233,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       expected: {
         kind: 'allowed',
         price: {
-          prices: PRICES,
+          prices: FIXTURE_PRICES,
           longContext: { aboveInputTokens: 200_000, prices: LONG_PRICES },
         },
         reasoningLevels: [],
@@ -257,7 +260,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       spentUsd: 0,
       expected: {
         kind: 'allowed',
-        price: { prices: PRICES, longContext: null },
+        price: { prices: FIXTURE_PRICES, longContext: null },
         reasoningLevels: ['low', 'high'],
         vision: true,
         pdfInput: true,
@@ -276,6 +279,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
         spentUsd,
         month: MONTH,
       });
+
       expect(verdict).toEqual(expected);
     },
   );

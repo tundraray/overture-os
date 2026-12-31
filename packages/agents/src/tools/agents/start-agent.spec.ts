@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
@@ -16,6 +16,7 @@ import { createStartAgentTool } from './start-agent';
 const OWNER = '00000000-0000-4000-8000-0000000000b2';
 const DESKTOP = '00000000-0000-4000-8000-0000000000d1';
 const MODEL = 'anthropic/claude-haiku-5-5';
+
 const ARGS = {
   agent: 'Codex',
   description: 'Fix the import',
@@ -43,6 +44,7 @@ async function callStartAgent({
   refusal,
 }: Situation) {
   const library = createLibraryDouble();
+
   library.add({
     kind: 'agent',
     name: 'Codex:Codex',
@@ -59,6 +61,7 @@ async function callStartAgent({
       skills: [],
     },
   });
+
   library.add({
     kind: 'deep_agent',
     name: 'Payments research',
@@ -78,8 +81,10 @@ async function callStartAgent({
       skills: [],
     },
   });
+
   const started: { type: string; cli: SessionStart['cli'] }[] = [];
   const types: string[] = [];
+
   const tool = createStartAgentTool({
     library,
     access: createAccessGateDouble({ prices: {} }),
@@ -98,8 +103,9 @@ async function callStartAgent({
       startRefusal: async (_rootId, computer) =>
         computer === null ? 'desktop_required' : (refusal ?? null),
     },
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   });
+
   const call = {
     callId: 'call-1',
     args: { ...ARGS, agent },
@@ -116,6 +122,7 @@ async function callStartAgent({
     } as unknown as ToolCaller,
     ...(installationId === undefined ? {} : { installationId }),
   };
+
   const result = await tool.execute({
     ...call,
     prepared: (await tool.prepare?.(call))!,
@@ -126,6 +133,7 @@ async function callStartAgent({
       },
     } as unknown as StepEffects,
   });
+
   return { result, started };
 }
 

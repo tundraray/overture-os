@@ -35,9 +35,11 @@ const SECRET_CHANGED = 'secret_changed';
 function mask(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(mask);
   if (value === null || typeof value !== 'object') return value;
+
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => {
       if (!isSecretFieldName(key)) return [key, mask(item)];
+
       return [
         key,
         key.toLowerCase().includes('password')

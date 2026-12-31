@@ -21,6 +21,7 @@ function readPermission(): NotificationPermissionState {
   if (typeof window === 'undefined') return 'unsupported';
   if (!window.isSecureContext) return 'insecure';
   if (!('Notification' in window)) return 'unsupported';
+
   return Notification.permission;
 }
 
@@ -72,6 +73,7 @@ const describeFailure = (error: unknown) => ({
 
 function readOfferDismissed(): boolean {
   if (typeof document === 'undefined') return false;
+
   return document.cookie
     .split('; ')
     .includes(`${OFFER_COOKIE}=${OFFER_COOKIE_VALUE}`);
@@ -95,6 +97,7 @@ export function createNotificationsStore({
     offerDismissed: readOfferDismissed(),
     messageAccepted: false,
   }));
+
   // The language of the last connection: a reconnection on return to the tab writes the subscription in it.
   let language: Language | null = null;
 
@@ -104,12 +107,14 @@ export function createNotificationsStore({
   ): Promise<PushSubscription> => {
     const held = await registration.pushManager.getSubscription();
     const heldKey = held?.options.applicationServerKey;
-    if (held !== null && heldKey && base64Url(heldKey) === publicKey)
+    if (held !== null && heldKey && base64Url(heldKey) === publicKey) {
       return held;
+    }
     if (held !== null) {
       logger.info('push: subscription under another key, resubscribing');
       await held.unsubscribe();
     }
+
     return registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: publicKey,
@@ -121,8 +126,10 @@ export function createNotificationsStore({
     next: Language,
   ): Promise<void> => {
     const { keys } = subscription.toJSON();
-    if (keys?.p256dh === undefined || keys.auth === undefined)
+    if (keys?.p256dh === undefined || keys.auth === undefined) {
       throw new Error('subscription has no keys');
+    }
+
     await push.saveSubscription({
       endpoint: subscription.endpoint,
       keys: { p256dh: keys.p256dh, auth: keys.auth },
@@ -133,19 +140,25 @@ export function createNotificationsStore({
   const connect = async (next: Language): Promise<void> => {
     const { pushSupported, permission } = state.getState();
     if (!pushSupported || permission !== 'granted') return;
+
     language = next;
     state.setState({ device: 'connecting' });
     logger.info('push: connecting', { language: next });
+
     try {
       await step('register', () => navigator.serviceWorker.register('/sw.js'));
+
       const registration = await step(
         'ready',
         () => navigator.serviceWorker.ready,
       );
+
       const publicKey = await step('key', push.key);
+
       const subscription = await step('subscribe', () =>
         subscribe(registration, publicKey),
       );
+
       await step('save', () => save(subscription, next));
       state.setState({ device: 'connected' });
       logger.info('push: connected', { language: next });
@@ -154,10 +167,12 @@ export function createNotificationsStore({
         error instanceof ConnectStepError
           ? error
           : new ConnectStepError('unknown', error);
+
       logger.error('push: connection failed', {
         step: failed.step,
         ...describeFailure(failed.failure),
       });
+
       state.setState({ device: 'failed' });
     }
   };
@@ -165,22 +180,28 @@ export function createNotificationsStore({
   const sendTest = async (): Promise<PushOutcome> => {
     let held: PushSubscription | null;
     let outcome: PushOutcome;
+
     try {
       held = await browserSubscription();
+
       if (held === null) {
         logger.info('push: test without a subscription in the browser');
         state.setState({ device: 'failed' });
         return 'gone';
       }
+
       outcome = await push.sendTest(held.endpoint);
     } catch (error) {
       logger.error('push: test send failed', describeFailure(error));
       return 'unreachable';
     }
+
     logger.info('push: test sent', { outcome });
     if (outcome !== 'gone') return outcome;
+
     // Other tabs of this browser see the disconnection on return through the subscription check.
     state.setState({ device: 'failed' });
+
     try {
       await held.unsubscribe();
     } catch (error) {
@@ -189,23 +210,29 @@ export function createNotificationsStore({
         describeFailure(error),
       );
     }
+
     return outcome;
   };
 
   const refresh = async (): Promise<void> => {
     const permission = readPermission();
-    if (permission !== state.getState().permission)
+    if (permission !== state.getState().permission) {
       state.setState({ permission });
+    }
+
     const { pushSupported, device } = state.getState();
     if (!pushSupported || permission !== 'granted') return;
     if (device !== 'connected' && device !== 'failed') return;
+
     let held: PushSubscription | null;
+
     try {
       held = await browserSubscription();
     } catch (error) {
       logger.error('push: subscription check failed', describeFailure(error));
       return;
     }
+
     if (held === null && device === 'connected') {
       logger.info('push: the browser has no subscription any more');
       state.setState({ device: 'failed' });
@@ -221,6 +248,7 @@ export function createNotificationsStore({
     sendTest,
     endpoint: async (): Promise<string | null> => {
       if (!readPushSupported()) return null;
+
       return (await browserSubscription())?.endpoint ?? null;
     },
     ask: async (): Promise<NotificationPermissionState> => {
@@ -235,8 +263,9 @@ export function createNotificationsStore({
       state.setState({ offerDismissed: true });
     },
     noteMessageAccepted: (): void => {
-      if (!state.getState().messageAccepted)
+      if (!state.getState().messageAccepted) {
         state.setState({ messageAccepted: true });
+      }
     },
   });
 }

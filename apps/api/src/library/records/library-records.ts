@@ -19,14 +19,10 @@ import {
   type LibraryViewer,
 } from '@overture-os/db';
 
-import { AccessService, isChatModel } from '../../access/access.service';
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
-import {
-  IdentityDirectory,
-  type UserName,
-} from '../../identity/identity-directory';
+import { AccessService, isChatModel } from '../../access';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
+import { IdentityDirectory, type UserName } from '../../identity';
 import type {
   LibraryActor,
   LibraryRecord,
@@ -83,8 +79,10 @@ export function placeOf(record: {
   ownerId: string | null;
   pluginId: string | null;
 }): RecordPlace {
-  if (record.pluginId !== null)
+  if (record.pluginId !== null) {
     return { scope: 'plugin', pluginId: record.pluginId };
+  }
+
   return record.ownerId === null ? { scope: 'system' } : { scope: 'user' };
 }
 
@@ -105,8 +103,10 @@ export function present(
   record: LibraryRecord | undefined,
   id: string,
 ): LibraryRecord {
-  if (record === undefined)
+  if (record === undefined) {
     throw new Error(`library record ${id} is missing in its own transaction`);
+  }
+
   return record;
 }
 
@@ -131,11 +131,14 @@ function placedById<T extends { id: string; name: string }>(
   const result = new Map<string, Placed<T>>();
   let place = 0;
   let previous: string | undefined;
+
   for (const row of rows) {
     if (row.name !== previous) place += 1;
+
     previous = row.name;
     result.set(row.id, { row, place });
   }
+
   return result;
 }
 
@@ -174,6 +177,7 @@ export class LibraryRecords {
   /** The records the viewer sees, or the one with this id when it is visible. */
   async visible(viewer: LibraryViewer, id?: string): Promise<LibraryRecord[]> {
     const rows = await this.repository.findVisible(viewer, id);
+
     this.logger.info('library list read', {
       viewerId: viewer.id,
       recordId: id,
@@ -188,6 +192,7 @@ export class LibraryRecords {
         .filter((row) => row.enabled === true)
         .map((row) => ({ pluginId: row.id, release: row.version })),
     });
+
     return this.named(await this.stored(rows));
   }
 
@@ -268,9 +273,11 @@ export class LibraryRecords {
     // One after another, as `IdentityDirectory.viewerOf`: a lead's action reads inside its transaction.
     const rows = await this.repository.findPluginRecords(pluginId);
     const versions = await this.repository.recordVersions(pluginId);
+
     const releaseVersions = await this.repository.findVersions(
       release.records.map((pair) => pair.versionId),
     );
+
     const authors = placedById(
       await this.identity.userNames(
         versions.flatMap((version) =>
@@ -278,6 +285,7 @@ export class LibraryRecords {
         ),
       ),
     );
+
     return {
       records: rows.map((row) => ({
         id: row.id,
@@ -296,6 +304,7 @@ export class LibraryRecords {
       versions: versions.map((version) => {
         const author =
           version.authorId === null ? undefined : authors.get(version.authorId);
+
         return {
           version: version.number,
           createdAt: version.createdAt.toISOString(),
@@ -315,11 +324,13 @@ export class LibraryRecords {
   ): Promise<ConnectedSkill[]> {
     const ids = contentSkills(body);
     if (ids.length === 0) return [];
+
     const records = await this.visible(viewer);
     return ids.flatMap((id) => {
       const record = records.find(
         (candidate) => candidate.id === id && candidate.body.kind === 'skill',
       );
+
       return record === undefined
         ? []
         : [
@@ -342,13 +353,17 @@ export class LibraryRecords {
     pluginId: string | undefined,
   ): Promise<string[]> {
     if (body.kind !== 'agent' || body.content.agents.length === 0) return [];
+
     const agents = (await this.visible(viewer)).filter(
       (record) => record.body.kind === 'agent',
     );
+
     if (pluginId === undefined) return agents.map((record) => record.id);
+
     const members = (await this.repository.findPluginRecords(pluginId)).filter(
       (row) => row.deletedAt === null && row.kind === 'agent',
     );
+
     return [...agents.filter(isSystem), ...members].map((record) => record.id);
   }
 
@@ -364,12 +379,16 @@ export class LibraryRecords {
     const listed = (await this.visible(viewer)).filter(
       (record) => record.body.kind === 'skill',
     );
+
     if (place.scope === 'user') return listed.map(attachable);
+
     const builtins = listed.filter(isSystem);
     if (place.scope === 'system') return builtins.map(attachable);
+
     const members = (
       await this.repository.findPluginRecords(place.pluginId)
     ).filter((row) => row.deletedAt === null && row.kind === 'skill');
+
     return [...builtins, ...members].map(attachable);
   }
 
@@ -379,6 +398,7 @@ export class LibraryRecords {
     id: string,
   ): Promise<LibraryRecord | undefined> {
     if (!isUuid(id)) return undefined;
+
     const [record] = await this.visible(viewer, id);
     return record;
   }
@@ -394,12 +414,14 @@ export class LibraryRecords {
   ): Promise<LibraryRecord> {
     const record = await this.visibleOne(viewer, id);
     if (record === undefined) throw notFound();
+
     return record;
   }
 
   async panelOr404(id: string): Promise<LibraryRecord> {
     const record = isUuid(id) ? await this.panelOne(id) : undefined;
     if (record === undefined) throw notFound();
+
     return record;
   }
 
@@ -417,8 +439,10 @@ export class LibraryRecords {
     const record = isUuid(id) ? await this.panelOne(id) : undefined;
     if (record === undefined || !inPlugin(record)) return undefined;
     if (leadsPlugin(actor, record)) return record;
+
     const seen = await this.visibleOne(viewer, id);
     const refusal = seen === undefined ? notFound() : readOnly();
+
     this.logger.info('plugin lead action refused', {
       operation,
       actorId: actor.id,
@@ -426,6 +450,7 @@ export class LibraryRecords {
       pluginId: record.plugin?.id ?? record.id,
       errorCode: seen === undefined ? 'RECORD_NOT_FOUND' : 'RECORD_READ_ONLY',
     });
+
     throw refusal;
   }
 
@@ -441,8 +466,10 @@ export class LibraryRecords {
   ): Promise<LibraryRecord> {
     const led = await this.ledOne(actor, viewer, id, operation);
     if (led !== undefined) return led;
+
     const record = await this.visibleOr404(viewer, id);
     if (!isPersonalOf(record, viewer.id)) throw readOnly();
+
     return record;
   }
 
@@ -471,19 +498,23 @@ export class LibraryRecords {
     const roles = await this.identity.roleNames(
       stored.flatMap((record) => record.holders.roleIds),
     );
+
     const users = await this.identity.userNames(
       stored.flatMap((record) => [
         ...record.holders.userIds,
         ...(record.ownerId === null ? [] : [record.ownerId]),
       ]),
     );
+
     const roleById = placedById(roles);
     const userById = placedById(users);
     return stored.map((record) => {
       const { ownerId } = record;
       const owner = ownerId === null ? null : userById.get(ownerId);
-      if (owner === undefined)
+      if (owner === undefined) {
         throw new Error(`agents owner ${ownerId} is missing`);
+      }
+
       return {
         ...record,
         author: owner && authorOf(owner.row),
@@ -503,8 +534,10 @@ export class LibraryRecords {
    */
   async deleteChecked(actorId: string, record: LibraryRecord): Promise<void> {
     const decision = decideDelete(record);
-    if (decision.kind === 'refused')
+    if (decision.kind === 'refused') {
       throw httpError('RECORD_REJECTED', decision.reason);
+    }
+
     await this.repository.markDeleted(record.id);
     await this.audit(actorId, 'library_delete', record, null);
   }
@@ -519,6 +552,7 @@ export class LibraryRecords {
   ): Promise<void> {
     const subject = after ?? before;
     if (subject === null) throw new Error(`${kind} audit without a record`);
+
     return this.auditLog.record({
       kind,
       actor: actorId,

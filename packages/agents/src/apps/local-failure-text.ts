@@ -31,17 +31,21 @@ export function localFailureText(
 ): string {
   const { data: program } = FailedProgramSchema.safeParse(text);
   if (program === undefined) return cutText(mask(text), maxChars);
+
   const output = mask(program.output);
   let packed = JSON.stringify({ ...program, output });
+
   // Escaped characters take more room in JSON than in the output, so the tail is shortened until it fits.
   for (
     let keep = maxChars;
     packed.length > maxChars && keep >= 1;
     keep = Math.floor(keep * 0.9)
-  )
+  ) {
     packed = JSON.stringify({
       ...program,
       output: CUT_START + tailOf(output, keep),
     });
+  }
+
   return packed;
 }

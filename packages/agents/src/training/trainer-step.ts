@@ -103,6 +103,7 @@ export function lastAnswerText(view: SessionHistory): string {
   const answer = view.entries.findLast(
     (entry) => entry.kind === 'model_answer' && entry.content.text !== '',
   );
+
   return answer?.kind === 'model_answer' ? answer.content.text : '';
 }
 
@@ -176,29 +177,26 @@ export async function runTrainerStep(
   prelude: StepPrelude | undefined,
 ): Promise<StepResult> {
   const { agentId, baseVersionId } = row;
-  if (agentId === null || baseVersionId === null)
+  if (agentId === null || baseVersionId === null) {
     throw new Error(`Training ${row.id} has no agent`);
+  }
+
   const [pool, delivered] = await Promise.all([
     trainer.sessionTaskRows.list(ctx.taskId),
     entriesOf(trainer, ctx),
   ]);
+
   // A training's code step starts a turn only with a `retry`: a message of the user hands the turn to the model.
   const retried = startsTurn(ctx.messages);
+
   const training = retried
     ? await withRunsReset(trainer, ctx, { ...row, agentId, baseVersionId })
     : { ...row, agentId, baseVersionId };
+
   const input: StepInput = { trainer, ctx, training, pool };
   const open = openAttemptOf(training);
-  const plan =
-    open === undefined
-      ? await baseStep(input)
-      : open.versionId === null
-        ? await roundSummary(
-            input,
-            training.attempts,
-            proposalClosed(pool, open) ? 'nothing_to_improve' : 'budget',
-          )
-        : await attemptStep(input, open);
+
+  const plan = await planStep(input, open);
 
   ctx.logger.info('trainer step', {
     trainingId: training.id,
@@ -209,20 +207,25 @@ export async function runTrainerStep(
     outcome: plan.outcome,
     ...plan.log,
   });
+
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
     const baseReplays = [...plan.baseReplays];
     const attempts = [...plan.attempts];
+
     const openAt = attempts.findIndex(
       (attempt) => attempt.round === training.round && attempt.outcome === null,
     );
+
     for (const launch of plan.launches) {
       const { place, index, callId, ...request } = launch;
+
       const id = await startChild(
         { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
         { effects, caller: trainer.caller, callId },
         request,
       );
+
       ctx.logger.info('training run started', {
         trainingId: training.id,
         round: training.round,
@@ -231,30 +234,42 @@ export async function runTrainerStep(
         runId: id,
         model: request.run.model,
       });
+
       if (place === 'base') {
         baseReplays[index] = { ...baseReplays[index]!, replayId: id };
         continue;
       }
+
       const attempt = attempts[openAt]!;
+
       const pairs = attempt.pairs.toSpliced(index, 1, {
         ...attempt.pairs[index]!,
         ...(place === 'replay' ? { replayId: id } : { judgeRunId: id }),
       });
+
       attempts[openAt] = { ...attempt, pairs };
     }
-    for (const refusal of plan.refusals)
+
+    for (const refusal of plan.refusals) {
       await auditStartRefusal(trainer.audit, refusal);
+    }
+
     await trainer.trainingRows.update(training.id, {
       baseReplays,
       attempts,
       roundEnds: plan.roundEnds,
     });
+
     await trainer.sessionTaskRows.write(ctx.taskId, plan.pool);
-    if (plan.entries.length > 0)
+
+    if (plan.entries.length > 0) {
       await trainer.history.append(ctx.taskId, plan.entries);
-    if (plan.outcome === 'complete')
+    }
+    if (plan.outcome === 'complete') {
       await trainer.conversationRows.update(ctx.taskId, trainingClosedPatch());
+    }
   };
+
   return withPrelude(
     trainer,
     ctx,
@@ -279,33 +294,26 @@ async function withRunsReset(
   training: AgentTrainingRow,
 ): Promise<AgentTrainingRow> {
   const open = openAttemptOf(training);
-  const roundHasAttempts = training.attempts.some(
-    (attempt) => attempt.round === training.round,
-  );
-  const ids =
-    open === undefined
-      ? roundHasAttempts
-        ? []
-        : training.baseReplays.flatMap((replay) =>
-            replay.replayId === null ? [] : [replay.replayId],
-          )
-      : open.pairs.flatMap((pair) =>
-          decided(pair)
-            ? []
-            : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
-        );
+
+  const ids = openRunIds(training, open);
+
   if (ids.length === 0) return training;
+
   const runs = await Promise.all(
     ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
   );
+
   const statuses: RunStatuses = new Map(
     runs.map((run) => [run.taskId, run.status]),
   );
-  if (open === undefined)
+
+  if (open === undefined) {
     return {
       ...training,
       baseReplays: withStoppedBaseReset(training.baseReplays, statuses),
     };
+  }
+
   return {
     ...training,
     attempts: training.attempts.map((attempt) =>
@@ -327,14 +335,18 @@ async function replayStart(
   version: Awaited<ReturnType<Trainer['startDeps']['library']['version']>>,
 ): Promise<ReplayStart> {
   const { trainer, ctx, training } = input;
+
   const available = await trainer.conversationRows.pastTasks(training.agentId, {
     viewerId: agentOwner(ctx),
     limit: 1,
     conversationId: pastId,
   });
+
   if (available.length === 0) return { kind: 'unavailable' };
+
   const past = await trainer.sessions.get(pastId);
   if (past === undefined) throw new Error(`Past task ${pastId} has no session`);
+
   const resolved = await resolveStart(
     {
       ownerId: agentOwner(ctx),
@@ -351,6 +363,7 @@ async function replayStart(
     },
     trainer.startDeps,
   );
+
   return resolved.kind === 'refused'
     ? { kind: 'refused', refusal: resolved }
     : {
@@ -359,6 +372,45 @@ async function replayStart(
         prompt: await trainer.history.taskText(pastId),
         description: past.description,
       };
+}
+
+/** What the step does next: the base runs, the summary of a finished round, or the open attempt. */
+async function planStep(
+  input: StepInput,
+  open: ReturnType<typeof openAttemptOf>,
+): Promise<Plan> {
+  if (open === undefined) return baseStep(input);
+  if (open.versionId !== null) return attemptStep(input, open);
+
+  return roundSummary(
+    input,
+    input.training.attempts,
+    proposalClosed(input.pool, open) ? 'nothing_to_improve' : 'budget',
+  );
+}
+
+/** The runs whose statuses decide what to reset: of the open attempt, else of the base of a round without attempts. */
+function openRunIds(
+  training: AgentTrainingRow,
+  open: ReturnType<typeof openAttemptOf>,
+): string[] {
+  if (open !== undefined) {
+    return open.pairs.flatMap((pair) =>
+      decided(pair)
+        ? []
+        : [pair.replayId, pair.judgeRunId].filter((id) => id !== null),
+    );
+  }
+
+  const roundHasAttempts = training.attempts.some(
+    (attempt) => attempt.round === training.round,
+  );
+
+  if (roundHasAttempts) return [];
+
+  return training.baseReplays.flatMap((replay) =>
+    replay.replayId === null ? [] : [replay.replayId],
+  );
 }
 
 /**
@@ -371,32 +423,39 @@ async function baseStep(input: StepInput): Promise<Plan> {
   const baseReplays = [...training.baseReplays];
   const launches: Launch[] = [];
   const refusals: StartRefusal[] = [];
+
   const pending = baseReplays.some(
     (replay) => replay.replayId === null && replay.excluded === null,
   );
+
   const version = pending
     ? await trainer.startDeps.library.version(training.baseVersionId)
     : undefined;
+
   for (const [index, replay] of baseReplays.entries()) {
     if (version === undefined) break;
     if (replay.replayId !== null || replay.excluded !== null) continue;
+
     const start = await replayStart(input, replay.pastConversationId, version);
-    if (start.kind === 'unavailable')
+    if (start.kind === 'unavailable') {
       baseReplays[index] = { ...replay, excluded: PAST_UNAVAILABLE };
-    else if (start.kind === 'refused') {
+    } else if (start.kind === 'refused') {
       refusals.push(start.refusal);
+
       baseReplays[index] = {
         ...replay,
         excluded: `The replay could not start: ${start.refusal.reason}.`,
       };
-    } else
+    } else {
       launches.push({
         ...start,
         callId: `base:${training.round}:${index + 1}`,
         place: 'base',
         index,
       });
+    }
   }
+
   const running = await Promise.all(
     baseReplays.map(async (replay) =>
       replay.replayId === null
@@ -406,12 +465,14 @@ async function baseStep(input: StepInput): Promise<Plan> {
           ),
     ),
   );
+
   const log = {
     excluded: baseReplays.filter((replay) => replay.excluded !== null).length,
   };
+
   const usableTasks = baseReplays.length - log.excluded;
   const started = enoughTasks(usableTasks) ? launches : [];
-  if (started.length > 0 || running.includes(true))
+  if (started.length > 0 || running.includes(true)) {
     return {
       baseReplays,
       attempts: training.attempts,
@@ -424,7 +485,10 @@ async function baseStep(input: StepInput): Promise<Plan> {
       report: '',
       log,
     };
+  }
+
   const spend = await roundSpend(trainer, ctx, baseReplays);
+
   const next = nextAttempt({
     usableTasks,
     attempts: 0,
@@ -434,13 +498,16 @@ async function baseStep(input: StepInput): Promise<Plan> {
     lastAttemptUsd: null,
     baseReplaysUsd: spend.baseReplaysUsd,
   });
+
   const based = { ...input, training: { ...training, baseReplays } };
-  if (next.kind === 'end')
+  if (next.kind === 'end') {
     return withLaunches(
       await roundSummary(based, training.attempts, next.reason, spend),
       refusals,
       log,
     );
+  }
+
   return withLaunches(
     await openAttempt(based, training.attempts, spend.spentUsd),
     refusals,
@@ -468,9 +535,12 @@ async function runText(
 ): Promise<RunText | null> {
   const { trainer, ctx } = input;
   if (replay.status !== 'completed') return null;
+
   const answer =
     (await reportDocument(trainer, replay.taskId)) ?? reportOf(replay.result);
+
   if (answer.trim() === '') return null;
+
   return {
     answer,
     calls: JSON.stringify(
@@ -524,8 +594,9 @@ async function decidePair(
   if (base.excluded !== null || decided(pair)) return { pair };
   if (pair.replayId === null) {
     if (version === undefined) return { pair };
+
     const start = await replayStart(input, base.pastConversationId, version);
-    if (start.kind === 'start')
+    if (start.kind === 'start') {
       return {
         pair,
         launch: {
@@ -535,8 +606,11 @@ async function decidePair(
           index,
         },
       };
-    if (start.kind === 'unavailable')
+    }
+    if (start.kind === 'unavailable') {
       return { pair: notAssessed(pair, 'start_refused', PAST_UNAVAILABLE) };
+    }
+
     return {
       pair: notAssessed(
         pair,
@@ -549,14 +623,17 @@ async function decidePair(
   if (pair.judgeRunId !== null) {
     const judge = await trainer.tasks.get(pair.judgeRunId, owner);
     if (!isFinished(judge.status)) return { pair };
+
     const end = judgeEndOf(judge);
-    if (pair.base === null && pair.attempt === null)
+    if (pair.base === null && pair.attempt === null) {
       return {
         pair: {
           ...pair,
           ...assessPair(end, attemptFirstOf(base.pastConversationId)),
         },
       };
+    }
+
     return {
       pair:
         pair.base === null
@@ -564,22 +641,30 @@ async function decidePair(
           : { ...pair, attempt: assessOne(end) },
     };
   }
+
   const [baseRun, attemptRun] = await Promise.all(
     [base.replayId!, pair.replayId].map((id) => trainer.tasks.get(id, owner)),
   );
-  if (!isFinished(baseRun!.status) || !isFinished(attemptRun!.status))
+
+  if (!isFinished(baseRun!.status) || !isFinished(attemptRun!.status)) {
     return { pair };
+  }
+
   const [baseText, attemptText] = await Promise.all([
     runText(input, baseRun!),
     runText(input, attemptRun!),
   ]);
-  if (baseText === null && attemptText === null)
+
+  if (baseText === null && attemptText === null) {
     return { pair: { ...pair, base: NO_RESULT, attempt: NO_RESULT } };
+  }
+
   const past = await pastOf(trainer, base.pastConversationId, owner);
   // A past task gone while the attempt ran is recorded as a refused start, as one gone before it.
-  if (past === undefined)
+  if (past === undefined) {
     return { pair: notAssessed(pair, 'start_refused', PAST_UNAVAILABLE) };
-  if (baseText === null || attemptText === null)
+  }
+  if (baseText === null || attemptText === null) {
     return {
       pair: {
         ...pair,
@@ -588,6 +673,8 @@ async function decidePair(
       },
       judge: { prompt: answerBrief(past, baseText ?? attemptText!), one: true },
     };
+  }
+
   return {
     pair,
     judge: {
@@ -611,42 +698,54 @@ async function attemptStep(
   open: VersionedAttempt,
 ): Promise<Plan> {
   const { trainer, ctx, training, pool } = input;
+
   const needsReplay = open.pairs.some(
     (pair, index) =>
       training.baseReplays[index]!.excluded === null &&
       pair.replayId === null &&
       !decided(pair),
   );
+
   const version = needsReplay
     ? await trainer.startDeps.library.version(open.versionId)
     : undefined;
+
   const decisions: PairDecision[] = [];
-  for (const index of open.pairs.keys())
+
+  for (const index of open.pairs.keys()) {
     decisions.push(await decidePair(input, { open, index, version }));
+  }
+
   const pairs = decisions.map((decision) => decision.pair);
   const launches = decisions.flatMap((decision) => decision.launch ?? []);
   const refusals = decisions.flatMap((decision) => decision.refusal ?? []);
+
   const judges = decisions.flatMap(({ judge }, index) =>
     judge === undefined ? [] : [{ index, ...judge }],
   );
+
   // A pair a finished judge decided in this step.
   const judged = pairs.filter(
     (pair, index) =>
       pair.judgeRunId !== null && !decided(open.pairs[index]!) && decided(pair),
   ).length;
+
   const resolution =
     judges.length === 0 ? undefined : await judgeStart(trainer, ctx);
+
   if (resolution?.kind === 'refused') {
     refusals.push(resolution);
-    for (const { index } of judges)
+
+    for (const { index } of judges) {
       pairs[index] = notAssessed(
         pairs[index]!,
         'start_refused',
         `The judge could not start: ${resolution.reason}.`,
       );
+    }
   }
-  if (resolution?.kind === 'started')
-    for (const { index, prompt, one } of judges)
+  if (resolution?.kind === 'started') {
+    for (const { index, prompt, one } of judges) {
       launches.push({
         run: resolution.run,
         prompt,
@@ -660,21 +759,28 @@ async function attemptStep(
         place: 'judge',
         index,
       });
+    }
+  }
 
   const assessing = { ...open, pairs };
+
   const attempts = training.attempts.map((attempt) =>
     attempt === open ? assessing : attempt,
   );
+
   const [proposal, assessTask] = attemptTaskNumbers(pool, open.number);
+
   const log = {
     attempt: open.number,
     pairsAssessed: judged,
     pairsDecided: pairs.filter(decided).length,
   };
+
   const live = pairs.filter(
     (_, index) => training.baseReplays[index]!.excluded === null,
   );
-  if (launches.length > 0 || !live.every(decided))
+
+  if (launches.length > 0 || !live.every(decided)) {
     return {
       baseReplays: training.baseReplays,
       attempts,
@@ -700,25 +806,30 @@ async function attemptStep(
       report: '',
       log,
     };
+  }
 
   // The last pair is decided: the outcome, written once, with the threshold and drop read now.
   const [spend, settings] = await Promise.all([
     roundSpend(trainer, ctx, training.baseReplays),
     selfLearningSettings(trainer.settingsRows),
   ]);
+
   const rows = {
     messages: trainer.messageRows,
     modelCalls: trainer.modelCallRows,
   };
+
   // A replay has no re-asks.
   const numbersOf = async (id: string | null) =>
     id === null
       ? null
       : { ...(await readRunProfile(rows, spend.tree, id)), reAsks: 0 };
+
   const sides = await Promise.all(
     pairs.flatMap((pair, index) => {
       const replay = training.baseReplays[index]!;
       if (replay.excluded !== null) return [];
+
       return [
         Promise.all([
           numbersOf(replay.replayId),
@@ -730,15 +841,18 @@ async function attemptStep(
       ];
     }),
   );
+
   const outcome = attemptOutcome({
     pairs: sides,
     threshold: settings.qualityThreshold,
     drop: settings.qualityDrop,
     costUsd: Math.max(0, spend.spentUsd - open.startSpentUsd),
   });
+
   const assessed = attempts.map((attempt) =>
     attempt === assessing ? { ...assessing, outcome } : attempt,
   );
+
   ctx.logger.info('training attempt assessed', {
     trainingId: training.id,
     round: training.round,
@@ -751,6 +865,7 @@ async function attemptStep(
     tasks: outcome.tasks,
     costUsd: outcome.costUsd,
   });
+
   const next = nextAttempt({
     usableTasks: live.length,
     attempts: assessed.filter((attempt) => attempt.round === training.round)
@@ -760,14 +875,18 @@ async function attemptStep(
     lastAttemptUsd: outcome.costUsd,
     baseReplaysUsd: spend.baseReplaysUsd,
   });
+
   const closing = [proposal, assessTask]
     .filter((number) => number !== undefined)
     .map((number) => [number, completed] as const);
+
   const after = { ...input, training: { ...training, attempts: assessed } };
+
   const plan =
     next.kind === 'end'
       ? await roundSummary(after, assessed, next.reason, spend, closing)
       : await openAttempt(after, assessed, spend.spentUsd, closing);
+
   return withLaunches(plan, refusals, log);
 }
 
@@ -780,12 +899,16 @@ function attemptLines(
     hypothesis === null
       ? ''
       : ` Change: ${hypothesis.change}. Expected: ${hypothesis.expectedEffect}.`;
+
   return attempts.flatMap((attempt) => {
     if (attempt.outcome === null) return [];
+
     const { outcome } = attempt;
     const version = versions.get(attempt.versionId);
+
     const quality = (value: number | null) =>
       value === null ? 'none' : value.toFixed(2);
+
     return [
       `Attempt ${attempt.number} (version ${version?.number ?? '?'}): ${outcome.passed ? 'passed' : `failed (${outcome.failure})`}, quality ${quality(outcome.quality)} against the base's ${quality(outcome.baseQuality)}, assessed ${outcome.assessed} of ${outcome.tasks} tasks, cost $${outcome.costUsd.toFixed(4)}.${line(version?.hypothesis ?? null)}`,
     ];
@@ -815,16 +938,19 @@ async function openAttempt(
   const round = attempts.filter((attempt) => attempt.round === training.round);
   const number = round.length + 1;
   const versions = await versionsOf(trainer, training.id);
+
   const tasks = training.baseReplays.map((replay, index) =>
     replay.excluded === null
       ? `Task ${index + 1}: past task ${replay.pastConversationId}, base replay ${replay.replayId}.`
       : `Task ${index + 1}: past task ${replay.pastConversationId}, left out: ${replay.excluded}`,
   );
+
   const text = [
     `Attempt ${number} of round ${training.round} is open. Propose its version with propose_version and your hypothesis, on the base or with from on an assessed attempt of this round, or mark your proposal task completed without a version when nothing is worth trying.`,
     ...tasks,
     ...attemptLines(round, versions),
   ].join('\n');
+
   return {
     baseReplays: training.baseReplays,
     attempts: [
@@ -872,21 +998,28 @@ async function roundSummary(
   closing: readonly PoolStatus[] = [],
 ): Promise<Plan> {
   const { trainer, ctx, training, pool } = input;
+
   const dropped = attempts.find(
     (attempt) =>
       attempt.round === training.round &&
       attempt.outcome === null &&
       attempt.versionId === null,
   );
+
   const kept = attempts.filter((attempt) => attempt !== dropped);
+
   const [spend, versions, base] = await Promise.all([
     known ?? roundSpend(trainer, ctx, training.baseReplays),
     versionsOf(trainer, training.id),
     trainer.agentRows.findVersion(training.baseVersionId),
   ]);
-  if (base === undefined)
+
+  if (base === undefined) {
     throw new Error(`Base version of training ${training.id} is missing`);
+  }
+
   const roundEnds = training.roundEnds.toSpliced(training.round - 1, 1, reason);
+
   const { attempts: round, trainingRound: assessed } = roundStandings({
     training: { ...training, attempts: kept, roundEnds },
     round: training.round,
@@ -894,6 +1027,7 @@ async function roundSummary(
     status: 'running',
     spentUsd: spend.spentUsd,
   });
+
   const trainingRound =
     assessed === null && reason === 'nothing_to_improve'
       ? null
@@ -902,10 +1036,12 @@ async function roundSummary(
           baseVersion: base.number,
           roundEnd: reason,
         };
+
   const recommended =
     trainingRound === null || trainingRound.recommended.length === 0
       ? 'No attempt is recommended.'
       : `Recommended: ${trainingRound.recommended.map((each) => `version ${each.version} (${each.as.join(', ')})`).join('; ')}.`;
+
   const text = [
     `Round ${training.round} ended: ${ROUND_END_TEXT[reason]}. ${recommended}`,
     ...attemptLines(
@@ -913,14 +1049,17 @@ async function roundSummary(
       versions,
     ),
   ].join('\n');
+
   const deleted =
     dropped === undefined ? [] : attemptTaskNumbers(pool, dropped.number);
+
   // Every phase is completed at the round's end, the summary too.
   const open = pool
     .filter(
       (task) => task.status !== completed && !deleted.includes(task.number),
     )
     .map((task) => [task.number, completed] as const);
+
   ctx.logger.info('training round ended', {
     trainingId: training.id,
     round: training.round,
@@ -929,6 +1068,7 @@ async function roundSummary(
     recommended: trainingRound?.recommended.length ?? 0,
     droppedAttempt: dropped?.number ?? null,
   });
+
   return {
     baseReplays: training.baseReplays,
     attempts: kept,
@@ -977,9 +1117,12 @@ async function pastOf(
     [pastId],
     starterId,
   );
+
   if (available.length === 0) return undefined;
+
   const past = await trainer.sessions.get(pastId);
   if (past === undefined) throw new Error(`Past task ${pastId} has no session`);
+
   const task = await trainer.tasks.get(pastId, past.ownerId);
   return {
     task: await trainer.history.taskText(pastId),

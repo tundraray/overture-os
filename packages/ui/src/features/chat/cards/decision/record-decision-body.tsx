@@ -7,12 +7,8 @@ import {
   type LibraryRecordCard,
 } from '@overture-os/contracts';
 
-import { AgentDefinitionView } from '../../../../agent-definition-view';
-import {
-  changedFields,
-  type RecordDefinition,
-} from '../../../../record-changes';
-import { StateBadge } from '../../../../state-badge';
+import { AgentDefinitionView, StateBadge } from '../../../../elements';
+import { changedFields, type RecordDefinition } from '../../../../lib';
 import { useDefinitionRecordLabel } from '../../../library/definition-record-label';
 import { RecordLabel } from '../../../library/record-label';
 
@@ -53,6 +49,7 @@ function definitionOf(
           },
         };
   }
+
   const text = card[side];
   return text === null
     ? null
@@ -71,12 +68,16 @@ function definitionOf(
 function recordViewOf(card: LibraryRecordCard): RecordView | null {
   const next = definitionOf(card, 'next');
   const previous = definitionOf(card, 'previous');
-  if (card.action === 'create' && next !== null)
+  if (card.action === 'create' && next !== null) {
     return { action: 'create', card, next };
-  if (card.action === 'edit' && next !== null && previous !== null)
+  }
+  if (card.action === 'edit' && next !== null && previous !== null) {
     return { action: 'edit', card, previous, next };
-  if (card.action === 'delete' && previous !== null)
+  }
+  if (card.action === 'delete' && previous !== null) {
     return { action: 'delete', card, previous };
+  }
+
   return null;
 }
 
@@ -129,6 +130,7 @@ export function RecordDecisionBody({ card }: { card: LibraryRecordCard }) {
       </div>
     );
   }
+
   return (
     <>
       <RecordLabel

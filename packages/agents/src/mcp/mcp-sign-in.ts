@@ -63,10 +63,12 @@ export class McpSignIn {
     for (;;) {
       const startedAt = Date.now();
       const { outcome: tried, question } = await this.attempt(scope);
+
       const outcome =
         tried === 'signed_in' && !(await this.mayCall(scope))
           ? 'no_access'
           : tried;
+
       scope.logger.info('mcp sign-in request ended', {
         agentId: scope.agentId,
         callId: scope.callId,
@@ -77,6 +79,7 @@ export class McpSignIn {
         outcome,
         waitedMs: Date.now() - startedAt,
       });
+
       if (outcome !== 'withdrawn') return outcome;
     }
   }
@@ -99,7 +102,9 @@ export class McpSignIn {
       const found = await this.inLine(scope, () =>
         this.cardOrEnd(scope, watch),
       );
+
       if (typeof found === 'string') return { outcome: found, question: null };
+
       const closed = await watch.end(found);
       return { outcome: outcomeOf(closed, found, scope), question: found };
     });
@@ -115,21 +120,26 @@ export class McpSignIn {
   ): Promise<FollowedQuestion | SignInOutcome> {
     const { ownerId, server, signal } = scope;
     if (signal.aborted) return 'aborted';
+
     const open = await this.openCard(scope);
+
     const credentials = await this.accounts.credentialsFor(
       server,
       ownerId,
       'call',
     );
+
     if (signal.aborted) return 'aborted';
     if (Date.now() >= scope.waitUntil) return 'no_answer';
     if (credentials.kind === 'server_gone') return 'no_access';
     // An account whose refresh failed in transport is still an account: the call sent again reports the failure.
     if (credentials.kind !== 'auth_required') return 'signed_in';
     if (open !== undefined) return open;
+
     const card = await this.accounts.connectCard(ownerId, server);
     if (signal.aborted) return 'aborted';
     if (card === undefined) return 'no_access';
+
     return watch.ask(AGENTS_CONNECT_CONFIRMATION, { content: card });
   }
 
@@ -143,11 +153,13 @@ export class McpSignIn {
       ownerId,
       QUESTION_TASK_TYPE,
     );
+
     const card = open.find(
       (question) =>
         question.rootId === rootId &&
         connectCardOf(question.input)?.server === server,
     );
+
     return card === undefined
       ? undefined
       : { questionId: card.taskId, own: false };
@@ -162,6 +174,7 @@ export class McpSignIn {
     // A look-up that failed is its own call's failure; the next in line goes on.
     const run = (this.lines.get(key) ?? Promise.resolve()).then(work, work);
     this.lines.set(key, run);
+
     try {
       return await run;
     } finally {
@@ -177,10 +190,12 @@ function outcomeOf(
   { signal }: McpCallScope,
 ): SignInTry['outcome'] {
   if (signal.aborted) return 'aborted';
-  if (card.status === 'completed')
+  if (card.status === 'completed') {
     return ConfirmationResolutionSchema.parse(card.result).approve
       ? 'signed_in'
       : 'declined';
+  }
+
   // An own card is withdrawn only at the limit, and a joined one still open means the limit too.
   return own || card.status === 'waiting' ? 'no_answer' : 'withdrawn';
 }

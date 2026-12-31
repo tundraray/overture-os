@@ -39,6 +39,7 @@ describe('Shell: deleting the open thread', () => {
   it('deleting the open thread removes it, replaces the URL with /, shows the welcome and moves focus to the composer', async () => {
     // Arrange
     const deleteCalls: string[] = [];
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -64,20 +65,25 @@ describe('Shell: deleting the open thread', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     // The browser address bar as a load of /chat/a leaves it; the mocked router never touches window.location.
     window.history.replaceState(null, '', '/chat/a');
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/chat/a',
       pointer: 'fine',
     });
+
     const historyLengthBefore = window.history.length;
     const history = screen.getByRole('navigation', { name: 'Chat history' });
+
     await waitFor(() =>
       expect(
         within(history).getByRole('link', { name: 'Conversation A' }),
       ).toHaveAttribute('aria-current', 'page'),
     );
+
     await screen.findByText('Reply');
 
     // Act
@@ -86,28 +92,34 @@ describe('Shell: deleting the open thread', () => {
         name: 'Actions for chat “Conversation A”',
       }),
     );
+
     await user.click(
       within(await screen.findByRole('menu')).getByRole('menuitem', {
         name: 'Delete',
       }),
     );
+
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Delete chat?',
     });
+
     await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
     setPathname('/');
 
     // Assert
     await waitFor(() => expect(deleteCalls).toEqual(['a']));
+
     await waitFor(() =>
       expect(
         within(history).queryByRole('link', { name: 'Conversation A' }),
       ).toBeNull(),
     );
+
     expect(
       within(history).getByRole('link', { name: 'Conversation B' }),
     ).toBeInTheDocument();
+
     expect(router.push).not.toHaveBeenCalled();
     expect(window.history.length).toBe(historyLengthBefore);
     expect(await screen.findByText('How can I help?')).toBeVisible();

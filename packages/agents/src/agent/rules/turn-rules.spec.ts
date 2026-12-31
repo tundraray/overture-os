@@ -65,6 +65,7 @@ describe('the end of a turn waits, refuses or completes', () => {
 
 describe('a cut-off answer is not a report', () => {
   const CUT = { ...CHILD, cutOff: true };
+
   it.each<[string, EndOfTurnInput, EndOfTurn]>([
     [
       'an agent without an answer subagent gets the cut-off notice',
@@ -93,6 +94,7 @@ describe('a cut-off answer is not a report', () => {
 // An empty answer once completed a run with nothing to read, or was reminded of a report until the turns ran out.
 describe('an empty answer of the model', () => {
   const EMPTY = { ...CHILD, text: ' \n' };
+
   it.each<[string, EndOfTurnInput, EndOfTurn['kind']]>([
     ['fails a run whose result it would be', EMPTY, 'empty_answer'],
     [
@@ -127,9 +129,13 @@ it('the notice entry names the final subagent without a completed report', () =>
     finalSubagent: 'answer',
     finalSubagentReport: { status: 'failed', text: null },
   });
-  if (outcome.kind !== 'notice')
+
+  if (outcome.kind !== 'notice') {
     throw new Error(`expected a notice, got ${outcome.kind}`);
+  }
+
   expect(outcome.text).toContain('"answer"');
+
   expect(noticeContent(outcome)).toStrictEqual({
     text: outcome.text,
     missingReport: 'answer',
@@ -141,8 +147,10 @@ it('the notice entry names the final subagent without a completed report', () =>
 // a subagent that never fixes it fails on its maxTurns — is the turn limit of the model step.
 describe('a subagent asked for answer fields', () => {
   const FIELDS = { ...CHILD, answerFields: ['finding', 'sources'] };
+
   const RULE =
     'Your answer must be one JSON object and nothing else, with a non-empty string in each of these fields: finding, sources.';
+
   it.each<[string, EndOfTurnInput, EndOfTurn]>([
     [
       'finishes with both fields',
@@ -197,6 +205,7 @@ describe('the numbered sources of the current turn', () => {
       firstTokenAt: null,
     },
   });
+
   const result = (seq: number, callId: string): HistoryEntry => ({
     seq,
     kind: 'tool_result',
@@ -253,24 +262,28 @@ describe('the numbered sources of the current turn', () => {
 // add; and an unanswered message of the user passed over in silence.
 describe('the answer goes on from a cut-off one', () => {
   const createdAt = new Date('2026-12-21T10:00:00.000Z');
+
   const goOn: HistoryEntry = {
     seq: 1,
     kind: 'notice',
     createdAt,
     content: { text: 'go on', goesOn: true },
   };
+
   const summary: HistoryEntry = {
     seq: 2,
     kind: 'compaction',
     createdAt,
     content: { summary: 'Summary', throughSeq: 0, tailPreviewChars: null },
   };
+
   const compacted: HistoryEntry = {
     seq: 3,
     kind: 'event',
     createdAt,
     content: { event: 'compacted', reason: null, model: null },
   };
+
   const question: HistoryEntry = {
     seq: 4,
     kind: 'user_message',
@@ -285,6 +298,7 @@ describe('the answer goes on from a cut-off one', () => {
       installationId: null,
     },
   };
+
   it.each<[string, HistoryEntry[], boolean]>([
     ['right after the request', [goOn], true],
     ['after a compaction', [goOn, summary, compacted], true],

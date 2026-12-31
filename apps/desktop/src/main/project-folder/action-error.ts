@@ -14,6 +14,7 @@ const FILE_FAILURES: Partial<Record<string, string>> = {
 export function failureText(error: unknown): string | undefined {
   if (error instanceof ActionError) return error.message;
   if (!(error instanceof Error) || !('code' in error)) return undefined;
+
   const code = String(error.code);
   return FILE_FAILURES[code] ?? `The system could not do this: ${code}.`;
 }

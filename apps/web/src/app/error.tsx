@@ -26,6 +26,7 @@ const digestOf = (error: unknown): string | undefined =>
  */
 export default function ShellError({ error }: ShellErrorProps) {
   const t = useTranslations('pages.error');
+
   useEffect(() => {
     logger.error('chat shell: render failed', { digest: digestOf(error) });
   }, [error]);

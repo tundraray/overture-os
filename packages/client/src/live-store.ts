@@ -15,16 +15,6 @@ export type LiveTarget = `thread:${string}` | `agent:${string}`;
 
 export type LiveConnection = 'connecting' | 'open' | 'lost';
 
-/** The part of `EventSource` the store uses; a test passes its own source. */
-export type LiveEventSource = {
-  readonly readyState: number;
-  addEventListener: (type: string, listener: (event: Event) => void) => void;
-  close: () => void;
-};
-
-/** Opens the stream; jsdom has no `EventSource`, so the function is injected. */
-export type OpenEventSource = (url: string) => LiveEventSource;
-
 export type LiveDelta = Extract<LiveEvent, { type: 'delta' }>['data'];
 export type LiveChange = Extract<LiveEvent, { type: 'change' }>['data'];
 export type LiveAttention = Extract<LiveEvent, { type: 'attention' }>['data'];
@@ -85,7 +75,7 @@ const READY_STATE_CLOSED = 2;
 /** Reopen delay after the source closed itself — the server's `retry` hint. */
 const REOPEN_DELAY_MS = 2000;
 /** How long a hidden tab keeps its stream: an answer to a message just sent starts within it. */
-export const HIDDEN_CLOSE_DELAY_MS = 5000;
+const HIDDEN_CLOSE_DELAY_MS = 5000;
 /** The longest `watch` waits for `ready`. */
 const READY_WAIT_MS = 1000;
 
@@ -101,17 +91,16 @@ const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
 
 function matches(filter: LiveChangeFilter, change: LiveChange): boolean {
   if (!filter.kinds.includes(change.kind)) return false;
-  if (filter.threadId !== undefined && filter.threadId !== change.threadId)
+  if (filter.threadId !== undefined && filter.threadId !== change.threadId) {
     return false;
+  }
+
   return (
     change.kind !== 'entries' ||
     filter.agentId === undefined ||
     filter.agentId === change.agentId
   );
 }
-
-const defaultOpenEventSource: OpenEventSource = (url) =>
-  new EventSource(url, { withCredentials: true });
 
 function eventsUrl(target: LiveTarget | null): string {
   const base = '/api/events';
@@ -129,10 +118,12 @@ async function sessionAlive(logger: LiveLogger): Promise<boolean> {
     return true;
   } catch (error) {
     if (isApiRequestError(error) && error.status === 401) return false;
+
     logger.warn(
       'live session probe failed; reopening',
       describeApiError(error),
     );
+
     return true;
   }
 }
@@ -143,6 +134,7 @@ function frameData(event: Event): unknown {
 
 function subscribe<T>(listeners: Set<T>, listener: T): () => void {
   listeners.add(listener);
+
   return () => {
     listeners.delete(listener);
   };
@@ -156,13 +148,11 @@ function subscribe<T>(listeners: Set<T>, listener: T): () => void {
  * agent is answering, because the parts of an answer are not sent again.
  */
 export function createLiveStore({
-  openEventSource = defaultOpenEventSource,
   announcer,
   logger,
   relay,
   isAnswering,
 }: {
-  openEventSource?: OpenEventSource;
   announcer: ConnectionAnnouncer;
   logger: LiveLogger;
   /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
@@ -176,16 +166,18 @@ export function createLiveStore({
   }));
 
   const readyListeners = new Set<() => void>();
+
   const changeListeners = new Set<{
     filter: LiveChangeFilter;
     listener: (change: LiveChange) => void;
   }>();
+
   const attentionListeners = new Set<(attention: LiveAttention) => void>();
   const noticeListeners = new Set<(notice: Notice) => void>();
   const tasksListeners = new Set<() => void>();
   const deltaListeners = new Set<(delta: LiveDelta) => void>();
 
-  let source: LiveEventSource | null = null;
+  let source: EventSource | null = null;
   let reopenTimer: ReturnType<typeof setTimeout> | null = null;
   /** The session probe in flight after the source closed; a newer open or `dispose` drops its answer. */
   let probe: object | null = null;
@@ -193,6 +185,7 @@ export function createLiveStore({
   let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
   /** The store follows the tab's visibility: from the first `watch` until `dispose`. */
   let following = false;
+
   const readyWaiters = new Set<{
     resolve: () => void;
     timer: ReturnType<typeof setTimeout>;
@@ -200,6 +193,7 @@ export function createLiveStore({
 
   function closeSource(): void {
     if (reopenTimer !== null) clearTimeout(reopenTimer);
+
     reopenTimer = null;
     probe = null;
     source?.close();
@@ -211,6 +205,7 @@ export function createLiveStore({
       clearTimeout(waiter.timer);
       waiter.resolve();
     }
+
     readyWaiters.clear();
   }
 
@@ -223,6 +218,7 @@ export function createLiveStore({
           resolve();
         }, READY_WAIT_MS),
       };
+
       readyWaiters.add(waiter);
     });
   }
@@ -235,6 +231,7 @@ export function createLiveStore({
     const wasLost = state.getState().connection === 'lost';
     state.setState({ connection: 'open' });
     if (wasLost) announcer.getState().announce('announce.connectionRestored');
+
     settleWaiters();
     dispatchReady();
   }
@@ -248,33 +245,41 @@ export function createLiveStore({
       logger.warn(`live frame dropped: ${reason}`, { eventType: type });
       return;
     }
+
     logger.warn(`live change not understood (${reason}): rereading as ready`, {
       eventType: type,
     });
+
     dispatchReady();
   }
 
   function handleFrame(type: LiveEvent['type'], raw: unknown): void {
     let data: unknown;
+
     try {
       data = typeof raw === 'string' ? JSON.parse(raw) : raw;
     } catch {
       dropFrame(type, 'not JSON');
       return;
     }
+
     const parsed = LiveEventSchema.safeParse({ type, data });
     if (!parsed.success) {
       dropFrame(type, 'schema mismatch');
       return;
     }
+
     const frame = parsed.data;
+
     switch (frame.type) {
       case 'ready':
         handleReady();
         break;
       case 'change':
-        for (const { filter, listener } of changeListeners)
+        for (const { filter, listener } of changeListeners) {
           if (matches(filter, frame.data)) listener(frame.data);
+        }
+
         break;
       case 'attention':
         for (const listener of attentionListeners) listener(frame.data);
@@ -293,7 +298,7 @@ export function createLiveStore({
     }
   }
 
-  function handleError(failed: LiveEventSource): void {
+  function handleError(failed: EventSource): void {
     if (state.getState().connection !== 'lost') {
       state.setState({ connection: 'lost' });
       announcer.getState().announce('announce.connectionLost');
@@ -304,8 +309,10 @@ export function createLiveStore({
       closeSource();
       const current = {};
       probe = current;
+
       void sessionAlive(logger).then((alive) => {
         if (probe !== current) return;
+
         probe = null;
         if (alive) scheduleReopen();
       });
@@ -321,22 +328,32 @@ export function createLiveStore({
 
   function open(): void {
     closeSource();
+
     // While `lost`, the bar stays until `ready`; otherwise a new stream is just connecting.
-    if (state.getState().connection !== 'lost')
+    if (state.getState().connection !== 'lost') {
       state.setState({ connection: 'connecting' });
-    const opened = openEventSource(eventsUrl(state.getState().target));
+    }
+
+    const opened = new EventSource(eventsUrl(state.getState().target), {
+      withCredentials: true,
+    });
+
     source = opened;
+
     // Events of a source closed meanwhile are stale; only the current source speaks.
     for (const type of LIVE_EVENT_TYPES) {
       opened.addEventListener(type, (event) => {
         if (source !== opened) return;
+
         const data = frameData(event);
         if (type !== 'delta' && type !== 'ping') relay?.post({ type, data });
+
         handleFrame(type, data);
         // The answer that kept a hidden tab's stream may have ended.
         if (following) followScreen();
       });
     }
+
     opened.addEventListener('error', () => {
       if (source === opened) handleError(opened);
     });
@@ -357,28 +374,36 @@ export function createLiveStore({
     if (isAlive()) {
       closeSource();
       settleWaiters();
-    } else open();
+    } else {
+      open();
+    }
   }
 
   function clearHiddenTimer(): void {
     if (hiddenTimer !== null) clearTimeout(hiddenTimer);
+
     hiddenTimer = null;
   }
 
   function handleVisibility(): void {
     clearHiddenTimer();
-    if (document.visibilityState === 'hidden')
+
+    if (document.visibilityState === 'hidden') {
       hiddenTimer = setTimeout(() => {
         hiddenTimer = null;
         followScreen();
       }, HIDDEN_CLOSE_DELAY_MS);
-    else followScreen();
+    } else {
+      followScreen();
+    }
   }
 
   function startFollowing(): void {
     if (following) return;
+
     following = true;
     document.addEventListener('visibilitychange', handleVisibility);
+
     relay?.start({
       onLead: followScreen,
       onFrame: ({ type, data }) => {
@@ -397,11 +422,14 @@ export function createLiveStore({
           ? Promise.resolve()
           : waitForReady();
       }
+
       state.setState({ target });
+
       if (!needsSource()) {
         closeSource();
         return Promise.resolve();
       }
+
       const ready = waitForReady();
       open();
       return ready;

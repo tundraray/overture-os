@@ -6,11 +6,7 @@ import {
 
 import { type RunStart } from '../session/run-start';
 
-import {
-  DEEP_AGENT_RULES,
-  LIST_DELEGATION_RULES,
-  subagentStart,
-} from './deep-definition';
+import { subagentStart } from './deep-definition';
 import { type RecordHeader } from './record-library';
 import {
   agentLines,
@@ -148,7 +144,9 @@ describe('runDefinition', () => {
       definition: () => runDefinition(deepAgent('answer')),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\n${LIST_DELEGATION_RULES}\n\nThe report document is written by answer, never by you. The answer is the last message of answer given a single task: after it has finished, end with a short text without tool calls.`,
+        prompt: expect.stringMatching(
+          /^Start plan first\.\n\nYou are a deep agent working for a user: .*\n\nWhen the same work has to be done for many items, .*\n\nThe report document is written by answer, never by you\. The answer is the last message of answer given a single task: after it has finished, end with a short text without tool calls\.$/s,
+        ),
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],
@@ -167,7 +165,10 @@ describe('runDefinition', () => {
         runDefinition(deepAgent(null, { listDelegation: false })),
       expected: {
         name: 'Deep research',
-        prompt: `Start plan first.\n\n${DEEP_AGENT_RULES}\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts. This document is required even when the answer is one line: it is the result of the run. Create it before your last message; when the run already has a report, change that one, never create a second. Keep that message short and name the document in it.\nWhen the work is done, end with a short message without tool calls.`,
+        // One paragraph of rules stands between the record's prompt and the rule about the report.
+        prompt: expect.stringMatching(
+          /^Start plan first\.\n\nYou are a deep agent working for a user: (?:(?!\n\n).)*\n\nWrite the full result for the user as a notepad document marked as the report, a large one in parts\. This document is required even when the answer is one line: it is the result of the run\. Create it before your last message; when the run already has a report, change that one, never create a second\. Keep that message short and name the document in it\.\nWhen the work is done, end with a short message without tool calls\.$/s,
+        ),
         model: SONNET,
         maxTurns: 30,
         tools: ['task', ...NOTEPAD_TOOLS],

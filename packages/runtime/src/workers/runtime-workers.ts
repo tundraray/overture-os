@@ -7,9 +7,8 @@ import {
 
 import type { Logger } from '@overture-os/common';
 
-import type { Clock } from '../clock';
 import type { RuntimeConfig } from '../runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { Dispatcher } from '../steps/dispatcher';
 import { HandlerRegistry } from '../steps/handler.registry';
 
@@ -33,7 +32,6 @@ export class RuntimeWorkers
   constructor(
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
     @Inject(RUNTIME_LOGGER) private readonly logger: Logger,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(Dispatcher) private readonly dispatcher: Dispatcher,
     @Inject(RecoverySweeper) private readonly sweeper: RecoverySweeper,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
@@ -55,21 +53,24 @@ export class RuntimeWorkers
       return;
     }
     if (this.started) return;
+
     this.dispatcher.start();
     this.sweeper.start();
+
     this.passLoops = this.passes.list().map(
       ({ name, periodMs, pass }) =>
         new WorkerLoop({
           name,
           periodMs,
           pollMs: this.config.pollMs,
-          clock: this.clock,
           logger: this.logger.child({ worker: name }),
           pass,
         }),
     );
+
     for (const loop of this.passLoops) loop.start();
     this.started = true;
+
     this.logger.info('runtime workers started', {
       concurrency: this.config.concurrency,
       handlerTypes: this.handlers.types(),
@@ -83,15 +84,18 @@ export class RuntimeWorkers
    */
   async stop(): Promise<void> {
     if (!this.started) return;
+
     this.started = false;
     const startedAt = Date.now();
     const passLoops = this.passLoops;
     this.passLoops = [];
+
     await Promise.all([
       this.dispatcher.shutdown(),
       this.sweeper.shutdown(),
       ...passLoops.map((loop) => loop.stop()),
     ]);
+
     this.logger.info('runtime workers stopped', {
       durationMs: Date.now() - startedAt,
     });

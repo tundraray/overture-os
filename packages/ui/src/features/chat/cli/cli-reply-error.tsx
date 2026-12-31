@@ -6,17 +6,16 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { CliReplyFailure } from '@overture-os/client';
 
-import { Button } from '../../../button';
-import { CLI_COMMANDS } from '../../../cli-commands';
-import { GuideLink } from '../../../cli-guide-link';
 import {
+  Button,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
-import { formatComingTime } from '../../../formats';
-import { useShellActions } from '../../../lib/shell/shell-actions';
-import { ReplyErrorFrame } from '../../../reply-error';
+  GuideLink,
+} from '../../../elements';
+import { CLI_COMMANDS, formatComingTime } from '../../../lib';
+import { useShellActions } from '../../../lib/shell';
+import { ReplyErrorFrame } from '../../../shared';
 
 import { useCli } from './use-cli';
 
@@ -69,6 +68,7 @@ function FailureText({
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const { executor, cli } = useCli();
+
   switch (reason) {
     case 'cli_sign_in':
       return t.rich('cli_sign_in', {

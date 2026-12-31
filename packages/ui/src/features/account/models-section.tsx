@@ -11,16 +11,18 @@ import {
   type MyModels,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { formatMonth, formatQuota, utcMonthOf } from '../../formats';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useIsMobile } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { StateBadge } from '../../state-badge';
-import { useResource } from '../../use-resource';
+import { Button, Skeleton, StateBadge, useIsMobile } from '../../elements';
+import {
+  formatMonth,
+  formatQuota,
+  settingsHeading,
+  useResource,
+  utcMonthOf,
+} from '../../lib';
+import { useReloadOnReconnect } from '../../lib/shell';
 
 const EMPTY_VALUE = '—';
+
 const SKELETON_WIDTHS = [
   'w-full',
   'w-5/6',
@@ -42,15 +44,18 @@ function useModelValues(): (row: MyModel) => ModelValues {
   const format = useFormatter();
   const t = useTranslations('account.models');
   const usd = (value: number): string => format.number(value, 'usd');
+
+  const remaining = (row: MyModel): string => {
+    if (row.exhausted) return usd(0);
+
+    return row.remainingUsd === null ? EMPTY_VALUE : usd(row.remainingUsd);
+  };
+
   return (row) => ({
     spent: usd(row.spentUsd),
     quota:
       row.quotaUsd === null ? t('noLimit') : formatQuota(format, row.quotaUsd),
-    remaining: row.exhausted
-      ? usd(0)
-      : row.remainingUsd === null
-        ? EMPTY_VALUE
-        : usd(row.remainingUsd),
+    remaining: remaining(row),
   });
 }
 
@@ -66,6 +71,7 @@ export function ModelsSection() {
   const tErrors = useTranslations('errors');
   const read = useResource(models, 'my-models', 'account: access models');
   useReloadOnReconnect(read);
+
   const load: Load =
     read.status === 'ready' && read.data !== undefined
       ? { status: 'ready', data: read.data }
@@ -157,6 +163,7 @@ function ModelName({ row }: { row: MyModel }) {
 
 const headClass =
   'border-b border-border px-3 py-2 text-caption font-medium text-muted-foreground';
+
 const cellClass = 'border-b border-border px-3 py-2.5';
 const numberClass = 'text-right tabular-nums';
 
@@ -229,11 +236,13 @@ function ModelsTwoLines({ models }: { models: MyModel[] }) {
     <ul className="flex flex-col divide-y divide-border">
       {models.map((row) => {
         const values = valuesOf(row);
+
         const cells = [
           { label: t('spent'), value: values.spent },
           { label: t('quota'), value: values.quota },
           { label: t('remaining'), value: values.remaining },
         ];
+
         return (
           <li key={row.model} className="flex flex-col gap-0.5 py-3">
             <span className="text-ui font-medium break-words text-foreground">

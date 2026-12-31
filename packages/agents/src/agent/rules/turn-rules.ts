@@ -56,6 +56,7 @@ export function owesAnswer(entries: readonly NewHistoryEntry[]): boolean {
       (entry.kind === 'event' &&
         entry.content.event === HistoryEventSchema.enum.interrupted),
   );
+
   return entries.slice(last + 1).some(({ kind }) => ANSWERED_KINDS.has(kind));
 }
 
@@ -134,19 +135,24 @@ export type EndOfTurn =
  * call named: then a notice asks for it again. A blank text is no answer to remind of anything: the turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
-  if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0)
+  if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0) {
     return { kind: 'wait' };
+  }
+
   const report = input.finalSubagentReport;
-  if (input.finalSubagent !== null && report?.status === 'completed')
+  if (input.finalSubagent !== null && report?.status === 'completed') {
     return { kind: 'complete', report: report.text ?? '', document: null };
+  }
   if (isBlank(input.text)) return { kind: 'empty_answer' };
   if (input.finalSubagent === null) {
     if (input.cutOff) return { kind: 'notice', text: CUT_OFF_NOTICE };
+
     const fieldsNotice = answerFieldsNotice(input.text, input.answerFields);
     return fieldsNotice === null
       ? { kind: 'complete', report: input.text, document: null }
       : { kind: 'notice', text: fieldsNotice };
   }
+
   return {
     kind: 'notice',
     text: finishRefusal(input.finalSubagent, report),
@@ -168,9 +174,11 @@ type NoticeEnding = Extract<EndOfTurn, { kind: 'notice' }>;
  */
 export function noticeContent(ending: NoticeEnding): HistoryContent<'notice'> {
   const content: HistoryContent<'notice'> = { text: ending.text };
-  if (ending.missingReport !== undefined)
+  if (ending.missingReport !== undefined) {
     content.missingReport = ending.missingReport;
+  }
   if (ending.goesOn !== undefined) content.goesOn = ending.goesOn;
+
   return content;
 }
 
@@ -199,6 +207,7 @@ function finishRefusal(
     report === null
       ? `there is no answer of subagent "${finalSubagent}" yet`
       : `the last task of subagent "${finalSubagent}" ended as ${report.status}`;
+
   return `You cannot finish: ${why}. The deep agent ends only with a completed answer of subagent "${finalSubagent}"; give it a single task with the task tool.`;
 }
 
@@ -211,24 +220,31 @@ function answerFieldsNotice(
   fields: readonly string[],
 ): string | null {
   if (fields.length === 0) return null;
+
   const rule = `Your answer must be one JSON object and nothing else, with a non-empty string in each of these fields: ${fields.join(', ')}.`;
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(text.trim());
   } catch {
     return `${rule} Your answer is not JSON.`;
   }
+
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return `${rule} Your answer is not a JSON object.`;
   }
+
   const values = parsed as Record<string, unknown>;
+
   const missing = fields.filter(
     (field) =>
       typeof values[field] !== 'string' ||
       (values[field] as string).trim() === '',
   );
+
   const extra = Object.keys(values).filter((key) => !fields.includes(key));
   if (missing.length === 0 && extra.length === 0) return null;
+
   return [
     rule,
     ...(missing.length === 0

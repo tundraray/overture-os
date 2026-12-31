@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 
+import { percentile } from '@overture-os/common/testing';
+
 import { AccessService } from '../../src/access/access.service';
 import {
   allowRole,
@@ -21,7 +23,7 @@ const CHECK_P95_BUDGET_MS = 50;
 const WARM_UP_CALLS = 20;
 const TIMED_CALLS = 100;
 const ROLES = 10;
-const QUOTA_USD = 1_000;
+const QUOTA_USD = 1000;
 const MEASUREMENT_MS = 120_000;
 
 /** The sources of the fixture process and the tools each of them lists. */
@@ -43,12 +45,6 @@ const TOOLS_OF_SOURCE = {
   ],
 } as const;
 
-/** The nearest-rank percentile `fraction` (0.5, 0.95). */
-function percentile(values: readonly number[], fraction: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}
-
 describe('UC-N1: the check before a model call stays in its budget for a user with over a hundred rights', () => {
   it(
     'AccessService.model of a user in ten roles and 160 rights, with a quota, is within the p95 budget',
@@ -57,18 +53,23 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
       const harness = await createTestApp({
         mcpServers: ['logs', 'backoffice', 'tracker'],
       });
+
       const roles: string[] = [];
       const users: string[] = [];
       let restoreModels: (() => Promise<void>) | undefined;
+
       try {
         const admin = await seedSuperAdmin(
           harness.app,
           `verify-admin-${randomUUID()}`,
         );
+
         users.push(admin.id);
+
         restoreModels = await useRunModels(harness.app, admin, {
           chat: { id: MODEL, ...HAIKU_TEST_PRICES },
         });
+
         const owner = await createUser(harness.app, admin);
         users.push(owner.id);
 
@@ -76,17 +77,21 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
         const servers = Object.keys(
           TOOLS_OF_SOURCE,
         ) as (keyof typeof TOOLS_OF_SOURCE)[];
+
         const tools = servers.flatMap((source) =>
           TOOLS_OF_SOURCE[source].map((tool) => ({ source, tool })),
         );
+
         for (let index = 0; index < ROLES; index += 1) {
           const role = await allowRole(harness.app, admin, {
             name: `n1-${index}`,
             models: [],
             servers: servers.map(runName),
           });
+
           roles.push(role.id);
-          for (const { source, tool } of tools)
+
+          for (const { source, tool } of tools) {
             await grantTo(
               harness.app,
               admin,
@@ -96,9 +101,13 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
                 target: { kind: 'tool', server: runName(source), tool },
               },
             );
+          }
+
           await role.add(owner);
         }
+
         const [firstRole] = roles;
+
         await grantTo(
           harness.app,
           admin,
@@ -113,6 +122,7 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
         // When: the check runs, warm-up calls first
         const access = harness.app.get(AccessService);
         const durationsMs: number[] = [];
+
         for (let call = 1; call <= WARM_UP_CALLS + TIMED_CALLS; call += 1) {
           const startedAt = performance.now();
           const verdict = await access.model(owner.id, MODEL, owner.id);
@@ -124,6 +134,7 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
         // Then: p95 is within the budget
         const p50Ms = percentile(durationsMs, 0.5);
         const p95Ms = percentile(durationsMs, 0.95);
+
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
           `UC-N1: AccessService.model for a user in ten roles ${JSON.stringify({
@@ -136,6 +147,7 @@ describe('UC-N1: the check before a model call stays in its budget for a user wi
           })}
 `,
         );
+
         expect(p95Ms, 'check p95, ms').toBeLessThanOrEqual(CHECK_P95_BUDGET_MS);
       } finally {
         try {

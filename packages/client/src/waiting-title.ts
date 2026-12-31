@@ -45,6 +45,7 @@ export function recordCardOf(
   confirmation: Confirmation,
 ): LibraryRecordCard | null {
   if (confirmation.kind !== LIBRARY_RECORD_CONFIRMATION) return null;
+
   const card = LibraryRecordCardSchema.safeParse(confirmation.content);
   return card.success ? card.data : null;
 }
@@ -76,6 +77,7 @@ export function waitingTitleOf(
     decision.server === null
       ? { builtinTool: decision.tool }
       : (decision.toolTitle ?? decision.tool);
+
   switch (decision.kind) {
     case AGENTS_CLI_PERMISSION_CONFIRMATION:
       return { message: PERMISSION_TITLE[decision.content.subject] };
@@ -98,8 +100,10 @@ export function waitingTitleOf(
     case LIBRARY_RECORD_CONFIRMATION: {
       const card = recordCardOf(decision);
       if (card === null) return tool;
-      if (card.action === 'create')
+      if (card.action === 'create') {
         return { message: RECORD_HEADING.create, values: { kind: card.kind } };
+      }
+
       const name = card.previous?.name;
       return name === undefined
         ? tool
@@ -109,6 +113,7 @@ export function waitingTitleOf(
       // The form's title, else the question or the title of its first step.
       const asked = FormSchema.safeParse(decision.content);
       if (!asked.success) return tool;
+
       const [first] = asked.data.steps;
       return (
         asked.data.title ??

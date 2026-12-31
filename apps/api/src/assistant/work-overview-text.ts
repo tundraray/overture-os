@@ -62,21 +62,27 @@ export function timeIn({
     Temporal.Instant.fromEpochMilliseconds(moment.getTime()).toZonedDateTimeISO(
       timeZone,
     );
+
   const today = local(readAt).toPlainDate();
+
   return (moment) => {
     const date = local(moment).toPlainDate();
+
     const time = local(moment)
       .toPlainTime()
       .toString({ smallestUnit: 'minute' });
+
     return date.equals(today) ? time : `${date.toString()} ${time}`;
   };
 }
 
 /** What a card asks for: the name of the action only. */
 export function askedFor({ kind, tool, server }: WorkCard): string {
-  if (kind === AGENTS_CONNECT_CONFIRMATION)
+  if (kind === AGENTS_CONNECT_CONFIRMATION) {
     return `a connection to the server ${dataText(server ?? tool)}`;
+  }
   if (kind === AGENTS_QUESTION_CONFIRMATION) return 'an answer to a question';
+
   const action = dataText(tool);
   return server === null
     ? `a decision on ${action}`
@@ -128,6 +134,7 @@ function termText(
   timeOf: (moment: Date) => string,
 ): string {
   if (term === null) return '';
+
   switch (term.kind) {
     case 'next_run':
       return `, next run ${timeOf(term.at)}`;
@@ -140,14 +147,17 @@ function termText(
 export function itemLine(item: WorkItem, read: ReadMoment): string {
   const timeOf = timeIn(read);
   const { cause, at, place } = item.state;
+
   const head = [
     `${linkTo(item)} - ${KINDS[item.kind]}`,
     termText(item, timeOf),
   ].join('');
+
   const entry =
     item.lastEntry === null
       ? ''
       : ` Last entry ${timeOf(item.lastEntry.at)}: "${dataText(item.lastEntry.text, ENTRY_LENGTH)}".`;
+
   const where = place.path === item.path ? '' : ` in ${linkTo(place)}`;
   return `${head}.${entry} ${causeText(cause, where, timeOf(at), timeOf)}`;
 }
@@ -166,6 +176,7 @@ export function readLine({ readAt, timeZone }: ReadMoment): string {
     .toPlainDateTime()
     .toString({ smallestUnit: 'minute' })
     .replace('T', ' ');
+
   return `Read at ${now} (${timeZone}).`;
 }
 
@@ -175,24 +186,29 @@ export function readLine({ readAt, timeZone }: ReadMoment): string {
  */
 export function workOverviewText(overview: WorkOverview): string {
   const { items, ownCards } = overview;
+
   const total =
     items.length === 0
       ? 'No work items'
       : counted(items.length, 'work item', 'work items');
+
   const cards =
     ownCards.length === 0
       ? ''
       : `; ${counted(ownCards.length, 'card of yours waits', 'cards of yours wait')} for the user`;
+
   return [
     `${readLine(overview)} ${total}${cards}.`,
     ...ownCards.map((card) => cardLine(card, overview)),
     ...items.flatMap((item, index) => {
       const group = groupOf(item.state);
       const previous = items[index - 1];
+
       const heading =
         previous !== undefined && groupOf(previous.state) === group
           ? []
           : [HEADINGS[group]];
+
       return [...heading, `${index + 1}. ${itemLine(item, overview)}`];
     }),
   ].join('\n');

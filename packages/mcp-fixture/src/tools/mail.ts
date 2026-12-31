@@ -60,6 +60,7 @@ export function createMailTools(): readonly FixtureTool[] {
               mail.message.subject.includes(text) ||
               mail.message.text.includes(text)),
         );
+
         return { mails };
       },
     }),

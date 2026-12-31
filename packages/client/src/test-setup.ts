@@ -13,6 +13,7 @@ class TestPage extends EventTarget {
     return 'visible';
   }
 }
+
 Object.assign(globalThis, {
   location: new URL('http://api.test'),
   document: new TestPage(),
@@ -23,6 +24,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
   server.resetHandlers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 afterAll(() => server.close());

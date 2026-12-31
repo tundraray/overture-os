@@ -4,26 +4,25 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 
 import { DbModule } from '@overture-os/db';
 
-import { AccessAdminModule } from './access/access-admin.module';
-import { AccessModule } from './access/access.module';
-import { ActionsModule } from './actions/actions.module';
-import { AgentsModule } from './agents/agents.module';
-import { AppsModule } from './apps/apps.module';
-import { AssistantModule } from './assistant/assistant.module';
-import { AuditModule } from './audit/audit.module';
-import { ChatModule } from './chat/chat.module';
-import { RouteLoggingInterceptor } from './common/route-logging.interceptor';
-import { IdentityModule } from './identity/identity.module';
-import { LibraryApiModule } from './library/library-api.module';
-import { LoggingModule } from './logging/logging.module';
-import { MemoryApiModule } from './memory/memory-api.module';
-import { ProjectsModule } from './projects/projects.module';
-import { PushModule } from './push/push.module';
-import { ApiRuntimeModule } from './runtime/api-runtime.module';
-import { readRuntimeSettings } from './runtime/runtime-settings';
-import { SpaceModule } from './space/space.module';
-import { TrackerModule } from './tracker/tracker.module';
-import { TrainingApiModule } from './training/training-api.module';
+import { AccessModule } from './access';
+import { AccessAdminModule } from './access/admin';
+import { ActionsModule } from './actions';
+import { AgentsModule } from './agents';
+import { AppsModule } from './apps';
+import { AssistantModule } from './assistant';
+import { AuditModule } from './audit';
+import { ChatModule } from './chat';
+import { RouteLoggingInterceptor } from './common';
+import { IdentityModule } from './identity';
+import { LibraryApiModule } from './library/api';
+import { LoggingModule } from './logging';
+import { MemoryApiModule } from './memory';
+import { ProjectsModule } from './projects';
+import { PushModule } from './push';
+import { ApiRuntimeModule, readRuntimeSettings } from './runtime';
+import { SpaceModule } from './space';
+import { TrackerModule } from './tracker';
+import { TrainingApiModule } from './training';
 
 @Module({
   imports: [

@@ -24,24 +24,29 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { openConversationFind } from '../../conversation-find';
-import { leaveThenGo } from '../../documents/leave-guard';
-import { focusAfterNewChat, focusShellTarget } from '../../focus';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { mainItemOf } from '../../lib/shell/main-thread';
 import {
+  isMobileViewport,
+  ModelSearchAnnouncer,
+  openConversationFind,
+  selectedPillElement,
+} from '../../elements';
+import {
+  focusAfterNewChat,
+  focusShellTarget,
+  isFinePointer,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+} from '../../lib';
+import {
+  leaveThenGo,
+  leaveTo,
+  mainItemOf,
   ShellActionsContext,
-  type ShellActions,
-} from '../../lib/shell/shell-actions';
-import {
   ShellServicesContext,
+  type ShellActions,
   type ShellServices,
-} from '../../lib/shell/shell-services';
-import { ModelSearchAnnouncer } from '../../model-list';
-import { isMobileViewport } from '../../sidebar';
-import { isFinePointer } from '../../use-media-query';
-import { selectedPillElement } from '../../workspace-panel';
+} from '../../lib/shell';
 
 import { ThreadImportInput } from './history/import-thread';
 
@@ -74,8 +79,9 @@ export function ShellActionsProvider({
 
   // Cold load of `/`: the composer gets focus only with a fine pointer; `/chat/<id>` is left alone.
   useEffect(() => {
-    if (initialPathname.current === '/' && isFinePointer())
+    if (initialPathname.current === '/' && isFinePointer()) {
       focusShellTarget('composer', logger);
+    }
   }, [logger]);
 
   useEffect(() => {
@@ -89,12 +95,16 @@ export function ShellActionsProvider({
     const chatShown = (): boolean => {
       const route = parseShellRoute(pathname);
       const status = services.status.getState();
-      if (route.kind === 'project')
+      if (route.kind === 'project') {
         return isProjectShown(status, route.projectId);
-      if (route.kind === 'chat' && route.threadId !== undefined)
+      }
+      if (route.kind === 'chat' && route.threadId !== undefined) {
         return isConversationShown(status, route.threadId);
+      }
+
       return isChatRoute(route);
     };
+
     return {
       // No network: the server thread is created by the first send (initialize), never by "New chat".
       newChat: () =>
@@ -103,6 +113,7 @@ export function ShellActionsProvider({
             focusAfterNewChat(logger);
             return;
           }
+
           focusOnRoot.current = true;
           navigate('/');
         }),
@@ -118,13 +129,16 @@ export function ShellActionsProvider({
       openAdjacentThread: async (direction) => {
         const route = parseShellRoute(pathname);
         if (route.kind !== 'chat' && route.kind !== 'archive') return;
+
         const current = route.kind === 'chat' ? route.threadId : undefined;
+
         // The list's own order, read at the key press: the list itself may be off screen in the closed drawer.
         const neighbour = () => {
           const threads = aui.threads.getState();
           const status = services.status.getState();
           const { activityAt, savedLevels } = status;
           const now = new Date();
+
           const { entries } = listEntriesOf({
             items: threads.threadItems,
             activityAt,
@@ -135,6 +149,7 @@ export function ShellActionsProvider({
             createdCustom: services.listAdapter.createdCustom,
             now,
           });
+
           const { pinned, sections } = services.places.getState();
           return adjacentThread(
             groupThreads(entries, { pinned, sections }, now),
@@ -143,6 +158,7 @@ export function ShellActionsProvider({
             threads.hasMore,
           );
         };
+
         let next = neighbour();
         if (next?.kind === 'load-more') {
           // A failed page is logged by the runtime and shown by the list; the key then does nothing.
@@ -150,7 +166,9 @@ export function ShellActionsProvider({
           next = neighbour();
         }
         if (next?.kind !== 'open') return;
+
         const href = threadPath(next.remoteId);
+
         leaveThenGo(services.leaveGuard, () => {
           navigate(href);
           focusShellTarget('composer', logger);
@@ -158,14 +176,17 @@ export function ShellActionsProvider({
       },
       selectAdjacentTab: (step) => {
         if (!chatShown()) return;
+
         services.panel.selectAdjacent(step);
+
         // The pill's visible name, read once it is drawn — a hidden panel mounts first.
         requestAnimationFrame(() => {
           const name = selectedPillElement()?.textContent?.trim();
-          if (name)
+          if (name) {
             services.announcer
               .getState()
               .announce('announce.tabSelected', { name });
+          }
         });
       },
       reopenClosedTab: () => {
@@ -174,6 +195,7 @@ export function ShellActionsProvider({
       importFromFile: () => importInput.current?.click(),
       newChatWith: async (text, tab) => {
         let threadId: string;
+
         try {
           ({ id: threadId } = await startThread({
             api: services.apiClient,
@@ -185,20 +207,26 @@ export function ShellActionsProvider({
             where: 'new_chat_with',
             ...describeApiError(error),
           });
+
           throw error;
         }
+
         // A refused message leaves the conversation (logged by the store).
         await services.feeds.forThread(threadId).send(text, { quiet: true });
         if (isMobileViewport()) services.panel.openHidden(threadId, tab);
         else services.panel.open(threadId, tab);
+
         navigate(threadPath(threadId));
         focusShellTarget('composer', logger);
       },
       findInConversation: () => {
-        if (parseShellRoute(pathname).kind !== 'chat' || !chatShown())
+        if (parseShellRoute(pathname).kind !== 'chat' || !chatShown()) {
           return false;
+        }
+
         const threadId = mainItemOf(aui.threads.getState())?.remoteId;
         if (threadId === undefined) return false;
+
         openConversationFind(services.conversationFind, threadId);
         return true;
       },

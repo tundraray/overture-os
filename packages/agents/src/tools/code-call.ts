@@ -51,6 +51,16 @@ export interface CodeCallScope {
 /** Whether the owner may call this tool, asked with its effective class: the answer of `AccessGate.tools` for him. */
 type PairAllowed = Extract<ToolAccess, { readonly kind: 'allowed' }>['allows'];
 
+/** Why a call of this MCP tool is refused; `null` — it may be sent. */
+function accessRefusalOf(
+  mcp: Parameters<PairAllowed>[0] & { readonly enabled: boolean },
+  allows: PairAllowed,
+): AccessRefusal | null {
+  if (!mcp.enabled) return 'tool_disabled';
+
+  return allows(mcp) ? null : 'no_access';
+}
+
 /** Refusals of a call from code written as `access_denied`: no right, or the admin switched the tool off. */
 type AccessRefusal = 'no_access' | 'tool_disabled';
 
@@ -78,6 +88,7 @@ function codeRefusalText(
   runClass: RunCodeArgs['class'],
 ): string {
   const run = `${runClass} run`;
+
   switch (reason) {
     case 'not_in_confirmed_script':
       return `${tool}: the tool is not in the confirmed code (${reason}, ${run})`;
@@ -113,6 +124,7 @@ function withoutServerText(
   ) {
     return execution;
   }
+
   logger.warn(
     'tool call from code failed; its response is hidden from the script',
     {
@@ -124,6 +136,7 @@ function withoutServerText(
       response: execution.text,
     },
   );
+
   return { ...execution, text: '' };
 }
 
@@ -154,11 +167,13 @@ export class CodeCalls {
     scope: CodeCallScope,
   ): Promise<CodeCallExecution> {
     const startedAt = Date.now();
+
     const logged: LoggedCall = {
       callId: scope.callId,
       ...targetOfName(request.name),
       args: request.args,
     };
+
     const execution = await this.checkAndCall(request, scope);
     const { level, message, fields } = callLog(logged, execution, startedAt);
     scope.logger[level](message, fields);
@@ -171,6 +186,7 @@ export class CodeCalls {
     scope: CodeCallScope,
   ): Promise<CodeCallExecution> {
     const { name } = request;
+
     const refuse = (
       reason: ToolRefusalReason,
       detail?: string,
@@ -182,14 +198,18 @@ export class CodeCalls {
         reason,
       );
     };
+
     // A script calls MCP tools only: a tool of the platform — `run_code`, a script, a runtime tool — never.
     if (!isMcpToolName(name)) return refuse('not_callable_from_code');
+
     const confirmed = scope.confirmedCalls?.find(
       (entry) => entry.name === name,
     );
+
     if (scope.runClass === 'write' && confirmed === undefined) {
       return refuse('not_in_confirmed_script');
     }
+
     // One answer of the gate for this call: `checkCall` decides with it, and nothing is asked again before the send.
     const allows = await this.pairsOf(scope);
     // Read for every call: a tool switched off or taken away during a long run is refused from the next call on.
@@ -197,20 +217,19 @@ export class CodeCalls {
     // Before the rights: a switched-off tool is refused alike for everyone, the super-administrator included.
     const listed = tools.find((tool) => tool.name === name);
     if (listed !== undefined) {
-      const denied: AccessRefusal | null = listed.mcp.enabled
-        ? allows(listed.mcp)
-          ? null
-          : 'no_access'
-        : 'tool_disabled';
+      const denied = accessRefusalOf(listed.mcp, allows);
+
       if (denied !== null) {
         await this.auditAccessRefusal(scope, listed.mcp, denied);
         return refuse(denied);
       }
     }
+
     const checked = checkCall(
       { callId: scope.callId, toolName: name, args: request.args },
       { sessionTools: tools, caller: scope.caller },
     );
+
     await reportCheck(
       checked,
       { callId: scope.callId, ...targetOfName(name) },
@@ -220,7 +239,9 @@ export class CodeCalls {
         audit: this.audit,
       },
     );
+
     if (checked.kind === 'refused') return refuse(checked.reason, checked.text);
+
     const { call } = checked;
     if (!isMcp(call.tool)) {
       // The list read above holds MCP tools only; another tool here is a defect of the platform, not a script's error.
@@ -236,6 +257,7 @@ export class CodeCalls {
         'it was confirmed as a reading tool and changes data now',
       );
     }
+
     const mcpCall: McpCall = { ...call, tool: call.tool };
     const execution = await this.mcpCalls.fromCode(mcpCall, scope);
     return execution.kind === 'refused' ? refuse(execution.reason) : execution;
@@ -252,12 +274,14 @@ export class CodeCalls {
   }: CodeCallScope): Promise<PairAllowed> {
     const answer = await this.access.tools(caller.ownerId);
     if (answer.kind === 'allowed') return answer.allows;
+
     logger.warn('access gate refused a tool call', {
       ownerId: caller.ownerId,
       agentId: caller.agentId,
       callId,
       reason: 'owner_disabled',
     });
+
     throw new OwnerDisabledError(caller.ownerId);
   }
 
@@ -275,6 +299,7 @@ export class CodeCalls {
       tool,
       reason,
     });
+
     await this.audit({
       kind: 'access_denied',
       actor: caller.ownerId,

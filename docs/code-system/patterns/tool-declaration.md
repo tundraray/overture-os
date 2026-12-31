@@ -10,6 +10,6 @@
 - Отказ возвращают через `refused(текст)`: модель прочитает его и исправит вызов.
 - Без `readOnly` инструмент считается меняющим и ждёт согласия в режиме согласования. Без `loggedArgs` аргументы целиком попадут в лог.
 
-**Образец:** `apps/api/src/library/tools/personal-instructions-tool.ts`
+**Образец:** `apps/api/src/library/api/personal-instructions-tool.ts`
 
 **Не так:** просить модель «сначала спроси сотрудника» вместо карточки `confirmation`.

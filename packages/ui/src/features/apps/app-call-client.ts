@@ -12,7 +12,7 @@ import {
   type AppStoreOperation,
 } from '@overture-os/contracts';
 
-import type { AppLogger } from '../../app-platform';
+import type { AppLogger } from '../../lib';
 
 import type { CallLog } from './call-log';
 import { failedCall, succeededCall } from './call-outcome';
@@ -39,6 +39,7 @@ type CallKind =
 export function callKindOf(name: string): CallKind {
   const operation = AppStoreOperationSchema.safeParse(name);
   if (operation.success) return { kind: 'store', operation: operation.data };
+
   return { kind: name.startsWith('mcp__') ? 'tool' : 'function' };
 }
 
@@ -100,10 +101,12 @@ export function appCallClient({
       // Before any await: a control takes the last started call for the one its step has just made.
       const started = log.getState().start(name, args);
       const call = callKindOf(name);
+
       try {
         const value = await (plugin === null
           ? callValue(appId, call, name, args)
           : plugin(name, args, started.isClaimed));
+
         started.end(succeededCall(value, call.kind === 'tool'));
         return { content: [], structuredContent: value };
       } catch (error) {
@@ -113,9 +116,12 @@ export function appCallClient({
         if (
           error instanceof z.ZodError ||
           (code !== undefined && REFUSAL_CODES.has(code))
-        )
+        ) {
           logger.warn('apps: call refused', fields);
-        else logger.error('apps: call failed', { ...fields, error });
+        } else {
+          logger.error('apps: call failed', { ...fields, error });
+        }
+
         throw error;
       }
     },

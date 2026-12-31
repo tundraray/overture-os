@@ -72,6 +72,7 @@ export class RuntimeModelCallsRepository {
       })
       .from(runtimeModelCalls)
       .where(ownedIn(ownerId, window));
+
     return row;
   }
 
@@ -102,12 +103,14 @@ export class RuntimeModelCallsRepository {
         eq(runtimeTasks.taskId, runtimeModelCalls.taskId),
       )
       .where(eq(runtimeTasks.rootId, rootId));
+
     return row!.costUsd;
   }
 
   /** The calls of the given tasks in call order: their model, tokens and cost. */
   listTasks(taskIds: readonly string[]): Promise<ModelCallRow[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
+
     return this.db.client
       .select({
         taskId: sql<string>`${runtimeModelCalls.taskId}`,
@@ -128,6 +131,7 @@ export class RuntimeModelCallsRepository {
     runIds: readonly string[],
   ): Promise<{ runId: string; costUsd: string }[]> {
     if (runIds.length === 0) return [];
+
     const result = await this.db.client.execute<{
       runId: string;
       costUsd: string;
@@ -136,12 +140,14 @@ export class RuntimeModelCallsRepository {
       select tree.run_id as "runId", sum(${runtimeModelCalls.costUsd})::text as "costUsd"
       from tree join ${runtimeModelCalls} on ${runtimeModelCalls.taskId} = tree.task_id
       group by tree.run_id`);
+
     return result.rows;
   }
 
   /** The calls of the given tasks by task, purpose and model. */
   async sumByPurpose(taskIds: readonly string[]): Promise<TaskSpendRow[]> {
     if (taskIds.length === 0) return [];
+
     return this.db.client
       .select({
         taskId: sql<string>`${runtimeModelCalls.taskId}`,
@@ -162,12 +168,14 @@ export class RuntimeModelCallsRepository {
   /** Cost of the calls of the given tasks; none gives zero. */
   async sumTasks(taskIds: readonly string[]): Promise<string> {
     if (taskIds.length === 0) return '0';
+
     const [row] = await this.db.client
       .select({
         costUsd: sql<string>`coalesce(sum(${runtimeModelCalls.costUsd}), 0)`,
       })
       .from(runtimeModelCalls)
       .where(inArray(runtimeModelCalls.taskId, [...taskIds]));
+
     return row!.costUsd;
   }
 }

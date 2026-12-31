@@ -138,7 +138,7 @@ const EMPTY: SavedPanel = { tabs: [], selected: null, open: false };
 const STORAGE_PREFIX = 'aos_panel_tabs:';
 
 /** One key per employee and conversation: the next employee of the browser does not get the tabs. */
-export const panelStorageKey = (userId: string, threadId: string): string =>
+const panelStorageKey = (userId: string, threadId: string): string =>
   `${STORAGE_PREFIX}${userId}:${threadId}`;
 
 /** The tabs of `moved` join those opened in `panel` meanwhile, which stay as they are. */
@@ -158,10 +158,12 @@ function joined(panel: SavedPanel, moved: SavedPanel): SavedPanel {
 function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
   const key = tabKey(tab);
   const index = panel.tabs.findIndex((other) => tabKey(other) === key);
+
   const tabs =
     index === -1
       ? [...panel.tabs, tab]
       : panel.tabs.map((other, at) => (at === index ? tab : other));
+
   return { tabs, selected: key, open: true };
 }
 
@@ -172,8 +174,10 @@ function withTab(panel: SavedPanel, tab: PanelTab): SavedPanel {
 function withoutTab(panel: SavedPanel, key: string): SavedPanel {
   const index = panel.tabs.findIndex((tab) => tabKey(tab) === key);
   if (index === -1) return panel;
+
   const tabs = panel.tabs.filter((_, at) => at !== index);
   if (panel.selected !== key) return { ...panel, tabs };
+
   const next = tabs[index] ?? tabs[index - 1];
   return {
     tabs,
@@ -195,15 +199,19 @@ function withAdjacentTab(panel: SavedPanel, step: 1 | -1): SavedPanel {
 /** A value that does not parse reads as an empty panel; a selection the tabs do not hold reads as Overview. */
 function parseSavedPanel(raw: string | null): SavedPanel {
   if (raw === null) return EMPTY;
+
   let json: unknown;
+
   try {
     json = JSON.parse(raw);
   } catch {
     // Not JSON: the same as a value the schema refuses.
     return EMPTY;
   }
+
   const parsed = SavedPanelSchema.safeParse(json);
   if (!parsed.success) return EMPTY;
+
   const { tabs, selected, open } = parsed.data;
   const held = tabs.some((tab) => tabKey(tab) === selected);
   return { tabs, selected: held ? selected : null, open };
@@ -314,6 +322,7 @@ export function createPanelStore({
     shownDocument: null,
     material: 'unseen',
   }));
+
   const openers = new Map<string, HTMLElement>();
   /** The closed tabs of each place, the last closed at the end; never saved, so a reload forgets them. */
   const closed = new Map<SeedTarget, readonly PanelTab[]>();
@@ -321,8 +330,10 @@ export function createPanelStore({
 
   const read = (place: SeedTarget): SavedPanel => {
     if (isNewChatTarget(place)) return newChats.get(place) ?? EMPTY;
+
     const { user } = currentUser.getState();
     if (user === null) return EMPTY;
+
     try {
       return parseSavedPanel(
         storage().getItem(panelStorageKey(user.id, place)),
@@ -332,6 +343,7 @@ export function createPanelStore({
         threadId: place,
         error: String(error),
       });
+
       return EMPTY;
     }
   };
@@ -342,12 +354,15 @@ export function createPanelStore({
       selected: panel.selected,
       open: panel.open,
     };
+
     if (isNewChatTarget(place)) {
       newChats.set(place, value);
       return;
     }
+
     const { user } = currentUser.getState();
     if (user === null) return;
+
     try {
       storage().setItem(panelStorageKey(user.id, place), JSON.stringify(value));
     } catch (error) {
@@ -366,6 +381,7 @@ export function createPanelStore({
   ): void => {
     const state = store.getState();
     const panel = next(state);
+
     store.setState({
       material,
       shownDocument:
@@ -374,6 +390,7 @@ export function createPanelStore({
       selected: panel.selected,
       open: panel.open,
     });
+
     write(state.place, panel);
   };
 
@@ -403,11 +420,14 @@ export function createPanelStore({
   ): void => {
     const key = tabKey(tab);
     if (opener != null) openers.set(openerKey(threadId, key), opener);
+
     const state = store.getState();
     if (threadId !== state.threadId) {
       if (threadId !== null) write(threadId, withTab(read(threadId), tab));
+
       return;
     }
+
     change((panel) => withTab(panel, tab));
     store.setState({ focusPending: focus });
   };
@@ -415,6 +435,7 @@ export function createPanelStore({
   // The saved tabs are known by the employee's id, which arrives after the first screen.
   currentUser.subscribe(({ user }, before) => {
     if (user === null || user.id === before.user?.id) return;
+
     const { place } = store.getState();
     if (!isNewChatTarget(place)) store.setState(opened(place));
   });
@@ -422,12 +443,13 @@ export function createPanelStore({
   return Object.assign(store, {
     show: (place: SeedTarget): void => {
       const { place: left, visit } = store.getState();
-      if (left !== place)
+      if (left !== place) {
         store.setState({
           ...opened(place),
           ...onScreen(place),
           visit: visit + 1,
         });
+      }
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
       const moved = read(from);
@@ -438,6 +460,7 @@ export function createPanelStore({
         write(to, panel);
         if (place === to) store.setState(opened(to));
       }
+
       newChats.delete(from);
       closed.set(to, [...(closed.get(to) ?? []), ...(closed.get(from) ?? [])]);
       closed.delete(from);
@@ -457,8 +480,10 @@ export function createPanelStore({
     close: (key: string): void => {
       const { place, tabs, selected, material } = store.getState();
       const tab = tabs.find((candidate) => tabKey(candidate) === key);
-      if (tab !== undefined)
+      if (tab !== undefined) {
         closed.set(place, [...(closed.get(place) ?? []), tab]);
+      }
+
       change(
         (panel) => withoutTab(panel, key),
         key === selected ? 'offered' : material,
@@ -471,6 +496,7 @@ export function createPanelStore({
       const stack = closed.get(place);
       const tab = stack?.at(-1);
       if (stack === undefined || tab === undefined) return;
+
       closed.set(place, stack.slice(0, -1));
       const key = tabKey(tab);
       // The open tab keeps its params: a beside conversation opened since is not swapped for the closed one.
@@ -478,10 +504,12 @@ export function createPanelStore({
         change((panel) => ({ ...panel, selected: key, open: true }));
         return;
       }
+
       open(threadId, tab);
     },
     toggle: (): void => {
       const { material } = store.getState();
+
       change(
         (panel) => ({ ...panel, open: !panel.open }),
         material === 'unseen' ? 'offered' : material,
@@ -492,8 +520,9 @@ export function createPanelStore({
       documentId: number,
       shown: ShownDocument | null,
     ): void => {
-      if (store.getState().place === place)
+      if (store.getState().place === place) {
         store.setState({ shownDocument: shown && { ...shown, documentId } });
+      }
     },
     dismissMaterial: (): void => store.setState({ material: 'dismissed' }),
     openerOf: (key: string): HTMLElement | null => {
@@ -527,9 +556,12 @@ export function openMaterialOf(
   place: SeedTarget,
 ): OpenMaterial | null {
   if (state.place !== place || state.material !== 'offered') return null;
+
   const tab = selectedTabOf(state);
-  if (tab?.kind === 'file')
+  if (tab?.kind === 'file') {
     return { kind: 'file', fileId: tab.fileId, name: tab.name };
+  }
+
   const { shownDocument } = state;
   return tab?.kind === 'document' &&
     shownDocument?.documentId === tab.documentId
@@ -544,8 +576,10 @@ export function screenOf(
 ): Exclude<Screen, { kind: 'thread' }> | undefined {
   const material = openMaterialOf(state, place);
   if (material === null) return undefined;
-  if (material.kind === 'file')
+  if (material.kind === 'file') {
     return { kind: 'file', fileId: material.fileId };
+  }
+
   const { documentId, version } = material;
   return version === null
     ? undefined

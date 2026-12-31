@@ -11,10 +11,9 @@ import {
 } from '@overture-os/client';
 import type { HistoryEntry } from '@overture-os/contracts';
 
-import { isNotFound } from '../../../admin-errors';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TabState } from '../../../tab-state';
-import { useResource, type Resource } from '../../../use-resource';
+import { TabState } from '../../../elements';
+import { isNotFound, useResource, type Resource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { MarkdownText, preprocessMath } from '../content/markdown-text';
 
 import {
@@ -29,6 +28,7 @@ function visualizationText(
   end: number,
 ) {
   if (entry?.kind !== 'model_answer') return null;
+
   const block = preprocessMath(entry.content.text).slice(start, end);
   return /^ {0,3}(?:`{3,}|~{3,})inline-vis\b/m.test(block) ? block : null;
 }
@@ -39,23 +39,29 @@ function visualizationText(
  */
 function VisualizationTabBody({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+
   useLayoutEffect(() => {
     const box = ref.current;
     const body = box?.closest<HTMLElement>('[data-slot="tabs-content"]');
     if (box == null || body == null) return;
+
     const measure = (): void => {
       const style = getComputedStyle(body);
+
       const inner =
         body.clientHeight -
         Number.parseFloat(style.paddingTop) -
         Number.parseFloat(style.paddingBottom);
+
       box.style.setProperty('--vis-tab-height', `${inner}px`);
     };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
+
   return (
     <VisualizationPlaceContext value={{ kind: 'tab' }}>
       <div ref={ref} className="[&_.aui-md>*:first-child]:mt-0">

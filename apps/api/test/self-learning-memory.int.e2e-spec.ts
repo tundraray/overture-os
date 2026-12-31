@@ -26,6 +26,7 @@ let world: MemoryWorld | undefined;
 
 function theWorld(): MemoryWorld {
   if (world === undefined) throw new Error('the world is not set up');
+
   return world;
 }
 
@@ -91,6 +92,7 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
       expect(instructions).toContain(HOW);
       expect(instructions).not.toContain(ANYA_PREFERENCE);
       expect(instructions).not.toContain(TEMPORARY);
+
       expect(
         borisRun.results
           .filter((result) => result.tool === 'read_memory')
@@ -111,7 +113,9 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
         [TEMPORARY, true],
         [ANYA_PREFERENCE, false],
       ]);
+
       expect((await myMemory(w, boris)).records).toEqual([]);
+
       expect(
         (await agentMemory(w, anya, record.id)).records.map(
           ({ description }) => description,
@@ -132,12 +136,15 @@ describe('self-learning / memory - a run keeps the agent memory for everyone and
       const record = await sharedAgent(w, anya, [boris]);
       const path = `/library/${record.id}/memory`;
 
-      for (const session of [anya, w.admin])
+      for (const session of [anya, w.admin]) {
         await agentMemory(w, session, record.id);
+      }
+
       expect(
         (await expectError(apiRequest(w.harness.app, boris, 'get', path), 403))
           .errorCode,
       ).toBe('MEMORY_FORBIDDEN');
+
       expect(
         (
           await expectError(

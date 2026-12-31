@@ -59,23 +59,28 @@ import {
   type Screen,
 } from '@overture-os/contracts';
 
-import type { AppLogger, CliOnComputer } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import type { ShellServices } from '../../../lib/shell/shell-services';
-import { noSubscription } from '../../../no-subscription';
+import {
+  focusShellTarget,
+  noSubscription,
+  type AppLogger,
+  type CliOnComputer,
+} from '../../../lib';
+import type { FeedWidgets, ShellServices } from '../../../lib/shell';
 import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
 import { isQuoteInfo } from '../quote';
 import { stepsFirst, turnPathOf } from '../thread/turn-chain';
 
-import { standsAlone, type FeedWidgets } from './feed-widgets';
+import { standsAlone } from './feed-widgets';
 
 /** A part of a message's content as the feed gives it. */
 type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];
 
 const NO_MESSAGES: ThreadMessageLike[] = [];
+
 /** One function for every render: the library translates the whole feed again when it changes. */
 const convertMessage = (message: ThreadMessageLike): ThreadMessageLike =>
   message;
+
 /** One empty list, so the composer sees no change in the queue on every render. */
 const NO_QUEUE_ITEMS: readonly QueueItemState[] = [];
 
@@ -87,6 +92,7 @@ function textOf(message: AppendMessage): string {
   const text = message.content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('');
+
   const quote = message.metadata.custom['quote'];
   // The library sends nothing without text, so a quote never goes alone here.
   return quotedText(isQuoteInfo(quote) ? quote.text : undefined, text) ?? text;
@@ -111,6 +117,7 @@ export function seatTools({
   const { chips, plans } = composerSeed.getState();
   const seated = chips.get(target) ?? [];
   if (seated.some(isActionChip)) return [{ kind: 'trainer' }];
+
   const records = seated.filter(isRecordChip);
   return plans.has(target) ? [...records, { kind: 'plan' }] : records;
 }
@@ -148,6 +155,7 @@ async function sendToFeed(
 ): Promise<void> {
   const { tools, pills, cliChip } = takeSeat(seat);
   const from = createdFrom ?? seat.target;
+
   const cli = cliSendOf(feed, {
     composerSeed: seat.composerSeed,
     threadId: seat.target,
@@ -155,7 +163,9 @@ async function sendToFeed(
     chip: cliChip,
     computer: seat.computer,
   });
+
   const chosen = takeCliChoice(seat.composerSeed, from);
+
   try {
     await feed.send(text, {
       tools,
@@ -172,9 +182,12 @@ async function sendToFeed(
     // Read before the chip goes back: a chip put in the field clears the model chosen there.
     const { chips, cliChoices, folders } = seat.composerSeed.getState();
     putBack(seat, { tools, pills, cliChip, error });
+
     // Another CLI chosen meanwhile has models of its own.
-    if (cliChip !== undefined && chips.get(from)?.some(isCliChip) === true)
+    if (cliChip !== undefined && chips.get(from)?.some(isCliChip) === true) {
       return;
+    }
+
     seat.composerSeed.chooseCli(from, cliChoices.get(from) ?? chosen.choice);
     seat.composerSeed.chooseFolder(from, folders.get(from) ?? chosen.folder);
   }
@@ -208,8 +221,11 @@ export function takeSeat(seat: ComposerSeat): {
   const cliChip = chips?.find(isCliChip);
   const alone = cliChip ?? chips?.find(isActionChip);
   if (alone !== undefined) composerSeed.removeChip(target, alone);
-  for (const record of chosenRecords(tools))
+
+  for (const record of chosenRecords(tools)) {
     composerSeed.removeChip(target, record);
+  }
+
   composerSeed.setPlan(target, false);
   return { tools, pills, cliChip };
 }
@@ -230,29 +246,38 @@ function putBack(
   },
 ): void {
   if (inPlanMode(tools)) composerSeed.setPlan(target, true);
+
   composerSeed.addPills(target, pills);
   const { chips, texts } = composerSeed.getState();
   if (choosesTrainer(tools)) {
-    if (chips.get(target) === undefined)
+    if (chips.get(target) === undefined) {
       composerSeed.put(target, {
         action: TEST_RUN_ACTION,
         text: texts.get(target),
       });
+    }
+
     return;
   }
   if (cliChip !== undefined) {
-    if (chips.get(target) === undefined)
+    if (chips.get(target) === undefined) {
       composerSeed.put(target, { cli: cliChip, text: texts.get(target) });
+    }
+
     return;
   }
+
   const records = chosenRecords(tools);
   if (
     (records.length === 1 && isRecordNotFound(error)) ||
     chips.get(target)?.some(isActionChip) === true
-  )
+  ) {
     return;
-  for (const record of records)
+  }
+
+  for (const record of records) {
     composerSeed.put(target, { record, text: texts.get(target) });
+  }
 }
 
 /**
@@ -270,6 +295,7 @@ export function sendFromSeat(
   const { composerSeed, target } = seat;
   const files = composerSeed.takeFiles(target);
   if (text === '' && files.length === 0) return Promise.resolve();
+
   // Only the assistant's conversation has a field, with a choice kept in it, before its first message.
   const choice = composerSeed.getState().choices.get(target);
   const sent = sendToFeed(feed, text, seat, { choice, files, screen });
@@ -277,8 +303,9 @@ export function sendFromSeat(
     choice === undefined
       ? sent
       : sent.then(() => {
-          if (feed.getState().sendFailure === null)
+          if (feed.getState().sendFailure === null) {
             composerSeed.choose(target, null);
+          }
         }),
   );
 }
@@ -307,6 +334,7 @@ function feedQueue(
     // `send` handles its own failure (`sendToFeed`); a working feed always exists, so it never rejects here.
     void send(textOf(message));
   };
+
   return {
     items: NO_QUEUE_ITEMS,
     steerItems: NO_QUEUE_ITEMS,
@@ -331,6 +359,7 @@ function chainsFirst(
       part.type === 'tool-call' &&
         standsAlone(tools, { ...part, args: part.args ?? {} }, kind),
     );
+
   return messages.map((message) =>
     message.role === 'assistant' && Array.isArray(message.content)
       ? { ...message, content: stepsFirst(message.content, pathOf) }
@@ -348,13 +377,17 @@ function useFeedMessages(
 ): ThreadMessageLike[] {
   const view = state?.view ?? null;
   const reasoningTimes = state?.reasoningTimes;
+
   const settled = useMemo(() => {
     if (view === null || reasoningTimes === undefined) return null;
+
     const feed = settledFeed(view, reasoningTimes);
     return { ...feed, messages: chainsFirst(feed.messages, tools, view.kind) };
   }, [view, reasoningTimes, tools]);
+
   return useMemo(() => {
     if (state === null || settled === null) return NO_MESSAGES;
+
     const tail = liveTail(settled, state.draft, state.optimistic);
     return [
       ...settled.messages,
@@ -407,11 +440,12 @@ export function useFeedRuntime(
  * folder was not prepared, so it was not sent, or the server refused it. After a lost answer or a server error the
  * message may have been saved.
  */
-export function neverSaved({
+function neverSaved({
   uploadFailed,
   cause,
 }: Pick<SendFailure, 'uploadFailed' | 'cause'>): boolean {
   if (uploadFailed || cause instanceof PlaceError) return true;
+
   const status = isApiRequestError(cause) ? cause.status : undefined;
   return status !== undefined && status >= 400 && status < 500;
 }
@@ -432,9 +466,11 @@ export function useThreadFeedRuntime(
   const aui = useAui();
   const itemId = useAuiState((s) => s.threadListItem.id);
   const itemRemoteId = useAuiState((s) => s.threadListItem.remoteId);
+
   const titled = useAuiState(
     (s) => (s.threadListItem.title ?? '').trim() !== '',
   );
+
   // `initialize()` resolves before the item's state carries the remoteId.
   const [createdId, setCreatedId] = useState<string | undefined>(undefined);
   const remoteId = itemRemoteId ?? createdId;
@@ -457,27 +493,34 @@ export function useThreadFeedRuntime(
         composerSeed.append(target, text);
         return;
       }
+
       // The tiles are taken before a new conversation is created.
       const files = composerSeed.takeFiles(target);
       if (text === '' && files.length === 0) return;
+
       const screen = screenOf(panel.getState(), target);
       // The library empties the field, whose hook may no longer be on this page to save that.
       composerSeed.type(target, '');
       composerSeed.quote(target, undefined);
       // The choice stays on the new conversation's composer until the first message is accepted.
       const choice = composerSeed.getState().choices.get(target);
+
       const { setNewThreadSendFailure, setCreatingFrom } =
         services.status.getState();
+
       setNewThreadSendFailure(null);
       setCreatingFrom(itemId, target);
+
       const cliChip = composerSeed
         .getState()
         .chips.get(target)
         ?.find(isCliChip);
+
       /** The chips and plan mode stay at the new chat: they are taken only from a created conversation's seat. */
       const notCreated = (cause: unknown): void => {
         setCreatingFrom(itemId, null);
         returnMessage(composerSeed, target, { text, files });
+
         // The library would return the text to the field on screen, which may be another page's by now.
         setNewThreadSendFailure({
           target,
@@ -489,6 +532,7 @@ export function useThreadFeedRuntime(
           context: { where: 'first_message' },
         });
       };
+
       if (
         cliChip !== undefined &&
         target === NEW_THREAD_TARGET &&
@@ -497,10 +541,13 @@ export function useThreadFeedRuntime(
         notCreated(
           new PlaceError({ status: 'folder_not_chosen' }, cliChip.cli, null),
         );
+
         focusShellTarget('folder', logger, { byCommand: true });
         return;
       }
+
       let created: string;
+
       try {
         ({ remoteId: created } = await aui.threadListItem.initialize());
       } catch (error) {
@@ -508,24 +555,31 @@ export function useThreadFeedRuntime(
           '[web-shell] thread create failed',
           describeApiError(error),
         );
+
         notCreated(error);
         return;
       }
+
       setCreatedId(created);
+
       // The chips, pills, plan mode and what was typed since follow their conversation: the created one's field holds
       // them until the send is accepted.
-      if (cliChip !== undefined)
+      if (cliChip !== undefined) {
         listAdapter.startsWithCli(created, cliChip.cli);
+      }
+
       composerSeed.move(target, created);
       panel.move(target, created);
       // The created conversation is already watched (the list adapter's `initialize`), so its answer is not lost.
       const createdFeed = services.feeds.forThread(created, itemId);
+
       await sendToFeed(
         createdFeed,
         text,
         { composerSeed, target: created, computer },
         { choice, files, screen, createdFrom: target },
       );
+
       const { sendFailure: failure } = createdFeed.getState();
       if (failure === null) {
         composerSeed.choose(target, null);
@@ -534,6 +588,7 @@ export function useThreadFeedRuntime(
       // A message sent after the first still waits in this conversation: the conversation stays for it, and its
       // composer returns the first message's failure.
       if (!failure.conversationRemoved) return;
+
       // The first message did not go — refused, or a file failed to upload — so the conversation is empty: it is
       // removed, and its failure (text, tiles and notice), chips, pills and plan mode go back to the new conversation's
       // composer. A copy of the failure: the composer returns each failure object once; a tile returned twice stands once.
@@ -546,17 +601,22 @@ export function useThreadFeedRuntime(
           context: { ...failure.context, name: cliChip.name },
         }),
       });
+
       composerSeed.move(created, target);
       panel.move(created, target);
       if (neverSaved(failure)) listAdapter.markUnsaved(created);
       else listAdapter.markEmpty(created);
+
       // The library opens a new conversation, which moves the URL back to the page of the new chat.
       aui.threadListItem.delete();
-      if (isFolderError(failure.cause))
+
+      if (isFolderError(failure.cause)) {
         focusShellTarget('folder', logger, { byCommand: true });
+      }
     },
     [aui, computer, itemId, logger, services],
   );
+
   const send = useCallback(
     (text: string): Promise<void> => {
       const { composerSeed, panel } = services;
@@ -584,17 +644,22 @@ export function useThreadFeedRuntime(
         ) ?? false,
     () => false,
   );
+
   // The assistant's conversation is called by the assistant's name and gets no title.
   const askTitle = useCallback(async (): Promise<void> => {
     if (
       remoteId !== undefined &&
       !(await services.currentUser.isAssistant(remoteId))
-    )
+    ) {
       aui.threadListItem.generateTitle();
+    }
   }, [aui, remoteId, services]);
+
   const titleRequestedRef = useRef(false);
+
   useEffect(() => {
     if (!hasModelAnswer || titled || titleRequestedRef.current) return;
+
     titleRequestedRef.current = true;
     void askTitle();
   }, [askTitle, hasModelAnswer, titled]);
@@ -611,11 +676,14 @@ export function useThreadFeedRuntime(
     },
     () => undefined,
   );
+
   const seenAgentRef = useRef(agentName);
+
   useEffect(() => {
     const seen = seenAgentRef.current;
     seenAgentRef.current = agentName;
     if (seen === undefined || agentName == null || agentName === seen) return;
+
     void askTitle();
     void services.libraryIndex.refresh();
   }, [askTitle, agentName, services]);

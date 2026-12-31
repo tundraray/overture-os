@@ -7,6 +7,7 @@ import { nightlyReviewDue } from './nightly-review-due';
 
 const at = (day: number, hour: number, minute = 0, second = 0) =>
   new Date(2026, 11, day, hour, minute, second);
+
 const WEEK_AGO = new Date(2026, 10, 28, 0, 0, 3);
 
 describe('the due rule of the nightly review', () => {

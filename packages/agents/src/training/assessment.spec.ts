@@ -29,6 +29,7 @@ const run = (
     reason: 'Fine.',
     ...change,
   };
+
   return Object.fromEntries(
     Object.entries(marks).map(([key, value]) => [`${prefix}${key}`, value]),
   );
@@ -109,11 +110,13 @@ describe('assessPair', () => {
       }),
       false,
     );
+
     expect(base).toEqual({
       kind: 'not_assessed',
       cause: 'insufficient_data',
       reason: 'No data.',
     });
+
     expect(attempt).toMatchObject({
       kind: 'assessed',
       critical: ['Wrong totals.'],
@@ -145,8 +148,10 @@ describe('assessOne', () => {
   ])('%s', (_, change, kind, cause) => {
     const assessment = assessOne(done(run('', change)));
     expect(assessment.kind).toBe(kind);
-    if (assessment.kind === 'not_assessed')
+
+    if (assessment.kind === 'not_assessed') {
       expect(assessment.cause).toBe(cause);
+    }
   });
 });
 
@@ -160,6 +165,7 @@ describe('countedOf', () => {
     ],
   ])('%j', (assessment, expected) => {
     const counted = countedOf(assessment);
+
     expect(
       counted === null
         ? null

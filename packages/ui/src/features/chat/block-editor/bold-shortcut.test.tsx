@@ -1,15 +1,15 @@
 import { expect, it } from 'vitest';
 
-import { BlockEditorView } from '../../../documents/block-editor/block-editor-view';
-import { useSidebarShortcut } from '../../../shell-shortcuts';
-import { SidebarProvider, useSidebar } from '../../../sidebar';
+import { BlockEditorView } from '../../../documents/block-editor-view';
+import { SidebarProvider, useSidebar } from '../../../elements/sidebar';
+import { useSidebarShortcut } from '../../../lib/shell-shortcuts';
 import {
   fireEvent,
   render,
   screen,
   ShellServicesProvider,
 } from '../../../test-support';
-import { openEditor } from '../../../testing';
+import { openEditor } from '../../../testing/document-edits';
 
 function SidebarState() {
   const { state, toggleSidebar } = useSidebar();
@@ -25,6 +25,7 @@ it.each([
   '%s+B in the text leaves the sidebar alone and elsewhere toggles it',
   async (_key, modifier) => {
     const editor = await openEditor('```js\ncode\n```\n');
+
     render(
       <SidebarProvider defaultOpen defaultWidth={260}>
         <SidebarState />
@@ -32,6 +33,7 @@ it.each([
       </SidebarProvider>,
       { wrapper: ShellServicesProvider },
     );
+
     const press = { code: 'KeyB', key: 'b', keyCode: 66, ...modifier };
 
     fireEvent.keyDown(editor.view.dom, press);

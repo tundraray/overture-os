@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { Task } from '@overture-os/runtime';
 
 import { admitTrainerRevival } from './trainer-revival';
@@ -15,6 +15,7 @@ const SPENT: Readonly<Record<string, number>> = {
   [TRAINER]: 3,
   'test-1': 2,
 };
+
 const TREE = [
   { taskId: CHAT, parentId: null },
   { taskId: TRAINER, parentId: CHAT },
@@ -38,6 +39,7 @@ type SpendWindow = [
 
 async function revive(facts: Case) {
   const windows: SpendWindow[] = [];
+
   const refusal = await admitTrainerRevival(
     {
       history: {
@@ -71,7 +73,7 @@ async function revive(facts: Case) {
         sumTasks: async (ids: readonly string[]) =>
           String(ids.reduce((sum, id) => sum + SPENT[id]!, 0)),
       },
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as Parameters<typeof admitTrainerRevival>[0],
     {
       trainer: { taskId: TRAINER, status: facts.status ?? 'completed' },
@@ -82,6 +84,7 @@ async function revive(facts: Case) {
       terms: { mayTrain: facts.mayTrain ?? true, trainingCapUsd: 10 },
     },
   );
+
   return { refusal, windows };
 }
 
@@ -139,6 +142,7 @@ describe('the revival of a finished trainer by its chat', () => {
     const revival = await revive(facts);
     if (refusal === null) expect(revival.refusal).toBeNull();
     else expect(revival.refusal).toMatch(refusal);
+
     expect(revival.windows).toEqual(windows);
   });
 });

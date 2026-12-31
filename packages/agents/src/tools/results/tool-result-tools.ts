@@ -37,6 +37,7 @@ const ReadToolResultArgsSchema = z.object({
   agentId: AgentIdArgSchema,
   ...PageArgsShape,
 });
+
 type ReadToolResultArgs = z.infer<typeof ReadToolResultArgsSchema>;
 
 /** The longest text `search_tool_result` looks for. */
@@ -53,6 +54,7 @@ const SearchToolResultArgsSchema = z.object({
       `The text to find: 1 to ${PATTERN_MAX_CHARS} characters, case-insensitive, not a regular expression.`,
     ),
 });
+
 type SearchToolResultArgs = z.infer<typeof SearchToolResultArgsSchema>;
 
 const READ_DESCRIPTION =
@@ -101,6 +103,7 @@ export function createToolResultTools(
     caller: ToolCaller,
   ): Promise<string | undefined> {
     if (agentId === undefined) return caller.agentId;
+
     const tree = await tasks.listTree(caller.rootId, caller.ownerId);
     return descendantOf(tree, caller.agentId, agentId) === undefined
       ? undefined
@@ -114,11 +117,13 @@ export function createToolResultTools(
   ) {
     const taskId = await sessionOf(args.agentId, caller);
     if (taskId === undefined) return undefined;
+
     const found = await toolResultRows.findForRun({
       callId: args.callId,
       taskId,
       ownerId: caller.ownerId,
     });
+
     return found?.text;
   }
 
@@ -140,9 +145,12 @@ export function createToolResultTools(
           offset: args.offset,
           durationMs: Date.now() - startedAt,
         });
+
         return notFound();
       }
+
       const page = await readPage(settingsRows, stored, args);
+
       logger.info('stored result read', {
         callId: args.callId,
         agentId: args.agentId ?? null,
@@ -153,6 +161,7 @@ export function createToolResultTools(
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
+
       return pageAnswer(page, args.offset);
     },
   };
@@ -168,6 +177,7 @@ export function createToolResultTools(
     async execute({ args, caller, callId, logger }) {
       const startedAt = Date.now();
       const stored = await storedOf(args, caller);
+
       const found =
         stored === undefined
           ? undefined
@@ -175,6 +185,7 @@ export function createToolResultTools(
               maxTokens: (await readToolResultSettings(settingsRows))
                 .readMaxTokens,
             });
+
       logger.info('stored result searched', {
         callId: args.callId,
         agentId: args.agentId ?? null,
@@ -184,7 +195,9 @@ export function createToolResultTools(
         shown: found?.kind === 'found' ? found.shown : 0,
         durationMs: Date.now() - startedAt,
       });
+
       if (found === undefined) return notFound();
+
       return found.kind === 'found'
         ? done(found.text)
         : {

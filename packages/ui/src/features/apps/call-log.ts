@@ -51,9 +51,11 @@ export function createCallLog(): CallLog {
     start: (name, args) => {
       const ended = Promise.withResolvers<CallOutcome>();
       let claimed = false;
+
       const claim = () => {
         claimed = true;
       };
+
       set({ lastCall: { name, outcome: ended.promise, claim } });
       return {
         isClaimed: () => claimed,
@@ -66,6 +68,7 @@ export function createCallLog(): CallLog {
             consentRequired:
               state.consentRequired || outcome.kind === 'consent_required',
           }));
+
           ended.resolve(outcome);
         },
       };

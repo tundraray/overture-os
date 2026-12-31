@@ -22,7 +22,9 @@ async function ask(
   await mkdir(folder, { recursive: true });
   const found = await findCli(program, folder, logger);
   if (found.status !== 'found') return found;
+
   const { version, cli } = found;
+
   try {
     const answer = await check(cli.run);
     return { ...answer, version };
@@ -40,6 +42,7 @@ export function createReadiness(logger: Logger) {
     const start = Date.now();
     const log = logger.child({ executor });
     let state: CliState = { status: 'failed' };
+
     try {
       state = await ask(CLI_ADAPTERS[executor], log);
     } catch (error) {
@@ -47,11 +50,13 @@ export function createReadiness(logger: Logger) {
       const { name, code } = error as NodeJS.ErrnoException;
       log.error('cli check failed', { errorName: name, code });
     }
+
     log.info('cli checked', {
       status: state.status,
       ...('version' in state && { version: state.version }),
       durationMs: Date.now() - start,
     });
+
     states.set(executor, state);
     return state;
   }
@@ -60,6 +65,7 @@ export function createReadiness(logger: Logger) {
   function check(executor: CliExecutor): Promise<CliState> {
     const running = checks.get(executor);
     if (running) return running;
+
     states.set(executor, { status: 'checking' });
     const started = run(executor).finally(() => checks.delete(executor));
     checks.set(executor, started);

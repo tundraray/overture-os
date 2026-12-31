@@ -9,5 +9,6 @@ export function agentOwner(task: {
   if (task.ownerId === null) {
     throw new Error(`Agent task ${task.taskId} has no owner`);
   }
+
   return task.ownerId;
 }

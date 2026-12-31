@@ -1,15 +1,14 @@
 import { Module } from '@nestjs/common';
 
-import { AccessModule } from '../access/access.module';
-import { AgentsPortsModule } from '../agents/agents-ports.module';
-import { AgentsModule } from '../agents/agents.module';
-import { DesktopModule } from '../desktop/desktop.module';
-import { IdentityModule } from '../identity/identity.module';
-import { LibraryModule } from '../library/library.module';
-import { PushModule } from '../push/push.module';
-import { SpaceModule } from '../space/space.module';
-import { TaskReader } from '../tracker/task-reader';
-import { TrainingApiModule } from '../training/training-api.module';
+import { AccessModule } from '../access';
+import { AgentsModule, AgentsPortsModule } from '../agents';
+import { DesktopModule } from '../desktop';
+import { IdentityModule } from '../identity';
+import { LibraryModule } from '../library';
+import { PushModule } from '../push';
+import { SpaceModule } from '../space';
+import { TaskReader } from '../tracker/state';
+import { TrainingApiModule } from '../training';
 
 import { AgentControlService } from './agent-control.service';
 import { AgentsController } from './agents.controller';

@@ -71,9 +71,11 @@ function UnsavedChanges() {
 
   useEffect(() => {
     if (!holding) return;
+
     const hold = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', hold);
     return () => window.removeEventListener('beforeunload', hold);
   }, [holding]);
+
   return null;
 }

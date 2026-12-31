@@ -74,6 +74,7 @@ describe('«Models and spending»', () => {
       ],
       startModel: null,
     });
+
     renderSection();
 
     expect(
@@ -81,12 +82,16 @@ describe('«Models and spending»', () => {
         name: 'Models and spending for November',
       }),
     ).toBeInTheDocument();
+
     const table = screen.getByRole('table');
+
     const header = within(table)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent);
+
     expect(header).toEqual(['Model', 'Spending', 'Quota', 'Remaining']);
     const [, haiku, opus, sonnet] = within(table).getAllByRole('row');
+
     // The name cell holds the provider Caption under the name.
     expect(cellsOf(haiku!)).toEqual([
       'Haikuanthropic',
@@ -94,12 +99,14 @@ describe('«Models and spending»', () => {
       'no limit',
       '—',
     ]);
+
     expect(cellsOf(opus!)).toEqual([
       'Opusanthropic',
       '$12.50',
       '$50',
       '$37.50',
     ]);
+
     expect(cellsOf(sonnet!)).toEqual([
       'Sonnetanthropic',
       '$100.40',
@@ -117,6 +124,7 @@ describe('«Models and spending»', () => {
         'No model is allowed for you. Contact your Overture OS administrator.',
       ),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

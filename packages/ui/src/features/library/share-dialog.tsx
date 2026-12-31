@@ -19,42 +19,41 @@ import {
   type RoleList,
 } from '@overture-os/contracts';
 
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormError,
+  FormNote,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError, FormNote } from '../../form-feedback';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
-import { Skeleton } from '../../skeleton';
-import type { LibraryTranslator } from '../../translators';
+  Skeleton,
+} from '../../elements';
 import {
+  builtinName,
+  builtinRoleName,
+  cn,
   useDebouncedValue,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  useResource,
+  type LibraryTranslator,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { describeLibraryError } from './library-errors';
 import { useRecordAction } from './record-action';
@@ -150,14 +149,17 @@ export function ShareRecordDialog({
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const { currentUser } = useShellServices();
+
   const isAdmin = useStore(
     currentUser,
     (state) => state.user?.isAdmin === true,
   );
+
   const done = (saved: RecordDetail): void => {
     onOpenChange(false);
     onSaved(saved);
   };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="wide" className={FULL_SCREEN_DIALOG}>
@@ -217,6 +219,7 @@ export function orderedHolders(
             level: saved.everyone.level,
           },
         ];
+
   const roles = saved.roles
     .map(({ id, name, level }): Holder => ({
       kind: 'role',
@@ -225,9 +228,11 @@ export function orderedHolders(
       level,
     }))
     .sort(byName(locale));
+
   const users = saved.users
     .map(({ id, name, level }): Holder => ({ kind: 'user', id, name, level }))
     .sort(byName(locale));
+
   return [...everyone, ...roles, ...users];
 }
 
@@ -264,6 +269,7 @@ export function holdersText(
 ): string | null {
   const names = holders.map((holder) => holder.name);
   if (names.length === 0) return null;
+
   return t('share.holders', {
     names: names.slice(0, HOLDERS_NAMED).join(', '),
     rest: Math.max(names.length - HOLDERS_NAMED, 0),
@@ -289,6 +295,7 @@ function RecordAudienceForm({
   const tErrors = useTranslations('errors');
   const locale = LanguageSchema.parse(useLocale());
   const own = ownRecord(record);
+
   const saved = useMemo(
     () => recordHolders(t, record.audience, locale),
     [t, record.audience, locale],
@@ -299,6 +306,7 @@ function RecordAudienceForm({
       chosen
         .filter((holder) => holder.kind === kind)
         .map((holder) => holder.id);
+
     // The audience body carries no version.
     const answer: RecordDetail = await recordAction(
       {
@@ -314,6 +322,7 @@ function RecordAudienceForm({
           userIds: idsOf('user'),
         }),
     );
+
     const holders = audienceText(t, answer.audience, locale);
     const nobody = t(own ? 'share.nowOnlyYou' : 'share.empty');
     toast.success(holders === null ? nobody : t('share.nowSee', { holders }));
@@ -403,6 +412,7 @@ function HoldersForm({
   const [error, setError] = useState<ReactNode>(null);
   const changed = !sameHolders(chosen, saved);
   const ready = roles === null || roles.data !== undefined;
+
   const locked = (holder: Holder): boolean =>
     roles === null && holder.kind !== 'user';
 
@@ -412,11 +422,14 @@ function HoldersForm({
         ? next.map((holder) => ({ ...holder, level: holder.level ?? 'view' }))
         : next,
     );
+
   const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (saving || !changed) return;
+
     setSaving(true);
     setError(null);
+
     try {
       await onSave(chosen);
     } catch (cause) {
@@ -500,15 +513,18 @@ function HolderSearch({
   const locale = LanguageSchema.parse(useLocale());
   const [query, setQuery] = useState('');
   const searched = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
+
   const users = useResource(
     () => audienceApi.shareUsers({ query: searched, cursor: null }),
     searched,
     'library',
   );
+
   const lead = roles === null;
 
   const candidates = useMemo((): Holder[] => {
     const needle = query.trim().toLocaleLowerCase(locale);
+
     const matchingRoles = (roles ?? [])
       .map((role): Holder =>
         role.builtinKind === 'everyone'
@@ -521,12 +537,14 @@ function HolderSearch({
       )
       .filter((role) => role.name.toLocaleLowerCase(locale).includes(needle))
       .sort(byName(locale));
+
     const found = (users.data?.users ?? []).map((user): Holder => ({
       kind: 'user',
       id: user.id,
       name: user.name,
       email: user.email,
     }));
+
     return [...matchingRoles, ...found];
   }, [roles, users.data, query, locale, t]);
 
@@ -614,6 +632,7 @@ function HolderRows({
   if (chosen.length === 0) {
     return <p className={cn(CAPTION, 'text-muted-foreground')}>{emptyText}</p>;
   }
+
   return (
     <ul
       aria-label={t('share.who')}

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { ActionRun } from './action-run';
 
-const isWindows = process.platform === 'win32';
+export const isWindows = process.platform === 'win32';
 
 /** How long the output of an ended program is waited for: a program that left its tree may hold it open. */
 const OUTPUT_WAIT_MS = 2000;
@@ -23,6 +23,7 @@ export async function stopTree(child: ChildProcess): Promise<void> {
     process.kill(-pid, 'SIGKILL');
     return;
   }
+
   // The answer is not read: whether the program has ended is checked by the program itself.
   await new Promise<void>((resolve) =>
     execFile(
@@ -54,6 +55,7 @@ export async function runProcess(
   { folder, deadline, signal }: ActionRun,
 ): Promise<{ exitCode: number | null; timedOut: boolean }> {
   signal.throwIfAborted();
+
   const child = spawn(file, args, {
     cwd: folder,
     env,
@@ -63,11 +65,13 @@ export async function runProcess(
     // Its own group of processes, by which the tree is stopped; Windows stops it by the parent's number.
     detached: !isWindows,
   });
+
   child.stdout.on('data', (chunk: Buffer) => onOutput(chunk, 'stdout'));
   child.stderr.on('data', (chunk: Buffer) => onOutput(chunk, 'stderr'));
   let timedOut = false;
   let timer: NodeJS.Timeout | undefined;
   let stop = () => {};
+
   try {
     await new Promise<void>((resolve, reject) => {
       const waitForOutput = () => setTimeout(resolve, OUTPUT_WAIT_MS);
@@ -76,6 +80,7 @@ export async function runProcess(
       child.on('exit', waitForOutput);
       stop = () => void stopTree(child).then(waitForOutput, reject);
       signal.addEventListener('abort', stop);
+
       timer = setTimeout(() => {
         timedOut = isRunning(child);
         stop();
@@ -87,7 +92,9 @@ export async function runProcess(
     child.stdout.destroy();
     child.stderr.destroy();
   }
+
   if (isRunning(child)) throw new Error('The program was not stopped');
+
   signal.throwIfAborted();
   return { exitCode: timedOut ? null : child.exitCode, timedOut };
 }

@@ -16,7 +16,7 @@ export const THREAD_TITLE_MAX_LENGTH = 200;
 export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
 /** Max length of a chat message after trimming. */
-export const CHAT_MESSAGE_MAX_LENGTH = 20000;
+export const CHAT_MESSAGE_MAX_LENGTH = 20_000;
 /** The text of a chat message: also the instruction of a task, which is sent as one. */
 export const ChatTextSchema = z
   .string()
@@ -145,6 +145,13 @@ export const ThreadListSectionSchema = SectionSchema.extend({
   threads: z.array(ThreadListItemSchema),
 });
 export type ThreadListSection = z.infer<typeof ThreadListSectionSchema>;
+
+/** The groups of the notification centre in their order. */
+export const ATTENTION_GROUPS = [
+  'waiting_for_you',
+  'new_answer',
+  'failed',
+] as const;
 
 /** How many conversations of the notification centre each group holds, over every page. */
 export const AttentionCountsSchema = z.object({
@@ -427,7 +434,7 @@ export const ExportTooLargeErrorSchema = ApiErrorSchema.extend({
 export type ExportTooLargeError = z.infer<typeof ExportTooLargeErrorSchema>;
 
 /** The longest mark the web adds to an imported conversation's title, in characters after trimming. */
-export const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
+const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
 
 /**
  * The text field `titleSuffix` of POST /api/threads/import: the mark added to the
@@ -499,6 +506,7 @@ export function parseDocumentLine(
 ): { readonly id: number; readonly title: string } | null {
   const match = DOCUMENT_LINE.exec(answer);
   if (match === null) return null;
+
   return { id: Number(match[1]), title: match[2] ?? '' };
 }
 
@@ -536,7 +544,7 @@ export const DocumentRefSchema = z.object({
 });
 
 /** The pending proposal of an agent on a document. */
-export const DocumentProposalSchema = z.object({
+const DocumentProposalSchema = z.object({
   /** Name of the agent that changed the proposal last. */
   writer: z.string(),
   /** The time of its last change. */

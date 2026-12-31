@@ -32,6 +32,7 @@ export interface FixtureLogEntry {
 /** Every call of the log, in order; none when no call reached a server yet. */
 export function readFixtureLog(callLogPath: string): FixtureLogEntry[] {
   if (!existsSync(callLogPath)) return [];
+
   return readFileSync(callLogPath, 'utf8')
     .split('\n')
     .filter((line) => line.length > 0)
@@ -116,8 +117,10 @@ export interface FixtureFiles {
 export function createFixtureFiles(label = 'mcp-fixture'): FixtureFiles {
   const dir = mkdtempSync(join(tmpdir(), `${label}-`));
   const faults = join(dir, 'faults.json');
+
   const setFaults = (rules: readonly FixtureFaultRule[]) =>
     writeFileSync(faults, JSON.stringify(rules), 'utf8');
+
   setFaults([]);
   return {
     dir,

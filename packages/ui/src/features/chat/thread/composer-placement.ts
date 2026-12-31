@@ -3,10 +3,8 @@
 import { useAui, type QuoteInfo } from '@assistant-ui/react';
 import { createContext } from 'react';
 
-import { useLogger } from '../../../app-platform';
-import { focusShellTarget, shellTargetElement } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 /**
  * What a feed puts into its field without sending. `quote` puts a quote over it: a given quote replaces the field's;
@@ -39,6 +37,7 @@ export function useThreadComposerPlacement(): ComposerPlacement {
         aui.composer.setQuote(quote);
         document.getSelection()?.removeAllRanges();
       }
+
       focusShellTarget(target, logger);
       announcer.getState().announce('announce.quoteInComposer');
     },
@@ -46,10 +45,12 @@ export function useThreadComposerPlacement(): ComposerPlacement {
       const typed = aui.composer.getState().text;
       const next = typed === '' ? text : `${typed}\n${text}`;
       aui.composer.setText(next);
+
       // After the next paint the field holds the new text.
       requestAnimationFrame(() => {
         const field = shellTargetElement(target);
         if (!(field instanceof HTMLTextAreaElement)) return;
+
         field.focus();
         field.setSelectionRange(next.length, next.length);
       });

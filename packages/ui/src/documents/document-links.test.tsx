@@ -1,15 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { AnswerLinkContext } from '../answer-link';
+import { AnswerLinkContext } from '../elements/answer-link';
 import {
   fireEvent,
   render,
   screen,
   ShellServicesProvider,
 } from '../test-support';
-import { openEditor } from '../testing';
+import { openEditor } from '../testing/document-edits';
 
-import { BlockEditorView } from './block-editor/block-editor-view';
+import { BlockEditorView } from './block-editor-view';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -17,12 +17,16 @@ afterEach(() => vi.restoreAllMocks());
 it('hands the links of a document to the platform and keeps the page address', async () => {
   const browserOpen = vi.spyOn(window, 'open').mockReturnValue(null);
   const opened: string[] = [];
+
   const editor = await openEditor(
     '[site](https://example.com/a) [mail](mailto:a@example.com) [part](#part)\n',
   );
+
   const view = <BlockEditorView editor={editor} />;
+
   const press = (name: string) =>
     fireEvent.click(screen.getByText(name), { ctrlKey: true });
+
   const { rerender } = render(
     <AnswerLinkContext value={(href) => void opened.push(href)}>
       {view}
@@ -39,10 +43,12 @@ it('hands the links of a document to the platform and keeps the page address', a
 
   rerender(<AnswerLinkContext value={null}>{view}</AnswerLinkContext>);
   press('site');
+
   expect(browserOpen).toHaveBeenCalledWith(
     'https://example.com/a',
     '_blank',
     'noopener,noreferrer',
   );
+
   editor.destroy();
 });

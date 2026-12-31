@@ -19,7 +19,7 @@ import {
 } from '@overture-os/contracts';
 import { ConversationsRepository } from '@overture-os/db';
 
-import { httpError } from '../common/api-error';
+import { httpError } from '../common';
 
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
 
@@ -80,6 +80,7 @@ export class DesktopTurns implements CliTurns {
     const { address, turn, waitMs, signal } = attachment;
     const commandId = randomUUID();
     this.attached.set(turn.turnId, attachment);
+
     const end = endOf(
       await this.channels.send(
         address,
@@ -87,8 +88,11 @@ export class DesktopTurns implements CliTurns {
         { waitMs, signal },
       ),
     );
-    if (this.attached.get(turn.turnId) === attachment)
+
+    if (this.attached.get(turn.turnId) === attachment) {
       this.attached.delete(turn.turnId);
+    }
+
     this.logger.info('desktop turn command ended', {
       ...address,
       commandId,
@@ -101,6 +105,7 @@ export class DesktopTurns implements CliTurns {
       ...(end.status === 'refused' ? { reason: end.reason } : {}),
       durationMs: Date.now() - startedAt,
     });
+
     return end;
   }
 
@@ -111,15 +116,18 @@ export class DesktopTurns implements CliTurns {
   ): Promise<CliAnswerResult | 'undelivered'> {
     const startedAt = Date.now();
     const commandId = randomUUID();
+
     const end = await this.channels.send(
       address,
       { commandId, kind: 'cli_answer', timeoutMs: ANSWER_MS, body: answer },
       { waitMs: ANSWER_MS, signal },
     );
+
     const result =
       end.outcome === 'success'
         ? (CliAnswerResultSchema.safeParse(end.value).data ?? 'undelivered')
         : 'undelivered';
+
     this.logger.info('desktop answer command ended', {
       ...address,
       commandId,
@@ -130,6 +138,7 @@ export class DesktopTurns implements CliTurns {
       outcome: result,
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -148,19 +157,26 @@ export class DesktopTurns implements CliTurns {
     body: unknown,
   ): Promise<CliTurnEventsResponse> {
     const attachment = this.attached.get(turnId);
-    if (attachment === undefined || !isSame(attachment.address, address))
+    if (attachment === undefined || !isSame(attachment.address, address)) {
       throw await this.withoutStep(address, turnId, body);
+    }
+
     const { data: batch } = CliTurnEventsSchema.safeParse(body);
-    if (batch === undefined) await attachment.reject();
-    else if (batch.conversationId !== attachment.turn.conversationId)
+    if (batch === undefined) {
+      await attachment.reject();
+    } else if (batch.conversationId !== attachment.turn.conversationId) {
       throw httpError('TURN_CLOSED');
+    }
+
     const end =
       batch === undefined ? 'invalid' : await attachment.accept(batch);
+
     if (end === 'detached') throw httpError('TURN_NOT_ATTACHED');
     if (end === 'invalid') {
       this.logger.warn('desktop turn events invalid', { ...address, turnId });
       throw httpError('VALIDATION_FAILED');
     }
+
     return end;
   }
 
@@ -170,14 +186,17 @@ export class DesktopTurns implements CliTurns {
     body: unknown,
   ): Promise<Error> {
     const { data } = ConversationSchema.safeParse(body);
+
     const row =
       data === undefined
         ? undefined
         : await this.conversations.find(data.conversationId);
+
     const runs =
       row?.ownerId === ownerId &&
       row.cli?.installationId === installationId &&
       row.cli.turn?.id === turnId;
+
     return httpError(runs ? 'TURN_NOT_ATTACHED' : 'TURN_CLOSED');
   }
 }

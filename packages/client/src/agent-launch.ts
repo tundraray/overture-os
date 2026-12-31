@@ -19,12 +19,14 @@ export function launchNodesOf(
   agentIds: readonly string[],
 ): (AgentNode | null)[] {
   const byId = new Map<string, AgentNode>();
+
   const walk = (nodes: readonly AgentNode[]): void => {
     for (const node of nodes) {
       byId.set(node.agentId, node);
       walk(node.children);
     }
   };
+
   walk(children);
   return agentIds.map((id) => byId.get(id) ?? null);
 }

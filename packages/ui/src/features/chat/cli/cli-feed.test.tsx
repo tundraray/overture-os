@@ -16,15 +16,15 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
-import { WaitingFrameContext } from '../../../card-parts';
+import { WaitingFrameContext } from '../../../elements/card-parts';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellActionsContext,
   type ShellActions,
 } from '../../../lib/shell/shell-actions';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { QuestionCard } from '../cards/question-card';
 import {
   FeedProvider,
@@ -60,7 +60,9 @@ async function renderInFeed(
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
+
   render(
     <ShellServicesProvider>
       <ShellActionsContext.Provider
@@ -126,15 +128,21 @@ describe('the row of a CLI call', () => {
         { outcome: 'tool_error', text: '2 failed', exitCode: 1, cut: true },
       ),
     );
+
     const user = userEvent.setup();
+
     const row = await screen.findByRole('button', {
       name: /^Command: npm test, tool error/,
     });
+
     await user.click(row);
+
     expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(
       'Exit code1',
     );
+
     expect(screen.getByText('2 failed')).toBeVisible();
+
     expect(
       screen.getByText('The output is cut: only the last part is shown.'),
     ).toBeVisible();
@@ -149,6 +157,7 @@ describe('the row of a CLI call', () => {
         { outcome: 'success' },
       ),
     );
+
     expect(await screen.findByText('claude mcp login jira')).toBeVisible();
   });
 });
@@ -157,6 +166,7 @@ describe('the failed turn of a CLI', () => {
   // Catches: a retry that would run the work on the user's computer again, or a dead end without the way out.
   it('offers a new chat and no retry when the session is gone', async () => {
     const newChat = vi.fn();
+
     await renderFeed(
       [
         historyEntry({
@@ -171,13 +181,17 @@ describe('the failed turn of a CLI', () => {
       ],
       newChat,
     );
+
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "The Claude Code session is unavailable and can't be continued.",
     );
+
     expect(screen.queryByRole('button', { name: /again|retry/i })).toBeNull();
+
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'New chat' }));
+
     expect(newChat).toHaveBeenCalledOnce();
   });
 });
@@ -218,6 +232,7 @@ async function decisionsOf(
   act: (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
 ) {
   const sent: DecisionRequest[] = [];
+
   await renderInFeed(
     openCard(
       card((decision) => {
@@ -226,6 +241,7 @@ async function decisionsOf(
       }),
     ),
   );
+
   await act(userEvent.setup());
   return sent;
 }
@@ -247,6 +263,7 @@ describe('the cards of a CLI', () => {
         );
       },
     );
+
     expect(sent).toEqual([{ approve: true, forSession: true }]);
   });
 
@@ -262,6 +279,7 @@ describe('the cards of a CLI', () => {
       ),
       () => Promise.resolve(),
     );
+
     expect(
       screen.queryByRole('button', { name: 'Allow until the reply ends' }),
     ).toBeNull();
@@ -288,6 +306,7 @@ describe('the cards of a CLI', () => {
         ],
       },
     });
+
     const sent = await decisionsOf(
       (onDecide) => (
         <QuestionCard
@@ -302,7 +321,9 @@ describe('the cards of a CLI', () => {
         await user.click(screen.getByRole('button', { name: 'Skip' }));
       },
     );
+
     expect(sent).toEqual([]);
+
     expect(
       screen.getByRole('button', { name: 'Skip' }),
     ).toHaveAccessibleDescription(

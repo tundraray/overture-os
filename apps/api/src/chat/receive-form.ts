@@ -4,8 +4,7 @@ import multer, { MulterError } from 'multer';
 import { fileLimitBytes } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 
-import { httpError } from '../common/api-error';
-import type { AuthedRequest } from '../identity/auth-user';
+import { httpError, type AuthedRequest } from '../common';
 
 import { fileTooLarge } from './chat.errors';
 
@@ -45,26 +44,30 @@ export function receiveForm(
     },
     defParamCharset: 'utf8',
   }).single(FILE_PART);
+
   return new Promise((resolve, reject) => {
     accept(req, res, (error: unknown) => {
-      if (error instanceof MulterError)
+      if (error instanceof MulterError) {
         reject(
           error.code === 'LIMIT_FILE_SIZE'
             ? fileTooLarge(maxFileMb)
             : httpError('VALIDATION_FAILED'),
         );
-      else if (error !== undefined) {
+      } else if (error !== undefined) {
         logger.warn('multipart body not readable', {
           ownerId: req.user.id,
           error,
         });
+
         reject(httpError('VALIDATION_FAILED'));
-      } else if (req.file === undefined) reject(httpError('VALIDATION_FAILED'));
-      else
+      } else if (req.file === undefined) {
+        reject(httpError('VALIDATION_FAILED'));
+      } else {
         resolve({
           file: req.file,
           fields: req.body as Readonly<Record<string, unknown>>,
         });
+      }
     });
   });
 }

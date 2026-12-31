@@ -7,11 +7,10 @@ import { useFormatter, useNow, useTranslations } from 'use-intl';
 import { describeApiError, messagePath } from '@overture-os/client';
 import { threadPath, type TrackerRun } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ConversationStateLabel } from '../../conversation-state';
-import { formatTimeAgo } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { ShellLink } from '../../shell-link';
+import { ConversationStateLabel } from '../../elements';
+import { formatTimeAgo, useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { FoldedAnswer } from './folded-answer';
 import { RunProblem } from './run-problem';
@@ -81,12 +80,14 @@ function ChatLink({ run }: { run: TrackerRun }): ReactNode {
   const t = useTranslations('tracker.run');
   const { conversation, answer } = run;
   if (conversation === null) return null;
-  if (conversation.deleted)
+  if (conversation.deleted) {
     return (
       <span className="ml-auto text-caption text-muted-foreground">
         {t('chatDeleted')}
       </span>
     );
+  }
+
   return (
     <ShellLink
       href={
@@ -106,11 +107,15 @@ function ChatLink({ run }: { run: TrackerRun }): ReactNode {
 function useMarkSeen({ conversation, answer, unread }: TrackerRun): void {
   const { apiClient } = useShellServices();
   const logger = useLogger();
+
   const threadId =
     unread && conversation?.deleted === false ? conversation.id : null;
+
   const seq = answer?.seq ?? null;
+
   useEffect(() => {
     if (threadId === null || seq === null) return;
+
     apiClient.markSeen(threadId, seq).catch((cause: unknown) =>
       logger.warn('tracker: answer not marked as read', {
         threadId,

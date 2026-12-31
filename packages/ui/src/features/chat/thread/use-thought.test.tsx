@@ -12,7 +12,8 @@ import {
 } from '@overture-os/client';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -24,7 +25,6 @@ import {
   renderHook,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import { useFeedRuntime } from '../feed/use-feed-runtime';
 
@@ -43,6 +43,7 @@ describe('the time between thoughts', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
   });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -53,10 +54,11 @@ describe('the time between thoughts', () => {
       ({ thought }: Props) => useHeldThought(thought),
       { initialProps: { thought: 'first' } as Props },
     );
+
     expect(result.current).toBe('first');
 
     rerender({ thought: 'second' });
-    wait(1_000);
+    wait(1000);
     rerender({ thought: 'third' });
     wait(999);
     expect(result.current).toBe('first');
@@ -74,29 +76,32 @@ describe('the time between thoughts', () => {
   it('announces the latest thought at most once in ten seconds, whatever stood between', () => {
     const announcer = createAnnouncerStore();
     const spoken: unknown[] = [];
+
     announcer.subscribe(({ queue }) =>
       spoken.push(queue.at(-1)?.announcement.values?.thought),
     );
+
     const { rerender, unmount } = renderHook(
       ({ thought }: Props) => useThoughtAnnouncements(announcer, thought),
       { initialProps: { thought: null } as Props },
     );
+
     expect(spoken).toEqual([]);
 
     rerender({ thought: 'first' });
     expect(spoken).toEqual(['first']);
-    wait(3_000);
+    wait(3000);
     rerender({ thought: null });
     rerender({ thought: 'second' });
-    wait(3_000);
+    wait(3000);
     rerender({ thought: 'third' });
-    wait(3_999);
+    wait(3999);
     expect(spoken).toEqual(['first']);
     wait(1);
     expect(spoken).toEqual(['first', 'third']);
 
     rerender({ thought: 'gone' });
-    wait(5_000);
+    wait(5000);
     rerender({ thought: null });
     wait(20_000);
     expect(spoken).toEqual(['first', 'third']);
@@ -131,6 +136,7 @@ function Feed({
     services.slots.feedWidgets.tools,
     noSend,
   );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root>
@@ -148,6 +154,7 @@ describe('the thought of a going turn', () => {
   //   an announcement that goes past the feed's own announcer, so a beside conversation speaks without focus.
   it('stands in the chain line until the answer begins and is announced through its feed', async () => {
     const call = { callId: 'c1', tool: 'search', server: 'logs', args: {} };
+
     const view = conversationView({
       chat: { ...conversationView().chat, status: 'working' },
       entries: [
@@ -160,8 +167,10 @@ describe('the thought of a going turn', () => {
         historyEntry({ kind: 'tool_result', seq: 3, content: call }),
       ],
     });
+
     const announcer = createAnnouncerStore();
     const services = createTestShellServices();
+
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: view.thread.id },
       api: {
@@ -170,7 +179,9 @@ describe('the thought of a going turn', () => {
       announcer,
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     await feed.load();
+
     const { container } = render(
       <ShellServicesContext.Provider value={services}>
         <FeedProvider feed={feed}>
@@ -180,6 +191,7 @@ describe('the thought of a going turn', () => {
         </FeedProvider>
       </ShellServicesContext.Provider>,
     );
+
     const piece = (kind: 'reasoning' | 'text', text: string): void =>
       act(() =>
         feed.applyDelta({
@@ -190,12 +202,15 @@ describe('the thought of a going turn', () => {
           text,
         }),
       );
+
     const line = () =>
       container.querySelector('[data-slot="chain-trigger"]')?.textContent;
+
     await waitFor(() => expect(line()).toBe('Working'));
 
     piece('reasoning', 'The search is done. I compare the');
     await waitFor(() => expect(line()).toBe('The search is done.'));
+
     await waitFor(() =>
       expect(
         announcer.getState().queue.map(({ announcement }) => announcement),
@@ -206,6 +221,7 @@ describe('the thought of a going turn', () => {
         },
       ]),
     );
+
     expect(services.announcer.getState().queue).toEqual([]);
 
     piece('text', 'Here is');

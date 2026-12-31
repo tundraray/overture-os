@@ -4,8 +4,8 @@ import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import type { FC } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { FenceCaption } from '../../../fence-caption';
-import { fenceTitle } from '../../../visualization-fence';
+import { FenceCaption } from '../../../elements';
+import { fenceTitle } from '../../../lib';
 import { PlainCodeBlock } from '../content/markdown-text';
 import { useFenceInText } from '../content/use-fence-in-text';
 
@@ -17,6 +17,7 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
   const svg = useDiagramDrawing(props.code);
   // Until Mermaid has drawn it, and when it refused the source, the fragment stays the ordinary code block.
   if (typeof svg !== 'string') return <PlainCodeBlock {...props} />;
+
   const title = fenceTitle(props.node);
   const label = title ?? t('untitled');
   return (

@@ -78,8 +78,10 @@ export function projectOperation(
   raw: unknown,
 ): ProcedureValue {
   const fields = procedureOperationFields(operation, scripts);
-  if (fields === null)
+  if (fields === null) {
     return { kind: 'invalid', reason: 'operation definition is missing' };
+  }
+
   let value = raw;
   if (operation.kind === 'task' && typeof raw === 'string') {
     try {
@@ -88,8 +90,9 @@ export function projectOperation(
       return { kind: 'invalid', reason: 'task answer is not JSON' };
     }
   }
+
   const checked = checkFields(fields, value);
-  if (!checked.ok)
+  if (!checked.ok) {
     return {
       kind: 'invalid',
       reason:
@@ -97,6 +100,8 @@ export function projectOperation(
           ? 'operation must return a JSON object'
           : `invalid or missing field: ${checked.field.name}`,
     };
+  }
+
   const result = checked.values;
   return ScriptToolArgsSchema.safeParse({ input: result }).success
     ? { kind: 'valid', fields: result }
@@ -112,14 +117,19 @@ function bind(
   previous: ReadonlyMap<string, Values>,
 ): Values | null {
   const values: [string, JsonValue][] = [];
+
   for (const { name, from } of bindings) {
     const source =
       from.kind === 'input' ? input : previous.get(from.operationId);
+
     if (source === undefined || !Object.hasOwn(source, from.field)) return null;
+
     const value = source[from.field];
     if (value === undefined) return null;
+
     values.push([name, value]);
   }
+
   const result = Object.fromEntries(values);
   return ScriptToolArgsSchema.safeParse({ input: result }).success
     ? result
@@ -134,16 +144,20 @@ export function nextProcedureAction(
   agentId: string,
 ): ProcedureDecision {
   const completed: Completed[] = [];
+
   const fail = (operationId: string | null, reason: string): Incomplete => ({
     kind: 'incomplete',
     operationId,
     reason,
     completed,
   });
+
   const args = inputSchema(procedure).safeParse(parent.args);
   if (!args.success) return fail(null, 'invalid procedure input');
+
   const input = z.record(z.string(), z.json()).parse(args.data.input);
   const previous = new Map<string, Values>();
+
   const byOperation = new Map(
     calls.flatMap((call) =>
       call.origin.kind === 'procedure' &&
@@ -157,11 +171,13 @@ export function nextProcedureAction(
     const existing = byOperation.get(operation.id);
     if (existing !== undefined) {
       if (existing.result === null) return { kind: 'run', call: existing };
+
       const { result } = existing;
       if (result.outcome !== 'success' && result.outcome !== 'empty') {
         const { data: interruption } = RunInterruptionSchema.safeParse(
           result.interruption,
         );
+
         return fail(
           operation.id,
           interruption === undefined
@@ -169,20 +185,23 @@ export function nextProcedureAction(
             : INTERRUPTED_RUN_TEXTS[interruption],
         );
       }
-      if (result.procedureValue?.kind !== 'valid')
+      if (result.procedureValue?.kind !== 'valid') {
         return fail(
           operation.id,
           result.procedureValue?.reason ??
             'checked operation result is missing',
         );
+      }
+
       previous.set(operation.id, result.procedureValue.fields);
       completed.push({ operationId: operation.id, callId: existing.callId });
       continue;
     }
 
     const values = bind(operation.inputs, input, previous);
-    if (values === null)
+    if (values === null) {
       return fail(operation.id, 'operation input binding failed');
+    }
     if (operation.kind === 'script') {
       return {
         kind: 'open',
@@ -194,12 +213,16 @@ export function nextProcedureAction(
         },
       };
     }
+
     const description = [
       operation.instruction,
       envelope('procedure inputs', 'procedure', JSON.stringify(values)),
     ].join('\n\n');
-    if (description.length > 8000)
+
+    if (description.length > 8000) {
       return fail(operation.id, 'subagent assignment exceeds the task limit');
+    }
+
     return {
       kind: 'open',
       operationId: operation.id,
@@ -220,15 +243,19 @@ export function nextProcedureAction(
 
   const values = bind(procedure.completion.outputs, input, previous);
   if (values === null) return fail(null, 'completion binding failed');
+
   const evidence: Evidence[] = [];
+
   for (const ref of procedure.completion.evidence) {
     const call = byOperation.get(ref.operationId);
-    if (call === undefined)
+    if (call === undefined) {
       return fail(ref.operationId, 'evidence operation missing');
+    }
     if (ref.kind === 'operation_result') {
       evidence.push({ agentId, callId: call.callId });
       continue;
     }
+
     const source = previous.get(ref.operationId)?.[ref.callIdField];
     const childId = call.result?.childTaskId;
     if (
@@ -236,9 +263,12 @@ export function nextProcedureAction(
       source.trim() === '' ||
       childId === undefined ||
       !call.delegation?.taskIds.includes(childId)
-    )
+    ) {
       return fail(ref.operationId, 'child evidence reference missing');
+    }
+
     evidence.push({ agentId: childId, callId: source });
   }
+
   return { kind: 'completed', values, evidence, completed };
 }

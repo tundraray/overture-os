@@ -21,9 +21,8 @@ import type {
 } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
 
-import type { AuthedRequest } from '../identity/auth-user';
-
 import { httpError, httpErrorWith } from './api-error';
+import type { AuthedRequest } from './auth-user';
 
 const ROUTE_REQUEST = 'route_request';
 const ROUTE_OUTCOME = 'route_outcome';
@@ -109,6 +108,7 @@ function codeOf(
         return undefined;
     }
   }
+
   return undefined;
 }
 
@@ -143,6 +143,7 @@ function packageErrorAnswer(
   ) {
     return startRefused(error.refusal);
   }
+
   const code = codeOf(error, notFound);
   return code === undefined
     ? new InternalServerErrorException()
@@ -158,6 +159,7 @@ function routeOf(context: ExecutionContext, method: string): string {
     .flatMap((path) => (typeof path === 'string' ? [path] : []))
     .map((path) => path.replaceAll(/^\/+|\/+$/g, ''))
     .filter((path) => path !== '');
+
   return `${method} /${paths.join('/')}`;
 }
 
@@ -185,27 +187,34 @@ export class RouteLoggingInterceptor implements NestInterceptor {
       context.getType() !== 'http' ||
       this.reflector.get<boolean | undefined>(SSE_METADATA, handler) === true ||
       this.reflector.get<boolean | undefined>(NO_ROUTE_LOG, handler) === true
-    )
+    ) {
       return next.handle();
+    }
+
     const startedAt = Date.now();
     const req = context.switchToHttp().getRequest<AuthedRequest>();
     const targets = [handler, context.getClass()];
+
     const requestOf = this.reflector.get<
       ((body: unknown, query: unknown) => LogFields) | undefined
     >(ROUTE_REQUEST, handler);
+
     const outcomeOf = this.reflector.get<
       ((result: unknown) => LogFields) | undefined
     >(ROUTE_OUTCOME, handler);
+
     const notFound = this.reflector.getAllAndOverride<NotFoundCode | undefined>(
       PACKAGE_ERRORS,
       targets,
     );
+
     const fields = {
       route: routeOf(context, req.method),
       ownerId: req.user?.id ?? null,
       ...(req.params as Record<string, string>),
       ...requestOf?.(req.body, req.query),
     };
+
     return next.handle().pipe(
       tap((result) => {
         this.logger.info('route answered', {
@@ -218,6 +227,7 @@ export class RouteLoggingInterceptor implements NestInterceptor {
       catchError((error: unknown) => {
         const answer =
           notFound === undefined ? error : packageErrorAnswer(error, notFound);
+
         this.logAnswer(answer, error, fields, startedAt);
         return throwError(() => answer);
       }),
@@ -233,6 +243,7 @@ export class RouteLoggingInterceptor implements NestInterceptor {
     const status = answer instanceof HttpException ? answer.getStatus() : 500;
     if (answer instanceof HttpException && status < 500) {
       const body = answer.getResponse();
+
       this.logger.info('route refused', {
         ...fields,
         outcome: 'refused',
@@ -243,8 +254,10 @@ export class RouteLoggingInterceptor implements NestInterceptor {
             : undefined,
         durationMs: Date.now() - startedAt,
       });
+
       return;
     }
+
     this.logger.error('route failed', {
       ...fields,
       outcome: 'error',

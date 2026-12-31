@@ -84,12 +84,15 @@ export class OwnTools {
   ) {
     this.codeRun = runCode;
     this.connectServer = createConnectServerTool({ accounts, logger });
+
     this.reading = createToolResultTools({
       toolResultRows,
       settingsRows,
       tasks,
     });
+
     this.files = createFileTools({ files, settingsRows, logger });
+
     this.named = [
       // `read_skill` of a version with skills and of the chat, `ask_user` of every kind but the
       // trainer.
@@ -126,6 +129,7 @@ export function ownToolsOf(
   declaration: ToolDeclaration,
 ): SessionTool[] {
   const named = (tool: AgentTool) => declaration.tools.includes(tool.name);
+
   const code = named(own.codeRun.runCodeTool)
     ? [
         own.codeRun.runCodeTool,
@@ -134,6 +138,7 @@ export function ownToolsOf(
         ),
       ]
     : [];
+
   return [
     ...declaredTools([...own.named, ...kindOwn], declaration, 'own'),
     ...[...own.reading, ...own.files.filter(named), ...code].map((tool) =>

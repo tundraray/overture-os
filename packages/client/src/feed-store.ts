@@ -96,6 +96,7 @@ function sameContent(a: MessageContent, b: MessageContent): boolean {
       pills.map((pill) => pill.ref),
       screen,
     ]);
+
   return carried(a) === carried(b);
 }
 
@@ -109,6 +110,7 @@ function keepMarks(
   throughSeq: number,
 ): FeedView {
   if (view.kind !== 'thread' || previous.kind !== 'thread') return view;
+
   return {
     ...view,
     starredSeqs: previous.starredSeqs.filter((seq) => seq <= throughSeq),
@@ -120,6 +122,7 @@ function keepMarks(
 function runNameValue(description: string) {
   const trainerRun = trainerRunOf(description);
   if (trainerRun === null) return description;
+
   const { kind, ...values } = trainerRun;
   return { message: `common.trainerRuns.${kind}` as const, values };
 }
@@ -389,7 +392,9 @@ export function createFeedStore({
     source.kind === 'thread'
       ? { threadId: source.threadId }
       : { agentId: source.agentId };
+
   let localSeq = 0;
+
   // A conversation created in this tab (`initialize()` marked it ready) has nothing to load: its feed is
   // ready at once, so the first read neither shows the skeleton nor blocks sending.
   const createdHere =
@@ -411,11 +416,13 @@ export function createFeedStore({
     compacting: false,
     sendFailure: null,
   }));
+
   const { getState: get, setState: set } = store;
 
   const setHistory = (value: HistoryStatus): void => {
-    if (source.kind === 'thread')
+    if (source.kind === 'thread') {
       status?.getState().setHistory(source.threadId, value);
+    }
   };
 
   const readPage = (
@@ -428,6 +435,7 @@ export function createFeedStore({
   // Every read of the store waits in this one queue, so the answers of a re-read, an earlier window and a jump to an
   // entry never interleave. A job's rejection still reaches its caller through `next`.
   let tail: Promise<void> = Promise.resolve();
+
   function inQueue(job: () => Promise<void>): Promise<void> {
     const next = tail.then(job);
     tail = next.catch(() => undefined);
@@ -445,19 +453,26 @@ export function createFeedStore({
       next.kind === 'thread' &&
       previous.chat.waitReason === null &&
       next.chat.waitReason === 'agent_limit'
-    )
+    ) {
       announcer.getState().announce('announce.agentQueued');
+    }
+
     // each card new to the waiting stack, once, in the stack's order.
     const known = new Set(previous.decisions.map((d) => d.decisionId));
+
     for (const decision of waitingDecisions(next)) {
-      if (!known.has(decision.decisionId))
+      if (!known.has(decision.decisionId)) {
         announcer.getState().announce('announce.waitingForAnswer', {
           title: waitingTitleOf(decision, next),
         });
+      }
     }
+
     const cli = cliOf(next);
-    if (cli?.offline === true && cliOf(previous)?.offline !== true)
+    if (cli?.offline === true && cliOf(previous)?.offline !== true) {
       announcer.getState().announce('announce.cliOffline');
+    }
+
     for (const entry of added) {
       if (
         cli !== null &&
@@ -465,6 +480,7 @@ export function createFeedStore({
         STOP_EVENTS.has(entry.content.event)
       ) {
         const cause = CliInterruptionSchema.safeParse(entry.content.reason);
+
         announcer
           .getState()
           .announce(`announce.cliInterrupted.${cause.data ?? 'user'}`, {
@@ -490,6 +506,7 @@ export function createFeedStore({
       if (entry.first) return lacksTask(view);
       if (!eligible.has(entry.localId)) return true;
       if (entry.place === 'tray') return false;
+
       return view.pending.some((pending) => drawsPending(entry, pending));
     });
   }
@@ -504,6 +521,7 @@ export function createFeedStore({
 
     let result;
     let updated: Map<number, HistoryEntry>;
+
     try {
       result = await readToEnd(readPage, refreshing ? before.lastSeq : null);
       updated = await readOpenToolEntries(readPage, before.view?.entries ?? []);
@@ -529,12 +547,14 @@ export function createFeedStore({
         setHistory('load_failed');
         set({ loadError: 'failed' });
       }
+
       return;
     }
 
     const { page, pages, added, lastSeq } = result;
     const current = get();
     const pageView = feedViewOf(page);
+
     // A re-read page says nothing of the entries before the feed: `hasOlder` and their marks stay the feed's own.
     const view: FeedView =
       refreshing && current.view !== null
@@ -556,6 +576,7 @@ export function createFeedStore({
             pages,
           )
         : joinWindowMarks({ ...pageView, entries: added }, pages);
+
     set({
       view,
       lastSeq,
@@ -578,10 +599,13 @@ export function createFeedStore({
       loadError: null,
       refreshFailed: false,
     });
-    if (view.kind === 'thread')
+
+    if (view.kind === 'thread') {
       status
         ?.getState()
         .noteProjects([{ id: view.threadId, projectId: view.projectId }]);
+    }
+
     setHistory('ready');
     // Announced only after a re-read: the first load announces nothing.
     if (refreshing && before.view !== null) announce(before.view, view, added);
@@ -596,8 +620,10 @@ export function createFeedStore({
     const before = get().view;
     const first = before?.entries[0];
     if (before?.hasOlder !== true || first === undefined) return;
+
     set({ earlierFailed: false });
     let page: ConversationView | AgentPageView;
+
     try {
       page = await readPage({ beforeSeq: first.seq });
     } catch (error) {
@@ -606,11 +632,14 @@ export function createFeedStore({
         ...ids,
         beforeSeq: first.seq,
       });
+
       set({ earlierFailed: true });
       return;
     }
+
     const { view } = get();
     if (view === null) return;
+
     set({
       view: joinWindowMarks(
         {
@@ -627,6 +656,7 @@ export function createFeedStore({
   async function readAround(seq: number): Promise<void> {
     let older: ConversationView | AgentPageView;
     let newer: ConversationView | AgentPageView;
+
     try {
       older = await readPage({ beforeSeq: seq + 1 });
       newer = await readPage({ afterSeq: seq });
@@ -636,9 +666,12 @@ export function createFeedStore({
         ...ids,
         seq,
       });
+
       return;
     }
+
     const entries = [...older.entries, ...newer.entries];
+
     set({
       view: joinWindowMarks(
         { ...feedViewOf(newer), hasOlder: older.hasOlder, entries },
@@ -648,6 +681,7 @@ export function createFeedStore({
       earlierFailed: false,
       refreshFailed: false,
     });
+
     // The rest of the history comes with the ordinary re-read, below the match; not awaited — it queues after this job.
     if (newer.nextAfterSeq !== null) void reads.request();
   }
@@ -658,21 +692,25 @@ export function createFeedStore({
     replaces: string | null = null,
   ): string {
     localSeq += 1;
+
     const added: OptimisticEntry = {
       ...entry,
       localId: `${localSeq}`,
       createdAt: new Date().toISOString(),
     };
+
     set(({ optimistic }) => ({
       optimistic: optimistic.some((e) => e.localId === replaces)
         ? optimistic.map((e) => (e.localId === replaces ? added : e))
         : [...optimistic, added],
     }));
+
     return added.localId;
   }
 
   const dropOptimistic = (localId: string | null): void => {
     if (localId === null) return;
+
     set(({ optimistic }) => ({
       optimistic: optimistic.filter((e) => e.localId !== localId),
     }));
@@ -688,14 +726,17 @@ export function createFeedStore({
       return await run();
     } catch (error) {
       const description = describeApiError(error);
+
       logger.warn(`feed command ${name} failed`, {
         ...description,
         ...ids,
         ...extra,
       });
+
       if (isApiRequestError(error) && error.kind === 'not_found') {
-        if (error.code === 'AGENT_NOT_FOUND' && source.kind === 'agent')
+        if (error.code === 'AGENT_NOT_FOUND' && source.kind === 'agent') {
           set({ loadError: 'not_found' });
+        }
         // The decision is gone, perhaps with its conversation: the re-read tells which.
         if (error.code === 'DECISION_NOT_FOUND') await reads.request();
       }
@@ -705,8 +746,10 @@ export function createFeedStore({
         (error.code === TrainingErrorCode.TRAINER_NOT_ACCEPTING ||
           error.code === AppsErrorCodeSchema.enum.PLUGIN_OFF ||
           error.code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE)
-      )
+      ) {
         await reads.request();
+      }
+
       throw error;
     }
   }
@@ -715,7 +758,9 @@ export function createFeedStore({
   async function rereadStars(): Promise<void> {
     const first = get().view?.entries[0];
     if (first === undefined) return;
+
     let pages: (ConversationView | AgentPageView)[];
+
     try {
       ({ pages } = await readToEnd(readPage, Math.max(first.seq - 1, 0)));
     } catch (error) {
@@ -723,11 +768,14 @@ export function createFeedStore({
         ...describeApiError(error),
         ...ids,
       });
+
       return;
     }
+
     const { view } = get();
-    if (view?.kind === 'thread')
+    if (view?.kind === 'thread') {
       set({ view: joinWindowMarks({ ...view, starredSeqs: [] }, pages) });
+    }
   }
 
   type Accepted = Pick<OptimisticEntry, 'messageId' | 'first'>;
@@ -735,6 +783,7 @@ export function createFeedStore({
   /** The conversation has no task yet: this message would start its root (409 `START_REFUSED`). */
   function firstMessage(): boolean {
     if (source.kind !== 'thread') return false;
+
     const { view, optimistic } = get();
     const noTask = view === null || lacksTask(view);
     return noTask && !optimistic.some((entry) => entry.first);
@@ -766,15 +815,21 @@ export function createFeedStore({
     const where = firstMessage() ? 'first_message' : 'message';
     const place = goesToTray(get()) ? 'tray' : 'feed';
     let accepted: Accepted;
+
     try {
       accepted = await call(sendKey, message);
     } catch (error) {
       dropOptimistic(waitingId);
-      if (!quiet)
+
+      if (!quiet) {
         fail(message, { sendKey, cause: error, where, createsConversation });
+      }
+
       throw error;
     }
+
     const { text, files, tools, pills } = message;
+
     addOptimistic(
       {
         text,
@@ -788,6 +843,7 @@ export function createFeedStore({
       },
       waitingId,
     );
+
     onActivity?.();
   }
 
@@ -810,6 +866,7 @@ export function createFeedStore({
     const name = get().view?.training?.agentName ?? undefined;
     const [record, ...others] = chosenRecords(tools);
     onNotSent?.(message);
+
     set({
       startingCli: null,
       sendFailure: {
@@ -847,15 +904,19 @@ export function createFeedStore({
   ): Promise<void> {
     const { text, tools, files: tiles } = message;
     const failed = get().sendFailure;
+
     const sendKey =
       failed !== null && sameContent(failed, message)
         ? failed.sendKey
         : crypto.randomUUID();
+
     set({ sendFailure: null });
     const ahead = outbox;
+
     const waits =
       tiles.some((tile) => tile.status !== 'uploaded') ||
       get().optimistic.some((entry) => entry.waiting);
+
     const waitingId = waits
       ? addOptimistic({
           text,
@@ -868,9 +929,13 @@ export function createFeedStore({
           first: false,
         })
       : null;
-    if (waits)
+
+    if (waits) {
       logger.info('feed message waits', { ...ids, files: tiles.length });
+    }
+
     const asUploaded = tilesAsUploaded(tiles);
+
     const posted = (async () => {
       try {
         await Promise.all([ahead, ...tiles.map((tile) => tile.outcome)]);
@@ -880,7 +945,9 @@ export function createFeedStore({
           ...ids,
           files: tiles.length,
         });
+
         dropOptimistic(waitingId);
+
         fail(
           { ...message, files: asUploaded() },
           {
@@ -891,13 +958,16 @@ export function createFeedStore({
             uploadFailed: true,
           },
         );
+
         throw error;
       }
+
       await post(
         { ...message, files: asUploaded() },
         { sendKey, call, quiet: false, waitingId, createsConversation },
       );
     })();
+
     // A message that failed early still holds the ones after it until the ones before it are done.
     outbox = Promise.allSettled([ahead, posted]);
     return posted.then(() => reads.request());
@@ -909,6 +979,7 @@ export function createFeedStore({
     { choice, cli }: SendOptions,
   ): Promise<SendMessageResponse> => {
     const project = projectId();
+
     const filesAndCli = {
       // Each tile is uploaded by now: the message waited for its files.
       ...(files.length > 0 && {
@@ -916,6 +987,7 @@ export function createFeedStore({
       }),
       ...(cli?.choice !== undefined && { cli: cli.choice }),
     };
+
     return source.kind === 'thread'
       ? api.sendThreadMessage(source.threadId, text, sendKey, {
           ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
@@ -942,6 +1014,7 @@ export function createFeedStore({
         ...ids,
         error: String(error),
       });
+
       throw error;
     }
   }
@@ -956,8 +1029,10 @@ export function createFeedStore({
     source.kind === 'thread' ? source.threadId : source.agentId;
 
   function threadOnly(name: string): string {
-    if (source.kind !== 'thread')
+    if (source.kind !== 'thread') {
       throw new Error(`${name} is a conversation command`);
+    }
+
     return source.threadId;
   }
 
@@ -978,6 +1053,7 @@ export function createFeedStore({
 
   function agentOnly(name: string): string {
     if (source.kind !== 'agent') throw new Error(`${name} is an agent command`);
+
     return source.agentId;
   }
 
@@ -996,6 +1072,7 @@ export function createFeedStore({
         source.kind === 'thread' && get().view?.training?.isRoot !== true
           ? options
           : {};
+
       const message: MessageContent = {
         text,
         tools,
@@ -1003,29 +1080,37 @@ export function createFeedStore({
         pills: options.pills ?? [],
         screen,
       };
+
       const call: Send = async (sendKey, uploaded) => {
         // A refusal of a message with records is logged by `command` with `recordIds` and its code.
         const extra = recordFields(tools);
-        if (options.cli !== undefined)
+        if (options.cli !== undefined) {
           await preparePlace(options.cli, uploaded.files);
+        }
+
         const { messageId } = await command(
           'send',
           () => sendCall(sendKey, uploaded, options),
           extra,
         );
-        if (chosenRecords(tools).length > 0)
+
+        if (chosenRecords(tools).length > 0) {
           logger.info('feed command send done', {
             ...ids,
             ...extra,
             outcome: 'accepted',
           });
+        }
+
         // A null `messageId` is the conversation's first message: it becomes the task.
         return { messageId, first: messageId === null };
       };
-      if (options.cli?.start !== undefined)
+
+      if (options.cli?.start !== undefined) {
         set({ startingCli: options.cli.start.cli });
+      }
       // A card's button sends at once, out of the composer's order, under a key of its own.
-      if (options.quiet === true)
+      if (options.quiet === true) {
         return post(message, {
           sendKey: crypto.randomUUID(),
           call,
@@ -1033,18 +1118,23 @@ export function createFeedStore({
           waitingId: null,
           createsConversation: false,
         }).then(() => reads.request());
+      }
+
       return inOrder(message, call, options.createsConversation ?? false);
     },
     chooseModel: async (choice: ModelChoice) => {
       const threadId = threadOnly('chooseModel');
+
       await command('model', () => api.setThreadModel(threadId, choice), {
         model: choice.model,
         reasoning: choice.reasoning,
       });
+
       await reads.request();
     },
     setStar: async (seq: number, starred: boolean) => {
       const threadId = threadOnly('setStar');
+
       await command(
         starred ? 'star' : 'unstar',
         () =>
@@ -1053,8 +1143,9 @@ export function createFeedStore({
             : api.unstarMessage(threadId, seq),
         { seq: `${seq}` },
       );
+
       const { view } = get();
-      if (view?.kind === 'thread')
+      if (view?.kind === 'thread') {
         set({
           view: {
             ...view,
@@ -1063,10 +1154,13 @@ export function createFeedStore({
               : view.starredSeqs.filter((other) => other !== seq),
           },
         });
+      }
+
       await inQueue(rereadStars);
     },
     delay: async ({ tools, files, pills, ...message }: DelayedFieldMessage) => {
       const threadId = threadOnly('delay');
+
       await rereadCommand(
         'delay',
         () =>
@@ -1085,6 +1179,7 @@ export function createFeedStore({
         () => api.sendDelayed(conversationId, delayedId),
         { delayedId },
       );
+
       return refusal;
     },
     deleteDelayed: async (delayedId: string) => {
@@ -1096,6 +1191,7 @@ export function createFeedStore({
     },
     revokeTool: async ({ server, tool }: ToolPair) => {
       const threadId = threadOnly('revokeTool');
+
       await rereadCommand(
         'revoke tool',
         () => api.revokeTool(threadId, { server, tool }),
@@ -1109,6 +1205,7 @@ export function createFeedStore({
     },
     compact: async () => {
       const threadId = threadOnly('compact');
+
       try {
         await command('compact', () => api.compactThread(threadId));
         set({ compacting: true });
@@ -1116,25 +1213,30 @@ export function createFeedStore({
         if (
           !isApiRequestError(error) ||
           error.code !== ThreadsErrorCodeSchema.enum.COMPACT_NOT_AVAILABLE
-        )
+        ) {
           throw error;
+        }
       }
+
       await reads.request();
     },
     interrupt: async () => {
       set({ stopping: true });
+
       try {
         await command('interrupt', interruptCall);
       } catch (error) {
         set({ stopping: false });
         throw error;
       }
+
       await reads.request();
     },
     decide: async (decisionId: string, decision: DecisionRequest) => {
       await command('decide', () => api.decide(decisionId, decision), {
         decisionId,
       });
+
       await reads.request();
     },
     stop: async () => {
@@ -1148,15 +1250,18 @@ export function createFeedStore({
     },
     restart: async () => {
       const agentId = agentOnly('restart');
+
       // A refusal (409 `START_REFUSED` included) is logged by `command` with `agentId` and its code.
       const response = await command('restart', () =>
         api.restartAgent(agentId),
       );
+
       logger.info('feed command restart done', {
         agentId,
         outcome: 'started',
         newAgentId: response.agentId,
       });
+
       await reads.request();
       return response;
     },

@@ -139,7 +139,9 @@ describe('functionOutcome', () => {
     text: null,
     timeoutSeconds: 30,
   });
+
   const returned = { kind: 'value', value: 1 } as const;
+
   const tool = (
     reason: AppFunctionTrialAnswer['toolFailures'][number]['reason'],
   ) => ({ tool: 'mcp__jira__search', reason, text: null });
@@ -221,6 +223,7 @@ describe('functionOutcome', () => {
     });
 
     expect(outcome.kind === 'failed' ? outcome.cause : null).toBe(cause);
+
     expect(
       hasAppError([{ statement: 'd', name: 'f', emptyArguments: [], outcome }]),
     ).toBe(cause === 'app');
@@ -260,11 +263,14 @@ describe('trialReport', () => {
     expect(report).toContain(
       '- issues (mcp__jira__search) FAILED, an error of the app: mcp__jira__search tool_error: Unknown field sprnt',
     );
+
     expect(report).toContain('the edit is not saved, version 3 stays open');
     expect(report).toContain('send the whole edit again');
+
     expect(report).toContain(
       '- logs (mcp__logs__serch) gave no data, a cause outside the app: mcp__logs__serch no_access',
     );
+
     expect(report).toContain('do not change the app for these calls');
     expect(report).toContain("no_access: check the tool's name");
     expect(report).not.toContain('the app is ready');
@@ -286,6 +292,7 @@ describe('trialReport', () => {
     expect(report).toContain(
       '- s (sprints) returned {options: [] (empty), total: 0}',
     );
+
     expect(report).toContain('the app is ready');
     expect(report).not.toContain('the edit is not saved');
   });

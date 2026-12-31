@@ -24,17 +24,25 @@ import {
   type ChangedFile,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, type ProjectsOnComputer } from '../../app-platform';
-import { Button } from '../../button';
-import { fileKindIcon, FileName } from '../../conversation-file';
-import { FolderName, FolderRow } from '../../folder-row';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { mayChangeFiles } from '../../project-folder-call';
-import { failedText } from '../../server-text';
-import { Skeleton } from '../../skeleton';
-import { StatusGlyph } from '../../status-glyph';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import {
+  Button,
+  fileKindIcon,
+  FileName,
+  FolderName,
+  FolderRow,
+  mayChangeFiles,
+  Skeleton,
+  StatusGlyph,
+} from '../../elements';
+import {
+  cn,
+  failedText,
+  useAppPlatform,
+  useResource,
+  type ProjectsOnComputer,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 import { sourceId, StateLine, useBlockState } from './app-block';
@@ -62,10 +70,13 @@ export function FolderChanges({
   bindSource: BindSource | undefined;
 }) {
   const { plugin } = useAppScreen();
-  if (plugin === null)
+  if (plugin === null) {
     throw new Error("The folder's changes are drawn outside a shipped plugin");
+  }
+
   const { projectsOnComputer } = useAppPlatform();
   const { projectId } = plugin;
+
   const folder = useResource(
     async () =>
       projectId == null || projectsOnComputer === undefined
@@ -74,13 +85,17 @@ export function FolderChanges({
     projectId ?? '',
     'project folder',
   );
+
   const state = useBlockState(bindSource, props);
   const sources = useDataSources();
   const triggerAction = useTriggerAction();
+
   const refresh = (): void => {
     const id = sourceId(bindSource);
+
     const queries =
       id === undefined ? undefined : sources?.components[id]?.queries;
+
     void triggerAction('', undefined, {
       steps: (queries ?? []).map((statementId) => ({
         type: 'run',
@@ -89,31 +104,39 @@ export function FolderChanges({
       })),
     });
   };
+
   const listed = state.kind === 'data' || state.kind === 'empty';
+
   useFolderCallEnd(() => {
     if (listed) refresh();
   });
+
   const tab: FolderTab = { plugin, folder, refresh };
 
   const reading = listed && state.reloading;
+
+  const changes = () => {
+    if (state.kind === 'loading') return <ChangesSkeleton />;
+
+    return listed ? (
+      <FolderFiles
+        tab={tab}
+        changes={props.changes}
+        reading={reading}
+        addAction={props.addAction}
+      />
+    ) : (
+      <NoChangesRead tab={tab} failure={state} addAction={props.addAction} />
+    );
+  };
+
   return (
     <div
       {...bindSource?.()}
       aria-busy={state.kind === 'loading' || reading || undefined}
       className="flex min-w-0 flex-col gap-3"
     >
-      {state.kind === 'loading' ? (
-        <ChangesSkeleton />
-      ) : listed ? (
-        <FolderFiles
-          tab={tab}
-          changes={props.changes}
-          reading={reading}
-          addAction={props.addAction}
-        />
-      ) : (
-        <NoChangesRead tab={tab} failure={state} addAction={props.addAction} />
-      )}
+      {changes()}
     </div>
   );
 }
@@ -131,8 +154,10 @@ function useFolderCallEnd(onEnd: () => void): void {
           )?.seq ?? 0),
     null,
   );
+
   const seen = useRef(lastEnd);
   const ended = useEffectEvent(onEnd);
+
   useEffect(() => {
     const before = seen.current;
     seen.current = lastEnd;
@@ -218,14 +243,18 @@ function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
   const [states, setStates] = useState<Readonly<Record<string, Adding>>>({});
 
   const add = async (path: string): Promise<void> => {
-    if (client === null || threadId === undefined)
+    if (client === null || threadId === undefined) {
       throw new Error('A file is added in the preview or before the chat');
+    }
+
     const put = (state: Adding): void =>
       setStates((current) => ({ ...current, [path]: state }));
+
     put({ kind: 'adding' });
     const call = client.callTool({ name: action, arguments: { path } });
     const started = log.getState().lastCall;
     if (started === null) throw new Error('The call did not start');
+
     // A claimed call is a press of the action, not a reading of the screen.
     started.claim();
     // The client has logged a failure, and the log of calls holds how it reads.
@@ -235,11 +264,13 @@ function useFileAdding(plugin: OpenPlugin, action: string): FileAdding {
       const file = PROJECT_FOLDER_ACTIONS.add_file.value.parse(
         extractToolResult(answer.value),
       );
+
       composerSeed.addFiles(threadId, [uploadedTile(file)]);
       put({ kind: 'added' });
       announcer.getState().announce('apps.folder.added');
-    } else if (isFailure(outcome))
+    } else if (isFailure(outcome)) {
       put({ kind: 'failed', text: failureText(outcome) });
+    }
   };
 
   /** The tool's own text is English, so it follows a translated lead. */
@@ -282,6 +313,7 @@ function FolderFiles({
     setWasReading(reading);
     if (!reading) adding.forget();
   }
+
   const files = changes.repository ? changes.files : [];
   return (
     <>
@@ -388,8 +420,9 @@ function ChangedFileRow({
 
 /** One function for all renders, so it runs only when the element appears. */
 function takeLostFocus(element: HTMLElement | null): void {
-  if (document.activeElement === document.body)
+  if (document.activeElement === document.body) {
     element?.focus({ preventScroll: true });
+  }
 }
 
 /** Stands in place of the button that added the file and takes the focus the button lost. */
@@ -473,6 +506,7 @@ function OtherFileButton({
   const [choosing, setChoosing] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+
   const state =
     chosen === null || listed.includes(chosen)
       ? undefined
@@ -482,6 +516,7 @@ function OtherFileButton({
     setChoosing(true);
     setRefused(null);
     setChosen(null);
+
     try {
       const file = await computer.chooseFile(projectId);
       if (file.status === 'outside') setRefused(t('outside'));

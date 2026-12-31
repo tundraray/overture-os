@@ -9,16 +9,20 @@ const MAIN = 'main';
 const SUB = 'sub';
 
 type Line = { method: string; params: object };
+
 const line = (threadId: string, method: string, params: object): Line => ({
   method,
   params: { threadId, ...params },
 });
+
 const status = (threadId: string, type: string) =>
   line(threadId, 'thread/status/changed', { status: { type } });
+
 const turnStarted = (threadId: string, id = 'turn') =>
   line(threadId, 'turn/started', {
     turn: { id, status: 'inProgress', error: null },
   });
+
 const turnCompleted = (
   threadId: string,
   outcome = 'completed',
@@ -29,8 +33,10 @@ const turnCompleted = (
     turn: { id: 'turn', status: outcome, error },
   }),
 ];
+
 const started = (threadId: string, item: object) =>
   line(threadId, 'item/started', { turnId: 'turn', item });
+
 const completed = (threadId: string, item: object) =>
   line(threadId, 'item/completed', { turnId: 'turn', item });
 
@@ -40,13 +46,16 @@ const textItem = (id: string, text: string) => ({
   text,
   phase: null,
 });
+
 const delta = (threadId: string, itemId: string, text: string) =>
   line(threadId, 'item/agentMessage/delta', { itemId, delta: text });
+
 const said = (threadId: string, id: string, text: string) => [
   started(threadId, textItem(id, '')),
   delta(threadId, id, text),
   completed(threadId, textItem(id, text)),
 ];
+
 const command = (id: string, changes: object = {}) => ({
   type: 'commandExecution',
   id,
@@ -58,8 +67,10 @@ const command = (id: string, changes: object = {}) => ({
   exitCode: null,
   ...changes,
 });
+
 const printed = (itemId: string, text: string) =>
   line(MAIN, 'item/commandExecution/outputDelta', { itemId, delta: text });
+
 const action = (state: string) => ({
   type: 'mcpToolCall',
   id: 'action',
@@ -70,6 +81,7 @@ const action = (state: string) => ({
   result: null,
   error: null,
 });
+
 const agentActivity = (kind: string) =>
   completed(MAIN, {
     type: 'subAgentActivity',
@@ -78,18 +90,21 @@ const agentActivity = (kind: string) =>
     agentThreadId: SUB,
     agentPath: '/root/checks',
   });
+
 const agentStarted = [
   agentActivity('started'),
   status(SUB, 'idle'),
   status(SUB, 'active'),
   turnStarted(SUB),
 ];
+
 const mainStarted = [status(MAIN, 'active'), turnStarted(MAIN)];
 
 function open({ compact = false } = {}) {
   const events: CliOutput[] = [];
   const live: string[] = [];
   const ends: ProgramEnd[] = [];
+
   const translator = openTranslator({
     threadId: MAIN,
     folder: 'C:\\project',
@@ -100,12 +115,17 @@ function open({ compact = false } = {}) {
     signInsShown: [],
     onEnd: (end) => ends.push(end),
   });
+
   translator.ask();
+
   const play = (lines: readonly Line[]) => {
-    for (const each of lines)
-      if (KNOWN_NOTIFICATIONS.has(each.method))
+    for (const each of lines) {
+      if (KNOWN_NOTIFICATIONS.has(each.method)) {
         translator.take(NotificationSchema.parse(each));
+      }
+    }
   };
+
   return { translator, play, events, live, ends };
 }
 
@@ -198,6 +218,7 @@ describe('the events of a turn', () => {
   // Catches: the text a message of the user has cut off is lost or goes on in the next answer.
   it('keeps the text a message has cut off', () => {
     const { play, events, live } = open();
+
     play([
       ...mainStarted,
       started(MAIN, textItem('t1', '')),
@@ -206,21 +227,25 @@ describe('the events of a turn', () => {
       ...said(MAIN, 't2', 'Another answer'),
       ...turnCompleted(MAIN),
     ]);
+
     expect(events).toMatchObject([
       { kind: 'answer', text: 'Half an ', calls: [] },
       { kind: 'answer', text: 'Another answer', calls: [] },
     ]);
+
     expect(live).toEqual(['Half an ', 'Another answer']);
   });
 
   // Catches: results given to the wrong one of two calls, a diff lost from its edit, a read shown as a command.
   it('gives every call its own result and an edit its comparison', () => {
     const { play, events } = open();
+
     const read = command('c2', {
       commandActions: [
         { type: 'read', command: 'cat a.ts', path: 'C:\\project\\src\\a.ts' },
       ],
     });
+
     const edit = {
       type: 'fileChange',
       id: 'e1',
@@ -233,6 +258,7 @@ describe('the events of a turn', () => {
         },
       ],
     };
+
     play([
       ...mainStarted,
       ...said(MAIN, 't1', 'Looking'),
@@ -255,6 +281,7 @@ describe('the events of a turn', () => {
       started(MAIN, edit),
       completed(MAIN, { ...edit, status: 'declined' }),
     ]);
+
     expect(events).toMatchObject([
       {
         text: 'Looking',
@@ -283,6 +310,7 @@ describe('the events of a turn', () => {
   // Catches: the words of a sub-agent shown as the main answer, or its row left without what it came to.
   it('keeps a sub-agent inside its call', () => {
     const { play, events, live } = open();
+
     play([
       ...mainStarted,
       ...agentStarted,
@@ -290,6 +318,7 @@ describe('the events of a turn', () => {
       ...said(SUB, 's1', 'All checks pass'),
       ...turnCompleted(SUB),
     ]);
+
     expect(events).toMatchObject([
       {
         calls: [
@@ -303,12 +332,14 @@ describe('the events of a turn', () => {
       { text: 'All checks pass', parentCallId: 'agent-started' },
       { callId: 'agent-started', outcome: 'success', text: 'All checks pass' },
     ]);
+
     expect(live).toEqual([]);
   });
 
   // Catches: a command left in the background told as failed by the code of its closed terminal.
   it('closes a command left in the background with the answer', () => {
     const { play, events } = open();
+
     play([
       ...mainStarted,
       started(MAIN, command('c1')),
@@ -316,6 +347,7 @@ describe('the events of a turn', () => {
       ...turnCompleted(MAIN),
       completed(MAIN, command('c1', { status: 'failed', exitCode: -1 })),
     ]);
+
     expect(events.slice(1)).toEqual([
       {
         kind: 'result',
@@ -331,6 +363,7 @@ describe('the events of a turn', () => {
   // Catches: a call of a program that has gone told as finished or as stopped by the user.
   it('leaves the outcome of an open call unknown when the program has gone', () => {
     const { translator, play, events } = open();
+
     play([
       ...mainStarted,
       started(MAIN, command('c1')),
@@ -338,7 +371,9 @@ describe('the events of a turn', () => {
       started(MAIN, textItem('t1', '')),
       delta(MAIN, 't1', 'Still '),
     ]);
+
     translator.lose();
+
     expect(events.slice(1)).toMatchObject([
       { kind: 'answer', text: 'Still ' },
       { kind: 'result', callId: 'c1', outcome: 'unknown', text: '10%' },
@@ -351,11 +386,13 @@ describe('the events of a turn', () => {
     { items: [], ok: false },
   ])('tells whether the compaction worked: $ok', ({ items, ok }) => {
     const { play, events } = open({ compact: true });
+
     play([
       ...mainStarted,
       ...items.map((item) => completed(MAIN, item)),
       ...turnCompleted(MAIN),
     ]);
+
     expect(events).toEqual([{ kind: 'compacted', ok }]);
   });
 });

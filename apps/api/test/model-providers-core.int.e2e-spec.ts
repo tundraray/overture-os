@@ -82,19 +82,23 @@ const INT5_SONNET = runModel('mp-sonnet5');
 /** the default chat model before and after the change. */
 const INT7_HAIKU = runModel('mp-haiku7');
 const INT7_SONNET = runModel('mp-sonnet7');
+
 /** three models added in one request, and the model already in the catalogue that refuses the first try. */
 const BATCH_MODELS = [
   runModel('mc-batch-a'),
   runModel('mc-batch-b'),
   runModel('mc-batch-c'),
 ];
+
 const BATCH_TAKEN_MODEL = runModel('mc-batch-taken');
+
 const CASE_PROVIDERS = [
   KEYED_PROVIDER,
   OTHER_INSTANCE_PROVIDER,
   DELETE_PROVIDER,
   REFUSE_PROVIDER,
 ];
+
 const CASE_MODELS = [
   RUN_CHAT_MODEL,
   RUN_EMBEDDING_MODEL,
@@ -181,17 +185,21 @@ interface ProviderDouble {
 
 async function startProviderDouble(): Promise<ProviderDouble> {
   const keys: string[] = [];
+
   const server = createServer((request, response) => {
     const key = String(request.headers['x-goog-api-key'] ?? '');
     keys.push(key);
     response.writeHead(401, { 'content-type': 'text/plain' });
     response.end(`rejected key ${key}`);
   });
+
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
-  if (address === null || typeof address === 'string')
+  if (address === null || typeof address === 'string') {
     throw new Error('the provider double listens on no TCP port');
+  }
+
   return {
     url: `http://127.0.0.1:${address.port}`,
     keys,
@@ -214,14 +222,18 @@ async function chatRecordOnDefaultModel(
   admin: Session,
 ): Promise<() => Promise<void>> {
   const path = `/admin/library/${BUILTIN.chat.id}`;
+
   const putModel = async (model: string | null) => {
     const record = await expectBody(
       apiRequest(app, admin, 'get', path),
       200,
       RecordDetailSchema,
     );
-    if (record.kind !== 'agent')
+
+    if (record.kind !== 'agent') {
       throw new Error('the built-in chat record is not an agent record');
+    }
+
     await expectBody(
       apiRequest(app, admin, 'put', path, {
         kind: 'agent',
@@ -233,9 +245,12 @@ async function chatRecordOnDefaultModel(
       200,
       RecordDetailSchema,
     );
+
     return record.content.model;
   };
+
   const former = await putModel(null);
+
   return async () => {
     if (former !== null) await putModel(former);
   };
@@ -261,16 +276,20 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       connectionString: databaseUrl(),
       poolMax: 2,
     });
+
     double = await startProviderDouble();
     harness = await createTestApp({ captureLog: true, workers: true });
     const { app } = harness;
+
     admin = await seedSuperAdmin(
       app,
       `e2e-mp-admin-${randomUUID().slice(0, 8)}`,
     );
+
     userIds.push(admin.id);
     user = await createUser(app, admin);
     userIds.push(user.id);
+
     restoreModels = await useRunModels(app, admin, {
       chat: { id: RUN_CHAT_MODEL, ...HAIKU_TEST_PRICES },
       embedding: {
@@ -279,6 +298,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         dimensions: 8,
       },
     });
+
     restoreChatRecord = await chatRecordOnDefaultModel(app, admin);
   }, TEST_TIMEOUT_MS);
 
@@ -292,20 +312,24 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     } finally {
       await harness?.close();
       await double?.close();
+
       // The models first: the foreign key refuses to delete a provider while catalogue rows name it.
       await removeRunRows(database.pool, {
         models: CASE_MODELS,
         roles: roleIds,
         users: userIds,
       });
+
       await database.pool.query(
         'DELETE FROM app.runtime_model_calls WHERE owner_id IS NULL AND model = ANY($1::text[])',
         [CASE_MODELS],
       );
+
       await database.pool.query(
         'DELETE FROM app.model_providers WHERE name = ANY($1::text[])',
         [CASE_PROVIDERS],
       );
+
       await database.close();
     }
   }, TEST_TIMEOUT_MS);
@@ -317,17 +341,22 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       200,
       z.array(ModelProviderViewSchema),
     );
+
   /** The provider of the list by its name; a missing one fails the test. */
   const providerView = async (name: string): Promise<ModelProviderView> => {
     const view = (await providerList()).find(
       (provider) => provider.name === name,
     );
+
     if (view === undefined) throw new Error(`provider ${name} is not listed`);
+
     return view;
   };
+
   /** The names of the providers. */
   const providerNames = async (): Promise<string[]> =>
     (await providerList()).map((view) => view.name);
+
   /** `GET /api/admin/model-defaults` as the administrator. */
   const modelDefaults = (): Promise<ModelDefaults> =>
     expectBody(
@@ -335,6 +364,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       200,
       ModelDefaultsSchema,
     );
+
   /** The audit rows of one provider, in the order written. */
   const providerAudit = async (name: string): Promise<ProviderAuditRow[]> => {
     const { rows } = await database.pool.query<ProviderAuditRow>(
@@ -342,13 +372,16 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         WHERE object_type = 'model_provider' AND object_id = $1 ORDER BY at, id`,
       [name],
     );
+
     return rows;
   };
+
   /** `PUT /api/admin/model-defaults` as the administrator: `change` over the current choice. */
   const putDefaults = async (
     change: Partial<Pick<ModelDefaults, 'chatModel' | 'embeddingModel'>>,
   ): Promise<void> => {
     const { chatModel, embeddingModel } = await modelDefaults();
+
     await expectBody(
       apiRequest(harness.app, admin, 'put', '/admin/model-defaults', {
         chatModel,
@@ -359,6 +392,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       ModelDefaultsSchema,
     );
   };
+
   /** A new user of the case in a new role of the run that allows `models` (no servers). */
   const userAllowed = async (
     role: string,
@@ -369,12 +403,14 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       models,
       servers: [],
     });
+
     roleIds.push(allowed.id);
     const session = await createUser(harness.app, admin);
     userIds.push(session.id);
     await allowed.add(session);
     return session;
   };
+
   /** The ledger rows of `ownerId` (`null` — the platform's; on `model` when given), largest input first. */
   const ledgerRows = async (
     ownerId: string | null,
@@ -391,6 +427,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         ORDER BY input_tokens DESC, called_at`,
       [ownerId, model ?? null],
     );
+
     return rows.map((row) => ({ ...row, costUsd: Number(row.costUsd) }));
   };
 
@@ -401,6 +438,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       const keys = [INT2_FIRST_KEY, INT2_SECOND_KEY, INT2_OTHER_INSTANCE_KEY];
       /** The raw text of every API response of the case (row 1 scans them). */
       const answers: string[] = [];
+
       const call = async (
         method: Method,
         path: string,
@@ -410,14 +448,18 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         answers.push(response.text);
         return response;
       };
+
       const view = (response: Promise<Response>, status: number) =>
         expectBody(response, status, ModelProviderViewSchema);
+
       const keyShown = (shown: ModelProviderView | undefined) => [
         shown?.apiKeySet,
         shown?.apiKeyLast4,
       ];
+
       const path = `/admin/model-providers/${KEYED_PROVIDER}`;
       const logger = app.get<Logger>(LOGGER);
+
       /** The one captured console line holding `marker`, parsed. */
       const probeLine = (marker: string) => {
         const lines = harness.log.filter((line) => line.includes(marker));
@@ -435,10 +477,12 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         }),
         201,
       );
+
       const replaced = await view(
         call('patch', path, { apiKey: INT2_SECOND_KEY }),
         200,
       );
+
       const listed = (
         await expectBody(
           call('get', '/admin/model-providers'),
@@ -446,6 +490,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           z.array(ModelProviderViewSchema),
         )
       ).find((provider) => provider.name === KEYED_PROVIDER);
+
       // Then: only «set» and the last four characters of the current key
       expect([keyShown(created), keyShown(replaced), keyShown(listed)]).toEqual(
         [
@@ -454,25 +499,31 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           [true, 'C3d4'],
         ],
       );
+
       // When: the connection check sends K2 to the double, which echoes it in its 401 body
       const check = await expectBody(
         call('post', `${path}/check`),
         200,
         ModelProviderCheckSchema,
       );
+
       // Then: the double did receive K2, and the check's message carries the mask instead
       expect(double.keys.at(-1)).toBe(INT2_SECOND_KEY);
+
       expect(check).toEqual({
         result: 'key_rejected',
         message: `401 rejected key ${REDACTED}`,
       });
+
       // When: `apiKey: null` removes the key
       const removed = await view(call('patch', path, { apiKey: null }), 200);
+
       expect([...keyShown(removed), removed.state]).toEqual([
         false,
         null,
         'key_missing',
       ]);
+
       // Then: no response of the case holds either key, searched as text
       expect(
         answers.filter((text) => keys.some((key) => text.includes(key))),
@@ -485,7 +536,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         baseUrl: double.url,
         enabled: true,
       };
+
       const keyMarked = { ...provider, apiKey: SECRET_CHANGED };
+
       const change = (before: unknown, after: unknown): ProviderAuditRow => ({
         kind: 'admin_change',
         actor: admin.id,
@@ -493,11 +546,13 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         after,
         outcome: 'ok',
       });
+
       expect(await providerAudit(KEYED_PROVIDER)).toEqual([
         change(null, keyMarked),
         change(keyMarked, keyMarked),
         change(keyMarked, keyMarked),
       ]);
+
       // And: no audit row at all holds a key of the case
       const auditHolding = async (key: string) =>
         (
@@ -507,6 +562,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
             [key],
           )
         ).rows[0]?.count;
+
       expect([
         await auditHolding(INT2_FIRST_KEY),
         await auditHolding(INT2_SECOND_KEY),
@@ -521,8 +577,10 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           },
         },
       );
+
       // Then: the console line has the mask in both places
       const row3 = probeLine('int-2 row 3 probe');
+
       expect([row3.message, row3.fields.detail.text]).toEqual([
         `int-2 row 3 probe: first ${REDACTED} second ${REDACTED}`,
         `first ${REDACTED} second ${REDACTED}`,
@@ -533,23 +591,30 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         `INSERT INTO app.model_providers (name, kind, api_key) VALUES ($1, 'gemini', $2)`,
         [OTHER_INSTANCE_PROVIDER, INT2_OTHER_INSTANCE_KEY],
       );
+
       const otherView = (await harness.agents.providers.list()).find(
         (provider) => provider.name === OTHER_INSTANCE_PROVIDER,
       );
+
       expect([otherView?.apiKeySet, otherView?.apiKeyLast4]).toEqual([
         true,
         'E5f6',
       ]);
+
       expect(JSON.stringify(otherView)).not.toContain(INT2_OTHER_INSTANCE_KEY);
+
       logger.info(`int-2 row 4 probe: ${INT2_OTHER_INSTANCE_KEY}`, {
         detail: { text: `other ${INT2_OTHER_INSTANCE_KEY}` },
       });
+
       // Then: the read fed the mask - the next line has it in both places
       const row4 = probeLine('int-2 row 4 probe');
+
       expect([row4.message, row4.fields.detail.text]).toEqual([
         `int-2 row 4 probe: ${REDACTED}`,
         `other ${REDACTED}`,
       ]);
+
       // And: no captured console line of the process holds any key of the case
       expect(
         harness.log.filter((line) => keys.some((key) => line.includes(key))),
@@ -562,6 +627,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     'a list with a taken id adds no model and names it; the same list without it adds all three, each audited',
     async () => {
       const { app } = harness;
+
       const chatModel = (id: string) => ({
         purpose: 'chat',
         id,
@@ -569,26 +635,32 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         prices: HAIKU_TEST_PRICES.prices,
         longContext: null,
       });
+
       const addedIds = [...BATCH_MODELS, BATCH_TAKEN_MODEL];
+
       const auditedIds = async () => {
         const { rows } = await database.pool.query<{ objectId: string }>(
           `SELECT object_id AS "objectId" FROM app.audit_events
             WHERE kind = 'admin_change' AND object_type = 'model' AND actor = $1 AND object_id = ANY($2)`,
           [admin.id, addedIds],
         );
+
         // The rows of one transaction share its time: compared as a sorted list.
         return rows.map((row) => row.objectId).sort();
       };
+
       const catalogueIds = async () => {
         const catalogue = await expectBody(
           apiRequest(app, admin, 'get', '/admin/models'),
           200,
           z.array(CatalogModelSchema),
         );
+
         return catalogue
           .map((model) => model.id)
           .filter((id) => addedIds.includes(id));
       };
+
       // Given: one model already in the catalogue
       await addModel(app, admin, {
         id: BATCH_TAKEN_MODEL,
@@ -608,6 +680,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           model: BATCH_TAKEN_MODEL,
         }),
       ]);
+
       expect(await catalogueIds()).toEqual([BATCH_TAKEN_MODEL]);
       expect(await auditedIds()).toEqual([BATCH_TAKEN_MODEL]);
 
@@ -633,6 +706,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     async () => {
       const { app } = harness;
       const providerPath = `/admin/model-providers/${REFUSE_PROVIDER}`;
+
       const registerProvider = () =>
         expectBody(
           apiRequest(app, admin, 'post', '/admin/model-providers', {
@@ -643,20 +717,24 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           201,
           ModelProviderViewSchema,
         );
+
       const patchProvider = (body: object) =>
         expectBody(
           apiRequest(app, admin, 'patch', providerPath, body),
           200,
           ModelProviderViewSchema,
         );
+
       // Given: a keyed Gemini provider of the case with a chat model, and Anna allowed that model; the `chat` record is on the default
       await registerProvider();
       await addModel(app, admin, { id: REFUSE_MODEL, ...HAIKU_TEST_PRICES });
       const anya = await userAllowed('mp-int4', [REFUSE_MODEL]);
       const anyaApi = chatApi(app, anya);
+
       /** The first message of a new conversation, refused 409: the conversation and `[errorCode, reason, model]`. */
       const refusedFirstMessage = async (text: string) => {
         const { id } = await anyaApi.createThread();
+
         const refusal = await expectBody(
           anyaApi.raw('post', `/threads/${id}/messages`, {
             text,
@@ -665,24 +743,29 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           409,
           StartRefusedErrorSchema,
         );
+
         return {
           thread: id,
           refusal: [refusal.errorCode, refusal.reason, refusal.model],
         };
       };
+
       const modelCallsBefore = harness.model.calls.length;
 
       // Row 1 - When: no chat model is chosen by default, and Anna writes the first message of a conversation
       await putDefaults({ chatModel: null });
+
       const notConfigured = await refusedFirstMessage(
         'INT-4 row 1: the first message with no default chat model',
       );
+
       // Then: refused `model_not_configured` with no model; no conversation appeared
       expect(notConfigured.refusal).toEqual([
         'START_REFUSED',
         'model_not_configured',
         null,
       ]);
+
       expect(
         (
           await expectError(
@@ -696,23 +779,30 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       await putDefaults({ chatModel: REFUSE_MODEL });
       // When: the provider is disabled - then enabled again
       await patchProvider({ enabled: false });
+
       const disabled = await refusedFirstMessage(
         'INT-4 row 2: the provider is disabled',
       );
+
       await patchProvider({ enabled: true });
       // When: the Gemini provider has no key - then gets it back
       await patchProvider({ apiKey: null });
+
       const keyless = await refusedFirstMessage(
         'INT-4 row 2: the provider has no key',
       );
+
       await patchProvider({ apiKey: INT4_REFUSE_KEY });
+
       // Then: each start is refused with the provider's reason and the model
       expect([disabled.refusal, keyless.refusal]).toEqual([
         ['START_REFUSED', 'provider_disabled', REFUSE_MODEL],
         ['START_REFUSED', 'provider_key_missing', REFUSE_MODEL],
       ]);
+
       // And: rows 1 and 2 sent no model call
       expect(harness.model.calls.length).toBe(modelCallsBefore);
+
       // And: each refusal is in the log with its reason and model
       const refusalsLogged = harness.log
         .filter(
@@ -721,6 +811,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         )
         .map((line) => StartRefusedLineSchema.parse(JSON.parse(line)).fields)
         .map((fields) => [fields.outcome, fields.refusedModel]);
+
       expect(refusalsLogged).toEqual([
         ['model_not_configured', null],
         ['provider_disabled', REFUSE_MODEL],
@@ -732,11 +823,14 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       /** Runs a conversation to its end with `change` made to the provider while the first answer is held. */
       const runWithProviderChange = async (text: string, change: object) => {
         const latch = createLatch();
+
         const script = harness.model.script({ task: text }, [
           { calls: [{ tool: 'list_agents', args: {} }], latch },
           { text: `${text}: an answer the provider must never be asked for` },
         ]);
+
         const { id: thread } = await anyaApi.createThread();
+
         try {
           await anyaApi.send(thread, text);
           await latch.reached(1);
@@ -744,27 +838,33 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         } finally {
           latch.open();
         }
+
         const ended = await waitFor(
           () => anyaApi.history(thread),
           (view) =>
             view.chat.status === 'failed' || view.chat.status === 'idle',
           `the end of the run "${text}"`,
         );
+
         return {
           chat: [ended.chat.status, ended.chat.failureReason, ended.chat.model],
           modelCalls: script.calls.map((call) => call.model),
         };
       };
+
       // When: the administrator disables the provider mid-run; then, on a new run, removes its key mid-run
       const disabledMidRun = await runWithProviderChange(
         'INT-4 row 3: the provider is disabled mid-run',
         { enabled: false },
       );
+
       await patchProvider({ enabled: true });
+
       const keylessMidRun = await runWithProviderChange(
         'INT-4 row 3: the key is removed mid-run',
         { apiKey: null },
       );
+
       // Then: each run failed with the named provider reason, not `model_error`; the scripted model got the first call only
       expect([disabledMidRun, keylessMidRun]).toEqual([
         {
@@ -782,7 +882,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         `SELECT count(*)::int AS count FROM app.audit_events WHERE kind = 'access_denied' AND actor = $1`,
         [anya.id],
       );
+
       expect(denied.rows[0]?.count).toBe(0);
+
       // And: the ledger holds the two answered first calls of row 3 (1000 input and 100 output tokens at Haiku's prices)
       // and nothing for a refused start or a call failed before its request
       expect(
@@ -806,6 +908,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     async () => {
       const { app } = harness;
       const logger = app.get<Logger>(LOGGER);
+
       const embed = (ownerId: string | null, texts: readonly string[]) =>
         harness.agents.embeddings.embed({
           texts,
@@ -815,14 +918,17 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           signal: new AbortController().signal,
           logger,
         });
+
       /** The requests the embedding double received since `start`: `[model, texts, dimensions]`. */
       const requestsSince = (start: number) =>
         harness.embeddings.calls
           .slice(start)
           .map((call) => [call.model, call.texts.length, call.dimensions]);
+
       /** `GET /api/spend` of the user: the month's cost. */
       const monthSpend = async (session: Session) =>
         (await chatApi(app, session).spend()).costUsd;
+
       /** One ledger row of an embedding batch on the case's model: input tokens only, at 1 USD per million. */
       const batchRow = (
         ownerId: string | null,
@@ -838,6 +944,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         cacheWriteTokens: 0,
         costUsd,
       });
+
       // Given: the case's embedding model (1 USD per million input tokens, 4 dimensions) is the default
       await addModel(app, admin, {
         purpose: 'embedding',
@@ -845,6 +952,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         inputUsdPerMTok: 1,
         dimensions: 4,
       });
+
       await putDefaults({ embeddingModel: INT5_EMBEDDING_MODEL });
       // And: Anna has no grant on it, and her Sonnet quota of 0.01 USD is spent by an earlier call; Boris is another user
       await addModel(app, admin, { id: INT5_SONNET, ...HAIKU_TEST_PRICES });
@@ -852,6 +960,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       userIds.push(anya.id);
       const boris = await createUser(app, admin);
       userIds.push(boris.id);
+
       await grantTo(
         app,
         admin,
@@ -862,12 +971,14 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           quotaUsd: 0.01,
         },
       );
+
       await database.pool.query(
         `INSERT INTO app.runtime_model_calls
            (call_id, owner_id, task_id, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd)
          VALUES ($1, $2, NULL, $3, 0, 0, 0, 0, 0.01)`,
         [randomUUID(), anya.id, INT5_SONNET],
       );
+
       const sonnetOfAnya = async (): Promise<MyModel | undefined> =>
         (
           await expectBody(
@@ -876,7 +987,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
             MyModelsSchema,
           )
         ).models.find((entry) => entry.model === INT5_SONNET);
+
       const sonnetBefore = await sonnetOfAnya();
+
       expect([sonnetBefore?.spentUsd, sonnetBefore?.exhausted]).toEqual([
         0.01,
         true,
@@ -886,9 +999,11 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
       const texts = Array.from({ length: 101 }, (_, index) =>
         'x'.repeat(index + 1),
       );
+
       const anyaSpendBefore = await monthSpend(anya);
       const requestsBeforeA = harness.embeddings.calls.length;
       const vectors = await embed(anya.id, texts);
+
       // Then: a vector per text in the texts' order, of unit length, with the model's id (the double answers a text of
       // length L with L, L+1, L+2, L+3)
       const unitVector = (length: number) => {
@@ -896,45 +1011,54 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         const norm = Math.hypot(...raw);
         return raw.map((value) => value / norm);
       };
+
       expect(vectors).toEqual({
         kind: 'vectors',
         vectors: texts.map((text) => unitVector(text.length)),
         model: INT5_EMBEDDING_MODEL,
         dimensions: 4,
       });
+
       // And: two requests - a batch of 100 and a batch of 1
       expect(requestsSince(requestsBeforeA)).toEqual([
         [INT5_EMBEDDING_MODEL, 100, 4],
         [INT5_EMBEDDING_MODEL, 1, 4],
       ]);
+
       // And: a ledger row per batch on Anna, input tokens only (10 per text), at the catalogue's input price
       expect(await ledgerRows(anya.id, INT5_EMBEDDING_MODEL)).toEqual([
         batchRow(anya.id, 1000, 0.001),
         batchRow(anya.id, 10, 0.00001),
       ]);
+
       // And: her month rose by exactly their sum, and her spend against the Sonnet quota did not move
       expect((await monthSpend(anya)) - anyaSpendBefore).toBeCloseTo(
         0.00101,
         9,
       );
+
       expect(await sonnetOfAnya()).toEqual(sonnetBefore);
 
       // Row C - When: platform code asks vectors of 3 texts with no user
       const monthsBeforeC = [await monthSpend(anya), await monthSpend(boris)];
       const requestsBeforeC = harness.embeddings.calls.length;
       const platformVectors = await embed(null, ['a', 'bb', 'ccc']);
+
       // Then: vectors returned, one request, one ledger row without an owner
       expect(
         platformVectors.kind === 'vectors'
           ? [platformVectors.vectors.length, platformVectors.model]
           : platformVectors,
       ).toEqual([3, INT5_EMBEDDING_MODEL]);
+
       expect(requestsSince(requestsBeforeC)).toEqual([
         [INT5_EMBEDDING_MODEL, 3, 4],
       ]);
+
       expect(await ledgerRows(null, INT5_EMBEDDING_MODEL)).toEqual([
         batchRow(null, 30, 0.00003),
       ]);
+
       // And: no user's month changed - Anna's nor Boris's
       expect([await monthSpend(anya), await monthSpend(boris)]).toEqual(
         monthsBeforeC,
@@ -946,8 +1070,10 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         200,
         AdminUserSummarySchema,
       );
+
       const requestsBeforeB = harness.embeddings.calls.length;
       const refused = await embed(anya.id, ['INT-5 row B']);
+
       // Then: unavailable, `owner_disabled`; the double received no request; no new ledger row
       expect(refused).toEqual({
         kind: 'unavailable',
@@ -955,7 +1081,9 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         model: null,
         message: `Owner ${anya.id} is disabled or unknown`,
       });
+
       expect(harness.embeddings.calls.length).toBe(requestsBeforeB);
+
       expect(await ledgerRows(anya.id, INT5_EMBEDDING_MODEL)).toEqual([
         batchRow(anya.id, 1000, 0.001),
         batchRow(anya.id, 10, 0.00001),
@@ -969,14 +1097,17 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     async () => {
       const { app } = harness;
       const providerPath = `/admin/model-providers/${DELETE_PROVIDER}`;
+
       const modelPath = (id: string) =>
         `/admin/models/${encodeURIComponent(id)}`;
+
       /** Whether each audit row of the provider is its creation and whether it is its removal. */
       const createdOrRemoved = async () =>
         (await providerAudit(DELETE_PROVIDER)).map((row) => [
           row.before === null,
           row.after === null,
         ]);
+
       // Given: a keyed provider with two catalogue models; model A is the default chat model, the embedding choice is the run's
       await expectBody(
         apiRequest(app, admin, 'post', '/admin/model-providers', {
@@ -987,8 +1118,11 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         201,
         ModelProviderViewSchema,
       );
-      for (const id of [DELETE_MODEL_A, DELETE_MODEL_B])
+
+      for (const id of [DELETE_MODEL_A, DELETE_MODEL_B]) {
         await addModel(app, admin, { id, ...HAIKU_TEST_PRICES });
+      }
+
       await expectBody(
         apiRequest(app, admin, 'put', '/admin/model-defaults', {
           chatModel: DELETE_MODEL_A,
@@ -1004,17 +1138,21 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         409,
         ProviderHasModelsErrorSchema,
       );
+
       // Then: refused with the number of its models; the provider, its key and its models stay; no removal in the audit
       expect([refused.errorCode, refused.count]).toEqual([
         'MODEL_PROVIDER_HAS_MODELS',
         2,
       ]);
+
       const kept = await providerView(DELETE_PROVIDER);
+
       expect([kept.apiKeySet, kept.apiKeyLast4, kept.catalogModels]).toEqual([
         true,
         'L1m2',
         2,
       ]);
+
       const catalogueIds = async () =>
         (
           await expectBody(
@@ -1025,6 +1163,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         )
           .map((entry) => entry.id)
           .filter((id) => id.startsWith(`${DELETE_PROVIDER}/`));
+
       expect(await catalogueIds()).toEqual([DELETE_MODEL_A, DELETE_MODEL_B]);
       expect(await createdOrRemoved()).toEqual([[true, false]]);
 
@@ -1035,16 +1174,20 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         'delete',
         modelPath(DELETE_MODEL_A),
       );
+
       expect(deletedA.status).toBe(204);
       // Then: the chat choice is cleared in the same step, the embedding choice untouched
       const defaults = await modelDefaults();
+
       expect([defaults.chatModel, defaults.embeddingModel]).toEqual([
         null,
         RUN_EMBEDDING_MODEL,
       ]);
+
       // And: the user's next conversation start is refused for want of a default chat model (the `chat` record is on the default)
       const userApi = chatApi(app, user);
       const { id: thread } = await userApi.createThread();
+
       const refusedStart = await expectBody(
         userApi.raw('post', `/threads/${thread}/messages`, {
           text: 'INT-6 row 2: the first message after the default model went',
@@ -1053,6 +1196,7 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         409,
         StartRefusedErrorSchema,
       );
+
       expect([refusedStart.reason, refusedStart.model]).toEqual([
         'model_not_configured',
         null,
@@ -1065,21 +1209,26 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         'delete',
         modelPath(DELETE_MODEL_B),
       );
+
       expect(deletedB.status).toBe(204);
       expect((await providerView(DELETE_PROVIDER)).catalogModels).toBe(0);
+
       const deletedProvider = await apiRequest(
         app,
         admin,
         'delete',
         providerPath,
       );
+
       // Then: 204, gone from the list, a second delete is 404, and the audit holds its creation and its removal
       expect(deletedProvider.status).toBe(204);
       expect((await providerNames()).includes(DELETE_PROVIDER)).toBe(false);
+
       expect(
         (await expectError(apiRequest(app, admin, 'delete', providerPath), 404))
           .errorCode,
       ).toBe('MODEL_PROVIDER_NOT_FOUND');
+
       expect(await createdOrRemoved()).toEqual([
         [true, false],
         [false, true],
@@ -1092,28 +1241,38 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
     'a record with a null model starts on the current default model and a run already started keeps the model it began with',
     async () => {
       const { app } = harness;
+
       // Given: Haiku and Sonnet of the run in the catalogue, Vera allowed both, Haiku the default chat model
-      for (const id of [INT7_HAIKU, INT7_SONNET])
+      for (const id of [INT7_HAIKU, INT7_SONNET]) {
         await addModel(app, admin, { id, ...HAIKU_TEST_PRICES });
+      }
+
       const vera = await userAllowed('mp-int7', [INT7_HAIKU, INT7_SONNET]);
       const veraApi = chatApi(app, vera);
       await putDefaults({ chatModel: INT7_HAIKU });
+
       // And: Vera's deep agent record with no model of its own (like a built-in record), and her agent record with Haiku chosen
       const deepAgent = await createRecord(
         app,
         vera,
         nullModelDeepAgent(recordName('INT-7 deep agent')),
       );
-      if (deepAgent.kind !== 'deep_agent')
+
+      if (deepAgent.kind !== 'deep_agent') {
         throw new Error('INT-7: the deep agent record is not a deep agent');
+      }
+
       const subagentName = deepAgent.content.subagents[0]?.name ?? '';
+
       const ownModel = await createRecord(
         app,
         vera,
         agentBody(recordName('INT-7 own model'), { model: INT7_HAIKU }),
       );
+
       /** Every script answers its calls past the listed ones, so no step fails on an unscripted report. */
       const answered = { thereafter: { text: 'INT-7: accepted' } };
+
       const startDeepAgent = (question: string): ScriptedToolCall => ({
         tool: 'start_deep_agent',
         args: {
@@ -1123,38 +1282,48 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
           result: '',
         },
       });
+
       /** The deep agent's task: the brief as `start_deep_agent` writes it. */
       const briefTask = (question: string) =>
         JSON.stringify({ question, boundaries: '', result: '' });
+
       /** Vera's first message in a new conversation; she approves the brief its chat asks for. */
       const runDeepAgent = async (text: string) => {
         const { id } = await veraApi.createThread();
         await veraApi.send(id, text);
+
         const isOpenBrief = (decision: { kind: string; status: string }) =>
           decision.kind === AGENTS_BRIEF_CONFIRMATION &&
           decision.status === 'open';
+
         const view = await waitFor(
           () => veraApi.history(id),
           (current) => current.decisions.some(isOpenBrief),
           `the brief of "${text}"`,
         );
+
         const brief = view.decisions.find(isOpenBrief);
-        if (brief === undefined)
+        if (brief === undefined) {
           throw new Error(`INT-7: no brief for "${text}"`);
+        }
+
         await veraApi.decide(brief.decisionId, { approve: true });
       };
 
       // Row 1 - When: Vera's chat (the built-in `chat` record on `null`) starts her deep agent; its first call is held
       const firstText =
         'INT-7 row 1: Vera starts a deep agent without a model of its own';
+
       const firstQuestion = 'INT-7 row 1: the question of the first run';
       const subagentTask = 'INT-7 row 2: the subagent task after the change';
       const latch = createLatch();
+
       const firstChat = harness.model.script(
         { task: firstText },
         [{ calls: [startDeepAgent(firstQuestion)] }],
         answered,
       );
+
       const firstDeepAgent = harness.model.script(
         { task: briefTask(firstQuestion) },
         [
@@ -1170,47 +1339,58 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         ],
         answered,
       );
+
       // The subagent's one `task` entry: the question of the brief as its labelled line, then the assignment
       const subagent = harness.model.script(
         { task: `Question: ${firstQuestion}\n\n${subagentTask}` },
         [],
         answered,
       );
+
       try {
         await runDeepAgent(firstText);
         await latch.reached(1);
+
         // Then: the chat and the deep agent called Haiku, the default at their start
         expect([
           firstChat.calls[0]?.model,
           firstDeepAgent.calls[0]?.model,
         ]).toEqual([INT7_HAIKU, INT7_HAIKU]);
+
         // Row 2 - When: the administrator sets Sonnet as the default while the run is held
         await putDefaults({ chatModel: INT7_SONNET });
       } finally {
         latch.open();
       }
+
       // Then: the deep agent's next call and the subagent it starts after the change still call Haiku (the snapshot)
       await subagent.called(1);
       await firstDeepAgent.called(2);
+
       expect([
         firstDeepAgent.calls[1]?.model,
         subagent.calls[0]?.model,
       ]).toEqual([INT7_HAIKU, INT7_HAIKU]);
+
       // When: a second run of the same records starts after the change
       const secondText = 'INT-7 row 2: the second run after the change';
       const secondQuestion = 'INT-7 row 2: the question of the second run';
+
       const secondChat = harness.model.script(
         { task: secondText },
         [{ calls: [startDeepAgent(secondQuestion)] }],
         answered,
       );
+
       const secondDeepAgent = harness.model.script(
         { task: briefTask(secondQuestion) },
         [],
         answered,
       );
+
       await runDeepAgent(secondText);
       await secondDeepAgent.called(1);
+
       // Then: its chat and its deep agent call Sonnet
       expect([
         secondChat.calls[0]?.model,
@@ -1224,14 +1404,17 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         200,
         LibraryChoicesSchema,
       );
+
       const created = await createRecord(
         app,
         vera,
         agentBody(recordName('INT-7 row 3'), { model: choices.defaultModel }),
       );
+
       // Then: the editor offered Sonnet, the new record holds Sonnet, and the record with its own Haiku is untouched
       const modelOf = (record: RecordDetail) =>
         record.kind === 'agent' ? record.content.model : undefined;
+
       expect([
         choices.defaultModel,
         modelOf(await getRecord(app, vera, created.id)),

@@ -8,11 +8,15 @@ import { useStore } from 'zustand';
 import type { SeedTarget } from '@overture-os/client';
 import type { MyModels } from '@overture-os/contracts';
 
-import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
-import { Button } from '../../../button';
-import { formatDay, formatQuota } from '../../../formats';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useResource } from '../../../use-resource';
+import { Button } from '../../../elements';
+import {
+  formatDay,
+  formatQuota,
+  quotaResetDay,
+  quotaWarningOf,
+  useResource,
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { useIsUnstarted } from './use-is-unstarted';
@@ -31,37 +35,45 @@ export const QuotaLine: FC<{
   const format = useFormatter();
   const { feedModels, composerSeed, announcer } = useShellServices();
   const fresh = useIsUnstarted(target);
+
   const chat = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
     null,
   );
+
   const seeded = useStore(composerSeed, (state) =>
     fresh ? (state.choices.get(target)?.model ?? null) : null,
   );
+
   const chatModel = fresh ? null : (chat?.model ?? null);
   const working = chat?.status === 'working';
   // Counts the turns that ended while the line is shown: each end reads the spend again, a start does not.
   const [turnEnds, setTurnEnds] = useState({ working, count: 0 });
-  if (turnEnds.working !== working)
+  if (turnEnds.working !== working) {
     setTurnEnds({
       working,
       count: working ? turnEnds.count : turnEnds.count + 1,
     });
+  }
+
   const read = useResource(
     feedModels,
     `${chatModel ?? seeded ?? ''}:${turnEnds.count}`,
     'composer: quota line',
   );
+
   // The amounts on screen stay while the next read runs; a failed read shows no line until the next.
   const [models, setModels] = useState<MyModels | null>(null);
-  if (read.status === 'ready' && read.data !== models)
+  if (read.status === 'ready' && read.data !== models) {
     setModels(read.data ?? null);
+  }
   if (read.status === 'error' && models !== null) setModels(null);
 
   const model = fresh ? (seeded ?? models?.startModel ?? null) : chatModel;
   const row = models?.models.find((each) => each.model === model);
   const warning = row === undefined ? null : quotaWarningOf(row);
   const date = formatDay(format, quotaResetDay(new Date()));
+
   const values = useMemo(
     () =>
       row === undefined || warning === null || row.quotaUsd === null
@@ -74,19 +86,25 @@ export const QuotaLine: FC<{
           },
     [row, warning, format, date],
   );
+
   const key = warning === 'usedUp' ? 'usedUp' : 'left';
   const text = values === null ? null : t(key, values);
 
   // Announced once per view, not again when only the amounts change after a turn.
   const announced = useRef<typeof warning>(null);
+
   useEffect(() => {
     if (warning === announced.current) return;
+
     announced.current = warning;
-    if (values !== null)
+
+    if (values !== null) {
       announcer.getState().announce(`chat.composer.quota.${key}`, values);
+    }
   }, [announcer, warning, key, values]);
 
   if (text === null) return null;
+
   return (
     <p className="text-muted-foreground mt-1 flex items-start gap-1.5 px-2.5 text-caption">
       {warning === 'usedUp' ? (

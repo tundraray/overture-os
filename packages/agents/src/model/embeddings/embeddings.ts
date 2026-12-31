@@ -6,12 +6,7 @@ import {
   type EmbeddingFailureReason,
   type ModelPrice,
 } from '@overture-os/contracts';
-import {
-  CLOCK,
-  TokenLedger,
-  type CallUsage,
-  type Clock,
-} from '@overture-os/runtime';
+import { TokenLedger, type CallUsage } from '@overture-os/runtime';
 
 import { ACCESS_GATE, EMBEDDING_CLIENT, type AccessGate } from '../../shared';
 import { classifyRejection, type ProviderError } from '../provider-rejection';
@@ -146,11 +141,13 @@ function unavailable(
 function failure(call: EmbedCall, error: ProviderError): EmbedUnavailable {
   const status =
     error.statusCode === null ? '' : `, status ${error.statusCode}`;
+
   const reason =
     error.reason === 'provider_tools_rejected' ||
     error.reason === 'context_overflow'
       ? 'provider_error'
       : error.reason;
+
   const message = `Embedding model ${call.model} of provider ${call.connection.name} failed: ${reason}${status}`;
   return unavailable(reason, call.model, message);
 }
@@ -165,7 +162,7 @@ function failure(call: EmbedCall, error: ProviderError): EmbedUnavailable {
 @Injectable()
 export class AgentsEmbeddings {
   constructor(
-    /** The seam of the provider: the real client in production, `createScriptedEmbeddings()` in tests. */
+    /** Sends the texts to the provider. */
     @Inject(EMBEDDING_CLIENT) private readonly client: EmbeddingClient,
     /** Asked once per `embed`: the owner is enabled, and the model with its input price and dimensions. */
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'embedding'>,
@@ -173,8 +170,6 @@ export class AgentsEmbeddings {
     @Inject(AgentsProviders)
     private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
-    /** Times the calls for the logs. */
-    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /**
@@ -182,7 +177,7 @@ export class AgentsEmbeddings {
    * refusal and failure is `unavailable` with its reason; only the caller's `signal` rejects.
    */
   async embed(request: EmbedRequest): Promise<EmbedResult> {
-    const startedAt = this.clock.now().getTime();
+    const startedAt = Date.now();
     const owner = request.ownerId;
     const { logger, taskId } = request;
     const prepared = await this.callOf(request, owner);
@@ -199,9 +194,11 @@ export class AgentsEmbeddings {
         ownerId: owner,
         taskId,
       });
+
       result = await this.embedBatches(prepared);
     }
-    const durationMs = this.clock.now().getTime() - startedAt;
+
+    const durationMs = Date.now() - startedAt;
     if (result.kind === 'vectors') {
       logger.info('embeddings done', {
         model: result.model,
@@ -212,6 +209,7 @@ export class AgentsEmbeddings {
       });
     } else {
       const { reason, model, message } = result;
+
       logger.warn('embeddings unavailable', {
         model,
         reason,
@@ -221,6 +219,7 @@ export class AgentsEmbeddings {
         durationMs,
       });
     }
+
     return result;
   }
 
@@ -230,10 +229,12 @@ export class AgentsEmbeddings {
     connection: ProviderConnection,
   ): ProviderError {
     if (error instanceof EmbeddingTimeoutError) return TIMED_OUT;
+
     const rejection = classifyRejection(
       error,
       providerAdapter(connection.kind),
     );
+
     return (
       rejection ?? {
         statusCode: null,
@@ -252,6 +253,7 @@ export class AgentsEmbeddings {
   ): Promise<void> {
     const estimated = reported === null;
     const inputTokens = reported ?? tokensOfBytes(totalBytes(texts));
+
     const { callId } = await this.ledger.record({
       ownerId: call.owner,
       ...(call.request.taskId === null ? {} : { taskId: call.request.taskId }),
@@ -260,6 +262,7 @@ export class AgentsEmbeddings {
       usage: inputUsage(inputTokens),
       purpose: 'turn',
     });
+
     const fields = {
       model: call.model,
       provider: call.connection.name,
@@ -269,12 +272,15 @@ export class AgentsEmbeddings {
       estimated,
       durationMs,
     };
-    if (estimated)
+
+    if (estimated) {
       call.request.logger.warn(
         'embedding batch recorded with estimated usage',
         fields,
       );
-    else call.request.logger.info('embedding batch recorded', fields);
+    } else {
+      call.request.logger.info('embedding batch recorded', fields);
+    }
   }
 
   /**
@@ -287,8 +293,9 @@ export class AgentsEmbeddings {
   ): Promise<BatchOutcome> {
     const { signal, logger } = call.request;
     signal.throwIfAborted();
-    const startedAt = this.clock.now().getTime();
+    const startedAt = Date.now();
     let batch: EmbeddingBatch;
+
     try {
       batch = await this.client.embed({
         connection: call.connection,
@@ -299,7 +306,7 @@ export class AgentsEmbeddings {
         signal,
       });
     } catch (caught) {
-      const durationMs = this.clock.now().getTime() - startedAt;
+      const durationMs = Date.now() - startedAt;
       if (signal.aborted) {
         if (
           classifyRejection(caught, providerAdapter(call.connection.kind)) ===
@@ -307,9 +314,12 @@ export class AgentsEmbeddings {
         ) {
           await this.record(call, texts, null, durationMs);
         }
+
         throw signal.reason;
       }
+
       const error = this.rejectionOf(caught, call.connection);
+
       // The logger's mask hides any remembered key the provider might echo in its body.
       logger.warn('embedding call failed', {
         model: call.model,
@@ -320,14 +330,12 @@ export class AgentsEmbeddings {
         error: caught instanceof Error ? caught.message : String(caught),
         durationMs,
       });
+
       return { kind: 'failed', error };
     }
-    await this.record(
-      call,
-      texts,
-      batch.inputTokens,
-      this.clock.now().getTime() - startedAt,
-    );
+
+    await this.record(call, texts, batch.inputTokens, Date.now() - startedAt);
+
     return { kind: 'answered', batch };
   }
 
@@ -335,22 +343,28 @@ export class AgentsEmbeddings {
   private async embedBatches(call: EmbedCall): Promise<EmbedResult> {
     const { texts } = call.request;
     const vectors: number[][] = [];
+
     for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
       const outcome = await this.sendBatch(
         call,
         texts.slice(start, start + EMBEDDING_BATCH_SIZE),
       );
+
       if (outcome.kind === 'failed') return failure(call, outcome.error);
+
       // The batch's row is written already: the provider counted it.
       const wrong = outcome.batch.vectors.find(
         (vector) => vector.length !== call.dimensions,
       );
+
       if (wrong !== undefined) {
         const message = `Embedding model ${call.model} answered a vector of ${wrong.length} dimensions, expected ${call.dimensions}`;
         return unavailable('dimension_mismatch', call.model, message);
       }
+
       vectors.push(...outcome.batch.vectors.map(unitLength));
     }
+
     return {
       kind: 'vectors',
       vectors,
@@ -370,11 +384,15 @@ export class AgentsEmbeddings {
         verdict.reason === 'owner_disabled'
           ? `Owner ${owner} is disabled or unknown`
           : modelUnavailableMessage(verdict.reason);
+
       return unavailable(verdict.reason, null, message);
     }
+
     const { model, dimensions } = verdict;
-    if (request.texts.length === 0)
+    if (request.texts.length === 0) {
       return { kind: 'vectors', vectors: [], model, dimensions };
+    }
+
     const ready = await this.providers.readyConnection(model);
     if (ready.kind === 'refused') {
       return unavailable(
@@ -383,6 +401,7 @@ export class AgentsEmbeddings {
         `The provider of model ${model} is not ready: ${ready.reason}`,
       );
     }
+
     return {
       request,
       owner,

@@ -13,10 +13,12 @@ export function createSeenMarker({
 }) {
   let requested = 0;
   let seen = 0;
+
   const runner = createCoalescedRunner(
     async () => {
       const throughSeq = requested;
       if (throughSeq <= seen) return;
+
       try {
         await api.markSeen(threadId, throughSeq);
         seen = Math.max(seen, throughSeq);
@@ -26,10 +28,12 @@ export function createSeenMarker({
     },
     { minIntervalMs: 0 },
   );
+
   return {
     observe(lastSeq: number, seenThroughSeq: number) {
       seen = Math.max(seen, seenThroughSeq);
       if (lastSeq <= requested) return;
+
       requested = lastSeq;
       void runner.request();
     },

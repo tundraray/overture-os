@@ -1,7 +1,6 @@
 'use client';
 
-import { lazyScreen, ScreenLoadError } from '../../lazy-screen';
-import { TabLoading } from '../../tab-state';
+import { lazyScreen, ScreenLoadError, TabLoading } from '../../elements';
 
 /** The app renderer is its own chunk, loaded with the first app a page shows. */
 export const LazyAppView = lazyScreen(

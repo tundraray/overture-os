@@ -4,9 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { threadList, threadSummary } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import { conversationWithTurns } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -17,6 +17,7 @@ const field = (): HTMLElement =>
 
 function serveConversation(): void {
   const thread = threadSummary({ id: 'a', title: 'Conversation A' });
+
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([thread]))),
     http.get(`${API}/api/threads/a`, () => HttpResponse.json(thread)),
@@ -38,6 +39,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
     await user.click(
       screen.getAllByRole('button', { name: 'New chat' })[0] as HTMLElement,
     );
+
     shell.setPathname('/');
     await screen.findByText('How can I help?');
     await waitFor(() => expect(field()).toHaveValue(''));
@@ -57,6 +59,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
   // holds the one with the draft.
   it('the conversation keeps its draft when the new chat opens from a chat that is not found', async () => {
     serveConversation();
+
     server.use(
       http.get(`${API}/api/threads/missing`, () =>
         HttpResponse.json(
@@ -65,6 +68,7 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
         ),
       ),
     );
+
     const user = userEvent.setup();
     const shell = renderWithRuntime({ pathname: '/chat/a' });
     await screen.findByText('Done.');
@@ -89,10 +93,13 @@ describe('SeededComposer - leaving a conversation for a new chat', () => {
  */
 function recordShownTexts(): string[] {
   const shown: string[] = [];
+
   const observer = new MutationObserver((changes) => {
-    for (const { addedNodes } of changes)
+    for (const { addedNodes } of changes) {
       for (const node of addedNodes) shown.push(node.textContent ?? '');
+    }
   });
+
   observer.observe(field(), { childList: true });
   onTestFinished(() => observer.disconnect());
   return shown;
@@ -104,10 +111,13 @@ describe('SeededComposer - a refused first message', () => {
   it('its text comes back to the new chat once, before what was typed after the send', async () => {
     const live = createTestLiveSource();
     let refuse = (): void => {};
+
     const refused = new Promise<void>((resolve) => {
       refuse = resolve;
     });
+
     const created = threadSummary({ id: 't-1', title: null });
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.post(`${API}/api/threads`, () =>
@@ -128,6 +138,7 @@ describe('SeededComposer - a refused first message', () => {
         );
       }),
     );
+
     const user = userEvent.setup();
     const shell = renderWithRuntime({ pathname: '/', liveSource: live });
     shell.router.replace.mockImplementation((path) => shell.setPathname(path));
@@ -144,11 +155,13 @@ describe('SeededComposer - a refused first message', () => {
     await waitFor(() =>
       expect(field()).toHaveValue('Make a plan\nAnd a budget'),
     );
+
     expect(
       await screen.findByText(
         "The Haiku model isn't available to you — the chat didn't start",
       ),
     ).toBeVisible();
+
     expect(shown.filter((text) => text.includes('Make a plan'))).toEqual([
       'Make a plan\nAnd a budget',
     ]);

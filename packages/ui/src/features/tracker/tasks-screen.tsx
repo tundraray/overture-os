@@ -7,27 +7,31 @@ import { useTranslations } from 'use-intl';
 import { trackerApi } from '@overture-os/client';
 import { TRACKER_PATH, trackerTaskPath } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusTableRow } from '../../data-table';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAnnounceRefusals } from '../../lib/shell/use-announce-refusals';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { ListWithRecord } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { SearchField } from '../../search-field';
-import { Skeleton } from '../../skeleton';
-import { TabReloadError } from '../../tab-state';
-import { ThreadNotice } from '../../thread-notice';
 import {
+  Button,
+  focusTableRow,
+  ListWithRecord,
+  SearchField,
+  Skeleton,
+  TabReloadError,
+} from '../../elements';
+import {
+  cn,
+  focusShellTarget,
+  isNotFound,
+  useAppPlatform,
   useDebouncedValue,
+  useLogger,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  useResource,
+} from '../../lib';
+import {
+  useAnnounceRefusals,
+  useFocusPageTitle,
+  useReloadOnAnyChange,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 
 import { StateFilter, type StateChoice } from './state-filter';
 import { TaskDialog } from './task-dialog';
@@ -54,7 +58,9 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
   const shown = list.data?.filter(
     (task) => filter === 'all' || task.state === filter,
   );
+
   useAnnounceFound(shown?.length, `${filter} ${q}`);
+
   // Rows a search brings in are not new refusals: only the whole list is watched.
   useAnnounceRefusals(
     q === ''
@@ -73,6 +79,7 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
   const search = (
     <SearchField label={t('search')} value={query} onChange={setQuery} />
   );
+
   return (
     <ListWithRecord
       list={
@@ -161,6 +168,7 @@ function useFocusAfterClose(taskId: string | null) {
   const openId = useRef(taskId);
   // The deleted task's row stays until the list is read again.
   const deletedId = useRef<string | null>(null);
+
   useEffect(() => {
     const closed = openId.current;
     openId.current = taskId;
@@ -169,9 +177,11 @@ function useFocusAfterClose(taskId: string | null) {
       closed === deletedId.current ||
       listRef.current === null ||
       !focusTableRow(listRef.current, closed)
-    )
+    ) {
       focusShellTarget('page-title', logger);
+    }
   }, [taskId, logger]);
+
   return { listRef, deletedId };
 }
 
@@ -179,13 +189,18 @@ function useFocusAfterClose(taskId: string | null) {
 function useAnnounceFound(count: number | undefined, choice: string): void {
   const { announcer } = useShellServices();
   const announced = useRef(choice);
+
   const announce = useEffectEvent(() => {
-    if (count !== undefined)
+    if (count !== undefined) {
       announcer.getState().announce('tracker.list.found', { count });
+    }
   });
+
   const read = count !== undefined;
+
   useEffect(() => {
     if (!read || announced.current === choice) return;
+
     announced.current = choice;
     announce();
   }, [read, choice]);
@@ -207,6 +222,7 @@ function OpenTask({
 }) {
   const t = useTranslations('tracker.task');
   const task = useLiveTask(id);
+
   const back = (
     <Button
       variant="ghost"
@@ -220,20 +236,23 @@ function OpenTask({
   );
 
   if (isNotFound(task.error)) return <ThreadNotice variant="task-not-found" />;
-  if (task.status === 'error')
+  if (task.status === 'error') {
     return (
       <>
         {back}
         <ThreadNotice variant="task-load-error" onRetry={task.reload} />
       </>
     );
-  if (task.data === undefined)
+  }
+  if (task.data === undefined) {
     return (
       <>
         {back}
         <TaskSkeleton />
       </>
     );
+  }
+
   return (
     <TaskPane
       task={task.data}

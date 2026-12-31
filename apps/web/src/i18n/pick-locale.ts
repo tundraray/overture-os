@@ -15,5 +15,6 @@ const isLocale = (value: string | undefined): value is Locale =>
  */
 export function pickLocale(cookieValue: string | undefined): LocalePick {
   if (isLocale(cookieValue)) return { locale: cookieValue, source: 'cookie' };
+
   return { locale: 'en', source: 'default' };
 }

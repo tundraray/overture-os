@@ -74,6 +74,7 @@ export class IdentityProvidersRepository {
       .select()
       .from(identityProviders)
       .where(eq(identityProviders.id, id));
+
     return row;
   }
 
@@ -83,8 +84,11 @@ export class IdentityProvidersRepository {
       .insert(identityProviders)
       .values({ ...values, enabled: false })
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_providers insert returned no row');
+    }
+
     return row;
   }
 
@@ -103,8 +107,11 @@ export class IdentityProvidersRepository {
       .insert(identityLoginRequests)
       .values(values)
       .returning({ id: identityLoginRequests.id });
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_login_requests insert returned no row');
+    }
+
     return row.id;
   }
 
@@ -122,6 +129,7 @@ export class IdentityProvidersRepository {
         codeVerifier: sql<string>`${identityLoginRequests.codeVerifier}`,
         next: sql<string>`${identityLoginRequests.next}`,
       });
+
     return row;
   }
 
@@ -141,6 +149,7 @@ export class IdentityProvidersRepository {
         id: identityLoginRequests.id,
         userId: sql<string>`${identityLoginRequests.userId}`,
       });
+
     return row;
   }
 
@@ -150,6 +159,7 @@ export class IdentityProvidersRepository {
       .delete(identityLoginRequests)
       .where(lte(identityLoginRequests.expiresAt, sql`now()`))
       .returning({ id: identityLoginRequests.id });
+
     return deleted.length;
   }
 }

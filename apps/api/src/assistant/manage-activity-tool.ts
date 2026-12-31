@@ -36,10 +36,10 @@ import {
   RULE_FORMS,
   timeLines,
   timeRefusalOf,
+  TrackerService,
   whenWith,
-} from '../tracker/time-in-words';
-import { whenOf } from '../tracker/tracker-view';
-import { TrackerService } from '../tracker/tracker.service';
+} from '../tracker';
+import { whenOf } from '../tracker/state';
 
 import { ActivitiesService } from './activities.service';
 import { ActivityLinksService } from './activity-links.service';
@@ -97,9 +97,12 @@ export class ManageActivityTool implements OnModuleInit {
       editableArgs: false,
       review: async ({ activity }, { ownerId }) => {
         const id = activityIdOf(activity);
+
         const row =
           id === undefined ? undefined : await this.rows.findOwned(id, ownerId);
+
         if (row === undefined) return NOT_FOUND;
+
         const content: TrackerDeletionContent = { title: row.title };
         return { kind: 'card', content };
       },
@@ -120,13 +123,16 @@ export class ManageActivityTool implements OnModuleInit {
       const { ownerId, rootId, agentId } = caller;
       const call = ActivityCallSchema.parse(args);
       const log = { agentId, callId, action: call.action };
+
       const written = (id: string, ...lines: readonly string[]) =>
         done([`Activity: ${activityPath(rootId, id)}`, ...lines].join('\n'));
 
       if (call.action === 'delete') {
         const id = activityIdOf(call.activity);
-        if (id === undefined || !(await this.rows.delete(id, ownerId)))
+        if (id === undefined || !(await this.rows.delete(id, ownerId))) {
           return NOT_FOUND;
+        }
+
         this.logger.info('activity deleted', { ...log, activityId: id });
         return written(id, 'Deleted.');
       }
@@ -135,13 +141,17 @@ export class ManageActivityTool implements OnModuleInit {
       const result = await inSavepoint(this.db, () =>
         this.write(call, ownerId, prepared),
       );
+
       if (!result.ok) {
         const refusal = timeRefusalOf(result.error);
         if (refusal === undefined) throw result.error;
+
         return refusal;
       }
       if ('kind' in result.value) return result.value;
+
       const { row, work, accessDropped } = result.value;
+
       this.logger.info('activity written', {
         ...log,
         activityId: row.id,
@@ -150,6 +160,7 @@ export class ManageActivityTool implements OnModuleInit {
         nextRunAt: work.nextRunAt,
         accessDropped,
       });
+
       const when = whenOf(work);
       return written(
         row.id,
@@ -184,10 +195,13 @@ export class ManageActivityTool implements OnModuleInit {
     links: readonly string[],
   ): Promise<Written | ToolRefusal> {
     const { rule, timeZone, endDate, goal } = call;
+
     const id =
       call.action === 'start' ? undefined : activityIdOf(call.activity);
+
     const saved =
       id === undefined ? undefined : await this.works.findWork(id, ownerId);
+
     const when =
       rule === null
         ? null
@@ -196,9 +210,12 @@ export class ManageActivityTool implements OnModuleInit {
             { rule, timeZone, endDate },
             await this.tracker.timeZoneOf(ownerId),
           );
+
     if (when === null && rule !== null) return NO_RULE;
+
     const row = await this.writeEntry(call, id, ownerId, links);
     if (row === undefined) return NOT_FOUND;
+
     const work = await this.tracker.updateActivityTime(row.id, ownerId, {
       when: isOpen(row.status) ? when : null,
       paused: call.action === 'update' ? call.paused : undefined,
@@ -207,6 +224,7 @@ export class ManageActivityTool implements OnModuleInit {
           ? undefined
           : TrackerAccessSchema.enum.read,
     });
+
     return {
       row,
       work,
@@ -221,8 +239,10 @@ export class ManageActivityTool implements OnModuleInit {
     ownerId: string,
     links: readonly string[],
   ): Promise<ActivityRow | undefined> {
-    if (call.action === 'start')
+    if (call.action === 'start') {
       return this.activities.start(ownerId, { ...call, links });
+    }
+
     return id === undefined
       ? undefined
       : this.activities.update(id, ownerId, { ...call, links });

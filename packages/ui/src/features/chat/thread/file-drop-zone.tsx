@@ -5,10 +5,8 @@ import { useState, type DragEvent, type FC, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { useLogger } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { focusShellTarget, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 import type { AttachAction } from './composer-file-row';
 

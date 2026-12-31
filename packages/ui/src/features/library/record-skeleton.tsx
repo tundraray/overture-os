@@ -1,4 +1,4 @@
-import { Skeleton } from '../../skeleton';
+import { Skeleton } from '../../elements';
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const;
 

@@ -43,6 +43,7 @@ export const searchLogsTool = defineTool({
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       records: page.items,

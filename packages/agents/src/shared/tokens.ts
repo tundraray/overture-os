@@ -22,7 +22,7 @@ export const CLI_ACCESS = Symbol('CLI_ACCESS');
 /** Gets every text part of an agent's answer (`OnTextDelta`). */
 export const ON_TEXT_DELTA = Symbol('ON_TEXT_DELTA');
 
-// Seams with a default of the package: a test overrides the provider with a double of `./testing`.
+// Seams to external systems, each with a default of the package.
 
 /** The seam of the model (`AgentTurnModelClient`): Mastra over the providers' SDKs by default. */
 export const AGENT_TURN_CLIENT = Symbol('AGENT_TURN_CLIENT');

@@ -40,10 +40,12 @@ function choiceText(
 ): string | null {
   const value = answers?.values[step.id];
   const other = answers?.other[step.id];
+
   const parts = [
     ...(Array.isArray(value) ? value : []),
     ...(other === undefined ? [] : [`own answer: ${other}`]),
   ];
+
   return parts.length === 0 ? null : parts.join('; ');
 }
 
@@ -55,10 +57,12 @@ function fieldText(
   if (isFormValueEmpty(value)) return null;
   if (typeof value === 'boolean') return value ? 'yes' : 'no';
   if (Array.isArray(value)) return value.join('; ');
-  if (typeof value === 'number')
+  if (typeof value === 'number') {
     return field.kind === 'number' && field.unit !== undefined
       ? `${value} ${field.unit}`
       : String(value);
+  }
+
   return value;
 }
 
@@ -69,17 +73,22 @@ function fieldText(
  */
 function answersText(form: Form, answers: FormAnswers | null): string {
   let unanswered = false;
+
   const shown = (text: string | null) => {
     if (text === null) unanswered = true;
+
     return text ?? NO_ANSWER;
   };
+
   const lines = form.steps.flatMap((step, index) => {
     const head = `${index + 1}. ${step.header}`;
-    if (step.kind === 'choice')
+    if (step.kind === 'choice') {
       return [
         `${head}: ${step.question}`,
         `Answer: ${shown(choiceText(step, answers))}`,
       ];
+    }
+
     return [
       `${head}: ${step.title}`,
       ...stepFields(step).map(
@@ -88,6 +97,7 @@ function answersText(form: Form, answers: FormAnswers | null): string {
       ),
     ];
   });
+
   return [
     'The user answered:',
     ...lines,
@@ -100,6 +110,7 @@ function answeredCount(form: Form, answers: FormAnswers): number {
   const choices = form.steps.filter(
     (step): step is ChoiceStep => step.kind === 'choice',
   );
+
   return (
     choices.filter((step) => choiceText(step, answers) !== null).length +
     formFields(form).filter(
@@ -132,6 +143,7 @@ export function createAskUserTool(deps: {
     },
     async execute({ args, caller, callId, answers }) {
       const decided = answers !== undefined;
+
       logger.info('questions closed', {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -142,6 +154,7 @@ export function createAskUserTool(deps: {
         decided,
         answered: answers == null ? 0 : answeredCount(args, answers),
       });
+
       return done(decided ? answersText(args, answers) : NOBODY_TEXT);
     },
   };

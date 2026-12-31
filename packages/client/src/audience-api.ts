@@ -19,6 +19,7 @@ function usersPath({ query, cursor }: UserPageQuery): string {
   const params = new URLSearchParams();
   if (query !== '') params.set('query', query);
   if (cursor !== null) params.set('cursor', cursor);
+
   const search = params.toString();
   return `/api/admin/users${search === '' ? '' : `?${search}`}`;
 }

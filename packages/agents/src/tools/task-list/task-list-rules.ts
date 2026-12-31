@@ -103,6 +103,7 @@ function update(
   const task = state.tasks.find(
     (candidate) => candidate.number === args.taskId,
   );
+
   if (task === undefined) {
     return {
       kind: 'refused',
@@ -127,12 +128,15 @@ function update(
       },
     };
   }
+
   const status = args.status ?? task.status;
   const fields = FIELDS.filter((field) => args[field] !== undefined);
+
   const parts = [
     ...(args.status === undefined ? [] : [`status ${task.status} → ${status}`]),
     ...fields,
   ];
+
   return {
     kind: 'change',
     written: [

@@ -49,6 +49,7 @@ function toolOf(
     pluginName: plugin.name,
     actions: [action],
   });
+
   return tool;
 }
 
@@ -115,12 +116,14 @@ export class ActionOperations {
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
     const { appId, plugin, action, enabled } = target;
     const callId = randomUUID();
+
     const verdict = checkAction({
       tool: enabled ? toolOf(this.actionTools, target) : null,
       projectOpen: true,
       args,
       source: { kind: 'button' },
     });
+
     const answer =
       verdict.kind === 'refuse'
         ? verdict
@@ -128,6 +131,7 @@ export class ActionOperations {
             { appId, action, ownerId, args, signal },
             { callId, place, installationId },
           );
+
     await this.audit(
       pluginActionCallEntry({
         reason: undefined,
@@ -139,6 +143,7 @@ export class ActionOperations {
         args: maskValue(args, this.mask),
       }),
     );
+
     return answer;
   }
 }

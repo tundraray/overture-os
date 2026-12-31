@@ -209,7 +209,7 @@ export class AgentsModule {
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,
         LocalActionRuns,
-        // The vector store in Qdrant, the only code that calls it; a test replaces it whole.
+        // The vector store in Qdrant, the only code that calls it.
         MemorySearch,
         QdrantVectors,
         TrainingBudget,

@@ -3,7 +3,7 @@
 import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 
-import { useAssistant } from '../../../lib/shell/use-assistant';
+import { useAssistant } from '../../../lib/shell';
 
 /** The greeting of a conversation without messages: the assistant's names it, any new one asks how to help. */
 export function ShellWelcome() {

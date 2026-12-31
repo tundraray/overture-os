@@ -72,12 +72,15 @@ export async function startedWork(
 ): Promise<StartedWork> {
   const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
   const descendants = descendantsOf(tree, caller.agentId);
+
   const sessionsById = await deps.sessions.getMany(
     descendants.map((task) => task.taskId),
   );
+
   const agents = descendants.flatMap((task) => {
     const session = sessionsById.get(task.taskId);
     if (session === undefined) return [];
+
     return [
       {
         agentId: task.taskId,
@@ -94,6 +97,7 @@ export async function startedWork(
       },
     ];
   });
+
   return { agents, scripts: runningScriptsOf(tree, caller.agentId) };
 }
 
@@ -134,6 +138,7 @@ const MessageAgentArgsSchema = z.object({
     .describe('Id of an agent you started, or of one it started'),
   message: z.string().min(1).describe('The text of the message'),
 });
+
 type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
 
 /**
@@ -160,19 +165,24 @@ export function createMessageAgentTool(deps: {
     async execute({ args, caller, effects, prepared, installationId }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
+
       const ownTrainer =
         target?.type === TRAINER_TASK_TYPE &&
         target.parentId === caller.agentId;
+
       if (
         target === undefined ||
         (!ownTrainer &&
           (await trainingIdOf(deps.tasks, target)) !== caller.trainingId)
-      )
+      ) {
         return { kind: 'refused', reason: 'unknown_agent' };
+      }
+
       const closed = await deps.cliAccess.refusal(
         target.taskId,
         installationId ?? null,
       );
+
       if (closed !== null) {
         const { why, tell } = CLI_REFUSAL_TEXT[closed];
         return refused(
@@ -189,10 +199,13 @@ export function createMessageAgentTool(deps: {
           tree,
           terms: prepared,
         });
+
         if (refusal !== null) return refused(refusal, 'not_allowed');
       }
+
       const targetParent =
         tree.find((task) => task.taskId === target.parentId) ?? null;
+
       await effects.enqueue({
         recipientId: target.taskId,
         kind: AgentMessageKindSchema.enum.agent_message,
@@ -203,6 +216,7 @@ export function createMessageAgentTool(deps: {
         revive: true,
         revivedInput: revivedInputOf(target.input, inheritedWork(caller)),
       });
+
       return done(`Message delivered to agent ${target.taskId}.`);
     },
   };
@@ -216,6 +230,7 @@ const StopAgentArgsSchema = z.object({
       'Id of an agent you started, or of one it started, or of your script that runs in the background',
     ),
 });
+
 type StopAgentArgs = z.infer<typeof StopAgentArgsSchema>;
 
 /**
@@ -234,14 +249,18 @@ export function createStopAgentTool(deps: {
     mode: 'outside',
     async execute({ args, caller }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+
       const script = scriptTasksOf(tree, caller.agentId).some(
         (task) => task.taskId === args.agentId,
       );
+
       if (
         !script &&
         descendantOf(tree, caller.agentId, args.agentId) === undefined
-      )
+      ) {
         return { kind: 'refused', reason: 'unknown_agent' };
+      }
+
       const stopped = await deps.tasks.stop(args.agentId, caller.ownerId);
       return done(
         stopped.length === 0

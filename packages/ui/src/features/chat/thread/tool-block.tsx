@@ -23,48 +23,51 @@ import {
   type ProcedureCallView,
 } from '@overture-os/contracts';
 
-import { AppLink } from '../../../app-platform';
-import { diffFileEdit, type LineDiff } from '../../../documents/line-diff';
-import { DiffSummary, FileEdit } from '../../../documents/text-diff';
-import { FolderResultView } from '../../../folder-result-view';
-import { hasMessage } from '../../../has-message';
-import { pluginName } from '../../../plugin-action';
+import {
+  diffFileEdit,
+  DiffSummary,
+  FileEdit,
+  type LineDiff,
+} from '../../../documents';
 import {
   codeRow,
   commandOf,
+  DETAIL_BLOCK_CLASS,
+  FadeSlot,
   fileEditOf,
   folderResultOf,
-} from '../../../project-folder-call';
-import { NO_RUN_VALUE, runCodeView } from '../../../run-code';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { SourceChips } from '../../../source-link';
-import { FadeSlot, StatusGlyph } from '../../../status-glyph';
-import {
-  DETAIL_BLOCK_CLASS,
-  TIMELINE_ROW_CLASS,
-  TimelineChevron,
-} from '../../../timeline-row';
-import {
-  callTime,
-  connectServerOf,
-  field,
-  MemoryArgsSchema,
-  notepadTitle,
-  OUTCOME_LOOK,
-  outcomeOf,
-  RecordedSchema,
-  textField,
-  toolCallNaming,
-  type CallOutcome,
-} from '../../../tool-outcome';
-import {
+  FolderResultView,
   parsedResult,
   reasonLine,
   ReasonParagraph,
-} from '../../../tool-reason';
-import { cn } from '../../../utils';
-import { flatRows, valueRows } from '../../../value-row-format';
-import { ValueRows } from '../../../value-rows';
+  SourceChips,
+  StatusGlyph,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+  ValueRows,
+} from '../../../elements';
+import {
+  AppLink,
+  callTime,
+  cn,
+  connectServerOf,
+  field,
+  flatRows,
+  hasMessage,
+  MemoryArgsSchema,
+  NO_RUN_VALUE,
+  notepadTitle,
+  OUTCOME_LOOK,
+  outcomeOf,
+  pluginName,
+  RecordedSchema,
+  runCodeView,
+  textField,
+  toolCallNaming,
+  valueRows,
+  type CallOutcome,
+} from '../../../lib';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { toolSourceOf } from '../content/source-link';
 import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
 
@@ -94,6 +97,14 @@ export type CallView = {
   details: ReactNode;
 };
 
+const PROCEDURE_OUTCOME: Record<ProcedureCallView['status'], CallOutcome> = {
+  pending: 'running',
+  running: 'running',
+  completed: 'success',
+  incomplete: 'tool_error',
+  stopped: 'interrupted',
+};
+
 /** The calls that ask the user a question. */
 const QUESTION_TOOLS: ReadonlySet<string> = new Set([
   ASK_USER_TOOL,
@@ -115,6 +126,42 @@ export type ToolBlockProps = {
   view?: CallView;
 };
 
+function technicalNameOf(
+  server: string | null,
+  toolName: string,
+  toolTitle: string | null,
+  scriptName: string | null,
+): string | null {
+  if (server === null) return null;
+
+  return toolTitle !== null && scriptName === null
+    ? `${toolName} · ${server}`
+    : server;
+}
+
+const resultTextOf = (result: unknown): string =>
+  typeof result === 'string' ? result : JSON.stringify(result, null, 2);
+
+/** What stands under the row also while it is folded: the view's note, else why the call did not go through. */
+function foldedNote(
+  view: CallView | undefined,
+  procedure: ProcedureCallView | null,
+  refusal: ReactNode,
+  reason: ReturnType<typeof reasonLine>,
+): ReactNode {
+  if (view !== undefined) return view.note;
+  if (procedure !== null && 'reason' in procedure) {
+    return (
+      <p className="text-muted-foreground px-2 text-caption break-words">
+        {procedure.reason}
+      </p>
+    );
+  }
+  if (refusal !== null) return refusal;
+
+  return reason === null ? null : <ReasonParagraph {...reason} />;
+}
+
 /** The link to the user's connected accounts inside a reason's text. */
 const accountLink = (children: ReactNode): ReactNode => (
   <AppLink
@@ -135,6 +182,7 @@ function useCallSources(callId: string) {
       s.message.parts.filter((part) => Reflect.get(part, 'callId') === callId),
     ),
   );
+
   return useMemo(
     () => parts.flatMap((part) => toolSourceOf(part) ?? []),
     [parts],
@@ -156,6 +204,7 @@ function useMarkedRoot(
         (step) => step.type === 'tool-call' && step.toolCallId === mark.callId,
       ),
   );
+
   return { ...useCallMarkProps(callId), open, onOpenChange: setOpen };
 }
 
@@ -178,34 +227,34 @@ export function ToolBlock({
   const createdAt = useAuiState((s) => s.message.createdAt.toISOString());
   const warn = useWarnUnknownToolValue();
   const { tools, common, chat } = useMessages();
+
   const { server, action, scriptName, toolTitle, labels, name } =
     toolCallNaming(tools, toolName, artifact);
+
   const plugin =
     action === null ? null : pluginName(common.builtinNames, action.plugin);
+
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
   const tFormats = useTranslations('formats');
   const tDiff = useTranslations('common.textDiff');
   const isAction = action !== null;
+
   const edit = useMemo(() => {
     const change = isAction ? fileEditOf(toolName, args) : null;
     return change === null
       ? null
       : { path: change.path, diff: diffFileEdit(change.replace, change.text) };
   }, [isAction, toolName, args]);
+
   const command = isAction ? commandOf(toolName, args) : null;
 
   const outcome =
     procedure === null
       ? outcomeOf({ artifact, toolName, approval }, warn)
-      : procedure.status === 'completed'
-        ? 'success'
-        : procedure.status === 'incomplete'
-          ? 'tool_error'
-          : procedure.status === 'stopped'
-            ? 'interrupted'
-            : 'running';
+      : PROCEDURE_OUTCOME[procedure.status];
+
   const look = OUTCOME_LOOK[view?.look ?? outcome];
 
   const outcomeText =
@@ -213,14 +262,17 @@ export function ToolBlock({
     (outcome === 'awaiting_confirmation' && QUESTION_TOOLS.has(toolName)
       ? tAgents('question.receipt.waiting')
       : tChat(`tool.outcome.${outcome}`));
+
   const connectServer = connectServerOf(toolName, server, args);
 
   const connectUrl =
     connectServer === null
       ? undefined
       : connections.find((row) => row.server === connectServer)?.url;
+
   const trial = server === null && toolName === TRY_SCRIPT_TOOL;
   const toolLabel = view?.title ?? title ?? name;
+
   const runCode = runCodeView(
     {
       tool: toolName,
@@ -230,23 +282,27 @@ export function ToolBlock({
     },
     tools,
   );
+
   const memoryDescription =
     server === null && MEMORY_TOOLS.some((name) => name === toolName)
       ? (MemoryArgsSchema.safeParse(args).data?.description ?? null)
       : null;
+
   const documentTitle =
     server === null && NOTEPAD_TOOLS.some((name) => name === toolName)
       ? notepadTitle(toolName, args, result)
       : null;
+
   /** The technical part of a titled MCP tool, or the bare server of an untitled one (tool-call.md, part 4). */
-  const technicalName =
-    server === null
-      ? null
-      : toolTitle !== null && scriptName === null
-        ? `${toolName} · ${server}`
-        : server;
+  const technicalName = technicalNameOf(
+    server,
+    toolName,
+    toolTitle,
+    scriptName,
+  );
 
   const changes = view === undefined ? edit?.diff : view.changes;
+
   const detail =
     view?.subject?.text ??
     procedure?.description ??
@@ -260,13 +316,30 @@ export function ToolBlock({
     textField(artifact, 'fileName') ??
     connectServer ??
     technicalName;
+
+  /** The arguments as rows: a file edit's path, a command, else the values themselves. */
+  const argumentRows = () => {
+    if (edit !== null) return [codeRow('path', edit.path, labels)];
+
+    if (command !== null) return [codeRow('command', command, labels)];
+
+    return valueRows(
+      connectUrl === undefined
+        ? args
+        : { server: connectServer, url: connectUrl },
+      labels,
+    );
+  };
+
   const format = useFormatter();
   const { at, time } = callTime(artifact, createdAt, format);
+
   // The library line reads the library list from the shell, so other blocks never mount it.
   const refusal =
     outcome === 'refused' && LIBRARY_TOOLS.has(toolName) ? (
       <LibraryRefusalLine toolName={toolName} args={args} artifact={artifact} />
     ) : null;
+
   const reason =
     refusal === null
       ? reasonLine(t, tChat, tAgents, {
@@ -289,32 +362,37 @@ export function ToolBlock({
     isAction && (look.showsResult || outcome === 'tool_error')
       ? folderResultOf(toolName, look.showsResult, result)
       : null;
+
   const shownResult =
     runCode !== null && (result === undefined || result === '')
       ? NO_RUN_VALUE
       : result;
-  const resultText =
+
+  const showsResultText =
     view === undefined &&
     look.showsResult &&
     folderResult === null &&
-    shownResult !== undefined
-      ? typeof shownResult === 'string'
-        ? shownResult
-        : JSON.stringify(shownResult, null, 2)
-      : null;
+    shownResult !== undefined;
+
+  const resultText = showsResultText ? resultTextOf(shownResult) : null;
 
   const output =
     runCode !== null && look.showsResult ? textField(artifact, 'output') : null;
+
   /** A training trial lists the tools it recorded. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+
   /** What the user answered to the card of a CLI's permission. */
   const decision = textField(artifact, 'decision');
+
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
+
   /** A saved file has its own row. Other returned files open in the call details. */
   const file =
     FileSummarySchema.safeParse(field(artifact, 'file')).data ?? null;
+
   const sourceCount =
     sources.length > 0
       ? tFormats('sourceCount', { count: sources.length })
@@ -323,7 +401,6 @@ export function ToolBlock({
   return (
     <Collapsible.Root
       data-slot="tool-fallback-root"
-      data-outcome={outcome}
       {...root}
       className={cn('w-full', SEARCH_MARK_CLASS)}
     >
@@ -410,21 +487,7 @@ export function ToolBlock({
         </span>
         <TimelineChevron />
       </Collapsible.Trigger>
-      {view === undefined ? (
-        procedure !== null && 'reason' in procedure ? (
-          <p className="text-muted-foreground px-2 text-caption break-words">
-            {procedure.reason}
-          </p>
-        ) : refusal === null ? (
-          reason === null ? null : (
-            <ReasonParagraph {...reason} />
-          )
-        ) : (
-          refusal
-        )
-      ) : (
-        view.note
-      )}
+      {foldedNote(view, procedure, refusal, reason)}
       <Collapsible.Panel
         data-slot="tool-fallback-content"
         className={cn(
@@ -439,19 +502,7 @@ export function ToolBlock({
           {view?.details ?? (
             <ValueRows
               label={tChat('tool.arguments')}
-              rows={
-                runCode?.rows ??
-                (edit === null
-                  ? command === null
-                    ? valueRows(
-                        connectUrl === undefined
-                          ? args
-                          : { server: connectServer, url: connectUrl },
-                        labels,
-                      )
-                    : [codeRow('command', command, labels)]
-                  : [codeRow('path', edit.path, labels)])
-              }
+              rows={runCode?.rows ?? argumentRows()}
               script={runCode?.script}
               raw={argsText}
               disclosure

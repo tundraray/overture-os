@@ -79,10 +79,13 @@ export function appToolData(
 ):
   | { readonly failure: null; readonly result: McpAppToolResult }
   | { readonly failure: AppToolFailure } {
-  if (answer.kind !== 'result')
+  if (answer.kind !== 'result') {
     return { failure: { tool, reason: answer.reason, text: null } };
+  }
+
   const { result } = answer;
   if (result.isError !== true) return { failure: null, result };
+
   const text = answerText(result as CallToolResult);
   return { failure: { tool, reason: 'tool_error', text } };
 }
@@ -187,6 +190,7 @@ export class AppFunctions {
     const { answer } = await this.execute(run, (request) =>
       this.answerRequest(run.scope, request),
     );
+
     return answer;
   }
 
@@ -201,6 +205,7 @@ export class AppFunctions {
           )
         : this.answerRequest(run.scope, request),
     );
+
     return answer;
   }
 
@@ -214,6 +219,7 @@ export class AppFunctions {
     const toolFailures: AppToolFailure[] = [];
     let unansweredTool: string | null = null;
     let writeRejected = false;
+
     const answer = await this.audited(run, async (request, signal) => {
       if (request.op !== 'call') return this.answerRequest(run.scope, request);
       if (isStoreWrite(request.name)) {
@@ -224,14 +230,18 @@ export class AppFunctions {
           `${request.name} is not run in a trial: a trial writes nothing`,
         );
       }
-      if (!AppStoreOperationSchema.safeParse(request.name).success)
+      if (!AppStoreOperationSchema.safeParse(request.name).success) {
         signal.addEventListener('abort', () => {
           unansweredTool = request.name;
         });
+      }
+
       const call = await this.answerRequest(run.scope, request);
       if (call.failure !== null) toolFailures.push(call.failure);
+
       return call;
     });
+
     return { answer, toolFailures, unansweredTool, writeRejected };
   }
 
@@ -241,6 +251,7 @@ export class AppFunctions {
     answerRequest: AnswerRequest,
   ): Promise<AppFunctionRunAnswer> {
     const { answer, stopReason } = await this.execute(run, answerRequest);
+
     await this.audit({
       kind: 'app_function_call',
       actor: run.scope.viewerId,
@@ -249,6 +260,7 @@ export class AppFunctions {
       outcome: answer.kind === 'value' ? 'success' : 'failed',
       ...(stopReason === undefined ? {} : { reason: stopReason }),
     });
+
     return answer;
   }
 
@@ -263,9 +275,11 @@ export class AppFunctions {
     const logger = this.logger.child({ ...scope, function: fn.name });
     const startedAt = Date.now();
     let refusal: AppToolRefusal | null = null;
+
     logger.info('app function started', {
       inputFields: Object.keys(run.input),
     });
+
     const outcome = await this.runner.run({
       script: fn.code,
       input: run.input,
@@ -275,14 +289,18 @@ export class AppFunctions {
         if (
           failure?.reason === 'no_access' ||
           failure?.reason === 'not_read_only'
-        )
+        ) {
           refusal ??= { tool: failure.tool, reason: failure.reason };
+        }
+
         return answer;
       },
       signal: run.signal,
       logger,
     });
+
     const answer = appFunctionAnswer(outcome, refusal);
+
     logger.info('app function finished', {
       outcome: answer.kind,
       reason: answer.kind === 'failed' ? answer.reason : null,
@@ -290,6 +308,7 @@ export class AppFunctions {
       refusedTool: answer.kind === 'refused' ? answer.tool : null,
       durationMs: Date.now() - startedAt,
     });
+
     return {
       answer:
         answer.kind === 'failed'
@@ -304,17 +323,22 @@ export class AppFunctions {
     scope: AppStoreScope,
     request: BridgeRequest,
   ): Promise<CallAnswer> {
-    if (request.op === 'read')
+    if (request.op === 'read') {
       return Promise.resolve(
         scriptError('not_found', null, 'a function has no results to read'),
       );
-    if (request.op === 'search')
+    }
+    if (request.op === 'search') {
       return Promise.resolve(
         scriptError('not_found', null, 'a function has no search of tools'),
       );
+    }
+
     const operation = AppStoreOperationSchema.safeParse(request.name);
-    if (operation.success)
+    if (operation.success) {
       return this.storeCall(scope, operation.data, request.args);
+    }
+
     return this.mcpCall(scope, request.name, request.args);
   }
 
@@ -350,18 +374,21 @@ export class AppFunctions {
     args: unknown,
   ): Promise<CallAnswer> {
     const parts = mcpToolNameParts(name);
-    if (parts === null)
+    if (parts === null) {
       return scriptError(
         'unknown_tool',
         null,
         `${name} is neither a store operation nor an MCP tool`,
       );
-    if (!isJsonObject(args))
+    }
+    if (!isJsonObject(args)) {
       return scriptError(
         'invalid_arguments',
         null,
         'the arguments of an MCP tool are an object',
       );
+    }
+
     const answer = await this.mcpApps.callTool(
       {
         ownerId: scope.viewerId,
@@ -370,6 +397,7 @@ export class AppFunctions {
       },
       { tool: parts.tool, args },
     );
+
     // The value a script gets, as in `run_code`: the structured content, else the text parsed as JSON. The result is
     // the server's own with its secrets masked, so its content blocks are those of a tool result.
     const sent =
@@ -380,6 +408,7 @@ export class AppFunctions {
             answer.reason,
             `${name} ${answer.kind}: ${answer.reason}`,
           );
+
     return { ...sent, failure: appToolData(name, answer).failure };
   }
 }
@@ -390,5 +419,6 @@ function stopReasonOf(
   answer: AppFunctionAnswer,
 ): FailReason | undefined {
   if (outcome.status === 'failed') return outcome.reason;
+
   return answer.kind === 'value' ? undefined : 'protocol';
 }

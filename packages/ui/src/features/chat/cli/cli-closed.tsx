@@ -7,9 +7,9 @@ import { useStore } from 'zustand';
 import { cliOf, LIBRARY_PATH, recordPath } from '@overture-os/client';
 import type { CliClosedReason, CliExecutor } from '@overture-os/contracts';
 
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { LINK_CLASS } from '../../../markdown-classes';
-import { ShellLink } from '../../../shell-link';
+import { LINK_CLASS } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { CliInterrupt } from './cli-interrupt';
@@ -45,11 +45,13 @@ export function CliClosed({ reason }: { reason: CliClosedReason }) {
 function PluginLink({ executor }: { executor: CliExecutor }) {
   const t = useTranslations('chat.cli');
   const { libraryIndex } = useShellServices();
+
   const pluginId = useStore(libraryIndex, ({ records }) =>
     [...(records?.values() ?? [])].find(
       ({ kind, builtinKey }) => kind === 'plugin' && builtinKey === executor,
     ),
   )?.id;
+
   return (
     <ShellLink
       href={pluginId === undefined ? LIBRARY_PATH : recordPath(pluginId)}

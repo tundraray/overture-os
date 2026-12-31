@@ -6,10 +6,12 @@ import {
   type UpdateAppearanceSettingsBody,
 } from '@overture-os/contracts';
 
-import { RouteOutcome } from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
 
 import { settingsResponse, SettingsService } from './settings.service';
 
@@ -40,11 +42,13 @@ export class AdminAppearanceController {
     @Req() req: AuthedRequest,
   ): Promise<AppearanceSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       APPEARANCE_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

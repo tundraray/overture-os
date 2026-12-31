@@ -5,16 +5,16 @@ import { useTranslations } from 'use-intl';
 
 import type { PlanCardData } from '@overture-os/client';
 
+import { PlanCompact, Skeleton } from '../../../elements';
 import {
   useChatTasksContext,
   usePlanTodos,
   useTaskSubject,
-} from '../../../lib/shell/chat-tasks';
-import { PlanCompact } from '../../../plan';
-import { Skeleton } from '../../../skeleton';
+  type OpenCard,
+} from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
-import { CompactCard, type OpenCard } from './compact-card';
+import { CompactCard } from './compact-card';
 
 /** compact-card.md, part 5: five tasks show, the rest fold under «N more». */
 const PLAN_CARD_VISIBLE_TASKS = 5;
@@ -30,11 +30,13 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
   const planTodos = usePlanTodos();
   const taskSubject = useTaskSubject();
   const { tasks } = useChatTasksContext();
+
   // A test run's or a training's own conversation has no tab «Plan»: its card opens nothing.
   const runRoot = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,
   );
+
   const open = runRoot ? null : onOpen;
   const list = tasks.data?.tasks;
   const name = tViews('tasks');
@@ -52,20 +54,28 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
       </CompactCard>
     );
   }
+
   const done = list.filter((task) => task.status === 'completed').length;
+
   const current = [...list]
     .sort((a, b) => a.id - b.id)
     .find((task) => task.status === 'in_progress');
-  const line =
-    list.length === 0
-      ? t('empty')
-      : current === undefined
-        ? t('progress', { done, total: list.length })
-        : t('progressNow', {
-            done,
-            total: list.length,
-            subject: taskSubject(current.subject),
-          });
+
+  const progressLine = (): string => {
+    if (list.length === 0) return t('empty');
+    if (current === undefined) {
+      return t('progress', { done, total: list.length });
+    }
+
+    return t('progressNow', {
+      done,
+      total: list.length,
+      subject: taskSubject(current.subject),
+    });
+  };
+
+  const line = progressLine();
+
   return (
     <CompactCard Icon={ListTodo} name={name} line={line} onOpen={open}>
       {list.length > 0 && (

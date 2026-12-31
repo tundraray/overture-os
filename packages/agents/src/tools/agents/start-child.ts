@@ -28,6 +28,7 @@ import { inheritedWork, type ToolCaller, type ToolRunResult } from '../tool';
  */
 export function childTypeOf(run: RunStart): string {
   if (cliExecutorOf(run.version) !== null) return CLI_AGENT_TASK_TYPE;
+
   return run.version.kind === 'deep_agent' && run.subagent === null
     ? DEEP_AGENT_TASK_TYPE
     : AGENT_TASK_TYPE;
@@ -105,24 +106,29 @@ export async function startChild(
 ): Promise<string> {
   const { run, prompt, description, files, forkedFrom, awaited, testRun, cli } =
     request;
+
   if (childTooDeep(caller.depth, deps.maxDepth)) {
     throw new AgentsError(
       'DEPTH_LIMIT',
       `A child of an agent at depth ${caller.depth} is deeper than AGENT_MAX_DEPTH ${deps.maxDepth}`,
     );
   }
+
   const answerFields = request.answerFields ?? [];
+
   const input: AgentTaskInput = {
     ...inheritedWork(caller),
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
     ...(testRun === undefined ? {} : { testRun }),
     ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),
   };
+
   const agentId = await effects.spawn({
     type: testRun === true ? TRAINER_TASK_TYPE : childTypeOf(run),
     input,
     ...(awaited === true ? { awaited } : {}),
   });
+
   await deps.sessions.ensureSession(
     { taskId: agentId, ownerId: caller.ownerId, parentId: caller.agentId },
     {
@@ -140,6 +146,7 @@ export async function startChild(
       ...(cli === undefined ? {} : { cli: newCli(cli) }),
     },
   );
+
   return agentId;
 }
 
@@ -157,10 +164,12 @@ export function refuseStart(
   },
 ): ToolRunResult {
   const { reason, model = null, text } = refusal;
+
   logger.info(
     'agents start refused',
     startLogFields({ ...entry, agentId: null, refusal: reason }),
   );
+
   return {
     kind: 'refused',
     reason,
@@ -178,5 +187,6 @@ export function refuseMissingFile(
     'agents start refused',
     startLogFields({ ...entry, agentId: null, refusal: 'file_not_found' }),
   );
+
   return { kind: 'done', outcome: 'tool_error', text: FILE_NOT_FOUND };
 }

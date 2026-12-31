@@ -7,7 +7,7 @@ import { LanguageSchema } from './identity';
  * Validation): an exact host, or — when the entry starts with a dot — any host under it. The server sends to the
  * address the browser gave, so an address inside the organisation's network cannot be written.
  */
-export const PUSH_SERVICE_HOSTS = [
+const PUSH_SERVICE_HOSTS = [
   'fcm.googleapis.com',
   'updates.push.services.mozilla.com',
   '.push.apple.com',
@@ -24,8 +24,10 @@ const PUSH_AUTH_MAX = 64;
 /** Whether the endpoint is an `https:` address on the default port of a host of `PUSH_SERVICE_HOSTS`. */
 function isPushServiceEndpoint(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) return false;
+
   const url = new URL(endpoint);
   if (url.protocol !== 'https:' || url.port !== '') return false;
+
   return PUSH_SERVICE_HOSTS.some((host) =>
     host.startsWith('.') ? url.hostname.endsWith(host) : url.hostname === host,
   );

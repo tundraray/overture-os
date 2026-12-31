@@ -33,6 +33,7 @@ function tasksAt(
   trees: readonly TreeTaskRow[],
 ): readonly TreeTaskRow[] {
   if (target.kind !== 'chat' && target.kind !== 'agent') return [];
+
   const tree = trees.filter(({ rootId }) => rootId === target.rootId);
   return target.kind === 'chat'
     ? tree
@@ -51,12 +52,15 @@ export function shownStatus(
   { trees, unfinished, waitingTaskIds }: LinkedWork,
 ): ActivityStatus {
   if (status !== in_progress) return status;
+
   const targets = targetsOf(links);
+
   const inside = new Set(
     targets.flatMap((target) =>
       tasksAt(target, trees).map(({ taskId }) => taskId),
     ),
   );
+
   const asks =
     targets.some(
       (target) => target.kind === 'task' && waitingTaskIds.has(target.id),
@@ -65,5 +69,6 @@ export function shownStatus(
       (task) =>
         inside.has(task.taskId) && !isRootAtRest(task) && isQuestion(task),
     );
+
   return asks ? needs_decision : status;
 }

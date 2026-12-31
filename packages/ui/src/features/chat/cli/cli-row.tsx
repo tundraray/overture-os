@@ -12,15 +12,18 @@ import {
   type Form,
 } from '@overture-os/contracts';
 
-import { CLI_COMMANDS } from '../../../cli-commands';
-import { CopyTextButton } from '../../../copy-text-button';
-import { CutLine, FolderResultView } from '../../../folder-result-view';
-import { PlanCompact } from '../../../plan';
-import { codeRow } from '../../../project-folder-call';
-import { field } from '../../../tool-outcome';
-import { parsedResult, ReasonParagraph } from '../../../tool-reason';
-import { flatRows, type ValueRow } from '../../../value-row-format';
-import { RowList, ValueRows } from '../../../value-rows';
+import {
+  codeRow,
+  CutLine,
+  FolderResultView,
+  parsedResult,
+  PlanCompact,
+  ReasonParagraph,
+  RowList,
+  ValueRows,
+} from '../../../elements';
+import { CLI_COMMANDS, field, flatRows, type ValueRow } from '../../../lib';
+import { CopyTextButton } from '../../../shared';
 import { QuestionReceipt } from '../cards/question-receipt';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { ReasoningBody, ReasoningRoot } from '../thread/reasoning.aui';
@@ -66,6 +69,7 @@ export function CliRow({
     call.args.waits &&
     (part.approval?.approved !== undefined ||
       part.approval?.resolution !== undefined);
+
   return answered ? (
     <QuestionReceipt data={call.args.questions} call={part} />
   ) : (
@@ -77,10 +81,12 @@ function CliBlock({ call, block }: { call: CliCall; block: ToolBlockProps }) {
   const t = useTranslations('chat.tool');
   const labels = useTranslations('tools');
   const { executor, cli } = useCli();
+
   const edited = useMemo(
     () => (call.name === 'cli_edit' ? editDiffsOf(call.args.files) : []),
     [call],
   );
+
   const context: RowContext = {
     t,
     labels,
@@ -92,6 +98,7 @@ function CliBlock({ call, block }: { call: CliCall; block: ToolBlockProps }) {
         : null,
     artifact: block.artifact,
   };
+
   return (
     <ToolBlock
       {...block}
@@ -125,12 +132,15 @@ function viewOf(
   context: RowContext,
 ): CallView {
   const { t, labels, cli, artifact } = context;
+
   const row = (key: string, label: string, text: string): ValueRow => ({
     key,
     label,
     value: { kind: 'text', text },
   });
+
   const result = <CallResult {...context} />;
+
   switch (call.name) {
     case 'cli_command': {
       const { command, reason } = call.args;
@@ -376,6 +386,7 @@ function QuestionText({ form }: { form: Form }) {
 /** What a call returned, as it came, also when it failed. */
 function CallResult({ t, result, artifact }: RowContext) {
   if (result === null) return null;
+
   return (
     <>
       {field(artifact, 'cut') === true && <CutLine />}
@@ -412,6 +423,7 @@ function noticeView(
       })}
     />
   );
+
   switch (notice.kind) {
     case 'form':
       return {
@@ -467,6 +479,7 @@ const NOTICE_FIELDS = [
   'actual',
   'title',
 ] as const;
+
 type NoticeField = (typeof NOTICE_FIELDS)[number];
 
 /** A command for the user's own terminal, with its copy button. */
@@ -485,6 +498,7 @@ function TerminalCommand({ text }: { text: string }) {
 function AgentSteps({ steps }: { steps: readonly FeedPart[] }) {
   const t = useTranslations('chat.tool.cli');
   if (steps.length === 0) return null;
+
   return (
     <div
       role="group"

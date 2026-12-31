@@ -26,11 +26,8 @@ import {
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { frontendOrigin } from '../identity/session/session-cookie';
-import { refuseCrossSite } from '../identity/session/session.guard';
-import { IdentitySettings } from '../identity/sign-in/identity-settings';
+import { ZodValidationPipe, type AuthedRequest } from '../common';
+import { frontendOrigin, IdentitySettings, refuseCrossSite } from '../identity';
 
 import {
   adminServerPage,
@@ -81,10 +78,12 @@ function returnPage({
   if (server === null) return userConnectFailed(null);
   if (target !== 'admin') {
     if (outcome !== 'connected') return userFailurePage(server, conversationId);
+
     return conversationId === null
       ? accountPage({ connected: server })
       : conversationPage(conversationId, { connected: server });
   }
+
   switch (outcome) {
     case 'connected':
       return adminServerPage(server, { connected: '1' });
@@ -138,6 +137,7 @@ export class McpConnectionsController {
     const ownerId = req.user.id;
     const publicUrl = await this.settings.savedPublicUrl();
     const decision = single(query.decision);
+
     const started =
       publicUrl === null
         ? ({ kind: 'refused', conversationId: null } as const)
@@ -150,6 +150,7 @@ export class McpConnectionsController {
               ...(decision === undefined ? {} : { decision }),
             }),
           );
+
     res.redirect(
       302,
       started.kind === 'redirect'
@@ -173,6 +174,7 @@ export class McpConnectionsController {
     @Res() res: Response,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     const result = await mcpAnswer(
       this.registry.finishConnect({
         ownerId,
@@ -184,6 +186,7 @@ export class McpConnectionsController {
         error: single(query.error),
       }),
     );
+
     await this.mcpAdmin.auditConnectReturn(ownerId, result);
     res.redirect(302, returnPage(result));
   }
@@ -200,6 +203,7 @@ export class McpConnectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     await mcpAnswer(
       this.accounts.saveToken({
         ownerId,

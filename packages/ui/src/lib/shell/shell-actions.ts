@@ -51,7 +51,9 @@ export const ShellActionsContext = createContext<ShellActions | null>(null);
 
 export function useShellActions(): ShellActions {
   const actions = useContext(ShellActionsContext);
-  if (actions === null)
+  if (actions === null) {
     throw new Error('useShellActions must be used inside ShellActionsProvider');
+  }
+
   return actions;
 }

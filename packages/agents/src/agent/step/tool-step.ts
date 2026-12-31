@@ -83,11 +83,13 @@ import { askTellingParent } from './wait-notice';
 const STEP_KIND = 'tools';
 
 const { sending } = ToolCallStateSchema.enum;
+
 const {
   auth_required: authRequired,
   refused,
   rejected,
 } = ToolOutcomeSchema.enum;
+
 const { invalid_arguments: invalidArguments } = ToolRefusalReasonSchema.enum;
 
 /** What the model reads for a call of a tool outside the step's tools: the same for an unknown name and a tool without a right. */
@@ -115,16 +117,21 @@ async function answerOf(
 ): Promise<{ decision: CardDecision; questionId: string } | undefined> {
   for (const message of ctx.messages) {
     if (message.kind !== CHILD_FINISHED_KIND) continue;
+
     const notice = ChildFinishedPayloadSchema.parse(message.payload);
-    if (notice.status !== 'completed' || closedChildren.has(notice.taskId))
+    if (notice.status !== 'completed' || closedChildren.has(notice.taskId)) {
       continue;
+    }
+
     const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
     if (!isQuestion(task)) continue;
+
     return {
       questionId: notice.taskId,
       decision: decisionOf({ input: task.input, result: notice.result }),
     };
   }
+
   return undefined;
 }
 
@@ -157,10 +164,12 @@ async function ruleOn(
   const { caller } = resolved;
   const pair = pairOf(resolved);
   const { attendance } = caller;
+
   const conversationPairs =
     attendance.kind === 'user' && pair !== null
       ? await agent.conversationRows.grantedTools(caller.rootId)
       : [];
+
   return {
     ruling: callRule({
       pair,
@@ -196,6 +205,7 @@ export function endingOf(
       finishedAt,
     };
   }
+
   return {
     outcome: execution.outcome,
     resultText: execution.text,
@@ -233,6 +243,7 @@ function withImages(
   images: SavedImages | undefined,
 ): CallEnding {
   if (images === undefined) return ending;
+
   const text = ending.resultText ?? '';
   const lines = images.lines.join('\n');
   return {
@@ -248,10 +259,12 @@ async function closeAll(
   effects: StepEffects,
 ): Promise<HistoryEntry[]> {
   const results: HistoryEntry[] = [];
+
   for (const closing of closings) {
     const closed = await closing(effects);
     if (closed !== undefined) results.push(closed);
   }
+
   return results;
 }
 
@@ -284,6 +297,7 @@ function commitOf(
   return async (effects) => {
     await closeAll(closings, effects);
     await opening?.(effects);
+
     const questionId =
       asked === undefined
         ? undefined
@@ -292,6 +306,7 @@ function commitOf(
             ask: () => effects.ask(asked.question),
             enqueue: (message) => effects.enqueue(message),
           });
+
     await agent.history.append(ctx.taskId, [
       ...(asked === undefined || questionId === undefined
         ? []
@@ -307,9 +322,12 @@ function commitOf(
           ]),
       ...(await entriesOf(agent, ctx, closedChildren)),
     ]);
+
     // A question in any agent of the tree opens a decision of the root conversation.
     if (questionId === undefined) return;
+
     await agent.attention(ctx, 'decision');
+
     await agent.news.needsDecision({
       rootId: ctx.rootId,
       ownerId: agentOwner(ctx),
@@ -352,6 +370,7 @@ export async function runToolStep(
   const { runner, audit } = agent;
   const { session } = state;
   const stepStartedAt = Date.now();
+
   const abandon = (why: string): StepResult => {
     ctx.logger.info('tool step abandoned without writes', {
       stepKind: STEP_KIND,
@@ -361,6 +380,7 @@ export async function runToolStep(
       signalReason: ctx.signal.aborted ? String(ctx.signal.reason) : null,
       durationMs: Date.now() - stepStartedAt,
     });
+
     ctx.signal.throwIfAborted();
     return { outcome: 'continue' };
   };
@@ -374,16 +394,19 @@ export async function runToolStep(
     skills,
     projectOpen,
   } = await stepToolsOf(agent, ctx, turn, state);
+
   // The parked call the user has decided on, when this step is of that call alone.
   const decided = parked
     .filter(isDecided)
     .find(({ call }) => openCalls.some(({ callId }) => callId === call.callId));
+
   // Straight from the table: the call rule and the tools read the task's permission from the caller of this step,
   // plan mode rules the calls below;
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
   // state lists. Of the start of the request the step takes only the names no call opens; a script step of a procedure
   // may run before the first request has one.
   const { planMode } = await messageMarksOf(agent, ctx, []);
+
   const caller: ToolCaller = {
     ...agent.caller,
     ...(await turnWorkOf(agent, ctx, [])),
@@ -400,8 +423,10 @@ export async function runToolStep(
       ),
     ),
   };
+
   /** The servers a direct call of this step ended `auth_required` on. */
   const authRequiredServers = new Set<string>();
+
   // The step as the runner's outside calls see it.
   const stepContext: Omit<ConfirmContext, 'toEnd'> = {
     taskId: ctx.taskId,
@@ -415,36 +440,48 @@ export async function runToolStep(
     authRequiredServers,
     signInHolds: agent.cardHolds,
   };
+
   const argsOf = (call: CallState): unknown =>
     loggedArgsOf(sessionTools, { name: requestedName(call), args: call.args });
+
   const closings: CallClosing[] = [];
+
   // Every sent delegated call closes in this step: its subagents' ends reach the model through its result.
   const closedChildren = new Set(
     openCalls.flatMap((call) => call.delegation?.taskIds ?? []),
   );
+
   // A decision on a parked call is read from its card, whichever step the end of its question comes to.
   const answered = agent.cardHolds
     ? await answerOf(agent, ctx, closedChildren)
     : undefined;
+
   const decision = decided?.decision ?? answered?.decision;
+
   const decisionOn = (call: CallState): CardDecision | undefined =>
     decision?.callId === call.callId ? decision : undefined;
+
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
+
   // The numbered sources of the turn so far: those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
   let turnSources = sourcesOfTurn(state.entries);
+
   const numbered = (
     execution: ToolExecution | BackgroundExecution,
   ): readonly ToolSource[] => {
     if (execution.kind !== 'done' || execution.links === undefined) return [];
+
     const sources = execution.links.map((link, index) => ({
       number: turnSources + index + 1,
       ...link,
     }));
+
     turnSources += sources.length;
     return sources;
   };
+
   const close =
     (
       call: CallState,
@@ -458,6 +495,7 @@ export async function runToolStep(
         ending,
         userDecision && writtenDecision(userDecision),
       );
+
   /**
    * Closes a call the runner ran and stores its full result (`stored`) in the same transaction. A refusal, an error, a
    * transport failure and a code run whose result reached the model whole carry none and get no row.
@@ -475,11 +513,13 @@ export async function runToolStep(
     userDecision?: CardDecision,
   ): Promise<HistoryEntry | undefined> => {
     const { execution } = run;
+
     const procedureValue =
       execution.kind === 'done' &&
       (execution.outcome === 'success' || execution.outcome === 'empty')
         ? agent.operationValue(state, call, execution.fullResult?.value)
         : undefined;
+
     const ending = withImages(
       endingOf(execution, run.startedAt, run.finishedAt),
       execution.kind === 'done' && execution.images?.length
@@ -496,6 +536,7 @@ export async function runToolStep(
           )
         : undefined,
     );
+
     const closed = await agent.callRecords.close(
       caller,
       call,
@@ -506,13 +547,17 @@ export async function runToolStep(
       },
       userDecision && writtenDecision(userDecision),
     );
+
     if (closed !== undefined && execution.kind === 'done') {
       const stored = procedureStoredResult(procedureValue, execution.stored);
-      if (stored !== undefined)
+      if (stored !== undefined) {
         await agent.callRecords.storeResult(ctx.taskId, call.callId, stored);
+      }
     }
+
     return closed;
   };
+
   /** Closes a call that ran outside the commit; a script that goes on in the background starts its task first. */
   const closeOutside =
     (
@@ -527,8 +572,10 @@ export async function runToolStep(
         run.execution.kind === 'background'
           ? await startScriptTask(effects, run.execution)
           : run.execution;
+
       return closeExecuted(call, { ...run, execution }, userDecision);
     };
+
   /**
    * Runs an in-commit tool and closes its call in a savepoint of the commit: a tool that
    * throws rolls back only its own writes and what it did through the effects (`effects.savepoint`), and its
@@ -546,9 +593,11 @@ export async function runToolStep(
     ): CallClosing =>
     async (effects) => {
       const startedAt = new Date();
+
       const attempt = await effects.savepoint(async () => {
         const execution = await run(effects);
         if (execution.kind === 'not_sent') return undefined;
+
         // An in-commit tool is never an MCP call: it has no links to number.
         return closeExecuted(
           call,
@@ -556,10 +605,17 @@ export async function runToolStep(
           userDecision,
         );
       });
+
       if (attempt.ok) return attempt.value;
+
       const { error } = attempt;
-      if (error instanceof RuntimeError || error instanceof OwnerDisabledError)
+      if (
+        error instanceof RuntimeError ||
+        error instanceof OwnerDisabledError
+      ) {
         throw error;
+      }
+
       return closeExecuted(
         call,
         {
@@ -571,6 +627,7 @@ export async function runToolStep(
         userDecision,
       );
     };
+
   const done = (): StepResult => {
     ctx.logger.info(
       'agent step finished',
@@ -578,11 +635,13 @@ export async function runToolStep(
         calls: closings.length,
       }),
     );
+
     return {
       outcome: 'continue',
       commit: commitOf(agent, ctx, closings, closedChildren),
     };
   };
+
   /** The agent fails with `owner_disabled`: the calls that ran are closed, the rest never start. */
   const ownerDisabled = (): Promise<StepResult> =>
     refusedResult({
@@ -609,8 +668,10 @@ export async function runToolStep(
   // `sending` precedes every other open call of its answer.
   for (const call of openCalls) {
     if (call.state !== sending || isDelegated(call)) continue;
+
     // The intent is written and no result came back: the call may have reached its server, the script may have run.
     const ending = lostEnding(call, 'restarted');
+
     ctx.logger.warn('tool call in sending without a result closed', {
       callId: call.callId,
       tool: call.tool,
@@ -621,6 +682,7 @@ export async function runToolStep(
         ? 'resumed_after_loss'
         : 'sending_without_loss',
     });
+
     closings.push(close(call, ending));
   }
 
@@ -638,10 +700,15 @@ export async function runToolStep(
       calls: delegatedCalls,
       loggedArgs: argsOf,
     });
-    for (const { call, ending } of delegation.refused)
+
+    for (const { call, ending } of delegation.refused) {
       closings.push(close(call, ending));
+    }
+
     if (delegation.open === null) return done();
+
     const outcome = delegation.outcome ?? 'wait';
+
     ctx.logger.info(
       'agent step finished',
       stepLogFields(ctx, STEP_KIND, stepStartedAt, outcome, {
@@ -649,6 +716,7 @@ export async function runToolStep(
         delegations: delegation.accepted,
       }),
     );
+
     return {
       outcome,
       commit: commitOf(
@@ -676,6 +744,7 @@ export async function runToolStep(
       reason,
       durationMs: 0,
     });
+
     // The arguments of a procedure's operation come from the skill, not from the model.
     const loadFirst =
       reason === invalidArguments &&
@@ -685,6 +754,7 @@ export async function runToolStep(
         start: state.requestStart,
         entries: state.entries,
       });
+
     closings.push(
       close(
         call,
@@ -704,6 +774,7 @@ export async function runToolStep(
     { kind, payload }: ConfirmationRequest,
   ): StepResult => {
     const outcome = agent.cardHolds ? 'wait' : 'continue';
+
     ctx.logger.info('tool call awaits confirmation', {
       callId: call.callId,
       tool: call.tool,
@@ -713,6 +784,7 @@ export async function runToolStep(
       outcome: null,
       reason: 'awaiting_confirmation',
     });
+
     ctx.logger.info(
       'agent step finished',
       stepLogFields(ctx, STEP_KIND, stepStartedAt, outcome, {
@@ -720,6 +792,7 @@ export async function runToolStep(
         asked: call.callId,
       }),
     );
+
     return {
       outcome,
       commit: commitOf(agent, ctx, closings, closedChildren, {
@@ -739,6 +812,7 @@ export async function runToolStep(
       reason: 'rejected',
       durationMs: 0,
     });
+
     closings.push(() =>
       agent.callRecords.close(
         caller,
@@ -781,6 +855,7 @@ export async function runToolStep(
   ): StepResult | undefined => {
     if (send.kind === 'not_sent') {
       if (send.reason === 'fenced') return abandon('intent fenced');
+
       // The call is no longer awaiting: nothing is sent; what is ready is committed.
       return done();
     }
@@ -788,9 +863,12 @@ export async function runToolStep(
       closings.push(closeInCommit(call, resolved, send.commit, userDecision));
       return done();
     }
+
     const { execution } = send;
-    if (execution.kind === 'aborted')
+    if (execution.kind === 'aborted') {
       return abandon('signal aborted during the confirmed call');
+    }
+
     closings.push(
       closeOutside(
         call,
@@ -803,6 +881,7 @@ export async function runToolStep(
         userDecision,
       ),
     );
+
     return execution.kind === 'refused' ? undefined : done();
   };
 
@@ -814,20 +893,25 @@ export async function runToolStep(
   ): Promise<StepResult | undefined> => {
     const startedAt = new Date();
     const execution = await runner.runOutside(resolved, callContext);
-    if (execution.kind === 'aborted')
+    if (execution.kind === 'aborted') {
       return abandon('signal aborted during the call');
+    }
     // A call sent by a decision or a permission ends the step, so only the calls run here have calls after them.
     if (
       isMcp(resolved.tool) &&
       execution.kind === 'done' &&
       execution.outcome === authRequired
-    )
+    ) {
       authRequiredServers.add(resolved.tool.mcp.server);
+    }
+
     const finishedAt = new Date();
     const sources = numbered(execution);
+
     closings.push(
       closeOutside(call, { execution, sources, startedAt, finishedAt }),
     );
+
     // The end of a code run is committed at once: a step lost on a later call would lose it.
     return isCodeRunCall(call.tool, call.server) ? done() : undefined;
   };
@@ -851,18 +935,23 @@ export async function runToolStep(
         planMode,
       },
     });
+
     if (verdict.kind === 'refuse') {
       refuse(call, verdict);
       return undefined;
     }
+
     const resolved: ResolvedCall = {
       callId: call.callId,
       tool: verdict.tool,
       args: verdict.args,
       caller,
     };
-    if (!verdict.tool.action.declared.changes)
+
+    if (!verdict.tool.action.declared.changes) {
       return runUnasked(call, resolved, callContext);
+    }
+
     const startedAt = new Date();
     return closeSent(
       call,
@@ -885,6 +974,7 @@ export async function runToolStep(
       planMode,
       needsCard,
     });
+
     if (planRefused !== null) {
       ctx.logger.info('tool call refused by the plan mode rule', {
         callId: call.callId,
@@ -895,6 +985,7 @@ export async function runToolStep(
         planMode,
         reason: planRefused.reason,
       });
+
       refuse(call, planRefused);
       return true;
     }
@@ -912,9 +1003,11 @@ export async function runToolStep(
         trackerTaskId: caller.attendance.trackerTaskId,
         tool: call.tool,
       });
+
       refuse(call, ATTENDED_ONLY_REFUSAL);
       return true;
     }
+
     return false;
   };
 
@@ -926,16 +1019,19 @@ export async function runToolStep(
     trainingUnasked: boolean,
   ): Promise<StepResult | undefined> => {
     const startedAt = new Date();
+
     const card = await runner.confirmationRequest(
       resolved,
       callContext,
       sessionTools,
     );
+
     if (card.kind === 'refused') {
       // The tool's check before the card refused it: no request, the model reads why.
       refuse(call, card);
       return undefined;
     }
+
     const { request } = card;
     let grant: ToolGrant | undefined;
     if (trainingUnasked) {
@@ -953,6 +1049,7 @@ export async function runToolStep(
         resolved,
         request.kind,
       );
+
       const ruled = {
         callId: call.callId,
         agentId: ctx.taskId,
@@ -961,22 +1058,27 @@ export async function runToolStep(
         server: pair?.server ?? null,
         tool: call.tool,
       };
+
       if (ruling.kind === 'refuse') {
         ctx.logger.info('tool call refused: nobody to confirm it', {
           ...ruled,
           reason: ruling.reason,
         });
+
         refuse(call, ruling);
         return undefined;
       }
       if (ruling.kind === 'card') return askUser(call, request);
+
       // The card's content is the decision, as in a training; the decision carries the grant.
       ctx.logger.info('tool call sent by a permission without a card', {
         ...ruled,
         grant: ruling.grant.kind,
       });
+
       grant = ruling.grant;
     }
+
     return closeSent(
       call,
       resolved,
@@ -994,6 +1096,7 @@ export async function runToolStep(
     for (const call of openCalls) {
       if (call.state === sending) continue;
       if (ctx.signal.aborted) return abandon('signal aborted before the call');
+
       const callContext: ConfirmContext = {
         ...stepContext,
         // The next operation of a procedure reads this one's result.
@@ -1007,6 +1110,7 @@ export async function runToolStep(
       if (action !== undefined) {
         const ended = await runAction(call, action, callContext);
         if (ended !== undefined) return ended;
+
         continue;
       }
 
@@ -1014,13 +1118,16 @@ export async function runToolStep(
         { callId: call.callId, toolName: requestedName(call), args: call.args },
         { sessionTools, caller },
       );
+
       // The row keeps the name as asked when the model step lacked the tool, so the pair comes from the step's tools.
       const target = callTargetOf(sessionTools, requestedName(call));
+
       await reportCheck(
         check,
         { callId: call.callId, ...target },
         { ownerId: session.ownerId, logger: ctx.logger, audit },
       );
+
       // Before any confirmation: a tool outside the turn's tools is never offered to the user.
       if (check.kind === 'refused') {
         // Only a name outside the step's tools is refused without a text of its own.
@@ -1028,13 +1135,19 @@ export async function runToolStep(
           reason: check.reason,
           text: check.text ?? UNAVAILABLE_TOOL_TEXT,
         });
+
         continue;
       }
+
       const resolved = check.call;
 
       const needsCard = runner.needsConfirmation(resolved);
-      if (decided === undefined && refusedBeforeCard(call, resolved, needsCard))
+      if (
+        decided === undefined &&
+        refusedBeforeCard(call, resolved, needsCard)
+      ) {
         continue;
+      }
 
       if (agent.delegates(resolved.tool)) {
         delegatedCalls.push({ call, args: resolved.args });
@@ -1048,6 +1161,7 @@ export async function runToolStep(
         caller.trainingId !== null &&
         (caller.attendance.kind === 'nobody' ||
           !answeredByTheUser(toolFactsOf(resolved.tool).cardKind));
+
       // A decided call takes the card's way even when its tool needs no card any more: a refusal must hold.
       if (
         decided !== undefined ||
@@ -1058,7 +1172,9 @@ export async function runToolStep(
           rejectByUser(call, userDecision);
           continue;
         }
+
         const startedAt = new Date();
+
         const ended =
           userDecision === undefined
             ? await askOrSend(call, resolved, callContext, trainingUnasked)
@@ -1069,7 +1185,9 @@ export async function runToolStep(
                 startedAt,
                 userDecision,
               );
+
         if (ended !== undefined) return ended;
+
         continue;
       }
 
@@ -1090,6 +1208,7 @@ export async function runToolStep(
     return await runCalls();
   } catch (error) {
     if (!(error instanceof OwnerDisabledError)) throw error;
+
     return ownerDisabled();
   }
 }

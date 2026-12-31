@@ -12,14 +12,10 @@ import type {
   ActivityView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { Button } from '../../button';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { TabError } from '../../panel-read';
-import { ShellLink } from '../../shell-link';
-import { TabLoading, TabReloadError } from '../../tab-state';
-import { useResource, type Resource } from '../../use-resource';
-import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
+import { Button, TabError, TabLoading, TabReloadError } from '../../elements';
+import { isNotFound, useResource, type Resource } from '../../lib';
+import { useReloadOnAnyChange } from '../../lib/shell';
+import { PANEL_TAB_ICON, ShellLink } from '../../shared';
 import { repeatsText } from '../tracker/rule-text';
 import { RunProblem } from '../tracker/run-problem';
 import { TaskStateLabel, TrackerStatusGlyph } from '../tracker/tracker-status';
@@ -41,11 +37,13 @@ export function ActivityDetails({
   onBack: () => void;
 }) {
   const t = useTranslations('shell.notice');
+
   const activity = useResource(
     () => assistantApi.activity(activityId),
     activityId,
     'assistant',
   );
+
   useReloadOnAnyChange(activity.reload, [threadId]);
   return (
     <div className="flex flex-1 flex-col gap-3">
@@ -67,7 +65,7 @@ export function ActivityDetails({
 function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
   const t = useTranslations('shell.panel');
   const { status, data, error, reload } = activity;
-  if (status === 'error')
+  if (status === 'error') {
     return isNotFound(error) ? (
       <p role="status" className="text-ui text-foreground">
         {t('activity.gone')}
@@ -75,7 +73,9 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
     ) : (
       <TabError text={t('loadError')} onRetry={reload} />
     );
+  }
   if (data === undefined) return <TabLoading />;
+
   return (
     <div className="flex max-w-160 flex-col gap-4">
       {error !== undefined && <TabReloadError onRetry={reload} />}
@@ -172,7 +172,7 @@ function EntryLink({ link }: { link: ActivityLink }) {
   const t = useTranslations('shell');
   const Icon = linkIcon(link.kind);
   const icon = <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0" />;
-  if (link.state !== 'open')
+  if (link.state !== 'open') {
     return (
       <span className="flex min-w-0 items-start gap-1 text-caption text-muted-foreground">
         {icon}
@@ -184,6 +184,8 @@ function EntryLink({ link }: { link: ActivityLink }) {
         )}
       </span>
     );
+  }
+
   return (
     <ShellLink
       href={link.href}

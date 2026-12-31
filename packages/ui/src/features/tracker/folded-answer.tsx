@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
+import { Button } from '../../elements';
+import { cn } from '../../lib';
 import { DocumentMarkdown } from '../chat/content/document-markdown';
 
 /** The height a folded answer keeps; the same as `max-h-80`. */
@@ -31,9 +31,11 @@ export function FoldedAnswer({
   useEffect(() => {
     const content = contentRef.current;
     if (content === null) return;
+
     const observer = new ResizeObserver(() =>
       setTall(content.offsetHeight > FOLDED_HEIGHT),
     );
+
     observer.observe(content);
     return () => observer.disconnect();
   }, []);
@@ -49,9 +51,11 @@ export function FoldedAnswer({
         onFocus={({ target }) => {
           const content = contentRef.current;
           if (!folded || content === null) return;
+
           const bottom =
             target.getBoundingClientRect().bottom -
             content.getBoundingClientRect().top;
+
           if (bottom > FOLDED_HEIGHT) setExpanded(true);
         }}
       >

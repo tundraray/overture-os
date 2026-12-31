@@ -89,8 +89,11 @@ export class AssistantActivitiesRepository {
         status: row.status,
       })
       .returning(ACTIVITY_COLUMNS);
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('tracker_tasks insert returned no activity');
+    }
+
     await this.insertEntry(inserted.id, entry);
     return inserted;
   }
@@ -112,7 +115,9 @@ export class AssistantActivitiesRepository {
       })
       .where(ownedActivity(id, ownerId))
       .returning(ACTIVITY_COLUMNS);
+
     if (row !== undefined) await this.insertEntry(id, entry);
+
     return row;
   }
 
@@ -122,6 +127,7 @@ export class AssistantActivitiesRepository {
       .delete(trackerTasks)
       .where(ownedActivity(id, ownerId))
       .returning({ id: trackerTasks.id });
+
     return deleted.length > 0;
   }
 
@@ -199,6 +205,7 @@ export class AssistantActivitiesRepository {
       .orderBy(desc(trackerTaskEvents.createdAt))
       .limit(1)
       .as('last');
+
     return this.db.client
       .select({
         ...ACTIVITY_COLUMNS,

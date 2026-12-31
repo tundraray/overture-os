@@ -17,10 +17,12 @@ export async function markTurn(
   fromSeq: number,
 ): Promise<CliTurnMark> {
   const turn = newMark(fromSeq);
+
   const cli: Partial<ConversationCli> = {
     turn,
     lastTurnAfterSeq: await agent.messageRows.lastSeq(taskId),
   };
+
   await agent.conversationRows.update(taskId, { cli });
   return turn;
 }

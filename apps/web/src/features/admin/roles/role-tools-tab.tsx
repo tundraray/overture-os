@@ -15,6 +15,7 @@ import {
   FormNote,
   FormWarning,
   LoadError,
+  sameSet,
   type DataTableColumn,
   type DataTableRow,
   type Resource,
@@ -31,7 +32,6 @@ import {
   ROLE_LEVELS,
   roleGives,
   rolePickStart,
-  samePicked,
 } from '../levels/role-coverage';
 import { ServerLevelTable } from '../levels/server-level-table';
 import { ToolPicker } from '../levels/tool-picker';
@@ -79,6 +79,7 @@ export function useRoleLevels(roleId: string): RoleLevelsState {
     () => adminApi.roles.levels(roleId),
     `role-levels:${roleId}`,
   );
+
   const { shown, draft } = useLevelDraft<
     RoleLevels,
     RoleLevel,
@@ -87,7 +88,7 @@ export function useRoleLevels(roleId: string): RoleLevelsState {
     read: read.data,
     rowsOf,
     blank: NO_ROLE_LEVEL,
-    sameMarks: samePicked,
+    sameMarks: sameSet,
     startPick: (key, from, levels) =>
       rolePickStart(
         levels?.servers.find((server) => server.server === key)?.tools ?? null,
@@ -104,6 +105,7 @@ export function useRoleLevels(roleId: string): RoleLevelsState {
       }),
     logEvent: 'admin: role levels',
   });
+
   return { read, servers: shown?.servers, draft };
 }
 
@@ -125,9 +127,10 @@ export function RoleToolsTab({
   const { read, servers } = levels;
   const caption = t('caption', { role: roleName });
 
-  if (read.status === 'error' && servers === undefined)
+  if (read.status === 'error' && servers === undefined) {
     return <LoadError message={t('loadFailed')} onRetry={read.reload} />;
-  if (servers === undefined)
+  }
+  if (servers === undefined) {
     return (
       <DataTable
         caption={caption}
@@ -139,7 +142,8 @@ export function RoleToolsTab({
         state={{ status: 'loading' }}
       />
     );
-  if (servers.length === 0)
+  }
+  if (servers.length === 0) {
     return (
       <NoServers
         title={t('noServers')}
@@ -148,8 +152,11 @@ export function RoleToolsTab({
         after={t('noServersAfter')}
       />
     );
-  if (builtinKind === 'super_admin')
+  }
+  if (builtinKind === 'super_admin') {
     return <SuperAdminSummary caption={caption} servers={servers} />;
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {builtinKind === 'everyone' && (
@@ -178,8 +185,10 @@ function SuperAdminSummary({
 }) {
   const t = useTranslations('admin.roles.tools');
   const tLevels = useTranslations('admin.levels');
+
   const gives = (server: RoleServerLevel) => {
     if (server.status !== 'enabled' || server.tools === null) return null;
+
     const n = server.tools.filter(
       (tool) =>
         toolCoverage({
@@ -189,12 +198,15 @@ function SuperAdminSummary({
           personal: { level: 'none', marks: [] },
         }).state === 'available',
     ).length;
+
     return n === 0 ? null : { n, total: server.tools.length };
   };
+
   const columns: readonly DataTableColumn[] = [
     { header: tLevels('column.server') },
     { header: tLevels('column.total') },
   ];
+
   const rows: DataTableRow[] = servers.map((server) => ({
     key: server.server,
     name: server.server,
@@ -204,6 +216,7 @@ function SuperAdminSummary({
       <LevelTotal key="total" gives={gives(server)} />,
     ],
   }));
+
   return (
     <div className="flex flex-col gap-3">
       <FormNote>{t('superAdmin')}</FormNote>
@@ -238,7 +251,9 @@ function RoleLevelTable({
   // frame later.
   useEffect(() => {
     if (linked === null) return;
+
     setExpanded(linked, true);
+
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() =>
         tableRef.current
@@ -248,6 +263,7 @@ function RoleLevelTable({
           ?.focus(),
       );
     });
+
     return () => cancelAnimationFrame(frame);
   }, [linked, setExpanded]);
 

@@ -132,6 +132,7 @@ export class NotepadDocuments {
   ): Promise<{ readonly id: number; readonly title: string }> {
     const { text, authorId, at, ...row } = document;
     const inserted = await this.rows.insert({ ...row, ...at });
+
     await this.advance(inserted.id, null, {
       kind: created,
       text,
@@ -139,6 +140,7 @@ export class NotepadDocuments {
       userId: null,
       ...(at === undefined ? {} : { createdAt: at.updatedAt }),
     });
+
     this.logger.info('document change', {
       documentId: inserted.id,
       conversationId: document.conversationId,
@@ -148,6 +150,7 @@ export class NotepadDocuments {
       chars: text.length,
       outcome: 'written',
     });
+
     return inserted;
   }
 
@@ -167,6 +170,7 @@ export class NotepadDocuments {
       authorId: agentId,
       operation: changed,
     };
+
     const decision = editDocument(read.proposalText ?? read.text, edit);
     if (decision.kind === 'refused') {
       this.logger.info('document change', {
@@ -175,6 +179,7 @@ export class NotepadDocuments {
         chars: null,
         outcome: 'refused',
       });
+
       return decision;
     }
     if (!(await this.rows.touch(read.id, read.updatedAt))) {
@@ -184,6 +189,7 @@ export class NotepadDocuments {
         chars: null,
         outcome: 'stale',
       });
+
       return { kind: 'stale' };
     }
     if (await this.waitsForDecision(read)) {
@@ -193,6 +199,7 @@ export class NotepadDocuments {
         authorId: agentId,
         base: read.version,
       });
+
       this.logger.info('document change', {
         ...logged,
         operation: 'proposed',
@@ -200,20 +207,24 @@ export class NotepadDocuments {
         chars: decision.text.length,
         outcome: 'proposed',
       });
+
       return { kind: 'proposed', text: decision.text };
     }
+
     await this.advance(read.id, read.version, {
       kind: changed,
       text: decision.text,
       authorId: agentId,
       userId: null,
     });
+
     this.logger.info('document change', {
       ...logged,
       version: read.version + 1,
       chars: decision.text.length,
       outcome: 'written',
     });
+
     return { kind: 'written', text: decision.text };
   }
 
@@ -234,18 +245,24 @@ export class NotepadDocuments {
     read: UserRead,
     body: SaveDocumentBody,
   ): Promise<UserAccept> {
-    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion))) {
       return this.refused(read, changed, 'changed');
+    }
+
     const version: NextVersion = {
       kind: changed,
       text: body.text,
       authorId: null,
       userId: read.userId,
     };
-    if (body.expectedProposalAt === undefined)
+
+    if (body.expectedProposalAt === undefined) {
       return this.writeByUser(read, body.expectedVersion, version);
+    }
+
     const seen = await this.seenProposal(read, body.expectedProposalAt);
     if (seen.kind !== 'seen') return this.refused(read, changed, seen.kind);
+
     const write = await this.writeByUser(read, body.expectedVersion, version);
     await this.rows.clearProposal(read.id, seen.proposal.at);
     return write;
@@ -256,11 +273,15 @@ export class NotepadDocuments {
     read: UserRead,
     body: RevertDocumentBody,
   ): Promise<UserRevert> {
-    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion))) {
       return this.refused(read, reverted, 'changed');
+    }
+
     const source = await this.rows.version(read.id, body.version);
-    if (source === undefined || source.version === body.expectedVersion)
+    if (source === undefined || source.version === body.expectedVersion) {
       return this.refused(read, reverted, 'invalid_source');
+    }
+
     return this.writeByUser(read, body.expectedVersion, {
       kind: reverted,
       text: source.text,
@@ -278,17 +299,22 @@ export class NotepadDocuments {
     read: UserRead,
     body: AcceptProposalBody,
   ): Promise<UserAccept> {
-    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion)))
+    if (!(await this.rows.touchAtVersion(read.id, body.expectedVersion))) {
       return this.refused(read, accepted, 'changed');
+    }
+
     const seen = await this.seenProposal(read, body.expectedProposalAt);
     if (seen.kind !== 'seen') return this.refused(read, accepted, seen.kind);
+
     const { proposal } = seen;
+
     const write = await this.writeByUser(read, body.expectedVersion, {
       kind: accepted,
       text: proposal.text,
       authorId: proposal.authorId,
       userId: read.userId,
     });
+
     await this.rows.clearProposal(read.id, proposal.at);
     return write;
   }
@@ -301,7 +327,9 @@ export class NotepadDocuments {
     read: UserRead,
     { expectedProposalAt }: RejectProposalBody,
   ): Promise<UserReject> {
-    if (!(await this.rows.clearProposal(read.id, new Date(expectedProposalAt))))
+    if (
+      !(await this.rows.clearProposal(read.id, new Date(expectedProposalAt)))
+    ) {
       return this.refused(
         read,
         'rejected',
@@ -309,6 +337,8 @@ export class NotepadDocuments {
           ? 'no_proposal'
           : 'proposal_changed',
       );
+    }
+
     this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
@@ -319,6 +349,7 @@ export class NotepadDocuments {
       chars: null,
       outcome: 'rejected',
     });
+
     return { kind: 'rejected' };
   }
 
@@ -332,6 +363,7 @@ export class NotepadDocuments {
   > {
     const proposal = await this.rows.proposal(read.id);
     if (proposal === undefined) return { kind: 'no_proposal' };
+
     return proposal.at.getTime() === Date.parse(expectedAt)
       ? { kind: 'seen', proposal }
       : { kind: 'proposal_changed' };
@@ -344,6 +376,7 @@ export class NotepadDocuments {
     next: NextVersion,
   ): Promise<UserWrite> {
     await this.advance(read.id, expected, next);
+
     this.logger.info('document change', {
       documentId: read.id,
       conversationId: read.conversationId,
@@ -354,6 +387,7 @@ export class NotepadDocuments {
       chars: next.text.length,
       outcome: 'written',
     });
+
     return { kind: 'written', version: expected + 1 };
   }
 
@@ -375,6 +409,7 @@ export class NotepadDocuments {
       chars: null,
       outcome,
     });
+
     return { kind: outcome };
   }
 
@@ -388,14 +423,17 @@ export class NotepadDocuments {
     version: NextVersion,
   ): Promise<void> {
     const next = (expected ?? 0) + 1;
+
     await this.rows.insertVersion({
       documentId: id,
       version: next,
       ...version,
     });
-    if (!(await this.rows.movePointer({ id, expected, next })))
+
+    if (!(await this.rows.movePointer({ id, expected, next }))) {
       throw new Error(
         `document ${id} pointer did not move from version ${expected} to ${next}`,
       );
+    }
   }
 }

@@ -9,12 +9,12 @@ import {
 } from '@overture-os/agents';
 import { BackgroundPasses } from '@overture-os/runtime';
 
-import { AccessModule } from '../access/access.module';
-import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../chat/due-pass';
-import { ASSISTANT_NAMES } from '../i18n/texts';
-import { IdentityModule } from '../identity/identity.module';
-import { createAppLogger } from '../logging/app-logger';
-import { SettingsModule } from '../settings/settings.module';
+import { AccessModule } from '../access';
+import { ASSISTANT_NAMES } from '../i18n';
+import { IdentityModule } from '../identity';
+import { createAppLogger } from '../logging';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../runtime';
+import { SettingsModule } from '../settings';
 
 import { AdminMcpServersController } from './admin-mcp-servers.controller';
 import { AdminModelProvidersController } from './admin-model-providers.controller';

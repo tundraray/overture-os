@@ -6,23 +6,23 @@ import { useLocale, useTranslations } from 'use-intl';
 import { spacePath } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { Skeleton } from '../../skeleton';
-import { ThreadNotice } from '../../thread-notice';
-import type { Resource } from '../../use-resource';
+  PageContainer,
+  Skeleton,
+} from '../../elements';
+import { isNotFound, type Resource } from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellActions,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 import { MenuTrigger } from '../library/record-card';
 import { RecordLabelRest } from '../library/record-label';
 import { RollbackRecordDialog } from '../library/rollback-record-dialog';
@@ -51,11 +51,14 @@ function ReadApp({ read }: { read: Resource<AppRecord | null> }) {
     isNotFound(read.error) ||
     record === null ||
     (record !== undefined && record.plugin !== null)
-  )
+  ) {
     return <ThreadNotice variant="app-not-found" />;
-  if (read.status === 'error')
+  }
+  if (read.status === 'error') {
     return <ThreadNotice variant="app-load-error" onRetry={read.reload} />;
+  }
   if (record === undefined) return <PageLoading />;
+
   // A call answered that the app is gone reads it again, and the read gives the "not found" screen.
   return (
     <AppPageView
@@ -80,6 +83,7 @@ function AppPageView({
   const filter = useSpaceFilter();
   const { newChatWith } = useShellActions();
   const toField = useAppendInNewChat();
+
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
   const toChat = useMemo(
     () => (text: string) =>
@@ -135,6 +139,7 @@ function OwnerActions({
   const previous = record.version > 1 ? record.version - 1 : null;
   // The dialog leaves with the last version to return to and does not come back with the next edit.
   if (previous === null && rollingBack) setRollingBack(false);
+
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="hidden min-w-0 items-center gap-2 md:flex">

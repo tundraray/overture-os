@@ -34,12 +34,18 @@ export class ServerTasks {
     servers: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>> {
     const ahead = await this.taskRows.listAhead(ownerId);
+
     const agentOf = (row: AheadTaskRow): string =>
       row.agentId ?? builtinKeyOf(row);
+
     const serversOfAgent = new Map<string, ReadonlySet<string>>();
-    for (const row of ahead)
-      if (!serversOfAgent.has(agentOf(row)))
+
+    for (const row of ahead) {
+      if (!serversOfAgent.has(agentOf(row))) {
         serversOfAgent.set(agentOf(row), await this.agentServers(ownerId, row));
+      }
+    }
+
     const mayUse = (row: AheadTaskRow, server: string): boolean => {
       const declared = serversOfAgent.get(agentOf(row));
       return (
@@ -47,6 +53,7 @@ export class ServerTasks {
         (declared.has(ALL_SERVERS) || declared.has(server))
       );
     };
+
     return new Map(
       servers.map((server) => [
         server,
@@ -64,12 +71,16 @@ export class ServerTasks {
     row: AheadTaskRow,
   ): Promise<ReadonlySet<string>> {
     const { agentId } = row;
+
     const agent =
       agentId === null
         ? await this.library.resolveBuiltin(builtinKeyOf(row))
         : await this.library.resolve(ownerId, agentId);
-    if (agent === null || (agentId !== null && !inRootLaunchSet(agent)))
+
+    if (agent === null || (agentId !== null && !inRootLaunchSet(agent))) {
       return new Set();
+    }
+
     return new Set(contentParts(agent).flatMap((part) => part.servers));
   }
 }

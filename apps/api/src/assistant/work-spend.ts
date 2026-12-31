@@ -34,8 +34,10 @@ function shareOf(
 ): SpendShare {
   if (purpose === compaction) return 'compaction';
   if (earlierIds.has(taskId)) return 'earlier_runs';
+
   const byLead = leadIds.has(taskId);
   if (byLead && purpose === taskRun) return 'task_run';
+
   return byLead ? 'lead' : 'subagents';
 }
 
@@ -51,6 +53,7 @@ export function spendShares(
 ): Record<SpendShare, Spend> {
   const of = (share: SpendShare) =>
     sumSpend(calls.filter((call) => shareOf(call, tasks) === share));
+
   return {
     lead: of('lead'),
     subagents: of('subagents'),

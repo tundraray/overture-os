@@ -17,11 +17,12 @@ import type {
 
 import {
   assignNamed,
+  atTrackerTime,
   silentLogger,
   taskRow,
   trackerOver,
 } from '../../test/support/tracker-store';
-import type { TaskReader } from '../tracker/task-reader';
+import type { TaskReader } from '../tracker/state/task-reader';
 
 import { ActivitiesService } from './activities.service';
 import type { ActivityLinksService } from './activity-links.service';
@@ -40,6 +41,7 @@ function activitiesOver(rows: TrackerTaskRow[]): AssistantActivitiesRepository {
       (row) =>
         row.id === id && row.ownerId === ownerId && row.ledBy === 'assistant',
     );
+
   const shown = (row: TrackerTaskRow) => ({ ...row, goal: row.instruction });
   return {
     insert: async ({
@@ -56,6 +58,7 @@ function activitiesOver(rows: TrackerTaskRow[]): AssistantActivitiesRepository {
         ruleSetAt: null,
         nextRunAt: null,
       });
+
       rows.push(row);
       return shown(row);
     },
@@ -70,12 +73,14 @@ function activitiesOver(rows: TrackerTaskRow[]): AssistantActivitiesRepository {
     ) => {
       const row = find(id, ownerId);
       if (row === undefined) return undefined;
+
       assignNamed(row, { ...change, instruction: goal });
       return shown(row);
     },
     delete: async (id: string, ownerId: string) => {
       const row = find(id, ownerId);
       if (row !== undefined) rows.splice(rows.indexOf(row), 1);
+
       return row !== undefined;
     },
   } as unknown as AssistantActivitiesRepository;
@@ -90,6 +95,7 @@ async function manage(
   const { service, tasks, db } = trackerOver(rows);
   const activities = activitiesOver(rows);
   const links = {} as ActivityLinksService;
+
   new ManageActivityTool(
     {
       register: (tool: InCommitAgentTool<ActivityToolArgs>) =>
@@ -109,8 +115,10 @@ async function manage(
     service,
     silentLogger,
   ).onModuleInit();
+
   const [tool] = registered;
   if (tool === undefined) throw new Error('manage_activity is not registered');
+
   return tool.execute({
     args: tool.argsSchema.parse({
       ...args,
@@ -127,6 +135,8 @@ async function manage(
     prepared: [],
   } as never);
 }
+
+atTrackerTime();
 
 // Red if the platform goes on sending the goal of an activity that is over.
 describe('the time of an activity', () => {
@@ -183,6 +193,7 @@ describe('the time of an activity', () => {
     expect(
       await manage(rows, { ...args, activity: rows[0]?.id }),
     ).toMatchObject({ kind: 'done' });
+
     expect(rows.map((row) => row.nextRunAt?.toISOString() ?? null)).toEqual([
       nextRunAt,
     ]);
@@ -208,6 +219,7 @@ it.each<{ name: string; args: object; access: TrackerAccess }>([
   },
 ])('manage_activity: $name', async ({ args, access }) => {
   const rows = [activityRow({ access: 'full' })];
+
   await manage(rows, {
     action: 'update',
     entry: 'Changed',
@@ -235,12 +247,15 @@ it.each([
       activityRow({ ownerId: 'boris' }),
       taskRow({ ownerId: 'anna' }),
     ];
+
     const before = structuredClone(rows);
 
-    for (const { id } of before)
+    for (const { id } of before) {
       expect(await manage(rows, { ...args, activity: id })).toMatchObject({
         kind: 'refused',
       });
+    }
+
     expect(rows).toEqual(before);
   },
 );

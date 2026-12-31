@@ -5,16 +5,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { spaceApi, spacePath } from '@overture-os/client';
 import type { FileItem } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { formatFileSize } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { useResource } from '../../use-resource';
+import { Button, PageContainer } from '../../elements';
+import { formatFileSize, useAppPlatform, useResource } from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnReconnect,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 import { FileView } from '../chat/file-view';
 import { useFileDownload, useOpenPdf } from '../chat/open-file';
 
@@ -26,6 +25,7 @@ export function FilePage({ fileId }: { fileId: string }) {
   const t = useTranslations('space');
   const filter = useSpaceFilter();
   const { apiClient } = useShellServices();
+
   const file = useResource(
     async () => {
       const file = await spaceApi.file(fileId);
@@ -38,6 +38,7 @@ export function FilePage({ fileId }: { fileId: string }) {
     fileId,
     'space',
   );
+
   useReloadOnReconnect(file);
   return (
     <ItemPage resource={file}>
@@ -91,6 +92,7 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const openPdf = useOpenPdf();
+
   const line = (size: { width: number; height: number } | null): string =>
     [
       ...(file.access === 'owner' ? [] : [file.owner.name]),
@@ -98,7 +100,8 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
       ...(size === null ? [] : [t('dimensions', size)]),
       format.dateTime(new Date(file.createdAt), 'dayTime'),
     ].join(' · ');
-  if (file.kind === 'image' || file.kind === 'text')
+
+  if (file.kind === 'image' || file.kind === 'text') {
     return (
       <FileView
         shown={{ file, text }}
@@ -108,6 +111,8 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
         }
       />
     );
+  }
+
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-muted-foreground text-caption">{line(null)}</p>

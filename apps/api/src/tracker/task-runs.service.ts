@@ -21,20 +21,14 @@ import {
   type IdentityUserRow,
   type TrackerTaskRow,
 } from '@overture-os/db';
-import {
-  CLOCK,
-  inSavepoint,
-  passDueRows,
-  type Clock,
-} from '@overture-os/runtime';
+import { inSavepoint, passDueRows } from '@overture-os/runtime';
 
-import { DUE_PASS_BATCH } from '../chat/due-pass';
-import { refusalOf } from '../chat/send-refusal';
-import { ConversationsService } from '../chat/threads/conversations.service';
+import { ConversationsService, refusalOf } from '../chat';
+import { DUE_PASS_BATCH } from '../runtime';
 
 import { noticesRefusal } from './refusal-notice';
+import { whenOf } from './state';
 import { nextTermAfter, termsThrough, type RuleInput } from './task-rule';
-import { whenOf } from './tracker-view';
 
 /** The chip of the task's agent; none for the chat agent. */
 export const chipOf = (agentId: string | null): ToolChoice[] =>
@@ -72,6 +66,7 @@ function dayTitle(
     month: 'short',
     timeZone,
   }).format(dueAt);
+
   return `${title} · ${day}`;
 }
 
@@ -92,7 +87,6 @@ export class TaskRunsService {
     /** The sender of the live events. */
     private readonly signals: RuntimeTasksRepository,
     private readonly chats: ConversationsService,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker.runs' });
@@ -104,7 +98,7 @@ export class TaskRunsService {
    */
   async pass(): Promise<boolean> {
     return passDueRows({
-      due: await this.tasks.listDue(this.clock.now(), DUE_PASS_BATCH),
+      due: await this.tasks.listDue(new Date(), DUE_PASS_BATCH),
       limit: DUE_PASS_BATCH,
       claim: (task) => this.claimDue(task),
       fieldsOf: (task) => ({
@@ -123,7 +117,8 @@ export class TaskRunsService {
    */
   private async claimDue(due: TrackerTaskRow): Promise<void> {
     const startedAt = Date.now();
-    const now = this.clock.now();
+    const now = new Date();
+
     await this.db.transaction(async () => {
       const task = await this.tasks.hold(due.id);
       const expected = task?.nextRunAt ?? null;
@@ -141,10 +136,13 @@ export class TaskRunsService {
           expectedDueAt: due.nextRunAt?.toISOString() ?? null,
           durationMs: Date.now() - startedAt,
         });
+
         return;
       }
+
       const rule: RuleInput = { ...when, ruleSetAt: task.ruleSetAt };
       const terms = termsThrough(rule, expected, now);
+
       await this.run(task, {
         dueAt: terms.at(-1) ?? expected,
         missed: Math.max(terms.length - 1, 0),
@@ -170,15 +168,20 @@ export class TaskRunsService {
   ): Promise<void> {
     const { id: trackerTaskId, ownerId } = task;
     const owner = await this.users.findById(ownerId);
-    if (owner === undefined)
+    if (owner === undefined) {
       throw new Error(`Task ${trackerTaskId} has an unknown owner ${ownerId}`);
+    }
+
     const ownerActive = owner.status === UserStatusSchema.enum.active;
     const destination = await this.destinationOf(task, owner, term);
+
     const { conversationId, opened, refusal, error } = ownerActive
       ? await this.send(task, destination)
       : refusedRun('not_accepted');
+
     // Only a conversation the user chose can be gone: without it the task has nowhere to answer.
     const paused = destination.conversationId === null;
+
     await this.tasks.change(trackerTaskId, {
       nextRunAt: paused ? null : term.nextRunAt,
       ...(paused ? { paused } : {}),
@@ -187,21 +190,26 @@ export class TaskRunsService {
         ? { status: ActivityStatusSchema.enum.in_progress }
         : {}),
     });
+
     // Read before the insert: the new row would be the last one.
     const previous = await this.runRows.last(trackerTaskId);
+
     const { id: runId } = await this.runRows.insert({
       taskId: trackerTaskId,
       conversationId,
       opened,
       refusal,
     });
+
     await signalConversation(this.signals, {
       ownerId,
       event: { type: 'tasks', data: {} },
     });
+
     const noticed =
       refusal !== null && noticesRefusal({ refusal, previous, ownerActive });
-    if (noticed)
+
+    if (noticed) {
       await signalConversation(this.signals, {
         ownerId,
         event: {
@@ -217,9 +225,12 @@ export class TaskRunsService {
           },
         },
       });
+    }
+
     // An error outside the known reasons is a failure of the platform; every other refusal is expected.
     const level =
       refusal === 'not_accepted' && error !== undefined ? 'error' : 'info';
+
     this.logger[level](refusal === null ? 'task run' : 'task run refused', {
       trackerTaskId,
       ownerId,
@@ -250,9 +261,10 @@ export class TaskRunsService {
     owner: IdentityUserRow,
     { dueAt, timeZone }: { readonly dueAt: Date; readonly timeZone: string },
   ): Promise<Destination> {
-    if (task.ledBy === 'assistant')
+    if (task.ledBy === 'assistant') {
       return { conversationId: owner.assistantThreadId, title: null };
-    if (task.newChatPerRun)
+    }
+    if (task.newChatPerRun) {
       return {
         conversationId: randomUUID(),
         title: dayTitle(task.title, dueAt, {
@@ -260,12 +272,15 @@ export class TaskRunsService {
           language: owner.language,
         }),
       };
+    }
     if (task.conversationId !== null) {
       const row = await this.tasks.findListed(task.id, task.ownerId);
-      if (row?.conversationOpen === true)
+      if (row?.conversationOpen === true) {
         return { conversationId: task.conversationId, title: null };
+      }
       if (row?.conversationOwn !== true) return { conversationId: null };
     }
+
     return { conversationId: randomUUID(), title: task.title };
   }
 
@@ -278,9 +293,12 @@ export class TaskRunsService {
     task: TrackerTaskRow,
     destination: Destination,
   ): Promise<RunResult> {
-    if (destination.conversationId === null)
+    if (destination.conversationId === null) {
       return refusedRun('conversation_closed');
+    }
+
     const { conversationId, title } = destination;
+
     const sent = await inSavepoint(this.db, () =>
       this.chats.sendWithoutKey(
         conversationId,
@@ -296,6 +314,7 @@ export class TaskRunsService {
         },
       ),
     );
+
     return sent.ok
       ? { conversationId, opened: title !== null, refusal: null }
       : refusedRun(refusalOf(sent.error), sent.error);

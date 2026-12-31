@@ -24,11 +24,9 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { Button } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Skeleton } from '../../skeleton';
-import { StatusGlyph } from '../../status-glyph';
-import { cn } from '../../utils';
+import { Button, Skeleton, StatusGlyph } from '../../elements';
+import { cn } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { FixFailureButton } from './app-fix';
 import { useAppScreen } from './app-screen-context';
@@ -61,13 +59,17 @@ export function useBlockState(
   const outcomes = useStore(log, (state) => state.outcomes);
   const [shown, setShown] = useState(false);
   const id = sourceId(bindSource);
+
   const component =
     sources === null || id === undefined ? undefined : sources.components[id];
+
   const queries = (component?.queries ?? []).map((name) => {
     const query = sources?.queries[name];
     const call = query?.toolName;
+
     const outcome =
       call === undefined ? undefined : outcomes[callKey(call, query?.args)];
+
     return {
       loading: query?.loading ?? false,
       outcome:
@@ -79,24 +81,29 @@ export function useBlockState(
           ?.refreshAST != null,
     };
   });
+
   const values = Object.entries(component?.props ?? {})
     .filter(([, prop]) => prop.queries.length > 0)
     .map(([prop]) => props[prop]);
+
   // The preview runs no query: a block with data stands as its skeleton.
-  const state: BlockState =
-    queries.length === 0
-      ? { kind: 'data', reloading: false }
-      : client === null
-        ? { kind: 'loading' }
-        : blockState({ queries, values, shown });
+  const stateNow = (): BlockState => {
+    if (queries.length === 0) return { kind: 'data', reloading: false };
+    if (client === null) return { kind: 'loading' };
+
+    return blockState({ queries, values, shown });
+  };
+
+  const state = stateNow();
+
   // The data stays on a re-read once it was shown; after a failure the next read loads afresh.
   const nextShown =
-    state.kind === 'data' || state.kind === 'empty'
-      ? true
-      : state.kind === 'loading'
-        ? shown
-        : false;
+    state.kind === 'loading'
+      ? shown
+      : state.kind === 'data' || state.kind === 'empty';
+
   if (nextShown !== shown) setShown(nextShown);
+
   return state;
 }
 
@@ -115,6 +122,7 @@ function BlockSkeleton({
   still: boolean;
 }) {
   const pulse = still && 'animate-none';
+
   switch (shape) {
     case 'row':
       return <Skeleton className={cn('h-16', pulse)} />;
@@ -207,6 +215,7 @@ function StateView({
   onRetry: () => void;
 }) {
   const t = useTranslations('apps');
+
   switch (state.kind) {
     case 'empty':
       return <StateLine Icon={InboxIcon} text={t('block.noData')} />;
@@ -273,23 +282,52 @@ export function Block({
   const t = useTranslations('apps');
   const retrying = useRef(false);
 
-  const settledText =
-    state.kind === 'loading' || state.kind === 'data'
-      ? null
-      : state.kind === 'empty'
-        ? t('block.noData')
-        : failureReason(t, state);
+  const settledTextNow = (): string | null => {
+    if (state.kind === 'loading' || state.kind === 'data') return null;
+
+    return state.kind === 'empty' ? t('block.noData') : failureReason(t, state);
+  };
+
+  const settledText = settledTextNow();
+
   useEffect(() => {
     if (!retrying.current || state.kind === 'loading') return;
+
     retrying.current = false;
-    if (settledText !== null)
+
+    if (settledText !== null) {
       announcer.getState().announce('apps.block.announce', {
         text: settledText,
       });
+    }
   }, [announcer, settledText, state.kind]);
 
   const reloading =
     (state.kind === 'data' || state.kind === 'empty') && state.reloading;
+
+  const body = () => {
+    if (state.kind === 'loading') {
+      return <BlockSkeleton shape={shape} still={client === null} />;
+    }
+
+    if (state.kind === 'data') return children();
+
+    return (
+      <div className="flex flex-col gap-3">
+        {title !== undefined && (
+          <h4 className="font-medium break-words">{title}</h4>
+        )}
+        <StateView
+          state={state}
+          onRetry={() => {
+            retrying.current = true;
+            retry();
+          }}
+        />
+      </div>
+    );
+  };
+
   return (
     <div
       {...bindSource?.()}
@@ -303,24 +341,7 @@ export function Block({
           <StatusGlyph Icon={LoaderCircleIcon} spinning />
         </span>
       )}
-      {state.kind === 'loading' ? (
-        <BlockSkeleton shape={shape} still={client === null} />
-      ) : state.kind === 'data' ? (
-        children()
-      ) : (
-        <div className="flex flex-col gap-3">
-          {title !== undefined && (
-            <h4 className="font-medium break-words">{title}</h4>
-          )}
-          <StateView
-            state={state}
-            onRetry={() => {
-              retrying.current = true;
-              retry();
-            }}
-          />
-        </div>
-      )}
+      {body()}
     </div>
   );
 }

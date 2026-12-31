@@ -24,14 +24,22 @@ import type {
   DeepAgentRunView,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { BRIEF_PARTS } from '../../decision-brief';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { pageColumn } from '../../page-column';
-import { SessionTaskList, useAgentTasks } from '../../session-task-list';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
-import type { Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import {
+  pageColumn,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../elements';
+import {
+  BRIEF_PARTS,
+  cn,
+  useAppPlatform,
+  useLogger,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { SessionTaskList, useAgentTasks } from '../../shared';
 import {
   FeedRuntimeProvider,
   useFeed,
@@ -54,6 +62,7 @@ const NoWelcome = () => null;
 function AgentFeedHeader() {
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   if (agent === null) return null;
+
   return (
     <>
       <AgentMeta agent={agent} />
@@ -71,6 +80,7 @@ function TaskBrief() {
   const brief = useContext(BriefContext);
   const t = useTranslations('agents.brief');
   if (brief === null) return null;
+
   return (
     <dl className="flex flex-col gap-2">
       {BRIEF_PARTS.filter((key) => brief[key].trim() !== '').map((key) => (
@@ -96,10 +106,12 @@ const NO_CHILDREN: readonly AgentNode[] = [];
 function TasksFeed() {
   const tasks = useContext(TasksContext);
   const openAgent = useOpenAgent();
+
   const children = useFeedSelector(
     (state) => state.view?.children ?? NO_CHILDREN,
     NO_CHILDREN,
   );
+
   const awaitingAgents = useMemo(
     () =>
       new Set(
@@ -109,6 +121,7 @@ function TasksFeed() {
       ),
     [children],
   );
+
   return tasks === null ? null : (
     <SessionTaskList
       tasks={tasks}
@@ -123,8 +136,10 @@ const COMPONENTS: ThreadComponents = {
   Welcome: NoWelcome,
   FeedHeader: AgentFeedHeader,
 };
+
 const BRIEF_COMPONENTS: ThreadComponents = { ...COMPONENTS, TaskBrief };
 const TASKS_COMPONENTS: ThreadComponents = { ...COMPONENTS, Feed: TasksFeed };
+
 const BRIEF_TASKS_COMPONENTS: ThreadComponents = {
   ...BRIEF_COMPONENTS,
   Feed: TasksFeed,
@@ -188,7 +203,9 @@ function useDeepAgentBrief(
 
   useEffect(() => {
     if (agentId === null || !deepAgent || requested.current === agentId) return;
+
     requested.current = agentId;
+
     apiClient.getRun(agentId).then(
       (run) => setBrief(run.brief),
       (error: unknown) => {
@@ -201,6 +218,17 @@ function useDeepAgentBrief(
   }, [apiClient, agentId, deepAgent, logger]);
 
   return deepAgent ? brief : null;
+}
+
+function threadComponentsOf(
+  tasksShown: boolean,
+  brief: Brief | null,
+): ThreadComponents {
+  if (tasksShown) {
+    return brief === null ? TASKS_COMPONENTS : BRIEF_TASKS_COMPONENTS;
+  }
+
+  return brief === null ? COMPONENTS : BRIEF_COMPONENTS;
 }
 
 type AgentChatProps = {
@@ -219,13 +247,15 @@ export function AgentChat({
   onView,
 }: AgentChatProps & { agentId: string }) {
   const feed = useFeed();
-  if (feed === null)
+  if (feed === null) {
     throw new Error('AgentChat must be used inside AgentFeedProvider');
+  }
 
   const { composerSeed, libraryIndex, slots } = useShellServices();
   const { cliOnComputer } = useAppPlatform();
   // A CLI's agent takes what its own conversation would: files and a model with each message.
   const withCli = useFeedSelector(({ view }) => cliOf(view) !== null, false);
+
   const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
     sendFromSeat(feed, text, {
       composerSeed,
@@ -233,24 +263,21 @@ export function AgentChat({
       computer: cliOnComputer,
     }),
   );
+
   const t = useTranslations('agents');
+
   // The record labels and "changed after the run" read the library list on every visit.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex, feed]);
+
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   const loaded = useFeedSelector((state) => state.loaded, false);
   const deepAgent = agent !== null && isDeepAgentRun(agent);
   const brief = useDeepAgentBrief(agent?.agentId ?? null, deepAgent);
 
-  const components =
-    deepAgent && view === 'tasks'
-      ? brief === null
-        ? TASKS_COMPONENTS
-        : BRIEF_TASKS_COMPONENTS
-      : brief === null
-        ? COMPONENTS
-        : BRIEF_COMPONENTS;
+  const components = threadComponentsOf(deepAgent && view === 'tasks', brief);
+
   const thread = (
     <FeedRuntimeProvider runtime={runtime}>
       <BriefContext.Provider value={brief}>
@@ -265,7 +292,9 @@ export function AgentChat({
       </BriefContext.Provider>
     </FeedRuntimeProvider>
   );
+
   if (agent === null || !deepAgent) return thread;
+
   return (
     <DeepAgentTabs agent={agent} view={view} onView={onView}>
       {thread}

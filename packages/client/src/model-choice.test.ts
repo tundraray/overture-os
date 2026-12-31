@@ -80,6 +80,7 @@ function menuNames(models: MyModel[], current: string | null) {
     rows.map(({ model, reason }) =>
       reason === null ? model.model : `${model.model} (${reason})`,
     );
+
   const menu = modelMenu(models, current);
   return { main: names(menu.main), others: names(menu.others) };
 }
@@ -91,24 +92,29 @@ describe('modelMenu', () => {
   const sonnet = menuRow('anthropic/sonnet', { name: 'Sonnet', main: true });
   const haiku = menuRow('anthropic/haiku', { name: 'Haiku', main: true });
   const gemini = menuRow('google/gemini', { name: 'Gemini' });
+
   const disabled = menuRow('google/old', {
     name: 'Old',
     unavailableReason: 'model_disabled',
   });
+
   const disabledMain = menuRow('anthropic/opus', {
     name: 'Opus',
     main: true,
     unavailableReason: 'model_disabled',
   });
+
   const noTools = menuRow('google/gemma', {
     name: 'Gemma',
     toolCalling: false,
   });
+
   const spent = menuRow('anthropic/spent', {
     name: 'Spent',
     main: true,
     exhausted: true,
   });
+
   it.each<[string, MyModel[], string | null, ReturnType<typeof menuNames>]>([
     [
       'main models on top by name, working first; the rest below',
@@ -160,6 +166,7 @@ describe('depthItems', () => {
       ({ level, recommended, costliest }) =>
         `${level}${recommended ? ' recommended' : ''}${costliest ? ' costliest' : ''}`,
     );
+
   it.each<[string, ModelReasoningLevel[], string[]]>([
     [
       'levels go up, medium is recommended, the last is costliest',

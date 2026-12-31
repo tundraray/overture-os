@@ -28,7 +28,9 @@ export function providerState(
   provider: ProviderReadinessInput,
 ): ModelProviderState {
   if (!provider.enabled) return 'disabled';
-  if (PROVIDER_KINDS[provider.kind].keyRequired && provider.apiKey === null)
+  if (PROVIDER_KINDS[provider.kind].keyRequired && provider.apiKey === null) {
     return 'key_missing';
+  }
+
   return 'ready';
 }

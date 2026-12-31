@@ -78,6 +78,7 @@ export class TaskEnder {
       },
       fence: end.fence,
     });
+
     const descendants: StoppedTree =
       end.status === failed
         ? await this.stopLevels(
@@ -85,11 +86,14 @@ export class TaskEnder {
             'parent_failed',
           )
         : { stopped: [], ends: [] };
+
     const delivered = await this.inbox.markDelivered(ended, end.delivers ?? []);
     await this.runEndHooks(ended, delivered);
+
     const revives =
       end.status !== stopped &&
       (await this.inbox.hasPendingRevive(ended.taskId));
+
     // The child's own row is written above, before the notice takes the parent's row: a sibling's end
     // that takes the parent's row after this commit counts this child finished.
     const notice = await this.notifyParent(ended);
@@ -101,6 +105,7 @@ export class TaskEnder {
         fields: { result: null, failure: null },
       });
     }
+
     const record: TaskEndRecord = {
       row,
       from: task.status,
@@ -112,6 +117,7 @@ export class TaskEnder {
       revived: revives,
       stoppedIds: descendants.stopped.map((stoppedTask) => stoppedTask.taskId),
     };
+
     return {
       row,
       stopped: descendants.stopped,
@@ -138,10 +144,12 @@ export class TaskEnder {
     asker: RuntimeTaskRow,
   ): Promise<readonly TaskEndRecord[]> {
     const children = await this.taskRows.listChildren([asker.taskId]);
+
     const { ends } = await this.stopLevels(
       children.filter((child) => child.type === QUESTION_TASK_TYPE),
       'stop',
     );
+
     return ends;
   }
 
@@ -165,6 +173,7 @@ export class TaskEnder {
   ): Promise<StoppedTree> {
     const stoppedTasks: RuntimeTaskRow[] = [];
     const ends: TaskEndRecord[] = [];
+
     for (
       let level = first;
       level.length > 0;
@@ -175,7 +184,9 @@ export class TaskEnder {
           taskId,
           from: UNFINISHED_STATUSES,
         });
+
         if (!task) continue;
+
         const ended = await this.end(task, {
           status: stopped,
           fields: { recoveries: 0 },
@@ -183,10 +194,12 @@ export class TaskEnder {
           ...(level === first && why !== undefined && { failure: why }),
           cause,
         });
+
         stoppedTasks.push(ended.row);
         ends.push(...ended.ends);
       }
     }
+
     return { stopped: stoppedTasks, ends };
   }
 
@@ -210,10 +223,12 @@ export class TaskEnder {
       delivered,
       finishedAt: ended.finishedAt ?? new Date(),
     };
+
     for (const { name, hook } of this.endHooks.list()) {
       const startedAt = Date.now();
       const outcome = await inSavepoint(this.db, () => hook(input));
       if (outcome.ok) continue;
+
       this.logger.error('task end hook failed; its writes rolled back', {
         hook: name,
         taskId: ended.taskId,
@@ -237,8 +252,10 @@ export class TaskEnder {
     child: RuntimeTaskRow,
   ): Promise<InsertedMessage | undefined> {
     if (child.parentId === null || isMidStepQuestion(child)) return undefined;
+
     const finishedAt = child.finishedAt ?? new Date();
     const status = TaskEndStatusSchema.parse(child.status);
+
     const payload: ChildFinishedPayload = {
       taskId: child.taskId,
       status,
@@ -246,6 +263,7 @@ export class TaskEnder {
       ...(child.failure !== null && { failure: child.failure as TaskFailure }),
       durationMs: Math.max(0, finishedAt.getTime() - child.createdAt.getTime()),
     };
+
     return this.inbox.insertMessage({
       recipientId: child.parentId,
       ownerId: child.ownerId,

@@ -5,9 +5,9 @@ import { LanguageSchema } from '../access/identity';
 import { ItemPersonSchema } from './items';
 
 /** The longest comment or reply, in characters. */
-export const COMMENT_TEXT_MAX_LENGTH = 5_000;
+export const COMMENT_TEXT_MAX_LENGTH = 5000;
 /** The longest quoted phrase, in characters. */
-export const COMMENT_QUOTE_MAX_LENGTH = 10_000;
+const COMMENT_QUOTE_MAX_LENGTH = 10_000;
 /** The visible text kept before and after the quote, in characters. */
 export const COMMENT_CONTEXT_LENGTH = 40;
 

@@ -8,9 +8,8 @@
 import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
-import { cn } from '../utils';
-
-import { ShimmerLabel } from './form-parts';
+import { ShimmerLabel } from '../elements';
+import { cn } from '../lib';
 
 /** The line under the title: the artifact's meta line, or "Writing…" with the count while it is written. */
 export type ArtifactCardLine =
@@ -43,6 +42,7 @@ export function ArtifactCard({
   children?: ReactNode;
 }) {
   const lineId = useId();
+
   const body = (
     <>
       <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
@@ -82,6 +82,7 @@ export function ArtifactCard({
       </span>
     </>
   );
+
   const header =
     'flex h-[50px] w-full min-w-0 items-center gap-3 px-3 text-left touch:h-[54px]';
 

@@ -12,6 +12,7 @@ export class SendKeysRepository {
       .values({ userId, sendKey })
       .onConflictDoNothing()
       .returning({ sendKey: sendKeys.sendKey });
+
     return rows.length > 0;
   }
 }

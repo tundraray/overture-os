@@ -8,12 +8,16 @@ import { promisify } from 'node:util';
 
 import type { Logger } from '@overture-os/common';
 
-import { isRunning, stopTree, systemProgram } from '../project-folder/process';
+import {
+  isRunning,
+  isWindows,
+  stopTree,
+  systemProgram,
+} from '../project-folder/process';
 
 import type { CliRun } from './adapter';
 import { cliEnvironment } from './environment';
 
-const isWindows = process.platform === 'win32';
 /** How long the program may take to leave after its input is closed. */
 const LEAVE_MS = 2000;
 
@@ -30,16 +34,21 @@ async function listProcesses(): Promise<Process[]> {
         ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_LIST],
       ]
     : ['ps', ['-A', '-o', 'pid=,ppid=,lstart=']];
+
   const { stdout } = await promisify(execFile)(file, args, {
     windowsHide: true,
     maxBuffer: 16 * 1024 * 1024,
     env: { ...process.env, LC_ALL: 'C' },
   });
+
   return stdout.split(/\r?\n/).flatMap((line) => {
     const [, pid, parent, started] =
       /^\s*(\d+)\s+(\d+)\s+(.+)$/.exec(line) ?? [];
-    if (pid === undefined || parent === undefined || started === undefined)
+
+    if (pid === undefined || parent === undefined || started === undefined) {
       return [];
+    }
+
     const startedAt = isWindows ? Number(started) : Date.parse(started);
     return [{ pid: Number(pid), parent: Number(parent), startedAt }];
   });
@@ -48,19 +57,24 @@ async function listProcesses(): Promise<Process[]> {
 /** Those of `roots` still in the list, and everything they have started. A gone root still names its children. */
 function treesOf(roots: readonly Process[], all: readonly Process[]) {
   const found = new Map<number, Process>();
+
   const visit = (root: Process) => {
     const now = all.find(({ pid }) => pid === root.pid);
     // The number belongs to another process by now.
     if (now && now.startedAt > root.startedAt) return;
     if (now) found.set(now.pid, now);
-    for (const child of all)
+
+    for (const child of all) {
       if (
         child.parent === root.pid &&
         child.startedAt >= (now ?? root).startedAt &&
         !found.has(child.pid)
-      )
+      ) {
         visit(child);
+      }
+    }
   };
+
   for (const root of roots) visit(root);
   return [...found.values()];
 }
@@ -85,18 +99,23 @@ async function endTree(
 ): Promise<void> {
   /** Everything ever seen in the tree: a process that has gone still names those it has started. */
   const seen = new Map([[root.pid, root]]);
+
   const readTree = async () => {
     const alive = treesOf([...seen.values()], await listProcesses());
     for (const process of alive) seen.set(process.pid, process);
     return alive;
   };
+
   try {
     // The tree is read before the program leaves: afterwards nothing ties its descendants to it.
     await readTree();
     const left = new Promise((resolve) => child.once('exit', resolve));
     child.stdin.end();
-    if (isRunning(child))
+
+    if (isRunning(child)) {
       await Promise.race([left, delay(LEAVE_MS, undefined, { ref: false })]);
+    }
+
     // Read again after every round: a process may start another one just before it is ended.
     for (
       let rest = await readTree();
@@ -122,23 +141,28 @@ export function openProgram(
   const env = cliEnvironment();
   let stop = async () => {};
   let stopped = false;
+
   const launch: CliRun['launch'] = (args, own = env) => {
     if (stopped) throw new Error('The program is stopped');
+
     const child = spawn(file, args, {
       cwd: folder,
       env: own,
       windowsHide: true,
       detached: !isWindows,
     });
+
     // A program that has gone breaks the write to its input; its end is seen by `exit`.
     child.stdin.on('error', () => {});
     child.on('error', () => {});
     const { pid } = child;
     if (pid === undefined) throw new Error('The program was not started');
+
     const root = { pid, parent: process.pid, startedAt: Date.now() };
     stop = () => endTree(child, root, logger);
     return child;
   };
+
   return {
     run: { file, folder, env, launch, logger },
     stop: () => {

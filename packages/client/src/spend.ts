@@ -35,7 +35,9 @@ export function createSpendStore({
   return Object.assign(store, {
     load: (): void => {
       if (started) return;
+
       started = true;
+
       api.getSpend().then(
         (spend) => store.setState({ kind: 'ready', spend }, true),
         (error: unknown) => {

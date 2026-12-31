@@ -19,16 +19,14 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { useCliUnavailable } from '../../cli-readiness';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { type LibraryTranslator } from '../../translators';
+} from '../../elements';
+import { builtinName, useAppPlatform, type LibraryTranslator } from '../../lib';
+import { useAdminRight } from '../../lib/shell';
+import { useCliUnavailable } from '../../shared';
 
 import { useCopyRecord } from './copy-record';
 import { DeleteRecordDialog } from './delete-record-dialog';
@@ -61,8 +59,10 @@ function compositionText(
   const released = composition.records.filter(
     (record) => record.draft !== 'new',
   );
+
   const count = (kind: RecordKind): number =>
     released.filter((record) => record.kind === kind).length;
+
   const parts = [
     ...(count('agent') > 0
       ? [t('plugin.agents', { count: count('agent') })]
@@ -74,14 +74,17 @@ function compositionText(
       ? [t('plugin.skills', { count: count('skill') })]
       : []),
   ];
+
   const servers = composition.servers.map((server) => server.name);
-  if (servers.length > 0)
+  if (servers.length > 0) {
     parts.push(
       t('plugin.servers', {
         names: servers.slice(0, NAMED_SYSTEMS).join(', '),
         rest: Math.max(servers.length - NAMED_SYSTEMS, 0),
       }),
     );
+  }
+
   return parts.join(' · ');
 }
 
@@ -90,18 +93,23 @@ type CardNote = { icon: LucideIcon; text: string };
 /** The card's notes: what will happen when the viewer runs the record. */
 function cardNotes(t: LibraryTranslator, record: RecordSummary): CardNote[] {
   const notes: CardNote[] = [];
+
   // The record's and its subagents' systems together: the viewer's run works without each of them.
   const servers = [
     ...new Set(record.missingRights.flatMap((right) => right.servers)),
   ];
-  if (servers.length > 0)
+
+  if (servers.length > 0) {
     notes.push({
       icon: CircleMinus,
       text: systemsText(t, servers, record.kind),
     });
+  }
+
   const model = record.missingRights.find(
     (right) => right.subagent === null && right.model !== null,
   )?.model;
+
   if (model != null) {
     notes.push({
       icon: CircleMinus,
@@ -111,6 +119,7 @@ function cardNotes(t: LibraryTranslator, record: RecordSummary): CardNote[] {
       }),
     });
   }
+
   return notes;
 }
 
@@ -123,11 +132,13 @@ type LibraryCardProps = {
 /** One record of the library: a plugin's card, or the card of an agent, a deep agent or a skill. */
 export function LibraryCard({ record, showSource }: LibraryCardProps) {
   if (record.kind === 'plugin') return <PluginCard record={record} />;
+
   return <DefinitionCard record={record} showSource={showSource} />;
 }
 
 function CardNotes({ notes }: { notes: CardNote[] }) {
   if (notes.length === 0) return null;
+
   return (
     <ul className="flex flex-col gap-0.5">
       {notes.map(({ icon: Icon, text }) => (
@@ -170,6 +181,7 @@ function DefinitionCard({ record, showSource }: LibraryCardProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
   const name = builtinName(record, locale);
+
   // One's own record goes into a plugin the viewer leads; a plugin's record is copied to oneself first.
   const addable =
     useLedPlugins().length > 0 && record.mine && record.plugin === null;
@@ -236,6 +248,7 @@ function PluginCard({ record }: { record: RecordSummary }) {
   const [deleting, setDeleting] = useState(false);
   const t = useTranslations('library');
   const name = builtinName(record, LanguageSchema.parse(useLocale()));
+
   const composition =
     record.composition === null ? '' : compositionText(t, record.composition);
 

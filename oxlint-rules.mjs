@@ -1,6 +1,7 @@
 /** The repository's own lint rules, loaded by `.oxlintrc.json`. */
 
 import { posix } from 'node:path';
+import stylistic from '@stylistic/eslint-plugin';
 
 const LOG_METHODS = new Set(['debug', 'info', 'warn', 'error']);
 
@@ -52,14 +53,18 @@ const noLoggingLoop = {
 /**
  * The folders of a workspace's `src` in layers. The option lists them lowest first; a nested folder is a layer of its
  * own. A file imports only from the folders before its own, each through its index; the files of its own folder it
- * imports directly. Files outside the listed folders stand above them all.
+ * imports directly. Files outside the listed folders stand above them all. The second option names parent folders whose
+ * subfolders have no index: their files are imported directly from anywhere above.
  */
 const folderOrder = {
   meta: {
-    schema: [{ type: 'array', items: { type: 'string' }, uniqueItems: true }],
+    schema: [
+      { type: 'array', items: { type: 'string' }, uniqueItems: true },
+      { type: 'array', items: { type: 'string' }, uniqueItems: true },
+    ],
   },
   create(context) {
-    const [order] = context.options;
+    const [order, direct = []] = context.options;
     const layerOf = (path) => {
       const inside = order.filter((folder) =>
         `${path}/`.startsWith(`${folder}/`),
@@ -69,6 +74,9 @@ const folderOrder = {
     };
     const file = context.filename.replaceAll('\\', '/').split('/src/').at(-1);
     const own = layerOf(file);
+    const isDirect = (folder) =>
+      folder === own.folder ||
+      direct.some((parent) => folder.startsWith(`${parent}/`));
     const check = (node) => {
       const source = node.source?.value;
       if (!source?.startsWith('.')) return;
@@ -81,11 +89,11 @@ const folderOrder = {
           node,
           message: `${own.folder} stands below ${folder ?? 'the files outside the folders'}: it does not import ${target}.`,
         });
-      else if (folder && (folder === target) === (folder === own.folder))
+      else if (folder && (folder === target) === isDirect(folder))
         context.report({
           node,
           message:
-            'Another folder is imported through its index, a file of the same folder directly.',
+            'A folder with an index is imported through it, a file of the same folder or of a folder without one directly.',
         });
     };
     return {
@@ -96,7 +104,43 @@ const folderOrder = {
   },
 };
 
+const blocks = [
+  'multiline-block-like',
+  'multiline-const',
+  'multiline-let',
+  'multiline-expression',
+];
+const padding = stylistic.rules['padding-line-between-statements'];
+
+/**
+ * A blank line around every statement of several lines and after an `if`; a check may stand right under the constant it
+ * checks, and checks in a row together. Of the pairs that match, the last one decides.
+ */
+const blankLines = {
+  ...padding,
+  meta: {
+    ...padding.meta,
+    defaultOptions: [
+      { blankLine: 'always', prev: blocks, next: '*' },
+      { blankLine: 'always', prev: '*', next: blocks },
+      { blankLine: 'always', prev: 'if', next: '*' },
+      {
+        blankLine: 'any',
+        prev: ['singleline-const', 'singleline-let'],
+        next: 'if',
+      },
+      { blankLine: 'any', prev: 'if', next: 'if' },
+      { blankLine: 'any', prev: ['case', 'default'], next: '*' },
+      { blankLine: 'any', prev: '*', next: ['case', 'default'] },
+    ],
+  },
+};
+
 export default {
   meta: { name: 'overture' },
-  rules: { 'no-logging-loop': noLoggingLoop, 'folder-order': folderOrder },
+  rules: {
+    'no-logging-loop': noLoggingLoop,
+    'folder-order': folderOrder,
+    'blank-lines': blankLines,
+  },
 };

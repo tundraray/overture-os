@@ -140,6 +140,7 @@ export function callLog(
   startedAt: number,
 ): CallLog {
   const fields = { ...call, durationMs: Date.now() - startedAt };
+
   switch (execution.kind) {
     case 'done':
       return {
@@ -227,11 +228,14 @@ async function sendWithSignIn(
 > {
   const first = await send();
   if (first.kind !== 'auth_required') return first;
+
   const outcome = await signIn();
   if (outcome === 'aborted') return { kind: 'aborted' };
-  if (outcome !== 'signed_in')
+  if (outcome !== 'signed_in') {
     return { kind: 'auth_required', reason: outcome };
+  }
   if (await isHeld()) return UNREAD_MESSAGE_REFUSAL;
+
   const second = await send();
   return second.kind === 'auth_required'
     ? { kind: 'auth_required', reason: 'rejected_again' }
@@ -242,9 +246,11 @@ async function sendWithSignIn(
 function codeExecution(call: McpCall, response: McpCallEnd): ToolExecution {
   const { server, readOnly } = call.tool.mcp;
   const result = toOutcome(response, { server, readOnly });
+
   const hasValue =
     response.kind === 'result' &&
     (result.outcome === 'success' || result.outcome === 'empty');
+
   return {
     kind: 'done',
     outcome: result.outcome,
@@ -297,8 +303,10 @@ export class McpCalls {
       signIn: (args) => {
         if (!attended) return 'nobody_attends';
         if (!step.signInHolds) return 'ask_to_connect';
-        if (step.authRequiredServers.has(call.tool.mcp.server))
+        if (step.authRequiredServers.has(call.tool.mcp.server)) {
           return 'already_asked';
+        }
+
         return this.signIn.request(this.scopeOf(call, step, args));
       },
       ...(attended
@@ -336,10 +344,13 @@ export class McpCalls {
   ): Promise<ToolExecution | AbortedExecution> {
     const { signal } = step;
     if (signal.aborted) return { kind: 'aborted' };
+
     const args = MCP_ARGS_SCHEMA.parse(call.args);
     const recorded = recordedMcpCall(call, step.logger);
     if (recorded !== null) return recorded;
+
     const { server, tool, readOnly } = call.tool.mcp;
+
     try {
       const end = await sendWithSignIn(
         () =>
@@ -361,11 +372,13 @@ export class McpCalls {
         () => way.signIn(args),
         async () => !readOnly && (await this.unread.holdChangeOf(call.caller)),
       );
+
       if (signal.aborted || end.kind === 'aborted') return { kind: 'aborted' };
       if (end.kind === 'refused') return end;
-      if (end.kind === 'server_gone')
+      if (end.kind === 'server_gone') {
         return { kind: 'refused', reason: 'tool_not_in_definition' };
-      if (end.kind === 'auth_required')
+      }
+      if (end.kind === 'auth_required') {
         step.logger.info('mcp call ended without a sign-in', {
           agentId: call.caller.agentId,
           callId: call.callId,
@@ -373,10 +386,13 @@ export class McpCalls {
           tool,
           reason: end.reason,
         });
+      }
+
       const execution = await way.finish(end);
       return signal.aborted ? { kind: 'aborted' } : execution;
     } catch (error) {
       if (signal.aborted) return { kind: 'aborted' };
+
       throw error;
     }
   }
@@ -393,18 +409,23 @@ export class McpCalls {
     logger: Logger,
   ): Promise<ToolExecution> {
     const { server, tool, readOnly, resourceUri } = call.tool.mcp;
+
     const parts =
       response.kind === 'result'
         ? answerParts(response.result, this.mask)
         : undefined;
+
     const result = toOutcome(response, { server, readOnly }, parts?.shown);
+
     const done = {
       kind: 'done',
       outcome: result.outcome,
       ...(result.reason === undefined ? {} : { failureReason: result.reason }),
       ...(resourceUri === undefined ? {} : { resourceUri }),
     } as const;
+
     if (parts === undefined) return { ...done, text: result.text };
+
     const { shown, links, images } = parts;
     const text = this.mask(result.text);
     const answered = { ...done, links, images } as const;
@@ -412,16 +433,20 @@ export class McpCalls {
       const { storeFromChars } = await readToolResultSettings(
         this.settingsRows,
       );
+
       return { ...answered, text: cutText(text, storeFromChars) };
     }
+
     const stored: StoredToolResult = {
       value: maskValue(scriptValueOf(shown), this.mask),
       text,
     };
+
     if (result.outcome === 'empty') return { ...answered, text, stored };
+
     const settings = await readToolResultSettings(this.settingsRows);
     const forModel = resultForModel(call.callId, stored, settings);
-    if (forModel.stored !== undefined)
+    if (forModel.stored !== undefined) {
       logger.info('tool result wrapped', {
         callId: call.callId,
         server,
@@ -429,6 +454,8 @@ export class McpCalls {
         chars: text.length,
         previewChars: settings.previewChars,
       });
+    }
+
     return { ...answered, text: forModel.text, stored };
   }
 

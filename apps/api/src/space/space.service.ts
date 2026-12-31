@@ -24,16 +24,16 @@ import {
   type SpaceRow,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
+import { AuditLog } from '../audit';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
   pageOf,
-} from '../common/opaque-cursor';
-import { personName } from '../common/person-name';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { assertViewOnly, Audiences } from '../library/records/audiences';
+  personName,
+} from '../common';
+import { IdentityDirectory } from '../identity';
+import { assertViewOnly, Audiences } from '../library';
 
 import { ItemAccess, itemNotFound, liveThreadId } from './item-access';
 
@@ -103,18 +103,22 @@ export class SpaceService {
         : decodeCursor(cursor, SpaceCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
+
     const viewer = await this.identity.viewerOf(viewerId);
     const query = { viewer, group, filter };
+
     const [rows, total] = await Promise.all([
       this.items.page(query, after, SPACE_PAGE_SIZE + 1),
       this.items.count(query),
     ]);
+
     const { page, nextCursor } = pageOf(
       rows,
       SPACE_PAGE_SIZE,
       ({ updatedMs, kind, id }) =>
         ({ at: updatedMs, kind, id }) satisfies SpacePosition,
     );
+
     return {
       items: page.map((row) => SpaceItemSchema.parse(itemFields(row))),
       total,
@@ -150,15 +154,18 @@ export class SpaceService {
   ): Promise<ItemAudience> {
     const item = await this.owned(actor.id, kind, id);
     if (kind === 'file') assertViewOnly(body);
+
     const after = await this.db.transaction(async () => {
       const circle = await this.audiences.replace({
         isAdmin: actor.isAdmin,
         subject: item.subject,
         body,
       });
+
       await this.audit('space_audience', actor.id, item, circle);
       return circle.after;
     });
+
     return this.audiences.named(after);
   }
 
@@ -168,18 +175,22 @@ export class SpaceService {
    */
   async delete(actor: Actor, kind: SharedItemKind, id: string): Promise<void> {
     const item = await this.owned(actor.id, kind, id);
+
     await this.db.transaction(async () => {
       const before = await this.audiences.of(item.subject);
-      if ('documentId' in item.subject)
+      if ('documentId' in item.subject) {
         await this.documents.delete(item.subject.documentId);
-      else if ('fileId' in item.subject)
+      } else if ('fileId' in item.subject) {
         await this.files.delete(item.subject.fileId);
-      if (item.liveThreadId !== null)
+      }
+      if (item.liveThreadId !== null) {
         await signalChange(this.signals, {
           ownerId: item.ownerId,
           threadId: item.liveThreadId,
           kind: 'documents',
         });
+      }
+
       await this.audit('space_delete', actor.id, item, {
         before,
         after: null,
@@ -200,8 +211,10 @@ export class SpaceService {
       kind === 'document'
         ? await this.ownedDocument(actorId, id)
         : await this.ownedFile(actorId, id);
+
     const viewer = await this.identity.viewerOf(actorId);
     if (!(await this.items.isMine(viewer, item))) throw itemNotFound(kind);
+
     return item;
   }
 
@@ -244,6 +257,7 @@ export class SpaceService {
       ownerId: item.ownerId,
       ...holders,
     });
+
     return this.auditLog.record({
       kind,
       actor: actorId,

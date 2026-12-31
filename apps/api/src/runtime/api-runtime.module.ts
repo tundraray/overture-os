@@ -1,11 +1,6 @@
-import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import {
-  assertNoPendingMigrations,
-  DATABASE_CONNECTION,
-  type DatabaseConnection,
-} from '@overture-os/db';
 import { RuntimeModule } from '@overture-os/runtime';
 
 import { readRuntimeSettings } from './runtime-settings';
@@ -16,9 +11,8 @@ import { readRuntimeSettings } from './runtime-settings';
  * the application logger and the system clock. Upper modules register their handlers and event
  * consumers in their `onModuleInit`.
  *
- * Phases: `onModuleInit` — the migration check (never applies); `onApplicationBootstrap` — the
- * workers start (`RuntimeWorkers`); `beforeApplicationShutdown` — the workers stop; the pool
- * closes after it, in `onApplicationShutdown` of `DbModule`.
+ * Phases: `onApplicationBootstrap` — the workers start (`RuntimeWorkers`);
+ * `beforeApplicationShutdown` — the workers stop; the pool closes after it, in `onApplicationShutdown` of `DbModule`.
  */
 @Module({
   imports: [
@@ -29,12 +23,4 @@ import { readRuntimeSettings } from './runtime-settings';
     }),
   ],
 })
-export class ApiRuntimeModule implements OnModuleInit {
-  constructor(
-    @Inject(DATABASE_CONNECTION) private readonly database: DatabaseConnection,
-  ) {}
-
-  async onModuleInit(): Promise<void> {
-    await assertNoPendingMigrations(this.database.pool);
-  }
-}
+export class ApiRuntimeModule {}

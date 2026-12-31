@@ -11,8 +11,7 @@ import { defer, finalize, map, type Observable } from 'rxjs';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { EventsQuerySchema, type EventsQuery } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
+import { ZodValidationPipe, type AuthedRequest } from '../../common';
 
 import { parseWatch } from './live-filter';
 import { LiveHub } from './live-hub';

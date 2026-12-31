@@ -53,9 +53,11 @@ export class AppRecordsRepository {
     query: AppRecordsQuery,
   ): Promise<AppRecordRow[]> {
     const direction = query.order === 'desc' ? desc : asc;
+
     const orderColumn =
       SERVER_COLUMNS.get(query.orderBy) ??
       sql`${appRecords.data} -> ${storableText(query.orderBy)}`;
+
     return this.db.client
       .select()
       .from(appRecords)
@@ -83,7 +85,9 @@ export class AppRecordsRepository {
       .insert(appRecords)
       .values({ ...ref, data })
       .returning();
+
     if (row === undefined) throw new Error('app record insert returned no row');
+
     return row;
   }
 
@@ -101,6 +105,7 @@ export class AppRecordsRepository {
       })
       .where(and(inCollection(ref), eq(appRecords.id, id)))
       .returning();
+
     return row;
   }
 
@@ -110,6 +115,7 @@ export class AppRecordsRepository {
       .delete(appRecords)
       .where(and(inCollection(ref), eq(appRecords.id, id)))
       .returning({ id: appRecords.id });
+
     return rows.length > 0;
   }
 }

@@ -4,6 +4,7 @@ import { LocalActionRuns, type LocalAction } from './local-action-runs';
 import type { LocalActionAnswer, LocalActionRun } from './local-actions';
 
 const STORE_FROM_CHARS = 1000;
+
 const READ: LocalAction = {
   name: 'read_file',
   title: 'Read file',
@@ -13,6 +14,7 @@ const READ: LocalAction = {
   executor: 'local',
   timeoutSeconds: 30,
 };
+
 const CHANGE: LocalAction = { ...READ, name: 'run_program', changes: true };
 const SECRET = 'sk-1234';
 
@@ -53,6 +55,7 @@ function launched(
     },
     (text) => text.replaceAll(SECRET, '***'),
   );
+
   return runs.launch({
     action,
     ownerId: 'user-1',
@@ -152,10 +155,12 @@ describe("the end of a call on the user's computer", () => {
     });
 
     if (end.kind !== 'done') throw new Error('the call was refused');
+
     expect(end).toMatchObject({
       outcome: 'tool_error',
       interruption: 'timed_out',
     });
+
     expect(end.text.length).toBeLessThanOrEqual(STORE_FROM_CHARS);
     const program = JSON.parse(end.text) as { output: string };
     expect(program).toMatchObject({ exitCode: 1 });

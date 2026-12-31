@@ -16,27 +16,32 @@ it('a zone that changed after the user was read reaches the server, each zone on
   const sent: unknown[] = [];
   let refused = false;
   let reconnect = (): void => undefined;
+
   const live = {
     onReady: (listener: () => void) => {
       reconnect = listener;
       return () => undefined;
     },
   };
+
   server.use(
     http.put('/api/auth/me/time-zone', async ({ request }) => {
       sent.push(await request.json());
       return new HttpResponse(null, { status: refused ? 500 : 204 });
     }),
   );
+
   const store = createCurrentUserStore({
     read: () => Promise.resolve(currentUser({ timeZone: 'Europe/Berlin' })),
     logger: silentLogger,
   });
+
   const inZone = (timeZone: string) => (
     <IntlProvider locale="en" timeZone={timeZone}>
       <TimeZoneSync currentUser={store} live={live} />
     </IntlProvider>
   );
+
   const { rerender } = render(inZone('Europe/Berlin'));
   await waitFor(() => expect(store.getState().user).not.toBeNull());
 
@@ -45,6 +50,7 @@ it('a zone that changed after the user was read reaches the server, each zone on
   await waitFor(() => expect(sent).toEqual([{ timeZone: 'Asia/Tokyo' }]));
 
   rerender(inZone('Europe/Berlin'));
+
   await waitFor(() =>
     expect(sent).toEqual([
       { timeZone: 'Asia/Tokyo' },
@@ -56,8 +62,10 @@ it('a zone that changed after the user was read reaches the server, each zone on
   rerender(inZone('America/New_York'));
   await waitFor(() => expect(sent).toHaveLength(3));
   refused = false;
+
   await waitFor(() => {
     reconnect();
+
     expect(sent.slice(2)).toEqual([
       { timeZone: 'America/New_York' },
       { timeZone: 'America/New_York' },

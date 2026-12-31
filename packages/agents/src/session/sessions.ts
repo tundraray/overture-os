@@ -25,7 +25,6 @@ import {
   type RootConversationRow,
   type SessionPatch,
 } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
 import { ACCESS_GATE, type AccessGate } from '../shared';
 
@@ -239,6 +238,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
   if (row.title === null || row.updatedAt === null) {
     throw new Error(`Session ${row.rootId} is not a root session`);
   }
+
   return {
     rootId: row.rootId,
     ownerId: row.ownerId,
@@ -334,7 +334,6 @@ export class Sessions {
   constructor(
     @Inject(ConversationsRepository)
     private readonly rows: ConversationsRepository,
-    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'model'>,
   ) {}
 
@@ -350,9 +349,11 @@ export class Sessions {
     const { taskId, ownerId } = task;
     const { run } = start;
     const root = task.parentId === null;
+
     const firstRun = root
       ? false
       : !(await this.rows.ranBefore(ownerId, run.version.agentId, taskId));
+
     await this.rows.create(
       {
         id: taskId,
@@ -377,7 +378,7 @@ export class Sessions {
         ...(start.trackerTaskId === undefined
           ? {}
           : { trackerTaskId: start.trackerTaskId }),
-        sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
+        sentAt: root ? (start.sentAt ?? new Date().toISOString()) : null,
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],
         context:
@@ -407,18 +408,22 @@ export class Sessions {
   ): Promise<ReasoningLevel> {
     if (task.parentId !== null) {
       const parent = await this.rows.find(task.parentId);
-      if (parent === undefined)
+      if (parent === undefined) {
         throw new Error(
           `Session ${task.taskId} has no parent ${task.parentId}`,
         );
+      }
+
       return ReasoningLevelSchema.parse(parent.reasoning);
     }
     if (start.reasoning !== undefined) return start.reasoning;
+
     const verdict = await this.access.model(
       task.ownerId,
       start.run.model,
       task.ownerId,
     );
+
     return verdict.kind === 'allowed'
       ? recommendedReasoningLevel(verdict.reasoningLevels)
       : ReasoningLevelSchema.enum.off;

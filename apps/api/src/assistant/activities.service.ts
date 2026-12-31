@@ -16,10 +16,8 @@ import {
   type TrackerTaskRunListRow,
 } from '@overture-os/db';
 
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { TaskReader } from '../tracker/task-reader';
-import { stateOf, whenOf } from '../tracker/tracker-view';
+import { httpError, isUuid } from '../common';
+import { stateOf, TaskReader, whenOf } from '../tracker/state';
 
 import { ActivityLinksService } from './activity-links.service';
 import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
@@ -91,10 +89,12 @@ export class ActivitiesService {
   ): Promise<ActivityRow | undefined> {
     const before = await this.activities.findOwned(id, ownerId);
     if (before === undefined) return undefined;
+
     const status =
       change.status === undefined || change.status === before.status
         ? null
         : change.status;
+
     return this.activities.update(id, ownerId, change, {
       text: entry,
       status,
@@ -104,6 +104,7 @@ export class ActivitiesService {
 
   async list(ownerId: string): Promise<ActivitySummary[]> {
     const rows = await this.activities.listOwned(ownerId);
+
     const [work, lastRuns] = await Promise.all([
       this.linkedWork(rows, ownerId),
       this.taskReader.lastRuns(
@@ -111,6 +112,7 @@ export class ActivitiesService {
         ownerId,
       ),
     ]);
+
     return rows.map((row) => summaryOf(row, work, lastRuns));
   }
 
@@ -118,13 +120,16 @@ export class ActivitiesService {
     const row = isUuid(id)
       ? await this.activities.findOwned(id, ownerId)
       : undefined;
+
     if (row === undefined) throw httpError('ACTIVITY_NOT_FOUND');
+
     const [work, lastRuns, entries, shown] = await Promise.all([
       this.linkedWork([row], ownerId),
       this.taskReader.lastRuns([id], ownerId),
       this.activities.entries(id, ownerId),
       this.links.shown(row.links, ownerId),
     ]);
+
     return {
       ...summaryOf(row, work, lastRuns),
       goal: row.goal,
@@ -148,6 +153,7 @@ export class ActivitiesService {
         .filter(({ status }) => status === in_progress)
         .flatMap(({ links }) => links),
     );
+
     const rootIds = [
       ...new Set(
         targets.flatMap((target) =>
@@ -157,14 +163,17 @@ export class ActivitiesService {
         ),
       ),
     ];
+
     const taskIds = new Set(
       targets.flatMap((target) => (target.kind === 'task' ? [target.id] : [])),
     );
+
     const [trees, unfinished, waitingTaskIds] = await Promise.all([
       this.tasks.listTrees(rootIds, ownerId),
       this.tasks.listUnfinished(rootIds, ownerId),
       this.waitingAmong([...taskIds], ownerId),
     ]);
+
     return { trees, unfinished, waitingTaskIds };
   }
 
@@ -175,10 +184,12 @@ export class ActivitiesService {
     const rows = await Promise.all(
       taskIds.map((id) => this.trackerTasks.findListed(id, ownerId)),
     );
+
     const readings = await this.taskReader.read(
       rows.flatMap((row) => row ?? []),
       ownerId,
     );
+
     return new Set(
       readings
         .filter((reading) => stateOf(reading) === 'waiting_for_you')

@@ -100,6 +100,7 @@ export function createSearchStore({
     openedKey: null,
     threadId: null,
   }));
+
   const { getState: get, setState: set } = store;
 
   /** The query options of every page: the conversation searched alone, when there is one. */
@@ -127,6 +128,7 @@ export function createSearchStore({
 
   const cancelTimer = (): void => {
     if (timer !== undefined) clearTimeout(timer);
+
     timer = undefined;
   };
 
@@ -134,33 +136,42 @@ export function createSearchStore({
     cancelTimer();
     const q = trimmed(get().query);
     if (q.length < SEARCH_MIN_LENGTH) return;
+
     requestNo += 1;
     const number = requestNo;
     searched = q;
     set({ status: 'loading', loadingMore: false, loadMoreFailed: false });
     const started = performance.now();
+
     try {
       const page = await api.searchConversations(q, {
         archived,
         ...scopeOf(),
       });
+
       if (number !== requestNo) return;
+
       const matches = placesOf(page.matches);
       set({ status: 'ready', matches, nextCursor: page.nextCursor });
       // The find bar opens the newest match at once, and with none drops the old mark.
       if (get().threadId === null) return;
+
       const [newest] = matches;
       if (newest === undefined) {
         set({ openedKey: null });
         feedTargets.open(null);
-      } else open(newest, 1);
+      } else {
+        open(newest, 1);
+      }
     } catch (error) {
       if (number !== requestNo) return;
+
       // The query text is the user's own words: never logged.
       logger.warn('conversation search failed', {
         durationMs: Math.round(performance.now() - started),
         ...describeApiError(error),
       });
+
       set({ status: 'failed' });
     }
   }
@@ -169,6 +180,7 @@ export function createSearchStore({
     cancelTimer();
     requestNo += 1;
     searched = '';
+
     set({
       status: 'idle',
       matches: [],
@@ -191,6 +203,7 @@ export function createSearchStore({
       cancelTimer();
       return;
     }
+
     cancelTimer();
     timer = setTimeout(() => void search(), SEARCH_DEBOUNCE_MS);
   }
@@ -198,16 +211,20 @@ export function createSearchStore({
   async function loadMore(): Promise<void> {
     const { status, nextCursor, loadingMore } = get();
     if (status !== 'ready' || nextCursor === null || loadingMore) return;
+
     const number = requestNo;
     set({ loadingMore: true, loadMoreFailed: false });
     const started = performance.now();
+
     try {
       const page = await api.searchConversations(searched, {
         cursor: nextCursor,
         archived,
         ...scopeOf(),
       });
+
       if (number !== requestNo) return;
+
       set((state) => ({
         matches: [...state.matches, ...placesOf(page.matches)],
         nextCursor: page.nextCursor,
@@ -215,16 +232,19 @@ export function createSearchStore({
       }));
     } catch (error) {
       if (number !== requestNo) return;
+
       logger.warn('conversation search load more failed', {
         durationMs: Math.round(performance.now() - started),
         ...describeApiError(error),
       });
+
       set({ loadingMore: false, loadMoreFailed: true });
     }
   }
 
   function open(match: ConversationMatch, position: number): void {
     set({ openedKey: matchKey(match) });
+
     if (match.place === 'title') {
       // A title match opens its conversation as usual: no feed target, so the open is logged here.
       logger.info('conversation search match opened', {
@@ -232,12 +252,15 @@ export function createSearchStore({
         position,
         found: true,
       });
+
       feedTargets.open(null);
       return;
     }
     // Focus is left to the found place, which the agent's feed focuses once it is drawn.
-    if (match.agent !== null)
+    if (match.agent !== null) {
       panel.open(match.threadId, { kind: 'agent', ...match.agent }, null, null);
+    }
+
     feedTargets.open({
       kind: 'place',
       source:

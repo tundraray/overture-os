@@ -10,10 +10,9 @@ import {
   type ScriptedModel,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
-import type { LogRecord } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import type { DeepAgentContent } from '@overture-os/contracts';
-import type { Database } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 
 import {
   childReportsOf,
@@ -23,6 +22,8 @@ import {
   historyOf,
   setRootRecord,
   START_TEST_DEEP_AGENT,
+  startedChild,
+  startedChildrenOf,
   taskCall,
   TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
@@ -30,7 +31,6 @@ import {
   testDeepAgent,
   testRecord,
   testSubagent,
-  toolCallRowsOf,
   waitForStatus,
   waitForTaskStatus,
   ZOMBIE_RUNTIME,
@@ -58,34 +58,6 @@ function startAgent(args: {
   return { tool: 'start_agent', args };
 }
 
-/** Agents the agent started, in the order of its starting calls (`start_agent`, `start_test_deep_agent`). */
-async function startedChildrenOf(
-  harness: AgentsHarness,
-  agentId: string,
-): Promise<string[]> {
-  const calls = await toolCallRowsOf(harness.db, agentId);
-  return calls.flatMap((call) =>
-    call.childTaskId === null ? [] : [call.childTaskId],
-  );
-}
-
-/** Waits until the agent has started `count` children (1 by default) and returns the last of them. */
-async function startedChild(
-  harness: AgentsHarness,
-  agentId: string,
-  count = 1,
-): Promise<string> {
-  const children = await waitFor(
-    () => startedChildrenOf(harness, agentId),
-    (started) => started.length >= count,
-    `child ${count} of agent ${agentId}`,
-  );
-  const child = children[count - 1];
-  if (child === undefined)
-    throw new Error(`agent ${agentId} started no child ${count}`);
-  return child;
-}
-
 /**
  * The scripted model with `lineOf`, which gives a call as `<prompt> | <model> | <tool>, …`, the prompt being the
  * record's own text before the package's preamble.
@@ -98,6 +70,7 @@ function withPrompts(scripted: ScriptedModel): {
     model: scripted,
     lineOf: (call) => {
       if (call === undefined) return 'no call';
+
       const prompt = promptOf(call);
       return `${prompt} | ${call.model} | ${call.toolNames.join(', ')}`;
     },
@@ -112,6 +85,7 @@ async function ownerRowCounts(
   const { rows } = await db.execute(sql`
     SELECT (SELECT count(*) FROM app.runtime_tasks WHERE owner_id = ${ownerId})::int AS tasks,
            (SELECT count(*) FROM app.conversations WHERE owner_id = ${ownerId})::int AS sessions`);
+
   return { tasks: Number(rows[0]?.tasks), sessions: Number(rows[0]?.sessions) };
 }
 
@@ -151,6 +125,7 @@ const TEAM_V1_LINES = [
   'c (up to 1 runs): Writes the customer note.',
   GENERAL_PURPOSE_LINE,
 ];
+
 const TEAM_V2_LINES = [
   'a (up to 1 runs): Reads the incident timeline and the deploy log (version 2).',
   'b (up to 2 runs): Checks the payment logs.',
@@ -209,8 +184,10 @@ function teamV2(): DeepAgentContent {
 }
 
 const FIRST_RUN_TASK = 'Review the incident of Monday.';
+
 const FIRST_ANSWER =
   'Review: the timeline, the logs and the note agree - a bad deploy at 10:40.';
+
 const SECOND_RUN_TASK = 'Review the incident of Tuesday.';
 const SECOND_ANSWER = 'Review: the timeline shows a second deploy.';
 
@@ -239,6 +216,7 @@ async function startDeepAgentRun(
   task: string,
 ): Promise<{ rootId: string; deepAgentId: string }> {
   const conversation = `Start the deep agent: ${task}`;
+
   model.script(
     { task: conversation },
     [
@@ -257,11 +235,13 @@ async function startDeepAgentRun(
     ],
     { thereafter: { text: 'noted' } },
   );
+
   const { agentId: rootId } = await harness.sessions.start({
     ownerId,
     prompt: conversation,
     description: conversation,
   });
+
   return { rootId, deepAgentId: await startedChild(harness, rootId) };
 }
 
@@ -274,15 +254,18 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
       const anya = await newUser();
       const boris = await newUser();
       const library = createLibraryDouble();
+
       const recordR = testRecord('log digest', {
         ownerId: anya,
         everyone: false,
         viewers: [boris],
         prompt: 'Digest prompt, version 1.',
       });
+
       const recordId = library.add(recordR);
       const childHeld = createLatch();
       const { model, lineOf } = withPrompts(createScriptedModel());
+
       const firstAsk = model.script(
         { task: 'Run the digest' },
         [
@@ -298,6 +281,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const secondAsk = model.script(
         { task: 'Run the digest again' },
         [
@@ -313,20 +297,25 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const digest = model.script({ task: 'Digest task' }, [
         { calls: [LIST_AGENTS], latch: childHeld },
         { calls: [LIST_AGENTS] },
         { text: 'report of the first digest' },
         { text: 'report of the restarted digest' },
       ]);
+
       const secondDigest = model.script({ task: 'Second digest task' }, [
         { text: 'report of the second digest' },
       ]);
+
       const newConversation = model.script({ task: 'A new conversation' }, [
         { text: 'hello' },
       ]);
+
       const options = { model, library, access: {} };
       const harnesses: AgentsHarness[] = [];
+
       try {
         // Instance A: one slot, a sweeper that never passes again
         const zombie = await createAgentsHarness({
@@ -337,12 +326,15 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           }),
           runtimeConfig: ZOMBIE_RUNTIME,
         });
+
         harnesses.push(zombie);
+
         const { agentId: rootId } = await zombie.sessions.start({
           ownerId: boris,
           prompt: 'Run the digest',
           description: 'conversation before the edit',
         });
+
         const firstChildId = await startedChild(zombie, rootId);
         await childHeld.reached();
 
@@ -359,6 +351,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
             },
           },
         });
+
         await setRootRecord(
           library,
           testRecord('chat', {
@@ -375,11 +368,13 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         await firstAsk.called(2);
         await waitForTaskStatus(restarted, rootId, boris, 'waiting');
         childHeld.open();
+
         await waitFor(
           () => notCurrentLogsOf(zombie, firstChildId),
           (records) => records.length > 0,
           'the late step result of instance A to be refused',
         );
+
         // Instance A is the dead process: one process executes steps, so its workers stop here. Left running, its
         // freed slot claims the root's next step on the object A kept from before the takeover, and B's sweeper
         // requeues that step as a lost one.
@@ -392,6 +387,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           `Digest prompt, version 1. | ${TEST_MODEL_DEFAULT} | task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
           `Digest prompt, version 1. | ${TEST_MODEL_DEFAULT} | task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
         ]);
+
         expect(
           historyLines(await historyOf(restarted, firstChildId, boris)),
         ).toEqual([
@@ -400,12 +396,14 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           'tool_result: list_agents refused tool_not_in_definition',
           'model_answer: report of the first digest []',
         ]);
+
         // When: Boris's root, created before the chat edit, gets a message and starts R again
         await restarted.sessions.send({
           agentId: rootId,
           ownerId: boris,
           text: 'Run the digest again',
         });
+
         const secondChildId = await startedChild(restarted, rootId, 2);
         await waitForTaskStatus(restarted, secondChildId, boris, 'completed');
 
@@ -413,11 +411,14 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         expect(secondDigest.calls.map(lineOf)).toEqual([
           `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, read_agent_history, task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
         ]);
+
         const firstView = await restarted.sessions.get(firstChildId, boris);
         const secondView = await restarted.sessions.get(secondChildId, boris);
+
         expect([firstView.origin?.recordId, firstView.origin?.version]).toEqual(
           [recordId, 1],
         );
+
         expect([
           secondView.origin?.recordId,
           secondView.origin?.version,
@@ -427,6 +428,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         expect(lineOf(secondAsk.calls[0]).split(' | ')[0]).toBe(
           'Chat prompt, version 1.',
         );
+
         expect(
           new Set(
             [...firstAsk.calls, ...secondAsk.calls].map(
@@ -440,20 +442,25 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           agentId: firstChildId,
           ownerId: boris,
         });
+
         await waitForTaskStatus(restarted, restartId, boris, 'completed');
 
         // Then: a new agent under the same root on version 2, asked of the library for Boris
         expect(lineOf(digest.calls[3])).toBe(
           `Digest prompt, version 2. | ${TEST_MODEL_CHOSEN} | list_agents, read_agent_history, task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
         );
+
         expect(inputLines(digest.calls[3]?.messages ?? [])).toEqual([
           'user: Digest task',
         ]);
+
         const restartView = await restarted.sessions.get(restartId, boris);
+
         expect([restartView.parentId, restartView.origin?.version]).toEqual([
           rootId,
           2,
         ]);
+
         expect(library.resolveCalls.at(-1)).toEqual({
           viewerId: boris,
           recordId,
@@ -465,6 +472,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           prompt: 'A new conversation',
           description: 'conversation after the edit',
         });
+
         await newConversation.called(1);
 
         // Then: it runs on chat version 2
@@ -487,6 +495,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
       // the deep agent and the forker are then held in a model call, so they stay unfinished parents
       const boris = await newUser();
       const library = createLibraryDouble();
+
       const deepAgentRecordId = library.add({
         kind: 'deep_agent',
         name: 'restart deep agent',
@@ -517,19 +526,24 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           skills: [],
         },
       });
+
       const forkerRecord = testRecord('forker', {
         prompt: 'Forker prompt, version 1.',
         tools: ['start_agent'],
       });
+
       const forkerRecordId = library.add(forkerRecord);
       const leafRecordId = library.add(testRecord('leaf'));
       const deepAgentHeld = createLatch();
       const forkerHeld = createLatch();
+
       const modelRefusals: Record<
         string,
         Record<string, typeof MODEL_NOT_ALLOWED>
       > = {};
+
       const { model, lineOf } = withPrompts(createScriptedModel());
+
       model.script(
         { task: 'Start the restart tree' },
         [
@@ -558,6 +572,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ],
         { thereafter: { text: 'noted' } },
       );
+
       model.script(
         { task: 'Coordinate the plan' },
         [
@@ -572,10 +587,12 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ],
         { thereafter: { text: 'deep agent holds', latch: deepAgentHeld } },
       );
+
       const planner = model.script({ task: 'Plan the work' }, [
         { text: 'plan' },
         { text: 'plan of the restarted subagent' },
       ]);
+
       model.script(
         { task: 'Fork yourself' },
         [
@@ -591,11 +608,14 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ],
         { thereafter: { text: 'forker holds', latch: forkerHeld } },
       );
+
       const fork = model.script({ task: 'Fork task' }, [
         { text: 'report of the fork' },
         { text: 'report of the restarted fork' },
       ]);
+
       model.script({ task: 'Leaf task' }, [{ text: 'report of the leaf' }]);
+
       const harness = await createAgentsHarness({
         model,
         library,
@@ -604,17 +624,21 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         deepAgentStarter: true,
         ownerModelRefusals: modelRefusals,
       });
+
       try {
         const { agentId: rootId } = await harness.sessions.start({
           ownerId: boris,
           prompt: 'Start the restart tree',
           description: 'restart tree',
         });
+
         await startedChild(harness, rootId, 3);
+
         const [deepAgentId, forkerId, leafId] = await startedChildrenOf(
           harness,
           rootId,
         );
+
         if (
           deepAgentId === undefined ||
           forkerId === undefined ||
@@ -622,6 +646,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ) {
           throw new Error('the root started no deep agent, forker and leaf');
         }
+
         const plannerId = await startedChild(harness, deepAgentId);
         const forkId = await startedChild(harness, forkerId);
         await waitForTaskStatus(harness, plannerId, boris, 'completed');
@@ -629,6 +654,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         await waitForTaskStatus(harness, leafId, boris, 'completed');
         await deepAgentHeld.reached();
         await forkerHeld.reached();
+
         // Given: the fork ran on the forker's snapshot and saw its history up to the start call
         expect(inputLines(fork.calls[0]?.messages ?? [])).toEqual([
           'user: Fork yourself',
@@ -638,6 +664,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         // When: the subagent's deep agent is deleted, the forker's record gets version 2,
         // and the subagent and the fork are restarted from scratch
         library.remove(deepAgentRecordId);
+
         library.edit(forkerRecordId, {
           body: {
             kind: 'agent',
@@ -647,44 +674,56 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
             },
           },
         });
+
         const resolvedBefore = library.resolveCalls.length;
+
         const { agentId: plannerRestartId } = await harness.sessions.restart({
           agentId: plannerId,
           ownerId: boris,
         });
+
         await waitForTaskStatus(harness, plannerRestartId, boris, 'completed');
+
         const { agentId: forkRestartId } = await harness.sessions.restart({
           agentId: forkId,
           ownerId: boris,
         });
+
         await waitForTaskStatus(harness, forkRestartId, boris, 'completed');
 
         // Then: neither restart asked the library
         expect(library.resolveCalls).toHaveLength(resolvedBefore);
+
         // Then: the subagent restarted on its own snapshot although its deep agent is gone
         expect(planner.calls.map(lineOf)).toEqual([
           `Planner prompt. | ${TEST_MODEL_CHOSEN} | task_create, task_update, task_get, task_list, ${NOTEPAD_TOOLS_LINE}, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
           `Planner prompt. | ${TEST_MODEL_CHOSEN} | task_create, task_update, task_get, task_list, ${NOTEPAD_TOOLS_LINE}, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
         ]);
+
         const plannerRestart = await harness.sessions.get(
           plannerRestartId,
           boris,
         );
+
         expect([
           plannerRestart.parentId,
           plannerRestart.origin?.recordId,
           plannerRestart.origin?.version,
           plannerRestart.origin?.subagent,
         ]).toEqual([deepAgentId, deepAgentRecordId, 1, 'planner']);
+
         // Then: the fork restarted on the forker's snapshot of version 1, without the forker's history
         expect(fork.calls.map(lineOf)).toEqual([
           `Forker prompt, version 1. | ${TEST_MODEL_DEFAULT} | start_agent, task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
           `Forker prompt, version 1. | ${TEST_MODEL_DEFAULT} | start_agent, task_create, task_update, task_get, task_list, ask_user, read_skill, read_tool_result, search_tool_result, read_file, save_file, run_code, load_tools`,
         ]);
+
         expect(inputLines(fork.calls[1]?.messages ?? [])).toEqual([
           'user: Fork task',
         ]);
+
         const forkRestart = await harness.sessions.get(forkRestartId, boris);
+
         expect([forkRestart.parentId, forkRestart.forkedFrom]).toEqual([
           forkerId,
           null,
@@ -695,14 +734,18 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           tasks: 8,
           sessions: 8,
         });
+
         library.remove(leafRecordId);
+
         await expect(
           harness.sessions.restart({ agentId: leafId, ownerId: boris }),
         ).rejects.toMatchObject({
           code: 'START_REFUSED',
           refusal: { reason: 'record_unavailable', model: null },
         });
+
         modelRefusals[boris] = { [TEST_MODEL_CHOSEN]: MODEL_NOT_ALLOWED };
+
         await expect(
           harness.sessions.restart({ agentId: plannerId, ownerId: boris }),
         ).rejects.toMatchObject({
@@ -729,6 +772,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
       const boris = await newUser();
       const ana = await newUser();
       const library = createLibraryDouble();
+
       const deepAgentId = library.add(
         testDeepAgent(TEAM_NAME, teamV1(), {
           ownerId: ana,
@@ -737,8 +781,10 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           viewers: [boris],
         }),
       );
+
       const model = createScriptedModel();
       const held = createLatch();
+
       const firstRun = model.script(
         { task: FIRST_RUN_TASK },
         [
@@ -763,17 +809,21 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         // The three task calls wake the deep agent once, with all three answers.
         { thereafter: { text: FIRST_ANSWER } },
       );
+
       const subagentA = model.script({ task: 'Read the timeline (run one).' }, [
         { text: 'The timeline is read.' },
       ]);
+
       const subagentB = model.script(
         { task: 'Check the payment logs (run one).' },
         [{ text: 'The logs are checked.' }],
       );
+
       const subagentC = model.script(
         { task: 'Write the customer note (run one).' },
         [{ text: 'The note is written.' }],
       );
+
       const harness = await createAgentsHarness({
         model,
         library,
@@ -781,6 +831,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         root: testRecord('chat'),
         deepAgentStarter: true,
       });
+
       try {
         // When: Boris's conversation starts the deep agent; its first call is held
         const first = await startDeepAgentRun(
@@ -790,13 +841,16 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           deepAgentId,
           FIRST_RUN_TASK,
         );
+
         await held.reached();
 
         // Then: the deep agent starts from its record's prompt, writes the answer itself and sees each subagent's line and limit
         const firstCall = firstRun.calls[0];
+
         expect(firstCall?.instructions).toMatch(
           /^Core working policy \(defaults;/,
         );
+
         expect(promptOf(firstCall)).toBe('You review incidents, version 1.');
         expect(firstCall?.instructions).toContain(WRITES_ANSWER_ITSELF);
         expect(teamLinesOf(firstCall)).toEqual(TEAM_V1_LINES);
@@ -805,6 +859,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         library.edit(deepAgentId, {
           body: { kind: 'deep_agent', content: teamV2() },
         });
+
         const readsBefore = library.resolveCalls.length;
         held.open();
 
@@ -820,12 +875,14 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
             subagent: null,
           },
         });
+
         expect(library.resolveCalls.slice(readsBefore)).toEqual([]);
 
         // Then: the three subagents ran on the version-1 copy
         const team = (await harness.sessions.list(first.rootId, boris)).filter(
           (view) => view.parentId === first.deepAgentId,
         );
+
         expect(
           team
             .map(({ name, status, origin }) => ({
@@ -840,6 +897,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           { name: 'b', status: 'completed', version: 1, subagent: 'b' },
           { name: 'c', status: 'completed', version: 1, subagent: 'c' },
         ]);
+
         expect(
           [subagentA, subagentB, subagentC].map((script) =>
             promptOf(script.calls[0]),
@@ -852,6 +910,7 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
 
         // Then: every later input of the deep agent still holds the version-1 prompt and team
         expect(firstRun.calls.length).toBeGreaterThan(1);
+
         for (const call of firstRun.calls) {
           expect(promptOf(call)).toBe('You review incidents, version 1.');
           expect(teamLinesOf(call)).toEqual(TEAM_V1_LINES);
@@ -863,11 +922,13 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
             (entry) => entry.kind === 'notice',
           ),
         ).toEqual([]);
+
         const firstReports = await waitFor(
           () => childReportsOf(harness, first.rootId, boris),
           (reports) => reports.length > 0,
           'the report of the first run at the root',
         );
+
         expect(
           firstReports.map(({ agentId, status, text }) => ({
             agentId,
@@ -897,10 +958,12 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
           ],
           { thereafter: { text: SECOND_ANSWER } },
         );
+
         const subagentASecond = model.script(
           { task: 'Read the timeline (run two).' },
           [{ text: 'The timeline is read again.' }],
         );
+
         const second = await startDeepAgentRun(
           harness,
           model,
@@ -915,10 +978,13 @@ describe('library agents at run time: agents package (real runtime + Postgres, s
         ).toMatchObject({
           origin: { recordId: deepAgentId, version: 2, subagent: null },
         });
+
         expect(promptOf(secondRun.calls[0])).toBe(
           'You review incidents, version 2.',
         );
+
         expect(teamLinesOf(secondRun.calls[0])).toEqual(TEAM_V2_LINES);
+
         expect(promptOf(subagentASecond.calls[0])).toBe(
           'You are subagent a of team version 2.',
         );

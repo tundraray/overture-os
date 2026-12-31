@@ -66,6 +66,7 @@ export async function asAgent<T>(work: Promise<T>): Promise<T> {
     if (error instanceof RuntimeError && error.code === 'TASK_NOT_FOUND') {
       throw new AgentsError('AGENT_NOT_FOUND', error.message, { cause: error });
     }
+
     throw error;
   }
 }
@@ -85,6 +86,7 @@ export async function agentTask(
 ): Promise<Task> {
   const task = await asAgent(tasks.get(agentId, ownerId));
   if (isQuestion(task) || isScript(task)) throw agentNotFound(agentId);
+
   return task;
 }
 

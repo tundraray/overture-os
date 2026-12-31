@@ -7,18 +7,19 @@ import {
   createFeedStore,
   NEW_THREAD_TARGET,
   type FeedStore,
-  type Pill,
   type SendFailure,
   type ThreadsApiClient,
 } from '@overture-os/client';
-import type { ChipRecord, ConversationView } from '@overture-os/contracts';
+import { LOGS_CHIP, OUTAGE_PILL } from '@overture-os/client/testing';
+import type { ConversationView } from '@overture-os/contracts';
 import {
   confirmation,
   conversationView,
   currentUser,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -30,21 +31,10 @@ import {
   screen,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
 
 import { Composer } from './composer.aui';
-
-const LOGS: ChipRecord = {
-  id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
-  kind: 'agent',
-  name: 'Log review',
-};
-const OUTAGE: Pill = {
-  ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
-  title: 'Payment outage',
-};
 
 function stubApi(view: ConversationView) {
   return {
@@ -66,6 +56,7 @@ async function loadedFeed(
     announcer: createAnnouncerStore(),
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
   return feed;
 }
@@ -87,6 +78,7 @@ function Place({
     (text) =>
       sendFromSeat(feed, text, { composerSeed: services.composerSeed, target }),
   );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <Composer
@@ -109,6 +101,7 @@ async function renderPlace(
     chat: { ...conversationView().chat, status },
     decisions,
   });
+
   const api = stubApi(view);
   const feed = await loadedFeed(view, api);
   const target = view.thread.id;
@@ -119,6 +112,7 @@ async function renderPlace(
 /** The composer over a loaded feed; returns the spy of its form's submits. */
 function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   const submitted = vi.fn();
+
   render(
     <ShellServicesContext.Provider value={services}>
       <FeedProvider feed={feed}>
@@ -131,6 +125,7 @@ function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
       </FeedProvider>
     </ShellServicesContext.Provider>,
   );
+
   return submitted;
 }
 
@@ -148,6 +143,7 @@ describe('Composer - "Interrupt" is the library cancel of this place', () => {
     await waitFor(() =>
       expect(api.interruptThread).toHaveBeenCalledWith(threadId),
     );
+
     expect(field).toHaveValue('keep me');
     expect(api.sendThreadMessage).not.toHaveBeenCalled();
   });
@@ -155,6 +151,7 @@ describe('Composer - "Interrupt" is the library cancel of this place', () => {
   // Catches: the button missing over the idle assistant's own open card, or doing nothing because the thread is not running.
   it('an idle agent with its own card open is interrupted too', async () => {
     const user = userEvent.setup();
+
     const { api, threadId } = await renderPlace('idle', undefined, [
       confirmation({
         decisionId: 'd1',
@@ -171,9 +168,11 @@ describe('Composer - "Interrupt" is the library cancel of this place', () => {
     await renderPlace('idle', undefined, [
       confirmation({ decisionId: 'd1', agentId: 'sub-agent' }),
     ]);
+
     expect(
       screen.getByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 });
@@ -191,10 +190,13 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
     '$row to a working agent sends the text with its chip and pill through the form',
     async ({ keys }) => {
       const user = userEvent.setup();
+
       const { api, services, target, submitted, threadId } =
         await renderPlace('working');
-      services.composerSeed.put(target, { record: LOGS });
-      services.composerSeed.addPills(target, [OUTAGE]);
+
+      services.composerSeed.put(target, { record: LOGS_CHIP });
+      services.composerSeed.addPills(target, [OUTAGE_PILL]);
+
       await user.type(
         screen.getByRole('textbox', { name: 'Message' }),
         'later',
@@ -208,11 +210,12 @@ describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
           'later',
           expect.any(String),
           expect.objectContaining({
-            tools: [{ kind: 'agent', id: LOGS.id }],
-            mentions: [OUTAGE.ref],
+            tools: [{ kind: 'agent', id: LOGS_CHIP.id }],
+            mentions: [OUTAGE_PILL.ref],
           }),
         ),
       );
+
       expect(submitted).toHaveBeenCalledTimes(1);
     },
   );
@@ -233,8 +236,8 @@ describe('Composer - a waiting text goes after the draft', () => {
     const before = signedInServices().composerSeed;
     before.open(target);
     before.type(target, 'Add a filter');
-    before.put(target, { record: LOGS });
-    before.addPills(target, [OUTAGE]);
+    before.put(target, { record: LOGS_CHIP });
+    before.addPills(target, [OUTAGE_PILL]);
     before.quote(target, { text: 'upstream stopped', messageId: 'm1' });
 
     const services = signedInServices();
@@ -242,18 +245,22 @@ describe('Composer - a waiting text goes after the draft', () => {
     await renderPlace('idle', services);
 
     const field = screen.getByRole('textbox', { name: 'Message' });
+
     await waitFor(() =>
       expect(field).toHaveValue('Add a filter\n\nFix the first'),
     );
+
     act(() => services.composerSeed.append(target, 'Fix the second'));
+
     await waitFor(() =>
       expect(field).toHaveValue(
         'Add a filter\n\nFix the first\n\nFix the second',
       ),
     );
+
     const { chips, pills, quotes } = services.composerSeed.getState();
-    expect(chips.get(target)).toEqual([LOGS]);
-    expect(pills.get(target)).toEqual([OUTAGE]);
+    expect(chips.get(target)).toEqual([LOGS_CHIP]);
+    expect(pills.get(target)).toEqual([OUTAGE_PILL]);
     expect(quotes.get(target)?.text).toBe('upstream stopped');
   });
 
@@ -295,10 +302,12 @@ describe('Composer - the text of a refused message comes back once', () => {
     const before = signedInServices().composerSeed;
     before.open(target);
     before.type(target, draft);
+
     const feed = await loadedFeed(view, {
       ...stubApi(view),
       sendThreadMessage: vi.fn(() => Promise.reject(new Error('refused'))),
     });
+
     await expect(feed.send('Make a plan')).rejects.toThrow('refused');
 
     renderFeed(feed, signedInServices(), target);
@@ -306,6 +315,7 @@ describe('Composer - the text of a refused message comes back once', () => {
     expect(
       await screen.findByText("Couldn't send the message. Try again."),
     ).toBeInTheDocument();
+
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue(shown);
   });
 
@@ -316,6 +326,7 @@ describe('Composer - the text of a refused message comes back once', () => {
     services.composerSeed.type(NEW_THREAD_TARGET, 'Make a plan\nAnd a budget');
     const view = conversationView();
     const feed = await loadedFeed(view, stubApi(view));
+
     const failure: SendFailure = {
       text: 'Make a plan',
       files: [],
@@ -324,6 +335,7 @@ describe('Composer - the text of a refused message comes back once', () => {
       cause: new Error('refused'),
       context: { where: 'first_message' },
     };
+
     const page = (own: boolean) => (
       <ShellServicesContext.Provider value={services}>
         <FeedProvider feed={null}>
@@ -350,6 +362,7 @@ describe('Composer - the text of a refused message comes back once', () => {
         'Make a plan\nAnd a budget',
       ),
     );
+
     expect(services.composerSeed.getState().typed.get(NEW_THREAD_TARGET)).toBe(
       'Make a plan\nAnd a budget',
     );

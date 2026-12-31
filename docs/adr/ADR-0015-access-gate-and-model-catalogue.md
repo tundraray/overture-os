@@ -81,7 +81,7 @@
 
 - [design-access.md](../features/enterprise-access/design-access.md) — KD-1, KD-3, Contract Definitions, Data Model
 - [prd.md](../features/enterprise-access/prd.md) — FR-16–FR-22, Constraints
-- [design-identity.md](../features/enterprise-access/design-identity.md) — `IdentityDirectory.isActive`, `rolesOf`
+- [design-identity.md](../features/enterprise-access/design-identity.md) — `IdentityDirectory.isActive`, роли сотрудника
 - [design-mcp-connect.md](../features/enterprise-access/design-mcp-connect.md) — Contract Definitions, «Для `access`»
 - [ADR-0004](ADR-0004-agent-framework-packages.md)
 - [ADR-0012](ADR-0012-closed-api-and-server-issued-employee-id.md)

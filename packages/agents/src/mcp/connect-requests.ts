@@ -48,10 +48,16 @@ export class ConnectRequests {
   } {
     const createdAt = new Date();
     this.dropExpired(createdAt);
+
     for (const [state, request] of this.byState) {
-      if (request.ownerId === input.ownerId && request.server === input.server)
+      if (
+        request.ownerId === input.ownerId &&
+        request.server === input.server
+      ) {
         this.byState.delete(state);
+      }
     }
+
     const id = randomUUID();
     const state = randomBytes(STATE_BYTES).toString('base64url');
     this.byState.set(state, { ...input, id, createdAt });
@@ -66,8 +72,10 @@ export class ConnectRequests {
   take(state: string, ownerId: string, now: Date): ConnectRequest | undefined {
     const request = this.byState.get(state);
     if (request === undefined) return undefined;
+
     this.byState.delete(state);
     if (!isValid(request, now) || request.ownerId !== ownerId) return undefined;
+
     return request;
   }
 

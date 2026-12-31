@@ -33,11 +33,13 @@ const SET_RU = {
   value: 'ru',
   attributes: ['httponly', 'path=/', 'samesite=lax'],
 };
+
 /** A cookie removed by the API: empty value, expired in 1970, the same attributes. */
 const CLEARED = {
   value: '',
   attributes: [EXPIRED, 'httponly', 'path=/', 'samesite=lax'],
 };
+
 /** The attributes of `aos_theme` at sign-in: a year, readable by the page's script (no `HttpOnly`). */
 const YEAR_ATTRIBUTES = ['max-age=31536000', 'path=/', 'samesite=lax'];
 
@@ -50,6 +52,7 @@ function setCookieOf(response: Response, name: string) {
   const headers = typeof raw === 'string' ? [raw] : (raw ?? []);
   const header = headers.find((candidate) => candidate.startsWith(`${name}=`));
   if (header === undefined) return undefined;
+
   const [pair = '', ...attributes] = header.split(';');
   return {
     value: pair.slice(name.length + 1),
@@ -78,11 +81,13 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       await harness.pool.query(
         'DELETE FROM app.audit_events WHERE actor = ANY($1::text[]) OR object_id = ANY($1::text[])',
         [users],
       );
+
       await harness.pool.query(
         'DELETE FROM app.identity_users WHERE id = ANY($1::uuid[])',
         [users],
@@ -94,10 +99,12 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
 
   async function newUser(): Promise<{ login: string; session: Session }> {
     const login = `e2e-preferences-${randomUUID()}`;
+
     const session = await createUser(harness.app, admin, {
       login,
       password: PASSWORD,
     });
+
     users.push(session.id);
     return { login, session };
   }
@@ -119,6 +126,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       '/auth/password',
       { login, password: PASSWORD },
     );
+
     expect(response.status).toBe(204);
     return response;
   }
@@ -131,6 +139,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       'post',
       '/auth/sign-out',
     );
+
     expect(response.status).toBe(204);
     return response;
   }
@@ -143,6 +152,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
     async () => {
       const a = await newUser();
       const b = await newUser();
+
       const languageOf = async (session: Session) => {
         const { me, response } = await readMe(session);
         return {
@@ -150,6 +160,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
           cookie: setCookieOf(response, LOCALE_COOKIE),
         };
       };
+
       const putLanguage = (session: Session, language: string) =>
         apiRequest(harness.app, session, 'put', '/auth/me/language', {
           language,
@@ -159,17 +170,20 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       const saved = await putLanguage(a.session, 'ru');
       expect(saved.status).toBe(204);
       expect(setCookieOf(saved, LOCALE_COOKIE)).toEqual(SET_RU);
+
       expect(await languageOf(a.session)).toEqual({
         language: 'ru',
         cookie: SET_RU,
       });
 
       // B and the administrator are untouched by A's change; B's own change leaves A at `ru`
-      for (const session of [b.session, admin])
+      for (const session of [b.session, admin]) {
         expect(await languageOf(session)).toEqual({
           language: null,
           cookie: CLEARED,
         });
+      }
+
       expect((await putLanguage(b.session, 'en')).status).toBe(204);
       expect((await languageOf(b.session)).language).toBe('en');
       expect((await languageOf(a.session)).language).toBe('ru');
@@ -178,10 +192,12 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       const againA = await signIn(a.login);
       expect(setCookieOf(againA, SESSION_COOKIE)?.value).not.toBe('');
       expect(setCookieOf(againA, LOCALE_COOKIE)).toEqual(SET_RU);
+
       expect(setCookieOf(await signIn(b.login), LOCALE_COOKIE)).toEqual({
         ...SET_RU,
         value: 'en',
       });
+
       const againAdmin = await signIn(adminLogin);
       expect(setCookieOf(againAdmin, SESSION_COOKIE)?.value).not.toBe('');
       expect(setCookieOf(againAdmin, LOCALE_COOKIE)).toEqual(CLEARED);
@@ -205,17 +221,21 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       const { app } = harness;
       const a = await newUser();
       const b = await newUser();
+
       /** `[own theme, organisation's theme]` of the session's user. */
       const themesOf = async (session: Session) => {
         const { me } = await readMe(session);
         return [me.theme, me.organizationTheme];
       };
+
       const putTheme = (session: Session, theme: string | null) =>
         apiRequest(app, session, 'put', '/auth/me/theme', { theme });
+
       const putOrganisation = (session: Session, theme: string) =>
         apiRequest(app, session, 'put', '/admin/appearance/settings', {
           theme,
         });
+
       const organisation = async () =>
         (
           await expectBody(
@@ -226,6 +246,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
         ).theme;
 
       const before = await organisation();
+
       try {
         // Given: the organisation's theme is Graphite, nobody chose his own
         await expectBody(
@@ -233,6 +254,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
           200,
           AppearanceSettingsSchema,
         );
+
         expect(await themesOf(a.session)).toEqual([null, 'graphite']);
 
         // A saves Nord: 204 without a cookie (the web keeps it), A's row only
@@ -246,10 +268,12 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
         for (const refused of [
           apiRequest(app, b.session, 'get', '/admin/appearance/settings'),
           putOrganisation(b.session, 'petrol'),
-        ])
+        ]) {
           expect((await expectError(refused, 403)).errorCode).toBe(
             'ADMIN_REQUIRED',
           );
+        }
+
         expect(await organisation()).toBe('graphite');
 
         // The administrator chooses Petrol: B follows it, A keeps his own
@@ -258,15 +282,18 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
           200,
           AppearanceSettingsSchema,
         );
+
         expect(await themesOf(a.session)).toEqual(['nord', 'petrol']);
         expect(await themesOf(b.session)).toEqual([null, 'petrol']);
 
         // A sign-in from a clean client carries the effective theme, readable by the page's script
         const againA = await signIn(a.login);
+
         expect(setCookieOf(againA, THEME_COOKIE)).toEqual({
           value: 'nord',
           attributes: YEAR_ATTRIBUTES,
         });
+
         expect(setCookieOf(await signIn(b.login), THEME_COOKIE)).toEqual({
           value: 'petrol',
           attributes: YEAR_ATTRIBUTES,
@@ -275,6 +302,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
         // "As in the organisation": A's own theme is gone, his next sign-in carries the organisation's
         expect((await putTheme(a.session, null)).status).toBe(204);
         expect(await themesOf(a.session)).toEqual([null, 'petrol']);
+
         expect(setCookieOf(await signIn(a.login), THEME_COOKIE)?.value).toBe(
           'petrol',
         );
@@ -302,10 +330,12 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
     async () => {
       const { session: anna } = await newUser();
       const { session: boris } = await newUser();
+
       const marksOf = async (session: Session) => {
         const { me } = await readMe(session);
         return { newsSeenId: me.newsSeenId, tourDone: me.tourDone };
       };
+
       const put = async (session: Session, path: string, body?: object) =>
         (await apiRequest(harness.app, session, 'put', path, body)).status;
 
@@ -318,6 +348,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
         await put(anna, '/auth/me/news-seen', { newsSeenId: 'news-2' }),
         await put(anna, '/auth/me/tour-done'),
       ]).toEqual([204, 204, 204]);
+
       expect({
         anna: await marksOf(anna),
         boris: await marksOf(boris),
@@ -330,6 +361,7 @@ describe("the user's preferences - integration (real AppModule + real Postgres)"
       expect(
         await put(boris, '/auth/me/news-seen', { newsSeenId: 'news-1' }),
       ).toBe(204);
+
       expect({
         anna: await marksOf(anna),
         boris: await marksOf(boris),

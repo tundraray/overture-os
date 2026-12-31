@@ -18,12 +18,12 @@ import {
   type SentTextRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
   pageOf,
-} from '../../common/opaque-cursor';
+} from '../../common';
 import { parseHeadline } from '../search/search-snippet';
 import { strictThenLoose } from '../search/strict-then-loose';
 import { ownedRoot } from '../threads/owned-root';
@@ -38,6 +38,7 @@ const PromptCursorSchema = z.strictObject({
   i: z.string().min(1),
   l: z.literal(true).optional(),
 });
+
 type PromptCursor = z.infer<typeof PromptCursorSchema>;
 
 const SEQ_PATTERN = /^(0|[1-9]\d{0,9})$/;
@@ -46,6 +47,7 @@ const MAX_SEQ = 2 ** 31 - 1;
 /** The `seq` of the path, or `undefined` for one that names no entry. */
 function seqOf(seq: string): number | undefined {
   if (!SEQ_PATTERN.test(seq)) return undefined;
+
   const value = Number(seq);
   return value <= MAX_SEQ ? value : undefined;
 }
@@ -101,9 +103,13 @@ export class PromptsService {
         : decodeCursor(cursor, PromptCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
-    if (threadId !== undefined)
+
+    if (threadId !== undefined) {
       await ownedRoot(this.conversationOps, threadId, ownerId);
+    }
+
     const query = q === undefined || q === '' ? undefined : q;
+
     const input: SentTextInput = {
       ownerId,
       query,
@@ -116,18 +122,22 @@ export class PromptsService {
       loose: position?.l === true,
       limit: SEARCH_PAGE_SIZE,
     };
+
     const { rows, loose } = await strictThenLoose(
       input,
       position === undefined && query !== undefined,
       (attempt) => this.sentTexts.prompts(attempt),
     );
-    if (loose)
+
+    if (loose) {
       this.logger.info('prompt history answered by the loose query', {
         ownerId,
         threadId: threadId ?? null,
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
+    }
+
     const { page, nextCursor } = pageOf(
       rows,
       SEARCH_PAGE_SIZE,
@@ -139,6 +149,7 @@ export class PromptsService {
           ...(loose ? { l: true } : {}),
         }) satisfies PromptCursor,
     );
+
     return {
       prompts: page.map(toPrompt),
       nextCursor,
@@ -155,6 +166,7 @@ export class PromptsService {
   async unstar(threadId: string, ownerId: string, seq: string): Promise<void> {
     const at = await this.ownMessage(threadId, ownerId, seq);
     const removed = await this.stars.unstarText(ownerId, at.text);
+
     this.logger.info('text unstarred', {
       ownerId,
       threadId,
@@ -187,12 +199,16 @@ export class PromptsService {
   ): Promise<{ seq: number; text: string }> {
     await ownedRoot(this.conversationOps, threadId, ownerId);
     const seq = seqOf(seqParam);
+
     const text =
       seq === undefined
         ? undefined
         : await this.messages.messageTextAt(threadId, seq);
-    if (seq === undefined || text === undefined)
+
+    if (seq === undefined || text === undefined) {
       throw httpError('MESSAGE_NOT_FOUND');
+    }
+
     return { seq, text };
   }
 }

@@ -77,6 +77,7 @@ describe('the actions of a shipped plugin', () => {
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await setup?.restore();
@@ -103,6 +104,7 @@ describe('the actions of a shipped plugin', () => {
   /** A user who turned the plugin on. */
   async function newUser(): Promise<ChatApi> {
     if (setup === undefined) throw new Error('The suite is not set up');
+
     const api = await setup.newUser();
     users.push(api.session.id);
     await setPluginEnabled(harness.app, api.session, plugin.pluginId);
@@ -135,6 +137,7 @@ describe('the actions of a shipped plugin', () => {
       `SELECT data->>'text' AS text FROM app.app_records WHERE app_id = $1 ORDER BY created_at, id`,
       [plugin.appId],
     );
+
     return rows.map(({ text }) => text);
   }
 
@@ -149,6 +152,7 @@ describe('the actions of a shipped plugin', () => {
       const busyMessage = `Keep the turn busy ${randomUUID()}`;
       const held = createLatch();
       replies.on(busyMessage, { text: NEXT_ANSWER, latch: held });
+
       try {
         await owner.send(threadId, busyMessage);
         await held.reached();
@@ -159,6 +163,7 @@ describe('the actions of a shipped plugin', () => {
           200,
           AppFunctionResultSchema,
         );
+
         expect(await storedNotes()).toEqual(['Milk']);
         const after = await owner.history(threadId);
         expect(after.entries).toEqual(before.entries);
@@ -166,18 +171,23 @@ describe('the actions of a shipped plugin', () => {
       } finally {
         held.open();
       }
+
       await untilAnswered(owner, threadId, NEXT_ANSWER);
 
-      for (const id of [threadId, randomUUID()])
+      for (const id of [threadId, randomUUID()]) {
         expect(
           answerOf(await press(stranger, id, 'add_note', { text: 'Foreign' })),
         ).toBe('404 THREAD_NOT_FOUND');
+      }
+
       expect(await storedNotes()).toEqual(['Milk']);
+
       const runs = await auditOf(harness.pool, {
         kind: 'plugin_action_call',
         objectType: 'tool',
         actors: [owner.session.id, stranger.session.id],
       });
+
       expect(runs.map(({ objectId }) => objectId)).toEqual([
         'plugin:project_folder/add_note',
       ]);
@@ -194,27 +204,33 @@ describe('the actions of a shipped plugin', () => {
       const adminApi = chatApi(harness.app, admin);
       await setPluginEnabled(harness.app, admin, plugin.pluginId);
       const { pluginId, appId, skillId } = plugin;
+
       const records = async () => [
         await getRecord(harness.app, admin, pluginId),
         await getRecord(harness.app, admin, appId),
         await getRecord(harness.app, admin, skillId),
       ];
+
       const before = await records();
 
       const text = { name: 'Forged', description: 'Forged', version: 1 };
+
       const skillEdit = {
         ...text,
         kind: 'skill',
         offerInChat: true,
         content: { text: 'Forged', parts: [], scripts: [] },
       };
+
       const appEdit = {
         ...text,
         kind: 'app',
         content: { program: 'root = App("Forged", [])', functions: [] },
       };
+
       const release = { ...text, kind: 'plugin', content: { servers: [] } };
       const audience = { everyone: true, roleIds: [], userIds: [] };
+
       const changes: [Method, string, object?][] = [
         ['put', `/library/${pluginId}`, release],
         ['put', `/library/${appId}`, appEdit],
@@ -230,16 +246,21 @@ describe('the actions of a shipped plugin', () => {
         ['delete', `/admin/library/${pluginId}`],
         ['delete', `/admin/library/${appId}`],
       ];
+
       const answers: string[] = [];
-      for (const [method, path, body] of changes)
+
+      for (const [method, path, body] of changes) {
         answers.push(
           `${method} ${path}: ${answerOf(await adminApi.raw(method, path, body))}`,
         );
+      }
+
       expect(answers).toEqual(
         changes.map(
           ([method, path]) => `${method} ${path}: 403 RECORD_READ_ONLY`,
         ),
       );
+
       expect(await records()).toEqual(before);
 
       const reads: [ChatApi, string][] = [
@@ -253,8 +274,10 @@ describe('the actions of a shipped plugin', () => {
         [adminApi, `/admin/library/${appId}`],
         [adminApi, `/admin/library/${pluginId}`],
       ];
+
       for (const [api, path] of reads) {
         const { status, text: body } = await api.raw('get', path);
+
         // Every function of the plugin's app calls the store through `callTool`.
         expect({ path, status, code: body.includes('callTool') }).toEqual({
           path,
@@ -273,10 +296,12 @@ describe('the actions of a shipped plugin', () => {
     async () => {
       const api = await newUser();
       const threadId = await newConversation(api);
+
       await harness.pool.query(
         `INSERT INTO app.app_records (app_id, collection, data) VALUES ($1, 'notes', '{"text": "Kept"}')`,
         [plugin.appId],
       );
+
       // `list_notes` is the first function of the app; it now tries every write and returns how each ended.
       const writing = await harness.pool.query(
         `UPDATE app.agent_versions SET content = jsonb_set(content, '{functions,0,code}', to_jsonb($2::text)) WHERE agent_id = $1`,
@@ -300,6 +325,7 @@ describe('the actions of a shipped plugin', () => {
            return outcomes;`,
         ],
       );
+
       expect(writing.rowCount).toBe(1);
       const rejected = ['not_allowed', 'not_allowed', 'not_allowed'];
 
@@ -308,8 +334,10 @@ describe('the actions of a shipped plugin', () => {
         200,
         AppFunctionResultSchema,
       );
+
       expect(byButton).toEqual({ value: rejected });
-      for (const body of [{ args: {}, threadId }, { args: {} }])
+
+      for (const body of [{ args: {}, threadId }, { args: {} }]) {
         expect(
           await expectBody(
             api.raw('post', `/apps/${plugin.appId}/code/list_notes`, body),
@@ -317,6 +345,7 @@ describe('the actions of a shipped plugin', () => {
             AppFunctionResultSchema,
           ),
         ).toEqual({ value: rejected });
+      }
 
       expect(await storedNotes()).toEqual(['Kept']);
     },

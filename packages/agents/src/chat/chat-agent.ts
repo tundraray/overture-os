@@ -88,14 +88,17 @@ export class ChatAgent extends BaseAgent {
   ): Promise<CatalogueLines> {
     const startedAt = Date.now();
     const counts = await this.conversationRows.recordCounts(agentOwner(ctx));
+
     const sessionCounts = new Map(
       counts.map((row) => [row.recordId, row.sessions]),
     );
+
     const listing = chatListing({
       headers,
       sessionCounts,
       budget: CHAT_LISTING_BUDGET,
     });
+
     this.logger.child({ service: 'agents.tools' }).info('chat listing built', {
       ownerId: ctx.ownerId,
       agentId: ctx.taskId,
@@ -109,6 +112,7 @@ export class ChatAgent extends BaseAgent {
       ].reduce((sum, line) => sum + line.length, 0),
       durationMs: Date.now() - startedAt,
     });
+
     return listing;
   }
 
@@ -131,20 +135,23 @@ export class ChatAgent extends BaseAgent {
     ctx: StepContext,
     answer: TurnAnswer,
   ): Promise<TurnEnd> {
-    if (answer.cutOff && !isBlank(answer.text))
+    if (answer.cutOff && !isBlank(answer.text)) {
       return {
         ending: GO_ON,
         inFlight: { unfinished: 0, pending: 0 },
       };
+    }
     if (
       !isBlank(answer.text) ||
       (answer.goesOnFromCut && !answer.cutOff) ||
       (answer.turnEnded && onlyStoppedWork(ctx.messages))
-    )
+    ) {
       return {
         ending: { kind: 'wait' },
         inFlight: { unfinished: 0, pending: 0 },
       };
+    }
+
     const inFlight = await childrenInFlight(this, ctx);
     return {
       ending: {

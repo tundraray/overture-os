@@ -31,6 +31,7 @@ async function locate({
     return (await isFile(program)) ? program : null;
   }
   if (found !== undefined || installerFolder === undefined) return found;
+
   const installed = join(installerFolder, file);
   return (await isFile(installed)) ? installed : undefined;
 }
@@ -39,6 +40,7 @@ function isOlder(version: string, than: string): boolean {
   const [mine, least] = [version, than].map((text) =>
     text.split('.').map(Number),
   );
+
   const at = least.findIndex((part, index) => part !== mine[index]);
   return at !== -1 && mine[at] < least[at];
 }
@@ -53,6 +55,7 @@ async function readVersion({
     env,
     windowsHide: true,
   });
+
   return /\d+\.\d+\.\d+/.exec(stdout)?.[0];
 }
 
@@ -65,9 +68,11 @@ export async function findCli(
   const file = await locate(program);
   if (file === undefined) return { status: 'missing' };
   if (file === null) return { status: 'failed' };
+
   const cli = openProgram(file, folder, logger);
   const version = await readVersion(cli.run);
   if (version === undefined) return { status: 'failed' };
+
   const { minVersion } = program;
   return minVersion !== undefined && isOlder(version, minVersion)
     ? { status: 'older', version, supported: minVersion }

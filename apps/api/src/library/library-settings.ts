@@ -5,10 +5,7 @@ import type {
   UpdateLibrarySettingsBody,
 } from '@overture-os/contracts';
 
-import {
-  settingsResponse,
-  SettingsService,
-} from '../settings/settings.service';
+import { settingsResponse, SettingsService } from '../settings';
 
 const LIBRARY_SETTINGS = 'library_settings';
 
@@ -39,6 +36,7 @@ export class LibrarySettingsService {
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

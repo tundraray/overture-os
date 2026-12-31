@@ -20,20 +20,22 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageHeader } from '../../page-header';
+} from '../../elements';
+import { builtinName } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';
@@ -98,6 +100,7 @@ export function DeepAgentCard({
     change: Partial<DeepAgentBodyContent>,
   ): Promise<void> {
     const { id, name, description, kind, content, version } = record;
+
     const saved = await recordAction(
       { recordId: id, kind, action: 'save', version },
       () =>
@@ -113,15 +116,18 @@ export function DeepAgentCard({
           version,
         }),
     );
+
     show(saved);
     void libraryIndex.refresh();
   }
 
   function show(answer: RecordDetail): void {
-    if (answer.kind !== 'deep_agent')
+    if (answer.kind !== 'deep_agent') {
       throw new Error(
         `library: the deep agent ${answer.id} came back as a ${answer.kind}`,
       );
+    }
+
     setRecord(answer);
   }
 
@@ -245,9 +251,11 @@ function SkillsDialog({
   const locale = LanguageSchema.parse(useLocale());
   const id = useId();
   const candidates = useFieldCandidates(record.plugin);
+
   const [skills, setSkills] = useState<string[]>(
     pinnedRecordIds(record.content.skills),
   );
+
   const [error, setError] = useState<ReactNode>(undefined);
   const [saving, setSaving] = useState(false);
 
@@ -257,12 +265,15 @@ function SkillsDialog({
       setSkills(pinnedRecordIds(record.content.skills));
       setError(undefined);
     }
+
     onOpenChange(next);
   };
 
   async function save(): Promise<void> {
     if (saving) return;
+
     setSaving(true);
+
     try {
       await onSave(skills);
       onOpenChange(false);

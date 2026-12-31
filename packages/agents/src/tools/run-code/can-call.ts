@@ -21,15 +21,18 @@ export function canCallOf(
   tools: readonly SessionTool[],
 ): CanCallEntry[] {
   const changesByName = new Map<string, boolean>();
+
   for (const tool of tools) {
     if (isMcp(tool)) changesByName.set(tool.name, !tool.mcp.readOnly);
   }
+
   if (changesByName.size === 0) return [];
 
   // Longest first, so a name that extends another is matched as itself.
   const names = [...changesByName.keys()]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp);
+
   const pattern = new RegExp(
     `(?<![\\p{L}\\p{N}_])(?:${names.join('|')})(?![\\p{L}\\p{N}_])`,
     'gu',
@@ -42,6 +45,7 @@ export function canCallOf(
     name,
     changes: changesByName.get(name) === true,
   }));
+
   return [
     ...entries.filter((entry) => entry.changes),
     ...entries.filter((entry) => !entry.changes),

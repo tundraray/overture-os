@@ -4,8 +4,8 @@ import { useAuiState } from '@assistant-ui/react';
 import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { ComposerInterruptButton } from '../../../chat';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { ComposerInterruptButton } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 /**
@@ -20,6 +20,7 @@ export function CliInterrupt({ onEnd }: { onEnd: () => void }) {
   const running = useAuiState((s) => s.thread.isRunning);
   const stopping = useFeedSelector((state) => state.stopping, false);
   const wasRunning = useRef(running);
+
   useLayoutEffect(() => {
     const ended = wasRunning.current && !running;
     wasRunning.current = running;
@@ -27,6 +28,7 @@ export function CliInterrupt({ onEnd }: { onEnd: () => void }) {
   }, [onEnd, running]);
 
   if (!running || feed === null) return null;
+
   return (
     <ComposerInterruptButton
       type="button"

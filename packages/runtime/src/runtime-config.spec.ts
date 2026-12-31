@@ -9,7 +9,6 @@ describe('parseRuntimeConfig', () => {
         RUNTIME_WORKERS: '',
         RUNTIME_CONCURRENCY: '',
         RUNTIME_REAPER_MS: '',
-        RUNTIME_CRASH_AT: '',
       }),
     ).toEqual(parseRuntimeConfig({}));
   });

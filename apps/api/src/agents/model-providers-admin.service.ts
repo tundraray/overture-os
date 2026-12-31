@@ -16,8 +16,8 @@ import {
 } from '@overture-os/contracts';
 import { ModelsRepository } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { apiError } from '../common/api-error';
+import { AuditLog } from '../audit';
+import { apiError } from '../common';
 
 /** HTTP status of each refusal of `AgentsProviders`. */
 const STATUS_OF: Record<ModelProviderErrorCode, number> = {
@@ -35,6 +35,7 @@ async function providerAnswer<T>(operation: Promise<T>): Promise<T> {
     return await operation;
   } catch (error) {
     if (!(error instanceof ModelProviderError)) throw error;
+
     throw apiError(STATUS_OF[error.code], error.code, error.message);
   }
 }
@@ -42,11 +43,13 @@ async function providerAnswer<T>(operation: Promise<T>): Promise<T> {
 /** 409 `MODEL_PROVIDER_HAS_MODELS` with the number of the provider's catalogue models in `count`. */
 function providerHasModels(name: string, count: number): HttpException {
   const code = ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS;
+
   const answer = apiError(
     STATUS_OF[code],
     code,
     `Model provider ${name} has ${count} models in the catalogue`,
   );
+
   return new HttpException(
     { ...(answer.getResponse() as object), count },
     answer.getStatus(),
@@ -113,9 +116,11 @@ export class ModelProvidersAdminService {
   /** The providers by name. */
   async list(): Promise<ModelProviderView[]> {
     const views = await this.providers.list();
+
     const catalogue = await this.catalogue.idsOfProviders(
       views.map((view) => view.name),
     );
+
     return views.map((view) => withCatalogModels(view, catalogue));
   }
 
@@ -125,11 +130,13 @@ export class ModelProvidersAdminService {
     body: CreateModelProviderBody,
   ): Promise<ModelProviderView> {
     const write = await providerAnswer(this.providers.create(body));
+
     await recordProviderChange(this.auditLog, {
       actor,
       provider: body.name,
       change: write,
     });
+
     return withCatalogModels(
       write.view,
       await this.catalogue.idsOfProviders([body.name]),
@@ -143,11 +150,13 @@ export class ModelProvidersAdminService {
     body: UpdateModelProviderBody,
   ): Promise<ModelProviderView> {
     const write = await providerAnswer(this.providers.update(name, body));
+
     await recordProviderChange(this.auditLog, {
       actor,
       provider: name,
       change: write,
     });
+
     return withCatalogModels(
       write.view,
       await this.catalogue.idsOfProviders([name]),
@@ -159,8 +168,11 @@ export class ModelProvidersAdminService {
     const { length: catalogModels } = await this.catalogue.idsOfProviders([
       name,
     ]);
+
     if (catalogModels > 0) throw providerHasModels(name, catalogModels);
+
     const removal = await providerAnswer(this.providers.remove(name));
+
     await recordProviderChange(this.auditLog, {
       actor,
       provider: name,
@@ -180,9 +192,11 @@ export class ModelProvidersAdminService {
   async models(name: string): Promise<ProviderModelsLoad> {
     const load = await providerAnswer(this.providers.loadModels(name));
     if (load.result !== 'works') return load;
+
     const catalogue = new Set(
       (await this.catalogue.idsOfProviders([name])).map((row) => row.id),
     );
+
     return {
       result: 'works',
       models: load.models.map((model) => ({

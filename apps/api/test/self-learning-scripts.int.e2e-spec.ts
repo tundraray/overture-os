@@ -11,22 +11,13 @@ import {
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
 
-import {
-  allowRole,
-  grantTo,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-  type RunRole,
-} from './support/access';
+import { grantTo, runModel } from './support/access';
 import { chatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   createRecord,
   deepAgentBody,
   getRecord,
-  pointBuiltinsAt,
   recordName,
 } from './support/library';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
@@ -39,7 +30,8 @@ import {
   toolResultsOf,
   untilAgentStatus,
 } from './support/record-tools';
-import { createUser, seedSuperAdmin, type Session } from './support/session';
+import { type Session } from './support/session';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-scripts');
@@ -77,16 +69,12 @@ const NOTE: Script = {
 
 let harness: TestApp;
 let admin: Session;
-let role: RunRole;
-let restoreModels: (() => Promise<void>) | undefined;
-let restoreBuiltins: (() => Promise<void>) | undefined;
-const made = { users: [] as string[], roles: [] as string[] };
+let suiteRows: SuiteRows | undefined;
 
 /** A user of the role, with a personal deny of `get_trace`. */
 async function user(): Promise<Session> {
-  const session = await createUser(harness.app, admin);
-  made.users.push(session.id);
-  await role.add(session);
+  const session = await suiteRows!.newUser();
+
   await grantTo(
     harness.app,
     admin,
@@ -96,6 +84,7 @@ async function user(): Promise<Session> {
       target: { kind: 'tool', server: LOGS_SERVER, tool: 'get_trace' },
     },
   );
+
   return session;
 }
 
@@ -107,6 +96,7 @@ function scriptedAgentBody(): Extract<
   const body = deepAgentBody(recordName('Scripts'), MODEL, [
     { name: READER, servers: [BACKOFFICE_SERVER, LOGS_SERVER] },
   ]);
+
   return {
     ...body,
     content: {
@@ -141,37 +131,23 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
       workers: true,
       mcpServers: ['backoffice', 'logs'],
     });
+
     harness.model.completeText({ text: 'Scripts' });
-    admin = await seedSuperAdmin(
-      harness.app,
-      `e2e-scripts-admin-${randomUUID().slice(0, 8)}`,
-    );
-    made.users.push(admin.id);
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: MODEL, ...HAIKU_TEST_PRICES },
-    });
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
-    role = await allowRole(harness.app, admin, {
-      name: 'scripts',
-      models: [MODEL],
+
+    suiteRows = await openSuiteRows(() => harness, {
+      model: MODEL,
+      role: 'scripts',
       servers: [BACKOFFICE_SERVER, LOGS_SERVER],
     });
-    made.roles.push(role.id);
+
+    admin = suiteRows.admin;
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [MODEL],
-          roles: made.roles,
-          users: made.users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -186,6 +162,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       const question = `Order ${randomUUID().slice(0, 8)}`;
       const assignment = 'Read the order ord-0000a001 with a script';
+
       const deepAgent = harness.model.script(
         { task: briefTask(question) },
         [
@@ -200,6 +177,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         ],
         { thereafter: { text: 'Order read.' } },
       );
+
       const reader = harness.model.script(
         { task: `Question: ${question}\n\n${assignment}` },
         [
@@ -214,33 +192,41 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
           { text: 'Read it.' },
         ],
       );
+
       const sentBefore = readFixtureLog(harness.fixtureLog.callLog).length;
       const api = chatApi(harness.app, anya);
+
       const { threadId, deepAgentId } = await startDeepAgentInChat(
         harness.model,
         api,
         { record, question, chatTask: `Start ${question}` },
       );
+
       await untilAgentStatus(api, threadId, deepAgentId, 'completed');
 
       const scriptsOf = (names: readonly string[] | undefined) =>
         (names ?? []).filter((name) => name.startsWith('script__')).sort();
+
       expect(scriptsOf(deepAgent.calls[0]?.toolNames)).toEqual([
         'script__note',
       ]);
+
       expect(scriptsOf(reader.calls[0]?.toolNames)).toEqual(['script__lookup']);
 
       const readerNode = (await api.history(threadId)).agents
         .flatMap((node) => node.children)
         .find((node) => node.origin?.subagent === READER);
+
       const readerEntries = (await api.agentPage(readerNode?.agentId ?? ''))
         .entries;
+
       expect(
         results(readerEntries, 'script__lookup').map((result) => [
           result.outcome,
           result.text,
         ]),
       ).toEqual([['success', 'order read; trace refused no_access']]);
+
       expect(sentSince(sentBefore)).toEqual(['get_order']);
     },
     TEST_TIMEOUT_MS,
@@ -254,13 +240,16 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       const question = `Note ${randomUUID().slice(0, 8)}`;
+
       harness.model.script(
         { task: briefTask(question) },
         [{ calls: [{ tool: 'script__note', args: {} }] }],
         { thereafter: { text: 'Did not write the note.' } },
       );
+
       const sentBefore = readFixtureLog(harness.fixtureLog.callLog).length;
       const api = chatApi(harness.app, anya);
+
       const { threadId, deepAgentId } = await startDeepAgentInChat(
         harness.model,
         api,
@@ -277,26 +266,32 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
           ),
         'the question of the write script',
       );
+
       const request = asking.decisions.find(
         (decision) => decision.kind === AGENTS_TOOL_CONFIRMATION,
       );
+
       expect(request).toMatchObject({
         agentId: deepAgentId,
         tool: 'script__note',
       });
+
       expect(RunCodeConfirmationContentSchema.parse(request?.content)).toEqual({
         canCall: [{ name: CREATE_NOTE, changes: true }],
         script: { description: NOTE.description, code: NOTE.code },
       });
+
       expect(sentSince(sentBefore)).toEqual([]);
 
       await api.decide(request?.decisionId ?? '', { approve: false });
       await untilAgentStatus(api, threadId, deepAgentId, 'completed');
+
       expect(
         results((await api.agentPage(deepAgentId)).entries, 'script__note').map(
           (result) => result.outcome,
         ),
       ).toEqual(['rejected']);
+
       expect(sentSince(sentBefore)).toEqual([]);
     },
     TEST_TIMEOUT_MS,
@@ -308,9 +303,11 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
       if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
+
       const renamed = editArgs(record);
       const content = renamed.content as typeof record.content;
       const task = `Fix ${record.name}`;
+
       harness.model.script(
         { task },
         [
@@ -339,37 +336,46 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
         ],
         { thereafter: { text: 'Done.' } },
       );
+
       const api = chatApi(harness.app, anya);
       const { id: threadId } = await api.createThread();
       await api.send(threadId, task);
+
       const card = await waitFor(
         () => api.history(threadId),
         (view) => pendingCardOf(view) !== undefined,
         'the card of the edit',
       );
+
       await api.decide(pendingCardOf(card)?.decision.decisionId ?? '', {
         approve: true,
       });
+
       const done = await waitFor(
         () => api.history(threadId),
-        (view) => toolResultsOf(view, 'edit_record').length === 2,
+        (view) => toolResultsOf(view.entries, 'edit_record').length === 2,
         'both edits',
       );
 
       const saved = await getRecord(harness.app, anya, record.id);
       expect(saved.version).toBe(2);
+
       expect(saved.kind === 'deep_agent' && saved.content.prompt).toBe(
         'A new prompt from the chat',
       );
+
       expect(saved.kind === 'deep_agent' && saved.content.scripts).toEqual([
         LOOKUP,
         NOTE,
       ]);
-      const [, refused] = toolResultsOf(done, 'edit_record');
+
+      const [, refused] = toolResultsOf(done.entries, 'edit_record');
+
       expect(refused).toMatchObject({
         outcome: 'refused',
         refusalReason: 'invalid_arguments',
       });
+
       expect(refused?.text).toContain(READER);
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(2);
     },

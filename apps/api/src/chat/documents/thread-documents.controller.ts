@@ -2,11 +2,7 @@ import { Controller, Get, Param, Req } from '@nestjs/common';
 
 import type { ThreadDocumentsView } from '@overture-os/contracts';
 
-import {
-  PackageErrors,
-  RouteOutcome,
-} from '../../common/route-logging.interceptor';
-import type { AuthedRequest } from '../../identity/auth-user';
+import { PackageErrors, RouteOutcome, type AuthedRequest } from '../../common';
 
 import { ConversationDocumentsService } from './conversation-documents.service';
 

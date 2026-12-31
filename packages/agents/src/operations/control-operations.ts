@@ -76,6 +76,7 @@ import {
 } from './operation-support';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
+
 const {
   user_message: userMessage,
   interrupt,
@@ -106,6 +107,14 @@ const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
 ]);
+
+/** The answers a server's request is decided with: only an accept carries them. */
+function elicitationAnswers(
+  approve: ResolveConfirmationRequest['approve'],
+  answers: ResolveConfirmationRequest['answers'],
+): FormAnswers | undefined {
+  return approve ? (answers ?? NO_ANSWERS) : undefined;
+}
 
 /** The answers of an accepted server's request sent with none: checked as an empty fill. */
 const NO_ANSWERS: FormAnswers = { values: {}, other: {} };
@@ -204,12 +213,14 @@ export class ControlOperations {
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
+
     // A message to a stopped agent carries the `resume` mark; the window between this read and the write is a known low
     // risk.
     const parent =
       target.status === stopped
         ? await parentOf(this.tasks, target, ownerId)
         : null;
+
     const { messageId } = await asAgent(
       this.inbox.enqueue({
         recipientId: agentId,
@@ -230,6 +241,7 @@ export class ControlOperations {
         revivedInput: revivedInputOf(target.input, {}),
       }),
     );
+
     return { messageId };
   }
 
@@ -245,6 +257,7 @@ export class ControlOperations {
         'RETRY_NOT_AVAILABLE',
         `The turn of ${agentId} cannot be retried`,
       );
+
     await asAgent(
       withTxRetry(
         {
@@ -255,10 +268,12 @@ export class ControlOperations {
         },
         async () => {
           const root = await agentTask(this.tasks, agentId, ownerId);
-          if (await trainingMember(this.tasks, root))
+          if (await trainingMember(this.tasks, root)) {
             throw agentNotFound(agentId);
+          }
           // A message is what continues a conversation with a CLI.
           if (root.type === CLI_AGENT_TASK_TYPE) throw notAvailable();
+
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,
             ownerId,
@@ -266,6 +281,7 @@ export class ControlOperations {
             payload: {},
             revive: true,
           });
+
           const failure = held.failure as TaskFailure | null;
           if (
             !woken ||
@@ -273,8 +289,9 @@ export class ControlOperations {
               status: held.status,
               failureReason: failure?.reason ?? null,
             })
-          )
+          ) {
             throw notAvailable();
+          }
         },
       ),
     );
@@ -294,6 +311,7 @@ export class ControlOperations {
         'COMPACT_NOT_AVAILABLE',
         `The history of ${agentId} cannot be compacted now`,
       );
+
     await asAgent(
       withTxRetry(
         {
@@ -304,10 +322,13 @@ export class ControlOperations {
         },
         async () => {
           const root = await agentTask(this.tasks, agentId, ownerId);
-          if (await trainingMember(this.tasks, root))
+          if (await trainingMember(this.tasks, root)) {
             throw agentNotFound(agentId);
+          }
+
           // A root has no parent: the mark says only that the root was stopped.
           const { resume } = messagePayload('', root);
+
           const { held, woken } = await this.inbox.insertMessage({
             recipientId: agentId,
             ownerId,
@@ -315,18 +336,22 @@ export class ControlOperations {
             payload: resume === undefined ? {} : { resume },
             revive: true,
           });
+
           // The mark is read before the row is held: a root stopped in between would get the message unmarked.
           const markHolds =
             (held.status === stopped) === (resume !== undefined);
-          if (!woken || held.status === failed || !markHolds)
+
+          if (!woken || held.status === failed || !markHolds) {
             throw notAvailable();
+          }
           // Read after the hold: a step cannot add an answer or a `task` call in between. A root waiting for its
           // subagents' `task` call would close the call and resume the turn instead of compacting.
           if (
             !(await this.messageRows.answeredSinceCompaction(agentId)) ||
             hasOpenDelegation(await this.history.visible(agentId))
-          )
+          ) {
             throw notAvailable();
+          }
         },
       ),
     );
@@ -344,10 +369,12 @@ export class ControlOperations {
     const task = await agentTask(this.tasks, agentId, ownerId);
     // An interrupted member of a training would wait for a message it never takes.
     if (await trainingMember(this.tasks, task)) throw agentNotFound(agentId);
+
     const action = interruptActionOf(
       task,
       await this.tasks.listTree(task.rootId, ownerId),
     );
+
     switch (action) {
       case 'nothing':
         return 'not_active';
@@ -370,6 +397,7 @@ export class ControlOperations {
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
+
     // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
     return asAgent(
       this.tasks.stop(
@@ -385,8 +413,10 @@ export class ControlOperations {
   ): Promise<ConfirmationOutcome> {
     const { decisionId, ownerId, approve, args, allowInConversation, answers } =
       request;
+
     const startedAt = Date.now();
     const outcome = await this.resolution(request);
+
     this.logger.info('agents.resolveConfirmation answered', {
       decisionId,
       ownerId,
@@ -405,6 +435,7 @@ export class ControlOperations {
           : undefined,
       durationMs: Date.now() - startedAt,
     });
+
     return outcome;
   }
 
@@ -423,11 +454,15 @@ export class ControlOperations {
     // The decision is the answer to a question task: a missing task, another owner's, a deleted one and one that is not
     // a question are the runtime's `TASK_NOT_FOUND`. A question answered or stopped is `already_resolved`.
     const question = await this.tasks.get(decisionId, ownerId);
-    if (!isQuestion(question))
+    if (!isQuestion(question)) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${decisionId} not found`);
+    }
+
     const card = QuestionInputSchema.parse(question.input);
-    if (answeredElsewhere(card.payload, installationId))
+    if (answeredElsewhere(card.payload, installationId)) {
       return { outcome: 'other_desktop' };
+    }
+
     // A token on a card that is already closed is still saved, so the card's status is not read here.
     const connect = await this.connectDecision(
       decisionId,
@@ -436,30 +471,36 @@ export class ControlOperations {
       approve,
       token,
     );
+
     if (connect !== undefined) return connect;
+
     // The third answer allows a pair, so only a changing MCP tool's card takes it; nothing is written otherwise.
     const pair = allowInConversation === true ? mcpPairOf(card) : undefined;
     if (pair === null) return { outcome: 'not_mcp_card' };
+
     const elicitation = card.kind === AGENTS_ELICITATION_CONFIRMATION;
     // A server's request is answered with its form or a refusal, never with a comment.
-    if (elicitation && comment !== undefined)
+    if (elicitation && comment !== undefined) {
       return { outcome: 'comment_refused' };
+    }
+
     // The server gets the answers only on an accept, so a refusal keeps none and an accept always has them.
-    const given = elicitation
-      ? approve
-        ? (answers ?? NO_ANSWERS)
-        : undefined
-      : answers;
-    if (forSession === true && !offersSession(card))
+    const given = elicitation ? elicitationAnswers(approve, answers) : answers;
+
+    if (forSession === true && !offersSession(card)) {
       return { outcome: 'session_refused' };
+    }
+
     const open = question.status === waiting;
     // Answers go only on a form card, and on an open one they pass the one check of its form.
     if (given !== undefined && open) {
       const checked = this.answersCheck(card, given);
       if (checked !== null) return checked;
     }
+
     const edited =
       args !== undefined && open ? { args: this.editedArgs(card, args) } : {};
+
     // The step reads `{ approve, args?, allowInConversation?, answers?, comment?, forSession? }` from the question's
     // result and the call id from its input.
     const answer = {
@@ -470,11 +511,14 @@ export class ControlOperations {
       ...(comment === undefined ? {} : { comment }),
       ...(forSession === undefined ? {} : { forSession }),
     };
-    if (pair !== undefined)
+
+    if (pair !== undefined) {
       return this.answerAllowing(decisionId, ownerId, answer, {
         rootId: question.rootId,
         pair,
       });
+    }
+
     const outcome = await this.tasks.answer(decisionId, ownerId, answer);
     return {
       outcome: outcome === 'answered' ? 'resolved' : 'already_resolved',
@@ -501,22 +545,26 @@ export class ControlOperations {
       },
       async (): Promise<ConfirmationOutcome> => {
         const outcome = await this.tasks.answer(decisionId, ownerId, answer);
-        if (outcome !== 'answered')
+        if (outcome !== 'answered') {
           return {
             outcome: 'already_resolved',
             allowed: { ...allowed, changed: false },
           };
+        }
+
         const changed = await this.conversationRows.grantTool(rootId, pair);
         if (changed) {
           await this.audit(
             conversationGrantEntry('granted', { ownerId, rootId, pair }),
           );
+
           await signalChange(this.signals, {
             ownerId,
             threadId: rootId,
             kind: 'summary',
           });
         }
+
         return { outcome: 'resolved', allowed: { ...allowed, changed } };
       },
     );
@@ -528,10 +576,12 @@ export class ControlOperations {
     answers: FormAnswers,
   ): ConfirmationOutcome | null {
     if (!FORM_CARDS.has(card.kind)) return { outcome: 'not_question_card' };
+
     const violations = formViolations(
       FormSchema.parse(card.payload.content),
       answers,
     );
+
     return violations.length === 0
       ? null
       : { outcome: 'answers_invalid', violations };
@@ -553,29 +603,36 @@ export class ControlOperations {
   ): Promise<ConfirmationOutcome | undefined> {
     const isConnect = card.kind === AGENTS_CONNECT_CONFIRMATION;
     if (!isConnect && token === undefined) return undefined;
+
     const content = isConnect
       ? McpConnectCardSchema.parse(card.payload.content)
       : undefined;
+
     const mismatch = connectMismatch(
       { kind: card.kind, mode: content?.mode ?? null },
       { approve, withToken: token !== undefined },
     );
+
     if (mismatch !== null) {
       this.logger.info('decision token rejected', {
         decisionId,
         ownerId,
         reason: mismatch,
       });
+
       return { outcome: 'connect_mismatch' };
     }
-    if (!approve || content === undefined || token === undefined)
+    if (!approve || content === undefined || token === undefined) {
       return undefined;
+    }
+
     const closed = await this.accounts.saveToken({
       ownerId,
       server: content.server,
       token,
       source: 'card',
     });
+
     return {
       outcome: closed.includes(decisionId) ? 'resolved' : 'already_resolved',
     };
@@ -593,12 +650,14 @@ export class ControlOperations {
           this.ownTools.toolOf(payload.tool) ??
           this.registry.toolOf(payload.tool))
         : undefined;
+
     if (tool?.confirmation?.editableArgs !== true) {
       throw new AgentsError(
         'INVALID_ARGUMENTS',
         `Tool ${payload.tool} does not allow editing its arguments`,
       );
     }
+
     const parsed = tool.argsSchema.safeParse(edit);
     if (!parsed.success) {
       throw new AgentsError(
@@ -609,6 +668,7 @@ export class ControlOperations {
         },
       );
     }
+
     return parsed.data;
   }
 }

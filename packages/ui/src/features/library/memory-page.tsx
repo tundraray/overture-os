@@ -13,18 +13,20 @@ import {
 } from '@overture-os/client';
 import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { buttonVariants } from '../../button';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { MemoryTable } from '../../memory-table';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { RecordPlaceholder } from '../../record-placeholder';
-import { ShellLink } from '../../shell-link';
-import { ThreadNotice } from '../../thread-notice';
-import { useResource } from '../../use-resource';
+import { buttonVariants, PageContainer } from '../../elements';
+import { builtinName, useResource } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useReloadOnReconnect,
+} from '../../lib/shell';
+import {
+  MemoryTable,
+  PageHeader,
+  RecordPlaceholder,
+  ShellLink,
+  ThreadNotice,
+} from '../../shared';
 
 import { isHiddenFromViewer } from './library-errors';
 import { RecordSkeleton } from './record-skeleton';
@@ -40,17 +42,20 @@ export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 export function MemoryPage({ id, variant }: MemoryPageProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
+
   const record = useResource(
     () =>
       variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
   );
+
   const memory = useResource(
     () => libraryApi.memory(id),
     `memory:${id}`,
     'library',
   );
+
   useReloadOnReconnect(record);
   useReloadOnReconnect(memory);
   // The memory's first answer, kept so that a retry of a failed read keeps the header on screen.
@@ -94,6 +99,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   }
 
   const title = t('memory.title', { name: builtinName(record.data, locale) });
+
   const content = (
     <>
       {memory.data?.selfLearning === false && (
@@ -116,14 +122,17 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
       />
     </>
   );
+
   const page = (
     <>
       <MemoryHeader record={record.data} title={title} variant={variant} />
       <div className="flex min-w-0 flex-col gap-4">{content}</div>
     </>
   );
+
   // The panel's container holds its screens; the library page has its own narrow one.
   if (variant === 'panel') return page;
+
   return <PageContainer variant="narrow">{page}</PageContainer>;
 }
 

@@ -32,23 +32,29 @@ const ownerThread = stream('owner thread', 'owner', {
   kind: 'thread',
   threadId: THREAD,
 });
+
 const ownerAgent = stream('owner agent', 'owner', {
   kind: 'agent',
   agentId: CHILD,
 });
+
 const ownerRootAgent = stream('owner root agent', 'owner', {
   kind: 'agent',
   agentId: ROOT,
 });
+
 const ownerPlain = stream('owner no watch', 'owner', null);
+
 const strangerAgent = stream('stranger agent', 'stranger', {
   kind: 'agent',
   agentId: CHILD,
 });
+
 const strangerThread = stream('stranger thread', 'stranger', {
   kind: 'thread',
   threadId: THREAD,
 });
+
 const streams = [
   ownerThread,
   ownerAgent,
@@ -63,6 +69,7 @@ const rootPart: DeltaAddress = {
   rootId: ROOT,
   agentId: ROOT,
 };
+
 const childPart: DeltaAddress = {
   ownerId: 'owner',
   rootId: ROOT,
@@ -91,6 +98,7 @@ const childEntries: LiveChangeEvent = {
   type: 'change',
   data: { threadId: THREAD, kind: 'entries', agentId: CHILD },
 };
+
 const state: LiveChangeEvent = {
   type: 'change',
   data: { threadId: THREAD, kind: 'state' },

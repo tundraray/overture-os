@@ -137,7 +137,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
  * The text of a history: its entries in order, each from its header line and ending with a
  * line break. An entry's text depends on that entry alone, so an appended entry moves no line already read.
  */
-export function historyText(entries: readonly HistoryEntry[]): string {
+function historyText(entries: readonly HistoryEntry[]): string {
   return entries
     .map((entry) => entryLines(entry))
     .filter((lines) => lines !== null)
@@ -154,6 +154,7 @@ const ReadAgentHistoryArgsSchema = z.object({
     ),
   ...PageArgsShape,
 });
+
 type ReadAgentHistoryArgs = z.infer<typeof ReadAgentHistoryArgsSchema>;
 
 export interface ReadAgentHistoryDeps {
@@ -184,8 +185,10 @@ export function createReadAgentHistoryTool(
     async execute({ args, caller, logger }) {
       const startedAt = Date.now();
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
+
       const found =
         descendantOf(tree, caller.agentId, args.agentId) !== undefined;
+
       const logFields = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -193,21 +196,26 @@ export function createReadAgentHistoryTool(
         found,
         offset: args.offset,
       };
+
       if (!found) {
         logger.info('agent history read', {
           ...logFields,
           durationMs: Date.now() - startedAt,
         });
+
         return { kind: 'refused', reason: 'unknown_agent' };
       }
+
       const text = historyText(await deps.history.after(args.agentId, 0));
       const page = await readPage(deps.settingsRows, text, args);
+
       logger.info('agent history read', {
         ...logFields,
         lastLine: page.kind === 'page' ? page.lastLine : null,
         totalLines: page.kind === 'page' ? page.totalLines : page.total,
         durationMs: Date.now() - startedAt,
       });
+
       return pageAnswer(page, args.offset, [
         `[history of agent ${args.agentId}; read its stored results with read_tool_result and ` +
           `search_tool_result with agentId "${args.agentId}".]`,

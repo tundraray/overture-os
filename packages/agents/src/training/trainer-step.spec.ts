@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { TrainingRow } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
@@ -9,6 +9,7 @@ import type { Trainer } from './trainer';
 import { lastAnswerText, runTrainerStep } from './trainer-step';
 
 const AT = new Date('2026-01-01T00:00:00.000Z');
+
 const answer = (seq: number, text: string, closes = false): HistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -88,6 +89,7 @@ describe('the base replays of a round', () => {
         findVersion: async () => ({ number: 1 }),
       },
     } as unknown as Trainer;
+
     const ctx = {
       taskId: 'training',
       rootId: 'training',
@@ -95,8 +97,9 @@ describe('the base replays of a round', () => {
       type: 'trainer',
       input: {},
       messages: [],
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as StepContext;
+
     const row = {
       id: 'training',
       agentId: 'agent',

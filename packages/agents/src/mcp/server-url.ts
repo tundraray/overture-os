@@ -17,9 +17,11 @@ export function checkServerUrl(
   if (!URL.canParse(url)) {
     return 'insecure_url';
   }
+
   const { protocol } = new URL(url);
   if (protocol === 'https:' || (protocol === 'http:' && rule.allowHttp)) {
     return 'ok';
   }
+
   return 'insecure_url';
 }

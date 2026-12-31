@@ -15,14 +15,13 @@ import type {
   ThreadDocumentsView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../admin-errors';
-import { useAppPlatform } from '../app-platform';
-import { Button } from '../button';
-import { formatListTime } from '../formats';
-import { PanelReadError } from '../panel-read';
-import { Skeleton } from '../skeleton';
-import { TabState } from '../tab-state';
-import type { Resource } from '../use-resource';
+import { Button, PanelReadError, Skeleton, TabState } from '../elements';
+import {
+  formatListTime,
+  isNotFound,
+  useAppPlatform,
+  type Resource,
+} from '../lib';
 
 import { ArrivingArea } from './arriving-area';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
@@ -51,28 +50,35 @@ export function DocumentCard({
   const t = useTranslations('chat');
   const tAgents = useTranslations('agents');
   const format = useFormatter();
+
   const ownId =
     data.documentId === null || data.inherited ? null : data.documentId;
+
   const title = read?.title ?? data.title;
+
   const writingLine = (chars: number): ArtifactCardLine => ({
     kind: 'writing',
     label: t('artifactCard.writing'),
     count: t('artifactCard.chars', { count: chars }),
   });
+
   const lineOf = (): ArtifactCardLine | null => {
     if (data.documentId === null) return writingLine(data.text.length);
-    if (data.inherited)
+    if (data.inherited) {
       return { kind: 'meta', text: tAgents('report.inBranch') };
+    }
     if (gone) return { kind: 'meta', text: t('compactCard.documentDeleted') };
     if (read === null) return null;
     if (added !== null) return writingLine(read.chars + added.length);
-    if (read.proposal !== null)
+    if (read.proposal !== null) {
       return {
         kind: 'meta',
         text: t('compactCard.proposal'),
         icon: <Hand aria-hidden className="text-approval size-3.5 shrink-0" />,
       };
+    }
     if (writingDirectly(read)) return writingLine(read.chars);
+
     return {
       kind: 'meta',
       text: t('artifactCard.meta', {
@@ -81,6 +87,7 @@ export function DocumentCard({
       }),
     };
   };
+
   return (
     <ArtifactCard
       title={title}
@@ -124,12 +131,16 @@ export function DocumentsListBody({
   onOpen: (doc: DocumentSummary, button: HTMLElement) => void;
 }) {
   const t = useTranslations('agents.documents');
-  if (documents.status === 'loading' && documents.data === undefined)
+  if (documents.status === 'loading' && documents.data === undefined) {
     return <TextSkeleton />;
-  if (documents.data === undefined)
+  }
+  if (documents.data === undefined) {
     return <PanelReadError text={t('loadError')} onRetry={documents.reload} />;
+  }
+
   return <DocumentList documents={documents.data} onOpen={onOpen} />;
 }
+
 function DocumentList({
   documents,
   onOpen,
@@ -194,6 +205,7 @@ export function DocumentTabBody({
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
   const { navigate } = useAppPlatform();
+
   const {
     shown,
     resource,
@@ -209,12 +221,15 @@ export function DocumentTabBody({
     draftKey,
     onLeave: () => navigate(spacePath()),
   });
+
   const known = shown !== undefined;
   const title = shown?.title;
   const version = shown?.version ?? null;
+
   useEffect(() => {
     if (known) onShown(title === undefined ? null : { title, version });
   }, [known, title, version, onShown]);
+
   return (
     <TabState
       resource={resource}

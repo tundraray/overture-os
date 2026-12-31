@@ -21,10 +21,12 @@ export async function askTellingParent(
   const parentId = await parentToTell(agent, ctx);
   const questionId = await question.ask();
   if (parentId === null) return questionId;
+
   const payload: ChildWaitingPayload = {
     agentId: ctx.taskId,
     waitsFor: waitsForOf(question.kind),
   };
+
   const sent = await question.enqueue({
     recipientId: parentId,
     kind: AgentMessageKindSchema.enum.child_waiting,
@@ -32,6 +34,7 @@ export async function askTellingParent(
     // A parent waiting for its children wakes to tell the user, unless it waits for him itself.
     wakesAwaiting: true,
   });
+
   ctx.logger.info('parent told the subagent waits for the user', {
     agentId: ctx.taskId,
     parentId,
@@ -40,6 +43,7 @@ export async function askTellingParent(
     messageId: sent.messageId,
     waitsFor: payload.waitsFor,
   });
+
   return questionId;
 }
 
@@ -52,6 +56,7 @@ async function parentToTell(
   ctx: StepContext,
 ): Promise<string | null> {
   if (ctx.parentId === null) return null;
+
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
   return hasOpenQuestion(tree, ctx.taskId) ? null : ctx.parentId;
 }

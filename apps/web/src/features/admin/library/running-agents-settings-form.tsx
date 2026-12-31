@@ -16,14 +16,17 @@ import { useResource } from '@/hooks/use-resource';
 /** Called after `runningAgentsSettingsRules` passed, so the text reads as a whole number. */
 async function save({ perUser }: { perUser: string }): Promise<void> {
   const limit = parseDecimal(perUser);
-  if (limit === null)
+  if (limit === null) {
     throw new Error('Running agents settings: the limit was sent unchecked');
+  }
+
   await adminApi.runningAgents.save({ perUser: limit });
 }
 
 /** Under the system settings: how many agents of one user work at once; `0` — no limit. */
 export function RunningAgentsSettingsForm() {
   const t = useTranslations('admin.library.runningAgents');
+
   const settings = useResource(
     adminApi.runningAgents.get,
     'running-agents:settings',

@@ -33,10 +33,12 @@ const answer = (
     firstTokenAt: null,
   },
 });
+
 const card = (callId: string): NewHistoryEntry => ({
   kind: 'tool_confirmation',
   content: { callId, questionId: `q-${callId}`, parked: true },
 });
+
 const sent = (
   callId: string,
   more: { taskIds?: string[] } = {},
@@ -53,8 +55,10 @@ async function end(
 ) {
   const rows: MessageRow[] = [];
   const closedRuns: string[] = [];
+
   const callIdOf = ({ content }: MessageRow) =>
     (content as { callId?: string }).callId;
+
   const messageRows = {
     lastSeq: async () => rows.length,
     insert: async (added: readonly NewMessageRow[]) => {
@@ -64,6 +68,7 @@ async function end(
         content,
         createdAt: new Date(AT),
       }));
+
       rows.push(...inserted);
       return inserted;
     },
@@ -73,6 +78,7 @@ async function end(
     unansweredCards: async () => {
       const ofKind = (kind: string) =>
         new Set(rows.filter((row) => row.kind === kind).map(callIdOf));
+
       const asked = ofKind('tool_confirmation');
       const closed = ofKind('tool_result');
       return rows.filter(
@@ -80,8 +86,10 @@ async function end(
       );
     },
   } as unknown as MessagesRepository;
+
   const history = new History(messageRows);
   await history.append(END.taskId, entries);
+
   await closeSentCalls(
     {
       history,
@@ -122,15 +130,19 @@ async function end(
     },
     { ...END, status },
   );
+
   const results = rows.flatMap(({ kind, content }) => {
     if (kind !== 'tool_result') return [];
+
     const { callId, outcome, interruption } = content as {
       callId: string;
       outcome: string;
       interruption?: string;
     };
+
     return [[callId, outcome, interruption ?? null]];
   });
+
   return { results, closedRuns, history };
 }
 
@@ -181,6 +193,7 @@ describe('the end of an agent records the outcome of what it had sent', () => {
       'stopped',
       3,
     );
+
     expect(results).toEqual([['sent', 'unknown', null]]);
   });
 
@@ -189,6 +202,7 @@ describe('the end of an agent records the outcome of what it had sent', () => {
       [answer(['run', 'run_code', null]), sent('run')],
       'stopped',
     );
+
     expect(closedRuns).toEqual(['run']);
   });
 
@@ -197,6 +211,7 @@ describe('the end of an agent records the outcome of what it had sent', () => {
       [answer(['sent', 'send_mail', 'mail']), card('sent'), sent('sent')],
       'stopped',
     );
+
     const calls = foldCalls(await history.visible(END.taskId));
     expect(calls.map(({ state }) => state)).toEqual(['done']);
   });

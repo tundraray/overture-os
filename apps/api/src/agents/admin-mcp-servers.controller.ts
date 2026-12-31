@@ -29,10 +29,8 @@ import {
   type UpdateMcpToolBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
-import { refuseCrossSite } from '../identity/session/session.guard';
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../common';
+import { refuseCrossSite } from '../identity';
 
 import { McpAdminService } from './mcp-admin.service';
 import { mcpAnswer } from './mcp.errors';

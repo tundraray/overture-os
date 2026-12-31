@@ -62,6 +62,7 @@ export function runDefinition(
       `Run ${run.name} names team member ${run.subagent} of agent version ${version.id}, which has no team`,
     );
   }
+
   const { content } = version;
   return {
     name: run.name,
@@ -91,6 +92,7 @@ export function agentLines(
   const winners = nameWinners(
     visible.filter((header) => header.kind === 'agent'),
   );
+
   return agentIds.flatMap((id) => {
     const header = winners.find((candidate) => candidate.id === id);
     return header === undefined ? [] : [listingLine(header)];

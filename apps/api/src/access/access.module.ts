@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 
-import { IdentityModule } from '../identity/identity.module';
-import { SettingsModule } from '../settings/settings.module';
+import { IdentityModule } from '../identity';
+import { SettingsModule } from '../settings';
 
 import { AccessAdminService } from './access-admin.service';
 import { AccessService } from './access.service';

@@ -9,12 +9,15 @@ export function createTabNotifications(): AppNotifications {
       'Notification' in window ? Notification.permission : 'denied',
     async show({ key, title, body }) {
       const notification = new Notification(title, { body, tag: key });
+
       notification.onclick = () => {
         notification.close();
         for (const listener of listeners) listener(key);
       };
+
       shown.get(key)?.close();
       shown.set(key, notification);
+
       notification.onclose = () => {
         if (shown.get(key) === notification) shown.delete(key);
       };
@@ -25,6 +28,7 @@ export function createTabNotifications(): AppNotifications {
     },
     onClick(listener) {
       listeners.add(listener);
+
       return () => {
         listeners.delete(listener);
       };

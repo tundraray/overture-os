@@ -31,6 +31,7 @@ const thread: FeedSource = {
   kind: 'thread',
   threadId: '0b6f3c1e-6d0a-4a8e-9f57-0c1b2d3e4f50',
 };
+
 const agent: FeedSource = {
   kind: 'agent',
   agentId: '7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
@@ -41,6 +42,7 @@ function keyPattern(keys: readonly string[]): string[] {
   const names = new Map<string, string>();
   return keys.map((key) => {
     if (!names.has(key)) names.set(key, String.fromCharCode(97 + names.size));
+
     return names.get(key) as string;
   });
 }
@@ -125,6 +127,7 @@ describe('feed-store - send key', () => {
     async ({ source, steps, pattern }) => {
       const keys: string[] = [];
       let call = 0;
+
       const answer = (sendKey: string) => {
         keys.push(sendKey);
         const step = steps[call];
@@ -133,6 +136,7 @@ describe('feed-store - send key', () => {
           ? Promise.resolve({ messageId: null })
           : Promise.reject(new Error('response lost'));
       };
+
       const api = {
         sendThreadMessage: vi.fn((_id: string, _text: string, key: string) =>
           answer(key),
@@ -144,6 +148,7 @@ describe('feed-store - send key', () => {
         getConversation: vi.fn(() => Promise.reject(new Error('no read'))),
         getAgentPage: vi.fn(() => Promise.reject(new Error('no read'))),
       } as unknown as ThreadsApiClient;
+
       const store = createFeedStore({
         source,
         api,
@@ -156,6 +161,7 @@ describe('feed-store - send key', () => {
           step.text ?? 'retry me',
           step.quiet ? { quiet: true } : step.options,
         );
+
         if (step.accepted) await expect(sent).resolves.toBeUndefined();
         else await expect(sent).rejects.toThrow('response lost');
       }
@@ -174,7 +180,9 @@ describe('feed-store - queue announcement', () => {
       'agent_limit',
       'agent_limit',
     ];
+
     let read = 0;
+
     const api = {
       getConversation: vi.fn(async () => {
         const waitReason = reasons[read];
@@ -197,7 +205,9 @@ describe('feed-store - queue announcement', () => {
         });
       }),
     } as unknown as ThreadsApiClient;
+
     const announce = vi.fn();
+
     const store = createFeedStore({
       source: thread,
       api,
@@ -237,12 +247,14 @@ describe('feed-store - re-read after a closed trainer conversation', () => {
         code,
         reason: 'agent_deleted',
       });
+
       const api = {
         sendThreadMessage: vi.fn(() => Promise.reject(refusal)),
         retryThread: vi.fn(() => Promise.reject(refusal)),
         compactThread: vi.fn(() => Promise.reject(refusal)),
         getConversation: vi.fn(() => Promise.resolve(conversationView())),
       } as unknown as ThreadsApiClient;
+
       const store = createFeedStore({
         source: thread,
         api,
@@ -255,6 +267,7 @@ describe('feed-store - re-read after a closed trainer conversation', () => {
         retry: store.retry,
         compact: store.compact,
       }[command]();
+
       if (shown) await expect(run).rejects.toBe(refusal);
       else await expect(run).resolves.toBeUndefined();
 
@@ -277,21 +290,25 @@ function upload(n: number, name: string, uploaded: boolean): Upload {
     kind: 'other',
     size: 1024,
   };
+
   fileNames.set(summary.id, name);
   let finish = (): void => undefined;
   let fail = (): void => undefined;
+
   const outcome = uploaded
     ? Promise.resolve(summary)
     : new Promise<FileSummary>((resolve, reject) => {
         finish = () => resolve(summary);
         fail = () => reject(new Error('upload lost'));
       });
+
   const base = {
     key: `tile-${n}`,
     file: new File([], name),
     upload: new AbortController(),
     outcome,
   };
+
   return {
     tile: uploaded
       ? { ...base, status: 'uploaded', summary }
@@ -306,6 +323,7 @@ function sendHarness(refused: string | undefined) {
   const sent: string[] = [];
   const keys = new Map<string, string>();
   let refusedOnce = false;
+
   const api = {
     sendThreadMessage: vi.fn(
       async (
@@ -315,41 +333,51 @@ function sendHarness(refused: string | undefined) {
         extra: { files?: string[] },
       ) => {
         if (!keys.has(key)) keys.set(key, `k${keys.size + 1}`);
+
         const files = (extra.files ?? []).map((id) => fileNames.get(id));
         sent.push(`${text}[${files.join(',')}]#${keys.get(key)}`);
+
         if (text === refused && !refusedOnce) {
           refusedOnce = true;
           throw new Error('refused');
         }
+
         return { messageId: `m${sent.length}` };
       },
     ),
     // The re-read after an accepted send fails quietly: the read never rejects.
     getConversation: vi.fn(() => Promise.reject(new Error('no read'))),
   } as unknown as ThreadsApiClient;
+
   const store = createFeedStore({
     source: thread,
     api,
     announcer: silentAnnouncer,
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   const log: string[] = [];
+
   /** The waiting tray entries, the sends with their files and keys, and the failure with its tiles. */
   const snap = (): void => {
     const { optimistic, sendFailure } = store.getState();
+
     const waiting = optimistic
       .filter((entry) => entry.waiting)
       .map((entry) => `${entry.text}·${entry.files}`);
+
     const failure =
       sendFailure === null
         ? '-'
         : `${sendFailure.text}[${sendFailure.files
             .map((tile) => `${tile.file.name} ${tile.status}`)
             .join(',')}]${sendFailure.uploadFailed ? ' upload' : ''}`;
+
     log.push(
       `waiting: ${waiting.join(' ') || '-'}; sent: ${sent.join(' ') || '-'}; failure: ${failure}`,
     );
   };
+
   return { store, snap, log };
 }
 
@@ -359,6 +387,7 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
   it('sends the files and the choice once the place is prepared, and a put-off message by the agent', async () => {
     const { tile } = upload(1, 'a.csv', true);
     const calls: unknown[] = [];
+
     const store = createFeedStore({
       source: agent,
       api: {
@@ -381,6 +410,7 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
       announcer: silentAnnouncer,
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     const choice = { model: 'opus', effort: null };
 
     await store.send('fix it', {
@@ -394,9 +424,11 @@ describe('feed-store - the chat of an agent a CLI leads', () => {
         },
       },
     });
+
     await store.sendDelayedNow('d1');
 
     const id = agent.kind === 'agent' ? agent.agentId : '';
+
     expect(calls).toEqual([
       ['prepare', ['a.csv']],
       ['send', id, 'fix it', { files: [(await tile.outcome).id], cli: choice }],
@@ -411,6 +443,7 @@ describe('feed-store - where a message for a CLI stands', () => {
   it('waits in the tray while the CLI compacts its context, and only then', async () => {
     const entries = [historyEntry({ kind: 'task', seq: 1 })];
     let status: 'idle' | 'working' = 'idle';
+
     const store = createFeedStore({
       source: thread,
       api: {
@@ -441,15 +474,20 @@ describe('feed-store - where a message for a CLI stands', () => {
       announcer: silentAnnouncer,
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     const places: (string | undefined)[] = [];
+
     store.subscribe(({ optimistic }, before) => {
-      if (optimistic.length > before.optimistic.length)
+      if (optimistic.length > before.optimistic.length) {
         places.push(optimistic.at(-1)?.place);
+      }
     });
+
     await store.load();
 
     await store.compact();
     await store.send('during');
+
     // The turn of the held message follows at once, so the conversation is never idle in between.
     entries.push(
       historyEntry({
@@ -458,6 +496,7 @@ describe('feed-store - where a message for a CLI stands', () => {
         content: { event: 'compacted' },
       }),
     );
+
     await store.load();
     await store.send('after');
 
@@ -520,9 +559,11 @@ describe('feed-store - send order and waiting for files', () => {
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', false);
         const b = upload(2, 'b.png', true);
+
         const first = store.send('first', {
           files: [b.tile, a.tile],
         });
+
         const second = store.send('second');
         a.fail();
         await expect(first).rejects.toThrow('upload lost');
@@ -538,9 +579,11 @@ describe('feed-store - send order and waiting for files', () => {
       refused: 'look',
       run: async ({ store, snap }) => {
         const a = upload(1, 'a.csv', true);
+
         await expect(store.send('look', { files: [a.tile] })).rejects.toThrow(
           'refused',
         );
+
         snap();
         const returned = store.getState().sendFailure?.files ?? [];
         await store.send('look', { files: returned });

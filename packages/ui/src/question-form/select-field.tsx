@@ -12,16 +12,14 @@ import {
   ComboboxSearchItem,
   ComboboxSearchPopup,
   ComboboxTrigger,
-} from '../combobox';
-import { Segments } from '../segments';
-import {
+  Segments,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../select';
-import { cn } from '../utils';
+} from '../elements';
+import { cn } from '../lib';
 
 import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 
@@ -71,16 +69,19 @@ function FittingSegments(props: SelectProps) {
   const column = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLDivElement>(null);
   const [fits, setFits] = useState(true);
+
   useLayoutEffect(() => {
     const box = column.current;
     const row = copy.current?.firstElementChild;
     if (box === null || !(row instanceof HTMLElement)) return;
+
     const measure = () => setFits(row.offsetWidth <= box.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(box);
     return () => observer.disconnect();
   }, []);
+
   return (
     <div ref={column} className="relative min-w-0">
       <div
@@ -157,6 +158,7 @@ function ChipsSelect({
 }: SelectProps) {
   const full =
     field.maxSelected !== undefined && value.length >= field.maxSelected;
+
   return (
     <div
       id={id}
@@ -218,11 +220,14 @@ function SearchSelect({
   onBlur,
 }: SelectProps) {
   const t = useTranslations('agents.question');
+
   const full =
     field.multi &&
     field.maxSelected !== undefined &&
     value.length >= field.maxSelected;
+
   const shown = field.multi ? null : (value[0] ?? null);
+
   const list = (
     <ComboboxSearchPopup
       searchLabel={t('search')}
@@ -240,6 +245,7 @@ function SearchSelect({
       )}
     </ComboboxSearchPopup>
   );
+
   const trigger = (
     <ComboboxTrigger
       id={id}
@@ -258,10 +264,12 @@ function SearchSelect({
       </span>
     </ComboboxTrigger>
   );
+
   const onOpenChange = (open: boolean) => {
     if (!open) onBlur();
   };
-  if (field.multi)
+
+  if (field.multi) {
     return (
       <div className="flex flex-col gap-1.5">
         <Combobox
@@ -300,6 +308,8 @@ function SearchSelect({
         )}
       </div>
     );
+  }
+
   return (
     <Combobox
       items={field.options}
@@ -328,7 +338,9 @@ export function SelectField(props: SelectProps) {
   if (
     field.options.length <= SEGMENTS_MAX &&
     field.options.every((option) => option.length <= SEGMENT_LABEL_MAX)
-  )
+  ) {
     return <FittingSegments {...props} />;
+  }
+
   return <ListSelect {...props} />;
 }

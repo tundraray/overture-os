@@ -2,11 +2,7 @@ import { Controller, Get, Req } from '@nestjs/common';
 
 import type { SpendResponse } from '@overture-os/contracts';
 
-import {
-  PackageErrors,
-  RouteOutcome,
-} from '../common/route-logging.interceptor';
-import type { AuthedRequest } from '../identity/auth-user';
+import { PackageErrors, RouteOutcome, type AuthedRequest } from '../common';
 
 import { AgentControlService } from './agent-control.service';
 

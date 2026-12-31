@@ -24,11 +24,6 @@ export const SEED_MCP_SERVERS = {
   oauth: 'backoffice',
 } as const;
 
-/** All of standard input without its trailing line break: the password never comes from the arguments. */
-export async function readPassword(): Promise<string> {
-  return (await text(process.stdin)).replace(/\r?\n$/, '');
-}
-
 /** The first `count` lines of standard input without their line breaks; a missing line is empty. */
 export async function readLines(count: number): Promise<string[]> {
   const lines = (await text(process.stdin)).split(/\r?\n/);
@@ -50,6 +45,7 @@ export function stepFailed(
   const details = [answer.error?.errorCode, answer.error?.reason]
     .filter(Boolean)
     .join(' ');
+
   return new Error(`${step} answered ${answer.status} ${details}`.trim());
 }
 
@@ -58,6 +54,7 @@ async function answerOf(response: Response): Promise<ApiAnswer> {
     response.status === 204
       ? undefined
       : await response.json().catch(() => undefined);
+
   const error = response.ok ? undefined : ApiErrorSchema.safeParse(body).data;
   return { status: response.status, body, error };
 }
@@ -89,12 +86,16 @@ export async function signIn(
     headers: { 'content-type': 'application/json', origin: frontendOrigin() },
     body: JSON.stringify({ login, password }),
   });
+
   if (response.status !== 204) throw await failure('Sign-in', response);
+
   const cookie = response.headers
     .getSetCookie()
     .map((setCookie) => setCookie.split(';')[0] ?? '')
     .find((pair) => pair.startsWith(`${SESSION_COOKIE}=`));
+
   if (cookie === undefined) throw new Error('Sign-in set no session cookie');
+
   return {
     cookie,
     request: async (method, path, body) =>

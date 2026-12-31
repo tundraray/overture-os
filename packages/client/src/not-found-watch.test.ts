@@ -34,6 +34,7 @@ afterEach(() => stop());
 async function openConversation({ closed }: { closed: boolean }) {
   let hidden = false;
   let reads = 0;
+
   server.use(
     http.get(`${API}/api/threads/${THREAD}/history`, () => {
       reads += 1;
@@ -44,7 +45,9 @@ async function openConversation({ closed }: { closed: boolean }) {
     ),
     http.get(`${API}/api/agents/gone`, () => notFound('AGENT_NOT_FOUND')),
   );
+
   const status = createShellStatusStore();
+
   const feed = createFeedStore({
     source: { kind: 'thread', threadId: THREAD },
     api: threadsApiClient,
@@ -52,9 +55,11 @@ async function openConversation({ closed }: { closed: boolean }) {
     announcer: silentAnnouncer,
     logger: { info: vi.fn(), warn: vi.fn() },
   });
+
   await feed.load();
   expect(status.getState().history[THREAD]).toBe('ready');
   hidden = closed;
+
   stop = watchNotFound({
     status,
     feedOf: (threadId) => (threadId === THREAD ? feed : undefined),
@@ -62,12 +67,14 @@ async function openConversation({ closed }: { closed: boolean }) {
     isAssistant: () => Promise.resolve(false),
     refreshProjects: vi.fn(),
   });
+
   return { status, feed, reads: () => reads };
 }
 
 type Open = Awaited<ReturnType<typeof openConversation>>;
 
 const send = ({ feed }: Open) => feed.send('One more question');
+
 const openSubAgent = () =>
   apiRequest({ path: '/api/agents/gone', schema: z.unknown() });
 
@@ -103,6 +110,7 @@ describe('watchNotFound', () => {
     const open = await openConversation({ closed });
 
     await expect(act(open)).rejects.toMatchObject({ kind: 'not_found' });
+
     await vi.waitFor(() => {
       expect(open.reads()).toBe(reads);
       expect(open.status.getState().history[THREAD]).toBe(history);
@@ -115,19 +123,24 @@ describe('followProjects', () => {
   // access came back, or one closed by a list that was not read.
   it('a conversation is shown while its project is in the list', async () => {
     const PROJECT = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c41';
+
     const project = {
       id: PROJECT,
       name: 'Accounts',
       owner: { id: 'u1', name: 'Owner' },
     };
+
     let reads = 0;
+
     server.use(
       http.get(`${API}/api/threads/${THREAD}/history`, () => {
         reads += 1;
         return HttpResponse.json({ ...VIEW, projectId: PROJECT });
       }),
     );
+
     const status = createShellStatusStore();
+
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: THREAD },
       api: threadsApiClient,
@@ -135,22 +148,27 @@ describe('followProjects', () => {
       announcer: silentAnnouncer,
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     const read = vi.fn<() => Promise<Project[]>>();
+
     const projects = createListIndex({
       read,
       label: 'projects',
       logger: { warn: vi.fn() },
     });
+
     followProjects({
       projects,
       status,
       feedOf: (threadId) => (threadId === THREAD ? feed : undefined),
     });
+
     const shownAfter = async (answer: Promise<Project[]>) => {
       read.mockReturnValueOnce(answer);
       await projects.refresh();
       return isConversationShown(status.getState(), THREAD);
     };
+
     await feed.load();
 
     expect(await shownAfter(Promise.reject(new Error('offline')))).toBe(true);

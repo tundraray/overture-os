@@ -12,6 +12,7 @@ const PROVIDER_FAILURE_REASONS = [
   'provider_unavailable',
   'provider_tools_rejected',
 ] as const satisfies readonly AgentFailureReason[];
+
 export type ProviderFailureReason = (typeof PROVIDER_FAILURE_REASONS)[number];
 
 export const isProviderFailureReason = (
@@ -33,6 +34,7 @@ const CHAT_FAILURE_REASONS = [
   'turn_limit',
   ...PROVIDER_FAILURE_REASONS,
 ] as const;
+
 export type ChatFailureReason = (typeof CHAT_FAILURE_REASONS)[number];
 
 export const isChatFailureReason = (

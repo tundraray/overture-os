@@ -127,6 +127,7 @@ export class ConversationOperations {
     const { rootId, ownerId } = root;
     const startedAt = Date.now();
     const result = await this.buildExport(root);
+
     this.logger.info('agents.exportFile answered', {
       rootId,
       ownerId,
@@ -141,6 +142,7 @@ export class ConversationOperations {
         : { limitMb: result.limitMb }),
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -148,12 +150,15 @@ export class ConversationOperations {
     const { rootId, ownerId } = root;
     const files = await this.fileRows.shownInTree(rootId, ownerId);
     if (filesExceedExportLimit(files.map((file) => file.size))) return tooLarge;
+
     const entries = await this.shownMessages.entries(
       ownerId,
       await this.history.after(rootId, 0),
     );
+
     const toolResults = await this.resultRows.ofSession(rootId);
     const documents = await this.documentRows.fullInTree(rootId);
+
     const bytes = new Map(
       files.length === 0
         ? []
@@ -164,6 +169,7 @@ export class ConversationOperations {
             )
           ).map((file) => [file.id, file.bytes]),
     );
+
     const exported = ExportFileSchema.parse({
       format: EXPORT_FORMAT,
       title: root.title === '' ? null : root.title,
@@ -185,8 +191,10 @@ export class ConversationOperations {
         data: bytesOfFile(bytes, file.id).toString('base64'),
       })),
     });
+
     const text = JSON.stringify(exported, null, 2);
     if (exceedsFileLimit(text, MAX_FILE_MB_MAX)) return tooLarge;
+
     return {
       kind: 'file',
       text,
@@ -236,11 +244,13 @@ export class ConversationOperations {
   ): Promise<RootSession | undefined> {
     return this.db.transaction(async () => {
       if (!(await write())) return undefined;
+
       await signalChange(this.signals, {
         ownerId,
         threadId: rootId,
         kind: 'summary',
       });
+
       const row = await this.sessionRows.root(rootId, ownerId);
       return row === undefined ? undefined : toRootSession(row);
     });
@@ -258,12 +268,15 @@ export class ConversationOperations {
         ownerId,
         title,
       );
-      if (titled)
+
+      if (titled) {
         await signalChange(this.signals, {
           ownerId,
           threadId: rootId,
           kind: 'summary',
         });
+      }
+
       return titled;
     });
   }
@@ -286,6 +299,7 @@ export class ConversationOperations {
         },
         async () => {
           await this.tasks.deleteTree(rootId, ownerId);
+
           await signalChange(this.signals, {
             ownerId,
             threadId: rootId,
@@ -301,5 +315,6 @@ export class ConversationOperations {
 function bytesOfFile(bytes: ReadonlyMap<string, Buffer>, id: string): Buffer {
   const found = bytes.get(id);
   if (found === undefined) throw new Error(`file ${id} has no bytes`);
+
   return found;
 }

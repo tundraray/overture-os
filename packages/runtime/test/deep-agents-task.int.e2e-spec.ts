@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
-import type { StepResult, TaskHandler } from '@overture-os/runtime';
+import type { StepResult } from '@overture-os/runtime';
+
+import type { TaskHandler } from '../src/steps/step-contract';
 
 import {
   childRowsOf,
@@ -80,6 +82,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
       const gates = createGateBook();
       const seen: StepView[] = [];
       const spawned = new Map<number, string[]>();
+
       const harness = await createRuntimeHarness({
         config: { concurrency: 4, dbPoolMax: 6 },
         handlers: [
@@ -94,70 +97,85 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           childHandler(childType, gates),
         ],
       });
+
       try {
         const ownerId = await newUser();
+
         const parentId = await harness.tasks.create({
           type: parentType,
           ownerId,
           input: {},
         });
+
         const [first, second, third] = await waitFor(
           async () => spawned.get(0) ?? [],
           (ids) => ids.length === 3,
           'the awaited children',
         );
+
         await Promise.all(
           [first, second, third].map((id) => gates.of(id).reached),
         );
+
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
           waitReason: 'children',
         });
+
         // Children spawned in one commit are listed in the order they were spawned.
         expect(
           (await harness.tasks.listTree(parentId, ownerId)).map(
             (task) => task.taskId,
           ),
         ).toEqual([parentId, first, second, third]);
+
         // Each child carries the parent's `step_no` after the commit that created it.
         expect(
           (await childRowsOf(parentId)).map((row) => row.awaitedStep),
         ).toEqual([1, 1, 1]);
 
         gates.of(first).open();
+
         await waitFor(
           () => statusesOf([first]),
           (statuses) => statuses.get(first) === 'completed',
           'the first child to complete',
         );
+
         // A `completed` end while two awaited children run: nothing wakes the parent.
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
           waitReason: 'children',
         });
+
         expect(wokenSteps(seen)).toEqual([]);
 
         // The last two end at once: each counts the other after taking the parent's row, so exactly one wakes it.
         gates.of(second).open();
         gates.of(third).open();
+
         await waitFor(
           () => parentState(harness, parentId, ownerId),
           (state) =>
             state.status === 'waiting' && state.waitReason === 'messages',
           'the woken parent to commit its step',
         );
+
         const woken = wokenSteps(seen);
         expect(woken).toHaveLength(1);
+
         expect(woken[0].messages.map((message) => message.kind)).toEqual([
           CHILD_FINISHED_KIND,
           CHILD_FINISHED_KIND,
           CHILD_FINISHED_KIND,
         ]);
+
         expect(
           woken[0].messages.map(
             (message) => (message.payload as { taskId: string }).taskId,
           ),
         ).toEqual(expect.arrayContaining([first, second, third]));
+
         // The payload by the contract: no step count, the result of a completed child.
         expect(
           woken[0].messages.find(
@@ -170,6 +188,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           result: { item: 2 },
           durationMs: expect.any(Number),
         });
+
         expect(
           harness.logs.filter((record) => RETRY_MESSAGES.has(record.message)),
         ).toEqual([]);
@@ -188,6 +207,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
       const gates = createGateBook();
       const seen: StepView[] = [];
       const spawned = new Map<number, string[]>();
+
       const harness = await createRuntimeHarness({
         config: { concurrency: 5, dbPoolMax: 7 },
         handlers: [
@@ -207,18 +227,22 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           childHandler(childType, gates),
         ],
       });
+
       try {
         const ownerId = await newUser();
+
         const parentId = await harness.tasks.create({
           type: parentType,
           ownerId,
           input: {},
         });
+
         const [first, failing, third] = await waitFor(
           async () => spawned.get(0) ?? [],
           (ids) => ids.length === 3,
           'the awaited children',
         );
+
         await Promise.all(
           [first, failing, third].map((id) => gates.of(id).reached),
         );
@@ -230,28 +254,34 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           kind: 'note',
           payload: NOTE,
         });
+
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
           waitReason: 'children',
         });
+
         const thirdBefore = (await childRowsOf(parentId)).find(
           (row) => row.taskId === third,
         );
 
         gates.of(first).open();
         gates.of(failing).open();
+
         const [woken] = await waitFor(
           async () => wokenSteps(seen),
           (views) => views.length > 0,
           'the parent to be woken',
         );
+
         // The woken step creates the new group and waits for it.
         const [newChild] = await waitFor(
           async () => spawned.get(1) ?? [],
           (ids) => ids.length === 1,
           'the new group',
         );
+
         await gates.of(newChild).reached;
+
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
           waitReason: 'children',
@@ -259,6 +289,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
 
         // The step got the note and the failure with its reason and text.
         expect(woken.messages.map((message) => message.kind)).toContain('note');
+
         expect(
           woken.messages.find(
             (message) =>
@@ -271,6 +302,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           failure: FAILURE,
           durationMs: expect.any(Number),
         });
+
         // The wake-up wrote no child row: the third child, still running, is the row it was.
         const rows = await childRowsOf(parentId);
         expect(rows.find((row) => row.taskId === third)).toEqual(thirdBefore);
@@ -278,6 +310,7 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
 
         // the end of the old group's third child does not wake the parent waiting for the new one.
         gates.of(third).open();
+
         await waitFor(
           async () =>
             (await inboxOf(parentId)).filter(
@@ -288,11 +321,14 @@ describe('awaited children (in-process runtime + real Postgres)', () => {
           (notices) => notices.length === 1,
           "the third child's child_finished",
         );
+
         expect(await parentState(harness, parentId, ownerId)).toEqual({
           status: 'waiting',
           waitReason: 'children',
         });
+
         expect(wokenSteps(seen)).toHaveLength(1);
+
         expect(
           harness.logs.filter((record) => RETRY_MESSAGES.has(record.message)),
         ).toEqual([]);

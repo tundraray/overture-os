@@ -4,11 +4,10 @@ import { ArrowRight, Info, LoaderCircle } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { CAPTION } from '../../documents/form-parts';
-import type { SelfLearningFieldProps } from '../../lib/shell/shell-slots';
-import { ShellLink } from '../../shell-link';
-import { Switch } from '../../switch';
-import { cn } from '../../utils';
+import { CAPTION, Switch } from '../../elements';
+import { cn } from '../../lib';
+import type { SelfLearningFieldProps } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 /**
  * "Self-learning" on the deep agent's card: the switch saves at once. While the save runs it stands in its new
@@ -36,6 +35,7 @@ export function SelfLearningField({
   async function save(next: boolean): Promise<void> {
     setFailed(false);
     setTarget(next);
+
     try {
       await onSave(next);
       setTurnedOff(!next);

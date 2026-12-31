@@ -10,7 +10,7 @@ import { asksToGoOn } from './turn-rules';
 const { interrupted, stopped, stopped_with_parent } = HistoryEventSchema.enum;
 
 /** What the model reads in place of a message it declined to answer. */
-export const LEFT_OUT_TEXT =
+const LEFT_OUT_TEXT =
   '[A message that stood here was left out: the model declined to answer it.]';
 
 const isRefusal = (entry: HistoryEntry): boolean =>
@@ -89,6 +89,7 @@ export function withoutRefusedMessages(
 ): HistoryEntry[] {
   const refused = new Set<HistoryEntry>();
   let turn: HistoryEntry[] = [];
+
   for (const [index, entry] of entries.entries()) {
     turn.push(entry);
     if (isRefusal(entry)) for (const said of turn) refused.add(said);
@@ -97,8 +98,10 @@ export function withoutRefusedMessages(
       (entry.kind === 'model_answer' &&
         entry.content.toolCalls.length === 0 &&
         !isCutOff(entries[index + 1]))
-    )
+    ) {
       turn = [];
+    }
   }
+
   return entries.map((entry) => (refused.has(entry) ? leftOut(entry) : entry));
 }

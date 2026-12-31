@@ -41,16 +41,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (harness === undefined) return;
+
   try {
     try {
       await setup?.restore();
     } finally {
-      if (adminId !== undefined)
+      if (adminId !== undefined) {
         await removeRunRows(harness.pool, {
           models: setup === undefined ? [] : [setup.model],
           roles: setup === undefined ? [] : [setup.roleId],
           users: [adminId],
         });
+      }
     }
   } finally {
     await harness.close();
@@ -67,12 +69,14 @@ async function measureSequential(
 ): Promise<number[]> {
   for (let index = 0; index < WARM_UP_REQUESTS; index += 1) check(await send());
   const durations: number[] = [];
+
   for (let index = 0; index < TIMED_REQUESTS; index += 1) {
     const started = performance.now();
     const response = await send();
     durations.push(performance.now() - started);
     check(response);
   }
+
   return durations.sort((a, b) => a - b);
 }
 
@@ -88,16 +92,20 @@ describe('agent-platform / chat - conversation list performance (local Postgres)
         harness.app,
         `e2e-admin-${randomUUID()}`,
       );
+
       adminId = admin.id;
       setup = await conversationsSetup(harness.app, admin);
       const api = await setup.newUser();
-      for (let index = 0; index < CONVERSATIONS; index += 1)
+
+      for (let index = 0; index < CONVERSATIONS; index += 1) {
         await startConversation(api);
+      }
 
       const durations = await measureSequential(
         () => api.raw('get', '/threads'),
         (response) => {
           expect(response.status).toBe(200);
+
           expect(
             ThreadListResponseSchema.parse(response.body).threads,
           ).toHaveLength(THREAD_PAGE_SIZE);

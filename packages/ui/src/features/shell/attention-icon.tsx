@@ -3,8 +3,8 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
 
-import { useAppPlatform } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useAppPlatform } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 /**
  * mounted once in the shell, it keeps the count of waiting decisions current and marks the

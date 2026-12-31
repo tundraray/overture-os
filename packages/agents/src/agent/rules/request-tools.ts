@@ -45,11 +45,13 @@ export function startTools(input: {
   const { ordinary, candidates, history } = input;
   const given = new Set(ordinary.map(({ name }) => name));
   const opened = new Set(openingsOf(history).map(({ tool }) => tool.name));
+
   const loaded = [...opened].flatMap((name) =>
     given.has(name)
       ? []
       : (candidates.find((candidate) => candidate.name === name) ?? []),
   );
+
   return [
     ...ordinary.map((tool) => ({ ...toolDefinitionOf(tool), loaded: false })),
     ...loaded.map((tool) => ({ ...toolDefinitionOf(tool), loaded: true })),
@@ -67,10 +69,13 @@ export function requestTools(
   entries: readonly HistoryEntry[],
 ): RequestTool[] {
   const list = new Map(start.tools.map((tool) => [tool.name, tool]));
+
   for (const { seq, tool } of openingsOf(entries)) {
-    if (seq > start.seq && !list.has(tool.name))
+    if (seq > start.seq && !list.has(tool.name)) {
       list.set(tool.name, { ...tool, loaded: true });
+    }
   }
+
   return [...list.values()];
 }
 
@@ -85,12 +90,14 @@ export function toolsToLoad(input: {
   readonly entries: readonly HistoryEntry[];
 }): SessionTool[] {
   const { candidates, start, entries } = input;
+
   const listed = new Set([
     ...start.tools.map(({ name }) => name),
     ...openingsOf(entries)
       .filter(({ seq, by }) => seq > start.seq && by === READ_SKILL_TOOL)
       .map(({ tool }) => tool.name),
   ]);
+
   return candidates.filter(
     (tool) => isDeferred(tool) || !listed.has(tool.name),
   );
@@ -129,9 +136,11 @@ export function unavailableTools(input: {
   readonly history: readonly HistoryEntry[];
 }): string[] {
   const available = new Set(input.candidates.map(({ name }) => name));
+
   const described = new Set([
     ...input.start.tools.map(({ name }) => name),
     ...openingsOf(input.history).map(({ tool }) => tool.name),
   ]);
+
   return [...described].filter((name) => !available.has(name));
 }

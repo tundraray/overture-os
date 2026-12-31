@@ -39,6 +39,7 @@ async function endOf(text: string, run: Run) {
         run.documentWritten ? { id: 1, title: 'Report' } : undefined,
     },
   }) as DeepAgent;
+
   const { ending } = await agent.endOfTurn(
     {
       taskId: 'a1',
@@ -55,6 +56,7 @@ async function endOf(text: string, run: Run) {
       goesOnFromCut: false,
     },
   );
+
   return ending;
 }
 

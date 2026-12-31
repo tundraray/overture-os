@@ -64,6 +64,7 @@ const StartTrainerArgsSchema = z.object({
     ),
   files: CHILD_FILES_ARG,
 });
+
 type StartTrainerArgs = z.infer<typeof StartTrainerArgsSchema>;
 
 const DESCRIPTION = [
@@ -109,6 +110,7 @@ export class StartTrainer {
     @Inject(AGENTS_LOGGER) agentsLogger: Logger,
   ) {
     const logger = agentsLogger.child({ service: 'agents.start_trainer' });
+
     const tool: InCommitAgentTool<StartTrainerArgs, PreparedTrainerStart> = {
       name: START_TRAINER_TOOL,
       description: DESCRIPTION,
@@ -120,6 +122,7 @@ export class StartTrainer {
       }),
       async prepare({ args, caller }) {
         const startedAt = Date.now();
+
         const resolution = await resolveStart(
           {
             ownerId: caller.ownerId,
@@ -128,6 +131,7 @@ export class StartTrainer {
           },
           { library, access, providers },
         );
+
         const { trainingCapUsd } = await selfLearningSettings(settingsRows);
         return {
           resolution,
@@ -138,6 +142,7 @@ export class StartTrainer {
       },
       async execute({ callId, args, caller, effects, prepared }) {
         const { resolution, capUsd } = prepared;
+
         const entry = {
           ownerId: caller.ownerId,
           rootId: caller.rootId,
@@ -146,11 +151,13 @@ export class StartTrainer {
           resolution,
           startedAt: prepared.startedAt,
         };
+
         const logRefusal = (refusal: string) =>
           logger.info(
             'agents start refused',
             startLogFields({ ...entry, agentId: null, refusal }),
           );
+
         const last = await history.lastMessage(caller.agentId);
         if (
           last === undefined ||
@@ -162,17 +169,20 @@ export class StartTrainer {
             'not_allowed',
           );
         }
+
         const running = await trainingRows.runningTestRun(caller.ownerId);
         if (running !== undefined) {
           logRefusal('test_run_running');
           return refused(testRunRunningText(running.title), 'not_allowed');
         }
-        if (prepared.files === undefined)
+        if (prepared.files === undefined) {
           return refuseMissingFile(logger, entry);
+        }
         if (resolution.kind === 'refused') {
           await auditStartRefusal(audit, resolution);
           return refuseStart(logger, entry, resolution);
         }
+
         const testRunId = await startChild(
           { sessions, maxDepth },
           { effects, caller, callId },
@@ -185,16 +195,19 @@ export class StartTrainer {
             testRun: true,
           },
         );
+
         await sessionTaskRows.write(testRunId, {
           written: TEST_RUN_POOL_TASKS,
           deleted: [],
           lastNumber: TEST_RUN_POOL_TASKS.length,
         });
+
         await trainingRows.insert({
           id: testRunId,
           description: args.description,
           capUsd,
         });
+
         await audit({
           kind: 'training_start',
           actor: caller.ownerId,
@@ -203,10 +216,12 @@ export class StartTrainer {
           after: { trainingId: testRunId },
           outcome: 'ok',
         });
+
         logger.info('agents start done', {
           ...startLogFields({ ...entry, agentId: testRunId, refusal: null }),
           capUsd,
         });
+
         return {
           kind: 'done',
           outcome: 'success',
@@ -215,6 +230,7 @@ export class StartTrainer {
         };
       },
     };
+
     this.tools = [tool];
   }
 }

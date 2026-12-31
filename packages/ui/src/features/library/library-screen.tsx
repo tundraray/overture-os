@@ -12,20 +12,17 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { AppLink, useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { cn } from '../../utils';
+  PageContainer,
+} from '../../elements';
+import { AppLink, builtinName, cn, useAppPlatform } from '../../lib';
+import { useFocusPageTitle, useShellServices } from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { LibraryCard } from './library-card';
 import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';
@@ -60,6 +57,7 @@ function groupsOf(
     .sort((a, b) =>
       builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
     );
+
   const plugins = shown.filter((record) => record.kind === 'plugin');
   return {
     mine: shown.filter(
@@ -102,6 +100,31 @@ export function LibraryScreen() {
 
   useFocusPageTitle();
 
+  const groupList = () => {
+    if (records !== null) {
+      return (
+        <LibraryGroups
+          groups={groupsOf(records, locale)}
+          onCreateInChat={createInChat}
+          onNewPlugin={newPlugin}
+        />
+      );
+    }
+
+    return status === 'error' ? (
+      <ListLoadError
+        text={t('screen.failed')}
+        retry={t('retry')}
+        onRetry={() => void libraryIndex.refresh()}
+      />
+    ) : (
+      <LoadingGroups
+        label={t('screen.loading')}
+        titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
+      />
+    );
+  };
+
   return (
     <PageContainer variant="wide">
       <PageHeader title={t('screen.title')}>
@@ -110,24 +133,7 @@ export function LibraryScreen() {
       {mayLead && (
         <NewPluginDialog open={creating} onOpenChange={setCreating} />
       )}
-      {records === null && status === 'error' ? (
-        <ListLoadError
-          text={t('screen.failed')}
-          retry={t('retry')}
-          onRetry={() => void libraryIndex.refresh()}
-        />
-      ) : records === null ? (
-        <LoadingGroups
-          label={t('screen.loading')}
-          titles={[t('screen.mine'), t('screen.plugins'), t('screen.system')]}
-        />
-      ) : (
-        <LibraryGroups
-          groups={groupsOf(records, locale)}
-          onCreateInChat={createInChat}
-          onNewPlugin={newPlugin}
-        />
-      )}
+      {groupList()}
     </PageContainer>
   );
 }

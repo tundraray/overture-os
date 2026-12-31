@@ -95,6 +95,7 @@ export class ReviewOperations {
     const { agentId, ownerId, window, manual } = request;
     const startedAt = Date.now();
     const result = await this.reviewStart(request);
+
     this.logger.info('agents.review.start answered', {
       agentId,
       ownerId,
@@ -105,6 +106,7 @@ export class ReviewOperations {
       ...result,
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -126,14 +128,18 @@ export class ReviewOperations {
         { ownerId, finished: window },
       )
     ).slice(0, REVIEW_RUNS_MAX);
+
     const [newest] = runs;
     if (newest === undefined) return { kind: 'no_runs' };
 
     const newestRow = await this.conversationRows.find(newest);
-    if (newestRow === undefined)
+    if (newestRow === undefined) {
       throw new Error(`Past task ${newest} has no conversation`);
+    }
+
     const startedAt = Date.now();
     const resolution = await this.resolved(ownerId, agentId, newestRow.model);
+
     const entry = {
       ownerId,
       parentId: null,
@@ -141,6 +147,7 @@ export class ReviewOperations {
       recordId: agentId,
       startedAt,
     };
+
     if (resolution.kind === 'refused') {
       this.logger.info(
         'agents start refused',
@@ -153,6 +160,7 @@ export class ReviewOperations {
           refusal: resolution.reason,
         }),
       );
+
       return {
         kind: 'refused',
         reason: resolution.reason,
@@ -163,6 +171,7 @@ export class ReviewOperations {
     const { run } = resolution;
     const record = await this.library.resolve(ownerId, agentId);
     const description = record?.description ?? '';
+
     const created = await this.starts.createAgent({
       task: { type: MEMORY_REVIEW_TASK_TYPE, ownerId },
       input: {
@@ -178,6 +187,7 @@ export class ReviewOperations {
         description: `Review of runs of "${run.name}"`,
       },
     });
+
     this.logger.info(
       'agents start done',
       startLogFields({
@@ -188,6 +198,7 @@ export class ReviewOperations {
         refusal: null,
       }),
     );
+
     return {
       kind: 'started',
       reviewId: created.agentId,
@@ -206,6 +217,7 @@ export class ReviewOperations {
     } catch (error) {
       // A disabled user is a refusal of his pair, not a failure of the review.
       if (!(error instanceof OwnerDisabledError)) throw error;
+
       return {
         kind: 'refused' as const,
         reason: 'owner_disabled' as const,
@@ -229,6 +241,7 @@ export class ReviewOperations {
           { conversationRows: this.conversationRows, tasks: this.tasks },
           id,
         );
+
         const answer = answerOf(task);
         return [
           `- Run ${id}, finished ${task.finishedAt?.toISOString() ?? 'unknown'}`,
@@ -237,12 +250,14 @@ export class ReviewOperations {
         ].join('\n');
       }),
     );
+
     // Run text is what users and models wrote: it reaches the model only inside the data envelope.
     const data = this.maskSecrets(
       [`Agent: ${name}`, `Description: ${description}`, '', ...lines].join(
         '\n',
       ),
     );
+
     return [
       'Review these runs of yours, newest first.',
       envelope('runs to review', MODEL_AUTHOR, data),

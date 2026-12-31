@@ -25,6 +25,7 @@ const message = (trackerTaskId: string | null): NewHistoryEntry => ({
     installationId: null,
   },
 });
+
 const answer = (tools: number): NewHistoryEntry =>
   ({
     kind: 'model_answer',
@@ -35,25 +36,31 @@ const answer = (tools: number): NewHistoryEntry =>
       })),
     },
   }) as unknown as NewHistoryEntry;
+
 const report = {
   kind: 'child_report',
   content: { agentId: SUBAGENT },
 } as unknown as NewHistoryEntry;
+
 /** The end of a background script. */
 const scriptEnd: NewHistoryEntry = {
   kind: 'notice',
   content: { text: 'ended', scriptId: SCRIPT },
 };
+
 const result = { kind: 'tool_result', content: {} } as NewHistoryEntry;
+
 const openCard: NewHistoryEntry = {
   kind: 'tool_confirmation',
   content: { callId: 'c0', questionId: 'q', parked: true },
 };
+
 /** The end of a history copied from another conversation. */
 const forked: NewHistoryEntry = {
   kind: 'event',
   content: { event: 'forked', reason: 'copied', model: null },
 };
+
 const END = answer(0);
 
 interface Case {
@@ -71,6 +78,7 @@ interface Case {
 }
 
 const USER = { kind: 'user' };
+
 const NIGHT = {
   kind: 'tracker_task',
   trackerTaskId: 'night',
@@ -97,7 +105,6 @@ const PROMPT_BLOCKS = new PromptBlocks(
   } as never,
   {} as never,
   {} as never,
-  {} as never,
 );
 
 /** Who attends a step over a history the database would hold, and the tasks it works for. */
@@ -110,17 +117,21 @@ async function workOf(given: Case) {
     worksFor,
     wokenBy,
   } = given;
+
   const entries = history.map((entry, index) => ({
     ...entry,
     seq: index + 1,
     createdAt: AT,
   }));
+
   const started = {
     ...(startedBy === undefined ? {} : { grantingTaskIds: startedBy }),
     ...(worksFor === undefined ? {} : { trackerTaskIds: worksFor }),
   };
+
   const input =
     wokenBy === undefined ? started : revivedInputOf(started, wokenBy);
+
   const agent = {
     caller: {
       attendance: { kind: 'user' },
@@ -140,6 +151,7 @@ async function workOf(given: Case) {
       ],
     },
   } as unknown as Parameters<typeof turnWorkOf>[0];
+
   return turnWorkOf(
     agent,
     { taskId, rootId: ROOT, ownerId: 'user-1' },

@@ -47,6 +47,7 @@ export class ConversationTasksRepository {
       .from(conversationTasks)
       .where(eq(conversationTasks.conversationId, sessionId))
       .orderBy(asc(conversationTasks.number));
+
     return rows.map((row) => ({
       ...row,
       status: SessionTaskStatusSchema.parse(row.status),
@@ -58,6 +59,7 @@ export class ConversationTasksRepository {
     sessionIds: readonly string[],
   ): Promise<Pick<SessionTask, 'subject' | 'status'>[]> {
     if (sessionIds.length === 0) return [];
+
     const rows = await this.db.client
       .select({
         subject: conversationTasks.subject,
@@ -69,6 +71,7 @@ export class ConversationTasksRepository {
         asc(conversationTasks.conversationId),
         asc(conversationTasks.number),
       );
+
     return rows.map((row) => ({
       ...row,
       status: SessionTaskStatusSchema.parse(row.status),
@@ -83,8 +86,11 @@ export class ConversationTasksRepository {
       .select({ lastNumber: conversations.lastTaskNumber })
       .from(conversations)
       .where(eq(conversations.id, sessionId));
-    if (session === undefined)
+
+    if (session === undefined) {
       throw new Error(`Session ${sessionId} has no row`);
+    }
+
     return {
       tasks: await this.list(sessionId),
       lastNumber: session.lastNumber,
@@ -102,12 +108,14 @@ export class ConversationTasksRepository {
         .from(conversationTasks)
         .where(eq(conversationTasks.conversationId, fromId)),
     );
+
     await this.db.client
       .update(conversations)
       .set({
         lastTaskNumber: sql`(select source.last_task_number from ${conversations} source where source.id = ${fromId})`,
       })
       .where(eq(conversations.id, toId));
+
     return copied.rowCount ?? 0;
   }
 
@@ -123,6 +131,7 @@ export class ConversationTasksRepository {
           ),
         );
     }
+
     for (const task of change.written) {
       const row = {
         subject: task.subject,
@@ -130,6 +139,7 @@ export class ConversationTasksRepository {
         progressLabel: task.progressLabel,
         status: task.status,
       };
+
       await this.db.client
         .insert(conversationTasks)
         .values({ conversationId: sessionId, number: task.number, ...row })
@@ -138,6 +148,7 @@ export class ConversationTasksRepository {
           set: { ...row, updatedAt: sql`now()` },
         });
     }
+
     await this.db.client
       .update(conversations)
       .set({ lastTaskNumber: change.lastNumber })

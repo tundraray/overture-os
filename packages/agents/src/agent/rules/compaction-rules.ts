@@ -67,9 +67,11 @@ export function historyFacts(entries: readonly HistoryEntry[]): HistoryFacts {
   const lastAnswer = entries.findLastIndex(
     (entry) => entry.kind === 'model_answer',
   );
+
   const lastCompaction = entries.findLastIndex(
     (entry) => entry.kind === 'compaction',
   );
+
   return {
     nothingNewSinceCompaction:
       lastCompaction >= 0 &&
@@ -107,8 +109,10 @@ function shownEntry(
     !isStored(entry) ||
     entry.kind !== 'tool_result' ||
     entry.content.text === null
-  )
+  ) {
     return entry;
+  }
+
   return {
     content: {
       ...entry.content,
@@ -146,6 +150,7 @@ export function requestEstimate(input: {
 }): number {
   const { lastInputTokens, start, outputRoom } = input;
   const entries = withoutInnerCalls(input.entries);
+
   const since =
     lastInputTokens === null
       ? 0
@@ -153,13 +158,16 @@ export function requestEstimate(input: {
           entries.findLastIndex((entry) => entry.kind === 'model_answer'),
           0,
         );
+
   const previewChars = previewCharsOf({ entries: entries.filter(isStored) });
+
   const bytes = entries
     .slice(since)
     .reduce(
       (sum, entry) => sum + entryBytes(shownEntry(entry, previewChars)),
       lastInputTokens === null ? startBytes(start) : 0,
     );
+
   return (lastInputTokens ?? 0) + tokensOfBytes(bytes) + outputRoom;
 }
 
@@ -183,11 +191,13 @@ export function stepWork(
   } & Pick<HistoryFacts, 'nothingNewSinceCompaction' | 'failedSinceAnswer'>,
 ): StepWork {
   const atThreshold = input.estimate >= input.threshold;
-  if (input.nothingNewSinceCompaction && (atThreshold || input.overflowed))
+  if (input.nothingNewSinceCompaction && (atThreshold || input.overflowed)) {
     return 'overflow';
+  }
   if (input.overflowed) return 'compaction';
   if (!atThreshold) return 'model';
   if (input.failedSinceAnswer) return 'model';
+
   return 'compaction';
 }
 
@@ -222,7 +232,9 @@ export function summaryFailure({
 }: Pick<ModelAnswer, 'text' | 'cutOff'>): CompactionFailureReason | null {
   const { empty_summary: emptySummary, call_failed: callFailed } =
     CompactionFailureReasonSchema.enum;
+
   if (text.trim() === '') return emptySummary;
+
   return cutOff ? callFailed : null;
 }
 

@@ -54,6 +54,7 @@ describe('access to an item', () => {
 
     expect(decided).toBe(access);
     const needed: ItemAccessLevel[] = ['view', 'comment', 'edit', 'owner'];
+
     expect(
       needed.filter((level) => decided !== null && allows(decided, level)),
     ).toEqual(may);

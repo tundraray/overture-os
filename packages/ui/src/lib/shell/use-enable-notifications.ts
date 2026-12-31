@@ -3,7 +3,7 @@
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 
-import { useLogger } from '../../app-platform';
+import { useLogger } from '../index';
 
 import { useShellServices } from './shell-services';
 
@@ -15,6 +15,7 @@ export function useEnableNotifications(): () => Promise<void> {
   const logger = useLogger();
   const t = useTranslations('shell.notifications');
   const { notifications } = useShellServices();
+
   return async () => {
     try {
       const answer = await notifications.ask();

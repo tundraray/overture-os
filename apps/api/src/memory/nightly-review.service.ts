@@ -4,19 +4,11 @@ import { ReviewOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { NightlyReviewState } from '@overture-os/contracts';
 import { ConversationsRepository, Db } from '@overture-os/db';
-import {
-  BackgroundPasses,
-  CLOCK,
-  inSavepoint,
-  type Clock,
-} from '@overture-os/runtime';
+import { BackgroundPasses, inSavepoint } from '@overture-os/runtime';
 
-import { AuditLog, SYSTEM_ACTOR } from '../audit/audit-log';
-import { DUE_PASS_PERIOD_MS } from '../chat/due-pass';
-import {
-  SettingsService,
-  type StoredSettings,
-} from '../settings/settings.service';
+import { AuditLog, SYSTEM_ACTOR } from '../audit';
+import { DUE_PASS_PERIOD_MS } from '../runtime';
+import { SettingsService, type StoredSettings } from '../settings';
 
 import { nightlyReviewDue } from './nightly-review-due';
 
@@ -58,7 +50,6 @@ export class NightlyReviewService implements OnModuleInit {
     @Inject(ReviewOperations) private readonly reviews: ReviewOperations,
     private readonly auditLog: AuditLog,
     @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'memory.nightly-review' });
@@ -79,8 +70,10 @@ export class NightlyReviewService implements OnModuleInit {
   async pass(): Promise<boolean> {
     const settings = await this.settings.read(SETTINGS);
     const state = await this.settings.read(STATE);
-    if (this.due(settings, state.value, this.clock.now()))
+    if (this.due(settings, state.value, new Date())) {
       await this.claimAtMidnight();
+    }
+
     return false;
   }
 
@@ -91,14 +84,16 @@ export class NightlyReviewService implements OnModuleInit {
   async runNow(actorId: string): Promise<Date> {
     const { startedAt, outcome } = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
-      const now = this.clock.now();
+      const now = new Date();
       const claimed = await this.startPairs(held.value, now, actorId);
       return { startedAt: now, outcome: claimed };
     });
+
     this.logger.info(
       'nightly review claimed',
       claimFields(startedAt, true, outcome),
     );
+
     return startedAt;
   }
 
@@ -109,18 +104,22 @@ export class NightlyReviewService implements OnModuleInit {
   private async claimAtMidnight(): Promise<void> {
     const claimed = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
-      const now = this.clock.now();
-      if (!this.due(await this.settings.read(SETTINGS), held.value, now))
+      const now = new Date();
+      if (!this.due(await this.settings.read(SETTINGS), held.value, now)) {
         return undefined;
+      }
+
       return {
         startedAt: now,
         outcome: await this.startPairs(held.value, now, SYSTEM_ACTOR),
       };
     });
+
     if (claimed === undefined) {
       this.logger.info('nightly review already claimed');
       return;
     }
+
     this.logger.info(
       'nightly review claimed',
       claimFields(claimed.startedAt, false, claimed.outcome),
@@ -138,9 +137,11 @@ export class NightlyReviewService implements OnModuleInit {
     actor: string,
   ): Promise<ClaimOutcome> {
     const manual = actor !== SYSTEM_ACTOR;
+
     await this.settings.replaceIf(STATE, previous, {
       lastStartedAt: now.toISOString(),
     });
+
     const window = {
       after:
         previous.lastStartedAt === null
@@ -148,14 +149,17 @@ export class NightlyReviewService implements OnModuleInit {
           : new Date(previous.lastStartedAt),
       through: now,
     };
+
     const pairs = await this.conversationRows.reviewPairs(window);
     let started = 0;
     let withoutRuns = 0;
     const skipped: SkippedPair[] = [];
+
     for (const { agentId, ownerId } of pairs) {
       const result = await inSavepoint(this.db, () =>
         this.reviews.start({ agentId, ownerId, window, manual }),
       );
+
       if (!result.ok) {
         this.logger.error('nightly review of a pair failed', {
           agentId,
@@ -163,6 +167,7 @@ export class NightlyReviewService implements OnModuleInit {
           manual,
           error: result.error,
         });
+
         skipped.push({ agentId, ownerId, reason: 'failed' });
       } else if (result.value.kind === 'refused') {
         this.logger.warn('nightly review of a pair refused', {
@@ -172,10 +177,15 @@ export class NightlyReviewService implements OnModuleInit {
           reason: result.value.reason,
           model: result.value.model,
         });
+
         skipped.push({ agentId, ownerId, reason: result.value.reason });
-      } else if (result.value.kind === 'no_runs') withoutRuns += 1;
-      else started += 1;
+      } else if (result.value.kind === 'no_runs') {
+        withoutRuns += 1;
+      } else {
+        started += 1;
+      }
     }
+
     await this.auditLog.record({
       kind: 'nightly_review_started',
       actor,
@@ -183,6 +193,7 @@ export class NightlyReviewService implements OnModuleInit {
       after: { startedAt: now.toISOString() },
       outcome: 'ok',
     });
+
     return { pairs: pairs.length, started, withoutRuns, skipped };
   }
 

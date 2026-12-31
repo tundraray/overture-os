@@ -218,7 +218,7 @@ POSTGRES_PORT=5433 pnpm db:up
 
 ## База данных, миграции и runtime
 
-Таблицы приложения живут в схеме `app`; модель и миграции — в пакете `@overture-os/db` (ADR-0003, ADR-0004). Приложение при старте только сверяет миграции с журналом и не мигрирует само: на базе с неприменёнными миграциями `apps/api` завершается до открытия порта и называет файлы.
+Таблицы приложения живут в схеме `app`; модель и миграции — в пакете `@overture-os/db` (ADR-0003, ADR-0004). Приложение при старте миграции не применяет и не проверяет: после обновления кода с новой миграцией сначала запустите `pnpm db:migrate`.
 
 | Команда | Что делает |
 |---|---|
@@ -230,7 +230,7 @@ POSTGRES_PORT=5433 pnpm db:up
 | Команда | Что проверяет |
 |---|---|
 | `pnpm --filter @overture-os/db test:e2e` | миграции и домены CHECK схемы `app` |
-| `pnpm --filter @overture-os/runtime test:e2e` | интеграционные тесты runtime и матрицу убийств процесса (дочерний процесс запускается из исходников через `tsx`) |
+| `pnpm --filter @overture-os/runtime test:e2e` | интеграционные тесты runtime и восстановление после убийства процесса (дочерний процесс запускается из исходников через `tsx`) |
 | `pnpm --filter @overture-os/agents test:e2e` | интеграционные тесты агентов и глубоких агентов |
 | `pnpm --filter api test:e2e` | весь e2e-набор `apps/api` (беседы, агенты, решения, живой поток) |
 | `pnpm --filter @overture-os/runtime test:verify` | замеры по требованию: старт зависимой задачи (NFR-01) и время восстановления (NFR-04); в обычный набор не входят |
@@ -248,7 +248,6 @@ POSTGRES_PORT=5433 pnpm db:up
 | `RUNTIME_STEP_MS` | 900000 (не меньше 1000; предел длительности одного шага) |
 | `DB_POOL_MAX` | 10 |
 | `INBOX_PAYLOAD_MAX_BYTES` | 1048576 |
-| `RUNTIME_CRASH_AT` | не задана (только для тестов) |
 
 ## Проверки качества
 
@@ -257,9 +256,11 @@ POSTGRES_PORT=5433 pnpm db:up
 | `pnpm lint` | oxlint (`api` и пакеты в `packages/`) и ESLint (`web`); любое предупреждение — ошибка |
 | `pnpm typecheck` | `tsc --noEmit` по всем пакетам, включая тесты (`web` сначала генерирует типы роутов `next typegen`) |
 | `pnpm build` | сборка приложений: `apps/api` (бандл Nest CLI на rspack, исходники пакетов внутри) и `apps/web` (Next); у пакетов в `packages/` сборки нет |
-| `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` и CI не входит |
+| `pnpm format:check` | prettier (`.prettierrc` в корне, один на весь репозиторий) сообщает о файлах не по формату; `pnpm format` их переписывает. В `pnpm check` не входит, CI проверяет его первым |
 | `pnpm knip` | неиспользуемые файлы, экспорты и зависимости ([knip](https://knip.dev)); настройки в `knip.json` |
-| `pnpm check` | `lint`, `typecheck`, `build`, `knip` и `pnpm test` — то же, что гоняет CI (`.github/workflows/ci.yml`) |
+| `pnpm knip:production` | то же без тестов: находит экспорты рабочего кода, которые нужны только тестам |
+| `pnpm duplicates` | повторы кода длиной от 100 токенов ([jscpd](https://jscpd.dev)); настройки в `.jscpd.json` |
+| `pnpm check` | `lint`, `typecheck`, `build`, `pnpm test`, `knip`, `knip:production` и `duplicates` — то же, что гоняет CI (`.github/workflows/ci.yml`) |
 
 Сообщения коммитов пишутся на английском и проверяются [commitlint](https://commitlint.js.org) по [Conventional Commits](https://www.conventionalcommits.org): `type(scope): subject`, например `feat(web): add new chat button` или `fix(api): keep thread title after delete`. Хук `commit-msg` ставит husky при `pnpm install`; в CI проверяются все коммиты PR.
 

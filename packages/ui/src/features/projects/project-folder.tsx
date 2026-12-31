@@ -3,10 +3,8 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { ProjectsOnComputer } from '../../app-platform';
-import { FolderRow } from '../../folder-row';
-import { TabError } from '../../panel-read';
-import { useResource } from '../../use-resource';
+import { FolderRow, TabError } from '../../elements';
+import { useResource, type ProjectsOnComputer } from '../../lib';
 
 /** The employee's folder of the project on this computer: chosen in the system's window and kept at once. */
 export function ProjectFolder({
@@ -19,15 +17,19 @@ export function ProjectFolder({
   const t = useTranslations('projects');
   const tPanel = useTranslations('shell.panel');
   const labelId = useId();
+
   const read = useResource(
     () => computer.read(projectId),
     projectId,
     'projects',
   );
+
   const [chosen, setChosen] = useState<string | null>(null);
-  if (read.status === 'error')
+  if (read.status === 'error') {
     return <TabError text={tPanel('loadError')} onRetry={read.reload} />;
+  }
   if (read.data === undefined) return null;
+
   const folder = chosen ?? read.data.folder;
 
   return (

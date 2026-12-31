@@ -23,8 +23,11 @@ export async function sendToMcp<T>(
     target.ownerId,
     'call',
   );
+
   if (credentials.kind !== 'ready') return credentials;
+
   const answer = await send({ url: credentials.url, auth: credentials.auth });
   if (answer.kind === 'auth_required') await credentials.rejected();
+
   return answer;
 }

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import { PluginKeySchema } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { RuntimeWorkers } from '@overture-os/runtime';
+import { RuntimeWorkers } from '@overture-os/runtime/testing';
 
 import { untilAnswered } from './support/api';
 import { signInDesktop, type FakeDesktop } from './support/desktop';
@@ -59,6 +59,7 @@ describe("calls that run on the user's computer", () => {
         WHERE actor = $1 AND object_type = 'tool' ORDER BY at, id`,
       [userId],
     );
+
     return rows.map(({ line }) => line);
   }
 
@@ -126,9 +127,11 @@ describe("calls that run on the user's computer", () => {
     async ({ call, bySubagent, end, record }) => {
       const { web, desktop } = await newUser();
       const prompt = `Run the program ${randomUUID()}`;
+
       suite.harness.model.script({ task: prompt }, [{ calls: [call] }], {
         thereafter: { text: 'The program ran.' },
       });
+
       const threadId = await askFor(
         desktop,
         bySubagent === undefined
@@ -142,7 +145,9 @@ describe("calls that run on the user's computer", () => {
               },
             },
       );
+
       await end(desktop, threadId);
+
       await waitFor(
         () => toolRecords(web.session.id),
         (records) => records.length > 0,
@@ -169,14 +174,18 @@ describe("calls that run on the user's computer", () => {
       /** The reads whose answer holds the number. */
       const leaks = async (paths: readonly string[]): Promise<string[]> => {
         const found: string[] = [];
-        for (const api of [web, desktop.api])
+
+        for (const api of [web, desktop.api]) {
           for (const path of paths) {
             const { status, text } = await api.raw('get', path);
             expect({ path, status }).toEqual({ path, status: 200 });
             if (text.includes(installationId)) found.push(path);
           }
+        }
+
         return found;
       };
+
       /** The kinds of the stored entries of a conversation that hold the number. */
       const kindsWithNumber = async (id: string): Promise<string[]> => {
         const { rows } = await suite.harness.pool.query<{ kind: string }>(
@@ -184,8 +193,10 @@ describe("calls that run on the user's computer", () => {
             WHERE conversation_id = $1 AND position($2 in content::text) > 0 ORDER BY kind`,
           [id, installationId],
         );
+
         return rows.map(({ kind }) => kind);
       };
+
       const reads = [
         '/auth/me',
         '/threads',
@@ -198,6 +209,7 @@ describe("calls that run on the user's computer", () => {
       // The program runs, one message waits in the queue and one for its time
       const command = await desktop.received('run_program');
       await desktop.api.send(threadId, NEXT_MESSAGE);
+
       const delayed = await desktop.api.raw(
         'post',
         `/threads/${threadId}/delayed`,
@@ -206,6 +218,7 @@ describe("calls that run on the user's computer", () => {
           sendAt: new Date(Date.now() + 86_400_000).toISOString(),
         },
       );
+
       expect(delayed.status).toBe(201);
       expect(delayed.text).not.toContain(installationId);
       const waiting = await web.history(threadId);
@@ -215,6 +228,7 @@ describe("calls that run on the user's computer", () => {
       // The call and a press of the plugin's button are over
       await desktop.answer(command, PROGRAM_DONE);
       await untilAnswered(desktop.api, threadId, NEXT_ANSWER);
+
       const [press] = await Promise.all([
         desktop.api.raw('post', `/threads/${threadId}/actions`, {
           plugin: PluginKeySchema.enum.project_folder,
@@ -228,16 +242,20 @@ describe("calls that run on the user's computer", () => {
           }),
         ),
       ]);
+
       expect(press.status).toBe(200);
       expect(press.text).not.toContain(installationId);
+
       expect(await kindsWithNumber(threadId)).toEqual([
         'model_answer',
         'task',
         'user_message',
       ]);
+
       expect(await leaks([...reads, `/threads/${threadId}/export`])).toEqual(
         [],
       );
+
       expect(JSON.stringify(suite.harness.model.calls)).not.toContain(
         installationId,
       );
@@ -260,6 +278,7 @@ describe("calls that run on the user's computer", () => {
       const { web, desktop } = await newUser();
       const threadId = await askFor(desktop, callOf('run_program', PROGRAM));
       const { body } = await desktop.received('run_program');
+
       const outcomes = async () =>
         (await web.history(threadId)).entries.flatMap((entry) =>
           entry.kind === 'tool_result' && entry.content.callId === body.callId

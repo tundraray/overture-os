@@ -34,8 +34,11 @@ export class DelayedMessagesRepository {
       .insert(delayedMessages)
       .values(row)
       .returning();
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('delayed_messages insert returned no row');
+    }
+
     return inserted;
   }
 
@@ -46,6 +49,7 @@ export class DelayedMessagesRepository {
       .set({ id: sql`${delayedMessages.id}` })
       .where(eq(delayedMessages.id, id))
       .returning();
+
     return row;
   }
 
@@ -127,6 +131,7 @@ export class DelayedMessagesRepository {
         ),
       )
       .returning({ id: delayedMessages.id });
+
     return deleted.length > 0;
   }
 }

@@ -13,9 +13,9 @@ import {
   fixtureTime,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import type { ThreadComponents } from '../thread/thread-context';
 import { Thread } from '../thread/thread.aui';
@@ -53,6 +53,7 @@ function Page({ components }: { components: ThreadComponents | undefined }) {
     { run: () => Promise.resolve({ content: [] }) },
     { initialMessages: STOPPED },
   );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <TooltipProvider>
@@ -83,6 +84,7 @@ describe('"Continue" under the user\'s own stop', () => {
       agent: { agentId: AGENT_ID, status: 'stopped' },
       training,
     });
+
     const feed = createFeedStore({
       source: { kind: 'agent', agentId: AGENT_ID },
       // The page's only call here: the read of the view.
@@ -92,7 +94,9 @@ describe('"Continue" under the user\'s own stop', () => {
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     await feed.load();
+
     render(
       <ShellServicesProvider>
         <FeedProvider feed={feed}>
@@ -102,6 +106,7 @@ describe('"Continue" under the user\'s own stop', () => {
     );
 
     expect(screen.getByText('Stopped by you')).toBeInTheDocument();
+
     expect(screen.queryAllByRole('button', { name: 'Continue' })).toHaveLength(
       offered ? 1 : 0,
     );

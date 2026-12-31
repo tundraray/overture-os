@@ -50,6 +50,7 @@ function allowedUntilEnd({
   suppressAlwaysAllowRule,
 }: Asked): PermissionUpdate[] {
   if (suppressAlwaysAllowRule) return [];
+
   return suggestions
     .filter(
       (update) =>
@@ -69,10 +70,12 @@ function pathOf(
   const shown = [named, real]
     .filter((path) => path !== undefined)
     .map((path) => shownPath(folder, path));
+
   const isOne =
     named === undefined ||
     real === undefined ||
     relative(resolve(folder, named), resolve(folder, real)) === '';
+
   return isOne ? shown[0] : shown.join(' → ');
 }
 
@@ -84,24 +87,29 @@ function permissionOf(
   folder: string,
 ): Omit<CliPermission, 'session'> {
   const target = TargetSchema.safeParse(input).data ?? {};
+
   const path = pathOf(
     folder,
     target.file_path ?? target.notebook_path ?? target.path,
     asked.blockedPath,
   );
+
   const subject = SUBJECTS[tool];
   const mcp = mcpToolOf(tool);
   const name = mcp ? `${mcp.server} · ${mcp.tool}` : tool;
   const whole = `${name} ${JSON.stringify(input)}`;
+
   const targets: Record<CliPermission['subject'], string | undefined> = {
     edit: path,
     outside: path,
     network: target.url ?? target.query ?? target.host,
     command: target.command,
   };
+
   const reason = [target.description, asked.decisionReason]
     .filter(Boolean)
     .join('\n');
+
   return {
     subject: subject ?? 'command',
     target: textPart(targets[subject ?? 'command'] ?? whole).text,
@@ -141,12 +149,14 @@ export function answerRequests(
 ): CanUseTool {
   return async (tool, input, options) => {
     const { toolUseID: callId, agentID, signal } = options;
+
     const { call, subagentTask } = translator.asked(
       callId,
       tool,
       input,
       agentID,
     );
+
     // Questions that no form can hold.
     if (tool === 'AskUserQuestion' && call?.name !== 'cli_question') {
       translator.refuse(callId);
@@ -156,7 +166,9 @@ export function answerRequests(
         message: 'These questions cannot be shown to the user. Ask in text.',
       };
     }
+
     const updates = allowedUntilEnd(options);
+
     const request = () => {
       switch (call?.name) {
         case 'cli_question':
@@ -177,19 +189,24 @@ export function answerRequests(
           };
       }
     };
+
     let reply: CliReply;
+
     try {
       reply = await ask(request(), signal);
     } catch {
       // The program no longer waits, or the turn is over; the log of the turn tells which.
       return { behavior: 'deny', message: 'Nobody answered.' };
     }
+
     const result = permissionResult(reply, input, updates);
     if (result.behavior === 'deny') translator.refuse(callId);
+
     logger.info('claude code request answered', {
       callId,
       answer: reply.kind,
     });
+
     return result;
   };
 }

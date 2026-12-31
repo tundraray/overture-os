@@ -23,6 +23,7 @@ export const spaceApi = {
   page: ({ group, filter, cursor }: SpaceQuery): Promise<SpacePage> => {
     const params = new URLSearchParams({ group, filter });
     if (cursor !== undefined) params.set('cursor', cursor);
+
     return apiRequest({
       path: `/api/space?${params.toString()}`,
       schema: SpacePageSchema,

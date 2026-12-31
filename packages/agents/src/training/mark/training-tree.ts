@@ -42,6 +42,7 @@ export async function trainingIdOf(
 ): Promise<string | null> {
   if (task.type === TRAINER_TASK_TYPE) return task.taskId;
   if (task.parentId === null) return null;
+
   return trainingIdOf(tasks, await tasks.get(task.parentId, agentOwner(task)));
 }
 
@@ -88,6 +89,13 @@ export function trainingMemory(agentId: string): {
 
 const [REMEMBER_TOOL, , FORGET_TOOL] = MEMORY_TOOLS;
 
+/** The word a memory change answers with; `null` — the tool changes nothing. */
+function recordedVerb(tool: string): 'Saved' | 'Deleted' | null {
+  if (tool === REMEMBER_TOOL) return 'Saved';
+
+  return tool === FORGET_TOOL ? 'Deleted' : null;
+}
+
 /**
  * A memory change of a run whose memory does not write — a training tree's (`trainingMemory`) or another's personal
  * record (`memoryTarget`): not written or checked, it ends `recorded` with the text a real change answers; `null` — the
@@ -99,9 +107,11 @@ export function recordedMemoryCall(
   description: string,
 ): RecordedCall | null {
   if (memory.writes) return null;
-  const verb =
-    tool === REMEMBER_TOOL ? 'Saved' : tool === FORGET_TOOL ? 'Deleted' : null;
+
+  const verb = recordedVerb(tool);
+
   if (verb === null) return null;
+
   return { kind: 'done', outcome: 'recorded', text: `${verb}: ${description}` };
 }
 
@@ -115,6 +125,7 @@ export function recordedMcpCall(
 ): RecordedCall | null {
   const { server, tool, readOnly } = call.tool.mcp;
   if (call.caller.trainingId === null || readOnly) return null;
+
   logger.info('mcp call recorded', {
     taskId: call.caller.agentId,
     rootId: call.caller.rootId,
@@ -124,6 +135,7 @@ export function recordedMcpCall(
     tool,
     server,
   });
+
   return {
     kind: 'done',
     outcome: 'recorded',

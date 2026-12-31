@@ -101,9 +101,11 @@ export function ServerLevelTable<
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<LevelFilter>('all');
+
   const [openGroups, setOpenGroups] = useState<ReadonlyMap<string, OpenGroups>>(
     new Map(),
   );
+
   const saving = draft.status === 'saving';
   const colSpan = from === undefined ? 4 : 5;
 
@@ -114,6 +116,7 @@ export function ServerLevelTable<
   };
 
   const needle = query.trim().toLocaleLowerCase();
+
   const visible = servers.filter(
     (server) =>
       server.server.toLocaleLowerCase().includes(needle) &&

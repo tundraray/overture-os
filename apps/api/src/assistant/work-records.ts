@@ -6,7 +6,7 @@ import type {
   UnfinishedTaskRow,
 } from '@overture-os/db';
 
-import type { TaskReading } from '../tracker/tracker-view';
+import type { TaskReading } from '../tracker/state';
 
 /** A conversation that may be an item of work: it has a state, or a delayed message waits in it. */
 export interface WorkConversation {

@@ -6,10 +6,8 @@ import { useTranslations } from 'use-intl';
 import type { SearchState, SearchStore } from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 
-import { ReadError } from '../../read-error';
-import { ShowMoreButton } from '../../show-more-button';
-import { Skeleton } from '../../skeleton';
-import type { PagedResource } from '../../use-resource';
+import { ReadError, ShowMoreButton, Skeleton } from '../../elements';
+import type { PagedResource } from '../../lib';
 
 import { ARCHIVE_LINK_SELECTOR } from './archive-row';
 
@@ -21,16 +19,43 @@ function moveBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   if (
     !(target instanceof HTMLElement) ||
     !target.matches(ARCHIVE_LINK_SELECTOR)
-  )
+  ) {
     return;
+  }
+
   const links = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(ARCHIVE_LINK_SELECTOR),
   );
+
   const index = links.indexOf(target);
   const next = { ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
   if (next === undefined || links[next] === undefined) return;
+
   event.preventDefault();
   links[next].focus();
+}
+
+/** What stands under a list that has a next page. */
+function nextPageRow({
+  loading,
+  failed,
+  failedText,
+  moreText,
+  loadMore,
+}: {
+  loading: boolean;
+  failed: boolean;
+  failedText: string;
+  moreText: string;
+  loadMore: () => void;
+}) {
+  if (loading) return <RowsSkeleton />;
+
+  return failed ? (
+    <ReadError text={failedText} onRetry={loadMore} />
+  ) : (
+    <ShowMoreButton label={moreText} onLoadMore={loadMore} />
+  );
 }
 
 /** The rows of `GET /api/archive` with Loading, Error and the next page. */
@@ -43,19 +68,21 @@ export function ArchiveList({
 }) {
   const t = useTranslations('shell.archive');
   if (archive.status === 'loading') return <RowsSkeleton />;
-  if (archive.status === 'error')
+  if (archive.status === 'error') {
     return <ReadError text={t('loadFailed')} onRetry={archive.reload} />;
+  }
+
   return (
     <>
       <RowList>{archive.items.map(renderRow)}</RowList>
       {archive.nextCursor !== null &&
-        (archive.loadMoreError !== undefined && !archive.loadingMore ? (
-          <ReadError text={t('loadFailed')} onRetry={archive.loadMore} />
-        ) : archive.loadingMore ? (
-          <RowsSkeleton />
-        ) : (
-          <ShowMoreButton label={t('showMore')} onLoadMore={archive.loadMore} />
-        ))}
+        nextPageRow({
+          loading: archive.loadingMore,
+          failed: archive.loadMoreError !== undefined,
+          failedText: t('loadFailed'),
+          moreText: t('showMore'),
+          loadMore: archive.loadMore,
+        })}
     </>
   );
 }
@@ -72,9 +99,10 @@ export function FoundRows({
 }) {
   const t = useTranslations('shell.archive');
   const { status, matches, nextCursor, loadingMore, loadMoreFailed } = state;
-  if (status === 'failed')
+  if (status === 'failed') {
     return <ReadError text={t('loadFailed')} onRetry={() => store.retry()} />;
-  if (matches.length === 0)
+  }
+  if (matches.length === 0) {
     return status === 'ready' ? (
       <p role="status" className="px-2 py-2 text-ui text-muted-foreground">
         {t('nothingFound')}
@@ -82,24 +110,20 @@ export function FoundRows({
     ) : (
       <RowsSkeleton />
     );
+  }
+
   return (
     <>
       <RowList>{matches.map(renderRow)}</RowList>
       {status === 'ready' &&
         nextCursor !== null &&
-        (loadingMore ? (
-          <RowsSkeleton />
-        ) : loadMoreFailed ? (
-          <ReadError
-            text={t('loadFailed')}
-            onRetry={() => void store.loadMore()}
-          />
-        ) : (
-          <ShowMoreButton
-            label={t('showMore')}
-            onLoadMore={() => void store.loadMore()}
-          />
-        ))}
+        nextPageRow({
+          loading: loadingMore,
+          failed: loadMoreFailed,
+          failedText: t('loadFailed'),
+          moreText: t('showMore'),
+          loadMore: () => void store.loadMore(),
+        })}
     </>
   );
 }

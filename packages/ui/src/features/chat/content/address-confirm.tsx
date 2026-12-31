@@ -3,10 +3,8 @@
 import type { RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { OfferedAddress } from '../../../address-confirm';
-import { useAppPlatform } from '../../../app-platform';
-import { ConfirmDialog } from '../../../confirm-dialog';
-import { FormError } from '../../../form-feedback';
+import { ConfirmDialog, FormError } from '../../../elements';
+import { useAppPlatform, type OfferedAddress } from '../../../lib';
 
 /**
  * «Подтверждение адреса» (inline-visualization.md): the whole address an isolated page asked to open, opened only
@@ -45,7 +43,9 @@ export function AddressConfirmDialog({
       // Synchronous up to here: the new tab opens in the click and the browser does not block it.
       onConfirm={async () => {
         if (address === null) return;
+
         await openExternal(address);
+
         logger.info(`${source}: address opened`, {
           kind: address.kind,
           host: new URL(address.href, window.location.href).host,

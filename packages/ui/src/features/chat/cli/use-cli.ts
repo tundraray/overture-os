@@ -10,5 +10,6 @@ export function useCli() {
     (state) => cliOf(state.view)?.executor ?? state.startingCli,
     null,
   );
+
   return { executor, cli: cliNameOf(executor) };
 }

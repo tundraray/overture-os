@@ -7,6 +7,7 @@ import type { TaskToolArgs, TrackerAccess } from '@overture-os/contracts';
 import type { TrackerTaskRow } from '@overture-os/db';
 
 import {
+  atTrackerTime,
   silentLogger,
   taskRow,
   trackerOver,
@@ -23,7 +24,8 @@ const CALLER = {
 
 function manageTaskOver(rows: TrackerTaskRow[]) {
   const registered: InCommitAgentTool<TaskToolArgs>[] = [];
-  const { service, tasks, users, db, clock } = trackerOver(rows);
+  const { service, tasks, users, db } = trackerOver(rows);
+
   new TaskTools(
     {
       register: (tool: InCommitAgentTool<TaskToolArgs>) =>
@@ -33,11 +35,12 @@ function manageTaskOver(rows: TrackerTaskRow[]) {
     service,
     tasks,
     users,
-    clock,
     silentLogger,
   ).onModuleInit();
+
   const tool = registered.find(({ name }) => name === 'manage_task');
   if (tool === undefined) throw new Error('manage_task is not registered');
+
   return tool;
 }
 
@@ -48,6 +51,8 @@ const execute = (tool: InCommitAgentTool<TaskToolArgs>, args: unknown) =>
     caller: CALLER,
     prepared: undefined,
   } as never);
+
+atTrackerTime();
 
 // Red if a text the model has read gives a task full access, or rewrites what a task with full access does and leaves
 // it that access.
@@ -113,12 +118,14 @@ it.each<{
   },
 ])('manage_task: $name', async ({ saved, args, access, saysDropped }) => {
   const rows = saved === undefined ? [] : [taskRow({ access: saved })];
+
   const result = await execute(manageTaskOver(rows), {
     ...args,
     ...(saved === undefined ? {} : { taskId: rows[0]?.id }),
   });
 
   if (result.kind !== 'done') throw new Error(`refused: ${result.text}`);
+
   expect(rows.map((row) => row.access)).toEqual([access]);
   expect(result.text.includes('Access: full -> read')).toBe(saysDropped);
 });
@@ -136,9 +143,11 @@ it.each([
   const call = tool.argsSchema.parse({ ...args, taskId: rows[0]?.id });
 
   expect(await execute(tool, call)).toMatchObject({ kind: 'refused' });
+
   expect(await tool.confirmation?.review?.(call, CALLER)).toMatchObject({
     kind: 'refused',
   });
+
   expect(rows).toEqual(before);
 });
 

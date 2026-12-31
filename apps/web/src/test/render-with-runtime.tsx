@@ -4,14 +4,18 @@ import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtim
 import { vi, type Mock } from 'vitest';
 
 import type { TestLiveSource } from '@overture-os/client/testing';
-import { SIDEBAR_DEFAULT_WIDTH, Toaster } from '@overture-os/ui';
-import { setTestMedia, type TestMedia } from '@overture-os/ui/testing';
+import { Toaster } from '@overture-os/ui';
+import {
+  createTestLiveSource,
+  setTestMedia,
+  type TestMedia,
+} from '@overture-os/ui/testing';
 
 import { WebChatShell } from '@/features/shell/web-chat-shell';
 import type { Locale } from '@/i18n/pick-locale';
 
 import { TestIntlProvider } from './intl';
-import { createTestLiveSource } from './live-source';
+import { stubLocationAssign } from './location';
 
 type RouterMethod =
   'back' | 'forward' | 'refresh' | 'push' | 'replace' | 'prefetch';
@@ -34,10 +38,12 @@ const createRouterSpy = (): RouterSpy => ({
 /** The emulated Next router: the pathname is set by the test, router calls are only recorded. */
 const navigation = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+
   const state: { pathname: string; router: RouterSpy | undefined } = {
     pathname: '/',
     router: undefined,
   };
+
   return {
     state,
     getPathname: (): string => state.pathname,
@@ -47,6 +53,7 @@ const navigation = vi.hoisted(() => {
     },
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
+
       return () => {
         listeners.delete(listener);
       };
@@ -72,6 +79,7 @@ vi.mock('next/navigation', async (importOriginal) => {
           'next/navigation is mocked for renderWithRuntime: call renderWithRuntime() first',
         );
       }
+
       return navigation.state.router;
     },
   };
@@ -93,7 +101,7 @@ export type RenderWithRuntimeOptions = {
   defaultSidebarOpen?: boolean;
   /** Sidebar width the layout would read from the `sidebar_width` cookie; default 320. */
   defaultSidebarWidth?: number;
-  /** The event source `LiveStore` opens; default a new test source (jsdom has no `EventSource`). */
+  /** The source standing in for `EventSource`; default a new one. */
   liveSource?: TestLiveSource;
   /** Interface language; default English. */
   locale?: Locale;
@@ -123,7 +131,7 @@ export function renderWithRuntime({
   colorScheme = 'light',
   media = {},
   defaultSidebarOpen = true,
-  defaultSidebarWidth = SIDEBAR_DEFAULT_WIDTH,
+  defaultSidebarWidth = 320,
   liveSource = createTestLiveSource(),
   locale,
 }: RenderWithRuntimeOptions): RenderWithRuntimeResult {
@@ -133,6 +141,7 @@ export function renderWithRuntime({
   navigation.setPathname(pathname);
   window.history.replaceState(null, '', pathname + search);
   const assign = vi.fn<Location['assign']>();
+  stubLocationAssign(assign);
 
   // In Vitest `next/link` is the pages-router variant, which ignores a click (and `onNavigate`) without a
   // RouterContext; the app-dir link production uses calls both. The spies stand in for that router too.
@@ -140,14 +149,13 @@ export function renderWithRuntime({
     ...router,
     prefetch: () => Promise.resolve(),
   } as unknown as NonNullable<React.ContextType<typeof RouterContext>>;
+
   const result = render(
     <RouterContext.Provider value={pagesRouter}>
       <TestIntlProvider locale={locale}>
         <WebChatShell
           defaultSidebarOpen={defaultSidebarOpen}
           defaultSidebarWidth={defaultSidebarWidth}
-          openEventSource={liveSource.open}
-          location={{ assign }}
         >
           {null}
         </WebChatShell>

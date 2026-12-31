@@ -20,16 +20,10 @@ import {
   type GrantHolderQuery,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { IdentityDirectory } from '../identity/identity-directory';
-import { RolesService } from '../identity/users/roles.service';
-import { UsersService } from '../identity/users/users.service';
-import {
-  settingsResponse,
-  SettingsService,
-} from '../settings/settings.service';
+import { AuditLog } from '../audit';
+import { httpError, isUuid } from '../common';
+import { IdentityDirectory, RolesService, UsersService } from '../identity';
+import { settingsResponse, SettingsService } from '../settings';
 
 import { foreignFieldsError, modelError } from './access.errors';
 import { AccessService, MODEL_DEFAULTS } from './access.service';
@@ -68,6 +62,7 @@ function withoutModel(
 function holderOfBody(body: CreateGrantBody): GrantHolderQuery {
   if (body.roleId !== undefined) return { roleId: body.roleId };
   if (body.userId !== undefined) return { userId: body.userId };
+
   throw new Error('grant body without a holder passed the schema');
 }
 
@@ -81,6 +76,7 @@ function ruleInputOf(grant: Grant, quotaUsd: number | null): GrantRuleInput {
     grant.holder.kind === 'role'
       ? { roleId: grant.holder.id }
       : { userId: grant.holder.id };
+
   // The target passed the purpose rule when the grant was created; the purpose is not read again.
   return {
     ...holder,
@@ -124,12 +120,15 @@ export class AccessAdminService {
   ): Promise<CatalogModel[]> {
     const created = await this.db.transaction(async () => {
       const models: CatalogModel[] = [];
+
       for (const added of body.models) {
         const providerKind = providerKinds.get(modelProvider(added.id)) ?? null;
+
         const rule = modelAdditionRule({
           purpose: added.purpose,
           providerKind,
         });
+
         if (rule.kind === 'invalid') {
           this.logger.info('access change refused', {
             actorId,
@@ -140,12 +139,15 @@ export class AccessAdminService {
             outcome: 'refused',
             reason: rule.reason,
           });
+
           throw modelError('MODEL_PROVIDER_INVALID', added.id, rule.reason);
         }
+
         const row = await this.models.insert(
           added.id,
           modelColumnsOf(newCatalogModel(added)),
         );
+
         if (row === undefined) {
           this.logger.info('access change refused', {
             actorId,
@@ -155,14 +157,18 @@ export class AccessAdminService {
             outcome: 'refused',
             reason: 'id_taken',
           });
+
           throw modelError('MODEL_ID_TAKEN', added.id);
         }
+
         const model = toCatalogModel(row);
         await this.audit(actorId, 'model', model.id, null, model);
         models.push(model);
       }
+
       return models;
     });
+
     this.logger.info('access changed', {
       actorId,
       objectType: 'model',
@@ -170,6 +176,7 @@ export class AccessAdminService {
       action: 'create',
       outcome: 'ok',
     });
+
     return created;
   }
 
@@ -182,19 +189,25 @@ export class AccessAdminService {
     const updated = await this.db.transaction(async () => {
       const before = toCatalogModelOrUndefined(await this.models.find(id));
       if (before === undefined) throw httpError('MODEL_NOT_FOUND');
+
       const rule = modelUpdateRule(before, body);
-      if (rule.kind === 'invalid')
+      if (rule.kind === 'invalid') {
         throw foreignFieldsError(before.purpose, rule.foreignFields);
+      }
+
       const after = toCatalogModel(
         await this.models.update(rule.after.id, modelColumnsOf(rule.after)),
       );
+
       await this.audit(actorId, 'model', id, before, after);
       return after;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'model', id, 'update'),
     );
+
     return updated;
   }
 
@@ -206,9 +219,11 @@ export class AccessAdminService {
     await this.db.transaction(async () => {
       const deleted = toCatalogModelOrUndefined(await this.models.delete(id));
       if (deleted === undefined) throw httpError('MODEL_NOT_FOUND');
+
       await this.clearDefault(id);
       await this.audit(actorId, 'model', id, deleted, null);
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'model', id, 'delete'),
@@ -242,10 +257,13 @@ export class AccessAdminService {
           reason: rule.reason,
           model: rule.model,
         });
+
         throw modelError('MODEL_DEFAULT_INVALID', rule.model, rule.reason);
       }
+
       return this.settings.write(MODEL_DEFAULTS, body, actorId);
     });
+
     return settingsResponse(after);
   }
 
@@ -256,8 +274,10 @@ export class AccessAdminService {
     if (
       cleared.chatModel === value.chatModel &&
       cleared.embeddingModel === value.embeddingModel
-    )
+    ) {
       return;
+    }
+
     await this.settings.replaceIf(MODEL_DEFAULTS, value, cleared);
   }
 
@@ -269,6 +289,7 @@ export class AccessAdminService {
       { purpose: 'chat', model: body.chatModel },
       { purpose: 'embedding', model: body.embeddingModel },
     ] as const;
+
     return Promise.all(
       wanted.flatMap(({ purpose, model }) =>
         model === null
@@ -303,26 +324,36 @@ export class AccessAdminService {
    */
   async createGrant(actorId: string, body: CreateGrantBody): Promise<Grant> {
     const targetModel = await this.access.findModel(body.target.model);
+
     const rules = grantRules({
       ...body,
       modelPurpose: targetModel?.purpose ?? null,
     });
-    if (rules.kind === 'invalid')
+
+    if (rules.kind === 'invalid') {
       throw httpError('GRANT_INVALID', rules.reason);
+    }
+
     await this.holderOr404(holderOfBody(body));
-    if (targetModel === undefined)
+
+    if (targetModel === undefined) {
       throw httpError('GRANT_TARGET_UNKNOWN', 'model_unknown');
+    }
+
     const created = await this.db.transaction(async () => {
       const id = await this.grants.insert(grantColumnsOf(body));
       if (id === undefined) throw httpError('GRANT_EXISTS');
+
       const grant = await this.grantOr404(id);
       await this.audit(actorId, 'grant', id, null, grant);
       return grant;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', created.id, 'create'),
     );
+
     return created;
   }
 
@@ -335,17 +366,21 @@ export class AccessAdminService {
     const updated = await this.db.transaction(async () => {
       const before = await this.grantOr404(id);
       const rules = grantRules(ruleInputOf(before, quotaUsd));
-      if (rules.kind === 'invalid')
+      if (rules.kind === 'invalid') {
         throw httpError('GRANT_INVALID', rules.reason);
+      }
+
       await this.grants.updateQuota(id, quotaUsd);
       const after = await this.grantOr404(id);
       await this.audit(actorId, 'grant', id, before, after);
       return after;
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', id, 'update'),
     );
+
     return updated;
   }
 
@@ -356,6 +391,7 @@ export class AccessAdminService {
       await this.grants.delete(id);
       await this.audit(actorId, 'grant', id, before, null);
     });
+
     this.logger.info(
       'access changed',
       changeFields(actorId, 'grant', id, 'delete'),
@@ -387,10 +423,13 @@ export class AccessAdminService {
   /** A level row is no grant of this route: 404 like a missing one. */
   private async grantOr404(id: string): Promise<Grant> {
     const stored = isUuid(id) ? await this.grants.find(id) : undefined;
-    if (stored === undefined || !isModelGrant(stored))
+    if (stored === undefined || !isModelGrant(stored)) {
       throw httpError('GRANT_NOT_FOUND');
+    }
+
     const [grant] = await this.named([toStoredGrant(stored)]);
     if (grant === undefined) throw new Error(`grant ${id} lost its holder`);
+
     return grant;
   }
 
@@ -399,14 +438,18 @@ export class AccessAdminService {
     const roles = await this.identity.roleNames(
       grants.flatMap(({ holder }) => (holder.kind === 'role' ? holder.id : [])),
     );
+
     const names = new Map(roles.map((role) => [role.id, role.name]));
     return grants.map((grant) => {
       const { kind, id } = grant.holder;
       if (kind === 'user') return { ...grant, holder: { kind, id } };
+
       const name = names.get(id);
       // The FK keeps the role of a grant in place.
-      if (name === undefined)
+      if (name === undefined) {
         throw new Error('access_grants row has a broken holder');
+      }
+
       return { ...grant, holder: { kind, id, name } };
     });
   }

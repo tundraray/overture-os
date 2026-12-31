@@ -13,13 +13,15 @@ import { useStore } from 'zustand';
 import { WORKSPACE_ID } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { Button } from '../../../button';
-import { FileName } from '../../../conversation-file';
-import { FileNameSlot } from '../../../file-name';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { Skeleton } from '../../../skeleton';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { cn } from '../../../utils';
+import {
+  Button,
+  FileName,
+  FileNameSlot,
+  Skeleton,
+  TooltipIconButton,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import { useShellServices, type OpenCard } from '../../../lib/shell';
 import { useFileDownload } from '../open-file';
 
 /**
@@ -28,9 +30,6 @@ import { useFileDownload } from '../open-file';
  */
 export type CompactCardState =
   'default' | 'working' | 'gone' | 'loading' | 'failed';
-
-/** «Открыть» of a compact card: gets the button and the name the card shows, which the tab keeps for its pill. */
-export type OpenCard = ((button: HTMLElement, name: string) => void) | null;
 
 /** The panel's id for `aria-controls` of a control that opens a tab: only while the panel is open. */
 export function usePanelControls(): string | undefined {

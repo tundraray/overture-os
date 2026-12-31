@@ -28,6 +28,7 @@ import {
 import { FixtureAuthorizationServer } from './authorization-server';
 import { handleControl, type ControlTargets } from './controls';
 import { answerWithFault, type HttpAnswer } from './http-faults';
+import { isRecord } from './is-record';
 import { PersonalTokens } from './personal-tokens';
 
 /**
@@ -43,6 +44,7 @@ export const FIXTURE_SHARED_TOKEN = 'overture-os-fixture-shared-token';
 const MCP_PATH = new RegExp(
   `^/(${FixtureSourceSchema.options.join('|')})/(?:(oauth|token)/)?mcp$`,
 );
+
 const PROTECTED_RESOURCE_PREFIX = '/.well-known/oauth-protected-resource';
 const CONTROL_PREFIX = '/_control/';
 
@@ -74,12 +76,14 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
       new FixtureServer(options.dataset, source),
     ]),
   ) as Record<FixtureSource, FixtureServer>;
+
   const targets: ControlTargets = {
     auth: new FixtureAuthorizationServer(),
     sources,
     revokedShared: new Set(),
     personalTokens: new PersonalTokens(),
   };
+
   const log =
     options.callLogPath === undefined
       ? undefined
@@ -100,15 +104,19 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
         issuer,
       );
     }
+
     const authAnswer = await targets.auth.handle(request, path, issuer);
     if (authAnswer !== undefined) {
       return authAnswer;
     }
+
     const match = MCP_PATH.exec(path);
     if (match === null) {
       return new Response(null, { status: 404 });
     }
+
     const source = FixtureSourceSchema.parse(match[1]);
+
     const caller =
       match[2] === 'oauth'
         ? await oauthCaller(
@@ -116,12 +124,12 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
             `${issuer}${PROTECTED_RESOURCE_PREFIX}${path}`,
             targets.auth,
           )
-        : match[2] === 'token'
-          ? personalCaller(request, targets.personalTokens)
-          : sharedCaller(request, source, targets.revokedShared);
+        : tokenCaller(match[2], request, source, targets);
+
     if (caller instanceof Response) {
       return caller;
     }
+
     return serveMcp(request, sources[source], {
       source,
       caller,
@@ -138,6 +146,7 @@ export function createFixtureHttpServer(options: FixtureHttpOptions): Server {
         if (!res.headersSent) {
           res.writeHead(500, { 'content-type': 'text/plain' });
         }
+
         res.end(
           `fixture error: ${error instanceof Error ? error.message : String(error)}`,
         );
@@ -154,6 +163,7 @@ function protectedResourceMetadata(
   if (match?.[2] !== 'oauth') {
     return new Response(null, { status: 404 });
   }
+
   return Response.json({
     resource: `${issuer}${resourcePath}`,
     authorization_servers: [issuer],
@@ -173,6 +183,7 @@ function sharedCaller(
   ) {
     return { account: 'shared', tokenId: null };
   }
+
   return invalidToken('missing, wrong or revoked shared token');
 }
 
@@ -182,12 +193,15 @@ function personalCaller(
   tokens: PersonalTokens,
 ): Caller | Response {
   const header = request.headers.get('authorization') ?? '';
+
   const account = header.startsWith('Bearer ')
     ? tokens.accountOf(header.slice('Bearer '.length))
     : undefined;
+
   if (account === undefined) {
     return invalidToken('missing, unknown or revoked personal token');
   }
+
   return { account, tokenId: null };
 }
 
@@ -202,6 +216,18 @@ function invalidToken(description: string): Response {
 }
 
 /** A live token of the fixture's authorization server; 401 with `resource_metadata` otherwise. */
+/** The caller of the personal-token path (`/token/mcp`), else of the shared one. */
+function tokenCaller(
+  scheme: string | undefined,
+  request: Request,
+  source: FixtureSource,
+  targets: ControlTargets,
+): Caller | Response {
+  return scheme === 'token'
+    ? personalCaller(request, targets.personalTokens)
+    : sharedCaller(request, source, targets.revokedShared);
+}
+
 async function oauthCaller(
   request: Request,
   resourceMetadataUrl: string,
@@ -211,13 +237,16 @@ async function oauthCaller(
     verifier: auth,
     resourceMetadataUrl,
   })(request);
+
   if (authInfo instanceof Response) {
     return authInfo;
   }
+
   const { account, tokenId } = authInfo.extra ?? {};
   if (typeof account !== 'string' || typeof tokenId !== 'number') {
     throw new Error('fixture token verifier returned no account or token id');
   }
+
   return { account, tokenId };
 }
 
@@ -238,22 +267,27 @@ async function serveMcp(
     .clone()
     .json()
     .catch(() => undefined);
+
   const call =
     isJSONRPCRequest(parsedBody) && parsedBody.method === 'tools/call'
       ? parsedBody
       : undefined;
+
   const fault =
     call === undefined || context.log === undefined
       ? undefined
       : logCall(call, context.log, context);
+
   const serve = (resultFault?: ResultFaultRule) =>
     server.handleHttp(request, { parsedBody, resultFault });
+
   if (fault === undefined) {
     return serve();
   }
   if (isResultFault(fault)) {
     return serve(fault);
   }
+
   return answerWithFault(fault, (call as JSONRPCRequest).id, () => serve());
 }
 
@@ -265,37 +299,46 @@ function logCall(
   const params: Record<string, unknown> = request.params ?? {};
   const tool = typeof params.name === 'string' ? params.name : '';
   const args = isRecord(params.arguments) ? params.arguments : {};
+
   const schedule =
     context.faultsPath === undefined
       ? FaultSchedule.empty()
       : FaultSchedule.fromFile(context.faultsPath);
+
   const call = {
     source: context.source,
     ...context.caller,
     tool,
     argsHash: argsHash(args),
   };
+
   return log.record(call, (occurrence) =>
     schedule.match({ tool, argsHash: call.argsHash, occurrence }),
   );
 }
 
+function headerValues(value: string | string[] | undefined): string[] {
+  if (Array.isArray(value)) return value;
+
+  return value === undefined ? [] : [value];
+}
+
 /** A `node:http` request as a web `Request`, its body read in full. */
 async function toRequest(req: IncomingMessage): Promise<Request> {
   const chunks: Buffer[] = [];
+
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
   }
+
   const headers = new Headers();
+
   for (const [name, value] of Object.entries(req.headers)) {
-    for (const one of Array.isArray(value)
-      ? value
-      : value === undefined
-        ? []
-        : [value]) {
+    for (const one of headerValues(value)) {
       headers.append(name, one);
     }
   }
+
   const method = req.method ?? 'GET';
   const hasBody = method !== 'GET' && method !== 'HEAD' && chunks.length > 0;
   return new Request(
@@ -320,15 +363,14 @@ async function writeAnswer(
     req.socket.destroy();
     return;
   }
+
   res.writeHead(answer.status, Object.fromEntries(answer.headers));
+
   if (answer.body !== null) {
     for await (const chunk of answer.body) {
       res.write(chunk);
     }
   }
-  res.end();
-}
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  res.end();
 }

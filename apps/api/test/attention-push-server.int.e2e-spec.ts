@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WebPushError } from 'web-push';
 
 import {
   PushKeySchema,
@@ -11,7 +10,7 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import { PushSender, settledOutcome } from '../src/push/push-sender';
+import { PushSender, type SentPush } from '../src/push/push-sender';
 
 import { removeRunRows } from './support/access';
 import { expectBody, expectError, type ChatApi } from './support/api';
@@ -32,12 +31,25 @@ import { openStream } from './support/sseClient';
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
+const ACCEPTED: SentPush = {
+  outcome: 'sent',
+  statusCode: 201,
+  errorCode: null,
+};
+
 /** How the push service answers one device. */
-type ServiceAnswer = 'accept' | 'gone' | 'timeout' | 'hang';
+const SERVICE_ANSWERS = {
+  accept: ACCEPTED,
+  hang: ACCEPTED,
+  gone: { outcome: 'gone', statusCode: 410, errorCode: null },
+  timeout: { outcome: 'unreachable', statusCode: null, errorCode: null },
+} as const satisfies Record<string, SentPush>;
+
+type ServiceAnswer = keyof typeof SERVICE_ANSWERS;
 
 /**
- * `PushSender` without the network: records every push and answers per endpoint (`accept` by default). The answer goes through the real
- * `settledOutcome`, as the library's would; `hang` never answers until `releaseHeld`.
+ * `PushSender` without the network: records every push and answers per endpoint (`accept` by default);
+ * `hang` never answers until `releaseHeld`.
  */
 class RecordingPushSender extends PushSender {
   readonly sends: { endpoint: string; payload: PushPayload }[] = [];
@@ -62,39 +74,14 @@ class RecordingPushSender extends PushSender {
   override async send({
     subscription,
     payload,
-  }: Parameters<PushSender['send']>[0]): ReturnType<PushSender['send']> {
+  }: Parameters<PushSender['send']>[0]): Promise<SentPush> {
     this.sends.push({ endpoint: subscription.endpoint, payload });
     const answer = this.answers.get(subscription.endpoint) ?? 'accept';
-    const [settled] = await Promise.allSettled([
-      this.serviceAnswer(answer, subscription.endpoint),
-    ]);
-    return settledOutcome(settled);
-  }
-
-  private serviceAnswer(
-    answer: ServiceAnswer,
-    endpoint: string,
-  ): Promise<{ statusCode: number }> {
-    switch (answer) {
-      case 'accept':
-        return Promise.resolve({ statusCode: 201 });
-      case 'gone':
-        return Promise.reject(
-          new WebPushError(
-            'Received unexpected response code',
-            410,
-            {},
-            '',
-            endpoint,
-          ),
-        );
-      case 'timeout':
-        return Promise.reject(new Error('Socket timeout'));
-      case 'hang':
-        return new Promise((resolve) =>
-          this.held.push(() => resolve({ statusCode: 201 })),
-        );
+    if (answer === 'hang') {
+      await new Promise<void>((resolve) => this.held.push(resolve));
     }
+
+    return SERVICE_ANSWERS[answer];
   }
 }
 
@@ -126,6 +113,7 @@ async function subscribe(
 /** A new user who may start conversations; removed with the file. */
 async function newUser(): Promise<ChatApi> {
   if (setup === undefined) throw new Error('No conversations setup');
+
   const api = await setup.newUser();
   users.push(api.session.id);
   return api;
@@ -165,6 +153,7 @@ function logged(message: string): Record<string, unknown>[] {
         message?: unknown;
         fields?: Record<string, unknown>;
       };
+
       return record.message === message ? [record.fields ?? {}] : [];
     } catch {
       return [];
@@ -178,6 +167,7 @@ async function endpointsOf(userId: string): Promise<string[]> {
     'SELECT endpoint FROM app.push_subscriptions WHERE user_id = $1 ORDER BY endpoint',
     [userId],
   );
+
   return rows.map((row) => row.endpoint);
 }
 
@@ -191,17 +181,20 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (harness === undefined) return;
+
   sender.releaseHeld();
+
   try {
     try {
       await setup?.restore();
     } finally {
-      if (admin !== undefined)
+      if (admin !== undefined) {
         await removeRunRows(harness.pool, {
           models: setup === undefined ? [] : [setup.model],
           roles: setup === undefined ? [] : [setup.roleId],
           users: [admin.id, ...users],
         });
+      }
     }
   } finally {
     await harness.close();
@@ -213,6 +206,7 @@ describe('attention-push server', () => {
     'two concurrent first key reads give one public key, the one stored; the private key is in no response and no log',
     async () => {
       const api = await newUser();
+
       await harness.pool.query(
         `UPDATE app.settings SET value = '{"publicKey": "", "privateKey": ""}'::jsonb WHERE key = 'web_push_keys'`,
       );
@@ -221,15 +215,18 @@ describe('attention-push server', () => {
         api.raw('get', '/push/key'),
         api.raw('get', '/push/key'),
       ]);
+
       const [first, second] = answers.map((answer) => {
         expect(answer.status).toBe(200);
         return PushKeySchema.parse(answer.body).publicKey;
       });
+
       const third = await api.raw('get', '/push/key');
 
       const { rows } = await harness.pool.query<{
         value: { publicKey: string; privateKey: string };
       }>(`SELECT value FROM app.settings WHERE key = 'web_push_keys'`);
+
       const stored = rows[0]?.value;
       expect(stored?.privateKey).not.toBe('');
       expect(first).not.toBe('');
@@ -238,8 +235,11 @@ describe('attention-push server', () => {
       expect(stored?.publicKey).toBe(first);
 
       const privateKey = stored?.privateKey ?? '';
-      for (const answer of [...answers, third])
+
+      for (const answer of [...answers, third]) {
         expect(answer.text).not.toContain(privateKey);
+      }
+
       expect(harness.log.filter((line) => line.includes(privateKey))).toEqual(
         [],
       );
@@ -318,12 +318,15 @@ describe('attention-push server', () => {
 
         expect(answered.outcome).toBe(outcome);
         expect(sender.to(subscription.endpoint)).toEqual(pushed);
+
         expect(await endpointsOf(owner.session.id)).toEqual(
           rowKept ? [subscription.endpoint] : [],
         );
+
         const token = subscription.endpoint.slice(
           subscription.endpoint.lastIndexOf('/') + 1,
         );
+
         expect(
           harness.log.filter((line) => line.includes(token.slice(3))),
         ).toEqual([]);
@@ -345,6 +348,7 @@ describe('attention-push server', () => {
       await subscribe(anna, annaEn);
       await subscribe(anna, annaRu);
       await subscribe(anna, moved);
+
       const offList = await expectError(
         anna.raw('put', '/push/subscription', {
           ...device('en'),
@@ -352,9 +356,11 @@ describe('attention-push server', () => {
         }),
         400,
       );
+
       expect(offList.errorCode).toBe('VALIDATION_FAILED');
       // The same browser, now signed in as Boris, writes its subscription in his language
       await subscribe(boris, { ...moved, language: 'ru' });
+
       expect(await endpointsOf(annaId)).toEqual(
         [annaEn.endpoint, annaRu.endpoint].sort(),
       );
@@ -432,6 +438,7 @@ describe('attention-push server', () => {
               `/threads/${threadId}/notification-level`,
               { level: 'off' },
             );
+
             expect(answered.status).toBe(204);
           },
           event: 'decision',
@@ -449,6 +456,7 @@ describe('attention-push server', () => {
               '/auth/me/notification-level',
               { level: 'decisions_and_failures' },
             );
+
             expect(answered.status).toBe(204);
           },
           event: 'answer',
@@ -470,6 +478,7 @@ describe('attention-push server', () => {
       for (const row of rows) {
         const { id: threadId } = await startConversation(row.api);
         if (row.title !== null) await row.api.renameThread(threadId, row.title);
+
         await row.before?.(threadId);
 
         await announce(row.ownerId, threadId, row.event);
@@ -489,11 +498,13 @@ describe('attention-push server', () => {
             (found) => found.length > 0,
             `the skip of "${row.name}"`,
           );
+
           expect(
             records.map((fields) => fields.reason),
             row.name,
           ).toEqual([row.skipped]);
         }
+
         expect(pushesOf(threadId), row.name).toEqual(
           row.pushed
             .map(({ endpoint, title, body }) => ({
@@ -517,6 +528,7 @@ describe('attention-push server', () => {
       const { id: threadId } = await startConversation(anna);
 
       const stream = await openStream(harness.app, anna.session);
+
       try {
         await stream.next('ready');
         await announce(annaId, threadId, 'decision');
@@ -536,6 +548,7 @@ describe('attention-push server', () => {
         (pushes) => pushes.length > 0,
         'a push after the stream closed',
       );
+
       expect(pushesOf(threadId)[0]?.payload).toMatchObject({
         body: 'Failed: the agent stopped with an error',
       });
@@ -548,13 +561,16 @@ describe('attention-push server', () => {
       sender.answer(silent.endpoint, 'hang');
       const { id: borisThread } = await startConversation(boris);
       await announce(borisId, borisThread, 'decision');
+
       await waitFor(
         () => sender.to(silent.endpoint),
         (pushes) => pushes.length === 1,
         "the push to Boris's silent device",
       );
+
       const annaThread = (await startConversation(anna)).id;
       const reopened = await openStream(harness.app, anna.session);
+
       try {
         await reopened.next('ready');
         await announce(annaId, annaThread, 'answer');
@@ -580,6 +596,7 @@ describe('attention-push server', () => {
             '/auth/sign-out',
             { pushEndpoint: first },
           );
+
           expect(answered.status).toBe(204);
         },
         kept: ['second'],
@@ -593,6 +610,7 @@ describe('attention-push server', () => {
             'post',
             '/auth/sign-out',
           );
+
           expect(answered.status).toBe(204);
         },
         kept: ['first', 'second'],
@@ -600,7 +618,7 @@ describe('attention-push server', () => {
       {
         name: 'disabled, then enabled',
         act: async (user: Session) => {
-          for (const step of ['block', 'unblock'])
+          for (const step of ['block', 'unblock']) {
             expect(
               (
                 await apiRequest(
@@ -611,6 +629,7 @@ describe('attention-push server', () => {
                 )
               ).status,
             ).toBe(200);
+          }
         },
         kept: [],
       },
@@ -624,6 +643,7 @@ describe('attention-push server', () => {
             `/admin/users/${user.id}/password`,
             { password: 'e2e-password-reset-12' },
           );
+
           expect(answered.status).toBe(204);
         },
         kept: ['first', 'second'],
@@ -635,12 +655,14 @@ describe('attention-push server', () => {
             createdMinutesAgo: 1441,
             lastSeenMinutesAgo: 1,
           });
+
           const answered = await apiRequest(
             harness.app,
             user,
             'get',
             '/auth/me',
           );
+
           expect(answered.status).toBe(401);
         },
         kept: ['first', 'second'],

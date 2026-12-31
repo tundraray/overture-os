@@ -80,7 +80,9 @@ describe('memory records on the screen', () => {
       version(1, 'created', FIRST_TEXT),
       version(2, 'deleted', null),
     ];
+
     const reverts: RevertMemoryBody[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/library/${AGENT_ID}`, () =>
@@ -108,9 +110,13 @@ describe('memory records on the screen', () => {
         async ({ request }) => {
           const body = RevertMemoryBodySchema.parse(await request.json());
           reverts.push(body);
-          if (body.expectedVersion !== versions.length)
+
+          if (body.expectedVersion !== versions.length) {
             return HttpResponse.json(conflictBody, { status: 409 });
+          }
+
           const source = versions.find((v) => v.version === body.version);
+
           versions = [
             ...versions,
             version(
@@ -120,10 +126,12 @@ describe('memory records on the screen', () => {
               'Anna Smith',
             ),
           ];
+
           return HttpResponse.json(historyOf(versions));
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: memoryPath(AGENT_ID) });
 
@@ -131,14 +139,17 @@ describe('memory records on the screen', () => {
     const row = await screen.findByRole('button', {
       name: new RegExp(`^${DESCRIPTION}`),
     });
+
     expect(row).toHaveTextContent('Deleted');
     await user.click(row);
     expect(screen.queryByText(FIRST_TEXT)).toBeNull();
+
     expect(
       screen.getByText(
         'The agent deleted this record. You can bring it back from its history.',
       ),
     ).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'History' }));
 
     // newest first, the current one marked, the agent's changes signed «agent».
@@ -155,20 +166,25 @@ describe('memory records on the screen', () => {
         name: /^Restore the version of /,
       }),
     );
+
     await vi.waitFor(() =>
       expect(within(dialog).getAllByRole('listitem')).toHaveLength(3),
     );
+
     expect(reverts).toEqual([{ version: 1, expectedVersion: 2 }]);
     const afterRevert = within(dialog).getAllByRole('listitem');
+
     expect(afterRevert[0]).toHaveTextContent(
       /^Restored · Anna Smith · .*Current/,
     );
+
     expect(afterRevert[0]).toHaveTextContent(FIRST_TEXT);
 
     // Meanwhile the agent edits the record: the dialog still shows version 3 on top.
     versions = [...versions, version(4, 'changed', AGENT_TEXT)];
     const oldest = within(dialog).getAllByRole('listitem')[2];
     if (oldest === undefined) throw new Error('no oldest version');
+
     await user.click(
       within(oldest).getByRole('button', { name: /^Restore the version of / }),
     );
@@ -180,10 +196,13 @@ describe('memory records on the screen', () => {
         { ignore: '[role="status"]' },
       ),
     ).toBeInTheDocument();
+
     expect(reverts[1]).toEqual({ version: 1, expectedVersion: 3 });
+
     await vi.waitFor(() =>
       expect(within(dialog).getAllByRole('listitem')).toHaveLength(4),
     );
+
     const reread = within(dialog).getAllByRole('listitem');
     expect(reread[0]).toHaveTextContent(/^Changed · agent · .*Current/);
     expect(reread[0]).toHaveTextContent(AGENT_TEXT);
@@ -191,6 +210,7 @@ describe('memory records on the screen', () => {
     // The table under the dialog was read again after the revert: the row is live.
     await user.keyboard('{Escape}');
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
     expect(
       screen.getByRole('button', { name: new RegExp(`^${DESCRIPTION}`) }),
     ).not.toHaveTextContent('Deleted');

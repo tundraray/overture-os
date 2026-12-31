@@ -7,8 +7,7 @@ import {
   type LibraryViewer,
 } from '@overture-os/db';
 
-import { isUuid } from '../common/is-uuid';
-import { personName } from '../common/person-name';
+import { isUuid, personName } from '../common';
 
 /** Role ids and user ids, read together. */
 export interface HolderIds {
@@ -44,9 +43,7 @@ function uniqueUuids(ids: readonly string[]): string[] {
 /**
  * The user for `access` and the owner check (Contract
  * Definitions): read at each call, no cache, so a changed role or status counts from the next call.
- * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names
- * nobody and
- * never reaches Postgres.
+ * An id that is not a UUID names nobody and never reaches Postgres.
  */
 @Injectable()
 export class IdentityDirectory {
@@ -56,8 +53,9 @@ export class IdentityDirectory {
   ) {}
 
   /** Ids of the roles the user holds at the moment of the call, "All users" among them; none for an unknown user. */
-  async rolesOf(userId: string): Promise<string[]> {
+  private async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
+
     const roles = await this.roles.ofUser(userId);
     return roles.map((role) => role.id);
   }
@@ -65,6 +63,7 @@ export class IdentityDirectory {
   /** Whether the user is on; `false` for an unknown one. */
   async isActive(userId: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
+
     const user = await this.users.findById(userId);
     return user?.status === UserStatusSchema.enum.active;
   }
@@ -100,6 +99,7 @@ export class IdentityDirectory {
       this.roles.names(ids.roleIds.filter(isUuid)),
       this.users.names(ids.userIds.filter(isUuid)),
     ]);
+
     return {
       roleIds: roles.map((role) => role.id),
       userIds: users.map((user) => user.id),

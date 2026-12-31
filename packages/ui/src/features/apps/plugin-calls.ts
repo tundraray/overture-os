@@ -23,24 +23,30 @@ export type PluginCalls = (
 
 export function pluginCalls({ actions, place }: OpenPlugin): PluginCalls {
   const { key, appId } = actions;
+
   return async (name, args, isClaimed) => {
     // The control that started the call claims it before this task ends.
     await Promise.resolve();
+
     if (!isClaimed()) {
       const read = await appsApi.runFunction(
         appId,
         AppPathSegmentSchema.parse(name),
         { args, ...place },
       );
+
       return read.value;
     }
-    if (place.threadId === undefined)
+    if (place.threadId === undefined) {
       throw new Error('An action is pressed without a conversation');
+    }
+
     const pressed = await pluginActionsApi.press(place.threadId, {
       plugin: key,
       action: name,
       args,
     });
+
     return pressed.value;
   };
 }

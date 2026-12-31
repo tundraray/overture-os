@@ -27,9 +27,9 @@ import {
   RouteOutcome,
   RouteRequest,
   validFields,
-} from '../../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../../common';
 
 import { DocumentsService } from './documents.service';
 

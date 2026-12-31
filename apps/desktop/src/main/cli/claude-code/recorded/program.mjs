@@ -9,10 +9,13 @@ import { createInterface } from 'node:readline';
 const SEEN = ['1', '2'];
 let lines = readFileSync(process.argv[2], 'utf8').trim().split('\n');
 const records = lines.map((line) => JSON.parse(line));
+
 const queued = records
   .filter(({ state }) => state === 'queued')
   .map(({ command_uuid }) => command_uuid);
+
 const isReport = ({ type }) => type === 'result';
+
 const print = (from, to) =>
   process.stdout.write(
     lines
@@ -22,6 +25,7 @@ const print = (from, to) =>
   );
 
 let taken = 0;
+
 createInterface({ input: process.stdin }).on('line', (line) => {
   const { type, request_id, uuid } = JSON.parse(line);
   if (type === 'control_request') {
@@ -30,9 +34,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
       request_id,
       response: { settings_applied: true },
     };
+
     console.log(JSON.stringify({ type: 'control_response', response }));
   }
   if (type !== 'user' || SEEN.includes(uuid)) return;
+
   lines = lines.map((record) => record.replaceAll(queued[taken], uuid));
   taken += 1;
   const report = records.findIndex(isReport);
@@ -41,6 +47,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   // A second message comes before the program has reported the first answer.
   if (taken === queued.length) print(end);
   if (report !== -1) return;
+
   console.error('Out of memory');
   process.exitCode = 1;
   process.stdin.destroy();

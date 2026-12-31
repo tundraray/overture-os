@@ -17,6 +17,7 @@ import {
 import type { BaseAgent } from '../base-agent';
 
 const { completed, waiting } = TaskStatusSchema.enum;
+
 const { sending, awaiting_confirmation: awaitingConfirmation } =
   ToolCallStateSchema.enum;
 
@@ -53,8 +54,10 @@ export function decisionOf(
   question: Pick<Task, 'input' | 'result'>,
 ): CardDecision {
   const { callId, content } = CardSchema.parse(question.input).payload;
+
   const { approve, args, allowInConversation, answers, comment } =
     ConfirmationResolutionSchema.parse(question.result);
+
   return {
     callId,
     approve,
@@ -92,7 +95,9 @@ function parkedCall(
   const { callId, tool, server, args } = CardSchema.parse(
     question.input,
   ).payload;
+
   const sent = records.find((record) => record.kind === 'tool_sent')?.content;
+
   const call: CallState = {
     callId,
     origin: { kind: 'model' },
@@ -106,6 +111,7 @@ function parkedCall(
     delegation: null,
     result: null,
   };
+
   switch (question.status) {
     case waiting:
       return { call, card: 'open' };
@@ -124,6 +130,7 @@ export async function readParkedCalls(
   ctx: Pick<StepContext, 'taskId' | 'ownerId'>,
 ): Promise<ParkedCall[]> {
   const records = await agent.history.unansweredCards(ctx.taskId);
+
   const cards = new Map(
     records.flatMap(({ kind, content }) =>
       kind === 'tool_confirmation'
@@ -131,6 +138,7 @@ export async function readParkedCalls(
         : [],
     ),
   );
+
   return Promise.all(
     [...cards].map(async ([callId, questionId]) =>
       parkedCall(

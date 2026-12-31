@@ -9,6 +9,7 @@ export const messagePath = (threadId: string, seq: number): string =>
 export function messageSeqOf(params: URLSearchParams): number | null {
   const value = params.get(MESSAGE_PARAM);
   if (value === null || !/^[1-9]\d*$/.test(value)) return null;
+
   const seq = Number(value);
   return Number.isSafeInteger(seq) ? seq : null;
 }
@@ -19,13 +20,17 @@ export function singleSegment(
   prefix: string,
   suffix = '',
 ): string | undefined {
-  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix))
+  if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix)) {
     return undefined;
+  }
+
   const segment = pathname.slice(
     prefix.length,
     pathname.length - suffix.length,
   );
+
   if (segment === '' || segment.includes('/')) return undefined;
+
   try {
     return decodeURIComponent(segment);
   } catch {

@@ -19,8 +19,11 @@ const STREAM = Buffer.concat([encodeFrame(FIRST), encodeFrame(SECOND)]);
 /** The stream cut into chunks of `size` bytes. */
 function cut(size: number): Buffer[] {
   const chunks: Buffer[] = [];
-  for (let start = 0; start < STREAM.length; start += size)
+
+  for (let start = 0; start < STREAM.length; start += size) {
     chunks.push(STREAM.subarray(start, start + size));
+  }
+
   return chunks;
 }
 
@@ -37,6 +40,7 @@ describe('the frame decoder', () => {
     const decoded = chunks.map((chunk) => decoder.push(chunk));
 
     expect(decoded.flatMap(({ frames }) => frames)).toEqual([FIRST, SECOND]);
+
     expect(decoded.some(({ violation }) => violation !== undefined)).toBe(
       false,
     );
@@ -47,6 +51,7 @@ describe('the frame decoder', () => {
     const resultMaxBytes = 1024 * 1024;
     const value = JSON.stringify('"'.repeat(resultMaxBytes / 2 - 1));
     expect(Buffer.byteLength(value)).toBe(resultMaxBytes);
+
     const decoder = createFrameDecoder({
       frameMaxBytes: frameLimitOf({
         timeoutMs: 1000,

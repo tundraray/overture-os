@@ -11,7 +11,7 @@ import {
 } from '@overture-os/contracts';
 import type { IdentityProviderRow } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
+import { httpError } from '../../common';
 
 /**
  * Settings of a provider as `identity_providers.options` stores them, the client secret as is;
@@ -55,9 +55,6 @@ type CompleteOptions = ProviderOptions & {
 /** Settings as an admin sends them: a field that is absent keeps its stored value. */
 export type ProviderOptionsInput = NonNullable<CreateProviderBody['options']>;
 
-/** Fetch of the issuer's discovery document; a parameter so the check runs without the network. */
-export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
-
 /** How long the issuer may take to answer its discovery document. */
 const DISCOVERY_TIMEOUT_MS = 5000;
 const DISCOVERY_PATH = '/.well-known/openid-configuration';
@@ -71,8 +68,10 @@ const REQUIRED_FIELDS: Record<ProviderType, (keyof ProviderOptions)[]> = {
 /** A type outside the list answers 400 VALIDATION_FAILED with reason `unknown_type`. */
 export function parseProviderType(type: string): ProviderType {
   const parsed = ProviderTypeSchema.safeParse(type);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw httpError('VALIDATION_FAILED', IdentityValidationReason.UNKNOWN_TYPE);
+  }
+
   return parsed.data;
 }
 
@@ -93,6 +92,7 @@ export function toOptionsView(
     clientId: options.clientId ?? null,
     clientSecretSet: options.clientSecret !== undefined,
   };
+
   return type === 'oidc' ? { ...view, issuer: options.issuer ?? null } : view;
 }
 
@@ -105,24 +105,30 @@ export async function resolveProviderOptions(params: {
   type: ProviderType;
   stored: ProviderOptions;
   input: ProviderOptionsInput | undefined;
-  fetch: FetchFn;
 }): Promise<ProviderOptions> {
-  const { type, stored, input = {}, fetch } = params;
+  const { type, stored, input = {} } = params;
   const merged: ProviderOptions = {};
+
   for (const field of REQUIRED_FIELDS[type]) {
     const value = input[field] ?? stored[field];
     if (value !== undefined) merged[field] = value;
   }
-  if (type === 'oidc' && input.issuer !== undefined)
-    await checkIssuer(input.issuer, fetch);
+
+  if (type === 'oidc' && input.issuer !== undefined) {
+    await checkIssuer(input.issuer);
+  }
+
   return merged;
 }
 
 /** Discovery of the issuer: a secure address that answers with the OIDC document of this very issuer. */
-async function checkIssuer(issuer: string, fetch: FetchFn): Promise<void> {
-  if (!URL.canParse(issuer) || !isHttpsOrLocalhost(new URL(issuer)))
+async function checkIssuer(issuer: string): Promise<void> {
+  if (!URL.canParse(issuer) || !isHttpsOrLocalhost(new URL(issuer))) {
     throw checkFailed(ProviderCheckFailure.INSECURE_URL);
+  }
+
   let response: Response;
+
   try {
     response = await fetch(`${issuer.replace(/\/$/, '')}${DISCOVERY_PATH}`, {
       redirect: 'error',
@@ -131,15 +137,19 @@ async function checkIssuer(issuer: string, fetch: FetchFn): Promise<void> {
   } catch {
     throw checkFailed(ProviderCheckFailure.UNREACHABLE);
   }
+
   if (!response.ok) throw checkFailed(ProviderCheckFailure.UNREACHABLE);
+
   const document: unknown = await response.json().catch(() => null);
-  if (!isDiscoveryOf(issuer, document))
+  if (!isDiscoveryOf(issuer, document)) {
     throw checkFailed(ProviderCheckFailure.INVALID_DOCUMENT);
+  }
 }
 
 /** An OIDC discovery document names its issuer exactly and the endpoints the sign-in uses. */
 function isDiscoveryOf(issuer: string, document: unknown): boolean {
   if (document === null || typeof document !== 'object') return false;
+
   const fields = document as Record<string, unknown>;
   return (
     fields.issuer === issuer &&

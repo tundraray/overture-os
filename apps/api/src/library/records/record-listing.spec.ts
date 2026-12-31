@@ -55,6 +55,12 @@ function record(ownership: RecordOwnership, shared: boolean): ChatRecord {
 const JIRA: UsableServer = { server: 'jira', tools: ['search_issues'] };
 const NO_TOOLS: UsableServer = { server: 'logs', tools: [] };
 
+/** Twenty records of about a thousand characters a line, more than one answer holds. */
+const MANY_RECORDS = Array.from({ length: 20 }, () => ({
+  ...record('own', false),
+  name: 'n'.repeat(900),
+}));
+
 // 1 (rule), deep-agents Risks (a long description of the servers): whose a record is, which servers
 // are named, and the cut of a long answer.
 describe('recordListText', () => {
@@ -63,7 +69,6 @@ describe('recordListText', () => {
       label: 'own record, not shared',
       records: [record('own', false)],
       servers: [JIRA],
-      maxChars: 10_000,
       has: [
         `- ${ID} | deep_agent | Log review | yours | not shared | Collects the logs and answers`,
       ],
@@ -73,7 +78,6 @@ describe('recordListText', () => {
       label: 'a record of a turned-on plugin',
       records: [record('plugin', false)],
       servers: [JIRA],
-      maxChars: 10_000,
       has: ['| plugin | not shared |'],
       lacks: ['| yours |'],
     },
@@ -81,7 +85,6 @@ describe('recordListText', () => {
       label: 'system record',
       records: [record('system', true)],
       servers: [JIRA],
-      maxChars: 10_000,
       has: ['| system | shared |'],
       lacks: [],
     },
@@ -89,7 +92,6 @@ describe('recordListText', () => {
       label: 'a server without an allowed tool is not named',
       records: [],
       servers: [JIRA, NO_TOOLS],
-      maxChars: 10_000,
       has: ['You see no library records.', '- jira: search_issues'],
       lacks: ['logs'],
     },
@@ -97,23 +99,21 @@ describe('recordListText', () => {
       label: 'no usable server',
       records: [],
       servers: [NO_TOOLS],
-      maxChars: 10_000,
       has: ['You may use no MCP server.'],
       lacks: ['logs'],
     },
     {
       label: 'cut past the limit with a note',
-      records: [record('own', false)],
+      records: MANY_RECORDS,
       servers: [JIRA],
-      maxChars: 80,
       has: [
         'Library records you see',
-        '[cut: 4 more lines are not shown, the answer is limited to 80 characters]',
+        '[cut: 8 more lines are not shown, the answer is limited to 16000 characters]',
       ],
       lacks: ['jira'],
     },
-  ])('$label', ({ records, servers, maxChars, has, lacks }) => {
-    const text = recordListText(records, servers, maxChars);
+  ])('$label', ({ records, servers, has, lacks }) => {
+    const text = recordListText(records, servers);
     for (const part of has) expect(text).toContain(part);
     for (const part of lacks) expect(text).not.toContain(part);
   });

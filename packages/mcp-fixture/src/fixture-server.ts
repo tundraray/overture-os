@@ -95,6 +95,7 @@ interface FixtureSession {
 /** An `initialize` whose client declares elicitation: its answer to a request comes in a later request of a session. */
 function declaresElicitation(body: unknown): boolean {
   if (!isInitializeRequest(body)) return false;
+
   return body.params.capabilities.elicitation !== undefined;
 }
 
@@ -129,22 +130,29 @@ export class FixtureServer {
     options: { parsedBody?: unknown; resultFault?: ResultFaultRule },
   ): Promise<Response> {
     const sessionId = request.headers.get('mcp-session-id');
+
     const session =
       sessionId === null ? undefined : this.sessions.get(sessionId);
+
     if (session !== undefined) {
       session.fault = options.resultFault;
       return session.transport.handleRequest(request, {
         parsedBody: options.parsedBody,
       });
     }
-    if (declaresElicitation(options.parsedBody))
+    if (declaresElicitation(options.parsedBody)) {
       return this.openSession(request, options);
+    }
+
     const server = this.createServer(() => options.resultFault);
+
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
     });
+
     await server.connect(transport);
+
     try {
       return await transport.handleRequest(request, {
         parsedBody: options.parsedBody,
@@ -168,10 +176,12 @@ export class FixtureServer {
         this.sessions.delete(id);
       },
     });
+
     const session: FixtureSession = {
       transport,
       fault: options.resultFault,
     };
+
     await this.createServer(() => session.fault).connect(transport);
     return transport.handleRequest(request, {
       parsedBody: options.parsedBody,
@@ -187,6 +197,7 @@ export class FixtureServer {
     const server = new Server(SERVER_INFO, {
       capabilities: { tools: {}, resources: {} },
     });
+
     server.setRequestHandler('tools/list', () => ({
       tools: this.tools.map((tool) => ({
         name: tool.name,
@@ -200,6 +211,7 @@ export class FixtureServer {
         ...(tool.ui === undefined ? {} : { _meta: { ui: tool.ui } }),
       })),
     }));
+
     server.setRequestHandler('tools/call', (request, ctx) =>
       this.callTool(
         server,
@@ -208,6 +220,7 @@ export class FixtureServer {
         resultFault(),
       ),
     );
+
     server.setRequestHandler('resources/list', () => ({
       resources: [
         {
@@ -217,6 +230,7 @@ export class FixtureServer {
         },
       ],
     }));
+
     server.setRequestHandler('resources/read', (request) => {
       const { uri } = request.params;
       const widget = this.widgetAt(uri);
@@ -228,11 +242,13 @@ export class FixtureServer {
       if (uri !== SOURCE_INFO_URI) {
         throw new ResourceNotFoundError(uri);
       }
+
       const info = {
         snapshot: this.dataset.snapshot,
         datasetVersion: this.dataset.version,
         recordCount: this.recordCount(),
       };
+
       return {
         contents: [
           {
@@ -243,6 +259,7 @@ export class FixtureServer {
         ],
       };
     });
+
     return server;
   }
 
@@ -298,19 +315,23 @@ export class FixtureServer {
         `MCP error -32602: Input validation error: Invalid arguments for tool ${name}: rejected by fixture fault`,
       );
     }
+
     const outcome = tool.call(args, this.dataset);
     if (!outcome.ok) {
       return toolError(outcome.error);
     }
     if ('content' in outcome) return { content: outcome.content };
     if (tool.elicitation !== undefined) {
-      if (server.getClientCapabilities()?.elicitation === undefined)
+      if (server.getClientCapabilities()?.elicitation === undefined) {
         return toolError(`${name} asks the user, and the client cannot`);
+      }
+
       // The request goes on the stream of this call, answered in the client's next request of the session.
       const answer = await server.elicitInput(tool.elicitation.request, {
         relatedRequestId: requestId,
         timeout: ELICITATION_TIMEOUT_MS,
       });
+
       return jsonResult({
         ...outcome.result,
         ...tool.elicitation.result(answer),
@@ -319,13 +340,16 @@ export class FixtureServer {
     if (fault?.mode === 'snapshot_flip') {
       this.dataset = flipped(this.dataset, fault.version);
     }
+
     const result =
       fault === undefined
         ? outcome.result
         : applyResultFault(outcome.result, fault);
+
     if (typeof result === 'string') {
       return toolError(result);
     }
+
     return server.projectCallToolResult(jsonResult(result), undefined);
   }
 }
@@ -341,12 +365,15 @@ function flipped(
 /** True once the file at `path` exists; false when it does not appear within `WAIT_FOR_FILE_LIMIT_MS`. */
 export async function waitForFile(path: string): Promise<boolean> {
   const deadline = Date.now() + WAIT_FOR_FILE_LIMIT_MS;
+
   while (!existsSync(path)) {
     if (Date.now() >= deadline) {
       return false;
     }
+
     await sleep(WAIT_FOR_FILE_POLL_MS);
   }
+
   return true;
 }
 
@@ -358,10 +385,12 @@ function toolError(text: string): CallToolResult {
 function jsonResult(result: Record<string, unknown>): CallToolResult {
   const json = canonicalJson(result);
   const structuredContent = JSON.parse(json) as Record<string, unknown>;
+
   const content: CallToolResult['content'] =
     Buffer.byteLength(json, 'utf8') <= TEXT_COPY_MAX_BYTES
       ? [{ type: 'text', text: json }]
       : [];
+
   return { structuredContent, content };
 }
 
@@ -379,8 +408,10 @@ function applyResultFault(
 ): Record<string, unknown> | string {
   const listKey = LIST_KEYS.find((key) => Array.isArray(result[key]));
   const list = listKey === undefined ? [] : (result[listKey] as unknown[]);
+
   const withList = (items: unknown): Record<string, unknown> =>
     listKey === undefined ? { ...result } : { ...result, [listKey]: items };
+
   switch (fault.mode) {
     case 'empty':
       return endPage({ ...withList([]), totalMatched: 0 });
@@ -390,6 +421,7 @@ function applyResultFault(
         totalRelation: _relation,
         ...rest
       } = result;
+
       return rest;
     }
     case 'page_cap':
@@ -421,10 +453,12 @@ function padToBytes(
   if (!isRecordWithMessage(first)) {
     return 'fixture fault: oversize needs a result with at least one record';
   }
+
   const missing = bytes - Buffer.byteLength(canonicalJson(result), 'utf8');
   if (missing <= 0) {
     return result;
   }
+
   return {
     ...result,
     records: [

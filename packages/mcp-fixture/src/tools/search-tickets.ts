@@ -62,10 +62,12 @@ export const searchTicketsTool = defineTool({
         (args.team === undefined || ticket.team === args.team) &&
         (args.assignee === undefined || ticket.assignee === args.assignee),
     );
+
     const page = pageOf(matched, args, dataset);
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       tickets: page.items,

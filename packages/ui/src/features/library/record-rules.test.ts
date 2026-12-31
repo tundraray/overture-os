@@ -12,7 +12,7 @@ import {
   recordSummary,
 } from '@overture-os/contracts/testing';
 
-import { changedFields } from '../../record-changes';
+import { changedFields } from '../../lib/record-changes';
 import { testTranslator } from '../../test-support';
 
 import {
@@ -25,6 +25,7 @@ import {
 } from './record-rules';
 
 const t = testTranslator('library');
+
 /** Changed fields as the form names them, from the English catalogue. */
 const labelsOf = (before: AgentDefinition, after: AgentDefinition): string[] =>
   changedFields(before, after).map((field) => changedFieldLabel(t, field));
@@ -110,6 +111,7 @@ const NAMED: ReadonlyMap<string, RecordSummary> = new Map(
     }),
   ].map((record) => [record.id, record]),
 );
+
 const namedId = (kind: RecordSummary['kind'], name: string) =>
   recordNamed(NAMED, kind, name)?.id ?? null;
 
@@ -229,10 +231,12 @@ describe('web rules', () => {
             skills: [],
           },
         };
+
         const after = {
           ...before,
           content: { ...before.content, listDelegation: true },
         };
+
         return changedFields(before, after).map((change) =>
           changedFieldLabel(t, change),
         );

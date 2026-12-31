@@ -78,8 +78,10 @@ export function createFeedTargetStore(): FeedTargetStore {
       target === null ||
       !isKind(target, kind) ||
       sourceKeyOf(target.source) !== sourceKeyOf(source)
-    )
+    ) {
       return null;
+    }
+
     store.setState({ target: null });
     return target;
   }

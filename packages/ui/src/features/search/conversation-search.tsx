@@ -19,19 +19,16 @@ import {
 } from '@overture-os/client';
 import { threadPath, type ConversationMatch } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { SEARCH_RESULT_ATTRIBUTE, SearchResult } from '../../search-result';
-import { ShellLink } from '../../shell-link';
-import { useSidebar } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { isFinePointer } from '../../use-media-query';
-import { useNow } from '../../use-now';
+import { Button, Input, Skeleton, useSidebar } from '../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  THREAD_LINK_ATTRIBUTE,
+  useLogger,
+  useNow,
+} from '../../lib';
+import { useShellServices, useShownSearch } from '../../lib/shell';
+import { SEARCH_RESULT_ATTRIBUTE, SearchResult, ShellLink } from '../../shared';
 
 const SEARCH_RESULT_SELECTOR = `[${SEARCH_RESULT_ATTRIBUTE}]`;
 
@@ -57,10 +54,12 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const listScrollTop = useRef(0);
+
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest<HTMLElement>(
       '[data-sidebar="content"]',
     );
+
     if (scroller === null || scroller === undefined) return;
     if (active) {
       listScrollTop.current = scroller.scrollTop;
@@ -81,6 +80,7 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
     if (event.key === 'ArrowDown') {
       const first = resultLinksOf(rootRef.current)[0];
       if (first === undefined) return;
+
       event.preventDefault();
       first.focus();
     }
@@ -143,6 +143,7 @@ function statusKey(
 ): 'searching' | 'found' | 'empty' | null {
   if (state.status === 'loading' || state.loadingMore) return 'searching';
   if (state.status !== 'ready') return null;
+
   return state.matches.length > 0 ? 'found' : 'empty';
 }
 
@@ -150,6 +151,7 @@ function statusKey(
 function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
   const t = useTranslations('shell.search');
   const now = useNow();
+
   const {
     status,
     matches,
@@ -158,9 +160,11 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     loadMoreFailed,
     openedKey,
   } = state;
+
   const announced = statusKey(state);
   const logger = useLogger();
   const { isMobile, setOpenMobile } = useSidebar();
+
   // A match in a message or a tool result: the feed focuses its target. A title match opens its conversation as usual,
   // like a conversation link.
   const focusAfterOpen = (
@@ -170,14 +174,18 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     if (isMobile) {
       setOpenMobile(false);
       if (match.place === 'title') focusShellTarget('page-title', logger);
+
       return;
     }
     if (match.place !== 'title' || event.detail === 0) return;
+
     focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
   };
+
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
     const links = resultLinksOf(rootRef.current);
     const index = links.indexOf(target);
     if (index === -1) return;
@@ -186,16 +194,39 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
       rootRef.current?.querySelector('input')?.focus();
       return;
     }
+
     const last = links.length - 1;
+
     const nextIndex = {
       ArrowDown: Math.min(index + 1, last),
       ArrowUp: index - 1,
       Home: 0,
       End: last,
     }[event.key];
+
     if (nextIndex === undefined) return;
+
     event.preventDefault();
     links[nextIndex]?.focus();
+  };
+
+  const nextPage = () => {
+    if (loadingMore) return <MatchSkeleton />;
+
+    if (loadMoreFailed) {
+      return <SearchError onRetry={() => void store.loadMore()} />;
+    }
+
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="w-full"
+        onClick={() => void store.loadMore()}
+      >
+        {t('showMore')}
+      </Button>
+    );
   };
 
   return (
@@ -241,22 +272,7 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
         </ul>
       )}
       {status === 'ready' && nextCursor !== null && (
-        <div className="px-2 py-2">
-          {loadingMore ? (
-            <MatchSkeleton />
-          ) : loadMoreFailed ? (
-            <SearchError onRetry={() => void store.loadMore()} />
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => void store.loadMore()}
-            >
-              {t('showMore')}
-            </Button>
-          )}
-        </div>
+        <div className="px-2 py-2">{nextPage()}</div>
       )}
     </div>
   );

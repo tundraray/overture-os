@@ -52,10 +52,12 @@ export function ProviderEnabledSwitch({
   onChanged,
 }: ProviderEnabledSwitchProps) {
   const t = useTranslations('admin.signIn');
+
   const save = async (enabled: boolean): Promise<void> => {
     await rereadOnNotFound(onChanged)(() =>
       adminApi.providers.update(provider.id, { enabled }),
     );
+
     onChanged();
   };
 

@@ -25,9 +25,11 @@ const PROGRAM = [
 describe('AppPreview', () => {
   it('draws a program with queries and a mutation without a request to the app routes', async () => {
     const requested: string[] = [];
+
     const record = ({ request }: { request: Request }) => {
       requested.push(new URL(request.url).pathname);
     };
+
     server.events.on('request:start', record);
 
     render(
@@ -40,9 +42,11 @@ describe('AppPreview', () => {
       name: 'Add',
       hidden: true,
     });
+
     await new Promise((resolve) => setTimeout(resolve, 50));
     server.events.removeListener('request:start', record);
     expect(add).toBeDisabled();
+
     expect(requested.filter((path) => path.startsWith('/api/apps'))).toEqual(
       [],
     );
@@ -54,6 +58,7 @@ describe('AppPreview', () => {
     ['Heatmap("Sales", null, ["Income"], ', 'table'],
   ])('draws %s with the rows written so far', (component, role) => {
     const failed = vi.spyOn(console, 'error');
+
     for (const row of [
       '{',
       '{label: "Feb"',
@@ -69,9 +74,11 @@ describe('AppPreview', () => {
           />
         </ShellServicesProvider>,
       );
+
       expect(screen.getByRole(role, { hidden: true })).toHaveTextContent('Jan');
       unmount();
     }
+
     expect(failed).not.toHaveBeenCalled();
     failed.mockRestore();
   });

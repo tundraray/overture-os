@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ToolSource } from '@overture-os/contracts';
 
-import { AnswerSourcesContext } from '../../../source-link';
+import { AnswerSourcesContext } from '../../../elements/source-link';
 import { render, screen } from '../../../test-support';
 
 import { MarkdownText } from './markdown-text';
@@ -65,13 +65,16 @@ describe('source marks in an answer', () => {
 
     await screen.findByText(/Restart|Write|list|see/);
     const link = screen.queryByRole('link', { name: /^Source 2: Runbook/ });
+
     const button = screen.queryByRole('button', {
       name: /^Source 2: Runbook/,
     });
+
     expect({ link: link !== null, button: button !== null }).toEqual({
       link: expected === 'link',
       button: expected === 'button',
     });
+
     if (link !== null) {
       expect(link).toHaveAttribute('href', 'https://wiki.test/runbook');
       expect(link).toHaveAttribute('target', '_blank');
@@ -99,6 +102,7 @@ describe('sourcesBefore', () => {
     sourcePart('c2', 1),
     { type: 'text', id: 'seq-5' },
   ];
+
   it.each([
     ['a source after the text is not taken', 'seq-3', ['c1 1', 'c1 2']],
     [

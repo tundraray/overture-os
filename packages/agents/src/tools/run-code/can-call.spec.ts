@@ -1,5 +1,4 @@
-import { z } from 'zod';
-
+import { START_AGENT_ARGS } from '../../testing';
 import type { SessionTool } from '../tool-registry';
 
 import { canCallOf } from './can-call';
@@ -30,12 +29,6 @@ function mcpTool(server: string, tool: string, readOnly: boolean): SessionTool {
     serverNote: '',
   };
 }
-
-const START_AGENT_ARGS = z.object({
-  description: z.string(),
-  agent: z.string(),
-  prompt: z.string(),
-});
 
 const SESSION_TOOLS: readonly SessionTool[] = [
   // readOnlyHint: true

@@ -12,10 +12,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '../../alert-dialog';
-import { Button } from '../../button';
-import type { LeaveGuardState } from '../../documents/leave-guard';
-import { useShellServices } from '../../lib/shell/shell-services';
+  Button,
+} from '../../elements';
+import { useShellServices, type LeaveGuardState } from '../../lib/shell';
 
 /**
  * The one question before leaving unsaved changes, mounted once by the shell: it shows the open question of
@@ -30,16 +29,27 @@ export function LeaveGuardDialog() {
   // The last question stays on screen while the dialog fades out after the answer.
   const [shown, setShown] = useState<LeaveGuardState['question']>(question);
   if (question !== null && question !== shown) setShown(question);
+
   const stayRef = useRef<HTMLButtonElement>(null);
+
   const body = (): string => {
-    if (shown?.kind === 'access')
+    if (shown?.kind === 'access') {
       return t('bodyAccess', { count: shown.changes });
+    }
     // An instruction's question reads as a record's, by the section's title.
     if (shown?.kind === 'instructions') return t('body', { name: shown.title });
-    if (shown?.kind === 'document')
+    if (shown?.kind === 'document') {
       return t('bodyDocument', { title: shown.title });
+    }
+
     const name = shown?.name.trim() ?? '';
     return name === '' ? t('bodyNew') : t('body', { name });
+  };
+
+  const leaveLabel = (): string => {
+    if (shown?.kind === 'access') return t('leaveAccess');
+
+    return shown?.kind === 'document' ? t('leaveDocument') : t('leave');
   };
 
   return (
@@ -65,11 +75,7 @@ export function LeaveGuardDialog() {
             size="sm"
             onClick={() => leaveGuard.answer(true)}
           >
-            {shown?.kind === 'access'
-              ? t('leaveAccess')
-              : shown?.kind === 'document'
-                ? t('leaveDocument')
-                : t('leave')}
+            {leaveLabel()}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

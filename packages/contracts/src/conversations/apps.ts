@@ -59,6 +59,7 @@ const display = blockProps({
   count: z.number(),
   total: z.number(),
 });
+
 const TextProps = z.object(display.text);
 const MetricsProps = z.object(display.metrics);
 const StatusListProps = z.object(display.statusList);
@@ -80,27 +81,32 @@ const input = fieldSettings({
   options: z.array(z.string()),
   selected: z.number().optional(),
 });
+
 const TextFieldProps = z.object({
   label: z.string(),
   value: boundText,
   ...input.text,
   multiline: z.boolean().optional(),
 });
+
 const NumberFieldProps = z.object({
   label: z.string(),
   value: boundNumber,
   ...input.number,
 });
+
 const DateFieldProps = z.object({
   label: z.string(),
   value: boundText,
   ...input.date,
 });
+
 const SelectProps = z.object({
   label: z.string(),
   value: boundChoice,
   ...input.select,
 });
+
 const CheckboxProps = z.object({
   label: z.string(),
   value: boundFlag,
@@ -111,6 +117,7 @@ const ButtonProps = z.object({
   label: z.string(),
   action: AppActionSchema,
 });
+
 const field = z.union([
   TextFieldProps,
   NumberFieldProps,
@@ -118,11 +125,13 @@ const field = z.union([
   SelectProps,
   CheckboxProps,
 ]);
+
 const FormProps = z.object({
   fields: z.array(field),
   button: ButtonProps,
   title: z.string().optional(),
 });
+
 const RecordListProps = z.object({
   collection: z
     .string()
@@ -166,6 +175,7 @@ const ContainerProps = z.object({
     return z.array(z.union(BLOCKS));
   },
 });
+
 const AppProps = z.object({
   title: z.string(),
   get children() {
@@ -318,11 +328,7 @@ export const AppStoreOperationSchema = z.enum([
 export type AppStoreOperation = z.infer<typeof AppStoreOperationSchema>;
 
 /** The fields of a store record the server sets; a record's data never holds them. */
-export const APP_STORE_SERVER_FIELDS = [
-  'id',
-  'createdAt',
-  'updatedAt',
-] as const;
+const APP_STORE_SERVER_FIELDS = ['id', 'createdAt', 'updatedAt'] as const;
 
 /**
  * A name or id an app's call puts into its route as one path segment: `.` and `..` would point the request at
@@ -339,13 +345,15 @@ export const AppPathSegmentSchema = z
 export const AppStoreDataSchema = z
   .record(z.string(), z.json())
   .superRefine((data, ctx) => {
-    for (const field of APP_STORE_SERVER_FIELDS)
-      if (field in data)
+    for (const field of APP_STORE_SERVER_FIELDS) {
+      if (field in data) {
         ctx.addIssue({
           code: 'custom',
           path: [field],
           message: `${field} is set by the server`,
         });
+      }
+    }
   });
 export type AppStoreData = z.infer<typeof AppStoreDataSchema>;
 
@@ -418,6 +426,7 @@ const pluginPlaceFields = {
   threadId: ThreadIdSchema.optional(),
   projectId: z.uuid().optional(),
 };
+
 /**
  * Where a plugin's tab is open: a conversation, or a new chat of a project, which has no conversation yet; neither — a
  * new chat outside projects or a page outside chats.
@@ -558,13 +567,16 @@ export const AppContentSchema = z.object({
   program: AppProgramSchema.nullable(),
   functions: z.array(AppFunctionSchema).superRefine((functions, ctx) => {
     const seen = new Set<string>();
+
     for (const [index, fn] of functions.entries()) {
-      if (seen.has(fn.name))
+      if (seen.has(fn.name)) {
         ctx.addIssue({
           code: 'custom',
           path: [index, 'name'],
           message: 'function names repeat',
         });
+      }
+
       seen.add(fn.name);
     }
   }),
@@ -572,12 +584,13 @@ export const AppContentSchema = z.object({
     .array(PluginActionSchema)
     .superRefine((actions, ctx) => {
       const repeated = firstRepeat(actions.map(({ name }) => name));
-      if (repeated !== -1)
+      if (repeated !== -1) {
         ctx.addIssue({
           code: 'custom',
           path: [repeated, 'name'],
           message: 'action names repeat',
         });
+      }
     })
     .default([]),
 });

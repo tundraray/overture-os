@@ -34,13 +34,17 @@ function forkRefusal(
 ): ForkRefusalReason | null {
   const [root, ...below] = tree;
   if (root.type !== CHAT_TASK_TYPE) return 'not_a_chat';
+
   const unfinished = below.filter((task) => !isFinished(task.status));
   if (unfinished.some(isQuestion)) return 'awaiting_confirmation';
+
   const waitsForMessage =
     root.status === TaskStatusSchema.enum.waiting &&
     root.waitReason === WaitReasonSchema.enum.messages;
+
   if (!isFinished(root.status) && !waitsForMessage) return 'answering';
   if (unfinished.length > 0) return 'tasks_running';
+
   return null;
 }
 
@@ -52,6 +56,7 @@ export async function readForkRefusal(
 ): Promise<ForkRefusalReason | null> {
   const [root, ...below] = await tasks.listTree(sourceId, ownerId);
   if (root === undefined) throw agentNotFound(sourceId);
+
   return forkRefusal([root, ...below]);
 }
 
@@ -67,13 +72,16 @@ export function inheritedThrough(
   boundary: ForkBoundary,
 ): number | null {
   if (entry === undefined) return null;
+
   const isMessage = entry.kind === 'task' || entry.kind === 'user_message';
   if (boundary.kind === 'edit') {
     return isMessage && entry.content.trackerTaskId === undefined
       ? entry.seq - 1
       : null;
   }
+
   const isAnswer =
     entry.kind === 'model_answer' && entry.content.toolCalls.length === 0;
+
   return isMessage || isAnswer ? entry.seq : null;
 }

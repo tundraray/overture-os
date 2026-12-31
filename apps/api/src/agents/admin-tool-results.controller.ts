@@ -6,14 +6,13 @@ import {
   type UpdateToolResultSettingsBody,
 } from '@overture-os/contracts';
 
-import { RouteOutcome } from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
 import {
-  settingsResponse,
-  SettingsService,
-} from '../settings/settings.service';
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
+import { settingsResponse, SettingsService } from '../settings';
 
 const TOOL_RESULT_SETTINGS = 'tool_result_settings';
 
@@ -52,11 +51,13 @@ export class AdminToolResultsController {
     @Req() req: AuthedRequest,
   ): Promise<ToolResultSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       TOOL_RESULT_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

@@ -40,7 +40,9 @@ const ACCOUNT_SECTION_IDS = [
   'language',
   'notifications',
 ] as const;
+
 export type AccountSectionId = (typeof ACCOUNT_SECTION_IDS)[number];
+
 /** The setting forms of the panel's pages with an anchor of their own, each the form's section `id`. */
 const ADMIN_FORM_IDS = [
   'sign-in-settings',
@@ -53,6 +55,7 @@ const ADMIN_FORM_IDS = [
   'running-agents',
   'self-learning',
 ] as const;
+
 export type AdminFormId = (typeof ADMIN_FORM_IDS)[number];
 /** An anchor of a setting group: a section of "My access" or a form of the panel. */
 export type SettingsAnchor = AccountSectionId | AdminFormId;
@@ -99,6 +102,7 @@ export const ADMIN_SECTION_IDS = [
   'actions',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTION_IDS)[number];
+
 /**
  * The model catalogue is edited in dialogs on its list, the organisation's instruction is one text, "Appearance"
  * one choice of theme and "External actions" a journal; every other section's records have their own page.
@@ -239,12 +243,14 @@ export const adminMemoryPath = (key: string): string =>
 /** The only way a panel "new record" path is built; a new system record of the library carries its kind. */
 export function adminNewPath(section: 'sign-in' | 'servers'): string;
 export function adminNewPath(section: 'library', kind: FormKind): string;
+
 export function adminNewPath(
   section: 'sign-in' | 'servers' | 'library',
   kind?: FormKind,
 ): string {
   // The overloads pair `kind` with `library` only.
   if (kind !== undefined) return `${adminPath(section)}/new/${kind}`;
+
   return section === 'sign-in' ? NEW_SIGN_IN_PATH : REGISTER_SERVER_PATH;
 }
 
@@ -257,16 +263,21 @@ function libraryAdminPage(pathname: string): AdminPage | undefined {
   const tab = LIBRARY_TABS.find(
     (candidate) => pathname === adminLibraryTabPath(candidate),
   );
+
   if (tab !== undefined) return { kind: 'list', tab };
+
   const recordKind = FORM_KINDS.find(
     (candidate) => pathname === adminNewPath('library', candidate),
   );
+
   if (recordKind !== undefined) return { kind: 'new', recordKind };
+
   const key = singleSegment(
     pathname,
     `${adminPath('library')}/`,
     MEMORY_SUFFIX,
   );
+
   return key === undefined ? undefined : { kind: 'memory', key };
 }
 
@@ -276,10 +287,12 @@ function recordTabPage(
   section: AdminSection,
 ): AdminPage | undefined {
   if (!isTabbedSection(section)) return undefined;
+
   for (const tab of ADMIN_RECORD_TABS[section]) {
     const key = singleSegment(pathname, `${adminPath(section)}/`, `/${tab}`);
     if (key !== undefined) return { kind: 'record', key, tab };
   }
+
   return undefined;
 }
 
@@ -288,23 +301,33 @@ function parseAdminPage(pathname: string): {
   section: AdminSection;
   page: AdminPage;
 } {
-  if (pathname === NEW_SIGN_IN_PATH)
+  if (pathname === NEW_SIGN_IN_PATH) {
     return { section: 'sign-in', page: { kind: 'new' } };
-  if (pathname === REGISTER_SERVER_PATH)
+  }
+  if (pathname === REGISTER_SERVER_PATH) {
     return { section: 'servers', page: { kind: 'new' } };
+  }
+
   const libraryPage = libraryAdminPage(pathname);
-  if (libraryPage !== undefined)
+  if (libraryPage !== undefined) {
     return { section: 'library', page: libraryPage };
+  }
+
   for (const section of ADMIN_SECTION_IDS) {
-    if (pathname === adminPath(section))
+    if (pathname === adminPath(section)) {
       return { section, page: { kind: 'list' } };
+    }
+
     const key = hasRecordPages(section)
       ? singleSegment(pathname, `${adminPath(section)}/`)
       : undefined;
+
     if (key !== undefined) return { section, page: { kind: 'record', key } };
+
     const tabPage = recordTabPage(pathname, section);
     if (tabPage !== undefined) return { section, page: tabPage };
   }
+
   return { section: 'users', page: { kind: 'list' } };
 }
 
@@ -313,9 +336,12 @@ function parseLibraryPage(pathname: string): LibraryPage {
   const recordKind = FORM_KINDS.find(
     (candidate) => pathname === newRecordPath(candidate),
   );
+
   if (recordKind !== undefined) return { kind: 'new', recordKind };
+
   const memoryId = singleSegment(pathname, LIBRARY_PATH_PREFIX, MEMORY_SUFFIX);
   if (memoryId !== undefined) return { kind: 'memory', id: memoryId };
+
   const id = singleSegment(pathname, LIBRARY_PATH_PREFIX);
   return id === undefined ? { kind: 'list' } : { kind: 'record', id };
 }
@@ -323,8 +349,10 @@ function parseLibraryPage(pathname: string): LibraryPage {
 /** A document or a file by its id; any other path under `/space` opens the list. */
 function parseSpacePath(pathname: string): ShellRoute {
   const documentId = singleSegment(pathname, DOCUMENT_PATH_PREFIX);
-  if (documentId !== undefined && /^[1-9]\d*$/.test(documentId))
+  if (documentId !== undefined && /^[1-9]\d*$/.test(documentId)) {
     return { kind: 'document', documentId: Number(documentId) };
+  }
+
   const fileId = singleSegment(pathname, FILE_PATH_PREFIX);
   return fileId === undefined ? { kind: 'space' } : { kind: 'file', fileId };
 }
@@ -345,10 +373,12 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
       ? { kind: 'projects' }
       : { kind: 'project', projectId };
   }
+
   const appId = singleSegment(pathname, APP_PATH_PREFIX);
   if (appId !== undefined) return { kind: 'app', appId };
-  if (pathname === SPACE_PATH || pathname.startsWith(SPACE_PATH_PREFIX))
+  if (pathname === SPACE_PATH || pathname.startsWith(SPACE_PATH_PREFIX)) {
     return parseSpacePath(pathname);
+  }
   // `/tasks`, an id after it; any other path under it opens the list.
   if (pathname === TRACKER_PATH || pathname.startsWith(TRACKER_PATH_PREFIX)) {
     const taskId = singleSegment(pathname, TRACKER_PATH_PREFIX);
@@ -359,6 +389,7 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
   if (pathname === ADMIN_PATH || pathname.startsWith(ADMIN_PATH_PREFIX)) {
     return { kind: 'admin', ...parseAdminPage(pathname) };
   }
+
   const threadId = threadIdOf(pathname);
   return threadId === undefined ? { kind: 'chat' } : { kind: 'chat', threadId };
 }

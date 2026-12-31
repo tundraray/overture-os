@@ -9,9 +9,9 @@ import {
   type Assessment,
 } from '@overture-os/contracts';
 
-import { DisclosureButton } from '../../script-toggle';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
 import {
+  DisclosureButton,
+  StateBadge,
   Table,
   TableBody,
   TableCaption,
@@ -19,8 +19,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '../../table';
-import { cn } from '../../utils';
+  type StateBadgeState,
+} from '../../elements';
+import { cn } from '../../lib';
 import { useOpenAgent } from '../chat/feed/feed-context';
 
 /** The outcome the caller decided for the answer; `null` — the answer still waits for its assessment. */
@@ -63,10 +64,12 @@ export function OneAnswerScores({
 }: OneAnswerScoresProps) {
   const t = useTranslations('library.answerScores');
   const { assessment } = answer;
+
   const reasonText =
     assessment?.kind === 'assessed' || assessment?.kind === 'not_assessed'
       ? assessmentReason(t, assessment, t('notAssessed.judge_ended'))
       : reason;
+
   return (
     <div className="flex flex-col gap-1">
       <AnswerLine {...answer} />
@@ -144,15 +147,14 @@ export function PairScores({
 type Translate = ReturnType<typeof useTranslations<'library.answerScores'>>;
 
 /** What went critically wrong: the assessment's own words, or "No result" for a run without an answer. */
-const criticalTexts = (
+function criticalTexts(
   assessment: Assessment | null,
   noResult: string,
-): string[] =>
-  assessment?.kind === 'assessed'
-    ? assessment.critical
-    : assessment?.kind === 'no_result'
-      ? [noResult]
-      : [];
+): string[] {
+  if (assessment?.kind === 'assessed') return assessment.critical;
+
+  return assessment?.kind === 'no_result' ? [noResult] : [];
+}
 
 /** The assessment's reason, or why there is none; `ended` names an assessment cut short. */
 function assessmentReason(
@@ -161,6 +163,7 @@ function assessmentReason(
   ended: string,
 ): string {
   if (assessment.kind === 'assessed') return assessment.reason;
+
   return assessment.cause === 'judge_ended'
     ? ended
     : t(`notAssessed.${assessment.cause}`, { reason: assessment.reason });
@@ -185,12 +188,17 @@ function OpenRun({ agentId, label, name }: AnswerRun) {
 function AnswerLine({ name, assessment, outcome, run }: ScoredAnswer) {
   const t = useTranslations('library.answerScores');
   const format = useFormatter();
-  const quality =
-    assessment?.kind === 'assessed'
-      ? format.number(assessment.quality, 'quality')
-      : assessment?.kind === 'no_result'
-        ? format.number(0, 'quality')
-        : '—';
+
+  const qualityText = (): string => {
+    if (assessment?.kind === 'assessed') {
+      return format.number(assessment.quality, 'quality');
+    }
+
+    return assessment?.kind === 'no_result' ? format.number(0, 'quality') : '—';
+  };
+
+  const quality = qualityText();
+
   const outcomeText = outcome?.label ?? t('awaiting');
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -257,13 +265,17 @@ function ScoresDisclosure({
   const t = useTranslations('library.answerScores');
   const [open, setOpen] = useState(false);
   const tableId = useId();
+
   const scored = assessments.map((assessment) =>
     assessment?.kind === 'assessed' ? assessment.scores : {},
   );
+
   const dimensions = QualityDimensionSchema.options.filter((dimension) =>
     scored.some((scores) => scores[dimension] !== undefined),
   );
+
   if (dimensions.length === 0) return null;
+
   return (
     <>
       <span className="self-start">

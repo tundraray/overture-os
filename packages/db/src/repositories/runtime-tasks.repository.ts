@@ -139,12 +139,14 @@ export class RuntimeTasksRepository {
       .select({ taskId: runtimeTasks.taskId })
       .from(runtimeTasks)
       .where(eq(runtimeTasks.taskId, taskId));
+
     return rows.length > 0;
   }
 
   /** Every child of the given tasks, finished or not, in `task_id` order. */
   async listChildren(parentIds: readonly string[]): Promise<RuntimeTaskRow[]> {
     if (parentIds.length === 0) return [];
+
     return this.db.client
       .select()
       .from(runtimeTasks)
@@ -170,6 +172,7 @@ export class RuntimeTasksRepository {
           inArray(runtimeTasks.status, [queued, running, waiting]),
         ),
       );
+
     return row?.count ?? 0;
   }
 
@@ -191,6 +194,7 @@ export class RuntimeTasksRepository {
         ),
       )
       .limit(1);
+
     return row !== undefined;
   }
 
@@ -214,6 +218,7 @@ export class RuntimeTasksRepository {
           isNull(runtimeTasks.deletedAt),
         ),
       );
+
     return row;
   }
 
@@ -252,6 +257,7 @@ export class RuntimeTasksRepository {
    */
   async insert(task: NewRuntimeTaskRow): Promise<RuntimeTaskRow | undefined> {
     const { waiting: startsWaiting, ...row } = task;
+
     const [inserted] = await this.db.client
       .insert(runtimeTasks)
       .values(
@@ -261,6 +267,7 @@ export class RuntimeTasksRepository {
       )
       .onConflictDoNothing()
       .returning();
+
     return inserted;
   }
 
@@ -270,6 +277,7 @@ export class RuntimeTasksRepository {
       .select()
       .from(runtimeTasks)
       .where(eq(runtimeTasks.taskId, taskId));
+
     return row;
   }
 
@@ -311,6 +319,7 @@ export class RuntimeTasksRepository {
       )
       .orderBy(asc(runtimeTasks.createdAt), asc(runtimeTasks.taskId))
       .limit(1);
+
     return ready?.taskId;
   }
 
@@ -347,6 +356,7 @@ export class RuntimeTasksRepository {
     ownerId: string,
   ): Promise<TreeTaskRow[]> {
     if (rootIds.length === 0) return Promise.resolve([]);
+
     return this.db.client
       .select({
         taskId: runtimeTasks.taskId,
@@ -376,6 +386,7 @@ export class RuntimeTasksRepository {
     maxChars: number,
   ): Promise<{ taskId: string; text: string }[]> {
     if (taskIds.length === 0) return [];
+
     const report = sql`(${runtimeTasks.result} ->> 'report')`;
     return this.db.client
       .select({
@@ -397,12 +408,14 @@ export class RuntimeTasksRepository {
     ownerId: string,
   ): Promise<UnfinishedTaskRow[]> {
     if (rootIds.length === 0) return Promise.resolve([]);
+
     const isUnfinishedOfTrees = and(
       inArray(runtimeTasks.rootId, [...rootIds]),
       eq(runtimeTasks.ownerId, ownerId),
       inArray(runtimeTasks.status, [queued, running, waiting]),
       isNull(runtimeTasks.deletedAt),
     );
+
     // From each of the tasks up to the child of its root, which may itself have finished.
     const lineage = sql`(
       with recursive up (task_id, top_id, parent_id, depth) as (
@@ -412,6 +425,7 @@ export class RuntimeTasksRepository {
           from up join ${runtimeTasks} parent on parent.task_id = up.parent_id
          where up.depth > 1
       ) select task_id, top_id from up where depth = 1) lineage`;
+
     return this.db.client
       .select({
         taskId: runtimeTasks.taskId,
@@ -447,6 +461,7 @@ export class RuntimeTasksRepository {
           inArray(runtimeTasks.type, [...LIMITED_AGENT_TASK_TYPES]),
         ),
       );
+
     return row?.count ?? 0;
   }
 
@@ -493,6 +508,7 @@ export class RuntimeTasksRepository {
         ),
       )
       .returning();
+
     return row;
   }
 

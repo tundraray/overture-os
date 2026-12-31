@@ -1,6 +1,6 @@
 import type { HttpException } from '@nestjs/common';
 
-import { apiError } from '../common/api-error';
+import { apiError } from '../common';
 
 /**
  * A save whose body names another kind than the stored record: an ordinary validation failure, the

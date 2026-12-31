@@ -21,12 +21,14 @@ import { renderWithRuntime } from '@/test/render-with-runtime';
 const API = 'http://api.test';
 const SERVER = 'tracker';
 const TOKEN = 'tracker-token-9f3a';
+
 const NOT_CONNECTED: McpConnection = {
   server: SERVER,
   url: 'https://tracker.example/mcp',
   mode: 'token',
   status: 'needs_auth',
 };
+
 const CONNECTED: McpConnection = {
   server: SERVER,
   url: 'https://tracker.example/mcp',
@@ -35,19 +37,23 @@ const CONNECTED: McpConnection = {
   expiresAt: null,
   tasks: [],
 };
+
 const FAILURE = { statusCode: 500, message: 'Internal server error' };
 
 /** Every request the shell sent with its body, to find where the token went. */
 function recordRequests(): Promise<{ at: string; body: string }>[] {
   const requests: Promise<{ at: string; body: string }>[] = [];
+
   server.events.on('request:start', ({ request }) => {
     const copy = request.clone();
+
     requests.push(
       copy
         .text()
         .then((body) => ({ at: `${request.method} ${request.url}`, body })),
     );
   });
+
   return requests;
 }
 
@@ -76,6 +82,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
   ])('$name', async ({ status }) => {
     const bodies: unknown[] = [];
     let saved = false;
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/mcp/connections`, () =>
@@ -92,22 +99,26 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/account' });
 
     await user.click(
       await screen.findByRole('button', { name: 'Enter token' }),
     );
+
     const field = screen.getByLabelText(`Personal token ${SERVER}`);
     await user.type(field, TOKEN);
     // The connections section stands first on the page; the assistant's name below has its own "Save".
     await user.click(screen.getAllByRole('button', { name: 'Save' })[0]!);
 
     await waitFor(() => expect(bodies).toEqual([{ token: TOKEN }]));
+
     if (status === 204) {
       expect(
         await screen.findByRole('button', { name: 'Replace token' }),
       ).toBeInTheDocument();
+
       expect(screen.getByText('Connected')).toBeInTheDocument();
       expect(screen.queryByLabelText(`Personal token ${SERVER}`)).toBeNull();
     } else {
@@ -116,12 +127,14 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
           `Couldn't save the ${SERVER} token. Paste it again.`,
         ),
       ).toBeInTheDocument();
+
       expect(screen.getByLabelText(`Personal token ${SERVER}`)).toHaveValue('');
     }
   });
 
   it('«Connect» sends the token only in the decision body and empties the field; «Not now» declines', async () => {
     const thread = threadSummary({ id: 'c1', title: 'Sprint report' });
+
     const card = confirmation({
       decisionId: 'd-connect',
       agentId: 'root',
@@ -136,7 +149,9 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
         mode: 'token',
       },
     });
+
     const decisions: unknown[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/c1`, () => HttpResponse.json(thread)),
@@ -177,6 +192,7 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
           : HttpResponse.json({ outcome: 'resolved' });
       }),
     );
+
     const requests = recordRequests();
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/c1' });
@@ -190,8 +206,10 @@ describe('enterprise-access / personal-token - the token in "My access" and on t
         `Couldn't connect ${SERVER}. Paste the token again.`,
       ),
     ).toBeInTheDocument();
+
     expect(field).toHaveValue('');
     expect(decisions).toEqual([{ approve: true, token: TOKEN }]);
+
     expect(await carryingToken(requests)).toEqual([
       expect.objectContaining({ at: `POST ${API}/api/decisions/d-connect` }),
     ]);

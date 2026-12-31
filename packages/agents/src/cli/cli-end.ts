@@ -27,7 +27,9 @@ export async function endCliTurn(
 ): Promise<void> {
   const { taskId, rootId, status } = end;
   if (status === 'completed') return;
+
   const open = openCliCalls(await deps.history.visible(taskId));
+
   await deps.history.append(
     taskId,
     closedCliCalls(
@@ -36,18 +38,23 @@ export async function endCliTurn(
       end.finishedAt,
     ),
   );
+
   await deps.conversationRows.update(taskId, { cli: { turn: null } });
+
   const queued =
     status === 'stopped' ? await deps.inboxRows.listPending(taskId) : [];
+
   if (queued.length > 0) {
     const ownerId = agentOwner(end);
     const { type, input } = await deps.tasks.get(taskId, ownerId);
     await keepStopped(deps, { taskId, rootId, ownerId, type, input }, queued);
+
     await deps.inboxRows.markDelivered(
       taskId,
       queued.map(({ messageId }) => messageId),
     );
   }
+
   deps.logger.info('cli turn closed by the end of its task', {
     taskId,
     rootId,

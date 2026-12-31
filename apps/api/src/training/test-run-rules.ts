@@ -51,6 +51,7 @@ export function successfulCalls<E extends TrainerEntry>(
 ): (E & { readonly callId: string })[] {
   return entries.flatMap((entry) => {
     if (entry.kind !== 'tool_result') return [];
+
     const result = CallResultSchema.safeParse(entry.content);
     return result.success &&
       result.data.tool === tool &&
@@ -102,5 +103,6 @@ export function fixSkipped(run: {
 }): TestRunView['fixSkipped'] {
   if (!roundJudged(run.tests, 1)) return null;
   if (!roundFailed(run.tests, 1)) return 'not_needed';
+
   return run.fixClosed && run.proposed === 0 ? 'nothing_to_fix' : null;
 }

@@ -22,6 +22,7 @@ describe('isRetryable', () => {
 
 describe('interruptActionOf', () => {
   const at = new Date(0);
+
   const task = (
     taskId: string,
     fields: Pick<Task, 'type' | 'parentId' | 'status' | 'waitReason'>,
@@ -39,8 +40,10 @@ describe('interruptActionOf', () => {
     input: {},
     ...fields,
   });
+
   const root = (status: TaskStatus, waitReason: WaitReason | null) =>
     task('root', { type: 'chat', parentId: null, status, waitReason });
+
   const question = (status: TaskStatus) =>
     task('q1', {
       type: QUESTION_TASK_TYPE,
@@ -48,6 +51,7 @@ describe('interruptActionOf', () => {
       status,
       waitReason: status === 'waiting' ? 'human' : null,
     });
+
   const subagent = task('a1', {
     type: 'agent',
     parentId: 'root',

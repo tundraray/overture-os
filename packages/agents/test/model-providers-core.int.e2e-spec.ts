@@ -11,8 +11,8 @@ import {
   removeServer,
 } from '@overture-os/agents/testing';
 import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
-import { runtimeModelCalls, type Database } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
+import { runtimeModelCalls } from '@overture-os/db';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
 import { monthOf } from '@overture-os/runtime';
 
@@ -119,6 +119,7 @@ const SCHEMA_WITH_REJECTED_KEYWORDS = {
   },
   required: ['traceId'],
 };
+
 const GEMINI_REJECTED_KEYWORDS = [
   '$schema',
   'additionalProperties',
@@ -136,13 +137,16 @@ const ToolsListAnswerSchema = z.looseObject({
 /** A `tools/list` answer with `get_trace` listed under {@link SCHEMA_WITH_REJECTED_KEYWORDS}; any other text unchanged. */
 function withRejectedKeywords(text: string): string {
   if (!text.startsWith('{')) return text;
+
   const answer = ToolsListAnswerSchema.safeParse(JSON.parse(text));
   if (!answer.success) return text;
+
   const tools = answer.data.result.tools.map((tool) =>
     tool.name === 'get_trace'
       ? { ...tool, inputSchema: SCHEMA_WITH_REJECTED_KEYWORDS }
       : tool,
   );
+
   return JSON.stringify({
     ...answer.data,
     result: { ...answer.data.result, tools },
@@ -170,12 +174,15 @@ interface SchemaProxy {
  */
 async function startSchemaProxy(target: string): Promise<SchemaProxy> {
   const targetUrl = new URL(target);
+
   const server = createServer((request, response) => {
     (async () => {
       const body = await readBody(request);
+
       const headers = Object.entries(headersOf(request)).filter(
         ([name]) => !HOP_HEADERS.has(name),
       );
+
       const answer = await fetch(
         new URL(request.url ?? '/', targetUrl.origin),
         {
@@ -184,10 +191,13 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
           ...(body === '' ? {} : { body }),
         },
       );
+
       const text = await answer.text();
+
       for (const [name, value] of answer.headers) {
         if (!HOP_HEADERS.has(name)) response.setHeader(name, value);
       }
+
       response.writeHead(answer.status);
       response.end(withRejectedKeywords(text));
     })().catch((error: unknown) => {
@@ -196,6 +206,7 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
       );
     });
   });
+
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
@@ -212,6 +223,7 @@ async function startSchemaProxy(target: string): Promise<SchemaProxy> {
 /** Every key anywhere in a JSON value. */
 function keysIn(value: unknown): Set<string> {
   const keys = new Set<string>();
+
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -222,6 +234,7 @@ function keysIn(value: unknown): Set<string> {
       }
     }
   };
+
   visit(value);
   return keys;
 }
@@ -304,6 +317,7 @@ function keyOutsideItsHeader(
   const otherHeaders = Object.entries(request.headers).flatMap(
     ([name, value]) => (name === keyHeader ? [] : [value]),
   );
+
   return [request.url, request.bodyText, ...otherHeaders].some((text) =>
     text.includes(key),
   );
@@ -314,6 +328,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
   const cleanups: (() => Promise<void>)[] = [];
   /** Every text part of every agent's answer, in arrival order. */
   const textDeltas: TextDelta[] = [];
+
   let suite:
     | { readonly harness: AgentsHarness; readonly fakes: FakeProviders }
     | undefined;
@@ -323,6 +338,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
     readonly fakes: FakeProviders;
   } {
     if (suite === undefined) throw new Error('The INT-1 harness did not start');
+
     return suite;
   }
 
@@ -339,6 +355,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
     cleanups.push(() => gemini.close());
     const openAICompatible = await startFakeProvider('openai_compatible');
     cleanups.push(() => openAICompatible.close());
+
     const fakes: FakeProviders = {
       anthropic,
       gemini,
@@ -354,36 +371,46 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       ),
       onTextDelta: (delta) => textDeltas.push(delta),
     });
+
     cleanups.push(() => harness.close());
+
     const proxy = await startSchemaProxy(
       harness.fixtureProcess.sharedUrl('logs'),
     );
+
     cleanups.push(() => proxy.close());
+
     await registerServer(harness.agents, {
       name: SCHEMA_SERVER,
       url: proxy.url,
       mode: 'shared',
       sharedToken: FIXTURE_SHARED_TOKEN,
     });
+
     cleanups.push(() => removeServer(harness.agents, SCHEMA_SERVER));
+
     // Providers named for the run, each at its fake's address: never a real `anthropic` row.
     for (const kind of KINDS) {
       const row = ROWS[kind];
+
       await harness.agents.providers.create({
         name: row.provider,
         kind,
         baseUrl: fakes[kind].baseUrl,
         apiKey: row.key,
       });
+
       cleanups.push(async () => {
         await harness.agents.providers.remove(row.provider);
       });
     }
+
     suite = { harness, fakes };
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     const failures: unknown[] = [];
+
     for (const cleanup of cleanups.reverse()) {
       try {
         await cleanup();
@@ -391,8 +418,10 @@ describe('model providers: agents integration (real Postgres, provider faked on 
         failures.push(error);
       }
     }
-    if (failures.length > 0)
+
+    if (failures.length > 0) {
       throw new AggregateError(failures, 'INT-1 cleanup failed');
+    }
   }, TEST_TIMEOUT_MS);
 
   /**
@@ -410,20 +439,24 @@ describe('model providers: agents integration (real Postgres, provider faked on 
     const fake = fakes[kind];
     const ownerId = await newUser();
     const sent = requestsFromNow(fakes);
+
     const traceCallsBefore = fixtureCallsOf(harness.fixture.callLog, {
       tool: 'get_trace',
       args: TRACE,
     }).length;
+
     fake.reply({
       kind: 'answer',
       text: ['Loading ', 'the tool'],
       toolCall: { name: LOAD_TOOLS_TOOL, args: { names: [GET_TRACE] } },
     });
+
     fake.reply({
       kind: 'answer',
       text: ['Reading ', 'the trace'],
       toolCall: { name: GET_TRACE, args: TRACE },
     });
+
     fake.reply({ kind: 'answer', text: ['The trace ', 'is read'] });
     await setRootRecord(harness.library, readerRecord(kind));
 
@@ -432,6 +465,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       prompt: 'Read the trace',
       description: 'reader',
     });
+
     await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
     // The answer reached the hook in the parts the provider streamed
@@ -443,6 +477,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       'The trace ',
       'is read',
     ]);
+
     // The tool call went to the server and its result back to the agent
     expect(historyLines(await historyOf(harness, agentId, ownerId))).toEqual([
       'task: Read the trace',
@@ -452,31 +487,37 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       'tool_result: get_trace success',
       'model_answer: The trace is read []',
     ]);
+
     expect(
       fixtureCallsOf(harness.fixture.callLog, {
         tool: 'get_trace',
         args: TRACE,
       }),
     ).toHaveLength(traceCallsBefore + 1);
+
     // One ledger row per call on the model's id: 10 000 input of which 8 000 cache read, none charged twice
     expect(await ledgerOf(harness.db, ownerId)).toEqual([
       answeredCallRow(row.model),
       answeredCallRow(row.model),
       answeredCallRow(row.model),
     ]);
+
     // The three requests went to this kind's fake, at the turn path, with the stored key; no other fake got one
     const requests = sent();
     const turn = `${row.turnPath} ${row.sentKey(row.key)}`;
+
     expect(
       byKind((other) =>
         requests[other].map((request) => `${request.url} ${request.key}`),
       ),
     ).toEqual(byKind((other) => (other === kind ? [turn, turn, turn] : [])));
+
     expect(
       requests[kind].filter((request) =>
         keyOutsideItsHeader(request, fake.keyHeader, row.key),
       ),
     ).toEqual([]);
+
     expect(JSON.stringify(harness.logs)).not.toContain(row.key);
     return requests[kind];
   }
@@ -508,17 +549,21 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       const [first, afterLoad] = await readTraceOn('gemini');
 
       const { tools } = GeminiRequestSchema.parse(afterLoad?.body);
+
       expect(
         GEMINI_REJECTED_KEYWORDS.filter((keyword) =>
           keysIn(tools).has(keyword),
         ),
       ).toEqual([]);
+
       const getTrace = tools
         .flatMap((tool) => tool.functionDeclarations)
         .find((declaration) => declaration.name === GET_TRACE);
+
       expect(getTrace?.parametersJsonSchema).toMatchObject({
         properties: { view: { enum: ['records'] } },
       });
+
       expect(
         ['cache_control', 'cachedContent'].filter((keyword) =>
           keysIn(first?.body).has(keyword),
@@ -538,23 +583,27 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       fakes.anthropic.reply({ kind: 'answer', text: ['First answer'] });
       fakes.anthropic.reply({ kind: 'answer', text: ['Second answer'] });
       await setRootRecord(harness.library, readerRecord('anthropic'));
+
       try {
         const { agentId } = await harness.sessions.start({
           ownerId,
           prompt: 'First question',
           description: 'reader',
         });
+
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
         // When: the administrator stores a new key, and the same agent gets its next message
         await harness.agents.providers.update(row.provider, {
           apiKey: REPLACED_KEY,
         });
+
         await harness.sessions.send({
           agentId,
           ownerId,
           text: 'Second question',
         });
+
         const lines = await waitFor(
           async () => historyLines(await historyOf(harness, agentId, ownerId)),
           (history) => history.length === 4,
@@ -568,10 +617,12 @@ describe('model providers: agents integration (real Postgres, provider faked on 
           'user_message: Second question',
           'model_answer: Second answer []',
         ]);
+
         expect(sent().anthropic.map((request) => request.key)).toEqual([
           row.key,
           REPLACED_KEY,
         ]);
+
         expect(JSON.stringify(harness.logs)).not.toContain(REPLACED_KEY);
       } finally {
         await harness.agents.providers.update(row.provider, {
@@ -598,6 +649,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
         prompt: 'Answer slowly',
         description: 'reader',
       });
+
       await waitFor(
         () => textPartsOf(agentId),
         (parts) => parts.length === 1,
@@ -615,14 +667,17 @@ describe('model providers: agents integration (real Postgres, provider faked on 
         (requests) => requests.length === 1 && requests[0]?.aborted,
         'the held request to be aborted',
       );
+
       expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
         'stopped',
       );
+
       expect(historyLines(await historyOf(harness, agentId, ownerId))).toEqual([
         'task: Answer slowly',
         'model_answer: Partial  []',
         'event: stopped',
       ]);
+
       // Then: the cut attempt is one row, estimated as today (the streamed 8 bytes are 2 output tokens, none from the
       // cache); the model client logs it right after writing it, and this kind's model has no other cut attempt in the file
       const [logged, ...moreLogged] = await waitFor(
@@ -636,8 +691,10 @@ describe('model providers: agents integration (real Postgres, provider faked on 
         (records) => records.length > 0,
         'the estimated ledger row of the cut attempt',
       );
+
       expect(moreLogged).toEqual([]);
       expect(logged?.fields).toMatchObject({ estimated: true, aborted: true });
+
       expect(await ledgerOf(harness.db, ownerId)).toEqual([
         {
           callId: logged?.fields.callId,
@@ -649,6 +706,7 @@ describe('model providers: agents integration (real Postgres, provider faked on 
           costUsd: expect.any(Number),
         },
       ]);
+
       // Then: no retry and no second row after the stop; no other fake got a request
       expect(byKind((other) => sent()[other].length)).toEqual(
         byKind((other) => (other === kind ? 1 : 0)),
@@ -664,10 +722,12 @@ describe('model providers: agents integration (real Postgres, provider faked on 
       const row = ROWS.anthropic;
       const ownerId = await newUser();
       const sent = requestsFromNow(fakes);
+
       fakes.anthropic.reply({
         kind: 'reasoning_cut',
         reasoning: ['Let me ', 'think'],
       });
+
       await setRootRecord(harness.library, readerRecord('anthropic'));
 
       const { agentId } = await harness.sessions.start({
@@ -675,21 +735,26 @@ describe('model providers: agents integration (real Postgres, provider faked on 
         prompt: 'Think it over',
         description: 'reader',
       });
+
       await waitForTaskStatus(harness, agentId, ownerId, 'failed');
 
       // Then: one request, no retry; the call's row carries the reported usage, not an estimate
       expect(sent().anthropic).toHaveLength(1);
+
       const [logged, ...moreLogged] = harness.logs.filter(
         (record) =>
           record.message ===
             'failed model request recorded with reported usage' &&
           record.fields.model === row.model,
       );
+
       expect(moreLogged).toEqual([]);
       expect(logged?.fields).toMatchObject({ estimated: false });
+
       expect(await ledgerOf(harness.db, ownerId)).toEqual([
         { ...answeredCallRow(row.model), callId: logged?.fields.callId },
       ]);
+
       // Then: the user's month spend includes it
       expect(
         await harness.runtime.ledger.monthSpend(ownerId, monthOf(new Date())),

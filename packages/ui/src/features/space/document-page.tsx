@@ -6,23 +6,20 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { documentPath, spacePath } from '@overture-os/client';
 import type { Document } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { BlockFieldRoom } from '../../documents/block-editor/block-field-room';
 import {
   isBeingWritten,
   isEditable,
   takesComments,
-} from '../../documents/document-access';
-import {
   useCopyText,
   useDocumentView,
   Writing,
   type DocumentView,
-} from '../../documents/document-view';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
+} from '../../documents';
+import { BlockFieldRoom } from '../../documents/block-editor';
+import { Button, PageContainer } from '../../elements';
+import { useAppPlatform } from '../../lib';
+import { useSpaceFilter } from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { saveDocumentText } from './item-actions';
 import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
@@ -34,6 +31,7 @@ export function DocumentPage({ documentId }: { documentId: number }) {
   const filter = useSpaceFilter();
   const { navigate } = useAppPlatform();
   const draftKey = documentPath(documentId);
+
   const {
     resource,
     lost,
@@ -49,6 +47,7 @@ export function DocumentPage({ documentId }: { documentId: number }) {
     // The page of a deleted document gives its place to the list.
     onLeave: () => navigate(spacePath(), { replace: true }),
   });
+
   return (
     <ItemPage resource={resource}>
       {(data) => (
@@ -91,6 +90,7 @@ function RecipientLines({
 }) {
   const t = useTranslations('space.page');
   const format = useFormatter();
+
   const lines = (
     <div className="text-muted-foreground text-caption">
       <p>
@@ -103,6 +103,7 @@ function RecipientLines({
       {writing && <p>{t('stillWriting')}</p>}
     </div>
   );
+
   // The text of an editor has its blocks' field at the side: the lines start where it does.
   return access === 'edit' ? <BlockFieldRoom>{lines}</BlockFieldRoom> : lines;
 }
@@ -122,12 +123,14 @@ function Actions({
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
   const { title, text } = document;
+
   const menu = [
     ...(isEditable(document)
       ? [{ label: t('versions.open'), run: openVersions }]
       : []),
     { label: tChat('copy'), run: () => copyText(text) },
   ];
+
   const download = (): void => saveDocumentText(title, text);
   return (
     <div className="flex items-center gap-2">

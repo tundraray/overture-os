@@ -11,12 +11,14 @@ import {
   type VersionSkill,
 } from '@overture-os/contracts';
 
-import { TaskStatusGlyph } from '../../agent-status';
-import { formatRecordModel } from '../../formats';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { ProcedureDefinitionView } from '../../procedure-definition';
-import { DisclosureButton } from '../../script-toggle';
-import { StateBadge } from '../../state-badge';
+import {
+  DisclosureButton,
+  ProcedureDefinitionView,
+  StateBadge,
+  TaskStatusGlyph,
+} from '../../elements';
+import { formatRecordModel } from '../../lib';
+import { useTaskSubject } from '../../lib/shell';
 import { AgentScriptChange } from '../library/agent-script-change';
 import { SkillContentView } from '../library/definition-view';
 
@@ -83,6 +85,7 @@ export function PoolProgress({
       {pool.map((task) => {
         const unfinished = ended && task.status === 'in_progress';
         const skipped = task.skipped === true;
+        const endedStatus = unfinished ? 'unfinished' : task.status;
         return (
           <li key={task.number} className="flex items-start gap-2 py-1.5">
             <TaskStatusGlyph
@@ -97,9 +100,7 @@ export function PoolProgress({
                 {taskSubject(task.subject)}
               </span>
               <span className="text-muted-foreground text-caption leading-5">
-                {tTaskStatus(
-                  skipped ? 'skipped' : unfinished ? 'unfinished' : task.status,
-                )}
+                {tTaskStatus(skipped ? 'skipped' : endedStatus)}
               </span>
             </span>
           </li>
@@ -147,6 +148,7 @@ export function VersionChanges({
   const t = useTranslations('library');
   const tFormats = useTranslations('formats');
   const model = (id: string | null) => formatRecordModel(tFormats, id);
+
   const server = (name: string) =>
     name === ALL_SERVERS ? t('team.allServers') : name;
 
@@ -154,6 +156,7 @@ export function VersionChanges({
     const before = base.subagents.find((s) => s.name === after.name);
     return before === undefined ? [] : [{ before, after }];
   });
+
   const lines: {
     key: string;
     text: string;
@@ -204,6 +207,7 @@ export function VersionChanges({
       })),
     ),
   ];
+
   const scripts = [
     ...new Set([...base.scripts, ...proposed.scripts].map((s) => s.name)),
   ]
@@ -213,6 +217,7 @@ export function VersionChanges({
       after: proposed.scripts.find((s) => s.name === name) ?? null,
     }))
     .filter(({ before, after }) => !sameScript(before, after));
+
   const procedures = [
     ...new Set(
       [...base.procedures, ...proposed.procedures].map((p) =>
@@ -228,6 +233,7 @@ export function VersionChanges({
     .filter(
       ({ before, after }) => JSON.stringify(before) !== JSON.stringify(after),
     );
+
   const skills = skillChanges(base.skills, proposed.skills);
   const Heading = level === 2 ? 'h2' : 'h4';
   const Part = level === 2 ? 'h3' : 'h5';
@@ -357,6 +363,7 @@ const skillChanges = (
     if (pinned?.version === skill.version) return [];
     if (skill.draft === 'new') return [{ change: 'new', skill }];
     if (skill.draft === 'version') return [{ change: 'newVersion', skill }];
+
     return pinned ? [] : [{ change: 'added', skill }];
   }),
 ];
@@ -372,10 +379,12 @@ function SkillChangeItem({
   const t = useTranslations('library');
   const textId = useId();
   const [open, setOpen] = useState(false);
+
   const mark =
     change === 'removed' || change === 'new'
       ? t(`scripts.change.${change}`)
       : t(`training.${change === 'added' ? 'skillAdded' : 'skillNewVersion'}`);
+
   return (
     <li className="flex flex-col gap-1">
       <span className="text-foreground text-ui flex flex-wrap items-center gap-1.5 break-words">
@@ -450,6 +459,7 @@ function PromptColumns({
   after: string;
 }) {
   const t = useTranslations('library.scripts.change');
+
   const column = (label: string, text: string) => (
     <div className="flex min-w-0 flex-1 flex-col gap-1">
       <p className="text-muted-foreground text-caption">{label}</p>
@@ -458,6 +468,7 @@ function PromptColumns({
       </p>
     </div>
   );
+
   return (
     <div className="flex flex-col gap-1">
       <Heading className="text-foreground text-ui font-medium">{title}</Heading>

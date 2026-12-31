@@ -10,7 +10,7 @@ import {
   type FormField,
 } from '@overture-os/contracts';
 
-import type { Formatter } from '../formats';
+import type { Formatter } from '../lib';
 
 /**
  * A form date by the language's rules, the month a word (foundations.md, Language & Formats): «15 дек. 2026 г.», with
@@ -23,6 +23,7 @@ export function formatFormDate(
 ): string {
   const at = new Date(withTime ? `${value}:00Z` : `${value}T00:00:00Z`);
   if (Number.isNaN(at.getTime())) return value;
+
   return withTime
     ? format.dateTime(at, {
         day: 'numeric',
@@ -59,14 +60,17 @@ function useAnswerText(): (
 ) => string | null {
   const t = useTranslations('agents.question');
   const format = useFormatter();
+
   return (part, answers) => {
     const value = answers.values[part.id];
     if (part.kind === 'choice') {
       const own = answers.other[part.id];
+
       const texts = [
         ...(Array.isArray(value) ? value : []),
         ...(own === undefined ? [] : [t('ownAnswer', { text: own })]),
       ];
+
       return texts.length === 0 ? null : texts.join(', ');
     }
     if (value === undefined || value === null) return null;
@@ -78,8 +82,10 @@ function useAnswerText(): (
         ? `${number} ${part.unit}`
         : number;
     }
-    if (part.kind === 'date')
+    if (part.kind === 'date') {
       return formatFormDate(format, value, part.withTime);
+    }
+
     return value;
   };
 }

@@ -24,19 +24,19 @@ import {
   type FileSummary,
 } from '@overture-os/contracts';
 
-import { httpError } from '../common/api-error';
-import { personName } from '../common/person-name';
 import {
+  httpError,
   PackageErrors,
+  personName,
   RouteOutcome,
-} from '../common/route-logging.interceptor';
-import type { AuthedRequest } from '../identity/auth-user';
+  type AuthedRequest,
+} from '../common';
 import {
   ItemAccess,
   liveThreadId,
   type FileItemRow,
   type Opened,
-} from '../space/item-access';
+} from '../space';
 
 import { receiveForm } from './receive-form';
 
@@ -46,10 +46,12 @@ import { receiveForm } from './receive-form';
  */
 function attachment(name: string): string {
   const fallback = name.replaceAll(/[^\x20-\x7e]|["\\%]/g, '_');
+
   const encoded = encodeURIComponent(name).replaceAll(
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
+
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
@@ -67,6 +69,7 @@ function toFileItem({ access, item }: Opened<FileItemRow>): FileItem {
       name: personName(item.ownerName, item.ownerEmail),
     },
   };
+
   return access === 'owner'
     ? { ...file, access, threadId: liveThreadId(item) }
     : { ...file, access: 'view' };
@@ -105,14 +108,17 @@ export class FilesController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<FileSummary> {
     const ownerId = req.user.id;
+
     const { file } = await receiveForm(
       req,
       res,
       { maxFileMb: await this.files.maxFileMb(), fields: 0 },
       this.logger,
     );
+
     const name = FileNameSchema.safeParse(file.originalname);
     if (!name.success) throw httpError('VALIDATION_FAILED');
+
     return this.files.upload({
       ownerId,
       name: name.data,
@@ -141,6 +147,7 @@ export class FilesController {
     const { item } = await this.access.file(req.user.id, fileId, 'view');
     const bytes = await this.files.bytesOf(item.id, item.ownerId);
     if (bytes === undefined) throw httpError('FILE_NOT_FOUND');
+
     return new StreamableFile(bytes, {
       type: downloadMediaType(item),
       disposition: attachment(item.name),

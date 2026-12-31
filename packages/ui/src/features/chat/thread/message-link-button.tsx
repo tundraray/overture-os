@@ -7,10 +7,9 @@ import { useTranslations } from 'use-intl';
 
 import { feedSeqOf, messagePath } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { copyLink } from '../../../lib/shell/copy-link';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { MessageLinkAction } from '../../../message-actions';
+import { MessageLinkAction } from '../../../elements';
+import { useLogger } from '../../../lib';
+import { copyLink, useShellServices } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { toolFreeSeqOf } from './message.aui';
@@ -31,10 +30,12 @@ export const MessageLinkButton: FC = () => {
   const { announcer } = useShellServices();
   const logger = useLogger();
   const seq = useAuiState(linkSeqOf);
+
   const threadId = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
     null,
   );
+
   if (seq === null || threadId === null) return null;
 
   const copy = async (): Promise<boolean> => {
@@ -42,8 +43,10 @@ export const MessageLinkButton: FC = () => {
       toast.error(t('copyFailed'));
       return false;
     }
+
     announcer.getState().announce('announce.linkCopied');
     return true;
   };
+
   return <MessageLinkAction copy={copy} />;
 };

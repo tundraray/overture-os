@@ -110,10 +110,10 @@ export interface NamedStartRequest {
 /** What a name starts besides an agent on a model. */
 type NamedExceptAgent =
   /**
-   * The owner sees no agent of the asked kind with the name, but one of `found`: the tool refuses it with `not_allowed`
-   * and names the tool that starts it.
+   * The owner sees no agent of the asked kind with the name, but one of the other kind: the tool refuses it with
+   * `not_allowed` and names the tool that starts it.
    */
-  | { readonly kind: 'other_kind'; readonly found: StartableKind }
+  | { readonly kind: 'other_kind' }
   /** An agent that works in a CLI on the user's computer: no model of the platform is asked for. */
   | { readonly kind: 'cli'; readonly run: RunStart }
   /** The name of such an agent whose plugin the owner turned off: nothing starts in its place. */
@@ -180,6 +180,7 @@ export async function resolveNamedStart(
 ): Promise<NamedStartResolution> {
   const pick = await pickNamed(request, deps.library);
   if (pick.kind !== 'agent') return pick;
+
   const { ownerId, callerModel } = request;
   return checked(
     ownerId,
@@ -196,25 +197,33 @@ async function pickNamed(
   const { kind, listed } = request;
   // The model copies the name out of a data envelope, where it stands escaped.
   const asked = unescapeData(request.name);
+
   // A model sometimes names a chosen record by the id it read next to the name.
   const name =
     request.chosen.find((record) => record.id === asked)?.name ?? asked;
+
   const header =
     chosenHeader({ ...request, name }) ?? nameWinner(listed, kind, name);
+
   if (header !== null) return pickListed(header, library);
-  if (nameWinner(listed, otherKind(kind), name) !== null)
-    return { kind: 'other_kind', found: otherKind(kind) };
+  if (nameWinner(listed, otherKind(kind), name) !== null) {
+    return { kind: 'other_kind' };
+  }
+
   const cliAgent = (await library.cliAgentNames()).find((names) =>
     [names.plain, names.listed].some(
       (known) => known.toLowerCase() === name.toLowerCase(),
     ),
   );
-  if (cliAgent === undefined)
+
+  if (cliAgent === undefined) {
     return {
       kind: 'agent',
       record: { ...(await library.resolveBuiltin(kind)), name },
     };
-  if (kind !== 'agent') return { kind: 'other_kind', found: 'agent' };
+  }
+  if (kind !== 'agent') return { kind: 'other_kind' };
+
   // The list holds the agent of a plugin only while the plugin is on.
   const cliHeader = nameWinner(listed, 'agent', cliAgent.listed);
   return cliHeader === null
@@ -240,6 +249,7 @@ function chosenHeader({
     .flatMap(
       (record) => listed.find((candidate) => candidate.id === record.id) ?? [],
     );
+
   return (
     headers.find(
       (header) => header.kind === kind && !isPlatformStarted(header.builtinKey),
@@ -276,6 +286,7 @@ async function checked(
   deps: StartDeps,
 ): Promise<StartResolution> {
   if (run.kind === 'refused') return run;
+
   const { model } = run.run;
   return (
     (await modelRefusal(ownerId, model, deps.access)) ??
@@ -307,6 +318,7 @@ async function startOf(
       const record = startable(
         await deps.library.resolve(ownerId, source.recordId),
       );
+
       return startOfRecord(
         record?.kind === source.expected
           ? { ...record, name: source.name ?? record.name }
@@ -347,6 +359,7 @@ async function startOfRecord(
   chosenModel?: string,
 ): Promise<StartResolution> {
   if (record === null) return RECORD_UNAVAILABLE;
+
   const model =
     chosenModel ??
     (await chainModel({
@@ -354,7 +367,9 @@ async function startOfRecord(
       callerModel,
       defaultChatModel: () => deps.access.defaultChatModel(),
     }));
+
   if (model === null) return MODEL_NOT_CONFIGURED;
+
   return {
     kind: 'started',
     run: {
@@ -373,10 +388,13 @@ async function modelRefusal(
   access: AccessGate,
 ): Promise<StartRefusal | undefined> {
   const verdict = await access.model(ownerId, model, ownerId);
-  if (verdict.kind === 'allowed' || verdict.reason === 'quota_exhausted')
+  if (verdict.kind === 'allowed' || verdict.reason === 'quota_exhausted') {
     return undefined;
-  if (verdict.reason === 'owner_disabled')
+  }
+  if (verdict.reason === 'owner_disabled') {
     throw new OwnerDisabledError(ownerId);
+  }
+
   return {
     kind: 'refused',
     reason: startReasonOf(verdict.reason),
@@ -402,6 +420,7 @@ async function providerRefusal(
 ): Promise<StartRefusal | undefined> {
   const ready = await providers.readyConnection(model);
   if (ready.kind === 'ready') return undefined;
+
   return {
     kind: 'refused',
     reason: ready.reason,

@@ -476,19 +476,19 @@ sequenceDiagram
 
 | Код в `packages/agents/src` | Что меняется |
 |---|---|
-| `session/history-entries.ts`, `session/call-records.ts` | форма инструмента, поле `tools` у начала и у `tool_result` |
+| `session/history-entries.ts`, `tools/call-records.ts` | форма инструмента, поле `tools` у начала и у `tool_result` |
 | `operations/view-operations.ts` | `tools` не показывается, как `skill` |
 | `agent/rules/request-start.ts` | новые ключи разделов и их порядок; начало со списком |
 | правило списка запроса (новый файл в `agent/rules/`) | «начало + открытые», что можно загрузить, имена для `unavailable`, вызван ли инструмент без схемы |
 | `agent/step/turn-tools.ts` | одно чтение записей владельца за шаг; `load_tools` и `connect_server` по объявлению; удаляются `offered` и повторное описание инструментов |
 | `agent/step/offered-tools.ts` | остаются `messageMarksOf`, `attendanceOf` и `toolFactsOf`; удаляются `offeredTools` и `withoutCard`; добавляется постоянный фильтр кандидатов (KD-6) |
 | `tools/call-check.ts`, `tools/procedure-read-only.ts` | отказы `checkCall` прежние; `procedureReadTool` вызывают `checkCall` и фильтр кандидатов |
-| `agent/rules/call-rule.ts` | удаляются `toolOffer`, `planOffer`, `ToolOffer` и `OfferFacts`, кроме полей для `planRefusal`; `planRefusal` отклоняет `propose_steps` вне режима |
+| `tools/call-rule.ts` | удаляются `toolOffer`, `planOffer`, `ToolOffer` и `OfferFacts`, кроме полей для `planRefusal`; `planRefusal` отклоняет `propose_steps` вне режима |
 | `agent/step/step-request.ts`, `model-step.ts`, `compaction-step.ts` | разделы каталогов, отзыва и режима; оба шага отправляют один список |
 | `agent/step/step-common.ts` | удаляются строки согласования и тренера у слов сотрудника |
 | `agent/step/tool-step.ts` | сохраняет открытые описания без обычных инструментов начала (`requestStart` состояния агента); текст отказа вне набора; просьба о загрузке в отказе `invalid_arguments` |
 | `agent/platform-rules.ts` | правило о списке, инструментах и режиме |
-| `agent/base-agent.ts`, `agent/agent.ts`, `agent/chat-agent.ts` | `offeredDeclaration` и `withSkillCatalogue` заменяет один метод, который отдаёт строки каталогов |
+| `agent/base-agent.ts`, `agent/agent.ts`, `chat/chat-agent.ts` | `offeredDeclaration` и `withSkillCatalogue` заменяет один метод, который отдаёт строки каталогов |
 | `training/trainer.ts`, `training/retrain.ts` | удаляется переопределение, которое прятало `retrain`; отказ уже есть в самом инструменте |
 | `tools/tool.ts` | из `ToolDeclaration` уходят `startable` (кроме помощников `task`), `deepAgents`, `skills` |
 | `tools/load-tools.ts` | постоянное описание; ищет среди кандидатов и знает обычные имена начала; описания в результате; `catalogueLines` становится текстом раздела; удаляется `loadedTools` |
@@ -504,7 +504,7 @@ sequenceDiagram
 
 | Существующие тесты | Что с ними |
 |---|---|
-| `agent/rules/call-rule.spec.ts` | удаляются таблицы показа (`toolOffer`); остаются правила вызова, добавляется строка о `propose_steps` |
+| `tools/call-rule.spec.ts` | удаляются таблицы показа (`toolOffer`); остаются правила вызова, добавляется строка о `propose_steps` |
 | `agent/step/offered-tools.spec.ts` | удаляются случаи сужения показа; остаётся чтение отметок |
 | `agent/tool-declaration.spec.ts`, `tools/agents/start-deep-agent.spec.ts`, `tools/agents/tool-gate.spec.ts`, `tools/read-skill.spec.ts`, `tools/connect-server.spec.ts` | перечни проверяются в разделах, а не в описаниях инструментов |
 | `tools/load-tools.spec.ts` | каталог — текст раздела; результат — короткий текст и описания; случаи `loadedTools` переходят в тест правила списка |
@@ -565,3 +565,4 @@ sequenceDiagram
 |---------|------|--------|
 | 1.1 | 2026-12-24 | Постоянная отложенная запись в запросе к Anthropic; отказ в аргументах у вызова без схемы просит сначала загрузить инструмент |
 | 1.2 | 2026-12-30 | Из рисков убрано правило повтора вызовов |
+| 1.3 | 2026-12-31 | По коду: пути `call-records.ts`, `call-rule.ts` и `chat-agent.ts` |

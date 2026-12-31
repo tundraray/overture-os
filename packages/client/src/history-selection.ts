@@ -53,6 +53,7 @@ export function markItemsOf({
   onScreen: boolean;
 }): MarkItems {
   if (onScreen || !answered) return { read: false, unread: false };
+
   return {
     read: state === 'new_answer' || state === 'failed',
     unread: state === null,
@@ -80,6 +81,7 @@ export function messageRecipientsOf(
       ? []
       : [{ ...entry, remoteId: entry.remoteId }],
   );
+
   const recipients = created.filter((entry) => entry.forkable);
   return { recipients, trainings: created.length - recipients.length };
 }
@@ -93,6 +95,7 @@ export function shownState(
   { onScreen }: { onScreen: boolean },
 ): ConversationState | null {
   if (onScreen && (state === 'new_answer' || state === 'failed')) return null;
+
   return state;
 }
 

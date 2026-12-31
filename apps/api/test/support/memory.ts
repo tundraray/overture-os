@@ -67,6 +67,7 @@ export async function openMemoryWorld(model: string): Promise<MemoryWorld> {
   harness.model.completeText({ text: 'Memory' });
   const made = { users: [] as string[], roles: [] as string[] };
   const restores: (() => Promise<void>)[] = [];
+
   const close = async () => {
     try {
       try {
@@ -82,29 +83,37 @@ export async function openMemoryWorld(model: string): Promise<MemoryWorld> {
       await harness.close();
     }
   };
+
   try {
     const admin = await seedSuperAdmin(
       harness.app,
       `e2e-memory-admin-${randomUUID().slice(0, 8)}`,
     );
+
     made.users.push(admin.id);
+
     restores.push(
       await useRunModels(harness.app, admin, {
         chat: { id: model, ...HAIKU_TEST_PRICES },
       }),
     );
+
     restores.push(await pointBuiltinsAt(harness.app, admin, model));
+
     const role = await allowRole(harness.app, admin, {
       name: 'memory',
       models: [model],
       servers: [],
     });
+
     made.roles.push(role.id);
+
     const leads = await allowRole(harness.app, admin, {
       name: 'memory-leads',
       models: [],
       servers: [],
     });
+
     made.roles.push(leads.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
     return { harness, admin, role, leads, model, made, close };
@@ -151,16 +160,20 @@ export async function sharedAgent(
   const { app } = world.harness;
   await world.leads.add(author);
   const body = deepAgentBody(recordName('Memory'), world.model);
+
   const record = await createRecord(app, author, {
     ...body,
     content: { ...body.content, selfLearning: true },
   } satisfies CreateRecordBody);
+
   const { records } = await shareThroughPlugin(app, author, [record.id], {
     userIds: users.map((user) => user.id),
     enabledBy: [author, ...users],
   });
+
   const [copy] = records;
   if (copy === undefined) throw new Error('no copy in the plugin');
+
   return { id: copy.id, name: listedNameOf(copy) };
 }
 
@@ -205,22 +218,27 @@ export async function runAgent(
   readonly results: readonly ToolResult[];
 }> {
   const { harness } = world;
+
   const script = harness.model.script(
     { task: briefTask(run.question) },
     run.answers,
   );
+
   const api: ChatApi = chatApi(harness.app, run.session);
+
   const started = await startDeepAgentInChat(harness.model, api, {
     record: run.record,
     question: run.question,
     chatTask: `Start: ${run.question}`,
   });
+
   await untilAgentStatus(
     api,
     started.threadId,
     started.deepAgentId,
     'completed',
   );
+
   const page = await api.agentPage(started.deepAgentId);
   return {
     latestState: script.calls.map(

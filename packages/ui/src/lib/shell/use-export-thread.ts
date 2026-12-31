@@ -5,8 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import { describeApiError, exportFileName } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { useThreadTransferErrors } from '../../thread-transfer-errors';
+import { useLogger, useThreadTransferErrors } from '../index';
 
 import { useShellServices } from './shell-services';
 import { useConversationName } from './use-assistant';
@@ -24,6 +23,7 @@ export function useExportThread(): (
   const t = useTranslations('shell.export');
   const { exportFailure } = useThreadTransferErrors();
   const { apiClient } = useShellServices();
+
   return async (threadId, title) => {
     try {
       await apiClient.exportThread(
@@ -38,6 +38,7 @@ export function useExportThread(): (
         threadId,
         ...describeApiError(error),
       });
+
       toast.error(exportFailure(error));
     }
   };

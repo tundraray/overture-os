@@ -11,7 +11,7 @@ import { MidStepQuestions } from './mid-step-questions';
 const OWNER = 'user-anna';
 const ROOT = 'conversation';
 const SERVER = 'tracker';
-const SHORT_MS = 1_000;
+const SHORT_MS = 1000;
 const LONG_MS = 60_000;
 
 const LOGGER: Logger = {
@@ -40,9 +40,12 @@ function conversation(options: {
   function close(taskId: string, status: 'completed' | 'stopped') {
     const card = cards.find((each) => each.taskId === taskId);
     if (card?.status !== 'waiting') return;
+
     card.status = status;
-    for (const listener of listeners)
+
+    for (const listener of listeners) {
       listener(JSON.stringify({ rootId: ROOT, taskId, status }));
+    }
   }
 
   const questions = new MidStepQuestions(
@@ -50,11 +53,13 @@ function conversation(options: {
       ask: async (_askerId: string, ownerId: string, input: Question) => {
         const taskId = `card-${cards.length + 1}`;
         const row = { taskId, rootId: ROOT, ownerId, input };
+
         cards.push({
           taskId,
           status: 'waiting',
           row: row as unknown as RuntimeTaskRow,
         });
+
         return taskId;
       },
       get: async (taskId: string) =>
@@ -77,6 +82,7 @@ function conversation(options: {
     { notify: async () => {} },
     { needsDecision: async () => {} },
   );
+
   const signIn = new McpSignIn(
     questions,
     {
@@ -103,9 +109,12 @@ function conversation(options: {
     waits += 1;
     if (options.losesRight) allowed = false;
     if (waits !== options.signsInAfterWaits) return;
+
     connected = true;
+
     for (const { taskId, status } of cards) {
       if (status !== 'waiting') continue;
+
       results.set(taskId, { approve: true });
       close(taskId, 'completed');
     }
@@ -201,6 +210,7 @@ describe('McpSignIn', () => {
       const requests = Promise.all(
         limits.map((limitMs, index) => request(`call-${index + 1}`, limitMs)),
       );
+
       await vi.advanceTimersByTimeAsync(SHORT_MS);
 
       expect(await requests).toEqual(outcomes);

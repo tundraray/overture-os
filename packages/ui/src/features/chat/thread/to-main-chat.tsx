@@ -6,9 +6,8 @@ import { useEffect, useState, type FC } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { Button } from '../../../button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { Button, TooltipIconButton } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 
 import {
   SELECTION_ACTION_CLASS,
@@ -39,6 +38,7 @@ function useSendToMain() {
 
   useEffect(() => {
     if (transfer !== 'sent') return;
+
     const timer = setTimeout(() => setTransfer('idle'), SENT_MS);
     return () => clearTimeout(timer);
   }, [transfer]);
@@ -47,6 +47,7 @@ function useSendToMain() {
 
   const send = async (text: string): Promise<void> => {
     setTransfer('pending');
+
     try {
       await feeds.forThread(threadId).send(text, { quiet: true });
     } catch {
@@ -54,6 +55,7 @@ function useSendToMain() {
       setTransfer('failed');
       return;
     }
+
     setTransfer('sent');
     announcer.getState().announce('announce.sentToMain');
   };
@@ -71,6 +73,7 @@ function useSendToMain() {
 const ToMainFailure: FC<{ transfer: Transfer }> = ({ transfer }) => {
   const t = useTranslations('chat.aside');
   if (transfer !== 'failed') return null;
+
   return (
     <p className="text-destructive max-w-60 px-1 text-caption">
       {t('toMainFailed')}
@@ -90,6 +93,7 @@ export const ToMainChatButton: FC = () => {
   const toMain = useSendToMain();
 
   if (toMain === null || text.trim() === '') return null;
+
   const { transfer, send, icon, label } = toMain;
 
   return (
@@ -111,6 +115,7 @@ export const ToMainSelectionAction: FC = () => {
   const { quote } = useSelectedFragment();
   const toMain = useSendToMain();
   if (toMain === null) return null;
+
   const { transfer, send, icon, label } = toMain;
   return (
     <div className="flex flex-col gap-1">

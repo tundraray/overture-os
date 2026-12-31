@@ -50,6 +50,7 @@ const COMMAND = {
   name: 'cli_command',
   args: { command: 'npm test' },
 } as const;
+
 const COMMAND_CALLED: CliEvent = {
   number: 1,
   kind: 'answer',
@@ -57,6 +58,7 @@ const COMMAND_CALLED: CliEvent = {
   text: '',
   calls: [COMMAND],
 };
+
 const COMMAND_DONE: CliEvent = {
   number: 2,
   kind: 'result',
@@ -65,6 +67,7 @@ const COMMAND_DONE: CliEvent = {
   text: 'Passed',
   cut: false,
 };
+
 const PERMISSION: CliRequest = {
   requestId: 'request-1',
   callId: COMMAND.callId,
@@ -73,6 +76,7 @@ const PERMISSION: CliRequest = {
   target: COMMAND.args.command,
   session: true,
 };
+
 /** A child another agent set to work is refused every permission, but its plan still waits for the user. */
 const PLAN: CliRequest = {
   requestId: PERMISSION.requestId,
@@ -80,8 +84,10 @@ const PLAN: CliRequest = {
   kind: 'plan',
   text: 'Run the tests',
 };
+
 const ALLOWED = { requestId: PERMISSION.requestId, answer: { kind: 'allow' } };
 const { tool: action, args } = callOf('run_program', PROGRAM);
+
 const ACTION: CliRequest = {
   requestId: 'request-2',
   callId: 'action-1',
@@ -89,7 +95,9 @@ const ACTION: CliRequest = {
   action,
   args,
 };
+
 const NO_REQUESTS = { requests: [] };
+
 /** A question of the main agent, which waits for the user on its card. */
 const QUESTION = {
   tool: ASK_USER_TOOL,
@@ -161,6 +169,7 @@ describe("turns of a CLI on the user's computer", () => {
       tool: 'start_agent',
       args: { agent: 'Codex', description: 'Fixes the test', prompt: TASK },
     });
+
     return { threadId, turn: await desktop.nextTurn() };
   }
 
@@ -205,12 +214,15 @@ describe("turns of a CLI on the user's computer", () => {
         text: 'Done',
         calls: [],
       };
+
       const events = [COMMAND_CALLED, COMMAND_DONE, answered, endOf(next, 4)];
+
       expect(
         await acceptedOf(desktop.report(next, { events, ...NO_REQUESTS })),
       ).toBe(4);
 
       const { entries } = await desktop.api.history(threadId);
+
       expect(entries.map(({ kind }) => kind)).toEqual([
         'task',
         'model_answer',
@@ -218,6 +230,7 @@ describe("turns of a CLI on the user's computer", () => {
         'tool_result',
         'model_answer',
       ]);
+
       expect(outcomesOf(entries, COMMAND.callId)).toEqual(['success']);
     },
     TEST_TIMEOUT_MS,
@@ -250,57 +263,75 @@ describe("turns of a CLI on the user's computer", () => {
 
       const refusal = async (refused: Promise<Response>) =>
         (await expectBody(refused, 409, ActionUnavailableErrorSchema)).reason;
+
       await desktop.report(turn, {
         events: [COMMAND_CALLED],
         requests: [PLAN],
       });
+
       const { decisionId } = await openCard(desktop.api, threadId);
       const end = { events: [endOf(turn, 2)], ...NO_REQUESTS };
-      for (const computer of [other, stranger])
+
+      for (const computer of [other, stranger]) {
         expect((await computer.report(turn, end)).status).toBe(410);
+      }
+
       expect(await refusal(write(web, started, QUEUED))).toBe(
         'desktop_required',
       );
+
       expect(await refusal(write(other.api, started, QUEUED))).toBe(
         'other_desktop',
       );
+
       expect((await viewOf(web, started)).pending).toEqual([]);
       expect(desktop.answers).toEqual([]);
-      for (const client of [web, other.api])
+
+      for (const client of [web, other.api]) {
         expect(
           await refusal(
             client.raw('post', `/decisions/${decisionId}`, { approve: true }),
           ),
         ).toBe('other_desktop');
+      }
+
       expect(await desktop.api.decide(decisionId, { approve: true })).toEqual({
         outcome: 'resolved',
       });
+
       await waitFor(
         () => desktop.answers.length,
         (count) => count > 0,
         'the decision on the computer',
       );
+
       expect(desktop.answers).toMatchObject([ALLOWED]);
 
       await desktop.report(turn, {
         events: [COMMAND_DONE],
         requests: [ACTION],
       });
+
       const command = await desktop.received('run_program');
+
       expect(command.body).toMatchObject({
         args: PROGRAM,
         placeId: turn.placeId,
       });
+
       await desktop.answer(command, PROGRAM_DONE);
+
       await waitFor(
         () => desktop.answers.length,
         (count) => count > 1,
         'the outcome of the action',
       );
+
       expect(desktop.answers[1]).toMatchObject({
         requestId: ACTION.requestId,
         answer: { kind: 'action', outcome: 'success' },
       });
+
       expect([other.turns, other.answers, other.actions]).toEqual([[], [], []]);
 
       const last = { events: [endOf(turn, 3)], ...NO_REQUESTS };
@@ -355,6 +386,7 @@ describe("turns of a CLI on the user's computer", () => {
         await restart(() => desktop.reopen());
         await desktop.nextTurn(({ stop }) => stop);
         const end = endOf(turn, 2, 'interrupted');
+
         await acceptedOf(
           desktop.report(turn, { events: [end], ...NO_REQUESTS }),
         );
@@ -367,20 +399,24 @@ describe("turns of a CLI on the user's computer", () => {
       const { web, desktop } = await newUser();
       const started = await start(desktop);
       const { threadId, turn } = started;
+
       await desktop.report(turn, {
         events: [COMMAND_CALLED],
         requests: [PLAN],
       });
+
       await openCard(desktop.api, threadId, turn.conversationId);
       expect((await write(desktop.api, started, QUEUED)).status).toBe(202);
 
       await stop(web, desktop, started);
+
       const { entries, pending, delayed, decisions } = await waitFor(
         () => viewOf(web, started),
         // The two lists are separate reads: one answer may still show the message in both.
         (view) => view.delayed.length > 0 && view.pending.length === 0,
         'the message kept aside',
       );
+
       expect(delayed).toMatchObject([{ text: QUEUED, refusal: 'interrupted' }]);
       expect(pending).toEqual([]);
       expect(decisions.filter(({ status }) => status === 'open')).toEqual([]);
@@ -392,6 +428,7 @@ describe("turns of a CLI on the user's computer", () => {
       expect((await write(desktop.api, started, NEXT_MESSAGE)).status).toBe(
         202,
       );
+
       const next = await desktop.nextTurn(({ start }) => start !== undefined);
       expect(textsOf(next)).toEqual([NEXT_MESSAGE]);
       const end = { events: [endOf(next, 1)], ...NO_REQUESTS };
@@ -415,6 +452,7 @@ describe("turns of a CLI on the user's computer", () => {
         (count) => count > 0,
         'the outcome of the action on the computer',
       );
+
       expect(desktop.answers).toMatchObject([
         {
           requestId: ACTION.requestId,
@@ -439,10 +477,12 @@ describe("turns of a CLI on the user's computer", () => {
     async () => {
       const { desktop } = await newUser();
       const { threadId, turn } = await startOwn(desktop);
+
       await desktop.report(turn, {
         events: [COMMAND_CALLED],
         requests: [PERMISSION],
       });
+
       const { decisionId } = await openCard(desktop.api, threadId);
       await desktop.api.send(threadId, QUEUED);
 
@@ -450,24 +490,31 @@ describe("turns of a CLI on the user's computer", () => {
       // The first step attaches after the restart, the second after the time of the first
       await desktop.nextTurn();
       await desktop.nextTurn();
+
       expect(await openCard(desktop.api, threadId)).toMatchObject({
         decisionId,
       });
+
       const { pending } = await desktop.api.history(threadId);
       expect(pending).toMatchObject([{ text: QUEUED }]);
       expect(new Set(desktop.turns.flatMap(textsOf))).toEqual(new Set([TASK]));
 
       await desktop.api.decide(decisionId, { approve: true });
+
       const next = await desktop.nextTurn(
         ({ messages }) => messages.length > 1,
       );
+
       expect(textsOf(next)).toEqual([TASK, QUEUED]);
       expect(desktop.answers).toMatchObject([ALLOWED]);
+
       expect(new Set(desktop.turns.map(({ turnId }) => turnId))).toEqual(
         new Set([turn.turnId]),
       );
+
       expect(desktop.turns.filter(({ start }) => start)).toHaveLength(1);
       const events = [COMMAND_DONE, endOf(next, 3)];
+
       expect(
         await acceptedOf(desktop.report(next, { events, ...NO_REQUESTS })),
       ).toBe(3);

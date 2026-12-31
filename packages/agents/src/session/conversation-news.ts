@@ -65,14 +65,18 @@ function isWorkFinished(
           trackerTaskId,
         ) === true),
   );
+
   const isAwaited = ({ kind, payload }: Work['waiting'][number]): boolean => {
     if (kind !== userMessage && kind !== CHILD_FINISHED_KIND) return false;
     if (trackerTaskId === undefined) return true;
-    if (kind === userMessage)
+    if (kind === userMessage) {
       return MessageMarksSchema.parse(payload).trackerTaskId === trackerTaskId;
+    }
+
     const ended = ChildFinishedPayloadSchema.parse(payload).taskId;
     return started.some(({ taskId }) => taskId === ended);
   };
+
   return (
     started.every(({ status }) => isFinished(status)) &&
     !waiting.some(isAwaited)
@@ -124,16 +128,22 @@ export class ConversationNews {
     const followed = await this.conversationRows.followedByAssistant(rootId);
     const runs = await this.taskRuns.unansweredIn(rootId);
     if (!followed && runs.length === 0) return;
+
     const work: Work = {
       rootId,
       tree: await this.tasks.listTree(rootId, ownerId),
       waiting: await this.inbox.listPending(rootId, ownerId),
     };
-    if (followed && isWorkFinished(work))
+
+    if (followed && isWorkFinished(work)) {
       await this.tellEnd(conversation, 'finished');
-    for (const run of runs)
-      if (isWorkFinished(work, run.openedByTask ? undefined : run.task.id))
+    }
+
+    for (const run of runs) {
+      if (isWorkFinished(work, run.openedByTask ? undefined : run.task.id)) {
         await this.answerRun(run, { rootId, answerSeq });
+      }
+    }
   }
 
   /** The run gets its answer; an activity in progress whose only run this was is done. */
@@ -143,14 +153,17 @@ export class ConversationNews {
   ): Promise<void> {
     await this.taskRuns.setAnswer(runId, answerSeq);
     const rule = TrackerRuleSchema.nullable().parse(task.rule);
+
     const done =
       rule?.kind === 'once' &&
       task.nextRunAt === null &&
       task.status === ActivityStatusSchema.enum.in_progress;
+
     await this.trackerTasks.change(
       task.id,
       done ? { status: ActivityStatusSchema.enum.done } : {},
     );
+
     this.logger.info('task run answered', {
       trackerTaskId: task.id,
       runId,
@@ -168,8 +181,9 @@ export class ConversationNews {
 
   /** An agent of the conversation opened a card; the assistant goes on following. */
   async needsDecision(conversation: Conversation): Promise<void> {
-    if (await this.conversationRows.followedByAssistant(conversation.rootId))
+    if (await this.conversationRows.followedByAssistant(conversation.rootId)) {
       await this.tell(conversation, 'needs_decision');
+    }
   }
 
   private async tellEnd(
@@ -181,8 +195,9 @@ export class ConversationNews {
         conversation.rootId,
         false,
       )
-    )
+    ) {
       await this.tell(conversation, event);
+    }
   }
 
   private async tell(
@@ -193,12 +208,15 @@ export class ConversationNews {
     const user = await this.users.findById(ownerId);
     // Deleted, or its project is closed to the owner: there is nothing to tell him about.
     if (root === undefined || user === undefined) return;
+
     const assistant = await this.tasks.get(user.assistantThreadId, ownerId);
+
     const news: News = {
       conversationId: rootId,
       title: root.title === '' ? null : root.title,
       event,
     };
+
     const { messageId } = await this.inbox.enqueue({
       recipientId: assistant.taskId,
       ownerId,
@@ -206,6 +224,7 @@ export class ConversationNews {
       payload: { news, ...resumeOf(assistant, null) },
       revive: true,
     });
+
     this.logger.info('assistant told of a followed conversation', {
       rootId,
       ownerId,

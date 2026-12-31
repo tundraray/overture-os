@@ -4,7 +4,6 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { currentUser, threadList } from '@overture-os/contracts/testing';
-import { SIDEBAR_ID } from '@overture-os/ui';
 
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -29,7 +28,6 @@ describe('NavRail — sidebar toggle', () => {
     const toggle = screen.getByRole('button', { name: 'Sidebar' });
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle).toHaveAttribute('aria-controls', SIDEBAR_ID);
     expect(toggle).toHaveAttribute('aria-keyshortcuts', 'Control+B Meta+B');
     expect(sidebar).toHaveAttribute('data-state', 'expanded');
 
@@ -38,9 +36,12 @@ describe('NavRail — sidebar toggle', () => {
     await waitFor(() =>
       expect(toggle).toHaveAttribute('aria-expanded', 'false'),
     );
+
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     // The controlled card stays mounted; the rail with its sections stays reachable.
-    expect(container.querySelector(`#${SIDEBAR_ID}`)).not.toBeNull();
+    const controlled = toggle.getAttribute('aria-controls');
+    expect(container.querySelector(`#${controlled}`)).not.toBeNull();
+
     expect(
       within(screen.getByRole('navigation', { name: 'Sections' })).getByRole(
         'link',

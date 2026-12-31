@@ -45,11 +45,14 @@ export class ListWorkTool implements OnModuleInit {
       execute: async ({ caller, callId }) => {
         const startedAt = Date.now();
         const { ownerId, agentId, attendance } = caller;
+
         const overview = await this.overviews.overview({
           ownerId,
           trackerTaskId: trackerTaskIdOf(attendance),
         });
+
         const text = workOverviewText(overview);
+
         this.logger.info('work overview read', {
           ownerId,
           agentId,
@@ -66,6 +69,7 @@ export class ListWorkTool implements OnModuleInit {
           durationMs: Date.now() - startedAt,
           textChars: text.length,
         });
+
         return done(text);
       },
     };

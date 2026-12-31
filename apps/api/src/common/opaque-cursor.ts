@@ -35,12 +35,15 @@ export function decodeCursor<T extends z.ZodType>(
   onInvalid: () => Error,
 ): z.infer<T> {
   let json: unknown;
+
   try {
     json = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
   } catch {
     throw onInvalid();
   }
+
   const parsed = schema.safeParse(json);
   if (!parsed.success) throw onInvalid();
+
   return parsed.data;
 }

@@ -21,28 +21,36 @@ export async function listenChannel(
   const client = await pool.connect();
   let listening = false;
   let released = false;
+
   const release = (error?: Error) => {
     if (released) return;
+
     released = true;
     client.release(error ?? true);
   };
+
   client.on('notification', (notice) =>
     handlers.onPayload(notice.payload ?? '', notice.channel),
   );
+
   client.on('error', (error) => {
     // One broken connection can emit several errors.
     if (released) return;
+
     release(error);
     if (listening) handlers.onLost(error);
   });
+
   try {
     await client.query(
       channels.map((channel) => `LISTEN "${channel}"`).join('; '),
     );
+
     listening = true;
   } catch (error) {
     release(error instanceof Error ? error : undefined);
     throw error;
   }
+
   return () => release();
 }

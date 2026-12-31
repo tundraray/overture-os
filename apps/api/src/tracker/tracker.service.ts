@@ -34,31 +34,29 @@ import {
   type TrackerTaskListRow,
   type TrackerTaskRow,
 } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
-import { AuditLog } from '../audit/audit-log';
-import { ConversationsService } from '../chat/threads/conversations.service';
-import { failureReason, TitleService } from '../chat/threads/title.service';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
+import { AuditLog } from '../audit';
+import { ConversationsService, failureReason, TitleService } from '../chat';
 import {
   CursorTimeSchema,
   decodeCursor,
+  httpError,
+  isUuid,
   pageOf,
-} from '../common/opaque-cursor';
+} from '../common';
 
-import { TaskReader } from './task-reader';
-import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
-import { chipOf } from './task-runs.service';
 import {
   answerStart,
   stateOf,
+  TaskReader,
   toRun,
   toSummary,
   toView,
   whenOf,
   type TaskReading,
-} from './tracker-view';
+} from './state';
+import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
+import { chipOf } from './task-runs.service';
 
 /** Position of the last row of a page of runs: `createdAt` in ms and `id`. */
 const RunCursorSchema = z.strictObject({
@@ -116,9 +114,15 @@ function conversationChange(
   { conversationId, newChatPerRun }: TaskChange,
 ): TrackerTaskChange {
   if (typeof conversationId === 'string') return { conversationId };
+
   return newChatPerRun === true || (conversationId === null && !conversationOwn)
     ? { conversationId: null }
     : {};
+}
+
+/** The next run of a rule whose time did not change: a paused task takes the term ahead. */
+function keptTerm(task: TrackerTaskRow, input: RuleInput, now: Date) {
+  return task.paused ? nextTermAfter(input, now) : task.nextRunAt;
 }
 
 /**
@@ -144,7 +148,6 @@ export class TrackerService {
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     private readonly auditLog: AuditLog,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker' });
@@ -186,7 +189,9 @@ export class TrackerService {
       body.when === null
         ? await this.createNow(ownerId, body, installationId)
         : await this.createWithTime(ownerId, body);
+
     if (body.title === undefined) void this.name(task);
+
     return this.get(task.id, ownerId);
   }
 
@@ -194,12 +199,13 @@ export class TrackerService {
     const row = await this.owned(id, ownerId);
     const [reading] = await this.reader.read([row], ownerId);
     if (reading === undefined) throw new Error(`Task ${id} was not read`);
+
     return toView(reading);
   }
 
   /** The nearest run of a time; writes nothing. */
   nextRun(when: TrackerWhen): TrackerNextRunResponse {
-    const now = this.clock.now();
+    const now = new Date();
     return {
       nextRunAt: this.firstRun({ ...when, ruleSetAt: now }, now).toISOString(),
     };
@@ -217,9 +223,12 @@ export class TrackerService {
       const row = await this.owned(id, ownerId);
       const { task } = row;
       const { title, instruction, agentId, access, newChatPerRun } = patch;
-      if (agentId !== undefined && agentId !== task.agentId)
+      if (agentId !== undefined && agentId !== task.agentId) {
         await this.checkAgent(ownerId, agentId);
+      }
+
       await this.changeAccess(task, patch, source);
+
       await this.tasks.update(id, ownerId, {
         title,
         instruction,
@@ -229,6 +238,7 @@ export class TrackerService {
         ...this.timeChange(task, patch),
         ...conversationChange(row, patch),
       });
+
       await this.announce(
         ownerId,
         title === undefined || title === task.title
@@ -236,6 +246,7 @@ export class TrackerService {
           : await this.tasks.conversationIds([id]),
       );
     });
+
     return this.get(id, ownerId);
   }
 
@@ -254,12 +265,14 @@ export class TrackerService {
       await this.hold(id);
       const activity = await this.ownedActivity(id, ownerId);
       await this.changeAccess(activity, change, 'chat_tool');
+
       await this.tasks.change(id, {
         access: change.access,
         ...(when === null
           ? NO_TIME
           : this.timeChange(activity, { when, paused })),
       });
+
       await this.announce(ownerId);
       return this.ownedActivity(id, ownerId);
     });
@@ -282,12 +295,14 @@ export class TrackerService {
     cursor?: string,
   ): Promise<TrackerRunsPage> {
     await this.owned(id, ownerId);
+
     const position =
       cursor === undefined
         ? undefined
         : decodeCursor(cursor, RunCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
+
     const rows = await this.runRows.page({
       taskId: id,
       ownerId,
@@ -296,6 +311,7 @@ export class TrackerService {
         ? {}
         : { after: { createdAt: new Date(position.d), id: position.i } }),
     });
+
     const { page, nextCursor } = pageOf(
       rows,
       TRACKER_RUNS_PAGE_SIZE,
@@ -304,6 +320,7 @@ export class TrackerService {
           typeof RunCursorSchema
         >,
     );
+
     const failures = await this.reader.failuresOf(page);
     return {
       runs: page.map((row) =>
@@ -337,6 +354,7 @@ export class TrackerService {
         { text: instruction, installationId, tools: chipOf(agentId) },
         { title },
       );
+
       const task = await this.tasks.insert({
         ownerId,
         title,
@@ -344,11 +362,13 @@ export class TrackerService {
         agentId,
         conversationId,
       });
+
       await this.runRows.insert({
         taskId: task.id,
         conversationId,
         opened: true,
       });
+
       await this.announce(ownerId);
       return task;
     });
@@ -359,7 +379,7 @@ export class TrackerService {
     body: Exclude<TaskCreation, { when: null }>,
   ): Promise<TrackerTaskRow> {
     const { instruction, agentId, when, newChatPerRun, access } = body;
-    const now = this.clock.now();
+    const now = new Date();
     const nextRunAt = this.firstRun({ ...when, ruleSetAt: now }, now);
     this.checkConsent(access, body.consent);
     await this.checkAgent(ownerId, agentId);
@@ -378,8 +398,11 @@ export class TrackerService {
         conversationId: body.conversationId,
         access,
       });
-      if (access === TrackerAccessSchema.enum.full)
+
+      if (access === TrackerAccessSchema.enum.full) {
         await this.auditAccess(task, null, 'form');
+      }
+
       await this.announce(ownerId);
       return task;
     });
@@ -395,26 +418,30 @@ export class TrackerService {
     patch: Pick<TrackerTaskPatchBody, 'when' | 'paused'>,
   ): TrackerTaskChange {
     if (patch.when === undefined && patch.paused === undefined) return {};
-    const now = this.clock.now();
+
+    const now = new Date();
     const saved = whenOf(task);
     const when = patch.when ?? saved;
     if (when === null) return {};
+
     const ruleKept =
       saved !== null &&
       ruleKey(saved.rule) === ruleKey(when.rule) &&
       saved.timeZone === when.timeZone;
+
     const ruleSetAt = (ruleKept ? task.ruleSetAt : null) ?? now;
     const input = { ...when, ruleSetAt };
     const timeKept = ruleKept && saved.endDate === when.endDate;
+
     const nextRunAt = timeKept
-      ? task.paused
-        ? nextTermAfter(input, now)
-        : task.nextRunAt
+      ? keptTerm(task, input, now)
       : this.firstRun(input, now);
+
     const paused =
       patch.paused === true
         ? task.paused || nextRunAt !== null
         : (patch.paused ?? task.paused);
+
     return {
       rule: when.rule,
       timeZone: when.timeZone,
@@ -429,15 +456,18 @@ export class TrackerService {
   private firstRun(input: RuleInput, now: Date): Date {
     const problem = timeProblem(input);
     if (problem !== null) throw httpError('TRACKER_TIME_INVALID', problem);
+
     const next = nextTermAfter(input, now);
     if (next === null) throw httpError('TRACKER_TIME_INVALID', 'past');
+
     return next;
   }
 
   /** Full access is given only with the user's consent. */
   private checkConsent(access: TrackerAccess, consent?: boolean): void {
-    if (access === TrackerAccessSchema.enum.full && consent !== true)
+    if (access === TrackerAccessSchema.enum.full && consent !== true) {
       throw httpError('TRACKER_CONSENT_REQUIRED');
+    }
   }
 
   /** Checks the consent to another level of access and records the change; without one does nothing. */
@@ -447,6 +477,7 @@ export class TrackerService {
     source: ChangeSource,
   ): Promise<void> {
     if (access === undefined || access === task.access) return;
+
     this.checkConsent(access, consent);
     await this.auditAccess({ ...task, access }, task.access, source);
   }
@@ -486,8 +517,10 @@ export class TrackerService {
       ownerId,
       event: { type: 'tasks', data: {} },
     });
-    for (const threadId of conversationIds)
+
+    for (const threadId of conversationIds) {
       await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
+    }
   }
 
   /**
@@ -497,9 +530,11 @@ export class TrackerService {
   private async name(task: TrackerTaskRow): Promise<void> {
     const { id: taskId, ownerId } = task;
     const startedAt = Date.now();
+
     try {
       const title = await this.titles.modelTitle(ownerId, [task.instruction]);
       const written = title !== '' && (await this.retitle(task, title));
+
       this.logger.info('task title generated', {
         taskId,
         ownerId,
@@ -524,13 +559,16 @@ export class TrackerService {
     return this.db.transaction(async () => {
       const task = await this.tasks.retitle(id, ownerId, initial, title);
       if (task === undefined) return false;
+
       const row = await this.owned(id, ownerId);
-      if (task.conversationId !== null && row.conversationOwn)
+      if (task.conversationId !== null && row.conversationOwn) {
         await this.conversationOps.retitleRoot(
           task.conversationId,
           ownerId,
           title,
         );
+      }
+
       await this.announce(ownerId, await this.tasks.conversationIds([id]));
       return true;
     });
@@ -549,7 +587,9 @@ export class TrackerService {
     const row = isUuid(id)
       ? await this.tasks.findListed(id, ownerId)
       : undefined;
+
     if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
+
     return row;
   }
 
@@ -560,6 +600,7 @@ export class TrackerService {
   ): Promise<TrackerTaskRow> {
     const row = isUuid(id) ? await this.tasks.findWork(id, ownerId) : undefined;
     if (row?.ledBy !== 'assistant') throw httpError('ACTIVITY_NOT_FOUND');
+
     return row;
   }
 }

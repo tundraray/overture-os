@@ -1,9 +1,11 @@
-import { createLogger, type LogRecord } from '@overture-os/common';
+import { createLogger } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import {
   READ_SKILL_TOOL,
   type RecordPin,
   type SkillVersion,
 } from '@overture-os/contracts';
+import { fixtureId } from '@overture-os/contracts/testing';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../../session/history-entries';
@@ -22,11 +24,7 @@ import { skillSections, stepSkills } from './skill-block';
 // preload that leaves no trace in the log; a step that reads the list's newer version instead of the pinned one, or
 // that runs a read skill's scripts at another version than the one the model read.
 
-const OWNER = id(801);
-
-function id(n: number): string {
-  return `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-}
+const OWNER = fixtureId(801);
 
 function skill(
   n: number,
@@ -37,10 +35,10 @@ function skill(
     draft: false,
   },
 ): { header: RecordHeader; version: SkillVersion } {
-  const versionId = id(n + 100 * version);
+  const versionId = fixtureId(n + 100 * version);
   return {
     header: {
-      id: id(n),
+      id: fixtureId(n),
       kind: 'skill',
       name,
       description: `When ${name}`,
@@ -54,11 +52,10 @@ function skill(
     },
     version: {
       id: versionId,
-      recordId: id(n),
+      recordId: fixtureId(n),
       name,
       description: `When ${name}`,
       ...owner,
-      number: version,
       kind: 'skill',
       content: {
         text: `${name} v${version} text`,
@@ -86,10 +83,12 @@ const READ_V2 = skill(2, 'Read', 2);
 /** In the library, never in the owner's list: a colleague's private skill. */
 const FOREIGN = skill(3, 'Foreign');
 const OWN_DRAFT = skill(4, 'Own draft', 1, { ownerId: OWNER, draft: true });
+
 const OTHER_DRAFT = skill(5, 'Other draft', 1, {
-  ownerId: id(900),
+  ownerId: fixtureId(900),
   draft: true,
 });
+
 const ALL = [
   PRELOADED,
   PRELOADED_V2,
@@ -226,9 +225,10 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
     '$case',
     async ({ preloaded, history, listed, scripts, sections, skipped }) => {
       const log: LogRecord[] = [];
+
       const ctx = {
-        taskId: id(800),
-        rootId: id(800),
+        taskId: fixtureId(800),
+        rootId: fixtureId(800),
         ownerId: OWNER,
         stepNo: 1,
         logger: createLogger({
@@ -236,6 +236,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           minLevel: 'info',
         }),
       } as unknown as StepContext;
+
       // The library gives every version by id, as the real one does without a visibility check.
       const library = {
         skills: async (versionIds: readonly string[]) =>
@@ -253,6 +254,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
         listed,
         OWNER,
       );
+
       const texts = skillSections(ctx, preloaded, loaded);
 
       expect(
@@ -260,6 +262,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           content.scripts.map(({ description }) => description),
         ),
       ).toEqual(scripts);
+
       expect(
         texts.map(({ key, text }) => ({
           key,
@@ -271,9 +274,11 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           start: [`## Skill "${version.name}"`, `${version.name} v1 text`],
         })),
       );
+
       const preloadLog = log.find(
         (record) => record.message === 'preloaded skills read',
       );
+
       expect(
         preloadLog === undefined
           ? null

@@ -81,7 +81,12 @@ import {
   modelValuesOf,
   setPurpose,
 } from './model-fields';
-import { addRefusalOf, needsInput, reviewErrors } from './provider-models';
+import {
+  addRefusalOf,
+  needsInput,
+  reviewErrors,
+  type AddRefusal,
+} from './provider-models';
 
 const LOG_EVENT = 'admin: provider models';
 
@@ -91,6 +96,18 @@ type ShownError = { rule: FieldRuleKey } | { text: string };
 type RowErrors = Readonly<Record<string, Partial<Record<string, ShownError>>>>;
 
 const displayName = (model: ProviderModel): string => model.name ?? model.id;
+
+/** The model of the list an add was refused for, when the refusal names one. */
+function refusedModel(
+  refusal: AddRefusal,
+  rows: readonly ProviderModel[],
+): ProviderModel | undefined {
+  if (refusal.target === 'field') return rows[refusal.row];
+
+  return refusal.target === 'taken'
+    ? rows.find((row) => row.id === refusal.model)
+    : undefined;
+}
 
 type ProviderModelsDialogProps = {
   open: boolean;
@@ -154,10 +171,12 @@ function ProviderModelsBody({
   const format = useFormatter();
   const idPrefix = useId();
   const name = provider.name;
+
   const list = useResource(
     () => adminApi.modelProviders.models(name),
     `provider-models:${name}`,
   );
+
   const [step, setStep] = useState<'pick' | 'review'>('pick');
   const [query, setQuery] = useState('');
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -169,9 +188,11 @@ function ProviderModelsBody({
   const [adding, setAdding] = useState(false);
   // Where focus goes once the next render is on screen; runs after `FormError` took focus, so it wins.
   const focusNext = useRef<(() => HTMLElement | null) | null>(null);
+
   useEffect(() => {
     const target = focusNext.current;
     if (target === null) return;
+
     focusNext.current = null;
     target()?.focus();
   });
@@ -180,8 +201,10 @@ function ProviderModelsBody({
   useLoadedAnnouncement(loaded);
   const models = loaded?.result === 'works' ? loaded.models : [];
   const rows = models.filter((model) => ticked.has(model.id));
+
   const fieldId = (model: ProviderModel, key: string): string =>
     `${idPrefix}-${models.indexOf(model)}-${key}`;
+
   const byId = (id: string) => () => document.getElementById(id);
 
   const toPick = (): void => {
@@ -192,10 +215,12 @@ function ProviderModelsBody({
 
   const toReview = (): void => {
     if (ticked.size === 0) return;
+
     setEdits((current) => {
       const next = { ...current };
-      for (const model of models)
-        if (ticked.has(model.id) && next[model.id] === undefined)
+
+      for (const model of models) {
+        if (ticked.has(model.id) && next[model.id] === undefined) {
           next[model.id] = modelValuesOf(
             format,
             name,
@@ -203,9 +228,14 @@ function ProviderModelsBody({
               ? { ...model, longContext: null }
               : { ...model, inputUsdPerMTok: null, dimensions: null },
           );
+        }
+      }
+
       return next;
     });
+
     setStep('review');
+
     // Focus goes to the first empty required field drawn in a row, else "Add".
     focusNext.current = () =>
       document.querySelector<HTMLElement>(
@@ -216,11 +246,13 @@ function ProviderModelsBody({
   const remove = (model: ProviderModel): void => {
     const index = rows.indexOf(model);
     const neighbour = rows[index + 1] ?? rows[index - 1];
+
     setTicked((current) => {
       const next = new Set(current);
       next.delete(model.id);
       return next;
     });
+
     if (neighbour === undefined) toPick();
     else focusNext.current = byId(fieldId(neighbour, 'name'));
   };
@@ -231,7 +263,12 @@ function ProviderModelsBody({
         ...current,
         [model.id]: { ...current[model.id], [key]: undefined },
       }));
+
     const shown = errors[model.id] ?? {};
+
+    const errorText = (error: ShownError): string =>
+      'rule' in error ? fieldErrorText(tErrors, error.rule) : error.text;
+
     return {
       values: edits[model.id],
       set: (key, value) => {
@@ -239,6 +276,7 @@ function ProviderModelsBody({
           ...current,
           [model.id]: { ...current[model.id], [key]: value },
         }));
+
         clearError(String(key));
       },
       clearError,
@@ -246,12 +284,7 @@ function ProviderModelsBody({
         const error = shown[key];
         return {
           id: fieldId(model, key),
-          error:
-            error === undefined
-              ? undefined
-              : 'rule' in error
-                ? fieldErrorText(tErrors, error.rule)
-                : error.text,
+          error: error === undefined ? undefined : errorText(error),
         };
       },
       saving: adding,
@@ -274,6 +307,7 @@ function ProviderModelsBody({
         ]),
       ),
     };
+
     return labels[key] ?? key;
   };
 
@@ -283,12 +317,14 @@ function ProviderModelsBody({
   ): void => {
     setErrors(shown);
     setExpanded((current) => new Set([...current, ...Object.keys(shown)]));
+
     setFormError(
       t('load.missing', {
         model: displayName(first.model),
         field: fieldLabel(first.field),
       }),
     );
+
     focusNext.current = () =>
       document.querySelector<HTMLElement>(
         `[data-review="${idPrefix}"] [aria-invalid="true"]`,
@@ -297,33 +333,43 @@ function ProviderModelsBody({
 
   const add = async (): Promise<void> => {
     if (adding) return;
+
     setFormError(null);
     const checked: Record<string, Partial<Record<string, ShownError>>> = {};
     let first: { model: ProviderModel; field: string } | null = null;
+
     for (const model of rows) {
       const found = Object.entries(reviewErrors(edits[model.id])).flatMap(
         ([field, rule]) => (rule === undefined ? [] : [[field, { rule }]]),
       );
+
       if (found.length === 0) continue;
+
       checked[model.id] = Object.fromEntries(found);
       first ??= { model, field: String(found[0][0]) };
     }
+
     if (first !== null) {
       showFieldErrors(checked, first);
       return;
     }
+
     setErrors({});
     setAdding(true);
+
     try {
       const added = await adminApi.models.create({
         models: rows.map((model) => createBodyOf(edits[model.id])),
       });
+
       logger.info(`${LOG_EVENT}: added`, {
         provider: name,
         count: added.length,
       });
+
       close();
       reloadAll();
+
       notifyAdded(
         t,
         t('load.added', { count: added.length }),
@@ -331,26 +377,28 @@ function ProviderModelsBody({
         defaults,
       );
     } catch (error) {
-      if (isApiRequestError(error))
+      if (isApiRequestError(error)) {
         logger.warn(`${LOG_EVENT}: add refused`, describeApiError(error));
-      else logger.error(`${LOG_EVENT}: add failed`, { error });
+      } else {
+        logger.error(`${LOG_EVENT}: add failed`, { error });
+      }
+
       const refusal = addRefusalOf(error);
-      const model =
-        refusal.target === 'field'
-          ? rows[refusal.row]
-          : refusal.target === 'taken'
-            ? rows.find((row) => row.id === refusal.model)
-            : undefined;
-      if (refusal.target === 'field' && model !== undefined)
+
+      const model = refusedModel(refusal, rows);
+
+      if (refusal.target === 'field' && model !== undefined) {
         showFieldErrors(
           { [model.id]: { [refusal.field]: { text: refusal.text } } },
           { model, field: refusal.field },
         );
-      else if (refusal.target === 'taken' && model !== undefined) {
+      } else if (refusal.target === 'taken' && model !== undefined) {
         setTaken((current) => new Set([...current, model.id]));
         setFormError(t('load.taken', { model: displayName(model) }));
         focusNext.current = byId(fieldId(model, 'remove'));
-      } else setFormError(failedText(tErrors, 'add_models', error));
+      } else {
+        setFormError(failedText(tErrors, 'add_models', error));
+      }
     } finally {
       setAdding(false);
     }
@@ -470,12 +518,14 @@ function PickStep({
   const loaded = list.data;
   const models = loaded?.result === 'works' ? loaded.models : [];
   const folded = foldForMatch(query.trim());
+
   const shown = models.filter(
     (model) =>
       folded === '' ||
       foldForMatch(model.name ?? '').includes(folded) ||
       foldForMatch(model.id).includes(folded),
   );
+
   useFoundAnnouncement(query, shown.length);
   const nothingTicked = ticked.size === 0;
 
@@ -536,6 +586,7 @@ function PickStep({
 /** "Models loaded: {N}" once per answer of the provider; the outcome is logged here. */
 function useLoadedAnnouncement(loaded: ProviderModelsLoad | undefined): void {
   const { announcer } = useShellServices();
+
   useEffect(() => {
     if (loaded === undefined) return;
     if (loaded.result !== 'works') {
@@ -543,10 +594,12 @@ function useLoadedAnnouncement(loaded: ProviderModelsLoad | undefined): void {
       logger.info(`${LOG_EVENT}: loaded`, { result: loaded.result });
       return;
     }
+
     logger.info(`${LOG_EVENT}: loaded`, {
       result: loaded.result,
       count: loaded.models.length,
     });
+
     announcer
       .getState()
       .announce('announce.modelsLoaded', { count: loaded.models.length });
@@ -583,27 +636,32 @@ function PickTable({
   if (
     list.status === 'error' ||
     (loaded !== undefined && loaded.result !== 'works')
-  )
+  ) {
+    const failureText = (): string => {
+      if (loaded === undefined || loaded.result === 'works') {
+        return tCommon('modelList.loadFailed');
+      }
+
+      return loaded.result === 'key_rejected'
+        ? t('providers.keyRejectedWith', { message: loaded.message })
+        : t('providers.unreachableWith', { message: loaded.message });
+    };
+
     return (
       <div
         role="alert"
         className="flex flex-col items-center gap-3 py-8 text-center text-ui text-foreground"
       >
-        <p className="wrap-break-word">
-          {loaded === undefined || loaded.result === 'works'
-            ? tCommon('modelList.loadFailed')
-            : loaded.result === 'key_rejected'
-              ? t('providers.keyRejectedWith', { message: loaded.message })
-              : t('providers.unreachableWith', { message: loaded.message })}
-        </p>
+        <p className="wrap-break-word">{failureText()}</p>
         <Button variant="outline" size="sm" onClick={list.reload}>
           <RotateCwIcon aria-hidden />
           {tCommon('modelList.retry')}
         </Button>
       </div>
     );
+  }
 
-  if (loaded === undefined)
+  if (loaded === undefined) {
     return (
       <div role="status" aria-label={t('load.loading', { name: provider })}>
         <Table aria-hidden className="text-ui">
@@ -622,23 +680,28 @@ function PickTable({
         </Table>
       </div>
     );
+  }
 
-  if (loaded.models.length === 0)
+  if (loaded.models.length === 0) {
     return (
       <p className="py-12 text-center text-body text-muted-foreground">
         {t('load.empty')}
       </p>
     );
+  }
 
   const available = shown.filter((model) => !model.inCatalogue);
   const tickedShown = available.filter((model) => ticked.has(model.id));
   const all = available.length > 0 && tickedShown.length === available.length;
+
   const toggle = (ids: readonly string[], on: boolean): void => {
     const next = new Set(ticked);
+
     for (const id of ids) {
       if (on) next.add(id);
       else next.delete(id);
     }
+
     onTicked(next);
   };
 
@@ -681,8 +744,10 @@ function PickTable({
         ) : (
           shown.map((model) => {
             const on = ticked.has(model.id);
+
             const purpose =
               model.purpose === 'embedding' ? t('dialog.embedding') : null;
+
             return (
               <TableRow
                 key={model.id}
@@ -819,6 +884,7 @@ function ReviewTable({
               const next = new Set(expanded);
               if (open) next.add(model.id);
               else next.delete(model.id);
+
               onExpanded(next);
             }}
             taken={taken.has(model.id)}
@@ -856,11 +922,14 @@ function ReviewRow({
   const t = useTranslations('admin.models');
   const { values } = form;
   const title = values.name.trim() === '' ? model.id : values.name;
+
   const cell = (column: string): string =>
     t('load.cell', { column, model: title });
+
   const purposes: readonly ModelPurpose[] = provider.servesEmbeddings
     ? ['chat', 'embedding']
     : ['chat'];
+
   // Below 768 px every field is in the expanded part; above it an embedding row shows all of its fields in the row.
   const expandable = mobile || values.purpose === 'chat';
 
@@ -910,8 +979,9 @@ function ReviewRow({
               value={values.purpose}
               disabled={form.saving || purposes.length === 1}
               onValueChange={(next) => {
-                if (next === 'chat' || next === 'embedding')
+                if (next === 'chat' || next === 'embedding') {
                   if (next !== values.purpose) setPurpose(form, next);
+                }
               }}
               items={purposes.map((purpose) => ({
                 value: purpose,
@@ -991,8 +1061,9 @@ function ReviewRow({
                 label: t(`dialog.${purpose}`),
               }))}
               onChange={(next) => {
-                if (next === 'chat' || next === 'embedding')
+                if (next === 'chat' || next === 'embedding') {
                   if (next !== values.purpose) setPurpose(form, next);
+                }
               }}
               disabled={form.saving || purposes.length === 1}
             />
@@ -1040,15 +1111,19 @@ function CellInput({
   placeholder,
 }: CellInputProps) {
   const { id, error } = form.field(field);
+
   const value =
     field === 'name' || field === 'dimensions'
       ? form.values[field]
       : form.values.prices[field];
+
   const required = field !== 'name';
+
   const setPrice = (price: PriceField, text: string): void => {
     form.set('prices', { ...form.values.prices, [price]: text });
     form.clearError(price);
   };
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Input

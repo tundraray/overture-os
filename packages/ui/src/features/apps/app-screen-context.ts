@@ -50,7 +50,9 @@ export const AppScreenContext = createContext<AppScreen | null>(null);
 
 export function useAppScreen(): AppScreen {
   const screen = useContext(AppScreenContext);
-  if (screen === null)
+  if (screen === null) {
     throw new Error('An app component is drawn outside an app screen');
+  }
+
   return screen;
 }

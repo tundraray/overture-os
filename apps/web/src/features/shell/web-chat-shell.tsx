@@ -3,11 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 
-import {
-  parseShellRoute,
-  projectSidebarOf,
-  type OpenEventSource,
-} from '@overture-os/client';
+import { parseShellRoute, projectSidebarOf } from '@overture-os/client';
 import {
   ChatShell,
   useAppPath,
@@ -38,10 +34,6 @@ type WebChatShellProps = {
   defaultSidebarWidth: number;
   /** The project of the address with its marked sidebar settings, from the `sidebar_project` cookie. */
   defaultSidebarProject?: SidebarProject | null;
-  /** Opens the live stream; the `(chat)` layout leaves it out, only the test harness passes one. */
-  openEventSource?: OpenEventSource;
-  /** Whole-tab navigation of the shell services; the `(chat)` layout leaves it out, only the test harness passes one. */
-  location?: Pick<Location, 'assign'>;
   children: ReactNode;
 };
 
@@ -50,13 +42,9 @@ export function WebChatShell({
   defaultSidebarOpen,
   defaultSidebarWidth,
   defaultSidebarProject = null,
-  openEventSource,
-  location,
   children,
 }: WebChatShellProps) {
-  const [services] = useState(() =>
-    createWebShellServices({ openEventSource, location }),
-  );
+  const [services] = useState(() => createWebShellServices());
 
   return (
     <SidebarProvider
@@ -89,6 +77,7 @@ export function WebChatShell({
 function OtherUserWatch() {
   const { currentUser } = useShellServices();
   const { onSessionEnd } = useAppPlatform();
+
   useEffect(
     () =>
       watchOtherUser({
@@ -100,6 +89,7 @@ function OtherUserWatch() {
       }),
     [currentUser, onSessionEnd],
   );
+
   return null;
 }
 
@@ -124,25 +114,32 @@ function ProjectSidebarCookie({
   const path = useAppPath();
   const id = useStore(settings, (state) => state.projectId);
   const { marked } = useStore(settings, projectSidebarOf);
+
   useEffect(() => {
     if (drawnWith === null || userId === undefined) return;
+
     const { projects } = settings.getState();
     if (
       drawnWith.userId !== userId &&
       projects[drawnWith.id]?.marked === drawnWith.marked
-    )
+    ) {
       settings.receive(drawnWith.id, {});
+    }
   }, [drawnWith, userId, settings]);
+
   useEffect(() => {
     if (id === null || userId === undefined) return;
     if (Object.keys(marked).length === 0) return;
+
     const value = encodeURIComponent(JSON.stringify({ userId, id, marked }));
     const secure = location.protocol === 'https:' ? '; secure' : '';
     document.cookie = `${SIDEBAR_PROJECT_COOKIE}=${value}; path=${path}; samesite=lax${secure}`;
+
     return () => {
       document.cookie = `${SIDEBAR_PROJECT_COOKIE}=; path=${path}; max-age=0`;
     };
   }, [userId, id, marked, path]);
+
   return null;
 }
 

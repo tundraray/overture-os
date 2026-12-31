@@ -95,11 +95,14 @@ export class MidStepQuestions {
     const { ownerId, rootId, signal } = scope;
     const finished = new Set<string>();
     let wake = () => {};
+
     const unsubscribe = this.hear(rootId, (notice) => {
       if (notice.status === undefined || !isFinished(notice.status)) return;
+
       finished.add(notice.taskId);
       wake();
     });
+
     try {
       return await work({
         ask: async (kind, payload) => ({
@@ -108,22 +111,31 @@ export class MidStepQuestions {
         }),
         end: async ({ questionId, own }) => {
           scope.yieldSlot();
+
           await new Promise<void>((resolve) => {
             const timer = setTimeout(done, scope.waitUntil - Date.now());
+
             function done() {
               clearTimeout(timer);
               signal.removeEventListener('abort', done);
               resolve();
             }
+
             signal.addEventListener('abort', done, { once: true });
+
             wake = () => {
               if (finished.has(questionId)) done();
             };
+
             if (signal.aborted) done();
+
             wake();
           });
-          if (own && !finished.has(questionId))
+
+          if (own && !finished.has(questionId)) {
             await this.tasks.stop(questionId, ownerId);
+          }
+
           return this.tasks.get(questionId, ownerId);
         },
       });
@@ -154,6 +166,7 @@ export class MidStepQuestions {
   ): Promise<string> {
     const { agentId, ownerId, rootId, description, callId } = call;
     const { tool, server, args } = call;
+
     const questionId = await this.tasks.ask(agentId, ownerId, {
       kind,
       payload: {
@@ -166,6 +179,7 @@ export class MidStepQuestions {
         ...payload,
       },
     });
+
     await signalConversation(this.signals, {
       ownerId,
       event: {
@@ -173,13 +187,16 @@ export class MidStepQuestions {
         data: { threadId: rootId, event: 'decision' },
       },
     });
+
     await this.news.needsDecision({ rootId, ownerId });
+
     call.logger.info('attention event sent for a question asked in the step', {
       agentId,
       callId,
       questionId,
       event: 'decision',
     });
+
     return questionId;
   }
 }

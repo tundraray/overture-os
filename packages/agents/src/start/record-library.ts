@@ -61,7 +61,7 @@ export type ResolvedAgent = Extract<ResolvedRecord, { kind: StartableKind }>;
  * The catalogue of agents and deep agents as the runtime sees it (the `RecordLibrary` port). A read for a viewer is
  * made on behalf of the user who starts the run, so the agent's author does not decide the start: an agent the viewer
  * may not see, a deleted and an unknown one all answer `null`. Each answer carries the id and the number of the agent's
- * active version. `apps/api` implements it with `LibraryService`; the tests use `createLibraryDouble`.
+ * active version. `apps/api` implements it with `LibraryService`.
  */
 export interface RecordLibrary {
   /**
@@ -114,6 +114,7 @@ export function ownerReads(
   const listed = new Set(
     headers.flatMap((header) => (header.kind === 'skill' ? [header.id] : [])),
   );
+
   return (skill) =>
     listed.has(skill.recordId) || (skill.draft && skill.ownerId === ownerId);
 }
@@ -129,6 +130,7 @@ export async function pinnedSkills(
   ownerId: string,
 ): Promise<PinnedSkills> {
   if (pins.length === 0) return { kept: [], skipped: [] };
+
   const versions = await library.skills(pins.map((pin) => pin.versionId));
   const kept = versions.filter(ownerReads(headers, ownerId));
   const keptIds = new Set(kept.map((version) => version.id));
@@ -137,6 +139,7 @@ export async function pinnedSkills(
     kept,
     skipped: pins.flatMap((pin) => {
       if (keptIds.has(pin.versionId)) return [];
+
       const reason = foundIds.has(pin.versionId) ? 'not_listed' : 'missing';
       return [{ ...pin, reason }];
     }),

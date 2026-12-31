@@ -24,30 +24,29 @@ import {
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../../dialog';
-import { FormError, FormNote } from '../../../form-feedback';
-import { noteThreadMessageAccepted } from '../../../lib/shell/message-accepted';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
+  FormError,
+  FormNote,
   isAccepted,
   RecipientRows,
+  Textarea,
+  useIsMobile,
   type AnsweredRecipient,
   type Recipient,
-} from '../../../recipient-rows';
-import { sendRefusalText } from '../../../send-refusal';
-import { failedText } from '../../../server-text';
-import { useApplePlatform } from '../../../shell-shortcuts';
-import { useIsMobile } from '../../../sidebar';
-import { Textarea } from '../../../textarea';
+} from '../../../elements';
+import { failedText, useApplePlatform, useLogger } from '../../../lib';
+import {
+  noteThreadMessageAccepted,
+  useShellServices,
+} from '../../../lib/shell';
+import { sendRefusalText } from '../../../shared';
 
 /** While editing the text lives in the saved draft; from the first send on it stays as it was sent. */
 type Stage =
@@ -86,18 +85,22 @@ export function SendToSelectedDialog({
   const { composerSeed } = useShellServices();
   const sendMessage = useSendToThread();
   const apple = useApplePlatform();
+
   const draft = useStore(
     composerSeed,
     (state) => state.typed.get(SELECTED_TARGET) ?? '',
   );
+
   const setDraft = (value: string): void =>
     composerSeed.type(SELECTED_TARGET, value);
+
   const t = useTranslations('shell.thread');
   const tCommon = useTranslations('common');
   const isMobile = useIsMobile();
   const id = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(true);
+
   const [stage, setStage] = useState<Stage>(() => ({
     kind: 'editing',
     rows: selected.recipients.map((recipient) => ({
@@ -105,10 +108,13 @@ export function SendToSelectedDialog({
       sendKey: crypto.randomUUID(),
     })),
   }));
+
   // The list is drawn anew when the window crosses the narrow width, and the dialog goes with it while its requests run.
   const mounted = useRef(false);
+
   useEffect(() => {
     mounted.current = true;
+
     return () => {
       mounted.current = false;
     };
@@ -126,11 +132,13 @@ export function SendToSelectedDialog({
     message: string,
   ): Promise<AnsweredRecipient> => {
     if (isAccepted(row)) return row;
+
     try {
       await sendMessage(row, message);
     } catch (cause) {
       return { ...row, refusal: { cause } };
     }
+
     return { ...row, refusal: null };
   };
 
@@ -141,6 +149,7 @@ export function SendToSelectedDialog({
     setStage({ kind: 'sending', text: message, rows });
     const answered = await Promise.all(rows.map((row) => sendTo(row, message)));
     const failed = answered.filter((row) => !isAccepted(row)).length;
+
     logger.info('[web-shell] selection action done', {
       action: 'sendMessage',
       count: targets.length,
@@ -148,6 +157,7 @@ export function SendToSelectedDialog({
       failed,
       durationMs: Math.round(performance.now() - startedAt),
     });
+
     if (failed < answered.length) setDraft('');
     if (failed === 0) {
       toast.success(t('send.delivered', { count: answered.length }));
@@ -155,15 +165,18 @@ export function SendToSelectedDialog({
       onSent();
     } else {
       setStage({ kind: 'refused', text: message, rows: answered });
-      if (!mounted.current)
+
+      if (!mounted.current) {
         toast.error(
           t('send.failed', { count: failed, total: answered.length }),
         );
+      }
     }
   };
 
   const sendByKey = (event: KeyboardEvent): void => {
     if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return;
+
     event.preventDefault();
     if (editing && !blank) void send();
   };
@@ -177,6 +190,7 @@ export function SendToSelectedDialog({
 
   const close = (): void => {
     if (sending) return;
+
     setOpen(false);
     if (!editing) onSent();
   };
@@ -188,11 +202,15 @@ export function SendToSelectedDialog({
   };
 
   /** What a screen reader hears of a change that moves no focus. */
-  const spoken = sending
-    ? t('send.sending')
-    : editing && rows.length < selected.recipients.length
+  const spokenChange = (): string => {
+    if (sending) return t('send.sending');
+
+    return editing && rows.length < selected.recipients.length
       ? t('send.recipientsLeft', { count: rows.length })
       : '';
+  };
+
+  const spoken = spokenChange();
 
   return (
     <Dialog
@@ -298,6 +316,7 @@ export function SendToSelectedDialog({
 function useSendToThread(): (row: Recipient, text: string) => Promise<void> {
   const logger = useLogger();
   const services = useShellServices();
+
   return async (row, text) => {
     try {
       await services.apiClient.sendThreadMessage(
@@ -309,18 +328,21 @@ function useSendToThread(): (row: Recipient, text: string) => Promise<void> {
       const failure = describeApiError(cause);
       const fields = { threadId: row.remoteId, ...failure };
       const { status } = failure;
-      if (status !== undefined && status >= 400 && status < 500)
+      if (status !== undefined && status >= 400 && status < 500) {
         logger.info(
           '[web-shell] message to a selected conversation refused',
           fields,
         );
-      else
+      } else {
         logger.warn(
           '[web-shell] message to a selected conversation failed',
           fields,
         );
+      }
+
       throw cause;
     }
+
     noteThreadMessageAccepted(services, row.id);
   };
 }
@@ -331,6 +353,7 @@ function RefusalReason({ cause }: { cause: unknown }): ReactNode {
   const tErrors = useTranslations('errors');
   const own = sendRefusalText(tErrors, cause, { where: 'message' });
   if (own !== null) return own;
+
   return isApiRequestError(cause) &&
     cause.code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND
     ? t('deleted')

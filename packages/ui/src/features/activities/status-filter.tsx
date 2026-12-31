@@ -14,7 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
+} from '../../elements';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 
 export type StatusChoice = 'all' | ActivityStatus;
@@ -28,6 +28,7 @@ export function StatusFilter({
   onChange: (value: StatusChoice) => void;
 }) {
   const t = useTranslations('shell.panel');
+
   const items = [
     {
       value: 'all' as const,
@@ -40,6 +41,7 @@ export function StatusFilter({
       glyph: <TrackerStatusGlyph status={status} />,
     })),
   ];
+
   return (
     <Select<StatusChoice>
       value={value}

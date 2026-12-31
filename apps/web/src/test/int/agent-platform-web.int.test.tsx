@@ -32,6 +32,7 @@ import {
   threadList,
   threadSummary,
 } from '@overture-os/contracts/testing';
+import { createTestLiveSource } from '@overture-os/ui/testing';
 
 import {
   DEEP_AGENT_NAME,
@@ -39,7 +40,6 @@ import {
   deferred,
   type Deferred,
 } from '@/test/fixtures';
-import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { saveAgentTab } from '@/test/panel';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -71,6 +71,7 @@ function serveConversation(
   view: ConversationView,
 ): ConversationServer {
   let hold: Deferred<void> | null = null;
+
   const state: ConversationServer = {
     view,
     afterSeqs: [],
@@ -81,6 +82,7 @@ function serveConversation(
       return gate;
     },
   };
+
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([thread]))),
     http.get(`${API}/api/threads/${thread.id}`, () =>
@@ -90,18 +92,22 @@ function serveConversation(
       const afterSeq = Number(
         new URL(request.url).searchParams.get('afterSeq'),
       );
+
       state.afterSeqs.push(afterSeq);
       const gate = hold;
       hold = null;
       if (gate !== null) await gate.promise;
+
       const body: ConversationView = {
         ...state.view,
         entries: state.view.entries.filter((entry) => entry.seq > afterSeq),
       };
+
       state.served += 1;
       return HttpResponse.json(body);
     }),
   );
+
   return state;
 }
 
@@ -110,10 +116,12 @@ async function openConversation(
   firstText: string,
 ): Promise<{ live: TestLiveSource; container: HTMLElement }> {
   const live = createTestLiveSource();
+
   const { container } = renderWithRuntime({
     pathname: '/chat/a',
     liveSource: live,
   });
+
   await screen.findByText(firstText);
   await waitFor(() => expect(live.current()?.url).toBe(WATCH_A));
   return { live, container };
@@ -125,8 +133,10 @@ const text = (element: Element | null): string =>
 /** `element` without the descendants matching `selector`, as text. */
 function textWithout(element: Element | null, selector: string): string {
   if (element === null) return '';
+
   const copy = element.cloneNode(true);
   if (!(copy instanceof Element)) return '';
+
   for (const node of copy.querySelectorAll(selector)) node.remove();
   return text(copy);
 }
@@ -142,16 +152,27 @@ const ANSWER_ROW =
  */
 function answerRows(content: Element | null): string[] {
   if (content === null) return [];
+
   return Array.from(content.querySelectorAll(ANSWER_ROW)).flatMap((row) => {
     switch (row.getAttribute('data-slot')) {
       case 'chain-trigger':
         return [
           `Chain: ${text(row.querySelector('[data-slot="chain-trigger-label"]'))}`,
         ];
-      case 'tool-fallback-root':
+      case 'tool-fallback-root': {
+        const trigger = row.querySelector(
+          '[data-slot="tool-fallback-trigger"]',
+        );
+
+        // The trigger's accessible name reads «tool: outcome, time».
+        const outcome = /: ([^,]+)/.exec(
+          trigger?.getAttribute('aria-label') ?? '',
+        )?.[1];
+
         return [
-          `${text(row.querySelector('[data-slot="tool-fallback-trigger"] [title]'))} (${row.getAttribute('data-outcome') ?? '?'})`,
+          `${text(trigger?.querySelector('[title]') ?? null)} (${outcome ?? '?'})`,
         ];
+      }
       case 'subagent-list': {
         // A handoff item reads as its own row (`agent-handoff`); a list of handoffs alone draws no block row.
         const items = Array.from(row.querySelectorAll('li'))
@@ -160,6 +181,7 @@ function answerRows(content: Element | null): string[] {
             (item) =>
               `${text(item.querySelector('[title]'))} (${item.querySelector('[data-slot="agent-status"]')?.getAttribute('aria-label') ?? '?'})`,
           );
+
         return items.length === 0
           ? []
           : [
@@ -198,13 +220,18 @@ function describeFeedItem(item: HTMLElement): string {
       item.querySelector('[data-slot="aui_assistant-message-content"]'),
     ).join(' · ')}`;
   }
+
   const card = item.querySelector(
     '[data-slot="compact-card"], [data-slot="artifact-card"]',
   );
+
   if (card !== null) return `${card.getAttribute('aria-label')}`;
+
   const event = item.querySelector('[data-slot="agent-status-event"]');
-  if (event !== null)
+  if (event !== null) {
     return `Event: ${textWithout(event, 'time, [aria-hidden]')}`;
+  }
+
   return `? ${text(item)}`;
 }
 
@@ -215,6 +242,7 @@ function describeFeedItem(item: HTMLElement): string {
 function feedItems(screenPart: ParentNode = document): string[] {
   const group = screenPart.querySelector('[data-slot="aui_message-group"]');
   if (group === null) return [];
+
   return Array.from(
     group.querySelectorAll<HTMLElement>(FEED_ITEM),
     describeFeedItem,
@@ -230,26 +258,33 @@ const tray = (): HTMLElement | null =>
  */
 function trackOnePlace(container: HTMLElement, message: string): string[] {
   const breaches: string[] = [];
+
   const check = () => {
     const box = tray();
+
     const inTray =
       box === null
         ? 0
         : Array.from(box.querySelectorAll('li')).filter((li) =>
             text(li).includes(message),
           ).length;
+
     const inFeed = feedItems().filter(
       (item) => item === `You: ${message}`,
     ).length;
+
     if (inTray + inFeed !== 1) breaches.push(`tray ${inTray}, feed ${inFeed}`);
   };
+
   check();
   const observer = new MutationObserver(check);
+
   observer.observe(container, {
     subtree: true,
     childList: true,
     characterData: true,
   });
+
   onTestFinished(() => observer.disconnect());
   return breaches;
 }
@@ -259,8 +294,11 @@ function trackAnnouncements(): string[] {
   const region = document.querySelector(
     'div[role="status"][aria-live="polite"]',
   );
+
   if (region === null) throw new Error('the shell announcer is not rendered');
+
   const spoken: string[] = [];
+
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
@@ -269,6 +307,7 @@ function trackAnnouncements(): string[] {
       }
     }
   });
+
   observer.observe(region, { childList: true });
   onTestFinished(() => observer.disconnect());
   return spoken;
@@ -289,16 +328,20 @@ type AgentServer = {
 /** Given: GET /agents/:agentId/history answers from one server-side state. */
 function serveAgents(pages: Record<string, AgentPageView>): AgentServer {
   const state: AgentServer = { pages, afterSeqs: {} };
+
   server.use(
     http.get(`${API}/api/agents/:agentId/history`, ({ request, params }) => {
       const agentId = String(params['agentId']);
+
       const afterSeq = Number(
         new URL(request.url).searchParams.get('afterSeq'),
       );
+
       state.afterSeqs[agentId] = [
         ...(state.afterSeqs[agentId] ?? []),
         afterSeq,
       ];
+
       const page = state.pages[agentId];
       if (page === undefined) {
         return HttpResponse.json(
@@ -310,12 +353,14 @@ function serveAgents(pages: Record<string, AgentPageView>): AgentServer {
           { status: 404 },
         );
       }
+
       return HttpResponse.json({
         ...page,
         entries: page.entries.filter((entry) => entry.seq > afterSeq),
       });
     }),
   );
+
   return state;
 }
 
@@ -325,7 +370,9 @@ function agentHeader(tab: HTMLElement): HTMLElement {
     level: 2,
     name: 'Error search',
   }).parentElement;
+
   if (header === null) throw new Error('the agent header is not rendered');
+
   return header;
 }
 
@@ -338,6 +385,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       boundaries: 'Only logs for the week',
       result: 'Short report',
     };
+
     const brief = confirmation({
       decisionId: 'd-brief',
       agentId: 'root',
@@ -352,6 +400,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       createdAt: fixtureTime(4),
       resolvedAt: fixtureTime(4.5),
     });
+
     const run = (status: 'working' | 'completed') =>
       agentNode({
         agentId: 'w1',
@@ -361,6 +410,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
         status,
         createdAt: fixtureTime(5),
       });
+
     const firstEntries = [
       historyEntry({
         kind: 'task',
@@ -422,29 +472,18 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
         },
       }),
     ];
+
     const conversation = serveConversation(
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
+        chat: WORKING_CHAT,
         entries: firstEntries,
         decisions: [brief],
         agents: [run('working')],
       }),
     );
+
     // The task is what the first read shows before the draft.
     const { live } = await openConversation(
       'Find out why the nightly export fails',
@@ -454,6 +493,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
     live.emit('ready', {});
     await waitFor(() => expect(conversation.served).toBe(2));
     const draftHead = 'Started the research, ';
+
     live.emit('delta', {
       agentId: THREAD.id,
       generationId: 'generation-1',
@@ -461,6 +501,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       offset: 0,
       text: draftHead,
     });
+
     live.emit('delta', {
       agentId: THREAD.id,
       generationId: 'generation-1',
@@ -472,10 +513,11 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
     // Assert (live): the turn is one message — its one-step chain open as that step's row, then the turn's texts, the
     // subagent block with the working agent and the draft as the answer
     const task = 'You: Find out why the nightly export fails';
+
     await waitFor(() =>
       expect(feedItems()).toEqual([
         task,
-        'Answer: Chain: Working · search (success) · Looking at the logs. · Preparing a brief. · Block One agent: Research (Working) · Started the research, waiting for the report.',
+        'Answer: Chain: Working · search (done) · Looking at the logs. · Preparing a brief. · Block One agent: Research (Working) · Started the research, waiting for the report.',
       ]),
     );
 
@@ -508,6 +550,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       ],
       agents: [run('completed')],
     };
+
     live.emit('change', { threadId: 'a', kind: 'state' });
 
     // Assert (after the re-read): the draft gave way to its entry, the completed run is its report's handoff in the
@@ -516,64 +559,73 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       expect(feedItems()).toEqual([
         task,
         expect.stringMatching(
-          /^Answer: Chain: Worked .+ · 1 tool call · search \(success\) · Looking at the logs\. · Preparing a brief\. · Handoff: Research · Started the research, waiting for the report\.$/,
+          /^Answer: Chain: Worked .+ · 1 tool call · search \(done\) · Looking at the logs\. · Preparing a brief\. · Handoff: Research · Started the research, waiting for the report\.$/,
         ),
       ]),
     );
+
     expect(conversation.afterSeqs).toEqual([0, 5, 5]);
   });
 });
 
+/** A chat whose first task is being worked on. */
+const WORKING_CHAT = {
+  status: 'working',
+  failureReason: null,
+  rootAgentId: 'root',
+  model: 'claude-haiku-4-5',
+  reasoning: 'off',
+  retryable: false,
+  compactable: false,
+  waitReason: null,
+  contextTokens: null,
+  compactionThreshold: 180_000,
+  cli: null,
+  costUsd: 0,
+} satisfies ConversationView['chat'];
+
+const REPORT_ENTRIES = [
+  historyEntry({
+    kind: 'task',
+    seq: 1,
+    content: { text: 'Build a sales report' },
+  }),
+  historyEntry({
+    kind: 'model_answer',
+    seq: 2,
+    content: { text: 'Starting.', toolCalls: [] },
+  }),
+];
+
 describe('Agent platform web: the queue tray and "Interrupt"', () => {
   it('an accepted message stands in the tray then in the feed; "Interrupt" sends no body; a 500 returns the text with the send error', async () => {
     // Arrange: the chat is `working`; the first message is accepted, the next one fails with 500
-    const firstEntries = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Build a sales report' },
-      }),
-      historyEntry({
-        kind: 'model_answer',
-        seq: 2,
-        content: { text: 'Starting.', toolCalls: [] },
-      }),
-    ];
     const conversation = serveConversation(
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
-        entries: firstEntries,
+        chat: WORKING_CHAT,
+        entries: REPORT_ENTRIES,
       }),
     );
+
     const queued = 'Add the quarter totals';
     const refused = 'One more question';
     const sendBodies: SendMessageRequest[] = [];
     const interruptBodies: string[] = [];
+
     server.use(
       http.post(`${API}/api/threads/a/messages`, async ({ request }) => {
         const body = SendMessageRequestSchema.parse(await request.json());
         sendBodies.push(body);
+
         if (body.text !== queued) {
           return HttpResponse.json(
             { statusCode: 500, message: 'Internal server error' },
             { status: 500 },
           );
         }
+
         conversation.view = {
           ...conversation.view,
           pending: [
@@ -584,6 +636,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
             }),
           ],
         };
+
         return HttpResponse.json(
           { messageId: 'm1' } satisfies SendMessageResponse,
           { status: 202 },
@@ -591,6 +644,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
       }),
       http.post(`${API}/api/threads/a/interrupt`, async ({ request }) => {
         interruptBodies.push(await request.text());
+
         conversation.view = {
           ...conversation.view,
           entries: [
@@ -602,11 +656,13 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
             }),
           ],
         };
+
         return HttpResponse.json({
           outcome: 'interrupted',
         } satisfies InterruptResponse);
       }),
     );
+
     const user = userEvent.setup();
     const { live, container } = await openConversation('Starting.');
     const composer = screen.getByRole('textbox', { name: 'Message' });
@@ -622,9 +678,11 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
     const queueTray = await screen.findByRole('region', {
       name: 'Waiting for delivery',
     });
+
     expect(
       within(queueTray).getByText('Waiting for delivery · 1'),
     ).toBeInTheDocument();
+
     expect(within(queueTray).getByText(queued)).toBeInTheDocument();
     expect(composer).toHaveValue('');
     expect(sendBodies).toEqual([{ text: queued, sendKey: expect.any(String) }]);
@@ -633,10 +691,11 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
     // Act 1b: the re-read brings it as `pending`; then it is delivered and a `tree` note re-reads
     afterAccept.resolve();
     await waitFor(() => expect(conversation.served).toBe(2));
+
     conversation.view = {
       ...conversation.view,
       entries: [
-        ...firstEntries,
+        ...REPORT_ENTRIES,
         historyEntry({
           kind: 'user_message',
           seq: 3,
@@ -645,15 +704,18 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
       ],
       pending: [],
     };
+
     live.emit('change', { threadId: 'a', kind: 'state' });
 
     // Assert 1b: the tray is empty and the message is in the feed at its place; never missing, never twice
     await waitFor(() => expect(tray()).toBeNull());
+
     expect(feedItems()).toEqual([
       'You: Build a sales report',
       'Answer: Starting.',
       `You: ${queued}`,
     ]);
+
     expect(breaches).toEqual([]);
 
     // Act 2: «Interrupt»; that it keeps the typed text is proven in composer.aui.test.tsx
@@ -669,6 +731,7 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
         'Answer: Event: Interrupted by you',
       ]),
     );
+
     expect(interruptBodies).toEqual(['']);
 
     // Act 3: the server refuses the next message
@@ -679,13 +742,16 @@ describe('Agent platform web: the queue tray and "Interrupt"', () => {
     expect(
       await screen.findByText("Couldn't send the message. Try again."),
     ).toBeInTheDocument();
+
     expect(composer).toHaveValue(refused);
     expect(tray()).toBeNull();
     expect(feedItems()).not.toContain(`You: ${refused}`);
+
     expect(sendBodies).toEqual([
       { text: queued, sendKey: expect.any(String) },
       { text: refused, sendKey: expect.any(String) },
     ]);
+
     expect(conversation.afterSeqs).toEqual([0, 2, 2, 3]);
   });
 });
@@ -698,6 +764,7 @@ describe('Agent platform web: the decision card', () => {
       boundaries: 'Only logs for the week',
       result: 'Short report',
     };
+
     // The call hands the deep agent a file the card does not show: an edited brief sends it back.
     const brief = confirmation({
       decisionId: 'd-brief',
@@ -710,6 +777,7 @@ describe('Agent platform web: the decision card', () => {
       content: briefArgs,
       createdAt: fixtureTime(3),
     });
+
     const ticket = confirmation({
       decisionId: 'd-ticket',
       agentId: 'a1',
@@ -722,6 +790,7 @@ describe('Agent platform web: the decision card', () => {
       argLabels: { title: 'Title' },
       createdAt: fixtureTime(4),
     });
+
     const conversation = serveConversation(
       THREAD,
       conversationView({
@@ -766,12 +835,15 @@ describe('Agent platform web: the decision card', () => {
         decisions: [brief, ticket],
       }),
     );
+
     const resolvedAt: Record<string, string> = {
       'd-brief': fixtureTime(60),
       'd-ticket': fixtureTime(120),
     };
+
     const decisionBodies: { decisionId: string; body: DecisionRequest }[] = [];
     let ticketFailures = 1;
+
     server.use(
       http.post(
         `${API}/api/decisions/:decisionId`,
@@ -779,10 +851,12 @@ describe('Agent platform web: the decision card', () => {
           const decisionId = String(params['decisionId']);
           const body = DecisionRequestSchema.parse(await request.json());
           decisionBodies.push({ decisionId, body });
+
           if (decisionId === 'd-ticket' && ticketFailures > 0) {
             ticketFailures -= 1;
             return HttpResponse.error();
           }
+
           conversation.view = {
             ...conversation.view,
             decisions: conversation.view.decisions.map(
@@ -800,12 +874,14 @@ describe('Agent platform web: the decision card', () => {
                     },
             ),
           };
+
           return HttpResponse.json({
             outcome: 'resolved',
           } satisfies DecisionResponse);
         },
       ),
     );
+
     const user = userEvent.setup();
     await openConversation('I propose a brief.');
 
@@ -813,18 +889,23 @@ describe('Agent platform web: the decision card', () => {
     const briefCard = await screen.findByRole('group', {
       name: 'Brief: Why does the export fail?',
     });
+
     await user.click(within(briefCard).getByRole('button', { name: 'Edit' }));
+
     const question = within(briefCard).getByRole('textbox', {
       name: 'Question',
     });
+
     await user.clear(question);
     await user.type(question, 'Why does the nightly export fail?');
+
     await user.click(
       within(briefCard).getByRole('button', { name: 'Run with edits' }),
     );
 
     // Assert 1: approve with the deep agent unchanged and the edited question
     await waitFor(() => expect(decisionBodies).toHaveLength(1));
+
     expect(decisionBodies).toEqual([
       {
         decisionId: 'd-brief',
@@ -845,45 +926,59 @@ describe('Agent platform web: the decision card', () => {
     const ticketCard = screen.getByRole('group', {
       name: 'Decision needed: Create ticket',
     });
+
     const reject = await within(ticketCard).findByRole('button', {
       name: 'Reject',
     });
+
     expect(ticketCard).toHaveTextContent('Agent “Ticket review” wants to run:');
     // The action reads as the tool's title over «name · server», its arguments as rows «label — value»
     // (the schema title, or the key as is); the exact JSON opens only by its disclosure, focus stays on it
     expect(ticketCard).toHaveTextContent('create_ticket · backoffice');
+
     const ticketArgs = within(ticketCard).getByRole('region', {
       name: 'Arguments',
     });
+
     expect(
       [...ticketArgs.querySelectorAll('dt')].map(
         (term) =>
           `${term.textContent} — ${term.nextElementSibling?.textContent}`,
       ),
     ).toEqual(['Title — Export failure', 'urgent — yes']);
+
     expect(ticketArgs).not.toHaveTextContent('{');
+
     const showJson = within(ticketArgs).getByRole('button', {
       name: 'Show as JSON',
     });
+
     expect(showJson).toHaveAttribute('aria-expanded', 'false');
     await user.click(showJson);
+
     expect(within(ticketArgs).getByRole('button', { name: 'Hide JSON' })).toBe(
       showJson,
     );
+
     expect(showJson).toHaveAttribute('aria-expanded', 'true');
     expect(showJson).toHaveFocus();
+
     expect(
       within(ticketArgs).getByRole('region', { name: 'JSON' }),
     ).toHaveTextContent('"urgent": true');
+
     await user.click(reject);
 
     expect(await within(ticketCard).findByRole('alert')).toHaveTextContent(
       "Couldn't send the decision. Try again.",
     );
+
     expect(ticketCard).toHaveAttribute('data-state', 'open');
+
     expect(within(ticketCard).getByRole('button', { name: 'Reject' })).toBe(
       reject,
     );
+
     expect(reject).toBeEnabled();
     expect(reject).not.toHaveAttribute('aria-busy');
 
@@ -892,6 +987,7 @@ describe('Agent platform web: the decision card', () => {
 
     // Assert 3: the decline went out again
     await waitFor(() => expect(decisionBodies).toHaveLength(3));
+
     expect(decisionBodies.slice(1)).toEqual([
       { decisionId: 'd-ticket', body: { approve: false } },
       { decisionId: 'd-ticket', body: { approve: false } },
@@ -908,6 +1004,7 @@ describe('Agent platform web: the decision card', () => {
       boundaries: 'Only logs for the week',
       result: 'Short report',
     };
+
     const brief = confirmation({
       decisionId: 'd-brief',
       agentId: 'root',
@@ -919,6 +1016,7 @@ describe('Agent platform web: the decision card', () => {
       content: briefArgs,
       createdAt: fixtureTime(3),
     });
+
     // A tool card without a server (a code run, an agent's script): the right kind, still no third answer.
     const code = confirmation({
       decisionId: 'd-code',
@@ -934,6 +1032,7 @@ describe('Agent platform web: the decision card', () => {
       content: { canCall: [] },
       createdAt: fixtureTime(3.5),
     });
+
     const ticket = confirmation({
       decisionId: 'd-ticket',
       agentId: 'root',
@@ -945,6 +1044,7 @@ describe('Agent platform web: the decision card', () => {
       toolTitle: 'Create ticket',
       createdAt: fixtureTime(4),
     });
+
     const conversation = serveConversation(
       THREAD,
       conversationView({
@@ -978,11 +1078,14 @@ describe('Agent platform web: the decision card', () => {
         decisions: [brief, code, ticket],
       }),
     );
+
     const bodies: DecisionRequest[] = [];
+
     server.use(
       http.post(`${API}/api/decisions/d-ticket`, async ({ request }) => {
         const body = DecisionRequestSchema.parse(await request.json());
         bodies.push(body);
+
         conversation.view = {
           ...conversation.view,
           decisions: conversation.view.decisions.map(
@@ -1001,13 +1104,16 @@ describe('Agent platform web: the decision card', () => {
                   },
           ),
         };
+
         return HttpResponse.json({
           outcome: 'resolved',
         } satisfies DecisionResponse);
       }),
     );
+
     const user = userEvent.setup();
     await openConversation('Two decisions needed.');
+
     const buttonsOf = (card: HTMLElement): string[] =>
       within(card)
         .getAllByRole('button')
@@ -1023,28 +1129,35 @@ describe('Agent platform web: the decision card', () => {
     const ticketCard = await screen.findByRole('group', {
       name: 'Decision needed: Create ticket',
     });
+
     await open(ticketCard);
+
     expect(buttonsOf(ticketCard)).toEqual([
       'Approve',
       'Allow in this conversation',
       'Reject',
     ]);
+
     const briefCard = screen.getByRole('group', {
       name: 'Brief: Why does the export fail?',
     });
+
     expect(
       within(briefCard).queryByRole('button', {
         name: 'Allow in this conversation',
       }),
     ).toBeNull();
+
     const codeCard = screen.getByRole('group', {
       name: 'Decision needed: Run code',
     });
+
     await open(codeCard);
     expect(buttonsOf(codeCard)).toEqual(['Approve', 'Reject']);
 
     // Act: the third answer
     await open(ticketCard);
+
     await user.click(
       within(ticketCard).getByRole('button', {
         name: 'Allow in this conversation',
@@ -1070,6 +1183,7 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
       threadId: 'a',
       parentDescription: 'Log review',
     });
+
     const childEntries = [
       historyEntry({
         kind: 'task',
@@ -1103,20 +1217,25 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
         },
       }),
     ];
+
     serveConversation(THREAD, conversationView({ thread: THREAD }));
     saveAgentTab('a', { agentId: 'c1', name: 'Error search' });
+
     const agents = serveAgents({
       c1: agentPageView({
         agent: childAgent('c1', 'working'),
         entries: childEntries,
       }),
     });
+
     const stopped: string[] = [];
     const restarted: string[] = [];
+
     server.use(
       http.post(`${API}/api/agents/:agentId/stop`, ({ params }) => {
         const agentId = String(params['agentId']);
         stopped.push(agentId);
+
         agents.pages[agentId] = agentPageView({
           agent: childAgent(agentId, 'stopped'),
           entries: [
@@ -1128,34 +1247,42 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
             }),
           ],
         });
+
         return HttpResponse.json({ stopped: [agentId] } satisfies StopResponse);
       }),
       http.post(`${API}/api/agents/:agentId/restart`, ({ params }) => {
         restarted.push(String(params['agentId']));
+
         agents.pages['c2'] = agentPageView({
           agent: childAgent('c2', 'working'),
           entries: childEntries.slice(0, 1),
         });
+
         return HttpResponse.json({ agentId: 'c2' } satisfies RestartResponse, {
           status: 201,
         });
       }),
     );
+
     const user = userEvent.setup();
     const live = createTestLiveSource();
+
     renderWithRuntime({
       pathname: '/chat/a',
       liveSource: live,
       media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
     });
+
     const tab = await screen.findByRole('complementary', { name: 'Panel' });
+
     await waitFor(() =>
       expect(feedItems(tab)).toEqual([
         'You: Find errors in the logs',
         // A chain of one step shows as that step's row; the turn's text follows it.
-        'Answer: Chain: Working · search (success) · Looking at the logs.',
+        'Answer: Chain: Working · search (done) · Looking at the logs.',
       ]),
     );
+
     live.emit('ready', {}, { url: WATCH_C1 });
     await waitFor(() => expect(agents.afterSeqs['c1']).toEqual([0, 3]));
 
@@ -1167,6 +1294,7 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
     const control = within(agentHeader(tab)).getByRole('button', {
       name: 'Stop',
     });
+
     // By keyboard: jsdom has no layout, so the panel's resize handle takes the focus of any pointer press.
     control.focus();
     await user.keyboard('{Enter}');
@@ -1176,10 +1304,13 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
     await waitFor(() =>
       expect(feedItems(tab).at(-1)).toMatch(/· Event: Stopped by you$/),
     );
+
     expect(within(agentHeader(tab)).getByText('Stopped')).toBeInTheDocument();
+
     expect(
       within(agentHeader(tab)).getByRole('button', { name: 'Start over' }),
     ).toBe(control);
+
     expect(control).toHaveFocus();
     expect(stopped).toEqual(['c1']);
 
@@ -1190,21 +1321,28 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
     await waitFor(() =>
       expect(feedItems(tab)).toEqual(['You: Find errors in the logs']),
     );
+
     expect(restarted).toEqual(['c1']);
+
     expect(
       within(tab)
         .getAllByRole('tab', { name: 'Error search' })
         .map((pill) => pill.getAttribute('aria-selected')),
     ).toEqual(['false', 'true']);
+
     expect(within(agentHeader(tab)).getByText('Working')).toBeInTheDocument();
+
     expect(
       within(agentHeader(tab)).getByRole('button', { name: 'Stop' }),
     ).toBeInTheDocument();
+
     expect(agents.afterSeqs).toEqual({ c1: [0, 3, 3, 4], c2: [0] });
     expect(live.current({ url: WATCH_C1 })).toBeUndefined();
+
     expect(
       live.current({ url: `${API}/api/events?watch=agent%3Ac2` }),
     ).toBeDefined();
+
     expect(live.current()?.url).toBe(WATCH_A);
     expect(live.mostOpenAtOnce()).toBe(2);
   });
@@ -1214,6 +1352,7 @@ describe('Agent platform web: the stream drops and comes back', () => {
   it('the connection line shows and goes, the re-read after `ready` adds one entry with no repeats, and the tray and the decision card stay', async () => {
     // Arrange: the chat works with a message in the queue and a background agent's open request
     const queued = 'Add the quarter totals';
+
     const ticket = confirmation({
       decisionId: 'd-ticket',
       agentId: 'a1',
@@ -1224,37 +1363,13 @@ describe('Agent platform web: the stream drops and comes back', () => {
       content: { title: 'Export failure' },
       createdAt: fixtureTime(2.5),
     });
-    const firstEntries = [
-      historyEntry({
-        kind: 'task',
-        seq: 1,
-        content: { text: 'Build a sales report' },
-      }),
-      historyEntry({
-        kind: 'model_answer',
-        seq: 2,
-        content: { text: 'Starting.', toolCalls: [] },
-      }),
-    ];
+
     const conversation = serveConversation(
       THREAD,
       conversationView({
         thread: THREAD,
-        chat: {
-          status: 'working',
-          failureReason: null,
-          rootAgentId: 'root',
-          model: 'claude-haiku-4-5',
-          reasoning: 'off',
-          retryable: false,
-          compactable: false,
-          waitReason: null,
-          contextTokens: null,
-          compactionThreshold: 180_000,
-          cli: null,
-          costUsd: 0,
-        },
-        entries: firstEntries,
+        chat: WORKING_CHAT,
+        entries: REPORT_ENTRIES,
         pending: [
           pendingMessage({
             messageId: 'm1',
@@ -1265,6 +1380,7 @@ describe('Agent platform web: the stream drops and comes back', () => {
         decisions: [ticket],
       }),
     );
+
     const { live } = await openConversation('Starting.');
     live.emit('ready', {});
     await waitFor(() => expect(conversation.served).toBe(2));
@@ -1279,13 +1395,16 @@ describe('Agent platform web: the stream drops and comes back', () => {
       offset: 0,
       text: 'Preparing the result',
     });
+
     await waitFor(() =>
       expect(feedItems()).toEqual([...head, 'Answer: Preparing the result']),
     );
+
     live.fail({ closed: true });
 
     // Assert (lost): the connection line stands and the loss is announced once
     expect(await screen.findByText(CONNECTION_LINE)).toBeInTheDocument();
+
     await waitFor(() =>
       expect(spoken).toEqual(['Connection to the server lost']),
     );
@@ -1294,7 +1413,7 @@ describe('Agent platform web: the stream drops and comes back', () => {
     conversation.view = {
       ...conversation.view,
       entries: [
-        ...firstEntries,
+        ...REPORT_ENTRIES,
         historyEntry({
           kind: 'model_answer',
           seq: 3,
@@ -1302,6 +1421,7 @@ describe('Agent platform web: the stream drops and comes back', () => {
         }),
       ],
     };
+
     await waitFor(
       () =>
         expect(live.opened.slice(-2)).toEqual([
@@ -1310,11 +1430,13 @@ describe('Agent platform web: the stream drops and comes back', () => {
         ]),
       { timeout: 3000 },
     );
+
     expect(screen.getByText(CONNECTION_LINE)).toBeInTheDocument();
     live.emit('ready', {});
 
     // Assert (back): the line goes, the recovery is announced once, the feed adds the answer once in place of the draft
     await waitFor(() => expect(screen.queryByText(CONNECTION_LINE)).toBeNull());
+
     await waitFor(() =>
       // An answer without calls ends the work so far, not the turn: the later answer stays in the turn until the next user message.
       expect(feedItems()).toEqual([
@@ -1322,24 +1444,30 @@ describe('Agent platform web: the stream drops and comes back', () => {
         'Answer: Starting. · Preparing the result.',
       ]),
     );
+
     expect(spoken).toEqual([
       'Connection to the server lost',
       'Connection to the server restored',
     ]);
+
     expect(conversation.afterSeqs).toEqual([0, 2, 2]);
 
     // Assert: the tray and the waiting card are still there, taken from the full `pending` and `decisions`
     const queueTray = tray();
     expect(queueTray).not.toBeNull();
+
     expect(
       within(queueTray ?? document.body).getByText('Waiting for delivery · 1'),
     ).toBeInTheDocument();
+
     expect(
       within(queueTray ?? document.body).getByText(queued),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('group', { name: 'Decision needed: create_ticket' }),
     ).toHaveAttribute('data-state', 'open');
+
     expect(live.mostOpenAtOnce()).toBe(1);
   });
 });

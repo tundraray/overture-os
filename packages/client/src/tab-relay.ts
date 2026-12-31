@@ -11,6 +11,7 @@ const RelayedFrameSchema = z.object({
   type: z.enum(['ready', 'change', 'attention', 'notice', 'tasks']),
   data: z.unknown(),
 });
+
 export type RelayedFrame = z.infer<typeof RelayedFrameSchema>;
 
 export type TabRelay = {
@@ -54,19 +55,25 @@ export function createTabRelay({
 
       const join = (userId: string): void => {
         if (!('locks' in navigator)) return;
+
         const name = `live:${userId}`;
         channel = new BroadcastChannel(name);
+
         channel.onmessage = (message: MessageEvent<unknown>) => {
           const frame = RelayedFrameSchema.safeParse(message.data);
           if (frame.success) onFrame(frame.data);
         };
+
         navigator.locks
           .request(name, { signal }, () => {
             if (signal.aborted) return;
+
             leading = true;
+
             logger.info('live: this tab keeps the stream for hidden tabs', {
               userId,
             });
+
             onLead();
             // The lock is held until this promise settles.
             return new Promise<void>((release) => {
@@ -75,8 +82,9 @@ export function createTabRelay({
           })
           .catch((error: unknown) => {
             // Stopping withdraws a request still waiting, which rejects it.
-            if (!signal.aborted)
+            if (!signal.aborted) {
               logger.error('live: waiting for the tab lock failed', { error });
+            }
           });
       };
 
@@ -85,11 +93,14 @@ export function createTabRelay({
         join(user.id);
         return;
       }
+
       const unsubscribe = currentUser.subscribe((state) => {
         if (state.user === null) return;
+
         unsubscribe();
         join(state.user.id);
       });
+
       signal.addEventListener('abort', unsubscribe);
     },
     stop: () => {

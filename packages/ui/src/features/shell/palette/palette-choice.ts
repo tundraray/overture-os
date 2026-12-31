@@ -7,14 +7,20 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPath, useLogger } from '../../../app-platform';
-import { anchorFocusTarget, focusShellTarget } from '../../../focus';
-import { useShellActions } from '../../../lib/shell/shell-actions';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
-import { useExportThread } from '../../../lib/shell/use-export-thread';
-import { useRestoreFromArchive } from '../../../lib/shell/use-restore-from-archive';
-import { useSidebar } from '../../../sidebar';
+import { useSidebar } from '../../../elements';
+import {
+  anchorFocusTarget,
+  focusShellTarget,
+  useAppPath,
+  useLogger,
+} from '../../../lib';
+import {
+  useCopyThreadLink,
+  useExportThread,
+  useRestoreFromArchive,
+  useShellActions,
+  useShellServices,
+} from '../../../lib/shell';
 import { useFeed } from '../../chat/feed/feed-context';
 import {
   useArchivedNotice,
@@ -80,17 +86,20 @@ export function usePaletteChoice({
               place: kind === 'pin' ? 'pinned' : 'dates',
             }),
         );
+
         return;
       case 'archive':
         onRun(
           () =>
             void archiveThread({ id: itemId, remoteId: threadId }).then(
               (done) => {
-                if (done)
+                if (done) {
                   showArchivedNotice(title, () => void restore(threadId));
+                }
               },
             ),
         );
+
         return;
       case 'restore':
         onRun(() => void restore(threadId));
@@ -142,6 +151,7 @@ export function usePaletteChoice({
       case 'view': {
         const tab = views.find((view) => view.kind === command.view);
         if (tab !== undefined) services.panel.open(panelThreadId, tab);
+
         return;
       }
       case 'reopen-tab':
@@ -154,12 +164,14 @@ export function usePaletteChoice({
         const entry = SETTINGS_INDEX.find(
           (candidate) => candidate.label === command.label,
         );
+
         if (entry === undefined) return;
         // Another page focuses the group from its address once it opens; on its own page the group is focused here.
         if (pathname !== entry.path) {
           actions.leaveTo(settingsHref(entry));
           return;
         }
+
         focusShellTarget(
           entry.anchor === null
             ? 'page-title'
@@ -167,6 +179,7 @@ export function usePaletteChoice({
           logger,
           { byCommand: true },
         );
+
         return;
       }
     }
@@ -178,14 +191,17 @@ export function usePaletteChoice({
         const { command } = option;
         if ('threadId' in command) runThreadCommand(command);
         else onRun(() => runGeneralCommand(command));
+
         return;
       }
       case 'match': {
         const { match, position } = option;
+
         onRun(() => {
           services.paletteSearch.open(match, position);
           actions.leaveTo(threadPath(match.threadId));
         });
+
         return;
       }
       case 'retry':
@@ -199,6 +215,7 @@ export function usePaletteChoice({
               sectionId: option.sectionId,
             }),
         );
+
         return;
       case 'new-section':
         goToStep({ kind: 'section-name', threadId: option.threadId });
@@ -207,6 +224,7 @@ export function usePaletteChoice({
         onRun(
           () => void services.places.place(option.threadId, { place: 'dates' }),
         );
+
         return;
       case 'save':
         saveName();

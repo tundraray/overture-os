@@ -6,7 +6,7 @@ import type { HistoryEntry } from '../../session/history-entries';
 import { createToolResultTools } from '../results/tool-result-tools';
 import type { OutsideAgentTool, ToolCaller, ToolRunResult } from '../tool';
 
-import { createReadAgentHistoryTool, historyText } from './read-agent-history';
+import { createReadAgentHistoryTool } from './read-agent-history';
 
 const AT = new Date('2026-12-05T10:00:00.000Z');
 
@@ -29,7 +29,7 @@ const RESULT_BASE = {
   file: null,
 } as const;
 
-describe('historyText keeps the page rules', () => {
+describe('the read history keeps the page rules', () => {
   it.each<[string, Pick<HistoryEntry, 'kind' | 'content'>, string]>([
     [
       'a model answer: text and calls, no reasoning',
@@ -105,8 +105,24 @@ describe('historyText keeps the page rules', () => {
       },
       '',
     ],
-  ])('%s', (_, kindAndContent, expected) => {
-    expect(historyText([entry(3, kindAndContent)])).toBe(expected);
+  ])('%s', async (_, kindAndContent, expected) => {
+    // A visible entry follows, so a history of one hidden entry has a page too.
+    const next = entry(4, {
+      kind: 'agent_message',
+      content: { text: 'next', agentId: 'reader' },
+    });
+
+    const read = await run(historyToolOver([entry(3, kindAndContent), next]), {
+      agentId: 'grandchild',
+      offset: 1,
+    });
+
+    if (read.kind !== 'done') throw new Error('the history was not read');
+
+    // Two lines stand before the history: whose it is and which lines of it the page holds.
+    expect(read.text.split('\n').slice(2).join('\n')).toBe(
+      `${expected}[#4 agent_message from=reader]\nnext\n`,
+    );
   });
 });
 
@@ -151,7 +167,7 @@ const SETTINGS = {
     key: 'tool_result_settings' as const,
     value: {
       storeFromChars: 50_000,
-      previewChars: 2_000,
+      previewChars: 2000,
       readMaxTokens: 25_000,
     },
     updatedAt: null,
@@ -162,22 +178,28 @@ const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
 const tasks = { listTree: async () => TREE };
 
-const historyTool = createReadAgentHistoryTool({
-  tasks,
-  settingsRows: SETTINGS,
-  history: {
-    after: async (agentId) => {
-      // The history of an agent that is not the reader's descendant is never read.
-      if (agentId !== 'grandchild') throw new Error(`read ${agentId}`);
-      return [
-        entry(1, {
-          kind: 'agent_message',
-          content: { text: 'go', agentId: 'reader' },
-        }),
-      ];
+/** `read_agent_history` with the grandchild's history of `entries`. */
+function historyToolOver(entries: HistoryEntry[]): OutsideAgentTool<unknown> {
+  return createReadAgentHistoryTool({
+    tasks,
+    settingsRows: SETTINGS,
+    history: {
+      after: async (agentId) => {
+        // The history of an agent that is not the reader's descendant is never read.
+        if (agentId !== 'grandchild') throw new Error(`read ${agentId}`);
+
+        return entries;
+      },
     },
-  },
-});
+  }) as OutsideAgentTool<unknown>;
+}
+
+const historyTool = historyToolOver([
+  entry(1, {
+    kind: 'agent_message',
+    content: { text: 'go', agentId: 'reader' },
+  }),
+]);
 
 /** Every session, of the reader's tree and of the same owner, holds a stored result under `c1`. */
 const [readResultTool] = createToolResultTools({
@@ -214,7 +236,7 @@ describe('an agent reads only its descendants', () => {
     [
       [
         'the history of a grandchild',
-        historyTool as OutsideAgentTool<unknown>,
+        historyTool,
         { agentId: 'grandchild', offset: 1 },
         {
           kind: 'done',
@@ -226,13 +248,13 @@ describe('an agent reads only its descendants', () => {
       ],
       [
         'the history of a sibling',
-        historyTool as OutsideAgentTool<unknown>,
+        historyTool,
         { agentId: 'sibling', offset: 1 },
         { kind: 'refused', reason: 'unknown_agent' },
       ],
       [
         'the history of a missing agent',
-        historyTool as OutsideAgentTool<unknown>,
+        historyTool,
         { agentId: 'nobody', offset: 1 },
         { kind: 'refused', reason: 'unknown_agent' },
       ],

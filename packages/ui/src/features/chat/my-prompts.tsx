@@ -13,25 +13,30 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { describeApiError } from '@overture-os/client';
 import type { PromptHistoryRow } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ComposerActionRow } from '../../composer-add-menu';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
-import { formatListTime } from '../../formats';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { MarkedTextView } from '../../marked-text';
-import { STAR_ICON_CLASS } from '../../message-actions';
-import { Segments } from '../../segments';
-import { Skeleton } from '../../skeleton';
 import {
+  Button,
+  ComposerActionRow,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  MarkedTextView,
+  Segments,
+  Skeleton,
+  STAR_ICON_CLASS,
+} from '../../elements';
+import {
+  cn,
+  formatListTime,
   useDebouncedValue,
+  useLoadOnView,
+  useLogger,
+  usePagedResource,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useLoadOnView } from '../../use-load-on-view';
-import { usePagedResource, type PagedResource } from '../../use-resource';
-import { cn } from '../../utils';
+  type PagedResource,
+} from '../../lib';
+import { useConversationName, useShellServices } from '../../lib/shell';
 
 /**
  * «Мои промпты»: the user's sent texts, starred first, searched by the server; a chosen row's text goes to the
@@ -70,9 +75,12 @@ export function insertPrompt(
     field instanceof HTMLTextAreaElement
       ? [field.selectionStart, field.selectionEnd]
       : [current.length, current.length];
+
   setText(current.slice(0, start) + text + current.slice(end));
+
   requestAnimationFrame(() => {
     if (!(field instanceof HTMLTextAreaElement)) return;
+
     field.focus();
     field.setSelectionRange(start + text.length, start + text.length);
   });
@@ -139,6 +147,7 @@ function PromptsBody({
   const [scope, setScope] = useState<Scope>('all');
   const q = useDebouncedValue(typed.trim(), USER_SEARCH_DELAY_MS);
   const scopedThread = scope === 'thread' ? (threadId ?? undefined) : undefined;
+
   const list = usePagedResource(
     async (cursor) => {
       const page = await apiClient.listPrompts({
@@ -146,12 +155,15 @@ function PromptsBody({
         threadId: scopedThread,
         cursor: cursor ?? undefined,
       });
+
       return { items: page.prompts, nextCursor: page.nextCursor };
     },
     `${scopedThread ?? ''}:${q}`,
     'web-prompts',
   );
+
   const listRef = useRef<HTMLDivElement>(null);
+
   const rows = (): HTMLElement[] => [
     ...(listRef.current?.querySelectorAll<HTMLElement>(`[${ROW_ATTRIBUTE}]`) ??
       []),
@@ -160,16 +172,21 @@ function PromptsBody({
   // ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'ArrowDown') return;
+
     const first = rows()[0];
     if (first === undefined) return;
+
     event.preventDefault();
     first.focus();
   };
+
   const onListKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+
     const all = rows();
     const at = all.indexOf(event.target as HTMLElement);
     if (at === -1) return;
+
     event.preventDefault();
     const next = at + (event.key === 'ArrowDown' ? 1 : -1);
     if (next < 0) searchRef.current?.focus();
@@ -232,7 +249,7 @@ function PromptsList({
   onChoose: (text: string) => void;
 }) {
   const t = useTranslations('chat.prompts');
-  if (list.status === 'loading')
+  if (list.status === 'loading') {
     return (
       <div className="flex flex-col gap-0.5" aria-busy>
         {[0, 1, 2].map((index) => (
@@ -240,7 +257,8 @@ function PromptsList({
         ))}
       </div>
     );
-  if (list.status === 'error')
+  }
+  if (list.status === 'error') {
     return (
       <div
         role="status"
@@ -252,7 +270,8 @@ function PromptsList({
         </Button>
       </div>
     );
-  if (list.items.length === 0)
+  }
+  if (list.items.length === 0) {
     return searched ? (
       <p
         role="status"
@@ -267,6 +286,7 @@ function PromptsList({
         <p className="text-muted-foreground">{t('emptyHint')}</p>
       </div>
     );
+  }
 
   const starred = list.items.filter((row) => row.starred);
   const sent = list.items.filter((row) => !row.starred);
@@ -290,6 +310,7 @@ function PromptGroup({
 }) {
   const id = useId();
   if (rows.length === 0) return null;
+
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-0.5">
       <span id={id} className="text-muted-foreground text-caption font-medium">
@@ -312,6 +333,7 @@ function PromptGroup({
 function useSetStar() {
   const { apiClient } = useShellServices();
   const logger = useLogger();
+
   return async (
     { threadId, seq }: PromptHistoryRow,
     starred: boolean,
@@ -328,6 +350,7 @@ function useSetStar() {
         seq,
         starred,
       });
+
       throw error;
     }
   };
@@ -352,10 +375,12 @@ function PromptRow({
   const [starred, setStarred] = useState(row.starred);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+
   const title = conversationName({
     id: row.threadId,
     title: row.threadTitle,
   });
+
   const time = formatListTime(format, row.sentAt);
   // The list shows the text on its lines' room: line breaks as spaces, one character each, so the marks stay in place.
   const flat = row.text.replaceAll(/[\r\n]/g, ' ');
@@ -365,12 +390,14 @@ function PromptRow({
     setStarred(next);
     setFailed(false);
     setSaving(true);
+
     try {
       await setStar(row, next);
     } catch {
       setStarred(!next);
       setFailed(true);
     }
+
     setSaving(false);
   };
 
@@ -421,7 +448,7 @@ function PromptRow({
 /** The end of the list while there is a next page: «Loading…», or «Try again» after a failure. */
 function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
   const t = useTranslations('chat.prompts');
-  if (list.loadMoreError !== undefined)
+  if (list.loadMoreError !== undefined) {
     return (
       <div
         role="status"
@@ -433,6 +460,8 @@ function MoreRows({ list }: { list: PagedResource<PromptHistoryRow> }) {
         </Button>
       </div>
     );
+  }
+
   return <LoadingRow onView={list.loadMore} />;
 }
 

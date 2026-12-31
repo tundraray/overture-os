@@ -5,8 +5,7 @@ import type { Logger } from '@overture-os/common';
 import type { ModelCallPurpose, ModelPrice } from '@overture-os/contracts';
 import { RuntimeModelCallsRepository } from '@overture-os/db';
 
-import type { Clock } from '../clock';
-import { CLOCK, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_LOGGER } from '../runtime.tokens';
 
 import { callCostUsd, type CallUsage } from './model-cost';
 import { monthWindowUtc } from './month';
@@ -50,7 +49,6 @@ export class TokenLedger {
   constructor(
     @Inject(RuntimeModelCallsRepository)
     private readonly rows: RuntimeModelCallsRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUNTIME_LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'ledger' });
@@ -60,6 +58,7 @@ export class TokenLedger {
   async record(call: ModelCallRecord): Promise<RecordedCall> {
     const costUsd = callCostUsd(call.price, call.usage);
     const callId = randomUUID();
+
     await this.rows.insert({
       callId,
       ownerId: call.ownerId,
@@ -71,8 +70,9 @@ export class TokenLedger {
       cacheWriteTokens: call.usage.cacheWriteTokens,
       costUsd,
       purpose: call.purpose,
-      calledAt: this.clock.now(),
+      calledAt: new Date(),
     });
+
     this.logger.info('model call recorded', {
       callId,
       ownerId: call.ownerId,
@@ -82,6 +82,7 @@ export class TokenLedger {
       ...call.usage,
       costUsd,
     });
+
     return { callId, costUsd };
   }
 
@@ -106,6 +107,7 @@ export class TokenLedger {
       ownerId,
       monthWindowUtc(month),
     );
+
     return new Map(spent.map((row) => [row.model, Number(row.costUsd)]));
   }
 }

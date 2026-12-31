@@ -86,6 +86,7 @@ function sdkFailureReason(error: SdkError): McpFailureReason {
   if (PROTOCOL_ERROR_CODES.has(error.code)) {
     return 'protocol_error';
   }
+
   return 'client_error';
 }
 
@@ -94,10 +95,13 @@ function sdkFailureReason(error: SdkError): McpFailureReason {
  * of the SDK carries the server's response body.
  */
 export function failureName(error: unknown): string {
-  if (error instanceof SdkHttpError)
+  if (error instanceof SdkHttpError) {
     return `${error.name}:${error.code}:${error.status}`;
-  if (error instanceof OAuthError || error instanceof SdkError)
+  }
+  if (error instanceof OAuthError || error instanceof SdkError) {
     return `${error.name}:${error.code}`;
+  }
+
   return error instanceof Error ? error.name : typeof error;
 }
 
@@ -125,6 +129,7 @@ export function transportFailureReason(
   ) {
     return 'protocol_error';
   }
+
   return undefined;
 }
 
@@ -143,9 +148,11 @@ export function mcpFailureReason(
       ? { kind: 'failure', reason: 'unauthorized' }
       : { kind: 'auth_required' };
   }
+
   const reason = transportFailureReason(error);
   if (reason === undefined) {
     throw error;
   }
+
   return { kind: 'failure', reason };
 }

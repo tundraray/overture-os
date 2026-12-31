@@ -20,6 +20,7 @@ const agentContent = {
   agents: [],
   tools: [],
 };
+
 const agent = {
   kind: 'agent',
   name: 'payment triage',
@@ -31,6 +32,7 @@ const withAgent = (content: Record<string, unknown>) => ({
   ...agent,
   content: { ...agentContent, ...content },
 });
+
 // The body schema is the 400 boundary that keeps an ambiguous record from reaching the service.
 describe('record body: a name is one plain line and a server list names each server once', () => {
   it.each<{
@@ -84,7 +86,9 @@ const subagent = {
   maxTurns: 20,
   maxRuns: 3,
 };
+
 const subagentNamed = (name: string) => ({ ...subagent, name });
+
 const deepAgentContent = {
   prompt: 'Review the incident as a team.',
   servers: [],
@@ -93,10 +97,12 @@ const deepAgentContent = {
   subagents: [subagent],
   finalSubagent: null,
 };
+
 const deepAgent = (content: Record<string, unknown>) => ({
   ...deepAgentContent,
   ...content,
 });
+
 const part = (name: string) => ({
   name,
   description: 'When the runbook is needed.',
@@ -198,6 +204,7 @@ describe('the agent a name starts among agents of one name', () => {
       name: 'Anya',
       disabled: false,
     };
+
     const named = (
       label: string,
       whose: Pick<NameCandidate, 'mine' | 'author'>,
@@ -208,12 +215,14 @@ describe('the agent a name starts among agents of one name', () => {
       builtinKey: null,
       ...whose,
     });
+
     // In the order of the library list: the earliest created first.
     const others = [
       named('system', { mine: false, author: null }),
       named('colleague', { mine: false, author }),
       named('later colleague', { mine: false, author }),
     ];
+
     const own = named('own', { mine: true, author });
 
     expect({
@@ -231,6 +240,7 @@ describe('deep agent procedure references', () => {
     description: name,
     type: 'string',
   });
+
   const script = {
     name: 'collect',
     description: 'Collect the logs.',
@@ -240,14 +250,17 @@ describe('deep agent procedure references', () => {
     class: 'read',
     owner: null,
   };
+
   const inputRef = { kind: 'input', field: 'customer' };
   const logsRef = { kind: 'operation', operationId: 'collect', field: 'logs' };
+
   const collect = {
     id: 'collect',
     kind: 'script',
     script: 'collect',
     inputs: [{ name: 'customer', from: inputRef }],
   };
+
   const analyze = {
     id: 'analyze',
     kind: 'task',
@@ -256,6 +269,7 @@ describe('deep agent procedure references', () => {
     inputs: [{ name: 'logs', from: logsRef }],
     outputs: [field('cause'), field('source')],
   };
+
   const procedure = {
     name: 'investigate',
     description: 'Investigate the payment failure.',
@@ -274,6 +288,7 @@ describe('deep agent procedure references', () => {
       ],
     },
   };
+
   const valid = { scripts: [script], procedures: [procedure] };
 
   it('keeps a valid mixed procedure in the parsed version', () => {
@@ -390,6 +405,7 @@ describe('deep agent procedure references', () => {
     },
   ])('$label', ({ content, path }) => {
     const result = DeepAgentContentSchema.safeParse(deepAgent(content));
+
     expect(result.error?.issues).toContainEqual(
       expect.objectContaining({ code: 'custom', path }),
     );

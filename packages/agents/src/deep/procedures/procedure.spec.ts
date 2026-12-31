@@ -115,9 +115,11 @@ describe('procedure sequence', () => {
   it('uses the strict typed tool schema', () => {
     const { argsSchema } = procedureTool(definition);
     expect(argsSchema.safeParse(parent.args).success).toBe(true);
+
     expect(argsSchema.safeParse({ input: { customer: 1 } }).success).toBe(
       false,
     );
+
     expect(
       argsSchema.safeParse({ input: { customer: 'A', extra: 1 } }).success,
     ).toBe(false);
@@ -126,6 +128,7 @@ describe('procedure sequence', () => {
   it('binds only checked fields and resumes a committed call without opening it twice', () => {
     const next = (calls: CallState[]) =>
       nextProcedureAction(definition, parent, calls, 'coordinator');
+
     expect(next([])).toEqual({
       kind: 'open',
       operationId: 'collect',
@@ -135,6 +138,7 @@ describe('procedure sequence', () => {
         args: { input: { customer: 'A' } },
       },
     });
+
     const pending = operation('collect');
     expect(next([pending])).toEqual({ kind: 'run', call: pending });
 
@@ -142,8 +146,10 @@ describe('procedure sequence', () => {
       count: 4,
       extra: 'ignored',
     });
+
     expect(checked).toEqual({ kind: 'valid', fields: { count: 4 } });
     const collected = operation('collect', result('collect', checked));
+
     expect(next([collected])).toMatchObject({
       kind: 'open',
       operationId: 'analyze',
@@ -155,6 +161,7 @@ describe('procedure sequence', () => {
         },
       },
     });
+
     const analyzed = operation(
       'analyze',
       result(
@@ -166,6 +173,7 @@ describe('procedure sequence', () => {
         ),
       ),
     );
+
     expect(next([collected, analyzed])).toEqual({
       kind: 'completed',
       values: { cause: 'timeout' },
@@ -185,6 +193,7 @@ describe('procedure sequence', () => {
       interruption: 'restarted',
       procedureValue: undefined,
     };
+
     expect(
       nextProcedureAction(
         definition,
@@ -205,7 +214,9 @@ describe('procedure sequence', () => {
     const bad = projectOperation(definition.operations[0]!, scripts, {
       count: '4',
     });
+
     expect(bad.kind).toBe('invalid');
+
     expect(
       nextProcedureAction(
         definition,
@@ -218,14 +229,17 @@ describe('procedure sequence', () => {
       operationId: 'collect',
       completed: [],
     });
+
     const collected = operation(
       'collect',
       result('collect', { kind: 'valid', fields: { count: 4 } }),
     );
+
     const failed = operation(
       'analyze',
       result('analyze', { kind: 'invalid', reason: 'missing cause' }),
     );
+
     expect(
       nextProcedureAction(
         definition,
@@ -251,12 +265,15 @@ describe('stored procedure results', () => {
 
   it('preserves an existing full result and never stores invalid fields', () => {
     const full = { value: { count: 4 }, text: 'original' };
+
     expect(
       procedureStoredResult({ kind: 'valid', fields: { count: 4 } }, full),
     ).toBe(full);
+
     expect(
       procedureStoredResult({ kind: 'invalid', reason: 'missing' }, null),
     ).toBeUndefined();
+
     expect(procedureStoredResult(undefined, undefined)).toBeUndefined();
   });
 });

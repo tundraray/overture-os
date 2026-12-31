@@ -2,10 +2,9 @@
 
 import type { ThreadFilesResponse } from '@overture-os/contracts';
 
-import { ConversationFiles } from '../../conversation-files';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { useResource, type Resource } from '../../use-resource';
+import { ConversationFiles } from '../../elements';
+import { useResource, type Resource } from '../../lib';
+import { useReloadOnThreadChange, useShellServices } from '../../lib/shell';
 
 import { FileListRow } from './conversation-file';
 
@@ -19,6 +18,7 @@ export function useThreadFiles(
   threadId: string | null,
 ): Resource<ThreadFilesResponse> {
   const { apiClient } = useShellServices();
+
   const files = useResource(
     () =>
       threadId === null
@@ -27,6 +27,7 @@ export function useThreadFiles(
     threadId ?? '',
     'files',
   );
+
   useReloadOnThreadChange(threadId, files.reload);
   return files;
 }

@@ -17,11 +17,9 @@ import {
   type RuntimeTaskRow,
 } from '@overture-os/db';
 
-import type { CancelTimer, Clock } from '../clock';
-import { CrashPoints } from '../crash-points';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { readRunningLimit } from '../tasks/running-limit';
 import {
   RunningTaskRegistry,
@@ -64,9 +62,11 @@ interface ClaimedTask {
 /** A promise with its resolve, to race the shutdown against steps in flight. */
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve: () => void = () => undefined;
+
   const promise = new Promise<void>((done) => {
     resolve = done;
   });
+
   return { promise, resolve };
 }
 
@@ -83,7 +83,7 @@ export class Dispatcher {
   /** Slots taken by claims in flight and running steps. */
   private busySlots = 0;
   private readonly steps = new Set<Promise<void>>();
-  private cancelTick: CancelTimer | undefined;
+  private tickTimer: NodeJS.Timeout | undefined;
   private tickInFlight: Promise<void> | undefined;
   private tickRequested = false;
   private loopFailures = 0;
@@ -99,7 +99,6 @@ export class Dispatcher {
     @Inject(DATABASE_CONNECTION)
     private readonly connection: DatabaseConnection,
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUNTIME_LOGGER) logger: Logger,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
     @Inject(Tasks) private readonly tasks: Tasks,
@@ -108,7 +107,6 @@ export class Dispatcher {
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
     @Inject(StepCommitter) private readonly committer: StepCommitter,
-    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
     @Inject(SettingsRepository)
     private readonly settingsRows: SettingsRepository,
   ) {
@@ -117,6 +115,7 @@ export class Dispatcher {
 
   start(): void {
     if (this.started) return;
+
     this.started = true;
     this.shutdownSignal = deferred();
     this.schedule(0);
@@ -129,8 +128,7 @@ export class Dispatcher {
    */
   async shutdown(): Promise<void> {
     this.started = false;
-    this.cancelTick?.();
-    this.cancelTick = undefined;
+    clearTimeout(this.tickTimer);
     await this.tickInFlight;
     this.shutdownSignal.resolve();
     await this.running.abortAll('shutdown');
@@ -155,29 +153,31 @@ export class Dispatcher {
   }
 
   private schedule(delayMs: number): void {
-    this.cancelTick?.();
-    this.cancelTick = this.clock.setTimer(delayMs, () => {
-      this.cancelTick = undefined;
+    clearTimeout(this.tickTimer);
+
+    this.tickTimer = setTimeout(() => {
       this.tickInFlight = this.tick().finally(() => {
         this.tickInFlight = undefined;
       });
-    });
+    }, delayMs);
   }
 
   private async tick(): Promise<void> {
-    const { config, logger } = this;
-    let delay = config.pollMs;
+    let delay = this.config.pollMs;
+
     try {
       await this.listen();
       await this.claimFreeSlots();
       this.loopFailures = 0;
     } catch (error) {
       this.loopFailures += 1;
-      delay = backoffDelay(config.pollMs, this.loopFailures);
-      logger.error('dispatcher tick failed', { error, retryInMs: delay });
+      delay = backoffDelay(this.config.pollMs, this.loopFailures);
+      this.logger.error('dispatcher tick failed', { error, retryInMs: delay });
     }
+
     if (!this.started) return;
     if (this.tickRequested && this.loopFailures === 0) delay = 0;
+
     this.tickRequested = false;
     this.schedule(delay);
   }
@@ -186,12 +186,15 @@ export class Dispatcher {
     while (this.started && this.busySlots < this.config.concurrency) {
       this.busySlots += 1;
       let claimed: ClaimedTask | undefined;
+
       try {
         claimed = await this.claimNext();
       } finally {
         if (!claimed) this.busySlots -= 1;
       }
+
       if (!claimed) return;
+
       const freeSlot = this.slotFreer();
       this.track(this.runStep(claimed, freeSlot), freeSlot);
     }
@@ -199,6 +202,7 @@ export class Dispatcher {
 
   private track(step: Promise<void>, freeSlot: () => void): void {
     this.steps.add(step);
+
     void step.finally(() => {
       this.steps.delete(step);
       freeSlot();
@@ -208,8 +212,10 @@ export class Dispatcher {
   /** Frees one taken slot and ticks, once: at the step's end or earlier through `yieldSlot`. */
   private slotFreer(): () => void {
     let freed = false;
+
     return () => {
       if (freed) return;
+
       freed = true;
       this.busySlots -= 1;
       this.wake();
@@ -227,48 +233,43 @@ export class Dispatcher {
    * commits, so the recovery sweeper never takes a step of this process for a lost one.
    */
   private async claimNext(): Promise<ClaimedTask | undefined> {
-    const {
-      db,
-      handlers,
-      tasks,
-      taskRows,
-      inbox,
-      running,
-      crashPoints,
-      settingsRows,
-      logger,
-    } = this;
-    const types = handlers.types();
+    const types = this.handlers.types();
     if (types.length === 0) return undefined;
+
     const entered: { handle?: RunningStepHandle } = {};
+
     try {
-      const claimed = await withTxRetry(
-        { db, logger, operation: 'step.claim' },
+      return await withTxRetry(
+        { db: this.db, logger: this.logger, operation: 'step.claim' },
         async () => {
           // A repeat after a deadlock: the rolled-back claim runs no step.
           entered.handle?.release();
           entered.handle = undefined;
-          const perOwner = await readRunningLimit(settingsRows);
-          const taskId = await taskRows.findReady(types, perOwner);
+          const perOwner = await readRunningLimit(this.settingsRows);
+          const taskId = await this.taskRows.findReady(types, perOwner);
           if (!taskId) {
             // Nothing ready, or every queued task's owner fills the limit.
-            if (perOwner > 0) logger.debug('claim found no task', { perOwner });
+            if (perOwner > 0) {
+              this.logger.debug('claim found no task', { perOwner });
+            }
+
             return undefined;
           }
+
           // The guard re-checks `queued`.
-          const task = await tasks.transition(
+          const task = await this.tasks.transition(
             { taskId, from: [queued] },
             { kind: 'claim' },
           );
+
           if (!task) return undefined;
-          const handle = running.register(task);
+
+          const handle = this.running.register(task);
           entered.handle = handle;
-          const messages = await inbox.loadPending(taskId);
+          const messages = await this.inbox.loadPending(taskId);
           return { task, messages, handle };
         },
       );
-      if (claimed) crashPoints.hit('step.after-claim');
-      return claimed;
     } catch (error) {
       // The claim rolled back: no step runs.
       entered.handle?.release();
@@ -286,28 +287,31 @@ export class Dispatcher {
     freeSlot: () => void,
   ): Promise<void> {
     const { task, messages, handle } = claimed;
+
     const step = new TaskStepContext(
       {
         db: this.db,
         tasks: this.tasks,
         inbox: this.inbox,
-        crashPoints: this.crashPoints,
         logger: this.logger,
       },
       {
         task,
         messages,
         signal: handle.signal,
-        deadline: this.clock.now().getTime() + this.config.stepMs,
+        deadline: Date.now() + this.config.stepMs,
         freeSlot,
       },
     );
+
     const startedAt = Date.now();
+
     step.logger.info('step started', {
       messageIds: step.messageIds,
       recoveries: task.recoveries,
       resumedAfterLoss: step.resumedAfterLoss,
     });
+
     try {
       const execution = await this.execute(step, handle);
       await this.settle(step, execution, startedAt);
@@ -330,14 +334,15 @@ export class Dispatcher {
     step: TaskStepContext,
     handle: RunningStepHandle,
   ): Promise<Execution> {
-    const { handlers, clock, config } = this;
     const run: Promise<HandlerEnd> = Promise.resolve()
       .then(() => {
-        const handler = handlers.get(step.type);
-        if (!handler)
+        const handler = this.handlers.get(step.type);
+        if (!handler) {
           throw new Error(
             `No handler is registered for task type "${step.type}"`,
           );
+        }
+
         return handler.step(step);
       })
       .then(
@@ -345,40 +350,47 @@ export class Dispatcher {
         (error: unknown): HandlerEnd => ({ kind: 'threw', error }),
       );
 
-    let cancelLimit: CancelTimer | undefined;
+    let limitTimer: NodeJS.Timeout | undefined;
+
     const timedOut = new Promise<Execution>((resolve) => {
-      cancelLimit = clock.setTimer(config.stepMs, () => {
+      limitTimer = setTimeout(() => {
         handle.abort('step_timeout');
         resolve({ kind: 'timed_out' });
-      });
+      }, this.config.stepMs);
     });
+
     const shutdown = this.shutdownSignal.promise.then(
       () => 'shutdown' as const,
     );
+
     try {
       const first = await Promise.race([run, timedOut, shutdown]);
       if (first !== 'shutdown') return first;
+
       handle.abort('shutdown');
       return await this.withinGrace(run);
     } finally {
-      cancelLimit?.();
+      clearTimeout(limitTimer);
     }
   }
 
   /** The handler's end within `RUNTIME_SHUTDOWN_GRACE_MS`, else `shut_down`. */
   private async withinGrace(run: Promise<HandlerEnd>): Promise<Execution> {
-    let cancel: CancelTimer | undefined;
+    let graceTimer: NodeJS.Timeout | undefined;
+
     const grace = new Promise<Execution>((resolve) => {
-      cancel = this.clock.setTimer(this.config.shutdownGraceMs, () =>
-        resolve({ kind: 'shut_down' }),
+      graceTimer = setTimeout(
+        () => resolve({ kind: 'shut_down' }),
+        this.config.shutdownGraceMs,
       );
     });
+
     try {
       const end = await Promise.race([run, grace]);
       // An exception after the shutdown signal is the handler giving up the step, not a failure.
       return end.kind === 'threw' ? { kind: 'shut_down' } : end;
     } finally {
-      cancel?.();
+      clearTimeout(graceTimer);
     }
   }
 
@@ -400,14 +412,17 @@ export class Dispatcher {
             durationMs: Date.now() - startedAt,
             error: execution.error,
           });
+
           return;
         }
+
         await this.committer.fail(
           step,
           FAILURE.handler_error,
           execution.error,
           startedAt,
         );
+
         return;
       case 'timed_out':
         await this.committer.fail(
@@ -416,6 +431,7 @@ export class Dispatcher {
           new Error(`The step ran past ${this.config.stepMs} ms`),
           startedAt,
         );
+
         return;
       case 'shut_down':
         await this.requeue(step, startedAt);
@@ -428,16 +444,15 @@ export class Dispatcher {
     step: TaskStepContext,
     startedAt: number,
   ): Promise<void> {
-    const { db, tasks } = this;
     const row = await withTxRetry(
       {
-        db,
+        db: this.db,
         logger: step.logger,
         operation: 'step.requeue',
         taskId: step.taskId,
       },
       () =>
-        tasks.transition(
+        this.tasks.transition(
           { taskId: step.taskId, from: [running], attempt: step.attempt },
           {
             kind: 'set',
@@ -447,6 +462,7 @@ export class Dispatcher {
           },
         ),
     );
+
     const durationMs = Date.now() - startedAt;
     if (!row) {
       step.logger.warn(
@@ -456,8 +472,10 @@ export class Dispatcher {
           outcome: 'rejected',
         },
       );
+
       return;
     }
+
     step.logger.warn('step requeued on shutdown', {
       from: running,
       to: row.status,
@@ -476,11 +494,11 @@ export class Dispatcher {
    * logs: the poll goes on.
    */
   private async listen(): Promise<void> {
-    const { connection, logger } = this;
     if (this.releaseListener || !this.started) return;
+
     try {
       this.releaseListener = await listenChannel(
-        connection.pool,
+        this.connection.pool,
         [RUNTIME_TREE_CHANNEL],
         {
           onPayload: (payload) => {
@@ -489,14 +507,18 @@ export class Dispatcher {
           },
           onLost: (error) => {
             this.releaseListener = undefined;
-            logger.warn('listen connection lost, polling until it is back', {
-              error,
-            });
+
+            this.logger.warn(
+              'listen connection lost, polling until it is back',
+              {
+                error,
+              },
+            );
           },
         },
       );
     } catch (error) {
-      logger.warn('listen failed, polling only', { error });
+      this.logger.warn('listen failed, polling only', { error });
     }
   }
 }

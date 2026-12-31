@@ -20,7 +20,7 @@
 
 #### KD-2: Действующие права вычисляет одна чистая функция `effectiveAccess` при каждом запросе из ролей сотрудника и строк прав; хранимого «итога» нет
 
-Функция получает роли сотрудника (`IdentityDirectory.rolesOf`), разрешения этих ролей, личные разрешения и личные запреты и отвечает на три вопроса: доступен ли инструмент сервера, доступна ли модель и какова действующая квота с её слагаемыми. Об инструменте функция отвечает по уровням доступа, которые выводит из строк, правилом покрытия ([design-access-levels.md](./design-access-levels.md), KD-1, KD-3). Запрет модели закрывает модель, и любой личный запрет сильнее любого разрешения. Квоты всех разрешений модели складываются, а одно разрешение без квоты снимает предел.
+Функция получает роли сотрудника (`IdentityRolesRepository.ofUser`: назначенные и «Все пользователи»), разрешения этих ролей, личные разрешения и личные запреты и отвечает на три вопроса: доступен ли инструмент сервера, доступна ли модель и какова действующая квота с её слагаемыми. Об инструменте функция отвечает по уровням доступа, которые выводит из строк, правилом покрытия ([design-access-levels.md](./design-access-levels.md), KD-1, KD-3). Запрет модели закрывает модель, и любой личный запрет сильнее любого разрешения. Квоты всех разрешений модели складываются, а одно разрешение без квоты снимает предел.
 
 Этой же функцией пользуются проверка вызова и страница «Мой доступ», поэтому они не расходятся (FR-18). Функция — экземпляр паттерна [pure-decision.md](../../code-system/patterns/pure-decision.md), и все её правила проверяет один табличный тест. Хранимой таблицы действующих прав нет: она была бы вторым местом правды, которое расходится с ролями при сбое посреди пересчёта.
 
@@ -62,7 +62,7 @@
 
 - **Part**: `access`
 - **Covers**: FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23; NFR-04; NFR-03 для маршрутов этой части
-- **Depends on**: [design-identity.md#contract-definitions](./design-identity.md#contract-definitions) — `IdentityDirectory.rolesOf` и `isActive`, внешние ключи на `identity_roles` и `identity_users`, `AuditLog.record`, `@AdminOnly()`, `req.user.id`, вход в тестах; [design-mcp-connect.md#contract-definitions](./design-mcp-connect.md#contract-definitions) — места, где пакет спрашивает права на инструменты, набор агента, ссылка права на пару «сервер — инструмент» текстом, список инструментов реестра
+- **Depends on**: [design-identity.md#contract-definitions](./design-identity.md#contract-definitions) — `IdentityDirectory.isActive`, роли сотрудника из `IdentityRolesRepository.ofUser`, внешние ключи на `identity_roles` и `identity_users`, `AuditLog.record`, `@AdminOnly()`, `req.user.id`, вход в тестах; [design-mcp-connect.md#contract-definitions](./design-mcp-connect.md#contract-definitions) — места, где пакет спрашивает права на инструменты, набор агента, ссылка права на пару «сервер — инструмент» текстом, список инструментов реестра
 - **Prerequisite ADRs**: [ADR-0001](../../adr/ADR-0001-durable-runtime-owner.md), [ADR-0003](../../adr/ADR-0003-drizzle-data-layer.md) (свои таблицы в схеме `app`, Drizzle), [ADR-0004](../../adr/ADR-0004-agent-framework-packages.md) (пакеты не читают окружение, порты параметрами), [ADR-0012](../../adr/ADR-0012-closed-api-and-server-issued-employee-id.md) (UUID сотрудника выдаёт сервер), [ADR-0024](../../adr/ADR-0024-every-reference-is-a-foreign-key.md) (каждая ссылка, в том числе столбцы владельца и `access_grants.server`, — внешний ключ), [ADR-0014](../../adr/ADR-0014-mcp-registry-owned-by-agents.md) (реестр MCP в пакете `agents`), [ADR-0015](../../adr/ADR-0015-access-gate-and-model-catalogue.md) (порт `AccessGate` и каталог), [ADR-0017](../../adr/ADR-0017-run-snapshots-from-library.md) (модель в снимке запуска), [ADR-0018](../../adr/ADR-0018-model-id-provider-prefix.md) (id модели с провайдером)
 - **Sibling parts**: `identity` (FR-01–FR-04, FR-06–FR-08, FR-11, FR-32, FR-33), `mcp-connect` (FR-12–FR-15), `admin` (FR-24–FR-29, FR-31)
 
@@ -238,7 +238,7 @@ flowchart TB
         client["2 · ModelClient<br/>проверка до вызова"]
         access["3 · AccessService<br/>реализует AccessGate"]
         rule["4 · modelVerdict<br/>права и квота"]
-        ident["IdentityDirectory<br/>включён, роли"]
+        ident["IdentityDirectory<br/>включён ли"]
         ledger["TokenLedger<br/>расход, стоимость"]
     end
     db[("Postgres")]
@@ -252,10 +252,10 @@ flowchart TB
     client e6@-->|"вызов"| llm
     llm e7@-->|"ответ"| client
     client e8@-->|"ответ или не начат"| step
-    access -.->|"роли"| ident
+    access -.->|"включён ли"| ident
     access -.->|"расход за месяц"| ledger
     client -.->|"строка по цене"| ledger
-    access -.->|"права, каталог"| db
+    access -.->|"роли, права, каталог"| db
     classDef entry fill:#ffffff,stroke:#1f2937,stroke-width:1.5px,color:#1a1a1a
     classDef changed fill:#fde8e8,stroke:#dc2626,stroke-width:2px,color:#1a1a1a
     classDef new fill:#e6f4ea,stroke:#16a34a,stroke-width:2px,color:#1a1a1a
@@ -284,7 +284,7 @@ flowchart TB
 
 - Шаг агента спрашивает `AccessGate.model` один раз и передаёт вердикт в `ModelClient.call`; `completeText` работает вне шага и спрашивает порт сам. При вердикте «можно» `ModelClient` берёт подключение провайдера ([model-providers design-core](../model-providers/design-core.md), KD-2), вызывает модель и за каждую попытку, дошедшую до провайдера, передаёт цену из вердикта в `TokenLedger.record` (KD-3). При любом другом вердикте `ModelClient` не вызывает модель и возвращает шагу результат «вызов не начат»; `completeText` в этом случае бросает ошибку, и сервис заголовков записывает её в лог записью уровня info с причиной отказа.
 - Шаг модели и шаг сжатия превращают результат «вызов не начат» в итог `fail` с причиной вердикта — `owner_disabled`, `quota_exhausted`, `model_not_allowed`, `model_not_connected` или `no_models_allowed` — и, кроме `owner_disabled`, зовут хук `audit` (KD-5, KD-6). Шаг инструментов так же завершает агента, если `AccessGate.tools` ответил `owner_disabled`.
-- `AccessService` читает сотрудника (`IdentityDirectory.isActive`, `rolesOf`), права его ролей и его личные права одним запросом, строку каталога и, только для модели с квотой, расход за месяц (`TokenLedger.monthSpendByModel`). Вердикт отвечает `modelVerdict` над ответом `effectiveAccess`, с ценой из каталога.
+- `AccessService` читает, включён ли сотрудник (`IdentityDirectory.isActive`), его роли (`IdentityRolesRepository.ofUser`), права этих ролей и личные права одним запросом, строку каталога и, только для модели с квотой, расход за месяц (`TokenLedger.monthSpendByModel`). Вердикт отвечает `modelVerdict` над ответом `effectiveAccess`, с ценой из каталога.
 
 #### Как `AccessGate` решает о вызове модели
 
@@ -643,3 +643,4 @@ sequenceDiagram
 | 1.11 | 2026-12-06 | Сверка с кодом: права в списках серверов спрашивает `McpAccounts`; порт спрашивают при сборке набора хода и на вызов из кода |
 | 1.12 | 2026-12-13 | Сверка с кодом: вердикт `AccessGate.model` спрашивает шаг агента и передаёт в `ModelClient.call`; `completeText` спрашивает сам |
 | 1.13 | 2026-12-30 | По коду: в аудит идут отказы MCP-вызовов только по аргументам; отказ `start_agent` по имени и проверка вызова из скрипта (`CodeCalls.call`) |
+| 1.14 | 2026-12-31 | По коду: роли сотрудника `AccessService` читает из `IdentityRolesRepository.ofUser` |

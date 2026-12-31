@@ -13,13 +13,21 @@ import { useTranslations } from 'use-intl';
 
 import { COMMENT_TEXT_MAX_LENGTH } from '@overture-os/contracts';
 
-import { Button } from '../../../button';
-import { Textarea } from '../../../textarea';
-import { isFinePointer } from '../../../use-media-query';
+import { Button, Textarea } from '../../../elements';
+import { isFinePointer } from '../../../lib';
 
 import type { SendRefusal } from './use-comments';
 
 const FORM_BUTTON = 'max-md:h-9 touch:h-9';
+
+function shownError(
+  stale: boolean,
+  refusal: SendRefusal | null,
+): SendRefusal | null {
+  if (stale) return 'textChanged';
+
+  return refusal === 'textChanged' ? null : refusal;
+}
 
 /** The field of a comment or a reply: Enter sends, Shift+Enter starts a line; under a finger Enter starts a line too. */
 export function CommentForm({
@@ -47,11 +55,9 @@ export function CommentForm({
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<SendRefusal | null>(null);
-  const error = stale
-    ? 'textChanged'
-    : refusal === 'textChanged'
-      ? null
-      : refusal;
+
+  const error = shownError(stale, refusal);
+
   const trimmed = text.trim();
   const quoteId = `${id}-quote`;
   const errorId = `${id}-error`;
@@ -63,11 +69,13 @@ export function CommentForm({
 
   async function send(): Promise<void> {
     if (sending || stale || trimmed === '') return;
+
     setSending(true);
     setRefusal(null);
     setRefusal(await onSend(trimmed));
     setSending(false);
   }
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape' && trimmed === '') {
@@ -75,6 +83,7 @@ export function CommentForm({
       onCancel();
     }
     if (event.key !== 'Enter' || event.shiftKey || !isFinePointer()) return;
+
     event.preventDefault();
     void send();
   };

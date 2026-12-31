@@ -46,8 +46,10 @@ async function settingsRow(key: SettingsKey): Promise<SettingsRow> {
     `SELECT value, updated_at AS "updatedAt", updated_by AS "updatedBy" FROM app.settings WHERE key = $1`,
     [key],
   );
+
   const [row] = rows;
   if (row === undefined) throw new Error(`no settings row ${key}`);
+
   return row;
 }
 
@@ -72,6 +74,7 @@ async function settingsAudit(
       WHERE kind = 'admin_change' AND object_type = $1 ORDER BY at, id`,
     [key],
   );
+
   return rows;
 }
 
@@ -103,14 +106,14 @@ const KEY_CASES: readonly KeyCase[] = [
     schema: ToolResultSettingsSchema,
     valid: () => ({
       storeFromChars: 60_000,
-      previewChars: 3_000,
+      previewChars: 3000,
       readMaxTokens: 30_000,
     }),
     // The preview is not shorter than the saving threshold.
     refused: {
       body: {
-        storeFromChars: 3_000,
-        previewChars: 3_000,
+        storeFromChars: 3000,
+        previewChars: 3000,
         readMaxTokens: 30_000,
       },
       status: 400,
@@ -136,6 +139,7 @@ describe('data-model / schema: settings are written through one service', () => 
     harness = await createTestApp();
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     userIds.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: CHAT_MODEL, ...HAIKU_TEST_PRICES },
       embedding: { id: EMBEDDING_MODEL, inputUsdPerMTok: 0.02, dimensions: 8 },
@@ -146,12 +150,14 @@ describe('data-model / schema: settings are written through one service', () => 
     try {
       await restoreModels?.();
     } finally {
-      if (harness !== undefined)
+      if (harness !== undefined) {
         await removeRunRows(harness.pool, {
           models: [CHAT_MODEL, EMBEDDING_MODEL],
           roles: [],
           users: userIds,
         });
+      }
+
       await harness?.close();
     }
   }, TEST_TIMEOUT_MS);
@@ -189,14 +195,17 @@ describe('data-model / schema: settings are written through one service', () => 
       for (const row of KEY_CASES) {
         const original = await settingsRow(row.key);
         const auditBefore = (await settingsAudit(row.key)).length;
+
         try {
           // A valid value: the row is replaced with its time and author, one admin_change with the before and after values.
           const valid = row.valid(original.value);
+
           const saved = await expectBody(
             apiRequest(app, admin, 'put', row.route, valid),
             200,
             row.schema,
           );
+
           expect(saved, row.key).toMatchObject(valid);
           const written = await settingsRow(row.key);
           expect(written.value, row.key).toEqual(valid);
@@ -204,6 +213,7 @@ describe('data-model / schema: settings are written through one service', () => 
           expect(written.updatedBy, row.key).toBe(admin.id);
           const audit = await settingsAudit(row.key);
           expect(audit, row.key).toHaveLength(auditBefore + 1);
+
           expect(audit.at(-1), row.key).toEqual({
             actor: admin.id,
             before: original.value,
@@ -212,12 +222,15 @@ describe('data-model / schema: settings are written through one service', () => 
 
           // A refused value: the answer of its border, neither the row nor the audit changes.
           if (row.refused === undefined) continue;
+
           const refused = await expectError(
             apiRequest(app, admin, 'put', row.route, row.refused.body),
             row.refused.status,
           );
+
           expect(refused.errorCode, row.key).toBe(row.refused.errorCode);
           expect(await settingsRow(row.key), row.key).toEqual(written);
+
           expect(await settingsAudit(row.key), row.key).toHaveLength(
             auditBefore + 1,
           );
@@ -254,15 +267,18 @@ describe('data-model / schema: settings are written through one service', () => 
       const settings = harness.app.get(SettingsService);
       const original = await settingsRow('sign_in_settings');
       const auditBefore = (await settingsAudit('sign_in_settings')).length;
+
       const unsaved: SettingsRow = {
         value: { ...original.value, publicUrl: null },
         updatedAt: null,
         updatedBy: null,
       };
+
       try {
         // Given: no saved address, and the time and author of the defaults.
         await restoreRow('sign_in_settings', unsaved);
         const { value } = await settings.read('sign_in_settings');
+
         const candidates = [
           'https://first.aos.example.com',
           'https://second.aos.example.com',
@@ -285,6 +301,7 @@ describe('data-model / schema: settings are written through one service', () => 
         expect(raced.value.publicUrl).toBe(winner);
         expect(raced.updatedAt).toBeNull();
         expect(raced.updatedBy).toBeNull();
+
         expect(await settingsAudit('sign_in_settings')).toHaveLength(
           auditBefore,
         );

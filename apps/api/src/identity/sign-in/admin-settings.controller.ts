@@ -6,13 +6,8 @@ import {
   type UpdateSignInSettingsBody,
 } from '@overture-os/contracts';
 
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import {
-  settingsResponse,
-  SettingsService,
-} from '../../settings/settings.service';
-import { AdminOnly } from '../admin-only.decorator';
-import type { AuthedRequest } from '../auth-user';
+import { AdminOnly, ZodValidationPipe, type AuthedRequest } from '../../common';
+import { settingsResponse, SettingsService } from '../../settings';
 
 import { SIGN_IN_SETTINGS } from './identity-settings';
 
@@ -43,6 +38,7 @@ export class AdminSettingsController {
       body,
       req.user.id,
     );
+
     return settingsResponse(after);
   }
 }

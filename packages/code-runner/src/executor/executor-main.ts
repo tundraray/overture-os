@@ -1,7 +1,7 @@
 // The executor process entry. Started by the API process under `--permission` with read access to its own
 // directory and the QuickJS store entries only, so it imports nothing but `node:` built-ins, its siblings and
 // QuickJS by absolute path: `process.argv[2]` is the `quickjs-emscripten-core` root, `process.argv[3]` the
-// `@jitl/quickjs-wasmfile-release-sync` root. In tests plain Node runs this directory from source, with no
+// `@jitl/quickjs-wasmfile-release-sync` root. From source plain Node runs this directory with no
 // loader: its modules import each other through `#executor/*` of package.json (Node does not resolve a
 // relative import without an extension) and hold only syntax Node can strip.
 import path from 'node:path';
@@ -24,11 +24,14 @@ if (coreRoot === undefined || variantRoot === undefined) {
     'The executor needs the QuickJS core and variant roots as arguments',
   );
 }
+
 const entryOf = (root: string): string =>
   pathToFileURL(path.join(root, 'dist', 'index.mjs')).href;
+
 const core = (await import(
   /* webpackIgnore: true */ entryOf(coreRoot)
 )) as typeof import('quickjs-emscripten-core');
+
 const quickJs = await core.newQuickJSWASMModuleFromVariant(
   import(/* webpackIgnore: true */ entryOf(variantRoot)),
 );
@@ -53,7 +56,9 @@ const take = (message: HostMessage): void => {
     return;
   }
   if (started) return;
+
   started = true;
+
   void runScript({
     script: message.script,
     input: message.input,
@@ -77,5 +82,6 @@ process.stdin.on('data', (chunk: Buffer) => {
   for (const frame of decoded.frames) take(frame as HostMessage);
   if (decoded.violation !== undefined) process.exit(1);
 });
+
 // The API process is gone: leave as soon as QuickJS yields control to the event loop.
 process.stdin.on('end', () => process.exit(0));

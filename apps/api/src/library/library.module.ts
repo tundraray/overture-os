@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 
-import { AccessModule } from '../access/access.module';
-import { IdentityModule } from '../identity/identity.module';
-import { SettingsModule } from '../settings/settings.module';
+import { AccessModule } from '../access';
+import { IdentityModule } from '../identity';
+import { SettingsModule } from '../settings';
 
 import { LibraryPanelService } from './library-panel.service';
 import { LibrarySettingsService } from './library-settings';

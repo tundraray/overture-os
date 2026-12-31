@@ -1,31 +1,34 @@
 'use client';
 
 import { BellOffIcon, CheckIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cliNameOf } from '@overture-os/client';
 import { threadPath, type ConversationState } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { ChatHistoryButton } from '../../../chat-sidebar';
-import { CLI_ICON } from '../../../composer-records';
-import { ConversationStateGlyph } from '../../../conversation-state';
-import { focusShellTarget } from '../../../focus';
 import {
+  ChatHistoryButton,
+  ConversationStateGlyph,
+  SidebarMenuItem,
+  ThreadTitleField,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useSidebar,
+} from '../../../elements';
+import {
+  cn,
+  focusShellTarget,
+  isFinePointer,
+  PROJECT_ICON,
   THREAD_LINK_ATTRIBUTE,
   THREAD_LINK_SELECTOR,
   THREAD_ROW_ATTRIBUTE,
-} from '../../../history-focus';
-import { useProjectName } from '../../../lib/shell/use-project-name';
-import { PROJECT_ICON } from '../../../project-icon';
-import { ShellLink } from '../../../shell-link';
-import { useSidebar } from '../../../sidebar';
-import { SidebarMenuItem } from '../../../sidebar-menu';
-import { ThreadTitleField } from '../../../thread-title-field';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
-import { isFinePointer } from '../../../use-media-query';
-import { cn } from '../../../utils';
+  useLogger,
+} from '../../../lib';
+import { useProjectName } from '../../../lib/shell';
+import { CLI_ICON, ShellLink } from '../../../shared';
 import { isSilent } from '../notifications/thread-notifications-menu';
 
 import { ThreadRowMenu, type ThreadRowMenuProps } from './thread-row-menu';
@@ -63,6 +66,7 @@ export function ThreadHistoryItem({
 
   useEffect(() => {
     if (editing || !focusAfterEdit.current) return;
+
     focusAfterEdit.current = false;
     rowRef.current?.querySelector<HTMLElement>(THREAD_LINK_SELECTOR)?.focus();
   }, [editing]);
@@ -137,9 +141,20 @@ function ThreadRowLink({
   const { isMobile, setOpenMobile } = useSidebar();
   const labelRef = useRef<HTMLSpanElement>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
+
   const isTruncated = (): boolean => {
     const element = labelRef.current;
     return element !== null && element.scrollWidth > element.clientWidth;
+  };
+
+  const leadingIcon = (): ReactNode => {
+    if (selection.selected) {
+      return <CheckIcon aria-hidden className="text-foreground" />;
+    }
+
+    return cliName === null ? undefined : (
+      <CLI_ICON aria-hidden className="text-muted-foreground size-3.5" />
+    );
   };
 
   return (
@@ -163,11 +178,12 @@ function ThreadRowLink({
           } else if (isMobile) {
             setOpenMobile(false);
             focusShellTarget('page-title', logger);
-          } else if (event.detail !== 0)
+          } else if (event.detail !== 0) {
             focusShellTarget(
               isFinePointer() ? 'composer' : 'page-title',
               logger,
             );
+          }
         }}
         onMouseDown={(event) => {
           if (event.shiftKey) event.preventDefault();
@@ -190,13 +206,7 @@ function ThreadRowLink({
           />
         }
         origin={entry.origin}
-        leading={
-          selection.selected ? (
-            <CheckIcon aria-hidden className="text-foreground" />
-          ) : cliName === null ? undefined : (
-            <CLI_ICON aria-hidden className="text-muted-foreground size-3.5" />
-          )
-        }
+        leading={leadingIcon()}
         afterLabel={
           <>
             {entry.projectId !== null && (

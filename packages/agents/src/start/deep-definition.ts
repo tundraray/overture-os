@@ -39,7 +39,7 @@ export const REPORT_PLATFORM_RULE =
   'The platform asks every run of a deep agent to write its full result as a notepad document marked as the report; a run that wrote none rightly ends with its text as the result.';
 
 /** The platform text every deep agent gets after its record's prompt. */
-export const DEEP_AGENT_RULES = [
+const DEEP_AGENT_RULES = [
   'You are a deep agent working for a user: you get the work done yourself and with your subagents, giving each its work with the task tool by its name.',
   'Each subagent may get at most the number of single assignments its line in the description of task says.',
   'Any other name in task starts general-purpose under that name: its runs count in the limit of general-purpose.',
@@ -49,7 +49,7 @@ export const DEEP_AGENT_RULES = [
 ].join('\n');
 
 /** The rules of the list form of `task`, given only when it is on. */
-export const LIST_DELEGATION_RULES = [
+const LIST_DELEGATION_RULES = [
   'When the same work has to be done for many items, call task once with an instruction and the items: one subagent runs per item, so none is skipped.',
   'Its result is a table with one row per item; a table too long is cut, and the full one is read with read_tool_result.',
 ].join('\n');
@@ -156,6 +156,7 @@ export function subagentDefinition(
       `Run ${run.name} names ${name}, who is not in the team of deep agent version ${version.id}`,
     );
   }
+
   return {
     name: run.name,
     prompt:
@@ -187,10 +188,13 @@ export function subagentStart(
   deepAgent: RunStart,
   member: { readonly subagent: string; readonly name: string },
 ): RunStart | null {
-  if (deepAgent.version.kind !== 'deep_agent' || deepAgent.subagent !== null)
+  if (deepAgent.version.kind !== 'deep_agent' || deepAgent.subagent !== null) {
     return null;
+  }
+
   const found = teamMember(deepAgent.version.content, member.subagent);
   if (found === null) return null;
+
   return {
     version: deepAgent.version,
     name: member.name,

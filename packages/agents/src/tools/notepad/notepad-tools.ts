@@ -68,6 +68,7 @@ const CreateArgsSchema = z.object({
     .default(false)
     .describe('true — the document is the full result for the user'),
 });
+
 type CreateArgs = z.infer<typeof CreateArgsSchema>;
 
 const AppendArgsSchema = z.object({
@@ -77,6 +78,7 @@ const AppendArgsSchema = z.object({
   ),
   text: z.string().describe('The text to add'),
 });
+
 type AppendArgs = z.infer<typeof AppendArgsSchema>;
 
 const ReplaceArgsSchema = z.object({
@@ -95,12 +97,14 @@ const ReplaceArgsSchema = z.object({
     .string()
     .describe('The new text of the section or the fragment; empty removes it'),
 });
+
 type ReplaceArgs = z.infer<typeof ReplaceArgsSchema>;
 
 const ReadArgsSchema = z.object({
   document: documentNumber,
   ...PageArgsShape,
 });
+
 type ReadArgs = z.infer<typeof ReadArgsSchema>;
 
 const NoArgsSchema = z.object({});
@@ -146,10 +150,12 @@ const PAST_DESCRIPTION = `List up to ${PAST_DOCUMENTS_MAX} documents of your ear
 function scopeOf(caller: ToolCaller): NotepadScope {
   if (caller.root) return { rootId: caller.rootId };
   if (caller.run.subagent === null) return { runId: caller.agentId };
-  if (caller.parentId === null)
+  if (caller.parentId === null) {
     throw new Error(
       `Subagent ${caller.agentId} has no parent deep agent to keep a notepad`,
     );
+  }
+
   return { runId: caller.parentId };
 }
 
@@ -179,10 +185,13 @@ function replacementOf({
   old,
   new: text,
 }: ReplaceArgs): DocumentEdit | null {
-  if (section !== undefined && old === undefined)
+  if (section !== undefined && old === undefined) {
     return { kind: 'replace_section', section, new: text };
-  if (old !== undefined && section === undefined)
+  }
+  if (old !== undefined && section === undefined) {
     return { kind: 'replace', old, new: text };
+  }
+
   return null;
 }
 
@@ -273,13 +282,16 @@ export function createNotepadTools(deps: {
   ): Promise<ToolRunResult> {
     const row = await documentRows.findInNotepad(scope, document);
     if (row === undefined) return notFound(document);
+
     const write = await documents.writeByAgent(row, change, caller.agentId);
     if (write.kind === 'refused') return refused(write.text);
-    if (write.kind === 'stale')
+    if (write.kind === 'stale') {
       return refused(
         `Document ${document} changed in a parallel step since it was read; repeat the change.`,
       );
+    }
     if (write.kind === 'proposed') return proposed(row, write.text);
+
     return written(row, write.text);
   }
 
@@ -290,6 +302,7 @@ export function createNotepadTools(deps: {
     async run(args, scope, caller) {
       const decision = editDocument('', { kind: 'append', text: args.text });
       if (decision.kind === 'refused') return refused(decision.text);
+
       // The chat agent's document belongs to the conversation's root.
       const row = await documents.create({
         conversationId: 'runId' in scope ? scope.runId : scope.rootId,
@@ -299,6 +312,7 @@ export function createNotepadTools(deps: {
         report: args.report,
         authorId: caller.agentId,
       });
+
       return written(row, decision.text);
     },
   });
@@ -342,6 +356,7 @@ export function createNotepadTools(deps: {
     async run(args, scope, caller) {
       // Past documents are read without a proposal.
       const own = await documentRows.findInNotepad(scope, args.document);
+
       const row =
         own ??
         (readsPast(caller)
@@ -350,7 +365,9 @@ export function createNotepadTools(deps: {
               args.document,
             )
           : undefined);
+
       if (row === undefined) return notFound(args.document);
+
       const proposal = own?.proposalText ?? null;
       const page = await readPage(settingsRows, proposal ?? row.text, args);
       return pageAnswer(page, args.offset, [
@@ -372,14 +389,17 @@ export function createNotepadTools(deps: {
     argsSchema: NoArgsSchema,
     async run(_args, scope) {
       const rows = await documentRows.listNotepad(scope);
-      if (rows.length === 0)
+      if (rows.length === 0) {
         return { kind: 'done', outcome: 'empty', text: 'The notepad is empty' };
+      }
+
       const text = rows
         .map(
           (row) =>
             `${row.id}. ${row.title}${row.report ? ' [report]' : ''}${row.proposalAt === null ? '' : ' [pending proposal]'} — ${row.description} (last written by ${row.writer ?? 'the user'}, ${row.chars} characters)`,
         )
         .join('\n');
+
       return done(text);
     },
   });
@@ -394,18 +414,22 @@ export function createNotepadTools(deps: {
         { runId: caller.agentId, ownerId: caller.ownerId },
         PAST_DOCUMENTS_MAX,
       );
-      if (rows.length === 0)
+
+      if (rows.length === 0) {
         return {
           kind: 'done',
           outcome: 'empty',
           text: 'There are no past documents; a temporary deep agent never has any.',
         };
+      }
+
       const text = rows
         .map(
           (row) =>
             `${row.id}. ${row.title} — ${row.description} (changed ${row.updatedAt.toISOString()})`,
         )
         .join('\n');
+
       return done(text);
     },
   });

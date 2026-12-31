@@ -33,32 +33,27 @@ import {
   type TrackerWhen,
 } from '@overture-os/contracts';
 
-import { AdminSelectField, AdminTextField } from '../../admin-form';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  AdminSelectField,
+  AdminTextField,
+  Button,
+  CAPTION,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '../../collapsible-root';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { sendRefusalText } from '../../send-refusal';
-import { failedText } from '../../server-text';
-import { Switch } from '../../switch';
-import { cn } from '../../utils';
+  FormError,
+  Label,
+  Switch,
+} from '../../elements';
+import { cn, failedText, useLogger } from '../../lib';
+import { useFollowUp, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON, sendRefusalText } from '../../shared';
 import { useChatAgents } from '../chat/thread/composer-actions';
 
 import { AccessField } from './access-field';
@@ -141,7 +136,7 @@ type Draft = {
 type Errors = { instruction?: string; agent?: string; time?: TimeError };
 
 function draftOf(task: TrackerTaskView | null, now: Date): Draft {
-  if (task === null)
+  if (task === null) {
     return {
       instruction: '',
       agentId: null,
@@ -150,6 +145,8 @@ function draftOf(task: TrackerTaskView | null, now: Date): Draft {
       access: 'read',
       inChosenChat: false,
     };
+  }
+
   const { conversation } = task;
   return {
     instruction: task.instruction,
@@ -172,6 +169,7 @@ const createBody = (
 ): TrackerTaskCreateBody => {
   const { instruction, agentId, access, newChatPerRun } = draft;
   if (when === null) return { instruction, agentId, when };
+
   return {
     instruction,
     agentId,
@@ -207,6 +205,7 @@ function changesOf(
 /** `now` is offered to a new task, `none` to a saved one that has no time. */
 const kindsOf = (task: TrackerTaskView | null): readonly TimeKind[] => {
   if (task === null) return ['now', ...RULE_KINDS];
+
   return task.when === null ? ['none', ...RULE_KINDS] : RULE_KINDS;
 };
 
@@ -233,8 +232,10 @@ function TaskForm({
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<ReactNode>(null);
   const [saving, setSaving] = useState(false);
+
   const chosenChat =
     opened.task?.conversation?.own === false ? opened.task.conversation : null;
+
   // A deleted chat is what the user came to change, so its field is in sight.
   const [moreOpen, setMoreOpen] = useState(chosenChat?.deleted === true);
   /** Grows with every refusal at a field, so focus moves to the first of them again. */
@@ -246,19 +247,23 @@ function TaskForm({
   // Runs after the commit that enables the fields and unfolds the rare ones, so the field can take focus.
   useEffect(() => {
     if (refusals === 0) return;
+
     const invalid = formRef.current?.querySelector<HTMLElement>(
       '[aria-invalid="true"]',
     );
+
     (invalid ?? consentRef.current)?.focus();
   }, [refusals]);
 
   const { kind } = draft.time;
   const granted = start.access === 'full';
+
   const consentMissing =
     hasTime(kind) && draft.access === 'full' && !granted && !consent;
 
   const set = (changed: Partial<Draft>): void =>
     setDraft((current) => ({ ...current, ...changed }));
+
   const setTime = (time: TimeDraft): void => {
     set({ time });
     setErrors((shown) => ({ ...shown, time: undefined }));
@@ -266,35 +271,41 @@ function TaskForm({
 
   const refuse = (shown: Errors): void => {
     setErrors(shown);
+
     if (
       shown.agent !== undefined ||
       shown.time === 'unknownZone' ||
       consentMissing
-    )
+    ) {
       setMoreOpen(true);
+    }
+
     setRefusals((count) => count + 1);
   };
 
   const showRefusal = (cause: unknown): void => {
     const time = timeRefusal(cause, kind);
     const agent = agents.find((choice) => choice.id === draft.agentId);
-    if (time !== null) refuse({ time });
-    else if (
+    if (time !== null) {
+      refuse({ time });
+    } else if (
       agent !== undefined &&
       isApiRequestError(cause) &&
       cause.code === TrackerErrorCodeSchema.enum.RECORD_NOT_FOUND
-    )
+    ) {
       refuse({ agent: t('form.agentUnavailable', { name: agent.name }) });
-    else
+    } else {
       setFormError(
         sendRefusalText(tErrors, cause, { where: 'first_message' }) ??
           failedText(tErrors, 'save', cause),
       );
+    }
   };
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (saving) return;
+
     setFormError(null);
     const instruction = draft.instruction.trim();
     const checked = checkTime(draft.time);
@@ -305,51 +316,63 @@ function TaskForm({
         }),
         ...('error' in checked && { time: checked.error }),
       });
+
       return;
     }
+
     const saved = { ...draft, instruction };
     const { when } = checked;
+
     const patch =
       opened.task === null ? null : changesOf(opened.task, start, saved, when);
+
     if (patch !== null && Object.keys(patch).length === 0) {
       onClose();
       return;
     }
+
     setErrors({});
     setSaving(true);
     const durationMs = startTimer();
+
     const fields = () => ({
       taskId: opened.task?.id ?? null,
       changed: patch === null ? null : Object.keys(patch),
       kind,
       durationMs: durationMs(),
     });
+
     try {
       const { id: taskId } =
         opened.task === null || patch === null
           ? await trackerApi.create(createBody(saved, when))
           : await trackerApi.change(opened.task.id, patch);
+
       logger.info(
         opened.task === null
           ? 'tracker: task created'
           : 'tracker: task changed',
         { ...fields(), taskId },
       );
+
       followUp(() => onSaved(taskId));
     } catch (cause) {
       logger.warn('tracker: save refused', {
         ...fields(),
         ...describeApiError(cause),
       });
+
       const deletedId =
         isApiRequestError(cause) &&
         cause.code === TrackerErrorCodeSchema.enum.TRACKER_TASK_NOT_FOUND
           ? opened.task?.id
           : undefined;
+
       if (deletedId !== undefined) {
         followUp(() => onSaved(deletedId));
         return;
       }
+
       setSaving(false);
       showRefusal(cause);
     }
@@ -519,18 +542,23 @@ function useAgentChoices(task: TrackerTaskView | null): AgentChoice[] {
   const t = useTranslations('tracker.form');
   const { libraryIndex } = useShellServices();
   const loaded = useStore(libraryIndex, (state) => state.records !== null);
+
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex]);
+
   const choices = useChatAgents().map(({ chip, icon }) => ({
     id: chip.id,
     name: chip.name,
     label: chip.name,
     icon,
   }));
+
   const agent = task?.agent ?? null;
-  if (agent === null || choices.some(({ id }) => id === agent.id))
+  if (agent === null || choices.some(({ id }) => id === agent.id)) {
     return choices;
+  }
+
   const { id, name, kind } = agent;
   const label = loaded ? t('agentGone', { name }) : name;
   return [...choices, { id, name, label, icon: RECORD_KIND_ICON[kind] }];
@@ -554,10 +582,12 @@ function AgentField({
   disabled: boolean;
 }) {
   const t = useTranslations('tracker.form');
+
   const choices = [
     { id: DEFAULT_AGENT, label: t('defaultAgent'), icon: BotIcon },
     ...agents,
   ];
+
   return (
     <AdminSelectField
       id={id}

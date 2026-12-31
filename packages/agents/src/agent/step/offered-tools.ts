@@ -51,9 +51,11 @@ export async function messageMarksOf(
   delivered: readonly NewHistoryEntry[],
 ): Promise<MessageMarks> {
   if (ctx.taskId !== ctx.rootId) return NO_MARKS;
+
   const unwritten = delivered.findLast(
     (entry) => entry.kind === 'user_message',
   );
+
   if (unwritten !== undefined) {
     const { tools } = unwritten.content;
     return {
@@ -62,8 +64,10 @@ export async function messageMarksOf(
       written: null,
     };
   }
+
   const last = await agent.history.lastMessage(ctx.rootId);
   if (last === undefined) return NO_MARKS;
+
   return {
     planMode:
       inPlanMode(last.content.tools) &&
@@ -92,10 +96,13 @@ export async function turnWorkOf(
   const { caller } = agent;
   const { attendance, trackerTaskIds } = caller;
   if (attendance.kind === 'nobody') return { attendance, trackerTaskIds };
+
   const { granting, workingFor } = await tasksOfTurn(agent, ctx, delivered);
   const [trackerTaskId, ...others] = granting;
-  if (trackerTaskId === undefined)
+  if (trackerTaskId === undefined) {
     return { attendance: { kind: 'user' }, trackerTaskIds: workingFor };
+  }
+
   return {
     trackerTaskIds: workingFor,
     attendance: {
@@ -119,6 +126,7 @@ export function callPurposeOf(
   attendance: Attendance,
 ): ModelCallPurpose {
   if (step === 'compaction') return 'compaction';
+
   return attendance.kind === 'tracker_task' ? 'task_run' : 'turn';
 }
 
@@ -136,6 +144,7 @@ export function toolFactsOf(tool: SessionTool): ToolFacts {
       proposesSteps: false,
     };
   }
+
   const { confirmation, readOnly, name } = tool.tool;
   return {
     cardKind: confirmation?.kind ?? null,
@@ -159,6 +168,7 @@ export function candidateTools(
   return tools.flatMap((listed): SessionTool[] => {
     const tool = procedureReadTool(listed, caller);
     if (tool === null) return [];
+
     return nobodyAttends && answeredByTheUser(toolFactsOf(tool).cardKind)
       ? []
       : [tool];

@@ -69,13 +69,17 @@ export class MemoryRecords {
         kind: created,
         text,
       });
+
       await this.movePointer(id, null, 1);
       return { kind: 'written', version: 1 };
     }
+
     const record = await this.rows.current(owner, description);
-    if (record === undefined)
+    if (record === undefined) {
       throw new Error('memory record of a taken description is missing');
+    }
     if (!isDeleted(record)) return { kind: 'changed', current: record };
+
     return this.advance(owner, record, record.version, { kind: created, text });
   }
 
@@ -89,6 +93,7 @@ export class MemoryRecords {
     const record = await this.rows.current(owner, description);
     if (record === undefined) return MISSING;
     if (isDeleted(record)) return { kind: 'changed', current: record };
+
     return this.advance(owner, record, expectedVersion, {
       kind: changed,
       text,
@@ -103,6 +108,7 @@ export class MemoryRecords {
   ): Promise<MemoryChange> {
     const record = await this.rows.current(owner, description);
     if (record === undefined || isDeleted(record)) return MISSING;
+
     return this.advance(owner, record, expectedVersion, {
       kind: deleted,
       text: null,
@@ -118,15 +124,19 @@ export class MemoryRecords {
   ): Promise<MemoryRevert> {
     const record = await this.rows.currentById(owner, memoryId);
     if (record === undefined) return MISSING;
-    if (record.version !== body.expectedVersion)
+    if (record.version !== body.expectedVersion) {
       return { kind: 'changed', current: record };
+    }
+
     const source = await this.rows.version(memoryId, body.version);
     if (
       source === undefined ||
       source.version === record.version ||
       source.text === null
-    )
+    ) {
       return { kind: 'invalid_source' };
+    }
+
     return this.advance(owner, record, body.expectedVersion, {
       kind: reverted,
       text: source.text,
@@ -145,18 +155,23 @@ export class MemoryRecords {
       readonly authorId?: string;
     },
   ): Promise<MemoryChange> {
-    if (record.version !== expected)
+    if (record.version !== expected) {
       return { kind: 'changed', current: record };
+    }
+
     const version = expected + 1;
+
     const inserted = await this.rows.insertVersion({
       memoryId: record.id,
       version,
       ...next,
     });
+
     if (!inserted) {
       const current = await this.rows.currentById(owner, record.id);
       return current === undefined ? MISSING : { kind: 'changed', current };
     }
+
     await this.movePointer(record.id, expected, version);
     return { kind: 'written', version };
   }
@@ -167,9 +182,10 @@ export class MemoryRecords {
     expected: number | null,
     next: number,
   ): Promise<void> {
-    if (!(await this.rows.movePointer({ id, expected, next })))
+    if (!(await this.rows.movePointer({ id, expected, next }))) {
       throw new Error(
         `memory record ${id} pointer did not move from ${expected} to ${next}`,
       );
+    }
   }
 }

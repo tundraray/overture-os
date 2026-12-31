@@ -22,28 +22,18 @@ import {
 import { Db, DocumentsRepository } from '@overture-os/db';
 import { waitFor } from '@overture-os/db/testing';
 
-import {
-  allowRole,
-  HAIKU_TEST_PRICES,
-  removeRunRows,
-  runModel,
-  useRunModels,
-} from './support/access';
+import { runModel } from './support/access';
 import {
   chatApi,
   expectBody,
   expectError,
+  untilAnswered,
   type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
-import {
-  createRecord,
-  deepAgentBody,
-  pointBuiltinsAt,
-  recordName,
-} from './support/library';
+import { createRecord, deepAgentBody, recordName } from './support/library';
 import {
   briefTask,
   reportCall,
@@ -51,13 +41,9 @@ import {
   toolResultsOf,
   untilAgentStatus,
 } from './support/record-tools';
-import {
-  apiRequest,
-  createUser,
-  seedSuperAdmin,
-  type Session,
-} from './support/session';
+import { apiRequest, type Session } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
+import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 300_000;
@@ -72,27 +58,6 @@ const NO_PROPOSAL = '2026-01-01T00:00:00.000Z';
 /** The name of every user of this file, as the versions they make show it. */
 const PERSON = 'Anna Person';
 
-/** Waits until the conversation is free and its last entry is the answer `text`. */
-function untilAnswered(
-  api: ChatApi,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api.history(threadId),
-    (view) => {
-      const last = view.entries.at(-1);
-      return (
-        view.chat.status === 'idle' &&
-        view.pending.length === 0 &&
-        last?.kind === 'model_answer' &&
-        last.content.text === text
-      );
-    },
-    `the answer "${text}" in ${threadId}`,
-  );
-}
-
 /**
  * One turn of the chat: the message `text` (unique per call), answered by `calls` in one step and then a text. A new
  * conversation when `threadId` is not given. Returns the conversation and its view after the answer.
@@ -104,9 +69,11 @@ async function turn(
   calls: readonly ScriptedToolCall[] = [],
 ): Promise<{ threadId: string; view: ConversationView }> {
   const answer = `${text} answered.`;
+
   harness.model.script({ task: text }, calls.length === 0 ? [] : [{ calls }], {
     thereafter: { text: answer },
   });
+
   const id = threadId ?? (await api.createThread()).id;
   await api.send(id, text);
   return { threadId: id, view: await untilAnswered(api, id, answer) };
@@ -115,15 +82,19 @@ async function turn(
 /** The routes of one document as its owner calls them; a decision names the proposal that stands now. */
 function documentRoutes(api: ChatApi, documentId: number) {
   const path = `/documents/${documentId}`;
+
   const get = async () => {
     const document = await expectBody(
       api.raw('get', path),
       200,
       DocumentSchema,
     );
+
     if (document.access !== 'owner') throw new Error(`${path} is not his own`);
+
     return document;
   };
+
   const proposalAt = async () => (await get()).proposal?.at ?? NO_PROPOSAL;
   return {
     path,
@@ -184,10 +155,12 @@ async function versionRows(routes: ReturnType<typeof documentRoutes>) {
 function documentSignals(events: readonly SseEvent[], threadId: string) {
   return events.filter((event) => {
     if (event.type !== 'change') return false;
+
     const parsed = LiveEventSchema.parse({
       type: event.type,
       data: event.data,
     });
+
     return (
       parsed.type === 'change' &&
       parsed.data.threadId === threadId &&
@@ -197,12 +170,7 @@ function documentSignals(events: readonly SseEvent[], threadId: string) {
 }
 
 describe('document co-editing: server integration (real AppModule + real Postgres, scripted model)', () => {
-  let admin: Session;
-  let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations and documents by cascade. */
-  const users: string[] = [];
-  let restoreBuiltins: (() => Promise<void>) | undefined;
-  let restoreModels: (() => Promise<void>) | undefined;
+  let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   /** Streams the tests opened: closed in `afterAll` whatever a test left. */
@@ -212,40 +180,21 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
-    admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
-    users.push(admin.id);
-    restoreModels = await useRunModels(harness.app, admin, {
-      chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
+
+    suiteRows = await openSuiteRows(() => harness, {
+      model: DEFAULT_MODEL,
+      role: 'document-coediting',
     });
-    restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
-    const role = await allowRole(harness.app, admin, {
-      name: 'document-coediting',
-      models: [DEFAULT_MODEL],
-      servers: [],
-    });
-    roleId = role.id;
-    user = async () => {
-      const session = await createUser(harness.app, admin, { name: PERSON });
-      users.push(session.id);
-      await role.add(session);
-      return session;
-    };
+
+    user = () => suiteRows!.newUser({ name: PERSON });
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     for (const stream of streams) stream.close();
     if (harness === undefined) return;
+
     try {
-      try {
-        await restoreBuiltins?.();
-        await restoreModels?.();
-      } finally {
-        await removeRunRows(harness.pool, {
-          models: [DEFAULT_MODEL],
-          roles: roleId === undefined ? [] : [roleId],
-          users,
-        });
-      }
+      await suiteRows?.close();
     } finally {
       await harness.close();
     }
@@ -256,11 +205,13 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     async () => {
       const owner = await user();
       const api = chatApi(harness.app, owner);
+
       const { threadId: root } = await turn(
         api,
         undefined,
         `DC1 ${randomUUID()}`,
       );
+
       const db = harness.app.get(Db);
       const rows = harness.app.get(DocumentsRepository);
       const documents = harness.app.get(NotepadDocuments);
@@ -277,18 +228,23 @@ describe('document co-editing: server integration (real AppModule + real Postgre
             authorId: root,
           }),
         );
+
       /** What a tool reads before it writes. */
       const read = async (id: number) => {
         const row = await rows.findInNotepad(scope, id);
         if (row === undefined) throw new Error(`no document ${id}`);
+
         return row;
       };
+
       /** The time of the proposal a person decides on. */
       const proposalAt = async (id: number) => {
         const at = (await rows.find(id))?.proposalAt;
         if (at == null) throw new Error(`no proposal in ${id}`);
+
         return at.toISOString();
       };
+
       const append = (text: string) => ({ kind: 'append' as const, text });
       const userRead = { conversationId: root, userId: owner.id };
 
@@ -307,26 +263,33 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         second: () => Promise<S>,
       ): Promise<{ first: F; second: S }> {
         let markWritten = () => {};
+
         const written = new Promise<void>((resolve) => {
           markWritten = resolve;
         });
+
         let commit = () => {};
+
         const committed = new Promise<void>((resolve) => {
           commit = resolve;
         });
+
         const firstRun = db.transaction(async () => {
           const outcome = await first();
           markWritten();
           await committed;
           return outcome;
         });
+
         await Promise.race([written, firstRun]);
         const secondRun = db.transaction(second);
+
         await waitFor(
           waitingOnDocuments,
           (count) => count > 0,
           'the second write waiting for the row lock',
         );
+
         commit();
         return { first: await firstRun, second: await secondRun };
       }
@@ -343,6 +306,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
              FROM app.document_versions WHERE document_id = $1 ORDER BY version`,
           [id],
         );
+
         const [row] = (
           await harness.pool.query<{
             current: number;
@@ -354,6 +318,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
             [id],
           )
         ).rows;
+
         return {
           versions: versions.rows.map(({ version, kind, text, user }) =>
             [version, kind, text, user ? 'user' : 'agent'].join(' '),
@@ -376,6 +341,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       const proposed = async (id: number) => {
         await edited(id);
         const before = await read(id);
+
         await db.transaction(() =>
           documents.writeByAgent(before, append('P.'), root),
         );
@@ -547,6 +513,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         await row.setup(id);
         const { first, second } = await row.run(id);
         const repeated = row.retry === undefined ? [] : [await row.retry(id)];
+
         expect({
           case: row.case,
           outcomes: [first, second, ...repeated].map(
@@ -569,6 +536,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       const session = await user();
       const api = chatApi(harness.app, session);
       const run = randomUUID().slice(0, 8);
+
       const { threadId } = await turn(api, undefined, `DC2 create ${run}`, [
         {
           tool: NOTEPAD_CREATE_TOOL,
@@ -579,15 +547,19 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         },
       ]);
+
       const [listed] = await documentsOf(api, threadId);
-      if (listed === undefined)
+      if (listed === undefined) {
         throw new Error('the chat agent wrote no document');
+      }
+
       expect(listed).toMatchObject({
         agentId: threadId,
         version: 1,
         writing: false,
         proposal: null,
       });
+
       const chatWriter = listed.writer;
       expect(chatWriter).not.toBeNull();
       const doc = documentRoutes(api, listed.id);
@@ -599,17 +571,25 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       expect(
         await expectBody(doc.save('DC2 saved.', 1), 200, DocumentSchema),
       ).toMatchObject({ version: 2, writer: null, text: 'DC2 saved.' });
+
       const appended = await turn(api, threadId, `DC2 append ${run}`, [
         {
           tool: NOTEPAD_APPEND_TOOL,
           args: { document: listed.id, text: 'DC2 tail.' },
         },
       ]);
-      const [answer] = toolResultsOf(appended.view, NOTEPAD_APPEND_TOOL);
+
+      const [answer] = toolResultsOf(
+        appended.view.entries,
+        NOTEPAD_APPEND_TOOL,
+      );
+
       expect(answer?.text?.split('\n')[0]).toBe(
         documentLine({ id: listed.id, title: 'DC2 Plan' }),
       );
+
       expect(answer?.text).toContain('waits in its proposal');
+
       expect(await doc.get()).toMatchObject({
         version: 2,
         text: 'DC2 saved.',
@@ -622,12 +602,15 @@ describe('document co-editing: server integration (real AppModule + real Postgre
       const mentioned = replies.on('[dc2-mention]', {
         text: 'DC2 mention read.',
       });
+
       const { id: other } = await api.createThread();
+
       const mention: MentionRef = {
         kind: 'document',
         id: String(listed.id),
         threadId,
       };
+
       await expectBody(
         api.raw('post', `/threads/${other}/messages`, {
           text: '[dc2-mention] what does it say?',
@@ -637,22 +620,28 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         202,
         SendMessageResponseSchema,
       );
+
       await untilAnswered(api, other, 'DC2 mention read.');
+
       const snapshot = (mentioned.calls[0]?.messages ?? [])
         .flatMap((message) =>
           message.role === 'user' ? [userText(message.content)] : [],
         )
         .join('\n');
+
       expect(snapshot).toContain('DC2 saved.');
       expect(snapshot).not.toContain('DC2 tail.');
       const exported = await api.raw('get', `/threads/${threadId}/export`);
       expect(exported.status).toBe(200);
+
       const file = JSON.parse(exported.text) as {
         documents: { title: string; text: string }[];
       };
+
       expect(file.documents.map(({ title, text }) => [title, text])).toEqual([
         ['DC2 Plan', 'DC2 saved.'],
       ]);
+
       const imported = await expectBody(
         apiRequest(harness.app, session, 'post', '/threads/import')
           .field('titleSuffix', '(import)')
@@ -663,14 +652,18 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         201,
         ThreadSummarySchema,
       );
+
       const [copy] = await documentsOf(api, imported.id);
       if (copy === undefined) throw new Error('the import has no document');
+
       const copyRoutes = documentRoutes(api, copy.id);
+
       expect(await copyRoutes.get()).toMatchObject({
         version: 1,
         text: 'DC2 saved.',
         proposalText: null,
       });
+
       expect(
         (await copyRoutes.versions()).versions.map(({ version, kind }) => [
           version,
@@ -765,22 +758,27 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           document: { version: 5, writer: null, text: 'DC2 intro.' },
         },
       ];
+
       for (const operation of operations) {
         const response = await operation.call();
+
         expect({ step: operation.step, status: response.status }).toEqual({
           step: operation.step,
           status: operation.status,
         });
-        if (operation.errorCode !== undefined)
+
+        if (operation.errorCode !== undefined) {
           expect({
             step: operation.step,
             errorCode: (await expectError(response, operation.status))
               .errorCode,
           }).toEqual({ step: operation.step, errorCode: operation.errorCode });
-        if (operation.document !== undefined)
+        }
+        if (operation.document !== undefined) {
           expect(DocumentSchema.parse(response.body)).toMatchObject(
             operation.document,
           );
+        }
       }
 
       // A second proposal, rejected: no version, the saved text stays
@@ -790,6 +788,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           args: { document: listed.id, text: 'DC2 second tail.' },
         },
       ]);
+
       expect(await expectBody(doc.reject(), 200, DocumentSchema)).toMatchObject(
         {
           version: 5,
@@ -807,10 +806,12 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         [2, 'changed', null, PERSON, null],
         [1, 'created', chatWriter, null, null],
       ]);
+
       expect(await doc.version(1)).toMatchObject({
         kind: 'created',
         text: 'DC2 intro.',
       });
+
       expect(
         (
           await expectError(
@@ -825,6 +826,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         (events) => documentSignals(events, threadId) >= 5,
         'five documents signals',
       );
+
       expect(documentSignals(stream.events, threadId)).toBe(5);
     },
     TEST_TIMEOUT_MS,
@@ -835,14 +837,17 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     async () => {
       const api = chatApi(harness.app, await user());
       const stranger = chatApi(harness.app, await user());
+
       const { threadId } = await turn(api, undefined, `DC3 ${randomUUID()}`, [
         {
           tool: NOTEPAD_CREATE_TOOL,
           args: { title: 'DC3 doc', description: 'DC3', text: 'DC3 text.' },
         },
       ]);
+
       const [listed] = await documentsOf(api, threadId);
       if (listed === undefined) throw new Error('no document');
+
       const doc = documentRoutes(api, listed.id);
 
       const foreign: readonly {
@@ -874,18 +879,22 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           body: { expectedProposalAt: NO_PROPOSAL },
         },
       ];
+
       for (const route of foreign) {
         const label = `${route.method} ${route.path}`;
+
         const response = await stranger.raw(
           route.method,
           route.path,
           route.body,
         );
+
         expect({
           route: label,
           errorCode: (await expectError(response, 404)).errorCode,
         }).toEqual({ route: label, errorCode: 'DOCUMENT_NOT_FOUND' });
       }
+
       expect(await versionRows(doc)).toEqual([
         [1, 'created', listed.writer, null, null],
       ]);
@@ -901,12 +910,14 @@ describe('document co-editing: server integration (real AppModule + real Postgre
            ON CONFLICT (id) DO UPDATE SET cap_usd = EXCLUDED.cap_usd, description = EXCLUDED.description`,
           [threadId, training.capUsd, training.description],
         );
+
       const writes = (version: number) => [
         () => doc.save('DC3 refused.', version),
         () => doc.revert(1, version),
         () => doc.accept(version),
         () => doc.reject(),
       ];
+
       const rows: readonly {
         readonly case: string;
         readonly training: { description: string | null; capUsd: number };
@@ -925,19 +936,24 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           readOnly: true,
         },
       ];
+
       for (const row of rows) {
         await setTraining(row.training);
         const before = await doc.get();
+
         expect({ case: row.case, readOnly: before.readOnly }).toEqual({
           case: row.case,
           readOnly: row.readOnly,
         });
+
         if (row.readOnly) {
-          for (const write of writes(before.version))
+          for (const write of writes(before.version)) {
             expect({
               case: row.case,
               errorCode: (await expectError(write(), 409)).errorCode,
             }).toEqual({ case: row.case, errorCode: 'DOCUMENT_READ_ONLY' });
+          }
+
           expect((await doc.get()).version).toBe(before.version);
         } else {
           expect(
@@ -961,37 +977,46 @@ describe('document co-editing: server integration (real AppModule + real Postgre
     async () => {
       const session = await user();
       const api = chatApi(harness.app, session);
+
       const record = await createRecord(
         harness.app,
         session,
         deepAgentBody(recordName('DC4 deep'), DEFAULT_MODEL),
       );
+
       /** One completed run of the record from a new conversation; its report document. */
       const deepRun = async (report: string) => {
         const question = `${report} ${randomUUID().slice(0, 8)}`;
+
         harness.model.script({ task: briefTask(question) }, [
           { calls: [reportCall(report)] },
           { text: report },
         ]);
+
         const started = await startDeepAgentInChat(harness.model, api, {
           record,
           question,
           chatTask: `Start: ${question}`,
         });
+
         await untilAgentStatus(
           api,
           started.threadId,
           started.deepAgentId,
           'completed',
         );
+
         const [document] = await waitFor(
           () => documentsOf(api, started.threadId),
           (documents) => documents.length === 1,
           `the report of ${started.deepAgentId}`,
         );
+
         if (document === undefined) throw new Error('no report');
+
         return { ...started, document };
       };
+
       const first = await deepRun('DC4 first report.');
       const second = await deepRun('DC4 second report.');
       const deepWriter = second.document.writer;
@@ -1009,33 +1034,40 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           },
         ],
       );
+
       const results = (tool: string) =>
-        toolResultsOf(checked.view, tool).map(({ outcome, text }) => ({
+        toolResultsOf(checked.view.entries, tool).map(({ outcome, text }) => ({
           outcome,
           text,
         }));
+
       expect(
         results(NOTEPAD_LIST_TOOL).map(({ text }) =>
           (text ?? '').split('\n').map((line) => line.split(' ')[0]),
         ),
       ).toEqual([[`${second.document.id}.`]]);
+
       expect(results(NOTEPAD_READ_TOOL)).toEqual([
         {
           outcome: 'refused',
           text: `There is no document ${first.document.id}; call notepad_list to see the documents and their numbers.`,
         },
       ]);
+
       expect(
         results(NOTEPAD_APPEND_TOOL).map(({ outcome }) => outcome),
       ).toEqual(['success']);
+
       const report = documentRoutes(api, second.document.id);
       const afterChat = await report.get();
+
       expect(afterChat).toMatchObject({
         version: 2,
         text: 'DC4 second report.\n\nChecked.',
         proposal: null,
         writing: false,
       });
+
       expect(afterChat.writer).not.toBe(deepWriter);
 
       // The user edits the report, then continues the run: its refinement is a proposal, the run ends with the report
@@ -1044,7 +1076,9 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         200,
         DocumentSchema,
       );
+
       const refine = `DC4 refine ${randomUUID()}`;
+
       harness.model.script(
         { task: refine },
         [
@@ -1059,7 +1093,9 @@ describe('document co-editing: server integration (real AppModule + real Postgre
         ],
         { thereafter: { text: 'DC4 refined.' } },
       );
+
       await api.sendToAgent(second.deepAgentId, refine);
+
       await waitFor(
         () => api.agentPage(second.deepAgentId),
         (page) =>
@@ -1070,15 +1106,18 @@ describe('document co-editing: server integration (real AppModule + real Postgre
           ),
         'the refined answer',
       );
+
       await untilAgentStatus(
         api,
         second.threadId,
         second.deepAgentId,
         'completed',
       );
+
       expect(
         (await documentsOf(api, second.threadId)).map(({ id }) => id),
       ).toEqual([second.document.id]);
+
       expect(await report.get()).toMatchObject({
         version: 3,
         text: 'DC4 edited report.',

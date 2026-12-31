@@ -29,6 +29,7 @@ const pushGuard = (): void => {
 export const takeSpareEntry = (): boolean => {
   const { [GUARD_KEY]: spare, ...state } = historyState();
   if (spare === undefined) return false;
+
   window.history.replaceState(state, '', window.location.href);
   return true;
 };
@@ -65,7 +66,9 @@ export function useLeaveGuardHistory(): void {
     const onPopState = (event: PopStateEvent): void => {
       // Released (left through the question or saved): the step back is a real navigation for App Router.
       if (!isHeld(leaveGuard.getState())) return;
+
       event.stopImmediatePropagation();
+
       void leaveGuard.confirmLeave().then((leave) => {
         if (leave) window.history.back();
         else pushGuard();
@@ -79,6 +82,7 @@ export function useLeaveGuardHistory(): void {
     // Still on the spare entry and nothing held again: step off it; the entry below has the same screen.
     const dropGuard = (): void => {
       if (isHeld(leaveGuard.getState()) || !isGuardCurrent()) return;
+
       swallowNextPopState();
       window.history.back();
     };

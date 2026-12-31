@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { percentile } from '@overture-os/common/testing';
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
@@ -25,6 +26,7 @@ const CONVERSATIONS = 1000;
 const PAGES = 5;
 const ROUNDS = 10;
 const MEASUREMENT_MS = 600_000;
+
 /** A stored result of a size the reading tools page through. */
 const RESULT_TEXT = Array.from(
   { length: 400 },
@@ -32,29 +34,27 @@ const RESULT_TEXT = Array.from(
     `${line} provider-adapter timeout payment-service request abandoned after local timeout`,
 ).join('\n');
 
-/** The nearest-rank percentile `fraction` (0.5, 0.95). */
-function percentile(values: readonly number[], fraction: number): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
-}
-
 describe('the search of a user with 1 000 conversations stays in its budget', () => {
   it(
     'p95 of GET /api/search over 1 000 conversations with sub-agents and tool results is at most 1 second',
     async () => {
       const harness = await createTestApp({ workers: false });
       const users: string[] = [];
+
       try {
         const admin = await seedSuperAdmin(
           harness.app,
           `verify-search-admin-${randomUUID()}`,
         );
+
         users.push(admin.id);
         const owner = await createUser(harness.app, admin);
         users.push(owner.id);
+
         const { rows } = await harness.pool.query<{ id: string }>(
           'select id from app.agent_versions order by created_at limit 1',
         );
+
         const agentVersionId = rows[0]?.id;
         if (agentVersionId === undefined) throw new Error('no agent version');
 
@@ -63,6 +63,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
         const conversations = harness.app.get(ConversationsRepository);
         const entries = harness.app.get(MessagesRepository);
         const results = harness.app.get(ToolResultsRepository);
+
         const session = {
           ownerId: owner.id,
           model: 'verify-model',
@@ -71,10 +72,12 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
           firstRun: false,
           forkedThroughSeq: null,
         };
+
         for (let n = 1; n <= CONVERSATIONS; n += 1) {
           const rootId = randomUUID();
           const childId = randomUUID();
           const callId = `call-${n}`;
+
           await tasks.insert({
             taskId: rootId,
             type: CHAT_TASK_TYPE,
@@ -87,6 +90,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
             exclusiveKey: null,
             waiting: true,
           });
+
           await conversations.create(
             {
               ...session,
@@ -105,6 +109,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
               context: null,
             },
           );
+
           await tasks.insert({
             taskId: childId,
             type: AGENT_TASK_TYPE,
@@ -117,6 +122,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
             exclusiveKey: null,
             waiting: true,
           });
+
           await conversations.create(
             {
               ...session,
@@ -135,6 +141,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
               context: null,
             },
           );
+
           await entries.insert([
             {
               conversationId: childId,
@@ -161,6 +168,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
               callId,
             },
           ]);
+
           await results.insert({
             taskId: childId,
             callId,
@@ -172,35 +180,45 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
         // When: frequent and rare words, the first page and the following ones, timed on the route
         const api = chatApi(harness.app, owner);
         const durationsMs: number[] = [];
+
         const timed = async (q: string, cursor?: string) => {
           const query = new URLSearchParams({ q });
           if (cursor !== undefined) query.set('cursor', cursor);
+
           const startedAt = performance.now();
+
           const page = await expectBody(
             api.raw('get', `/search?${query.toString()}`),
             200,
             ConversationSearchResponseSchema,
           );
+
           durationsMs.push(performance.now() - startedAt);
           return page;
         };
+
         const readPages = async (q: string) => {
           let cursor: string | undefined;
+
           for (let page = 1; page <= PAGES; page += 1) {
             const found = await timed(q, cursor);
             expect(found.matches).toHaveLength(20);
             cursor = found.nextCursor ?? undefined;
           }
         };
+
         for (let round = 1; round <= ROUNDS; round += 1) {
-          for (const frequent of ['report', 'provider-adapter', 'logs'])
+          for (const frequent of ['report', 'provider-adapter', 'logs']) {
             await readPages(frequent);
+          }
+
           const rare = await timed(`rare${round * 97}x`);
           expect(rare.matches).toHaveLength(1);
         }
 
         // Then: p95 is within the budget
         const p95Ms = percentile(durationsMs, 0.95);
+
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
           `conversation search over ${CONVERSATIONS} conversations ${JSON.stringify(
@@ -213,6 +231,7 @@ describe('the search of a user with 1 000 conversations stays in its budget', ()
             },
           )}\n`,
         );
+
         expect(p95Ms, 'search p95, ms').toBeLessThanOrEqual(
           SEARCH_P95_BUDGET_MS,
         );

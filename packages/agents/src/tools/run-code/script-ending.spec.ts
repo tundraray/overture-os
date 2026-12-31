@@ -89,6 +89,7 @@ it("an agent's scripts are its own, by start time, a finished one with its outco
       },
       ...end,
     }) as Task;
+
   const tree = [
     { taskId: 'root', type: 'chat', parentId: null } as Task,
     script('later', 'root', '2026-12-23T10:05:00.000Z', {}),

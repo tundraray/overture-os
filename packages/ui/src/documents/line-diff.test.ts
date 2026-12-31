@@ -10,7 +10,9 @@ import {
 
 const lines = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, index) => `line ${from + index}`);
+
 const text = (...parts: string[][]): string => parts.flat().join('\n');
+
 const same = (from: number, to: number): DiffRow[] =>
   lines(from, to).map((line) => ({ kind: 'same', text: line }));
 
@@ -214,6 +216,7 @@ it('a file change too large to compare lists every line', () => {
   const created = diffFileEdit('', text(lines(1, 6000)));
   expect(created).toMatchObject({ added: 6000, removed: 0 });
   expect(created.rows).toHaveLength(6000);
+
   expect(created.rows.at(-1)).toMatchObject({
     kind: 'added',
     text: 'line 6000',
@@ -226,17 +229,20 @@ describe('keptText', () => {
 
   it('numbers each changed line with its place', () => {
     const diff = diffTextLines(opened, proposal)!;
+
     const changed = diff.rows.flatMap((row) =>
       row.kind === 'added' || row.kind === 'removed'
         ? [`${row.kind} ${row.text} @${row.place}`]
         : [],
     );
+
     expect(changed).toEqual([
       'removed old 1 @0',
       'added new 1 @0',
       'added inserted @1',
       'removed old 3 @2',
     ]);
+
     expect(diff.places).toBe(3);
   });
 
@@ -296,6 +302,7 @@ describe('diffFromPatch', () => {
     },
   ])('$name', ({ patch, change, changed }) => {
     const diff = diffFromPatch(patch, change);
+
     expect(
       diff.rows.flatMap((row) =>
         row.kind === 'added' || row.kind === 'removed'
@@ -303,6 +310,7 @@ describe('diffFromPatch', () => {
           : [],
       ),
     ).toEqual(changed);
+
     expect(diff.added + diff.removed).toBe(changed.length);
   });
 });

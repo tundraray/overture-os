@@ -16,21 +16,23 @@ import {
 } from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { nearestSurvivingKey } from '../../history-focus';
-import { DeleteThreadDialog } from '../../lib/shell/delete-thread-dialog';
-import { useAccess, useShellServices } from '../../lib/shell/shell-services';
-import { useRestoreFromArchive } from '../../lib/shell/use-restore-from-archive';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { PageContainer } from '../../page-container';
-import { SearchField } from '../../search-field';
-import { useNow } from '../../use-now';
+import { PageContainer, SearchField } from '../../elements';
 import {
+  focusShellTarget,
+  nearestSurvivingKey,
+  useLogger,
+  useNow,
   usePagedResource,
   type Page,
   type PagedResource,
-} from '../../use-resource';
+} from '../../lib';
+import {
+  DeleteThreadDialog,
+  useAccess,
+  useRestoreFromArchive,
+  useShellServices,
+  useShownSearch,
+} from '../../lib/shell';
 
 import { ArchiveList, FoundRows } from './archive-list';
 import {
@@ -50,6 +52,7 @@ function neighbourOf(
   const ids = Array.from(
     root?.querySelectorAll<HTMLElement>(`[${ARCHIVE_ROW_ATTRIBUTE}]`) ?? [],
   ).map((row) => row.getAttribute(ARCHIVE_ROW_ATTRIBUTE) ?? '');
+
   // One conversation may stand in several rows of the search.
   return nearestSurvivingKey(ids, threadId, (id) => id !== threadId) ?? null;
 }
@@ -72,6 +75,7 @@ function useLeavingRows(
       const next = new Set(current);
       if (on) next.add(threadId);
       else next.delete(threadId);
+
       return next;
     });
 
@@ -79,13 +83,16 @@ function useLeavingRows(
   useEffect(() => {
     const pending = focusAfterLeave.current;
     if (pending === undefined || archive.status !== 'ready') return;
+
     focusAfterLeave.current = undefined;
+
     const link =
       pending === null
         ? null
         : rootRef.current?.querySelector<HTMLElement>(
             `[${ARCHIVE_ROW_ATTRIBUTE}="${CSS.escape(pending)}"] ${ARCHIVE_LINK_SELECTOR}`,
           );
+
     if (link) link.focus();
     else focusShellTarget('page-title', logger);
   }, [archive.status, archive.items, matches, logger]);
@@ -96,10 +103,12 @@ function useLeavingRows(
   ) {
     const neighbour = neighbourOf(rootRef.current, threadId);
     setLeavingOf(threadId, true);
+
     if (!(await operation())) {
       setLeavingOf(threadId, false);
       return;
     }
+
     focusAfterLeave.current = neighbour;
     archive.reload();
     if (isSearchActive(search.getState())) search.retry();
@@ -123,6 +132,7 @@ export function ArchiveScreen() {
   const restoreFromArchive = useRestoreFromArchive();
   const tThread = useTranslations('shell.thread');
   const tArchive = useTranslations('shell.archive');
+
   const loadPage = useCallback(
     async (cursor: string | null): Promise<Page<ThreadSummary>> => {
       const page = await services.apiClient.listArchive(cursor ?? undefined);
@@ -130,20 +140,26 @@ export function ArchiveScreen() {
     },
     [services],
   );
+
   const archive = usePagedResource(loadPage, 'archive', 'archive');
+
   const threads = archive.items.filter(({ id }) =>
     isConversationShown(access, id),
   );
+
   const { rootRef, leaving, removeRow } = useLeavingRows(archive, search);
+
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
     null,
   );
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteFinalFocus = useRef<HTMLElement | null>(null);
 
   const restore = (threadId: string, title: string | null) =>
     removeRow(threadId, async () => {
       if (!(await restoreFromArchive(threadId))) return false;
+
       toast(tThread('restored', { title: title ?? tThread('untitled') }));
       return true;
     });
@@ -160,19 +176,23 @@ export function ArchiveScreen() {
 
   const confirmDelete = async (): Promise<void> => {
     if (pendingDelete === null) return;
+
     const { threadId } = pendingDelete;
     deleteFinalFocus.current = null;
+
     await removeRow(threadId, async () => {
       try {
         // The list adapter's deletion, as from a sidebar row: it shows "Deleted" or the failure and logs it.
         await services.listAdapter.delete(threadId);
         return true;
       } catch (error) {
-        if (!isApiRequestError(error))
+        if (!isApiRequestError(error)) {
           logger.error('archive: thread delete failed', {
             threadId,
             ...describeApiError(error),
           });
+        }
+
         return false;
       }
     });

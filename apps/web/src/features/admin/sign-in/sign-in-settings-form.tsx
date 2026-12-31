@@ -50,8 +50,10 @@ async function save({
 
 function minutesOf(hours: string): number {
   const minutes = hoursToMinutes(hours);
-  if (minutes === null)
+  if (minutes === null) {
     throw new Error('Sign-in settings: hours were sent unchecked');
+  }
+
   return minutes;
 }
 

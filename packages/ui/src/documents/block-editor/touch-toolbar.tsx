@@ -29,15 +29,18 @@ export function TouchToolbar({ editor }: { editor: BlockEditor }) {
   const { view, menus, blocks } = editor;
 
   if (!focused) return null;
+
   /** A button reached by a keyboard has taken focus: its action needs the caret back in the text. */
   const inText = (act: () => void) => (): void => {
     view.focus();
     act();
   };
+
   const insert = (): void => {
     const { block } = blocks.state.getState();
     if (block !== null) menus.openInsert(block.pos);
   };
+
   return (
     <Toolbar.Root
       ref={toolbarRef}

@@ -5,9 +5,9 @@ import { useStore } from 'zustand';
 
 import { LanguageSchema } from '@overture-os/contracts';
 
-import type { DefinitionRecordLabel } from '../../agent-definition-view';
-import { builtinName } from '../../builtin-name';
-import { useShellServices } from '../../lib/shell/shell-services';
+import type { DefinitionRecordLabel } from '../../elements';
+import { builtinName } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { RecordLabel } from './record-label';
 
@@ -17,6 +17,7 @@ export function useDefinitionRecordLabel(
   const locale = LanguageSchema.parse(useLocale());
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
+
   return (id) => {
     const summary = records?.get(id);
     return (

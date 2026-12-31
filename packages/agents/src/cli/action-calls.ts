@@ -119,6 +119,7 @@ export class ActionCalls {
   /** The actions of the enabled plugins; none in a project closed to the user. */
   async offered(): Promise<NonNullable<CliTurn['start']>['actions']> {
     if (!(await projectOpenTo(this.agent, this.ctx))) return [];
+
     return (await this.tools()).map((tool) => ({
       name: tool.name,
       description: tool.description,
@@ -133,15 +134,22 @@ export class ActionCalls {
         request.kind === 'action' ? [[request.callId, request] as const] : [],
       ),
     );
+
     if (this.leaves) return;
-    for (const request of this.requested.values())
-      if (!this.answered.has(request.callId))
+
+    for (const request of this.requested.values()) {
+      if (!this.answered.has(request.callId)) {
         this.lead(request.callId, () => this.follow(request));
-    for (const call of this.calls.values())
-      if (call.result === null && !this.requested.has(call.callId))
+      }
+    }
+
+    for (const call of this.calls.values()) {
+      if (call.result === null && !this.requested.has(call.callId)) {
         this.lead(call.callId, async () => {
           await this.close(call, failedEnding(call));
         });
+      }
+    }
   }
 
   /** The attachment ended: what the CLI waits for now, and whether it got the last outcomes, is not known. */
@@ -156,9 +164,9 @@ export class ActionCalls {
    */
   async end(stopped: boolean): Promise<void> {
     this.over.abort();
-    const { agent } = this;
-    await agent.callRecords.closeActions(
-      agent.caller,
+
+    await this.agent.callRecords.closeActions(
+      this.agent.caller,
       stopped ? 'stopped' : 'failed',
     );
   }
@@ -171,9 +179,11 @@ export class ActionCalls {
 
   private lead(callId: string, work: () => Promise<void>): void {
     if (this.led.has(callId)) return;
+
     this.led.add(callId);
     const led = work().finally(() => this.led.delete(callId));
     this.works.push(led);
+
     void led
       .catch(() => {
         this.leaves = true;
@@ -183,11 +193,13 @@ export class ActionCalls {
 
   private async follow(request: ActionRequest): Promise<void> {
     const known = this.calls.get(request.callId);
+
     const result =
       known?.result ??
       (known !== undefined && known.sentAt !== null
         ? await this.close(known, failedEnding(known))
         : await this.decide(request, known));
+
     if (result !== undefined) await this.answer(request, result);
   }
 
@@ -196,44 +208,53 @@ export class ActionCalls {
     request: ActionRequest,
     known: CliActionCall | undefined,
   ): Promise<CallResult | undefined> {
-    const { agent, ctx } = this;
     const { callId } = request;
     const tools = await this.tools();
     const tool = tools.find(({ name }) => name === request.action) ?? null;
     const call = known ?? (await this.open(request, tool));
     if (call === undefined) return undefined;
+
     const caller = {
-      ...agent.caller,
-      ...(await turnWorkOf(agent, ctx, [])),
+      ...this.agent.caller,
+      ...(await turnWorkOf(this.agent, this.ctx, [])),
     };
+
     const verdict = checkAction({
       tool,
-      projectOpen: await projectOpenTo(agent, ctx),
+      projectOpen: await projectOpenTo(this.agent, this.ctx),
       args: request.args,
       source: { kind: 'cli', readOnlyRun: isReadOnlyRun(caller) },
     });
+
     if (verdict.kind === 'refuse') {
       const now = new Date();
       return this.close(call, endingOf(refusedRun(verdict), now, now));
     }
+
     const resolved = {
       callId,
       tool: verdict.tool,
       args: verdict.args,
       caller,
     };
-    if (Date.now() + termMs(verdict.tool) > ctx.deadline - STEP_RESERVE_MS) {
+
+    if (
+      Date.now() + termMs(verdict.tool) >
+      this.ctx.deadline - STEP_RESERVE_MS
+    ) {
       this.leaves = true;
       return undefined;
     }
     // The CLI may have given the call up while it was being checked.
     if (!this.requested.has(callId)) return undefined;
+
     const startedAt = new Date();
     const execution = await this.run(resolved, verdict.tool.action.declared);
     if (execution === undefined) {
       this.leaves = true;
       return undefined;
     }
+
     return this.close(
       call,
       endingOf(execution, startedAt, new Date()),
@@ -248,8 +269,10 @@ export class ActionCalls {
   ): Promise<CliActionCall | undefined> {
     const pair = pluginActionPair(action);
     if (pair === null) throw new Error(`${action} is no action of a plugin`);
+
     const { server, tool: title } = pair;
     const key = server.slice(server.indexOf(':') + 1);
+
     const call: ActionCall = {
       callId,
       tool: action,
@@ -261,16 +284,19 @@ export class ActionCalls {
         ? { installationId: this.cli.installationId }
         : {}),
     };
+
     return this.write(async () => {
       await this.agent.history.append(this.ctx.taskId, [
         { kind: 'action_call', content: { call } },
       ]);
+
       const opened: CliActionCall = {
         ...call,
         origin: { kind: 'cli' },
         sentAt: null,
         result: null,
       };
+
       this.calls.set(callId, opened);
       return opened;
     });
@@ -287,25 +313,25 @@ export class ActionCalls {
     const { runner } = this.agent;
     const context = this.contextOf(call);
     if (!changes) return ended(await runner.runOutside(call, context));
+
     const send = await runner.sendUnasked(call, context, undefined);
     return send.kind === 'sent' ? ended(send.execution) : undefined;
   }
 
   private contextOf({ tool }: ResolvedCall): ConfirmContext {
-    const { agent, ctx, cli, description } = this;
     return {
-      taskId: ctx.taskId,
-      signal: AbortSignal.any([ctx.signal, this.over.signal]),
-      logger: ctx.logger,
-      deadline: ctx.deadline,
-      description,
-      guard: (work) => ctx.guard(work),
-      yieldSlot: () => ctx.yieldSlot(),
+      taskId: this.ctx.taskId,
+      signal: AbortSignal.any([this.ctx.signal, this.over.signal]),
+      logger: this.ctx.logger,
+      deadline: this.ctx.deadline,
+      description: this.description,
+      guard: (work) => this.ctx.guard(work),
+      yieldSlot: () => this.ctx.yieldSlot(),
       authRequiredServers: new Set(),
-      signInHolds: agent.cardHolds,
+      signInHolds: this.agent.cardHolds,
       toEnd: false,
       ...(isLocalAction(tool)
-        ? { installationId: cli.installationId, placeId: cli.placeId }
+        ? { installationId: this.cli.installationId, placeId: this.cli.placeId }
         : {}),
     };
   }
@@ -316,27 +342,42 @@ export class ActionCalls {
     ending: CallEnding,
     stored?: StoredToolResult,
   ): Promise<CallResult | undefined> {
-    const { agent, ctx } = this;
     const { callId } = call;
+
     const result = await this.write(async () => {
-      const closed = await agent.callRecords.close(agent.caller, call, ending);
-      if (closed !== undefined && stored !== undefined)
-        await agent.callRecords.storeResult(ctx.taskId, callId, stored);
+      const closed = await this.agent.callRecords.close(
+        this.agent.caller,
+        call,
+        ending,
+      );
+
+      if (closed !== undefined && stored !== undefined) {
+        await this.agent.callRecords.storeResult(
+          this.ctx.taskId,
+          callId,
+          stored,
+        );
+      }
+
       return closed?.content;
     });
+
     if (result === undefined) {
       this.leaves = true;
       return undefined;
     }
+
     this.calls.set(callId, { ...call, result });
-    ctx.logger.info('action of a cli closed', {
-      agentId: ctx.taskId,
+
+    this.ctx.logger.info('action of a cli closed', {
+      agentId: this.ctx.taskId,
       turnId: this.cli.turn.id,
       callId,
       tool: call.tool,
       outcome: result.outcome,
       reason: result.refusalReason,
     });
+
     return result;
   }
 
@@ -345,18 +386,20 @@ export class ActionCalls {
     { requestId, callId }: ActionRequest,
     result: CallResult,
   ): Promise<void> {
-    const { agent, ctx, cli } = this;
     if (!this.requested.has(callId)) return;
-    const ownerId = agentOwner(ctx);
-    const stored = await agent.resultRows.findForRun({
+
+    const ownerId = agentOwner(this.ctx);
+
+    const stored = await this.agent.resultRows.findForRun({
       callId,
-      taskId: ctx.taskId,
+      taskId: this.ctx.taskId,
       ownerId,
     });
-    const given = await agent.turns.answer(
-      { ownerId, installationId: cli.installationId },
+
+    const given = await this.agent.turns.answer(
+      { ownerId, installationId: this.cli.installationId },
       {
-        turnId: cli.turn.id,
+        turnId: this.cli.turn.id,
         requestId,
         answer: {
           kind: 'action',
@@ -367,30 +410,32 @@ export class ActionCalls {
           ),
         },
       },
-      ctx.signal,
+      this.ctx.signal,
     );
+
     if (given !== 'undelivered') this.answered.add(callId);
   }
 
   /** The actions of the plugins that are on now. */
   private async tools(): Promise<ActionTool[]> {
-    const { agent, ctx } = this;
     return actionToolsOf(
-      agent,
-      await agent.library.listVisible(agentOwner(ctx)),
+      this.agent,
+      await this.agent.library.listVisible(agentOwner(this.ctx)),
     );
   }
 
   /** Writes what the readers see at once; `undefined` — the turn is over or the step is no longer current. */
   private async write<T>(work: () => Promise<T>): Promise<T | undefined> {
-    const { agent, ctx } = this;
-    const written = await ctx.guard(async () => {
+    const written = await this.ctx.guard(async () => {
       if (this.over.signal.aborted) return undefined;
+
       const value = await work();
-      await tellEntries(agent, ctx);
+      await tellEntries(this.agent, this.ctx);
       return value;
     });
+
     if (written.outcome === 'committed') return written.value;
+
     this.leaves = true;
     return undefined;
   }
@@ -400,7 +445,9 @@ export class ActionCalls {
 function ended(
   execution: Awaited<ReturnType<CliAgent['runner']['runOutside']>>,
 ): ToolExecution | undefined {
-  if (execution.kind === 'background')
+  if (execution.kind === 'background') {
     throw new Error('An action of a plugin runs in no background');
+  }
+
   return execution.kind === 'aborted' ? undefined : execution;
 }

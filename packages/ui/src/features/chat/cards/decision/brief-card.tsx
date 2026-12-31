@@ -11,21 +11,21 @@ import { useTranslations } from 'use-intl';
 
 import type { DecisionRequest } from '@overture-os/contracts';
 
-import { ApprovalButton } from '../../../../approval-card';
 import {
+  ApprovalButton,
+  Textarea,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../../card-parts';
+} from '../../../../elements';
 import {
   BRIEF_PARTS,
   briefOf,
   pickText,
   type BriefField,
   type BriefText,
-} from '../../../../decision-brief';
-import { Textarea } from '../../../../textarea';
+} from '../../../../lib';
 
 import { ActionCard } from './action-card';
 import { BriefRecordLabel, SelfLearningNote } from './decision-brief';
@@ -35,11 +35,14 @@ import { REJECT, SendFailed } from './decision-parts';
 export function BriefCard(props: WaitingCardProps) {
   const { confirmation, onDecide } = props;
   const t = useTranslations('agents');
+
   const { pressed, busy, failed, decide, clearFailure } = useDecisionSend<
     'launch' | 'launchEdited' | 'reject',
     DecisionRequest
   >(onDecide);
+
   const [emptyQuestion, setEmptyQuestion] = useState(false);
+
   const { draft, setDraft, fieldRef, editButtonRef, start, cancel, onKeyDown } =
     useCardEdit<BriefText>({
       busy,
@@ -48,6 +51,7 @@ export function BriefCard(props: WaitingCardProps) {
         setEmptyQuestion(false);
       },
     });
+
   const brief = briefOf(confirmation);
   if (brief === null) return <ActionCard {...props} />;
 
@@ -59,10 +63,12 @@ export function BriefCard(props: WaitingCardProps) {
       ...pickText(text),
     },
   });
+
   const changeField = (field: BriefField, value: string): void => {
     setDraft((current) =>
       current === null ? null : { ...current, [field]: value },
     );
+
     if (field === 'question') setEmptyQuestion(false);
   };
 
@@ -70,6 +76,7 @@ export function BriefCard(props: WaitingCardProps) {
   let actions: ReactNode;
   if (draft === null) {
     fields = <BriefView text={brief.text} />;
+
     actions = (
       <>
         <ApprovalButton
@@ -108,6 +115,7 @@ export function BriefCard(props: WaitingCardProps) {
       setEmptyQuestion(empty);
       if (!empty) void decide('launchEdited', launchDecision(draft));
     };
+
     fields = (
       <BriefFields
         text={draft}
@@ -118,6 +126,7 @@ export function BriefCard(props: WaitingCardProps) {
         onKeyDown={onKeyDown}
       />
     );
+
     actions = (
       <>
         <ApprovalButton
@@ -141,7 +150,6 @@ export function BriefCard(props: WaitingCardProps) {
   return (
     <WaitingCard
       label={t('decision.groupBrief', { question: brief.text.question })}
-      confirmation={confirmation}
       state={draft === null ? 'open' : 'editing'}
       narrow="row"
       body={

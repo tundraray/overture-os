@@ -1,6 +1,6 @@
 import type { TrackerWhen } from '@overture-os/contracts';
 
-import type { TrackerTranslator } from '../../translators';
+import type { TrackerTranslator } from '../../lib';
 
 /** ISO days 1–7 by their catalogue key: the week starts on Monday. */
 export const DAYS = [
@@ -19,7 +19,9 @@ export function repeatsText(
   when: TrackerWhen | null,
 ): string {
   if (when === null) return t('rule.kind.once');
+
   const { rule } = when;
+
   switch (rule.kind) {
     case 'once':
     case 'daily':
@@ -29,8 +31,10 @@ export function repeatsText(
     case 'weekdays': {
       const days = DAYS.filter(([day]) => rule.days.includes(day));
       if (days.length === DAYS.length) return t('rule.kind.daily');
-      if (days.length === 5 && days.every(([day]) => day <= 5))
+      if (days.length === 5 && days.every(([day]) => day <= 5)) {
         return t('rule.workdays');
+      }
+
       return days.map(([, key]) => t(`rule.dayShort.${key}`)).join(', ');
     }
   }

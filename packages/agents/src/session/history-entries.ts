@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import {
-  AgentStatusSchema,
   CalledActionSchema,
+  ChildEndSchema,
   CliFailureDetailShape,
   ConversationNewsSchema,
   DocumentRefSchema,
@@ -16,13 +16,6 @@ import {
   type Mention,
   type MessageContext,
 } from '@overture-os/contracts';
-
-/** How a child agent ended, as its parent learns it from `child_finished`. */
-const ChildEndSchema = AgentStatusSchema.extract([
-  'completed',
-  'failed',
-  'stopped',
-]);
 
 /**
  * One reasoning part of a model answer as stored: its text, the provider metadata it goes back with (Anthropic's
@@ -48,6 +41,7 @@ const AnswerPartSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('tool_call') }),
 ]);
+
 export type AnswerPart = z.infer<typeof AnswerPartSchema>;
 
 /**
@@ -82,6 +76,7 @@ const AnswerCallSchema = z.object({
    */
   installationId: z.uuid().optional(),
 });
+
 export type AnswerCall = z.infer<typeof AnswerCallSchema>;
 
 /** A call of a plugin's action by a CLI: it always names its plugin and title. */
@@ -96,6 +91,7 @@ const ProcedureValueSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('invalid'), reason: z.string().min(1) }),
 ]);
+
 export type ProcedureValue = z.infer<typeof ProcedureValueSchema>;
 
 /** One part of the state the model is told, under its constant key: a task list, an instruction, a skill. */
@@ -103,6 +99,7 @@ const StateSectionSchema = z.object({
   key: z.string().min(1),
   text: z.string().min(1),
 });
+
 export type StateSection = z.infer<typeof StateSectionSchema>;
 
 /**
@@ -115,6 +112,7 @@ const AgentToolDefinitionSchema = z.object({
   description: z.string(),
   schema: z.string().min(1),
 });
+
 export type AgentToolDefinition = Readonly<
   z.infer<typeof AgentToolDefinitionSchema>
 >;
@@ -124,6 +122,7 @@ const RequestToolSchema = AgentToolDefinitionSchema.extend({
   /** A tool result of the history opened it; `false` — the list holds it for the agent itself. */
   loaded: z.boolean(),
 });
+
 export type RequestTool = Readonly<z.infer<typeof RequestToolSchema>>;
 
 /**
@@ -147,8 +146,10 @@ export function filesWithoutOpenDocument(message: {
   readonly context: MessageContext | null;
 }): FileSummary[] {
   const { files, context } = message;
+
   const snapshotId =
     context?.screen.kind === 'document' ? context.screen.fileId : null;
+
   return files.filter((file) => file.id !== snapshotId);
 }
 
@@ -363,6 +364,7 @@ export function callIdOf(
   content: HistoryContent<HistoryEntryKind>,
 ): string | null {
   if ('call' in content) return content.call.callId;
+
   return 'callId' in content ? content.callId : null;
 }
 
@@ -380,6 +382,7 @@ export function withoutInnerCalls<
         : [],
     ),
   );
+
   return entries.filter((entry) => {
     const id = callIdOf(entry.content);
     return id === null || !inner.has(id);

@@ -51,14 +51,37 @@ const LOG_EVENT = 'admin: server tool';
 const serverClass = (tool: McpToolView): boolean =>
   !tool.isNew && tool.serverReadOnly === true;
 
+/** The announcement of a saved change: of the class unless the change switched the tool. */
+function announcementOf(body: UpdateMcpToolBody, view: McpToolView) {
+  if (body.enabled === undefined) {
+    return view.readOnly
+      ? 'admin.servers.tools.announce.reads'
+      : 'admin.servers.tools.announce.changes';
+  }
+
+  return view.enabled
+    ? 'admin.servers.tools.announce.enabled'
+    : 'admin.servers.tools.announce.disabled';
+}
+
+/** The server's own mark of a tool; `none` — the server gives none. */
+function serverMarkOf(serverReadOnly: McpToolView['serverReadOnly']) {
+  if (serverReadOnly === null) return 'none';
+
+  return serverReadOnly ? 'reads' : 'changes';
+}
+
 /** Each tool keeps the group it had when the tab opened; a tool the list did not have yet takes its own. */
 const placeTools = (
   placed: ReadonlyMap<string, ToolGroup>,
   tools: readonly McpToolView[],
 ): ReadonlyMap<string, ToolGroup> => {
   const next = new Map(placed);
-  for (const tool of tools)
+
+  for (const tool of tools) {
     if (!next.has(tool.name)) next.set(tool.name, groupOf(tool));
+  }
+
   return next;
 };
 
@@ -93,27 +116,32 @@ export function ServerToolsTab({
   const tErrors = useTranslations('errors');
   const [reviewing, setReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<ReactNode>(null);
+
   // A saved answer stands only until the page's re-read of the server (started by `onToolSaved`) arrives, so the
   // control does not flick back to the old value in between; the page's server stays the one truth.
   const [answers, setAnswers] = useState<{
     of: readonly McpToolView[];
     views: ReadonlyMap<string, McpToolView>;
   }>({ of: server.tools, views: new Map() });
-  if (answers.of !== server.tools)
+
+  if (answers.of !== server.tools) {
     setAnswers({ of: server.tools, views: new Map() });
+  }
+
   const tools = server.tools.map(
     (tool) => answers.views.get(tool.name) ?? tool,
   );
 
   const [placed, setPlaced] = useState(() => placeTools(new Map(), tools));
-  if (tools.some((tool) => !placed.has(tool.name)))
+  if (tools.some((tool) => !placed.has(tool.name))) {
     setPlaced(placeTools(placed, tools));
+  }
 
   const [query, setQuery] = useState('');
   const [onlyNew, setOnlyNew] = useState(false);
   const [openGroups, setOpenGroups] = useState<OpenGroups>(FIRST_OPEN_GROUPS);
 
-  if (tools.length === 0)
+  if (tools.length === 0) {
     return (
       <div className="flex flex-col items-center gap-1 py-12 text-center">
         <p className="text-ui font-medium text-foreground">{t('empty')}</p>
@@ -135,12 +163,14 @@ export function ServerToolsTab({
         )}
       </div>
     );
+  }
 
   const saved = (view: McpToolView): void => {
     setAnswers((current) => ({
       of: current.of,
       views: new Map(current.views).set(view.name, view),
     }));
+
     onToolSaved();
   };
 
@@ -148,15 +178,19 @@ export function ServerToolsTab({
   const markReviewed = async (): Promise<void> => {
     setReviewError(null);
     setReviewing(true);
+
     try {
       const view = await change(() =>
         adminApi.servers.markToolsReviewed(server.name),
       );
+
       logger.info(`${LOG_EVENT}s: marked reviewed`, { server: server.name });
+
       setAnswers((current) => ({
         of: current.of,
         views: new Map(view.tools.map((tool) => [tool.name, tool])),
       }));
+
       setPlaced(placeTools(new Map(), view.tools));
       setOnlyNew(false);
       onToolSaved();
@@ -171,6 +205,7 @@ export function ServerToolsTab({
   };
 
   const filtering = query.trim() !== '' || onlyNew;
+
   const shownOf = (group: ToolGroup) =>
     tools.filter(
       (tool) =>
@@ -178,7 +213,9 @@ export function ServerToolsTab({
         matchesTool(tool, query) &&
         (!onlyNew || tool.isNew),
     );
+
   const newCount = tools.filter((tool) => tool.isNew).length;
+
   const nothingShown = TOOL_GROUPS.every(
     (group) => shownOf(group).length === 0,
   );
@@ -247,12 +284,17 @@ export function ServerToolsTab({
             const inGroup = tools.filter(
               (tool) => placed.get(tool.name) === group,
             );
+
             const shown = shownOf(group);
+
             const disabledCount = inGroup.filter(
               (tool) => !tool.enabled,
             ).length;
-            if (inGroup.length === 0 || (filtering && shown.length === 0))
+
+            if (inGroup.length === 0 || (filtering && shown.length === 0)) {
               return null;
+            }
+
             return (
               <ToolGroupBlock
                 key={group}
@@ -336,6 +378,7 @@ function ToolSettingsRow({
     const view = await change(() =>
       adminApi.servers.updateTool(server, tool.name, body),
     );
+
     logger.info(`${LOG_EVENT}: saved`, {
       server,
       tool: tool.name,
@@ -343,16 +386,10 @@ function ToolSettingsRow({
       readOnly: view.readOnly,
       overridden: view.overridden,
     });
+
     onSaved(view);
-    const announce =
-      body.enabled === undefined
-        ? view.readOnly
-          ? 'admin.servers.tools.announce.reads'
-          : 'admin.servers.tools.announce.changes'
-        : view.enabled
-          ? 'admin.servers.tools.announce.enabled'
-          : 'admin.servers.tools.announce.disabled';
-    announcer.getState().announce(announce, { tool: title });
+
+    announcer.getState().announce(announcementOf(body, view), { tool: title });
   };
 
   /** settings-form, saving in place: the control stands in its new position and is unavailable until the answer. */
@@ -362,6 +399,7 @@ function ToolSettingsRow({
   ): Promise<void> => {
     setError(null);
     setPending(shown);
+
     try {
       await send(body);
     } catch (cause) {
@@ -381,6 +419,7 @@ function ToolSettingsRow({
       setConfirming(body);
       return;
     }
+
     void saveInPlace(body, { readOnly: next });
   };
 
@@ -390,17 +429,14 @@ function ToolSettingsRow({
    */
   const toClass = (next: boolean): void => {
     if (next === readOnly) return;
+
     const asServer = !tool.isNew && next === serverClass(tool);
     sendClass({ readOnly: asServer ? null : next }, next);
   };
 
   const saving = pending !== null;
-  const serverMark =
-    tool.serverReadOnly === null
-      ? 'none'
-      : tool.serverReadOnly
-        ? 'reads'
-        : 'changes';
+
+  const serverMark = serverMarkOf(tool.serverReadOnly);
 
   return (
     <li
@@ -457,8 +493,9 @@ function ToolSettingsRow({
           <Select
             value={group}
             onValueChange={(next) => {
-              if (next === 'reads' || next === 'changes')
+              if (next === 'reads' || next === 'changes') {
                 toClass(next === 'reads');
+              }
             }}
             items={TOOL_GROUPS.map((value) => ({
               value,
@@ -557,8 +594,10 @@ function Description({ text }: { text: string }) {
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null || whole) return;
+
     const measure = (): void =>
       setCut(element.scrollWidth > element.clientWidth);
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);

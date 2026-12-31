@@ -1,14 +1,50 @@
 import type { Toolkit } from '@assistant-ui/react';
-import type { ComponentType, ReactNode, Ref } from 'react';
+import type { ComponentType, FC, ReactNode, Ref } from 'react';
 
 import type { SeedTarget } from '@overture-os/client';
 import type { ConversationTraining } from '@overture-os/contracts';
 
-import type { DocumentParts } from '../../documents/document-parts';
-import type {
-  feedPartComponents,
-  FeedWidgets,
-} from '../../features/chat/feed/feed-widgets';
+import type { BlockEditor } from '../../documents/block-editor';
+
+import type { FeedWidgets } from './feed-widgets';
+
+export type CommentTextProps = {
+  editor: BlockEditor;
+  textVersion: number | string;
+  blocked: string | null;
+  children: ReactNode;
+};
+
+export type DocumentComments = {
+  count: number;
+  wrapText: (
+    props: CommentTextProps,
+    openList: (() => void) | null,
+  ) => ReactNode;
+  list: (
+    handTo: string | null,
+    onQuote: () => void,
+    onCancel: () => void,
+  ) => ReactNode;
+};
+
+export type CommentOptions = {
+  documentId: number;
+  enabled: boolean;
+  liveThreadId: string | null;
+  updatedAt: string | undefined;
+  onTextChanged: () => void;
+};
+
+/** What a document draws of the chat: the shell gives it, the chat stands above the documents. */
+export type DocumentParts = {
+  Markdown: ComponentType<{ text: string }>;
+  CodeHeader: ComponentType<{
+    language: string | undefined;
+    readCode: () => string | undefined;
+  }>;
+  useCommentsUI: (options: CommentOptions) => DocumentComments;
+};
 
 export type TrainerFooterProps = {
   training: NonNullable<ConversationTraining>;
@@ -70,7 +106,11 @@ export type ShellSlots = ShellSections & {
   /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, apps', tracker's. */
   feedWidgets: FeedWidgets;
   /** Chat: the feed's `data-*` parts for assistant-ui, derived once from `feedWidgets`. */
-  feedParts: ReturnType<typeof feedPartComponents>;
+  feedParts: {
+    data: {
+      by_name: Record<string, FC<{ name: string; data: unknown }>>;
+    };
+  };
   /** Chat: the views of tool calls by tool name as assistant-ui's `Toolkit`, derived once from `feedWidgets`. */
   feedTools: Toolkit;
 };

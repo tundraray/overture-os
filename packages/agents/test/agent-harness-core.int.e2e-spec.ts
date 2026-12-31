@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
-  COMPACTION_REQUEST,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
@@ -33,7 +32,7 @@ const CONTEXT_WINDOW = 50_000;
 const COMPACT_AT_TOKENS = 45_000;
 const MAX_OUTPUT_TOKENS = 100;
 
-const MCP_CALL_TIMEOUT_MS = 1_000;
+const MCP_CALL_TIMEOUT_MS = 1000;
 
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const TRACE_A = { traceId: 'a'.repeat(32) };
@@ -56,6 +55,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
       const model = createScriptedModel();
+
       const reader = model.script({ task: 'Read the trace' }, [
         {
           calls: [
@@ -66,12 +66,14 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
         { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
         { text: 'the trace is read' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
+
       try {
         // When: the agent works to its report
         const { agentId } = await harness.sessions.start({
@@ -79,21 +81,25 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           prompt: 'Read the trace',
           description: 'reader',
         });
+
         await reader.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
         const [missingId, wrongTypeId] = reader.calls[0]?.toolCallIds ?? [];
         const [validId] = reader.calls[1]?.toolCallIds ?? [];
-        if (validId === undefined)
+        if (validId === undefined) {
           throw new Error('the reader made fewer calls than scripted');
+        }
 
         // Then (A, B): only the valid call reached the server; the history shows each refusal
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace' }),
         ).toHaveLength(1);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_A }),
         ).toHaveLength(1);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -115,13 +121,16 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           outcome: 'rejected',
           reason: 'invalid_arguments',
         };
+
         expect(harness.auditEntries).toEqual([refusedEntry, refusedEntry]);
 
         // Then (A): the model reads which argument is wrong and what was expected
         const afterInvalid = reader.calls[1]?.messages ?? [];
+
         expect(toolOutputOf(afterInvalid, missingId)).toContain(
           "[refused: invalid_arguments]\narguments must have required property 'traceId'",
         );
+
         expect(toolOutputOf(afterInvalid, wrongTypeId)).toContain(
           '[refused: invalid_arguments]\narguments/traceId must be string',
         );
@@ -133,7 +142,9 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             record.fields.agentId === agentId &&
             record.fields.stepKind === 'model',
         );
+
         const shown = reader.calls[0]?.toolNames ?? [];
+
         expect(firstStep?.fields).toMatchObject({
           toolsShown: shown.length,
           toolNamesShown: shown,
@@ -149,9 +160,11 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             record.message === 'tool call finished' &&
             record.fields.callId === validId,
         );
+
         const validCall = (await toolCallRowsOf(harness.db, agentId)).find(
           (call) => call.callId === validId,
         );
+
         expect(finished?.fields.resultChars).toBe(
           validCall?.resultText?.length,
         );
@@ -165,7 +178,9 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             'compaction failed: the summary was not taken',
           ].includes(record.message),
         );
+
         expect(journal.length).toBeGreaterThan(0);
+
         expect(
           journal.filter((record) =>
             JSON.stringify(record).includes(SECRET_MARK),
@@ -184,6 +199,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
       // Given: a writer whose one answer writes a note, on a server that never answers a call
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
+
       fixture.setFaults([
         {
           tool: 'create_incident_note',
@@ -192,7 +208,9 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           mode: 'hang',
         },
       ]);
+
       const model = createScriptedModel();
+
       const writer = model.script(
         { task: 'Write the note to a silent server' },
         [
@@ -200,6 +218,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           { text: 'report after the timeout' },
         ],
       );
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -207,6 +226,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
         variables: { MCP_CALL_TIMEOUT_MS: String(MCP_CALL_TIMEOUT_MS) },
         root: testRecord('writer', { servers: [BACKOFFICE_SERVER] }),
       });
+
       try {
         // When: the user approves the note, and the note times out
         const { agentId } = await harness.sessions.start({
@@ -214,16 +234,21 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           prompt: 'Write the note to a silent server',
           description: 'writer',
         });
+
         await waitFor(
           () => harness.sessions.get(agentId, ownerId),
           (view) => view.status === 'awaiting_confirmation',
           'the confirmation request of the writer',
         );
+
         const request = (
           await harness.sessions.confirmations(agentId, ownerId)
         ).find((c) => c.status === 'open');
-        if (request === undefined)
+
+        if (request === undefined) {
           throw new Error('the writer has no confirmation request');
+        }
+
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -231,6 +256,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await writer.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -248,6 +274,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             (call) => `${call.tool} ${call.state} ${call.outcome ?? '-'}`,
           ),
         ).toEqual(['create_incident_note done unknown']);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -259,6 +286,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
 
         // Then (A): the model's next input holds the platform's text of the outcome
         const [noteCallId] = writer.calls[0]?.toolCallIds ?? [];
+
         expect(
           toolOutputOf(writer.calls[1]?.messages ?? [], noteCallId),
         ).toContain(
@@ -280,6 +308,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
       const library = createLibraryDouble();
       library.add(testRecord('scout'));
       const model = createScriptedModel();
+
       const root = model.script(
         { task: 'Coordinate the scout' },
         [
@@ -298,16 +327,19 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const scout = model.script({ task: 'Scout task' }, [
         { text: 'The report starts and brea', cutOff: true },
         { text: 'The full report' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: {},
         library,
         root: testRecord('coordinator', { tools: ['start_agent'] }),
       });
+
       try {
         // When: the root starts the scout, the scout answers twice, the root reads the report
         const { agentId: rootId } = await harness.sessions.start({
@@ -315,16 +347,21 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           prompt: 'Coordinate the scout',
           description: 'coordinator',
         });
+
         const rootCalls = await waitFor(
           () => toolCallRowsOf(harness.db, rootId),
           (calls) => calls.some((call) => call.childTaskId !== null),
           'the scout started by the root',
         );
+
         const agentId = rootCalls.find(
           (call) => call.childTaskId !== null,
         )?.childTaskId;
-        if (agentId === undefined || agentId === null)
+
+        if (agentId === undefined || agentId === null) {
           throw new Error('the root started no scout');
+        }
+
         await waitForTaskStatus(harness, agentId, ownerId, 'completed');
         await root.called(3);
         await waitForTaskStatus(harness, rootId, ownerId, 'waiting');
@@ -338,10 +375,12 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           `notice: ${CUT_OFF_NOTICE}`,
           'model_answer: The full report []',
         ]);
+
         const rootReports = (await historyOf(harness, rootId, ownerId)).flatMap(
           (entry) =>
             entry.kind === 'child_report' ? [entry.content.text] : [],
         );
+
         expect(rootReports).toEqual(['The full report']);
 
         // Then (B): the second input holds the notice after the cut answer; the root was told once, with the
@@ -351,13 +390,16 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           'assistant: The report starts and brea []',
           `user: [notice] ${CUT_OFF_NOTICE}`,
         ]);
+
         const notices = await childNoticesOf(harness.db, rootId, agentId);
+
         expect(
           notices.map(({ payload }) => [
             payload.status,
             payload.result?.report,
           ]),
         ).toEqual([['completed', 'The full report']]);
+
         expect(await ledgerRowsOf(harness.db, ownerId, agentId)).toHaveLength(
           2,
         );
@@ -375,6 +417,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             fields.directCalls,
             fields.runCodeCalls,
           ]);
+
         expect(steps).toEqual([
           [true, [], 0, 0],
           [false, [], 0, 0],
@@ -393,11 +436,13 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
       // call returns an empty summary
       const ownerId = await newUser();
       const model = createScriptedModel();
+
       const compactor = model.script({ agent: 'empty-compactor' }, [
         { text: 'first answer', usage: { inputTokens: COMPACT_AT_TOKENS } },
         { text: '' },
         { text: 'answer after the empty summary' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: {},
@@ -409,6 +454,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
         },
         root: testRecord('empty-compactor'),
       });
+
       try {
         // When: the root answers at the threshold, then gets a message
         const { agentId } = await harness.sessions.start({
@@ -416,13 +462,16 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           prompt: 'Compact me',
           description: 'compactor',
         });
+
         await compactor.called(1);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
+
         await harness.sessions.send({
           agentId,
           ownerId,
           text: 'next question',
         });
+
         await compactor.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -439,15 +488,20 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
 
         // Then (B): the second call was the compaction, the third a model call over the whole history
         expect(compactor.calls).toHaveLength(3);
+
         expect(inputLines(compactor.calls[1]?.messages ?? [])).toEqual([
           'user: Compact me',
           'assistant: first answer []',
         ]);
+
         expect(compactor.calls.map((call) => call.temporaryMessage)).toEqual([
           null,
-          COMPACTION_REQUEST,
+          expect.stringMatching(
+            /^The conversation above is getting too long\./,
+          ),
           null,
         ]);
+
         expect(inputLines(compactor.calls[2]?.messages ?? [])).toEqual([
           'user: Compact me',
           'assistant: first answer []',
@@ -461,6 +515,7 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
           (record) =>
             record.message === 'compaction failed: the summary was not taken',
         );
+
         expect(
           warns.map(({ level, fields }) => [
             level,
@@ -470,14 +525,18 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
             fields.failureInARow,
           ]),
         ).toEqual([['warn', agentId, TEST_MODEL_DEFAULT, 'empty_summary', 1]]);
+
         expect(typeof warns[0]?.fields.stepNo).toBe('number');
+
         expect(await ledgerRowsOf(harness.db, ownerId, agentId)).toHaveLength(
           3,
         );
+
         const [session] = await harness.db
           .select({ turns: conversations.turns })
           .from(conversations)
           .where(eq(conversations.id, agentId));
+
         expect(session?.turns).toBe(1);
       } finally {
         await harness.close();

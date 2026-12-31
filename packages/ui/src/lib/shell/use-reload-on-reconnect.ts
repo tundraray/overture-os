@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react';
 
-import { isHeld, SCREEN_EDIT } from '../../documents/leave-guard';
-import type { PagedResource } from '../../use-resource';
+import type { PagedResource } from '../index';
 
+import { isHeld, SCREEN_EDIT } from './leave-guard';
 import { useShellServices } from './shell-services';
 
 type ReadOnOpen = Pick<PagedResource<unknown>, 'reload'> &
@@ -23,10 +23,13 @@ export function useReloadOnReconnect(
   }: { edited?: boolean; enabled?: boolean } = {},
 ): void {
   const { live, leaveGuard } = useShellServices();
+
   useEffect(() => {
     if (loadedMore || !enabled) return;
+
     return live.onReady(() => {
       if (edited && isHeld(leaveGuard.getState(), SCREEN_EDIT)) return;
+
       reload();
     });
   }, [live, leaveGuard, reload, loadedMore, edited, enabled]);

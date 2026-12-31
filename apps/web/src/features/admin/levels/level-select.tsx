@@ -48,18 +48,21 @@ export function LevelSelect<L extends UserLevel>({
   disabled,
 }: LevelSelectProps<L>) {
   const t = useTranslations('admin.levels');
+
   const text = (level: UserLevel) => {
     // A role has no "Denied"; its phrases are the personal ones only for a user.
     const key =
       variant === 'role' && level !== 'denied'
         ? (`role.${level}` as const)
         : (`personal.${level}` as const);
+
     return {
       label: t(`${key}.label`),
       hint:
         level === 'pick' && !canPick ? t('pickUnavailable') : t(`${key}.hint`),
     };
   };
+
   return (
     <Select
       value={value}

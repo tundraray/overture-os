@@ -5,18 +5,19 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { LanguageSchema, threadPath } from '@overture-os/contracts';
 
-import { useAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
-import { CAPTION_LINK, sourceCaption } from '../../../source-caption';
+import { useAssistant } from '../../../lib/shell';
+import { CAPTION_LINK, ShellLink, sourceCaption } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 
 export const useSourceCaption = (): string | null => {
   const t = useTranslations('chat');
   const locale = LanguageSchema.parse(useLocale());
+
   const inAgentChat = useFeedSelector(
     (state) => state.view?.kind === 'agent',
     false,
   );
+
   return useAuiState((s) =>
     sourceCaption(t, locale, s.message.metadata.custom, inAgentChat),
   );
@@ -27,6 +28,7 @@ export function AssistantSource() {
   const t = useTranslations('chat');
   const assistant = useAssistant();
   if (assistant === null) return null;
+
   const { name, threadId } = assistant;
   return t.rich('caption.fromAssistant', {
     name,

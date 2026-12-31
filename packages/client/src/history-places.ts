@@ -31,9 +31,11 @@ export function placed(
   request: ThreadPlaceRequest,
 ): ListPlaces {
   const out = toDates(state, threadId);
-  if (request.place === 'pinned')
+  if (request.place === 'pinned') {
     return { ...out, pinned: [threadId, ...out.pinned] };
+  }
   if (request.place === 'dates') return out;
+
   return {
     ...out,
     sections: out.sections.map((section) =>
@@ -51,8 +53,10 @@ export function placeFailure(
   request: ThreadPlaceRequest,
 ): PlaceFailure {
   if (request.place === 'pinned') return 'pinFailed';
-  if (request.place === 'dates' && state.pinned.includes(threadId))
+  if (request.place === 'dates' && state.pinned.includes(threadId)) {
     return 'unpinFailed';
+  }
+
   return 'moveFailed';
 }
 
@@ -63,11 +67,14 @@ export function movedOrder(
   to: number,
 ): string[] | null {
   const index = sections.findIndex((section) => section.id === sectionId);
-  if (index === -1 || index === to || to < 0 || to >= sections.length)
+  if (index === -1 || index === to || to < 0 || to >= sections.length) {
     return null;
+  }
+
   const ids = sections
     .map((section) => section.id)
     .filter((id) => id !== sectionId);
+
   ids.splice(to, 0, sectionId);
   return ids;
 }

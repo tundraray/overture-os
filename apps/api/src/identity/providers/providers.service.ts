@@ -11,9 +11,8 @@ import {
 } from '@overture-os/contracts';
 import { Db, IdentityProvidersRepository } from '@overture-os/db';
 
-import { AuditLog } from '../../audit/audit-log';
-import { httpError } from '../../common/api-error';
-import { isUuid } from '../../common/is-uuid';
+import { AuditLog } from '../../audit';
+import { httpError, isUuid } from '../../common';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
 
@@ -102,25 +101,30 @@ export class ProvidersService {
   ): Promise<ProviderView> {
     const startedAt = Date.now();
     const type = parseProviderType(body.type);
+
     const options = await resolveProviderOptions({
       type,
       stored: {},
       input: body.options,
-      fetch: globalThis.fetch,
     });
+
     const publicUrl = await this.settings.publicUrlFor();
+
     const provider = await this.db.transaction(async () => {
       const created = toProvider(
         await this.providers.insert({ type, name: body.name, options }),
       );
+
       await this.recordChange(
         actorId,
         created.id,
         null,
         auditState(created, body.options),
       );
+
       return created;
     });
+
     this.logger.info('provider created', {
       actorId,
       objectType: 'provider',
@@ -130,6 +134,7 @@ export class ProvidersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.toView(provider, publicUrl);
   }
 
@@ -145,6 +150,7 @@ export class ProvidersService {
   ): Promise<ProviderView> {
     const startedAt = Date.now();
     const before = await this.findOr404(providerId);
+
     const after: Provider = {
       ...before,
       name: body.name ?? before.name,
@@ -153,9 +159,9 @@ export class ProvidersService {
         type: before.type,
         stored: before.options,
         input: body.options,
-        fetch: globalThis.fetch,
       }),
     };
+
     if (after.enabled && !isComplete(after.type, after.options)) {
       this.logger.info('provider enable refused', {
         actorId,
@@ -164,11 +170,15 @@ export class ProvidersService {
         outcome: 'rejected',
         reason: 'incomplete',
       });
+
       throw httpError('PROVIDER_INCOMPLETE');
     }
+
     const publicUrl = await this.settings.publicUrlFor();
+
     await this.db.transaction(async () => {
       await this.providers.update(providerId, after);
+
       await this.recordChange(
         actorId,
         providerId,
@@ -176,6 +186,7 @@ export class ProvidersService {
         auditState(after, body.options),
       );
     });
+
     this.logger.info('provider updated', {
       actorId,
       objectType: 'provider',
@@ -186,6 +197,7 @@ export class ProvidersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.toView(after, publicUrl);
   }
 
@@ -224,8 +236,10 @@ export class ProvidersService {
   /** A provider id that is not a UUID answers 404 like a missing one. */
   private async findOr404(providerId: string): Promise<Provider> {
     if (!isUuid(providerId)) throw httpError('PROVIDER_NOT_FOUND');
+
     const row = await this.providers.find(providerId);
     if (row === undefined) throw httpError('PROVIDER_NOT_FOUND');
+
     return toProvider(row);
   }
 }

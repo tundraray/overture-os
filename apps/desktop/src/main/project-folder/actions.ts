@@ -27,19 +27,26 @@ async function runProgram(
   run: ActionRun,
 ): Promise<DesktopCommandResult> {
   // The Windows shell would run the first line alone and say nothing of the others.
-  if (/[\r\n]/.test(command.trim()))
+  if (/[\r\n]/.test(command.trim())) {
     return { outcome: 'tool_error', text: 'The command must be one line.' };
+  }
+
   const tail = outputTail();
+
   const { exitCode, timedOut } = await runProcess(
     { file: command.trim(), onOutput: tail.add },
     run,
   );
+
   run.logger.info('program ended', { exitCode, timedOut });
+
   const value: ProjectFolderValue<'run_program'> = {
     exitCode,
     output: await readOutput(tail.read()),
   };
+
   if (exitCode === 0) return success<'run_program'>(value);
+
   return {
     outcome: 'tool_error',
     text: JSON.stringify(value),
@@ -55,6 +62,7 @@ async function perform(
 ): Promise<DesktopCommandResult> {
   const { folder } = run;
   const schemas = PROJECT_FOLDER_ACTIONS;
+
   switch (action) {
     case 'find_files':
       return success<'find_files'>(
@@ -76,8 +84,10 @@ async function perform(
     }
     case 'list_changes': {
       const git = await findGit();
-      if (git === undefined)
+      if (git === undefined) {
         return { outcome: 'refused', reason: 'program_missing', detail: 'git' };
+      }
+
       return success<'list_changes'>(await listChanges(git, run));
     }
   }
@@ -93,11 +103,14 @@ export async function runFolderAction(
     return await perform(action, args, run, send);
   } catch (error) {
     run.signal.throwIfAborted();
+
     const text =
       error instanceof z.ZodError
         ? 'The arguments do not fit the action.'
         : failureText(error);
+
     if (text === undefined) throw error;
+
     return { outcome: 'tool_error', text };
   }
 }

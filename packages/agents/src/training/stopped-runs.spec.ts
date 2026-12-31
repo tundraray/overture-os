@@ -60,6 +60,7 @@ describe('withStoppedPairsReset', () => {
       [REPLAY, status],
       [JUDGE, status],
     ]);
+
     expect(withStoppedPairsReset([given], statuses)).toEqual([expected]);
   });
 });
@@ -160,10 +161,13 @@ describe('a stopped judge', () => {
       judgeRunId: JUDGE,
       assessment: null,
     };
+
     const given: TestRunTest = { task: 't', expected: 'e', rounds: [slot] };
+
     expect(withStoppedTestsReset([given], 1, judged('stopped'))).toEqual([
       { ...given, rounds: [{ ...slot, judgeRunId: null }] },
     ]);
+
     expect(withStoppedTestsReset([given], 1, judged('running'))).toEqual([
       given,
     ]);

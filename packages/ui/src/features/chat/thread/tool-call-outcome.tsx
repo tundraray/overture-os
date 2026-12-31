@@ -12,9 +12,8 @@ import {
   type RecordKind,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { callTime } from '../../../tool-outcome';
+import { callTime, useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** Values outside the built contract, each warned about once per page. */
 const warnedValues = new Set<string>();
@@ -27,7 +26,9 @@ export function useWarnUnknownToolValue(): WarnUnknownToolValue {
     (field, value) => {
       const key = `${field}:${String(value)}`;
       if (warnedValues.has(key)) return;
+
       warnedValues.add(key);
+
       logger.warn('[web-feed] tool call carries a value outside the contract', {
         field,
         value: String(value),
@@ -69,8 +70,10 @@ export function libraryCallOf(
       typeof args === 'object' && args !== null
         ? Reflect.get(args, key)
         : undefined;
+
     return typeof value === 'string' ? value : '';
   };
+
   return toolName === START_AGENT_TOOL
     ? { name: arg('agent'), kind: 'agent' }
     : { name: arg('deepAgent'), kind: 'deep_agent' };

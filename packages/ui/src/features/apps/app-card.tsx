@@ -6,15 +6,11 @@ import { useTranslations } from 'use-intl';
 import type { AppBuildData } from '@overture-os/client';
 import type { RecordSummary } from '@overture-os/contracts';
 
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ArrivingArea } from '../../documents/arriving-area';
-import { lazyScreen } from '../../lazy-screen';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
-  CompactCard,
-  type CompactCardState,
-  type OpenCard,
-} from '../chat/cards/compact-card';
+import { ArrivingArea } from '../../documents';
+import { lazyScreen } from '../../elements';
+import { useShellServices, type OpenCard } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
+import { CompactCard, type CompactCardState } from '../chat/cards/compact-card';
 import { useLiveRecord } from '../library/record-label';
 
 /**
@@ -38,7 +34,7 @@ type AppCardLine =
   | 'unavailable';
 
 /** What the card shows: its state and its line — null while the open version is not known yet. */
-export type AppCardView = {
+type AppCardView = {
   state: CompactCardState;
   line: { key: AppCardLine; version?: number } | null;
 };
@@ -48,12 +44,14 @@ export type AppCardView = {
  * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card names the
  * version its own call made, whichever version is active; an unsaved change names the open one.
  */
-export function appCardView(
+function appCardView(
   { appId, stage, saved }: AppBuildData,
   live: RecordSummary | null | undefined,
 ): AppCardView {
-  if (appId !== null && live === null)
+  if (appId !== null && live === null) {
     return { state: 'gone', line: { key: 'unavailable' } };
+  }
+
   switch (stage) {
     case 'building':
     case 'fixing':
@@ -68,13 +66,16 @@ export function appCardView(
       };
     case 'not_saved':
     case 'stopped': {
-      if (appId === null)
+      if (appId === null) {
         return {
           state: 'failed',
           line: { key: stage === 'stopped' ? 'buildStopped' : 'notBuilt' },
         };
+      }
+
       const openVersion = live?.version ?? saved?.version;
       if (openVersion === undefined) return { state: 'loading', line: null };
+
       return {
         state: 'failed',
         line: {
@@ -93,6 +94,7 @@ function useListCatchUp(
 ): void {
   const { libraryIndex } = useShellServices();
   const behind = saved !== undefined && listed !== undefined && listed < saved;
+
   useEffect(() => {
     if (behind) void libraryIndex.refresh();
   }, [behind, saved, libraryIndex]);

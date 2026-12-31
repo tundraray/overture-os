@@ -1,6 +1,7 @@
 import {
   ASSESSED_TASKS_MIN,
   costSaving,
+  RecommendationSchema,
   type AttemptOutcome,
   type Recommendation,
   type RoundEnd,
@@ -145,11 +146,6 @@ export type RoundSummary = {
   line: RoundLine;
 };
 
-const RECOMMENDATIONS: readonly Recommendation[] = [
-  'quality',
-  'cost',
-  'balanced',
-];
 /** Which recommendation's attempt gets the main button, first match wins. */
 const MAIN_ORDER: readonly Recommendation[] = ['balanced', 'quality', 'cost'];
 
@@ -161,7 +157,35 @@ function badgeOf(as: readonly Recommendation[]): BestBadge {
   if (quality && cost) return 'quality_cost';
   if (quality && balanced) return 'quality_balanced';
   if (cost && balanced) return 'cost_balanced';
-  return quality ? 'quality' : cost ? 'cost' : 'balanced';
+
+  if (quality) return 'quality';
+
+  return cost ? 'cost' : 'balanced';
+}
+
+function notJudgedCause(view: TrainingView): 'failed' | 'capped' | 'stopped' {
+  if (view.status === 'failed') return 'failed';
+
+  return view.cappedAt === null ? 'stopped' : 'capped';
+}
+
+/** `null` — the round has not ended, or it was stopped. */
+function roundCount(
+  view: TrainingView,
+  roundEnd: RoundEnd | null,
+  reason: EarlyEnd | null,
+): RoundCount | null {
+  if (roundEnd === null) return null;
+  if (view.attempts.length === 0 && reason !== null) {
+    return { kind: 'no_attempt', reason };
+  }
+
+  return {
+    kind: 'count',
+    attempts: view.attempts.length,
+    limit: view.attemptLimit,
+    reason,
+  };
 }
 
 const chosenBy = (attempt: ViewAttempt): Recommendation[] =>
@@ -172,19 +196,22 @@ function reasonOf(
   outcome: AttemptOutcome,
 ): RecommendationReason {
   const saving = costSaving(outcome);
-  if (recommendation === 'quality')
+  if (recommendation === 'quality') {
     return {
       kind: 'quality',
       quality: outcome.quality,
       baseQuality: outcome.baseQuality,
     };
-  if (recommendation === 'cost')
+  }
+  if (recommendation === 'cost') {
     return {
       kind: 'cost',
       cost: outcome.attempt.costPerSolved,
       baseCost: outcome.base.costPerSolved,
       saving,
     };
+  }
+
   return outcome.attempt.solved === outcome.base.solved
     ? { kind: 'balanced_cheaper', saving }
     : {
@@ -210,7 +237,9 @@ function shortfalls(
     kind: 'quality',
     against: rivalOf('quality').against,
   };
+
   if (outcome.attempt.solved === 0) return [quality, { kind: 'solved_none' }];
+
   const cost = rivalOf('cost');
   const balanced = rivalOf('balanced');
   return [
@@ -246,6 +275,7 @@ function failedLine(
           (answer?.kind === 'no_result' && base?.kind !== 'no_result') ||
           (answer?.kind === 'assessed' && answer.critical.length > 0),
       );
+
       const answer = attempt.pairs[index]?.attempt;
       return {
         kind: 'critical_error',
@@ -285,15 +315,18 @@ export function roundLine(
     roundEnd: RoundEnd | null;
   },
 ): RoundLine {
-  if (round.recommended.length > 0)
+  if (round.recommended.length > 0) {
     return {
       kind: 'recommended',
       attempts: round.recommended
         .map(({ attempt }) => attempt)
         .sort((a, b) => a - b),
     };
-  if (round.attempts > 0)
+  }
+  if (round.attempts > 0) {
     return { kind: 'none_better', baseVersion: round.baseVersion };
+  }
+
   return round.roundEnd === 'budget' || round.roundEnd === 'low_coverage'
     ? { kind: round.roundEnd }
     : { kind: 'nothing_to_improve' };
@@ -304,19 +337,24 @@ export function roundSummary(view: TrainingView): RoundSummary {
   const done = view.status === 'done';
   // A stopped round has no recommendations, so its passed attempts are measured by nothing.
   const recommends = view.status !== 'stopped' && view.roundEnd !== 'stopped';
+
   const chosen = view.attempts.filter(
     (attempt) => chosenBy(attempt).length > 0,
   );
+
   const byRecommendation = (recommendation: Recommendation) =>
     chosen.find((attempt) => chosenBy(attempt).includes(recommendation));
+
   const main =
     MAIN_ORDER.map(byRecommendation).find((attempt) => attempt !== undefined)
       ?.number ?? null;
+
   const baseRival = (outcome: AttemptOutcome): Rival => ({
     against: { version: view.baseVersion },
     solved: outcome.base.solved,
     costPerSolved: outcome.base.costPerSolved,
   });
+
   const rivalOf =
     (outcome: AttemptOutcome) =>
     (recommendation: Recommendation): Rival => {
@@ -332,7 +370,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
 
   const attempts = view.attempts.map((attempt): AttemptSummary => {
     const { number, outcome } = attempt;
-    if (outcome === null)
+    if (outcome === null) {
       return view.status === 'running'
         ? { number, label: { kind: 'running' }, check: null }
         : {
@@ -340,32 +378,33 @@ export function roundSummary(view: TrainingView): RoundSummary {
             label: { kind: 'not_judged' },
             check: {
               kind: 'not_judged',
-              cause:
-                view.status === 'failed'
-                  ? 'failed'
-                  : view.cappedAt === null
-                    ? 'stopped'
-                    : 'capped',
+              cause: notJudgedCause(view),
               reason: view.status === 'failed' ? view.failureReason : null,
             },
           };
-    if (outcome.failure !== null)
+    }
+    if (outcome.failure !== null) {
       return {
         number,
         label: { kind: 'failed_check' },
         check: failedLine(attempt, outcome, outcome.failure),
       };
+    }
+
     const passed = {
       quality: outcome.quality,
       baseQuality: outcome.baseQuality,
     };
+
     const as = chosenBy(attempt);
-    if (as.length > 0)
+    if (as.length > 0) {
       return {
         number,
         label: { kind: 'best', badge: badgeOf(as) },
         check: { kind: 'passed', ...passed },
       };
+    }
+
     return recommends
       ? {
           number,
@@ -384,13 +423,16 @@ export function roundSummary(view: TrainingView): RoundSummary {
       Number(b.number === main) - Number(a.number === main) ||
       a.number - b.number,
   );
+
   const recommendations = done
     ? ordered.flatMap((attempt) => {
         const { outcome } = attempt;
         if (outcome === null) return [];
-        const as = RECOMMENDATIONS.filter((recommendation) =>
+
+        const as = RecommendationSchema.options.filter((recommendation) =>
           chosenBy(attempt).includes(recommendation),
         );
+
         return [
           {
             attempt: attempt.number,
@@ -402,11 +444,14 @@ export function roundSummary(view: TrainingView): RoundSummary {
         ];
       })
     : [];
+
   const assessed = view.attempts.filter(({ outcome }) => outcome !== null);
   const costAttempt = byRecommendation('cost')?.number;
+
   const activated = view.attempts.find(
     ({ activatedAt }) => activatedAt !== null,
   );
+
   const roundEnd = view.roundEnd === 'stopped' ? null : view.roundEnd;
   const reason = roundEnd === 'attempt_limit' ? null : roundEnd;
 
@@ -427,7 +472,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
     recommendations,
     missing:
       done && chosen.length > 0
-        ? RECOMMENDATIONS.filter(
+        ? RecommendationSchema.options.filter(
             (recommendation) => byRecommendation(recommendation) === undefined,
           )
         : [],
@@ -440,17 +485,7 @@ export function roundSummary(view: TrainingView): RoundSummary {
       ({ outcome }) =>
         outcome !== null && outcome.assessed < ASSESSED_TASKS_MIN,
     ),
-    count:
-      roundEnd === null
-        ? null
-        : view.attempts.length === 0 && reason !== null
-          ? { kind: 'no_attempt', reason }
-          : {
-              kind: 'count',
-              attempts: view.attempts.length,
-              limit: view.attemptLimit,
-              reason,
-            },
+    count: roundCount(view, roundEnd, reason),
     line: roundLine({
       attempts: assessed.length,
       recommended: chosen.map((attempt) => ({

@@ -22,16 +22,21 @@ export interface ControlTargets {
 }
 
 const TokenLifetimeSchema = z.strictObject({ seconds: z.int().min(1) });
+
 const RevokeSchema = z.strictObject({
   account: z.string().min(1),
   which: z.enum(['access', 'refresh', 'all']),
 });
+
 const RevokeSharedSchema = z.strictObject({ source: FixtureSourceSchema });
+
 const AddToolSchema = z.strictObject({
   source: FixtureSourceSchema,
   name: z.string().min(1),
 });
+
 const PersonalTokenSchema = z.strictObject({ account: z.string().min(1) });
+
 const HoldRefreshSchema = z.strictObject({
   account: z.string().min(1),
   path: z.string().min(1).optional(),
@@ -53,7 +58,9 @@ export async function handleControl(
       account === null ? targets.auth.stats() : targets.auth.stats(account),
     );
   }
+
   const body: unknown = await request.json().catch(() => undefined);
+
   try {
     switch (name) {
       case 'token-lifetime':
@@ -93,8 +100,10 @@ export async function handleControl(
         status: 400,
       });
     }
+
     throw error;
   }
+
   return new Response(null, { status: 204 });
 }
 

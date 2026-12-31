@@ -10,20 +10,15 @@ import {
 import {
   ApprovalActions,
   ApprovalCardSummary,
-} from '../../../../approval-card';
-import {
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-} from '../../../../card-parts';
-import {
   CanCallList,
   deletionRowsOf,
   runCodeContentOf,
-} from '../../../../decision-call';
-import { runCodeView } from '../../../../run-code';
-import { valueRows } from '../../../../value-row-format';
-import { ValueRows } from '../../../../value-rows';
+  useDecisionSend,
+  ValueRows,
+  WaitingCard,
+  type WaitingCardProps,
+} from '../../../../elements';
+import { runCodeView, valueRows } from '../../../../lib';
 import { OriginLabel } from '../origin-label';
 
 import { APPROVE, REJECT, SendFailed, useCallLabels } from './decision-parts';
@@ -44,24 +39,28 @@ export function ActionCard({
   const tChat = useTranslations('chat');
   const { tools } = useMessages();
   const { title, args: argLabels } = useCallLabels(confirmation);
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'approve' | 'allow' | 'reject',
     DecisionRequest
   >(onDecide);
+
   // The server takes the third answer only for an MCP tool: a code run and an agent's script come without a server.
   const allowsInConversation =
     kind === AGENTS_TOOL_CONFIRMATION && server !== null;
+
   const toolTitle = server === null ? undefined : confirmation.toolTitle;
   const runContent = runCodeContentOf(confirmation);
+
   const runCode = runCodeView(
     { tool, server, args, scriptCode: runContent?.script?.code },
     tools,
   );
+
   const deletionRows = deletionRowsOf(confirmation, argLabels ?? {});
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       // The three answers stand in a full-width column below 480 px.
       narrow={allowsInConversation ? 'column' : 'row'}

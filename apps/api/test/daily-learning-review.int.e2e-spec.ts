@@ -83,7 +83,7 @@ const reviewReply: ScriptedReply = (messages) => {
   const first = conversationMessages(messages).at(-1)?.role === 'user';
   const [task] = messages;
   const text = task?.role === 'user' ? userText(task.content) : '';
-  if (first && isolation !== undefined && text.includes(isolation.anyaRun))
+  if (first && isolation !== undefined && text.includes(isolation.anyaRun)) {
     return {
       calls: [
         { tool: 'read_run', args: { run: isolation.borisRun } },
@@ -101,16 +101,21 @@ const reviewReply: ScriptedReply = (messages) => {
         },
       ],
     };
+  }
+
   return { text: 'Nothing more to keep.' };
 };
 
 /** A completed run of the agent from a new conversation of `runner`; returns the run's id. */
 async function pastRun(runner: Session, tag: string): Promise<string> {
   const question = `Question ${tag} ${randomUUID().slice(0, 8)}`;
+
   harness.model.script({ task: briefTask(question) }, [], {
     thereafter: { text: 'Report of the past run.' },
   });
+
   const api = chatApi(harness.app, runner);
+
   const { threadId, deepAgentId } = await startDeepAgentInChat(
     harness.model,
     api,
@@ -120,6 +125,7 @@ async function pastRun(runner: Session, tag: string): Promise<string> {
       chatTask: `Start ${question}`,
     },
   );
+
   await untilAgentStatus(api, threadId, deepAgentId, 'completed');
   return deepAgentId;
 }
@@ -138,6 +144,7 @@ async function reviewTasks(): Promise<ReviewTask[]> {
       ORDER BY created_seq`,
     [[anya.id, boris.id]],
   );
+
   return rows;
 }
 
@@ -151,6 +158,7 @@ async function storedMark(): Promise<string | null> {
   const { rows } = await harness.pool.query<{ mark: string | null }>(
     `SELECT value ->> 'lastStartedAt' AS mark FROM app.settings WHERE key = 'nightly_review_state'`,
   );
+
   return rows[0]?.mark ?? null;
 }
 
@@ -159,25 +167,32 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     database = createDatabase({ connectionString: databaseUrl(), poolMax: 2 });
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: 'Daily learning' });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-daily-admin-${randomUUID().slice(0, 8)}`,
     );
+
     made.users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
+
     const leads = await allowRole(harness.app, admin, {
       name: 'daily-leads',
       models: [MODEL],
       servers: [],
     });
+
     const plain = await allowRole(harness.app, admin, {
       name: 'daily-plain',
       models: [MODEL],
       servers: [],
     });
+
     made.roles.push(leads.id, plain.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
     anya = await createUser(harness.app, admin);
@@ -187,22 +202,28 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     await plain.add(boris);
 
     const body = deepAgentBody(recordName('Reviewed'), MODEL);
+
     const personal = await createRecord(harness.app, anya, {
       ...body,
       content: { ...body.content, selfLearning: true },
     });
+
     const { records } = await shareThroughPlugin(
       harness.app,
       anya,
       [personal.id],
       { userIds: [boris.id], enabledBy: [anya, boris] },
     );
+
     const [copy] = records;
     if (copy === undefined) throw new Error('no copy in the plugin');
+
     agent = copy;
+
     // The review runs under the agent's name; a plugin's record may be named with its plugin.
-    for (const name of new Set([agent.name, listedNameOf(agent)]))
+    for (const name of new Set([agent.name, listedNameOf(agent)])) {
       harness.model.script({ agent: name }, [], { thereafter: reviewReply });
+    }
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
@@ -219,12 +240,15 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       await database.pool.query(
         `DROP TRIGGER IF EXISTS ${BREAK_CLAIM} ON app.audit_events`,
       );
+
       await database.pool.query(`DROP FUNCTION IF EXISTS app.${BREAK_CLAIM}()`);
+
       await removeRunRows(database.pool, {
         models: [MODEL],
         roles: made.roles,
         users: made.users,
       });
+
       await database.close();
     }
   }, TEST_TIMEOUT_MS);
@@ -235,10 +259,12 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       // Given: a past run of Anna, and a claim that breaks at its audit row, after the starts of its pairs
       const run = await pastRun(anya, 'DL-1');
       const markBefore = await storedMark();
+
       await database.pool.query(
         `CREATE FUNCTION app.${BREAK_CLAIM}() RETURNS trigger LANGUAGE plpgsql AS $$
            BEGIN RAISE EXCEPTION 'the claim breaks before its commit'; END $$`,
       );
+
       await database.pool.query(
         `CREATE TRIGGER ${BREAK_CLAIM} BEFORE INSERT ON app.audit_events FOR EACH ROW
            WHEN (NEW.kind = 'nightly_review_started') EXECUTE FUNCTION app.${BREAK_CLAIM}()`,
@@ -249,6 +275,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
 
       // Then: it failed, and it left no review of the run and the old mark
       expect(broken.status).toBeGreaterThanOrEqual(500);
+
       expect([await reviewsListing(run), await storedMark()]).toEqual([
         0,
         markBefore,
@@ -258,6 +285,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       await database.pool.query(
         `DROP TRIGGER ${BREAK_CLAIM} ON app.audit_events`,
       );
+
       const { startedAt } = await expectBody(
         claim(),
         200,
@@ -271,6 +299,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       // When: one more claim the same night; Then: no new review of the pair
       const tasksBefore = (await reviewTasks()).length;
       await expectBody(claim(), 200, NightlyReviewStartedSchema);
+
       expect([(await reviewTasks()).length, await reviewsListing(run)]).toEqual(
         [tasksBefore, 1],
       );
@@ -285,20 +314,24 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       const run = await pastRun(anya, 'DL-2');
       const holder = await database.pool.connect();
       let both: Promise<Response[]> | undefined;
+
       try {
         await holder.query('BEGIN');
+
         await holder.query(
           `SELECT 1 FROM app.settings WHERE key = 'nightly_review_state' FOR UPDATE`,
         );
 
         // When: two claims start and both wait on the row
         both = Promise.all([claim(), claim()]);
+
         await waitFor(
           async () => {
             const { rows } = await database.pool.query<{ waiting: string }>(
               `SELECT count(*) AS waiting FROM pg_stat_activity
                 WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%"settings"%'`,
             );
+
             return Number(rows[0]?.waiting);
           },
           (waiting) => waiting >= 2,
@@ -308,15 +341,18 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
         await holder.query('COMMIT');
         holder.release();
       }
+
       const answers = (await both) ?? [];
 
       // Then: both claims went through, the run is in exactly one review, and the mark is the later claim's
       expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+
       const marks = answers
         .map(
           (answer) => NightlyReviewStartedSchema.parse(answer.body).startedAt,
         )
         .sort();
+
       expect(marks[0]).not.toBe(marks[1]);
       expect(await reviewsListing(run)).toBe(1);
       expect(new Date((await storedMark()) ?? 0).toISOString()).toBe(marks[1]);
@@ -331,9 +367,11 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       const anyaRun = await pastRun(anya, 'DL-3 Anna');
       const borisRun = await pastRun(boris, 'DL-3 Boris');
       isolation = { anyaRun, borisRun };
+
       const { rows: clock } = await harness.pool.query<{ now: Date }>(
         'SELECT now()',
       );
+
       const since = clock[0]?.now;
 
       // When: one claim
@@ -344,7 +382,9 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
       const started = (await reviewTasks()).filter(
         (task) => !before.has(task.taskId),
       );
+
       const owner = (id: string) => (id === anya.id ? 'anya' : 'boris');
+
       expect(
         started
           .map((task) => [owner(task.ownerId), task.runs] as const)
@@ -353,6 +393,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
         ['anya', [anyaRun]],
         ['boris', [borisRun]],
       ]);
+
       const anyaReview = started.find((task) => task.ownerId === anya.id);
       if (anyaReview === undefined) throw new Error('no review of Anna');
 
@@ -379,6 +420,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
            FROM app.messages WHERE conversation_id = $1 AND kind = 'tool_result' ORDER BY seq`,
         [anyaReview.taskId],
       );
+
       expect(
         results.map((result) => [result.tool, result.outcome, result.reason]),
       ).toEqual([
@@ -386,6 +428,7 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
         ['remember', 'refused', 'not_allowed'],
         ['remember', 'success', null],
       ]);
+
       expect(results[0]?.text).toContain('no such run in this review');
       expect(results[0]?.text).not.toContain('Report of the past run.');
 
@@ -398,12 +441,14 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
         `SELECT user_id AS "userId", agent_id AS "agentId", description FROM app.memories WHERE created_at >= $1`,
         [since],
       );
+
       expect(written).toEqual([
         { userId: anya.id, agentId: null, description: USER_FACT },
       ]);
 
       // Then: the review's root is not among Anna's conversations
       const { threads } = await chatApi(harness.app, anya).listThreads();
+
       expect(threads.map((thread) => thread.id)).not.toContain(
         anyaReview.taskId,
       );

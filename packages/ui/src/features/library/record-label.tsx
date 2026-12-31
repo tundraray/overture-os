@@ -13,15 +13,17 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { AppLink } from '../../app-platform';
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { Chip } from '../../chip';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { pluginName } from '../../plugin-action';
-import { StateBadge } from '../../state-badge';
-import type { LibraryTranslator } from '../../translators';
-import { cn } from '../../utils';
+import { Chip, StateBadge } from '../../elements';
+import {
+  AppLink,
+  builtinName,
+  builtinRoleName,
+  cn,
+  pluginName,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { sharedWithViewer } from './record-rules';
 
@@ -84,18 +86,21 @@ type Source = { text: string; badge: boolean };
 export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
   const data = useLabelData(props);
-  if (props.variant === 'chip')
+  if (props.variant === 'chip') {
     return <RecordChip data={data} onRemove={props.onRemove} />;
+  }
 
   const showSource = props.showSource ?? true;
   const source = showSource ? sourceOf(t, data) : null;
   const showVersion = props.showVersion === true;
+
   const spoken = (
     <span className="sr-only">{spokenRest(t, data, showVersion)}</span>
   );
+
   const href = data.unavailable ? undefined : props.href;
 
-  if (props.variant === 'card')
+  if (props.variant === 'card') {
     return (
       <span className="flex min-w-0 flex-col gap-0.5">
         <LabelName
@@ -124,8 +129,10 @@ export function RecordLabel(props: RecordLabelProps) {
         )}
       </span>
     );
+  }
 
   const under = props.variant === 'under';
+
   const nameClass = under
     ? 'text-muted-foreground'
     : 'text-foreground text-ui font-medium';
@@ -184,12 +191,14 @@ function LabelName({
   href: string | undefined;
   className: string;
 }) {
-  if (href === undefined)
+  if (href === undefined) {
     return (
       <span title={name} className={cn(className, 'min-w-0 truncate')}>
         {name}
       </span>
     );
+  }
+
   return (
     <AppLink
       href={href}
@@ -235,6 +244,7 @@ export function RecordSource({ summary }: { summary: RecordSummary }) {
   const t = useTranslations('library');
   const source = sourceOf(t, useLabelData({ summary }));
   if (source === null) return null;
+
   return (
     <span className="text-muted-foreground text-caption font-medium break-words">
       {source.text}
@@ -272,14 +282,16 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   if (data.kind === 'plugin') {
     if (data.builtin) return { text: t('label.builtin'), badge: true };
     if (data.mine && data.canEdit) return word(t('label.leadYou'));
+
     return data.author == null
       ? null
       : word(t('label.lead', { name: data.author }));
   }
-  if (data.plugin !== null)
+  if (data.plugin !== null) {
     return word(t('label.plugin', { name: data.plugin }));
+  }
   if (data.mine) return word(t('label.mine', { kind: data.kind }));
-  if (data.shared !== null && data.author != null)
+  if (data.shared !== null && data.author != null) {
     return word(
       data.shared.role === null
         ? t('label.shared', { kind: data.kind, name: data.author })
@@ -289,7 +301,9 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
             name: data.author,
           }),
     );
+  }
   if (data.author !== null) return null;
+
   return {
     text: t(data.builtin ? 'label.builtin' : 'label.system'),
     badge: true,
@@ -304,10 +318,11 @@ function spokenRest(
 ): string {
   const parts: string[] = [];
   const source = sourceOf(t, data);
-  if (data.unavailable) parts.push(t('label.unavailable', { kind: data.kind }));
-  else if (data.mine && data.kind !== 'plugin' && data.plugin === null)
+  if (data.unavailable) {
+    parts.push(t('label.unavailable', { kind: data.kind }));
+  } else if (data.mine && data.kind !== 'plugin' && data.plugin === null) {
     parts.push(t('label.spoken.mine', { kind: data.kind }));
-  else if (data.shared !== null && data.author != null)
+  } else if (data.shared !== null && data.author != null) {
     parts.push(
       data.shared.role === null
         ? t('label.spoken.shared', { kind: data.kind, name: data.author })
@@ -317,9 +332,13 @@ function spokenRest(
             name: data.author,
           }),
     );
-  else if (source !== null) parts.push(source.text);
-  if (withVersion)
+  } else if (source !== null) {
+    parts.push(source.text);
+  }
+  if (withVersion) {
     parts.push(t('label.spoken.version', { version: data.version }));
+  }
+
   return parts.length === 0 ? '' : `, ${parts.join(', ')}`;
 }
 
@@ -332,20 +351,26 @@ export function useLiveRecord(
   recordId: string | null,
 ): RecordSummary | null | undefined {
   const { libraryIndex } = useShellServices();
+
   const live = useStore(
     libraryIndex,
     (state): RecordSummary | null | undefined | 'missing' => {
       if (state.records === null) return undefined;
       if (recordId === null) return null;
+
       const row = state.records.get(recordId);
       if (row !== undefined) return row;
+
       return state.missingChecked.has(recordId) ? null : 'missing';
     },
   );
+
   const missingId = live === 'missing' ? recordId : null;
+
   useEffect(() => {
     if (missingId !== null) libraryIndex.refreshMissing(missingId);
   }, [missingId, libraryIndex]);
+
   return live === 'missing' ? undefined : live;
 }
 
@@ -353,10 +378,12 @@ function useLabelData(props: RecordLabelSource): LabelData {
   const { currentUser } = useShellServices();
   const { common } = useMessages();
   const locale = LanguageSchema.parse(useLocale());
+
   // A summary is the live row itself; an origin or a chip looks its record up in the library list.
   const looked = useLiveRecord(
     props.origin?.recordId ?? props.chip?.id ?? null,
   );
+
   const live = props.summary ?? looked;
   const viewerId = useStore(currentUser, (state) => state.user?.id ?? null);
 
@@ -379,6 +406,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       shared: sharedOf(live, locale),
     };
   }
+
   const header =
     props.summary === undefined
       ? { ...props.origin, recordId: props.origin.recordId }
@@ -408,6 +436,7 @@ function sharedOf(
 ): LabelData['shared'] {
   const shared = live == null ? null : sharedWithViewer(live);
   if (shared === null) return null;
+
   return {
     role: shared.role === null ? null : builtinRoleName(shared.role, locale),
   };

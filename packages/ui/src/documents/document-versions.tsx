@@ -15,12 +15,9 @@ import {
   type DocumentVersionsView,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../app-platform';
-import { Button } from '../button';
-import { useShellServices } from '../lib/shell/shell-services';
-import { TabError } from '../panel-read';
-import { TabLoading } from '../tab-state';
-import { useResource } from '../use-resource';
+import { Button, TabError, TabLoading } from '../elements';
+import { useLogger, useResource } from '../lib';
+import { useShellServices } from '../lib/shell';
 
 import { isAccessLost, isReadOnly } from './document-access';
 import { useReloadDocument, useRetryRead } from './document-parts';
@@ -87,10 +84,13 @@ function restoredFrom(
   const source = list.versions.find(
     (candidate) => candidate.version === version.revertedFrom,
   );
-  if (source === undefined)
+
+  if (source === undefined) {
     throw new Error(
       `document version ${version.version} restores a version missing from the list`,
     );
+  }
+
   return source.at;
 }
 
@@ -129,20 +129,23 @@ export function DocumentHistory({
 }) {
   const t = useTranslations('agents.documents.versions');
   const { apiClient } = useShellServices();
+
   const versions = useResource(
     () => apiClient.getDocumentVersions(document.id),
     String(document.id),
     'agents',
   );
+
   useReloadDocument(liveThreadId, versions);
 
   const list = versions.data;
+
   const failed =
     list === undefined && versions.status === 'error' ? (
       <TabError text={t('loadFailed')} onRetry={versions.reload} />
     ) : null;
 
-  if (view.name === 'version')
+  if (view.name === 'version') {
     return (
       <section className="flex flex-col gap-1">
         <BackButton
@@ -170,6 +173,7 @@ export function DocumentHistory({
           ))}
       </section>
     );
+  }
 
   return (
     <section className="flex flex-col gap-1">
@@ -333,6 +337,7 @@ function VersionView({
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const describe = useDescribeVersion(list);
+
   const read = useResource(
     () =>
       Promise.all([
@@ -344,11 +349,13 @@ function VersionView({
     `${document.id}|${version}`,
     'agents',
   );
+
   // A version never changes, so only a failed read of it is repeated.
   useRetryRead(read);
   const [shownRead, previousRead] = read.data ?? [];
   const shownText = shownRead?.text;
   const previousText = previousRead?.text;
+
   const diff = useMemo(
     () =>
       shownText === undefined || previousText === undefined
@@ -356,15 +363,17 @@ function VersionView({
         : diffTextLines(previousText, shownText),
     [shownText, previousText],
   );
+
   const [reverting, setReverting] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  if (shownRead === undefined)
+  if (shownRead === undefined) {
     return read.status === 'error' ? (
       <TabError text={t('loadFailed')} onRetry={read.reload} />
     ) : (
       <TabLoading />
     );
+  }
 
   const shown = shownRead;
   const description = describe(shown);
@@ -372,35 +381,44 @@ function VersionView({
 
   async function restore(): Promise<void> {
     const expectedVersion = document.version;
+
     const fields = {
       documentId: document.id,
       version,
       expectedVersion,
     };
+
     setReverting(true);
     setFailed(false);
+
     try {
       const answer = await apiClient.revertDocument(document.id, {
         version,
         expectedVersion,
       });
+
       logger.info(REVERT_EVENT, { ...fields, newVersion: answer.version });
       onReverted(answer, description.at);
     } catch (cause) {
-      if (isApiRequestError(cause))
+      if (isApiRequestError(cause)) {
         logger.warn(`${REVERT_EVENT}: refused`, {
           ...fields,
           ...describeApiError(cause),
         });
-      else logger.error(`${REVERT_EVENT}: failed`, { ...fields, error: cause });
+      } else {
+        logger.error(`${REVERT_EVENT}: failed`, { ...fields, error: cause });
+      }
+
       setFailed(true);
       setReverting(false);
+
       if (
         isAccessLost(cause) ||
         (isApiRequestError(cause) &&
           cause.code === ThreadsErrorCodeSchema.enum.DOCUMENT_VERSION_CONFLICT)
-      )
+      ) {
         onRefused();
+      }
     }
   }
 

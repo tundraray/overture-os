@@ -15,9 +15,11 @@ describe('useAnnounceRefusals', () => {
   it('stays silent about the refusals of the first rows and announces each new or changed one once', () => {
     const services = createTestShellServices();
     const heard: unknown[] = [];
+
     services.announcer.subscribe(({ queue }) => {
       heard.push(queue.at(-1)?.announcement.values?.reason);
     });
+
     const { rerender } = renderHook(
       ({ rows }: { rows: readonly Row[] | undefined }) =>
         useAnnounceRefusals(rows, (row, refusal) => ({
@@ -33,6 +35,7 @@ describe('useAnnounceRefusals', () => {
         ),
       },
     );
+
     const read = (a: SendRefusal | null, b: SendRefusal | null) =>
       rerender({
         rows: [

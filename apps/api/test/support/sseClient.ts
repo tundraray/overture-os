@@ -46,8 +46,10 @@ function parseBlock(block: string, receivedAt: number): SseEvent | null {
   let type: string | undefined;
   let retry: number | null = null;
   const dataLines: string[] = [];
+
   for (const line of block.split('\n')) {
     if (line === '' || line.startsWith(':')) continue;
+
     const colon = line.indexOf(':');
     const field = colon === -1 ? line : line.slice(0, colon);
     const value = colon === -1 ? '' : line.slice(colon + 1).replace(/^ /, '');
@@ -55,14 +57,18 @@ function parseBlock(block: string, receivedAt: number): SseEvent | null {
     else if (field === 'data') dataLines.push(value);
     else if (field === 'retry') retry = Number(value);
   }
+
   if (type === undefined && dataLines.length === 0) return null;
+
   const raw = dataLines.join('\n');
   let data: unknown = raw;
+
   try {
     data = dataLines.length === 0 ? null : JSON.parse(raw);
   } catch {
     // Not JSON: kept as the raw text.
   }
+
   return { type: type ?? 'message', data, retry, receivedAt };
 }
 
@@ -107,26 +113,32 @@ export function openEvents(
   ): Promise<T> {
     const found = check();
     if (found !== undefined) return Promise.resolve(found);
+
     return new Promise<T>((resolve, reject) => {
       const cleanup = () => {
         clearTimeout(timer);
         listeners.delete(listener);
       };
+
       const listener = () => {
         const value = check();
         if (value === undefined) return;
+
         cleanup();
         resolve(value);
       };
+
       const timer = setTimeout(() => {
         cleanup();
         const received = events.map((event) => event.type).join(', ');
+
         reject(
           new Error(
             `Timed out after ${timeoutMs} ms waiting for ${what}; stream ${ended ? 'ended' : 'open'}, received: [${received}]`,
           ),
         );
       }, timeoutMs);
+
       listeners.add(listener);
     });
   }
@@ -146,31 +158,40 @@ export function openEvents(
           reject(new Error(`GET ${path} answered ${response.statusCode}`));
           return;
         }
+
         let buffer = '';
         response.setEncoding('utf8');
+
         response.on('data', (chunk: string) => {
           buffer += chunk;
           buffer = buffer.replaceAll('\r\n', '\n');
           let end = buffer.indexOf('\n\n');
+
           while (end !== -1) {
             const event = parseBlock(buffer.slice(0, end), Date.now());
             buffer = buffer.slice(end + 2);
+
             if (event !== null) {
               events.push(event);
               onEvent?.(event);
             }
+
             end = buffer.indexOf('\n\n');
           }
+
           notify();
         });
+
         response.on('end', () => {
           ended = true;
           notify();
         });
+
         response.on('error', () => {
           ended = true;
           notify();
         });
+
         resolve({
           events,
           next(type, timeoutMs = DEFAULT_WAIT_MS) {
@@ -187,6 +208,7 @@ export function openEvents(
                     return event;
                   }
                 }
+
                 return undefined;
               },
               `the next "${type}" event`,
@@ -206,12 +228,14 @@ export function openEvents(
         });
       },
     );
+
     // A client-side close also ends the request with an error; only a failure before the response counts.
     req.on('error', (error) => {
       ended = true;
       notify();
       reject(error);
     });
+
     req.end();
   });
 }

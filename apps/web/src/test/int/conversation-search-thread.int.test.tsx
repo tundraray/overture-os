@@ -82,6 +82,7 @@ const FIRST_PAGE = [
     },
   }),
 ];
+
 const SECOND_PAGE = [
   historyEntry({
     kind: 'user_message',
@@ -171,7 +172,7 @@ describe('Thread: the target of an opened match', () => {
         const params = new URL(request.url).searchParams;
         const beforeSeq = params.get('beforeSeq');
         const afterSeq = params.get('afterSeq');
-        if (afterSeq !== null)
+        if (afterSeq !== null) {
           return HttpResponse.json(
             conversationView({
               thread,
@@ -180,11 +181,14 @@ describe('Thread: the target of an opened match', () => {
               seenThroughSeq: 8,
             }),
           );
+        }
+
         // The last window, or the window before `beforeSeq`.
         const older =
           beforeSeq === null
             ? HISTORY
             : HISTORY.filter((entry) => entry.seq < Number(beforeSeq));
+
         const entries = older.slice(-WINDOW);
         return HttpResponse.json(
           conversationView({
@@ -220,17 +224,22 @@ describe('Thread: the target of an opened match', () => {
         HttpResponse.json(searchResponse(MATCHES)),
       ),
     );
+
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const user = userEvent.setup();
+
     const view = renderWithRuntime({
       pathname: '/',
       media: { '(min-width: 1024px)': true, '(min-width: 768px)': true },
     });
+
     await user.type(
       screen.getByRole('searchbox', { name: 'Search chats' }),
       'payment-service',
     );
+
     const matches = await screen.findByRole('list', { name: 'Matches' });
+
     const openMatch = async (index: number, path: string): Promise<void> => {
       await user.click(within(matches).getAllByRole('link')[index]);
       expect(view.router.push.mock.lastCall?.[0]).toBe(path);
@@ -245,6 +254,7 @@ describe('Thread: the target of an opened match', () => {
     const answer = (
       await screen.findByText('The logs show a payment-service timeout.')
     ).closest('[data-seq="4"]');
+
     await waitFor(() => expect(answer).toHaveFocus());
     expect(screen.getByText('Done.')).toBeInTheDocument();
     expect(markedElements()).toEqual([answer]);
@@ -257,6 +267,7 @@ describe('Thread: the target of an opened match', () => {
     const task = screen
       .getByText('Look into the payment failures')
       .closest('[data-role="user"]');
+
     await waitFor(() => expect(task).toHaveFocus());
     expect(markedElements()).toEqual([task]);
     expect(scrolled.mock.contexts).toEqual([answer, task]);
@@ -269,22 +280,29 @@ describe('Thread: the target of an opened match', () => {
       const found = document.querySelector<HTMLElement>(
         `[data-call-id="${SUB_AGENT_CALL.callId}"]`,
       );
+
       expect(found).not.toBeNull();
       return found;
     });
+
     await waitFor(() => expect(block).toHaveFocus());
     expect(markedElements()).toEqual([block]);
+
     expect(
       within(block as HTMLElement).getByRole('button', { expanded: true }),
     ).toBeInTheDocument();
+
     expect(
       within(block as HTMLElement).getByText('timeout payment-service'),
     ).toBeInTheDocument();
+
     expect(scrolled.mock.contexts).toEqual([answer, task, block]);
+
     expect(screen.getByRole('tab', { name: 'Log review' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
+
     expect(screen.getByText('Done.')).toBeInTheDocument();
 
     // Act (row 3): the start of a sub-agent, which the conversation draws in its subagent block
@@ -295,9 +313,11 @@ describe('Thread: the target of an opened match', () => {
     // Gives the feed the frames in which it would look for the target.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(markedElements()).toEqual([]);
+
     expect(
       document.querySelector(`[data-call-id="${AGENT_CALL.callId}"]`),
     ).toBeNull();
+
     expect(scrolled.mock.contexts).toEqual([answer, task, block]);
 
     // Act (row 4): an earlier answer of a turn, an intermediate text in the turn's collapsed chain
@@ -307,6 +327,7 @@ describe('Thread: the target of an opened match', () => {
     const commentary = (await screen.findByText('Checking the logs.')).closest(
       '[data-seq="2"]',
     );
+
     await waitFor(() => expect(commentary).toHaveFocus());
     expect(markedElements()).toEqual([commentary]);
     expect(scrolled.mock.contexts).toEqual([answer, task, block, commentary]);

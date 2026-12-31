@@ -441,6 +441,7 @@ export class ConversationsRepository {
           ne(conversations.id, taskId),
         ),
       );
+
     return (row?.sessions ?? 0) > 0;
   }
 
@@ -463,7 +464,9 @@ export class ConversationsRepository {
       })
       .onConflictDoNothing({ target: conversations.id })
       .returning({ id: conversations.id });
+
     if (created.length === 0) return;
+
     await this.db.client.insert(messages).values({
       conversationId: session.id,
       seq: TASK_ENTRY_SEQ,
@@ -485,12 +488,14 @@ export class ConversationsRepository {
       .select({ requestStart: conversations.requestStart })
       .from(conversations)
       .where(eq(conversations.id, taskId));
+
     return row?.requestStart ?? null;
   }
 
   /** The session rows of the given agents with their origins; an agent without a session is absent. */
   async findMany(taskIds: readonly string[]): Promise<ConversationRow[]> {
     if (taskIds.length === 0) return [];
+
     return this.withOrigin(inArray(conversations.id, [...taskIds]));
   }
 
@@ -524,7 +529,9 @@ export class ConversationsRepository {
   /** Writes the given fields of the session; an empty patch writes nothing. */
   async update(taskId: string, patch: SessionPatch): Promise<void> {
     if (Object.values(patch).every((value) => value === undefined)) return;
+
     const { adoptedChoice, cli, ...columns } = patch;
+
     await this.db.client
       .update(conversations)
       .set({
@@ -554,6 +561,7 @@ export class ConversationsRepository {
       .set(patch)
       .where(and(ownedLiveRoot(rootId, ownerId), onlyIf))
       .returning({ id: conversations.id });
+
     return rows.length > 0;
   }
 
@@ -568,6 +576,7 @@ export class ConversationsRepository {
     const [row] = await this.selectRoots().where(
       and(ownedRoot(rootId, ownerId), isLive),
     );
+
     return row;
   }
 
@@ -586,6 +595,7 @@ export class ConversationsRepository {
           not(seesRootProject(conversations.projectId, readerId)),
         ),
       );
+
     return rows.map((row) => row.id);
   }
 
@@ -621,6 +631,7 @@ export class ConversationsRepository {
           seesRootProject(conversations.projectId, conversations.ownerId),
         ),
       );
+
     return row?.ownerId;
   }
 
@@ -710,6 +721,7 @@ export class ConversationsRepository {
       .select({ grantedTools: conversations.grantedTools })
       .from(conversations)
       .where(and(eq(conversations.id, rootId), isRoot));
+
     return row?.grantedTools ?? [];
   }
 
@@ -719,6 +731,7 @@ export class ConversationsRepository {
       .select({ followed: conversations.followedByAssistant })
       .from(conversations)
       .where(and(eq(conversations.id, rootId), isRoot));
+
     return row?.followed ?? false;
   }
 
@@ -738,12 +751,14 @@ export class ConversationsRepository {
         ),
       )
       .returning({ id: conversations.id });
+
     return rows.length > 0;
   }
 
   /** Adds the pair to the end of the root's `granted_tools` in one `UPDATE`; `false` when it is already there. */
   async grantTool(rootId: string, pair: ToolPair): Promise<boolean> {
     const added = storableJson([{ server: pair.server, tool: pair.tool }]);
+
     const rows = await this.db.client
       .update(conversations)
       .set({
@@ -757,6 +772,7 @@ export class ConversationsRepository {
         ),
       )
       .returning({ id: conversations.id });
+
     return rows.length > 0;
   }
 
@@ -766,6 +782,7 @@ export class ConversationsRepository {
    */
   async revokeTool(rootId: string, pair: ToolPair): Promise<boolean> {
     const revoked = storableJson({ server: pair.server, tool: pair.tool });
+
     const rows = await this.db.client
       .update(conversations)
       .set({
@@ -779,6 +796,7 @@ export class ConversationsRepository {
         ),
       )
       .returning({ id: conversations.id });
+
     return rows.length > 0;
   }
 
@@ -792,6 +810,7 @@ export class ConversationsRepository {
     questionType: string,
   ): Promise<ConversationStateFactsRow[]> {
     if (rootIds.length === 0) return [];
+
     const answer = this.lastEntry(...ANSWER).as('answer');
     const failure = this.lastEntry(...UNSEEN_FAILURE).as('failure');
     return this.db.client
@@ -824,8 +843,10 @@ export class ConversationsRepository {
    */
   async runFailures(runIds: readonly string[]): Promise<Map<string, string>> {
     if (runIds.length === 0) return new Map();
+
     const nextRun = sql`(select min(next_run.created_at) from ${trackerTaskRuns} next_run where next_run.task_id = ${trackerTaskRuns.taskId} and next_run.conversation_id = ${trackerTaskRuns.conversationId} and next_run.created_at > ${trackerTaskRuns.createdAt})`;
     const entry = alias(messages, 'entry');
+
     const ending = this.db.client
       .select({ kind: entry.kind, content: entry.content })
       .from(entry)
@@ -843,6 +864,7 @@ export class ConversationsRepository {
       .orderBy(desc(entry.seq))
       .limit(1)
       .as('ending');
+
     const rows = await this.db.client
       .select({
         id: trackerTaskRuns.id,
@@ -851,6 +873,7 @@ export class ConversationsRepository {
       .from(trackerTaskRuns)
       .innerJoinLateral(ending, eq(ending.kind, FAILURE[0]))
       .where(inArray(trackerTaskRuns.id, [...runIds]));
+
     return new Map(rows.map(({ id, reason }) => [id, reason]));
   }
 
@@ -871,6 +894,7 @@ export class ConversationsRepository {
       .where(
         and(eq(conversations.id, taskId), eq(conversations.ownerId, ownerId)),
       );
+
     return row;
   }
 
@@ -919,10 +943,12 @@ export class ConversationsRepository {
     throughSeq: number | undefined,
   ): Promise<boolean> {
     const lastEntry = sql`(select coalesce(max(entry.seq), 0) from ${messages} entry where entry.conversation_id = ${conversations.id})`;
+
     const target =
       throughSeq === undefined
         ? lastEntry
         : sql`least(${throughSeq}::int, ${lastEntry})`;
+
     return this.updateRoot(rootId, ownerId, {
       seenThroughSeq: sql`greatest(${conversations.seenThroughSeq}, ${target})`,
     });
@@ -1072,6 +1098,7 @@ export class ConversationsRepository {
     runIds: readonly string[],
   ): Promise<{ runId: string; server: string; tool: string }[]> {
     if (runIds.length === 0) return [];
+
     const result = await this.db.client.execute<{
       runId: string;
       server: string;
@@ -1089,6 +1116,7 @@ export class ConversationsRepository {
         from ${codeCalls} code_call
         where code_call.conversation_id = tree.task_id
       ) called on called.server is not null`);
+
     return result.rows;
   }
 
@@ -1115,6 +1143,7 @@ export class ConversationsRepository {
         sql`${time} desc nulls last`,
         sql`${conversations.id} desc nulls last`,
       );
+
     return limit === undefined ? query : query.limit(limit);
   }
 

@@ -52,8 +52,11 @@ export class TrackerTaskRunsRepository {
       .insert(trackerTaskRuns)
       .values(row)
       .returning();
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('tracker_task_runs insert returned no row');
+    }
+
     return inserted;
   }
 
@@ -91,6 +94,7 @@ export class TrackerTaskRunsRepository {
     ownerId: string,
   ): Promise<TrackerTaskRunListRow[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
+
     return this.runs().where(
       and(
         inArray(trackerTaskRuns.taskId, [...taskIds]),
@@ -116,6 +120,7 @@ export class TrackerTaskRunsRepository {
       .where(eq(trackerTaskRuns.taskId, taskId))
       .orderBy(desc(trackerTaskRuns.createdAt), desc(trackerTaskRuns.id))
       .limit(1);
+
     return row;
   }
 
@@ -131,6 +136,7 @@ export class TrackerTaskRunsRepository {
         desc(trackerTaskRuns.id),
       )
       .as('last_run');
+
     return this.db.client
       .select({
         runId: last.id,

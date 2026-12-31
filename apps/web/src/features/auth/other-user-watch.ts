@@ -15,17 +15,22 @@ export function watchOtherUser({
   onOtherUser: () => void;
 }): () => void {
   const channel = new BroadcastChannel('signed-in-user');
+
   channel.onmessage = (message: MessageEvent<unknown>) => {
     const { user } = currentUser.getState();
     if (user !== null && message.data !== user.id) onOtherUser();
   };
+
   const tell = ({ user }: ReadUser): void => {
     if (user !== null) channel.postMessage(user.id);
   };
+
   tell(currentUser.getState());
+
   const unsubscribe = currentUser.subscribe((state, previous) => {
     if (previous.user === null) tell(state);
   });
+
   return () => {
     unsubscribe();
     channel.close();

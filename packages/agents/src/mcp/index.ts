@@ -1,21 +1,11 @@
 export { saveCallImages, type SavedImages } from './call-images';
 export { ConnectRequests } from './connect-requests';
 export { isConnected } from './connection-term';
-export {
-  connectCardOf,
-  McpAccounts,
-  type McpConnectBegin,
-  type McpConnectReturn,
-  type McpConnectStart,
-  type McpTokenSave,
-  type McpTokenSource,
-  type UsableMcpServer,
-} from './mcp-accounts';
+export { connectCardOf, McpAccounts } from './mcp-accounts';
 export {
   type McpAppAnswer,
   McpApps,
   type McpAppScope,
-  type McpAppSource,
   type McpAppToolAnswer,
 } from './mcp-apps';
 export { McpClient, type McpElicitationHandler } from './mcp-client';
@@ -38,10 +28,6 @@ export {
   type McpNewToolsAuditState,
   McpRegistry,
   type McpServerAuditState,
-  type McpServerRegistration,
-  type McpServerRemoval,
-  type McpServerWrite,
-  type McpToolsRefresh,
 } from './mcp-registry';
 export { sendToMcp } from './mcp-send';
 export { McpSignIn, type SignInOutcome } from './mcp-sign-in';

@@ -15,14 +15,11 @@ import {
   type ProjectRow,
 } from '@overture-os/db';
 
-import { AuditLog } from '../audit/audit-log';
-import { ConversationsService } from '../chat/threads/conversations.service';
-import { httpError } from '../common/api-error';
-import { isUuid } from '../common/is-uuid';
-import { personName } from '../common/person-name';
-import type { AuthUser } from '../identity/auth-user';
-import { assertViewOnly, Audiences } from '../library/records/audiences';
-import { SpaceService } from '../space/space.service';
+import { AuditLog } from '../audit';
+import { ConversationsService } from '../chat';
+import { httpError, isUuid, personName, type AuthUser } from '../common';
+import { assertViewOnly, Audiences } from '../library';
+import { SpaceService } from '../space';
 
 const toProject = (row: ProjectRow): Project => ({
   id: row.id,
@@ -73,11 +70,13 @@ export class ProjectsService {
   /** The project with the user's settings, conversations and documents in it; only its owner learns who it is open to. */
   async view(projectId: string, userId: string): Promise<ProjectView> {
     const project = await this.seen(projectId, userId);
+
     const [preferences, threads, documents] = await Promise.all([
       this.projects.preferences(project.id, userId),
       this.conversations.ofProject(project.id, userId),
       this.space.projectDocuments(userId, project.id),
     ]);
+
     return {
       ...toProject(project),
       preferences: toPreferences(preferences),
@@ -111,17 +110,20 @@ export class ProjectsService {
   ): Promise<ItemAudience> {
     assertViewOnly(body);
     const project = await this.owned(projectId, actor.id);
+
     const after = await this.db.transaction(async () => {
       const circle = await this.audiences.replace({
         isAdmin: actor.isAdmin,
         subject: { projectId: project.id },
         body,
       });
+
       const sample = (holders: ItemAudienceBody) => ({
         name: project.name,
         ownerId: project.ownerId,
         ...holders,
       });
+
       await this.auditLog.record({
         kind: 'project_audience',
         actor: actor.id,
@@ -131,8 +133,10 @@ export class ProjectsService {
         after: sample(circle.after),
         outcome: 'ok',
       });
+
       return circle.after;
     });
+
     return this.audiences.named(after);
   }
 
@@ -146,9 +150,11 @@ export class ProjectsService {
     if (
       preferences.sidebarOpen === undefined &&
       preferences.sidebarWidth === undefined
-    )
+    ) {
       await this.projects.deletePreferences(project.id, userId);
-    else await this.projects.writePreferences(project.id, userId, preferences);
+    } else {
+      await this.projects.writePreferences(project.id, userId, preferences);
+    }
   }
 
   /** The project the user sees; a missing one and one closed to him are the same 404. */
@@ -156,13 +162,16 @@ export class ProjectsService {
     const project = isUuid(projectId)
       ? await this.projects.find(projectId, userId)
       : undefined;
+
     if (project === undefined) throw httpError('PROJECT_NOT_FOUND');
+
     return project;
   }
 
   private async owned(projectId: string, userId: string): Promise<ProjectRow> {
     const project = await this.seen(projectId, userId);
     if (project.ownerId !== userId) throw httpError('ITEM_FORBIDDEN');
+
     return project;
   }
 }

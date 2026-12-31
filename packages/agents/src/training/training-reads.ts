@@ -1,7 +1,5 @@
 import {
   DeepAgentContentSchema,
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
   TaskStatusSchema,
   type BaseReplay,
   type DeepAgentContent,
@@ -18,6 +16,7 @@ import type { History } from '../session';
 import type { AccessGate } from '../shared';
 import {
   refused,
+  START_TOOLS,
   type ToolCaller,
   type ToolRefusal,
   type ToolRegistry,
@@ -61,23 +60,30 @@ async function pastTaskRows(
     limit: PAST_TASKS_SCANNED,
     ...filter,
   });
+
   const [access, calls] = await Promise.all([
     deps.access.tools(ownerId),
     deps.conversationRows.serversCalled(past.map((row) => row.id)),
   ]);
+
   const listed = await deps.registry.declaredMcpTools([
     ...new Set(calls.map((call) => call.server)),
   ]);
+
   const available = (call: { server: string; tool: string }): boolean => {
     if (access.kind === 'owner_disabled') return false;
+
     const tool = listed.find(
       ({ mcp }) => mcp.server === call.server && mcp.tool === call.tool,
     );
+
     return tool !== undefined && tool.mcp.enabled && access.allows(tool.mcp);
   };
+
   const denied = new Set(
     calls.filter((call) => !available(call)).map((call) => call.runId),
   );
+
   return past.filter((row) => !denied.has(row.id));
 }
 
@@ -114,6 +120,7 @@ export async function roundTasks(
   slots: number,
 ): Promise<RoundTasks> {
   const rows = await pastTaskRows(deps, ownerId, agentId);
+
   const [costs, reAsks] = await Promise.all([
     deps.modelCallRows.sumRuns(rows.map((row) => row.id)),
     Promise.all(
@@ -124,12 +131,14 @@ export async function roundTasks(
       ),
     ),
   ]);
+
   const candidates = rows.map((row, index) => ({
     id: row.id,
     failed: row.status === TaskStatusSchema.enum.failed,
     reAsks: reAsks[index]!,
     costUsd: Number(costs.find((cost) => cost.runId === row.id)?.costUsd ?? 0),
   }));
+
   const picked = new Set(pickPastTasks(candidates, slots));
   const chosen = candidates.filter((candidate) => picked.has(candidate.id));
   return {
@@ -166,31 +175,33 @@ export async function trainingBase(
   caller: Pick<ToolCaller, 'agentId'>,
 ): Promise<TrainingBase | ToolRefusal> {
   const row = await deps.trainingRows.find(caller.agentId);
-  if (row === undefined)
+  if (row === undefined) {
     throw new Error(`Trainer ${caller.agentId} has no training row`);
+  }
+
   const { agentId, baseVersionId } = row;
-  if (agentId === null || baseVersionId === null)
+  if (agentId === null || baseVersionId === null) {
     return refused('The agent is not created yet.');
+  }
+
   const latest =
     row.description === null
       ? undefined
       : (await deps.agentRows.trainingVersions(row.id)).at(-1);
+
   const version = latest ?? (await deps.agentRows.findVersion(baseVersionId));
-  if (version?.kind !== 'deep_agent')
+  if (version?.kind !== 'deep_agent') {
     throw new Error(
       `Training ${row.id} has no deep agent base version ${baseVersionId}`,
     );
+  }
+
   return {
     training: { ...row, agentId, baseVersionId },
     number: version.number,
     content: DeepAgentContentSchema.parse(version.content),
   };
 }
-
-const START_TOOLS: readonly string[] = [
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
-];
 
 /**
  * The user's messages in the parent chat after this run's report (re-asks), up to the next run the chat started
@@ -202,20 +213,26 @@ export async function reAsksOf(
   runId: string,
 ): Promise<string[]> {
   const entries = await history.after(parentId, 0);
+
   const reportAt = entries.findIndex(
     (entry) => entry.kind === 'child_report' && entry.content.agentId === runId,
   );
+
   if (reportAt === -1) return [];
+
   const reAsks: string[] = [];
+
   for (const entry of entries.slice(reportAt + 1)) {
     if (entry.kind === 'child_report') break;
     if (
       entry.kind === 'tool_result' &&
       entry.content.outcome === 'success' &&
       START_TOOLS.includes(entry.content.tool)
-    )
+    ) {
       return reAsks.slice(0, -1);
+    }
     if (entry.kind === 'user_message') reAsks.push(entry.content.text);
   }
+
   return reAsks;
 }

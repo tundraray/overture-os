@@ -40,12 +40,15 @@ export function cookieOptions(): CookieOptions {
 export function readCookie(req: Request, name: string): string | undefined {
   const header = req.headers.cookie;
   if (header === undefined) return undefined;
+
   for (const pair of header.split(';')) {
     const separator = pair.indexOf('=');
     if (separator < 0 || pair.slice(0, separator).trim() !== name) continue;
+
     const value = pair.slice(separator + 1).trim();
     return value === '' ? undefined : value;
   }
+
   return undefined;
 }
 

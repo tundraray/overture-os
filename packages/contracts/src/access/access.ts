@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { AgentFailureReasonSchema } from '../agents/agents';
-import { ApiErrorSchema } from '../conversations/threads';
 
 import {
   MODEL_PROVIDER_CHECK_MESSAGE_MAX_LENGTH,
@@ -201,9 +200,11 @@ export function sentReasoningLevel(
   const sorted = ascendingLevels(levels);
   const lowest = sorted[0];
   if (lowest === undefined) return 'off';
+
   const below = sorted.filter(
     (level) => levelRank(level) <= levelRank(requested),
   );
+
   return below.at(-1) ?? lowest;
 }
 
@@ -215,6 +216,7 @@ export function recommendedReasoningLevel(
   levels: readonly ModelReasoningLevel[],
 ): ReasoningLevel {
   if (levels.includes('medium')) return 'medium';
+
   return ascendingLevels(levels)[0] ?? 'off';
 }
 
@@ -486,13 +488,12 @@ const modelTarget = z.object({
 });
 
 /** Target of a grant in a response: the model with its catalogue name. */
-export const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
+const GrantTargetSchema = modelTarget.extend({ modelName: z.string() });
 
-export const GrantHolderSchema = z.discriminatedUnion('kind', [
+const GrantHolderSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('role'), id: z.uuid(), name: z.string() }),
   z.object({ kind: z.literal('user'), id: z.uuid() }),
 ]);
-export type GrantHolder = z.infer<typeof GrantHolderSchema>;
 
 /** Row of GET /api/admin/grants (by creation time). */
 export const GrantSchema = z.object({
@@ -610,10 +611,3 @@ export const ModelRefusedReasonSchema = z.enum([
   'reasoning_not_supported',
 ]);
 export type ModelRefusedReason = z.infer<typeof ModelRefusedReasonSchema>;
-
-/** 409 MODEL_REFUSED of PUT /api/threads/:threadId/model and of a first message with a choice. */
-export const ModelRefusedErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal('MODEL_REFUSED'),
-  reason: ModelRefusedReasonSchema,
-});
-export type ModelRefusedError = z.infer<typeof ModelRefusedErrorSchema>;

@@ -1,4 +1,4 @@
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { StepContext, StepMessage, Task } from '@overture-os/runtime';
 
 import type { SessionHistory } from '../agent/agent-state';
@@ -26,6 +26,7 @@ const question: HistoryEntry = {
     installationId: null,
   },
 };
+
 const answer: HistoryEntry = {
   seq: 3,
   kind: 'model_answer',
@@ -50,6 +51,7 @@ const replayEnded = {
   kind: 'child_finished',
   payload: { taskId: 'replay-1' },
 } as StepMessage;
+
 const retried = { messageId: 'm2', kind: 'retry', payload: {} } as StepMessage;
 
 /** A training the user wrote to during its replays, in a step that a replay's end wakes unless told otherwise. */
@@ -60,6 +62,7 @@ async function stepOn(input: {
   readonly message?: StepMessage;
 }) {
   const modelCalled = new Error('the model is called');
+
   const trainer = Object.assign(new Trainer(), {
     startedInput: { prompt: 'Train', testRun: false },
     stepCompaction: { manual: false },
@@ -67,7 +70,7 @@ async function stepOn(input: {
       find: async () => ({
         id: 'training',
         round: 1,
-        roundStartedAt: new Date(AT.getTime() - 1_000),
+        roundStartedAt: new Date(AT.getTime() - 1000),
         roundEnds: [null],
         attempts: [],
         baseReplays: REPLAYS.map((replayId) => ({ replayId, excluded: null })),
@@ -86,12 +89,14 @@ async function stepOn(input: {
     },
     inbox: { listPending: async () => [] },
   }) as unknown as Trainer;
+
   // Both stages read the run's definition before their model call, and nothing before it.
   Object.defineProperty(trainer, 'definition', {
     get: () => {
       throw modelCalled;
     },
   });
+
   const ctx = {
     taskId: 'training',
     rootId: 'training',
@@ -101,19 +106,23 @@ async function stepOn(input: {
     input: {},
     stepNo: 4,
     messages: [input.message ?? replayEnded],
-    logger: createLogger({ sinks: [], minLevel: 'error' }),
+    logger: silentLogger,
   } as unknown as StepContext;
+
   const view: SessionHistory = { entries: input.entries, lastSeq: 3 };
+
   try {
     const result = await trainer[input.step](ctx, {} as Session, view, {
       delivered: [],
       state: {},
     } as unknown as StepRequest);
+
     return result.outcome === 'complete'
       ? { outcome: result.outcome, result: result.result }
       : { outcome: result.outcome };
   } catch (error) {
     if (error !== modelCalled) throw error;
+
     return 'model called';
   }
 }

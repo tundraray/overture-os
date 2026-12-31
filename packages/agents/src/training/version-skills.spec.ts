@@ -96,6 +96,7 @@ describe('versionSkills', () => {
       procedures: [],
       skills: [{ recordId: skillRow.agentId, versionId: skillRow.id }],
     });
+
     expect(
       versionSkills(content, null, [skillRow], {
         trainingId: 'training',

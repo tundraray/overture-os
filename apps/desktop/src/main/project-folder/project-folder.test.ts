@@ -13,18 +13,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { ProjectFolderAction } from '@overture-os/contracts';
 
 import type { AskServer } from '../command-channel';
 
 import { runFolderAction } from './actions';
-import { readOutput } from './program-output';
 
 // Real programs and repositories are slow to start on a busy computer.
 vi.setConfig({ testTimeout: 30_000 });
 
-const logger = createLogger({ sinks: [], minLevel: 'error' });
 let base: string;
 let folder: string;
 
@@ -34,6 +32,7 @@ const write = (path: string, text: string | Buffer) => {
   writeFileSync(file, text);
   return file;
 };
+
 const read = (path: string) => readFileSync(join(base, path), 'utf8');
 
 const act = (
@@ -47,7 +46,7 @@ const act = (
 ) =>
   runFolderAction(
     { action, args },
-    { folder, deadline: Date.now() + timeoutMs, signal, logger },
+    { folder, deadline: Date.now() + timeoutMs, signal, logger: silentLogger },
     send,
   );
 
@@ -56,6 +55,7 @@ beforeEach(() => {
   folder = join(base, 'project');
   mkdirSync(folder);
 });
+
 afterEach(() => {
   vi.unstubAllEnvs();
   rmSync(base, { recursive: true, force: true, maxRetries: 10 });
@@ -77,6 +77,7 @@ it.each([
   symlinkSync(join(base, 'out/secret.txt'), join(folder, 'secret-link.txt'));
   symlinkSync(join(base, 'out/new.txt'), join(folder, 'dead-link.txt'));
   const asked = typeof path === 'string' ? path : path();
+
   const refused = {
     outcome: 'tool_error',
     text: 'The path leads out of the project folder.',
@@ -84,10 +85,12 @@ it.each([
 
   expect(await act('read_file', { path: asked })).toEqual(refused);
   expect(await act('add_file', { path: asked })).toEqual(refused);
-  for (const replace of ['', 'secret'])
+
+  for (const replace of ['', 'secret']) {
     expect(
       await act('write_file', { path: asked, replace, text: 'changed' }),
     ).toEqual(refused);
+  }
 
   expect(read('out/secret.txt')).toBe('secret');
   expect(read('project-2/secret.txt')).toBe('secret');
@@ -112,26 +115,29 @@ it.each([
   },
 ])('finds $paths by $pattern', async ({ pattern, paths, error }) => {
   write('out/secret.txt', 'word');
+
   for (const path of [
     'a.txt',
     'docs/план.txt',
     'node_modules/x/n.txt',
     'env/pyvenv.cfg',
     'env/lib/e.txt',
-  ])
+  ]) {
     write(`project/${path}`, `one\r\nthe word ${path}`);
+  }
+
   symlinkSync(join(base, 'out'), join(folder, 'linked'), 'junction');
   symlinkSync(join(base, 'out/secret.txt'), join(folder, 'secret-link.txt'));
   const mask = typeof pattern === 'string' ? pattern : pattern();
 
   const answer = await act('find_files', { pattern: mask, text: 'word' });
 
-  if (error)
+  if (error) {
     expect(answer).toEqual({
       outcome: 'tool_error',
       text: expect.stringMatching(error),
     });
-  else
+  } else {
     expect(answer).toEqual({
       outcome: 'success',
       value: {
@@ -152,6 +158,7 @@ it.each([
         incomplete: false,
       },
     });
+  }
 });
 
 // Catches: an existing file is erased, the wrong place is changed, or a binary file is damaged by a text change.
@@ -202,6 +209,7 @@ it.each([
   const answer = await act('write_file', { path: 'file.txt', ...args });
 
   expect(readFileSync(file)).toEqual(Buffer.from(after));
+
   expect(answer).toEqual(
     error
       ? { outcome: 'tool_error', text: expect.stringMatching(error) }
@@ -219,6 +227,7 @@ it('creates a file with its missing folders', async () => {
     outcome: 'success',
     value: { path: 'a/b/new.txt', change: 'created' },
   });
+
   expect(read('project/a/b/new.txt')).toBe('text');
 });
 
@@ -228,12 +237,14 @@ function writeProgramWithChild() {
     'project/child.cjs',
     `setInterval(() => require('fs').appendFileSync('ticks', '.'), 50);`,
   );
+
   write(
     'project/parent.cjs',
     `console.log('начало');
     require('child_process').spawn(process.execPath, ['child.cjs'], { stdio: 'inherit' });
     setInterval(() => {}, 1000);`,
   );
+
   return `"${process.execPath}" parent.cjs`;
 }
 
@@ -254,6 +265,7 @@ it('stops the whole tree at the deadline and returns the output', async () => {
     text: JSON.stringify({ exitCode: null, output: 'начало\n' }),
     timedOut: true,
   });
+
   await expectChildStopped();
 });
 
@@ -297,25 +309,6 @@ it.each([
   expect(await act('run_program', { command })).toEqual(answer);
 });
 
-// Catches: Cyrillic letters of the Windows console turn into marks, also beside the UTF-8 output of another program, or
-// the zero characters of a two-byte encoding make the server refuse the whole result.
-it.each([
-  { page: '866', bytes: [0x8f, 0xe0, 0xa8, 0xa2, 0xa5, 0xe2], text: 'Привет' },
-  { page: '1251', bytes: [0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2], text: 'Привет' },
-  { page: '437', bytes: [0x41, 0x8f], text: 'A\uFFFD' },
-  { page: '866', bytes: [0x41, 0, 0x42, 0], text: 'AB' },
-])('reads the output in the code page $page', async ({ page, bytes, text }) => {
-  const output = Buffer.concat([
-    Buffer.from('файл\r\n'),
-    Buffer.from(bytes),
-    Buffer.from('\r\nend'),
-  ]);
-
-  expect(await readOutput(output, async () => page)).toBe(
-    `файл\r\n${text}\r\nend`,
-  );
-});
-
 /** Git with the settings of the test instead of the developer's own. */
 function git(...args: string[]) {
   return execFileSync('git', args, {
@@ -332,6 +325,7 @@ function startRepository() {
       '[user]\nname = Anna\nemail = anna@example.org\n[core]\nautocrlf = false\n',
     ),
   );
+
   vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
   vi.stubEnv('GIT_CONFIG_COUNT', '0');
   git('init', '-q');
@@ -343,13 +337,16 @@ it('lists the changes inside the folder of a larger repository', async () => {
   folder = join(folder, 'мой проект');
   mkdirSync(folder);
   const inside = 'project/мой проект';
+
   for (const name of [
     'изменён.txt',
     'удалён.txt',
     'старое имя.txt',
     'cached.txt',
-  ])
+  ]) {
     write(`${inside}/${name}`, `${name}\n`.repeat(20));
+  }
+
   write('project/above.txt', 'above');
   git('add', '-A', '..');
   git('commit', '-qm', 'first');
@@ -366,9 +363,11 @@ it('lists the changes inside the folder of a larger repository', async () => {
   const answer = await act('list_changes', {});
 
   if (answer.outcome !== 'success') throw new Error(JSON.stringify(answer));
+
   const { files, ...rest } = answer.value as { files: { path: string }[] };
   expect(rest).toEqual({ repository: true });
   expect(files).toHaveLength(5);
+
   expect(files).toEqual(
     expect.arrayContaining([
       { path: 'изменён.txt', status: 'modified' },

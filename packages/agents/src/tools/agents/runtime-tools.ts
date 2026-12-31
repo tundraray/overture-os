@@ -51,7 +51,7 @@ import { createStartDeepAgentTool } from './start-deep-agent';
 const LIST_AGENTS_TOOL = RecordToolSchema.enum.list_agents;
 
 /** The tools that start a child: not given at the depth limit. */
-const START_TOOLS: readonly string[] = [
+export const START_TOOLS: readonly string[] = [
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
 ];
@@ -94,6 +94,7 @@ export class RuntimeTools {
     const { maxDepth } = config;
     const startDeps = { library, access, providers, audit };
     this.maxDepth = maxDepth;
+
     this.tools = [
       ...createTaskListTools({ sessionTaskRows, logger }),
       createStartAgentTool({
@@ -150,9 +151,11 @@ export function runtimeToolsOf(
   caller: Pick<ToolCaller, 'depth'>,
 ): SessionTool[] {
   const startsChildren = !childTooDeep(caller.depth, runtime.maxDepth);
+
   const tools = declaration.tools.flatMap((name) =>
     name === LIST_AGENTS_TOOL ? [name, READ_AGENT_HISTORY_TOOL] : [name],
   );
+
   return declaredTools(
     runtime.tools.filter(
       (tool) => startsChildren || !START_TOOLS.includes(tool.name),

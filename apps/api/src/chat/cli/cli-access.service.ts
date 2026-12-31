@@ -17,9 +17,9 @@ import {
   type ConversationRow,
 } from '@overture-os/db';
 
-import { httpError } from '../../common/api-error';
-import { DesktopChannels } from '../../desktop/desktop-channels';
-import { LibraryService } from '../../library/library.service';
+import { httpError } from '../../common';
+import { DesktopChannels } from '../../desktop';
+import { LibraryService } from '../../library';
 
 /** The part of a conversation's row the rules of its CLI read. */
 type CliRow = Pick<ConversationRow, 'agentId' | 'ownerId' | 'model' | 'cli'>;
@@ -55,19 +55,26 @@ export class CliAccessService implements CliAccess {
     agentId: string,
     installationId: string | null,
   ): Promise<CliStart> {
-    if (await this.library.pluginOff(ownerId, agentId))
+    if (await this.library.pluginOff(ownerId, agentId)) {
       throw httpError('PLUGIN_OFF');
+    }
+
     const agent = await this.library.resolve(ownerId, agentId);
     if (agent === null) throw httpError('RECORD_NOT_FOUND');
+
     const executor =
       agent.kind === 'agent'
         ? CliExecutorSchema.safeParse(agent.content.executor).data
         : undefined;
+
     if (executor === undefined) throw httpError('VALIDATION_FAILED');
-    if (installationId === null)
+    if (installationId === null) {
       throw httpError('ACTION_UNAVAILABLE', 'desktop_required');
-    if (!this.channels.isOpen({ ownerId, installationId }))
+    }
+    if (!this.channels.isOpen({ ownerId, installationId })) {
       throw httpError('ACTION_UNAVAILABLE', 'desktop_offline');
+    }
+
     return {
       versionId: agent.versionId,
       name: agent.name,
@@ -82,11 +89,15 @@ export class CliAccessService implements CliAccess {
     installationId: string | null,
   ): Promise<CliStartRefusal | null> {
     if (installationId === null) return 'desktop_required';
+
     const root = await this.conversations.find(rootId);
-    if (root === undefined)
+    if (root === undefined) {
       throw new Error(`Conversation ${rootId} is missing`);
-    if (!this.channels.isOpen({ ownerId: root.ownerId, installationId }))
+    }
+    if (!this.channels.isOpen({ ownerId: root.ownerId, installationId })) {
       return 'desktop_offline';
+    }
+
     return root.projectId === null ? 'folder_not_chosen' : null;
   }
 
@@ -100,9 +111,11 @@ export class CliAccessService implements CliAccess {
   ): Promise<CliRefusal | null> {
     const row = await this.conversations.find(conversationId);
     if (row?.cli == null) return null;
+
     const conversation = { ...row, cli: row.cli };
     const closed = await this.closed(conversation, installationId);
     if (closed !== null) return closed;
+
     return this.isConnected(conversation) ? null : 'desktop_offline';
   }
 
@@ -120,6 +133,7 @@ export class CliAccessService implements CliAccess {
   async checkRestart(conversationId: string): Promise<void> {
     const row = await this.conversations.find(conversationId);
     if (row?.cli == null) return;
+
     await this.check(conversationId, row.cli.installationId);
   }
 
@@ -137,6 +151,7 @@ export class CliAccessService implements CliAccess {
     installationId: string | null,
   ): Promise<CliView | null> {
     if (cli === null) return null;
+
     const conversation = { ...row, cli };
     return {
       executor: CliExecutorSchema.parse(row.model),
@@ -154,6 +169,7 @@ export class CliAccessService implements CliAccess {
   ): Promise<CliClosedReason | null> {
     if (await this.library.pluginOff(ownerId, agentId)) return 'plugin_off';
     if (installationId === null) return 'desktop_required';
+
     return installationId === cli.installationId ? null : 'other_desktop';
   }
 }

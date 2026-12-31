@@ -26,10 +26,12 @@ export type ApiRequestInput<T> = {
 
 export type JsonRequest<T> = ApiRequestInput<T> & { schema: ZodType<T> };
 export type EmptyRequest = ApiRequestInput<never> & { schema?: undefined };
+
 export function requestBody(
   body: unknown,
 ): Pick<RequestInit, 'headers' | 'body'> {
   if (body === undefined || body instanceof FormData) return { body };
+
   return {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -51,6 +53,7 @@ export function historyQuery({ beforeSeq, afterSeq }: HistoryQuery): string {
   const params = new URLSearchParams();
   if (beforeSeq !== undefined) params.set('beforeSeq', `${beforeSeq}`);
   if (afterSeq !== undefined) params.set('afterSeq', `${afterSeq}`);
+
   const query = params.toString();
   return query === '' ? '' : `?${query}`;
 }
@@ -95,10 +98,12 @@ export class ApiRequestError extends Error {
     ...details
   }: ApiRequestErrorInit) {
     const { status, code } = details;
+
     super(
       bodyMessage ??
         `API request failed: ${kind}${status === undefined ? '' : ` (${status})`}${code === undefined ? '' : ` ${code}`}`,
     );
+
     this.name = 'ApiRequestError';
     this.kind = kind;
     this.method = method;
@@ -182,6 +187,7 @@ export function onNotFound(listener: NotFoundListener): () => void {
  */
 export function apiRequest<T>(input: JsonRequest<T>): Promise<T>;
 export function apiRequest(input: EmptyRequest): Promise<void>;
+
 export async function apiRequest<T>({
   path,
   method = 'GET',
@@ -190,6 +196,7 @@ export async function apiRequest<T>({
 }: ApiRequestInput<T>): Promise<T | void> {
   const where = { method, path: path.split('?')[0] };
   let response: Response;
+
   try {
     response = await fetch(path, {
       method,
@@ -199,10 +206,14 @@ export async function apiRequest<T>({
   } catch {
     throw new ApiRequestError({ kind: 'network', ...where });
   }
-  if (!response.ok)
+
+  if (!response.ok) {
     throw failureOf(response.status, await bodyOf(response), where);
+  }
   if (schema === undefined) return;
+
   let data: unknown;
+
   try {
     data = await response.json();
   } catch {
@@ -212,6 +223,7 @@ export async function apiRequest<T>({
       status: response.status,
     });
   }
+
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new ApiRequestError({
@@ -220,6 +232,7 @@ export async function apiRequest<T>({
       status: response.status,
     });
   }
+
   return result.data;
 }
 
@@ -233,12 +246,19 @@ function failureOf(
   where: { method: ApiMethod; path: string },
 ): ApiRequestError {
   const details = errorDetailsOf(data);
-  if (status === 401) unauthorizedHandler?.(details.code);
-  else if (status === 403 && details.code === IdentityErrorCode.ADMIN_REQUIRED)
+  if (status === 401) {
+    unauthorizedHandler?.(details.code);
+  } else if (
+    status === 403 &&
+    details.code === IdentityErrorCode.ADMIN_REQUIRED
+  ) {
     adminRequiredHandler?.();
-  else if (status === 404)
-    for (const listener of notFoundListeners)
+  } else if (status === 404) {
+    for (const listener of notFoundListeners) {
       listener({ path: where.path, code: details.code });
+    }
+  }
+
   return new ApiRequestError({
     kind: status === 404 ? 'not_found' : 'http',
     ...where,
@@ -266,6 +286,7 @@ function errorDetailsOf(
 ): Omit<ApiRequestErrorInit, 'kind' | 'method' | 'path' | 'status'> {
   const fields = apiErrorFields(data);
   if (!fields) return {};
+
   const toolRefused = AppToolRefusedErrorSchema.safeParse(data);
   const functionFailed = AppFunctionFailedErrorSchema.safeParse(data);
   const skillUnavailable = TrainingSkillUnavailableErrorSchema.safeParse(data);
@@ -323,22 +344,30 @@ export function uploadFile({
   return new Promise((resolve, reject) => {
     const cancelled = () =>
       reject(new DOMException('The upload was cancelled', 'AbortError'));
+
     if (signal.aborted) {
       cancelled();
       return;
     }
+
     const request = new XMLHttpRequest();
     request.open(where.method, where.path);
     request.withCredentials = true;
-    for (const [name, value] of Object.entries(headers))
+
+    for (const [name, value] of Object.entries(headers)) {
       request.setRequestHeader(name, value);
+    }
+
     request.upload.addEventListener('progress', (event) => {
-      if (event.lengthComputable && event.total > 0)
+      if (event.lengthComputable && event.total > 0) {
         onProgress(Math.round((event.loaded / event.total) * 100));
+      }
     });
+
     request.addEventListener('error', () =>
       reject(new ApiRequestError({ kind: 'network', ...where })),
     );
+
     request.addEventListener('load', () => {
       const { status } = request;
       const data = parseJson(request.responseText);
@@ -346,13 +375,17 @@ export function uploadFile({
         reject(failureOf(status, data, where));
         return;
       }
+
       const result = schema.safeParse(data);
-      if (result.success) resolve(result.data);
-      else
+      if (result.success) {
+        resolve(result.data);
+      } else {
         reject(
           new ApiRequestError({ kind: 'invalid_response', ...where, status }),
         );
+      }
     });
+
     signal.addEventListener(
       'abort',
       () => {
@@ -361,6 +394,7 @@ export function uploadFile({
       },
       { once: true },
     );
+
     request.send(body);
   });
 }
@@ -383,21 +417,26 @@ export async function readFileBytes({
   limit?: number;
 }): Promise<Uint8Array<ArrayBuffer>> {
   const where = { method: 'GET' as const, path };
+
   try {
     const response = await fetch(path, { credentials: 'include' });
-    if (!response.ok)
+    if (!response.ok) {
       throw failureOf(response.status, await bodyOf(response), where);
-    if (limit === undefined || response.body === null)
+    }
+    if (limit === undefined || response.body === null) {
       return new Uint8Array(await response.arrayBuffer());
+    }
+
     return await readFilePrefix(response.body, limit);
   } catch (error) {
     if (isApiRequestError(error)) throw error;
+
     throw new ApiRequestError({ kind: 'network', ...where });
   }
 }
 
 /** How long a downloaded file's object URL lives. */
-const OBJECT_URL_LIFETIME_MS = 5_000;
+const OBJECT_URL_LIFETIME_MS = 5000;
 
 /**
  * A file's bytes, saved by the browser under `name`: read by `readFileBytes` into a `Blob`

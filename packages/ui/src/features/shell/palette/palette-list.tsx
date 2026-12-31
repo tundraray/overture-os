@@ -15,15 +15,22 @@ import { useTranslations } from 'use-intl';
 import type { SearchState } from '@overture-os/client';
 import type { ConversationMatch } from '@overture-os/contracts';
 
-import { DIALOG_OVERLAY, DialogPopup } from '../../../dialog';
-import { foldForMatch } from '../../../fold-for-match';
-import { KeyPlate } from '../../../key-plate';
-import { matchShortcut } from '../../../keyboard-shortcuts';
-import { plainLine } from '../../../plain-line';
-import { useMatchText } from '../../../search-result';
-import { ShortcutKeys, useSpokenShortcut } from '../../../shortcut-help';
-import { useNow } from '../../../use-now';
-import { cn } from '../../../utils';
+import {
+  DIALOG_OVERLAY,
+  DialogPopup,
+  GROUP_LABEL,
+  KeyPlate,
+  ShortcutKeys,
+  useSpokenShortcut,
+} from '../../../elements';
+import {
+  cn,
+  foldForMatch,
+  matchShortcut,
+  plainLine,
+  useNow,
+} from '../../../lib';
+import { useMatchText } from '../../../shared';
 
 import {
   commandIcon,
@@ -38,9 +45,6 @@ const POPUP =
 
 const ROW =
   'flex h-8 cursor-default items-center gap-2 rounded-md px-2 text-ui text-foreground outline-hidden select-none data-highlighted:bg-state-active max-md:h-10 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-subtle-foreground';
-
-const GROUP_LABEL =
-  'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
 /** The second step of a command; a section step carries the conversation it places. */
 export type PaletteStep =
@@ -69,10 +73,12 @@ export function PaletteDialog({
 }) {
   const t = useTranslations('shell.palette');
   const pending = useRef<(() => void) | null>(null);
+
   const run = (action: () => void) => {
     pending.current = action;
     close();
   };
+
   return (
     <DialogPrimitive.Root
       open={open}
@@ -83,10 +89,12 @@ export function PaletteDialog({
           back();
           return;
         }
+
         close();
       }}
       onOpenChangeComplete={(isOpen) => {
         if (isOpen) return;
+
         const action = pending.current;
         pending.current = null;
         action?.();
@@ -100,6 +108,7 @@ export function PaletteDialog({
           onKeyDown={(event) => {
             // Ctrl/⌘+K is the window's own key to close it; the shell's handler leaves it while it is open.
             if (matchShortcut(event.nativeEvent) !== 'palette') return;
+
             event.preventDefault();
             close();
           }}
@@ -141,25 +150,32 @@ export function PaletteList({
   choose: (option: PaletteChoice) => void;
 }) {
   const t = useTranslations('shell');
+
   const now = useNow(),
     spoken = useSpokenShortcut(),
     inputRef = useRef<HTMLInputElement>(null);
+
   // The first row is chosen on opening and on each step (command-palette.md, States); `Combobox` highlights it only
   // after typing, so the field gets the ↓ it would get from the keyboard — once per step: a second ↓ (the effect run
   // again, as Strict Mode does) would move to the second row. A name step opens with its text selected.
   const highlightedStep = useRef<PaletteStep | null | undefined>(undefined);
+
   useEffect(() => {
     const input = inputRef.current;
     if (input === null || highlightedStep.current === step) return;
+
     highlightedStep.current = step;
+
     input.dispatchEvent(
       new globalThis.KeyboardEvent('keydown', {
         key: 'ArrowDown',
         bubbles: true,
       }),
     );
-    if (step?.kind === 'rename' || step?.kind === 'section-name')
+
+    if (step?.kind === 'rename' || step?.kind === 'section-name') {
       input.select();
+    }
   }, [step]);
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -173,31 +189,70 @@ export function PaletteList({
     }
   };
 
-  const placeholder =
-    step === null
-      ? t('palette.placeholder')
-      : step.kind === 'move'
-        ? t('palette.steps.findSection')
-        : step.kind === 'section-name'
-          ? t('palette.steps.sectionName')
-          : t('palette.steps.conversationName');
+  const inputPlaceholder = (): string => {
+    if (step === null) return t('palette.placeholder');
+    if (step.kind === 'move') return t('palette.steps.findSection');
 
-  const stepTitle =
-    step?.kind === 'move'
-      ? t('palette.commands.move')
-      : step?.kind === 'section-name'
-        ? t('palette.steps.newSection')
-        : step?.kind === 'rename'
-          ? t('palette.commands.rename')
-          : null;
+    return step.kind === 'section-name'
+      ? t('palette.steps.sectionName')
+      : t('palette.steps.conversationName');
+  };
+
+  const placeholder = inputPlaceholder();
+
+  const stepHeading = (): string | null => {
+    if (step?.kind === 'move') return t('palette.commands.move');
+    if (step?.kind === 'section-name') return t('palette.steps.newSection');
+
+    return step?.kind === 'rename' ? t('palette.commands.rename') : null;
+  };
+
+  const stepTitle = stepHeading();
+
+  const conversationRows = (): ReactNode => {
+    if (search.status === 'failed') {
+      return (
+        <>
+          <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
+            {t('palette.searchFailed')}
+          </p>
+          <Combobox.Item value={{ kind: 'retry' }} className={ROW}>
+            <span className="min-w-0 flex-1 truncate">
+              {t('palette.retry')}
+            </span>
+          </Combobox.Item>
+        </>
+      );
+    }
+    if (search.matches.length === 0) {
+      return (
+        search.status === 'loading' && (
+          <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
+            {t('palette.searching')}
+          </p>
+        )
+      );
+    }
+
+    return search.matches.map((match, index) => (
+      <PaletteMatch
+        key={`${match.threadId}:${match.place}:${match.seq ?? match.callId ?? ''}:${match.agent?.agentId ?? ''}`}
+        match={match}
+        position={index + 1}
+        now={now}
+      />
+    ));
+  };
 
   const list = (): ReactNode => {
     if (step?.kind === 'move') {
       const { threadId } = step;
       const folded = foldForMatch(stepText.trim());
+
       const matching = sections.filter((section) =>
         foldForMatch(section.name).includes(folded),
       );
+
       return (
         <>
           {matching.map((section) => (
@@ -235,7 +290,7 @@ export function PaletteList({
         </>
       );
     }
-    if (step !== null)
+    if (step !== null) {
       return (
         <Combobox.Item value={{ kind: 'save' }} className={ROW}>
           <CheckIcon aria-hidden />
@@ -248,17 +303,21 @@ export function PaletteList({
           </span>
         </Combobox.Item>
       );
+    }
 
     const nothing =
       shown.length === 0 &&
       (!searching ||
         (search.status === 'ready' && search.matches.length === 0));
-    if (nothing)
+
+    if (nothing) {
       return (
         <p className="flex h-16 items-center justify-center text-caption text-muted-foreground">
           {t('palette.nothingFound')}
         </p>
       );
+    }
+
     return (
       <>
         {shown.map((group) => (
@@ -297,33 +356,7 @@ export function PaletteList({
             <Combobox.GroupLabel className={GROUP_LABEL}>
               {t('palette.groups.conversations')}
             </Combobox.GroupLabel>
-            {search.status === 'failed' ? (
-              <>
-                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
-                  {t('palette.searchFailed')}
-                </p>
-                <Combobox.Item value={{ kind: 'retry' }} className={ROW}>
-                  <span className="min-w-0 flex-1 truncate">
-                    {t('palette.retry')}
-                  </span>
-                </Combobox.Item>
-              </>
-            ) : search.matches.length === 0 ? (
-              search.status === 'loading' && (
-                <p className="flex h-8 items-center px-2 text-caption text-muted-foreground">
-                  {t('palette.searching')}
-                </p>
-              )
-            ) : (
-              search.matches.map((match, index) => (
-                <PaletteMatch
-                  key={`${match.threadId}:${match.place}:${match.seq ?? match.callId ?? ''}:${match.agent?.agentId ?? ''}`}
-                  match={match}
-                  position={index + 1}
-                  now={now}
-                />
-              ))
-            )}
+            {conversationRows()}
           </Combobox.Group>
         )}
       </>
@@ -344,8 +377,9 @@ export function PaletteList({
         if (
           details.reason === 'input-change' ||
           details.reason === 'input-clear'
-        )
+        ) {
           onInputValue(value);
+        }
       }}
       filter={null}
       autoHighlight
@@ -407,9 +441,11 @@ function PaletteMatch({
 }) {
   const { title, date, project, where, name } = useMatchText(match, now);
   const snippet = match.snippet === null ? '' : plainLine(match.snippet.text);
+
   const detail = [project ?? '', where ?? '', snippet]
     .filter((part) => part !== '')
     .join(' · ');
+
   return (
     <Combobox.Item
       value={{ kind: 'match', match, position }}

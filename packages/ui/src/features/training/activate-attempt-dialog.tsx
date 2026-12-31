@@ -4,9 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { TrainingView } from '@overture-os/contracts';
 
-import { FormWarning } from '../../admin-form';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
+import { ConfirmDialog, FormError, FormWarning } from '../../elements';
 import { describeLibraryError } from '../library/library-errors';
 
 import type { RoundSummary } from './round-summary';
@@ -37,9 +35,11 @@ export function ActivateAttemptDialog({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const quality = useQuality();
+
   const check = summary.attempts.find(
     ({ number }) => number === attempt.number,
   )?.check;
+
   const failed =
     check?.kind === 'critical_error' ||
     check?.kind === 'below_threshold' ||
@@ -50,9 +50,11 @@ export function ActivateAttemptDialog({
           baseVersion: view.baseVersion,
         })
       : null;
+
   const newSkills = attempt.texts.skills
     .filter((skill) => skill.draft === 'new')
     .map(({ name }) => t('skillName', { name }));
+
   return (
     <ConfirmDialog
       open={open}

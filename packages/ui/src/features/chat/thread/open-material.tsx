@@ -12,10 +12,8 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { Chip } from '../../../chip';
-import { fileKindIcon } from '../../../conversation-file';
-import { isHeld } from '../../../documents/leave-guard';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { Chip, fileKindIcon } from '../../../elements';
+import { isHeld, useShellServices } from '../../../lib/shell';
 
 /** The document or file of the panel that the field of `target` offers to send. */
 export function useOpenMaterial(target: SeedTarget): OpenMaterial | null {
@@ -42,10 +40,12 @@ export function MaterialPill({
   const t = useTranslations('chat.material');
   const { panel } = useShellServices();
   if (material === null) return null;
+
   const remove = () => {
     panel.dismissMaterial();
     onRemove();
   };
+
   const size = { nameClassName: 'max-w-50 max-[480px]:max-w-40' };
   if (material.kind === 'file') {
     const { name } = material;
@@ -61,8 +61,10 @@ export function MaterialPill({
       />
     );
   }
+
   const { title, version } = material;
   if (version === null) return null;
+
   return (
     <Chip
       {...size}
@@ -85,6 +87,7 @@ export function useMaterialNote(material: OpenMaterial | null): string | null {
   const t = useTranslations('chat.material');
   const { leaveGuard } = useShellServices();
   const document = material?.kind === 'document' ? material : null;
+
   const unsaved = useStore(
     leaveGuard,
     (state) =>
@@ -98,7 +101,9 @@ export function useMaterialNote(material: OpenMaterial | null): string | null {
         }),
       ),
   );
+
   if (document === null) return null;
   if (document.version === null) return t('notSeen', { name: document.title });
+
   return unsaved ? t('unsaved', { version: document.version }) : null;
 }

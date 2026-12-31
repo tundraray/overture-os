@@ -15,10 +15,12 @@ import {
   type UpdateSelfLearningSettingsBody,
 } from '@overture-os/contracts';
 
-import { RouteOutcome } from '../common/route-logging.interceptor';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { AdminOnly } from '../identity/admin-only.decorator';
-import type { AuthedRequest } from '../identity/auth-user';
+import {
+  AdminOnly,
+  RouteOutcome,
+  ZodValidationPipe,
+  type AuthedRequest,
+} from '../common';
 
 import { NightlyReviewService } from './nightly-review.service';
 import { SelfLearningSettingsService } from './self-learning-settings.service';

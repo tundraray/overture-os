@@ -107,6 +107,7 @@ export const chatApi = {
     const params = new URLSearchParams();
     if (filter !== undefined) params.set('filter', filter);
     if (cursor !== undefined) params.set('cursor', cursor);
+
     const query = params.size === 0 ? '' : `?${params.toString()}`;
     return apiRequest({
       path: `/api/threads${query}`,
@@ -122,6 +123,7 @@ export const chatApi = {
     const params = new URLSearchParams();
     if (q !== undefined && q !== '') params.set('q', q);
     if (threadId !== undefined) params.set('threadId', threadId);
+
     const query = params.toString();
     return apiRequest({
       path: `/api/mentions${query === '' ? '' : `?${query}`}`,
@@ -145,6 +147,7 @@ export const chatApi = {
       ...(mentions.length > 0 && { mentions: [...mentions] }),
       ...(screen !== undefined && { screen }),
     };
+
     return apiRequest({
       path: `${threadRoute(threadId)}/delayed`,
       method: 'POST',
@@ -184,6 +187,7 @@ export const chatApi = {
     if (q !== undefined && q !== '') params.set('q', q);
     if (threadId !== undefined) params.set('threadId', threadId);
     if (cursor !== undefined) params.set('cursor', cursor);
+
     const query = params.toString();
     return apiRequest({
       path: `/api/prompts${query === '' ? '' : `?${query}`}`,
@@ -262,6 +266,7 @@ export const chatApi = {
     if (cursor !== undefined) params.set('cursor', cursor);
     if (archived) params.set('archived', 'true');
     if (threadId !== undefined) params.set('threadId', threadId);
+
     return apiRequest({
       path: `/api/search?${params.toString()}`,
       schema: ConversationSearchResponseSchema,
@@ -327,6 +332,7 @@ export const chatApi = {
   markSeen: async (threadId: string, throughSeq?: number): Promise<void> => {
     const body: MarkSeenRequest =
       throughSeq === undefined ? {} : { throughSeq };
+
     await apiRequest({
       path: `${threadRoute(threadId)}/seen`,
       method: 'PUT',
@@ -347,6 +353,7 @@ export const chatApi = {
     level: NotificationLevel | null,
   ): Promise<void> => {
     const body: ThreadNotificationLevelRequest = { level };
+
     await apiRequest({
       path: `${threadRoute(threadId)}/notification-level`,
       method: 'PUT',
@@ -410,6 +417,7 @@ export const chatApi = {
     archived: boolean,
   ): Promise<void> => {
     const body: ThreadArchivedRequest = { archived };
+
     await apiRequest({
       path: `${threadRoute(threadId)}/archived`,
       method: 'PUT',
@@ -421,6 +429,7 @@ export const chatApi = {
   listArchive: async (cursor?: string): Promise<ArchiveResponse> => {
     const query =
       cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+
     return apiRequest({
       path: `/api/archive${query}`,
       schema: ArchiveResponseSchema,

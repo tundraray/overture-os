@@ -57,6 +57,7 @@ const PLAN: ToolChoice = { kind: 'plan' };
 async function send(tools: ToolChoice[], assistantOwner?: string) {
   const started: unknown[] = [];
   let assistants = 0;
+
   const module = await Test.createTestingModule({
     providers: [
       ConversationsService,
@@ -110,6 +111,7 @@ async function send(tools: ToolChoice[], assistantOwner?: string) {
   })
     .useMocker(() => ({}))
     .compile();
+
   const refusal = await module
     .get(ConversationsService)
     .sendWithoutKey(THREAD, OWNER, {
@@ -122,6 +124,7 @@ async function send(tools: ToolChoice[], assistantOwner?: string) {
       (error: unknown) =>
         error instanceof HttpException ? error.getResponse() : error,
     );
+
   return { started, assistants, refusal };
 }
 

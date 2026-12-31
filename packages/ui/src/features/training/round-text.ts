@@ -28,8 +28,10 @@ export function checkText(
     'attempt' in side
       ? { kind: 'attempt', number: side.attempt }
       : { kind: 'version', number: side.version };
+
   const cost = (value: number | null) =>
     value === null ? t('undefined') : usd(value);
+
   switch (line.kind) {
     case 'passed':
       return t('passed', {
@@ -74,11 +76,11 @@ export function checkText(
         reason: failureText(t, line, { quality, baseVersion }),
       });
     case 'not_judged':
-      return line.cause === 'failed'
-        ? line.reason === null
-          ? t('notJudged.failedBare')
-          : t('notJudged.failed', { reason: withoutFinalPeriod(line.reason) })
-        : t(`notJudged.${line.cause}`);
+      if (line.cause !== 'failed') return t(`notJudged.${line.cause}`);
+
+      return line.reason === null
+        ? t('notJudged.failedBare')
+        : t('notJudged.failed', { reason: withoutFinalPeriod(line.reason) });
   }
 }
 
@@ -128,6 +130,16 @@ export function failureText(
   }
 }
 
+function trendOf(
+  saving: number | null,
+  percent: number,
+): 'none' | 'same' | 'cheaper' | 'dearer' {
+  if (saving === null) return 'none';
+  if (percent === 0) return 'same';
+
+  return saving > 0 ? 'cheaper' : 'dearer';
+}
+
 /** "Solved {s} of {x} · {c} per solved task" with the saving against the base. */
 export function numbersLine(
   t: Translate,
@@ -136,6 +148,7 @@ export function numbersLine(
 ): string {
   const cost = outcome.attempt.costPerSolved;
   if (cost === null) return t('numbersNone', { assessed: outcome.assessed });
+
   const saving = costSaving(outcome);
   const percent = saving === null ? 0 : Math.round(Math.abs(saving) * 100);
   return t('numbers', {
@@ -143,13 +156,6 @@ export function numbersLine(
     assessed: outcome.assessed,
     cost: usd(cost),
     percent,
-    trend:
-      saving === null
-        ? 'none'
-        : percent === 0
-          ? 'same'
-          : saving > 0
-            ? 'cheaper'
-            : 'dearer',
+    trend: trendOf(saving, percent),
   });
 }

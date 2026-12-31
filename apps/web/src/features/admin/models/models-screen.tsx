@@ -19,10 +19,12 @@ import { ModelProvidersTable } from './model-providers-table';
 export function ModelsScreen() {
   const titles = useAdminTitles();
   const defaults = useResource(adminApi.modelDefaults.get, 'models:defaults');
+
   const providers = useResource(
     adminApi.modelProviders.list,
     'models:providers',
   );
+
   const catalog = useResource(adminApi.models.list, 'models:catalog');
 
   const reloadAll = (): void => {

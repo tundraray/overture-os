@@ -4,8 +4,8 @@ import type {
   AppFunctionResult,
 } from '@overture-os/contracts';
 
-import { mcpAppRefused } from '../agents/mcp.errors';
-import { httpErrorWith } from '../common/api-error';
+import { mcpAppRefused } from '../agents';
+import { httpErrorWith } from '../common';
 
 /**
  * The HTTP answer of a function run: its value; 422 `APP_FUNCTION_FAILED` with the reason; 409 `MCP_APP_REFUSED`

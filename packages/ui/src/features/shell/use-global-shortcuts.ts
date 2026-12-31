@@ -1,21 +1,23 @@
 'use client';
 
-import { useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { shortcutLabel, type Shortcut } from '../../keyboard-shortcuts';
-import { useShellActions } from '../../lib/shell/shell-actions';
+import { useSidebar } from '../../elements';
 import {
+  focusShellTarget,
+  shortcutLabel,
   useApplePlatform,
+  useLogger,
   useShellShortcuts,
   useSidebarShortcut,
-} from '../../shell-shortcuts';
-import { useSidebar } from '../../sidebar';
+  type Shortcut,
+} from '../../lib';
+import { useShellActions } from '../../lib/shell';
 
 export function useGlobalShortcuts() {
   const { toggleSidebar } = useSidebar();
   useSidebarShortcut(toggleSidebar);
   const logger = useLogger();
   const actions = useShellActions();
+
   const run: Readonly<
     Record<
       Exclude<Shortcut, 'toggle-sidebar' | 'find-in-conversation'>,
@@ -31,12 +33,14 @@ export function useGlobalShortcuts() {
     'previous-tab': () => actions.selectAdjacentTab(-1),
     'next-tab': () => actions.selectAdjacentTab(1),
   };
+
   useShellShortcuts((shortcut) =>
     shortcut === 'find-in-conversation'
       ? actions.findInConversation()
       : run[shortcut](),
   );
 }
+
 /** Tooltip hint for a shortcut with the platform's modifier symbol: «Ctrl+B» or «⌘+B». */
 export function useShortcutLabel(shortcut: Shortcut): string {
   return shortcutLabel(shortcut, useApplePlatform());

@@ -13,6 +13,7 @@ const JIRA = {
   url: 'https://jira.example.com/mcp',
   mode: 'oauth',
 } as const;
+
 const ROWS = {
   needs_auth: { ...JIRA, status: 'needs_auth' },
   connected: { ...JIRA, status: 'connected', expiresAt: null, tasks: [] },
@@ -41,12 +42,14 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
     },
   ])('$name', async ({ first, second, expected }) => {
     const answers: ((response: Response) => void)[] = [];
+
     server.use(
       http.get(
         `${API}/api/mcp/connections`,
         () => new Promise<Response>((resolve) => answers.push(resolve)),
       ),
     );
+
     const store = createStore();
 
     const older = store.read();
@@ -55,11 +58,13 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
     answers[0]!(HttpResponse.json([ROWS[first]]));
     await older;
     await expect.poll(() => answers.length).toBe(2);
+
     answers[1]!(
       second === 'error'
         ? HttpResponse.json({ code: 'internal' }, { status: 500 })
         : HttpResponse.json([ROWS[second]]),
     );
+
     await newer.catch(() => undefined);
 
     expect(store.getState().rows.map((r) => r.status)).toEqual([expected]);
@@ -70,6 +75,7 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
 // read, or stays after the server was connected from a card.
 describe('McpConnectionsStore keeps the sign-ins from "My access" by server', () => {
   type Store = ReturnType<typeof createStore>;
+
   it.each([
     {
       name: 'one of two sign-ins ended',
@@ -110,6 +116,7 @@ describe('McpConnectionsStore keeps the sign-ins from "My access" by server', ()
         HttpResponse.json([ROWS.needs_auth]),
       ),
     );
+
     const store = createStore();
     store.signInStarted('jira');
 

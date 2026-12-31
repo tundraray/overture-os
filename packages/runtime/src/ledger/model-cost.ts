@@ -27,14 +27,17 @@ export function callCostUsd(
     longContext !== null && usage.inputTokens > longContext.aboveInputTokens
       ? longContext.prices
       : prices;
+
   const uncachedInput = Math.max(
     0,
     usage.inputTokens - usage.cacheReadTokens - usage.cacheWriteTokens,
   );
+
   const microUsd =
     uncachedInput * rates.inputUsdPerMTok +
     usage.cacheWriteTokens * rates.cacheWriteUsdPerMTok +
     usage.cacheReadTokens * rates.cacheReadUsdPerMTok +
     usage.outputTokens * rates.outputUsdPerMTok;
+
   return microUsd / TOKENS_PER_PRICE_UNIT;
 }

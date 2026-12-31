@@ -50,19 +50,23 @@ function useTabNames(): (tab: WindowTab) => string {
   const { status } = useShellServices();
   const shown = useStore(status);
   const [known, setKnown] = useState(titles);
-  if ([...titles].some(([id, title]) => known.get(id) !== title))
+  if ([...titles].some(([id, title]) => known.get(id) !== title)) {
     setKnown(new Map([...known, ...titles]));
+  }
+
   return ({ address, name }) => {
     const path = pathOf(address);
     const route = parseShellRoute(path);
     const section = sectionOf(route);
-    if (section !== undefined)
+    if (section !== undefined) {
       return route.kind === 'project' && !isProjectShown(shown, route.projectId)
         ? t('notice.projectNotFound.title')
         : (name ?? t(section.label));
+    }
     if (path === NEW_CHAT_PATH) return t('sidebar.newChat');
     if (path === ARCHIVE_PATH) return t('page.archive');
     if (path === NOTIFICATIONS_PATH) return tCentre('title');
+
     const threadId = threadIdOf(path) ?? '';
     return isConversationShown(shown, threadId)
       ? conversationName({ id: threadId, title: known.get(threadId) })
@@ -83,9 +87,11 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
     const list = listRef.current;
     const tab = selectedRef.current;
     if (list === null || tab === null) return;
+
     const observer = new ResizeObserver(() =>
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     );
+
     observer.observe(list);
     observer.observe(tab);
     return () => observer.disconnect();
@@ -94,12 +100,14 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
   const close = (key: string): void => {
     const go = (): void => {
       tabs.close(key);
+
       requestAnimationFrame(() =>
         selectedRef.current
           ?.querySelector<HTMLElement>('[role="tab"]')
           ?.focus(),
       );
     };
+
     if (key === active) leaveThenGo(leaveGuard, go);
     else go();
   };
@@ -122,10 +130,12 @@ export function TabRow({ tabs }: { tabs: WindowTabs }) {
           const { key } = tab;
           const path = pathOf(tab.address);
           const name = nameOf(tab);
+
           const Icon =
             sectionOf(parseShellRoute(path))?.Icon ??
             PAGE_ICONS[path] ??
             MessageSquareIcon;
+
           const closeLabel = t('close', { title: name });
           return (
             <div

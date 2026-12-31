@@ -31,6 +31,7 @@ const ScriptResultSchema = z.object({
   /** What the script printed. */
   output: z.string().nullable(),
 });
+
 export type ScriptResult = z.infer<typeof ScriptResultSchema>;
 
 /** How a background script ended, in the terms of a call's result. */
@@ -85,6 +86,7 @@ export function backgroundScriptsOf(
         id: task.taskId,
         ...ScriptTaskInputSchema.parse(task.input),
       };
+
       return task.finishedAt === null
         ? { ...script, state: 'running' }
         : {

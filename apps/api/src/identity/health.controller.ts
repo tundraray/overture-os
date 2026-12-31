@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 
-import { NoRouteLog } from '../common/route-logging.interceptor';
+import { NoRouteLog } from '../common';
 
 import { Public } from './public.decorator';
 

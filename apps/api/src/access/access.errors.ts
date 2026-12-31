@@ -6,7 +6,7 @@ import type {
   ModelPurpose,
 } from '@overture-os/contracts';
 
-import { apiError, httpErrorWith } from '../common/api-error';
+import { apiError, httpErrorWith } from '../common';
 
 /**
  * An access error that names the refused model id in `model`: 409 MODEL_ID_TAKEN, 422 MODEL_PROVIDER_INVALID and 422

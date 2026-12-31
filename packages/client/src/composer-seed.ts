@@ -200,6 +200,7 @@ function withEntry<V>(
 ): Map<SeedTarget, V> {
   const next = without(map, key);
   if (value !== undefined) next.set(key, value);
+
   return next;
 }
 
@@ -241,12 +242,15 @@ function parseSavedField(
   raw: string | null,
 ): { field: SavedField } | { invalid: string } {
   if (raw === null) return { field: EMPTY_FIELD };
+
   let json: unknown;
+
   try {
     json = JSON.parse(raw);
   } catch (error) {
     return { invalid: `not JSON: ${String(error)}` };
   }
+
   const parsed = SavedFieldSchema.safeParse(json);
   return parsed.success
     ? { field: parsed.data }
@@ -306,6 +310,21 @@ type ComposerSeedDeps = {
   };
 };
 
+/** The text of the field after the conversation's text moved into it. */
+function movedText(text: string, there: string): string {
+  // The conversation's field may have opened with the text before the move.
+  return holdsText(there, text) ? there : beforeText(text, there);
+}
+
+/** The text a field opens with: what is typed in it, else what was saved. */
+function openedText(
+  typed: ReadonlyMap<SeedTarget, string>,
+  target: SeedTarget,
+  saved: string | undefined,
+) {
+  return typed.has(target) ? typed.get(target) : saved;
+}
+
 /**
  * Besides the seed, the content of every opened field — text, quote, chips, pills and uploaded tiles — is written
  * whole to the
@@ -330,6 +349,7 @@ export function createComposerSeed({
     files: new Map(),
     refusals: new Map(),
   }));
+
   const { getState: get, setState: set } = store;
   /** Targets whose field opened: only they are saved, so a seed put before its field reads the key loses nothing. */
   const opened = new Set<SeedTarget>();
@@ -341,6 +361,7 @@ export function createComposerSeed({
 
   const read = (user: string, target: SeedTarget): SavedField => {
     let raw: string | null;
+
     try {
       raw = window.localStorage.getItem(fieldStorageKey(user, target));
     } catch (error) {
@@ -348,20 +369,25 @@ export function createComposerSeed({
         target,
         error: String(error),
       });
+
       return EMPTY_FIELD;
     }
+
     const parsed = parseSavedField(raw);
     if ('field' in parsed) return parsed.field;
+
     // The saved text never goes to the log: only why it was dropped.
     logger.warn('[web-feed] saved composer dropped', {
       target,
       reason: parsed.invalid,
     });
+
     return EMPTY_FIELD;
   };
 
   const write = (user: string, target: SeedTarget, field: SavedField): void => {
     const key = fieldStorageKey(user, target);
+
     try {
       if (isEmptyField(field)) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, JSON.stringify(field));
@@ -377,9 +403,12 @@ export function createComposerSeed({
   store.subscribe((next, prev) => {
     const user = userId();
     if (user === null) return;
-    for (const target of opened)
-      if (fieldChanged(next, prev, target))
+
+    for (const target of opened) {
+      if (fieldChanged(next, prev, target)) {
         write(user, target, fieldOf(next, target));
+      }
+    }
   });
 
   return Object.assign(store, {
@@ -388,8 +417,10 @@ export function createComposerSeed({
       { record, action, cli, text, quote }: Seed,
     ): void => {
       const { chips, texts, quotes, cliChoices, pills, plans } = get();
+
       const chip =
         record ?? cli ?? (action === undefined ? undefined : { action });
+
       set({
         chips: withEntry(
           chips,
@@ -412,11 +443,13 @@ export function createComposerSeed({
       const { texts } = get();
       const text = texts.get(target);
       if (text === undefined) return null;
+
       set({ texts: without(texts, target) });
       return text;
     },
     append: (target: SeedTarget, text: string): void => {
       const { appended } = get();
+
       set({
         appended: withEntry(
           appended,
@@ -429,12 +462,14 @@ export function createComposerSeed({
       const { appended } = get();
       const text = appended.get(target);
       if (text === undefined) return null;
+
       set({ appended: without(appended, target) });
       return text;
     },
     removeChip: (target: SeedTarget, chip: SeedChip): void => {
       const { chips } = get();
       const rest = (chips.get(target) ?? []).filter((other) => other !== chip);
+
       set({
         chips: withEntry(chips, target, rest.length === 0 ? undefined : rest),
       });
@@ -453,14 +488,17 @@ export function createComposerSeed({
     setPlan: (target: SeedTarget, on: boolean): void => {
       const { plans } = get();
       if (plans.has(target) === on) return;
+
       const next = new Set(plans);
       if (on) next.add(target);
       else next.delete(target);
+
       set({ plans: next });
     },
     move: (from: SeedTarget, to: SeedTarget): void => {
       const { typed, quotes, chips, pills, texts, appended, plans, files } =
         get();
+
       const moved = appended.get(from);
       const plan = plans.has(from) || plans.has(to);
       const nextPlans = new Set(plans);
@@ -468,20 +506,19 @@ export function createComposerSeed({
       if (plan) nextPlans.add(to);
       // The field follows its conversation: its content is saved under `to`, and `from` is emptied.
       if (opened.has(from)) opened.add(to);
-      for (const [itemId, owner] of fieldOwners)
+
+      for (const [itemId, owner] of fieldOwners) {
         if (owner === from) fieldOwners.set(itemId, to);
+      }
+
       const text = typed.get(from);
       const there = typed.get(to) ?? '';
+
       set({
         typed: withEntry(
           without(typed, from),
           to,
-          text === undefined
-            ? typed.get(to)
-            : // The conversation's field may have opened with the text before the move.
-              holdsText(there, text)
-              ? there
-              : beforeText(text, there),
+          text === undefined ? typed.get(to) : movedText(text, there),
         ),
         quotes: withEntry(
           without(quotes, from),
@@ -526,6 +563,7 @@ export function createComposerSeed({
     },
     addFiles: (target: SeedTarget, added: readonly ComposerFile[]): void => {
       const { files } = get();
+
       set({
         files: withEntry(files, target, joined(files.get(target) ?? [], added)),
       });
@@ -538,6 +576,7 @@ export function createComposerSeed({
       const { files } = get();
       const current = files.get(target);
       if (current?.some((file) => file.key === key) !== true) return;
+
       set({
         files: withEntry(
           files,
@@ -553,15 +592,19 @@ export function createComposerSeed({
       const current = files.get(target) ?? [];
       const removed = current.find((file) => file.key === key);
       if (removed === undefined) return;
+
       removed.upload.abort();
       const rest = current.filter((file) => file !== removed);
+
       set({
         files: withEntry(files, target, rest.length === 0 ? undefined : rest),
       });
     },
     addPills: (target: SeedTarget, added: readonly Pill[]): void => {
       if (added.length === 0) return;
+
       const { pills } = get();
+
       set({
         pills: withEntry(
           pills,
@@ -572,9 +615,11 @@ export function createComposerSeed({
     },
     removePill: (target: SeedTarget, ref: MentionRef): void => {
       const { pills } = get();
+
       const rest = (pills.get(target) ?? []).filter(
         (pill) => !sameMentionRef(pill.ref, ref),
       );
+
       set({
         pills: withEntry(pills, target, rest.length === 0 ? undefined : rest),
       });
@@ -583,36 +628,42 @@ export function createComposerSeed({
       const { pills } = get();
       const taken = pills.get(target) ?? [];
       if (taken.length > 0) set({ pills: without(pills, target) });
+
       return taken;
     },
     refuse: (target: SeedTarget, refusal: FileRefusal | null): void => {
       const { refusals } = get();
       if (refusal === null && !refusals.has(target)) return;
+
       set({ refusals: withEntry(refusals, target, refusal ?? undefined) });
     },
     takeFiles: (target: SeedTarget): readonly ComposerFile[] => {
       const { files, refusals } = get();
       const taken = files.get(target) ?? [];
-      if (taken.length > 0 || refusals.has(target))
+      if (taken.length > 0 || refusals.has(target)) {
         set({
           files: without(files, target),
           refusals: without(refusals, target),
         });
+      }
+
       return taken;
     },
     open: (target: SeedTarget): string | null => {
       const user = userId();
       if (user === null) return null;
+
       const saved = read(user, target);
       const { typed, quotes, chips, pills, files, texts } = get();
+
       // A waiting template text replaces the saved one; the field takes it through `takeText`.
       const text = texts.has(target)
         ? undefined
-        : typed.has(target)
-          ? typed.get(target)
-          : saved.text;
+        : openedText(typed, target, saved.text);
+
       for (const chip of saved.chips) savedChips.add(chip);
       opened.add(target);
+
       set({
         typed: text === undefined ? typed : withEntry(typed, target, text),
         quotes:
@@ -632,6 +683,7 @@ export function createComposerSeed({
             ? files
             : withEntry(files, target, saved.files.map(uploadedTile)),
       });
+
       return text === undefined || text === '' ? null : text;
     },
     takeField: (itemId: string, target: SeedTarget): boolean => {
@@ -642,11 +694,13 @@ export function createComposerSeed({
     type: (target: SeedTarget, text: string): void => {
       const { typed } = get();
       if (typed.get(target) === text) return;
+
       set({ typed: withEntry(typed, target, text) });
     },
     quote: (target: SeedTarget, quote: FieldQuote | undefined): void => {
       const { quotes } = get();
       if (quotes.get(target) === quote) return;
+
       set({ quotes: withEntry(quotes, target, quote) });
     },
     sending: <T>(work: Promise<T>): Promise<T> => {

@@ -9,9 +9,11 @@ window.matchMedia = (query: string) =>
     addListener() {},
     removeListener() {},
   });
+
 window.ResizeObserver = class {
   observe() {}
   unobserve() {}
   disconnect() {}
 };
+
 Element.prototype.scrollIntoView = () => {};

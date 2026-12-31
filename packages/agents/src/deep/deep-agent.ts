@@ -66,11 +66,14 @@ const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 /** The `child_finished` of the step's messages, by child task id. */
 function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
   const finished = new Map<string, ChildFinishedPayload>();
+
   for (const message of ctx.messages) {
     if (message.kind !== CHILD_FINISHED_KIND) continue;
+
     const payload = ChildFinishedPayloadSchema.parse(message.payload);
     finished.set(payload.taskId, payload);
   }
+
   return finished;
 }
 
@@ -87,16 +90,19 @@ export class DeepAgent extends BaseAgent {
   /** The run's report document is looked up at the end of each turn. */
   @Inject(DocumentsRepository)
   private readonly documentRows!: Pick<DocumentsRepository, 'latestReport'>;
+
   @Inject(MASK_SECRETS)
   private readonly maskProcedureSecrets!: (text: string) => string;
 
   /** The run's version: a deep agent's own, not one of its subagents. */
   get version(): DeepAgentVersion {
     const { version, subagent } = this.run;
-    if (version.kind !== 'deep_agent' || subagent !== null)
+    if (version.kind !== 'deep_agent' || subagent !== null) {
       throw new Error(
         `Agent ${this.task.taskId} runs as a deep agent on ${version.kind} version ${version.id}`,
       );
+    }
+
     return version;
   }
 
@@ -126,23 +132,30 @@ export class DeepAgent extends BaseAgent {
   ): ProcedureValue | undefined {
     const { origin } = call;
     if (origin.kind !== 'procedure') return undefined;
+
     const parent = state.calls.find(
       (candidate) => candidate.callId === origin.procedureCallId,
     );
+
     const operation =
       parent === undefined
         ? undefined
         : this.procedureOf(parent)?.operations.find(
             ({ id }) => id === origin.operationId,
           );
-    if (operation === undefined)
+
+    if (operation === undefined) {
       return { kind: 'invalid', reason: 'operation definition is missing' };
+    }
+
     const value = projectOperation(
       operation,
       this.version.content.scripts,
       raw,
     );
+
     if (value.kind !== 'valid' || operation.kind !== 'task') return value;
+
     return {
       kind: 'valid',
       fields: Object.fromEntries(
@@ -184,21 +197,27 @@ export class DeepAgent extends BaseAgent {
         call.result?.procedureValue?.kind === 'valid'
       );
     }
+
     const child = await this.sessions.get(ref.agentId);
     if (
       child === undefined ||
       child.parentId !== ctx.taskId ||
       child.ownerId !== agentOwner(ctx)
-    )
+    ) {
       return false;
+    }
+
     const origin = state.calls.find(
       (call) => call.callId === child.startCallId,
     );
+
     if (
       origin?.origin.kind !== 'procedure' ||
       !origin.delegation?.taskIds.includes(child.taskId)
-    )
+    ) {
       return false;
+    }
+
     const records = await this.history.callRecords(child.taskId, [ref.callId]);
     return records.some(
       (record) =>
@@ -222,10 +241,12 @@ export class DeepAgent extends BaseAgent {
             origin.procedureCallId === call.callId,
         ),
     );
+
     if (active === undefined) {
       const ordinary = openCalls.filter(
         (call) => this.procedureOf(call) === undefined,
       );
+
       return super.toolStep(
         ctx,
         state,
@@ -233,17 +254,23 @@ export class DeepAgent extends BaseAgent {
         turn,
       );
     }
+
     const procedure = this.procedureOf(active)!;
+
     const next = nextProcedureAction(
       procedure,
       active,
       state.calls,
       ctx.taskId,
     );
-    if (next.kind === 'run')
+
+    if (next.kind === 'run') {
       return super.toolStep(ctx, state, [next.call], turn);
+    }
+
     // Thrown, not `continue`: a shutdown would commit that, and the step's messages would be lost.
     ctx.signal.throwIfAborted();
+
     if (next.kind === 'open') {
       return {
         outcome: 'continue',
@@ -253,19 +280,23 @@ export class DeepAgent extends BaseAgent {
         },
       };
     }
+
     let result: Exclude<ProcedureDecision, { kind: 'run' | 'open' }> = next;
     if (next.kind === 'completed') {
       for (const ref of next.evidence) {
         if (await this.evidenceExists(ctx, ref, state)) continue;
+
         result = {
           kind: 'incomplete',
           operationId: null,
           reason: 'required evidence is missing or inaccessible',
           completed: next.completed,
         };
+
         break;
       }
     }
+
     const value =
       result.kind === 'completed'
         ? {
@@ -274,11 +305,13 @@ export class DeepAgent extends BaseAgent {
             evidence: result.evidence,
           }
         : result;
+
     const { text, stored } = resultForModel(
       active.callId,
       { value, text: JSON.stringify(value) },
       await this.promptBlocks.toolResultSettings(),
     );
+
     return {
       outcome: 'continue',
       commit: async () => {
@@ -290,6 +323,7 @@ export class DeepAgent extends BaseAgent {
           },
           stored,
         });
+
         await this.history.append(ctx.taskId, await entriesOf(this, ctx));
       },
     };
@@ -305,12 +339,14 @@ export class DeepAgent extends BaseAgent {
     state: AgentState,
   ): Promise<CallClosing[]> {
     if (calls.length === 0) return [];
+
     const results = await delegationClosings(
       this,
       ctx.logger,
       calls,
       finishedChildren(ctx),
     );
+
     return results.map((result): CallClosing => () => {
       const procedureValue =
         result.ending.outcome === 'success'
@@ -320,6 +356,7 @@ export class DeepAgent extends BaseAgent {
               result.stored?.value ?? result.ending.resultText,
             )
           : undefined;
+
       return closeWithResult(this, {
         call: result.call,
         stored: procedureStoredResult(procedureValue, result.stored),
@@ -350,8 +387,10 @@ export class DeepAgent extends BaseAgent {
     loggedArgs,
   }: DelegationInput): Promise<Delegation> {
     const first = calls[0];
+
     const procedure =
       first === undefined ? undefined : this.procedureOf(first.call);
+
     if (first !== undefined && procedure !== undefined) {
       const next = nextProcedureAction(
         procedure,
@@ -359,6 +398,7 @@ export class DeepAgent extends BaseAgent {
         [],
         ctx.taskId,
       );
+
       if (next.kind !== 'open') {
         return {
           refused: [
@@ -374,6 +414,7 @@ export class DeepAgent extends BaseAgent {
           open: null,
         };
       }
+
       return {
         refused: [],
         accepted: 1,
@@ -381,11 +422,13 @@ export class DeepAgent extends BaseAgent {
         open: async () => this.openOperation(ctx.taskId, first.call, next),
       };
     }
+
     // The schema checked the arguments against the session's `task`, as its declaration describes it.
     const decision = await checkDelegations(
       this,
       calls.map(({ call, args }) => ({ call, args: args as TaskArgs })),
     );
+
     ctx.logger.info('task delegations checked', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -406,6 +449,7 @@ export class DeepAgent extends BaseAgent {
         rule,
       })),
     });
+
     return {
       refused: decision.refused.map(({ call, reason, text }) => ({
         call,
@@ -440,14 +484,18 @@ export class DeepAgent extends BaseAgent {
     answer: TurnAnswer,
   ): Promise<TurnEnd> {
     const end = await super.endOfTurn(ctx, answer);
+
     const byDocument =
       end.ending.kind === 'empty_answer' &&
       this.version.content.finalSubagent === null;
+
     if (end.ending.kind !== 'complete' && !byDocument) return end;
+
     const document = answer.continues
       ? undefined
       : await this.documentRows.latestReport(ctx.taskId);
-    if (document !== undefined)
+
+    if (document !== undefined) {
       return {
         ...end,
         ending: {
@@ -456,14 +504,18 @@ export class DeepAgent extends BaseAgent {
           document,
         },
       };
-    if (isBlank(answer.text))
+    }
+    if (isBlank(answer.text)) {
       return { ...end, ending: { kind: 'empty_answer' } };
+    }
+
     ctx.logger.info('deep agent finished without a report document', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
       ownerId: ctx.ownerId,
       stepNo: ctx.stepNo,
     });
+
     return end;
   }
 
@@ -477,6 +529,7 @@ export class DeepAgent extends BaseAgent {
   ): Promise<FinalAnswer | null> {
     const subagent = this.version.content.finalSubagent;
     if (subagent === null) return null;
+
     return { subagent, report: await this.finalSubagentReport(ctx, subagent) };
   }
 
@@ -489,12 +542,16 @@ export class DeepAgent extends BaseAgent {
       TASK_TOOL,
       subagent,
     );
+
     if (childTaskId === undefined) return null;
+
     const task = await this.tasks.get(childTaskId, agentOwner(ctx));
     // A call closed while its subagent still ran: that subagent has not answered yet.
     if (!isFinished(task.status)) return null;
-    if (task.status === 'completed')
+    if (task.status === 'completed') {
       return { status: 'completed', text: reportOf(task.result) };
+    }
+
     return {
       status: task.status === 'failed' ? 'failed' : 'stopped',
       text: null,

@@ -32,15 +32,18 @@ function fakeDb(inTransaction: boolean) {
       return fn();
     },
   };
+
   return db;
 }
 
 function setup(inTransaction = false) {
   const sink = memorySink();
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const db = fakeDb(inTransaction);
   const options = { db, logger, operation: 'test.op', taskId: 'task-1' };
   return { sink, db, options };
@@ -92,6 +95,7 @@ describe('withTxRetry', () => {
 
     expect(fn).toHaveBeenCalledTimes(calls);
     expect(db.transactions).toBe(calls);
+
     expect(
       sink.records
         .filter((record) => record.level === 'warn')
@@ -131,6 +135,7 @@ describe('inSavepoint', () => {
   it('throws a deadlock, so the whole transaction is repeated', async () => {
     const { db } = setup(true);
     const error = deadlock();
+
     await expect(inSavepoint(db, () => Promise.reject(error))).rejects.toBe(
       error,
     );

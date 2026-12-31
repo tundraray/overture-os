@@ -60,11 +60,15 @@ function updateBodyOf(
   values: ModelValues,
 ): UpdateCatalogModelBody {
   const name = values.name.trim();
-  if (model.purpose === 'embedding')
+  if (model.purpose === 'embedding') {
     return { name, inputUsdPerMTok: embeddingPriceOf(values) };
+  }
+
   const next = chatFieldsOf(values);
+
   const same = (a: unknown, b: unknown): boolean =>
     JSON.stringify(a) === JSON.stringify(b);
+
   return {
     name,
     ...(same(next.prices, model.prices) ? {} : { prices: next.prices }),
@@ -103,9 +107,11 @@ function NewModelHead({
   const tErrors = useTranslations('errors');
   const locale = useLocale();
   const { values } = form;
+
   const chosen = providers.find(
     (provider) => provider.name === values.provider,
   );
+
   // a provider whose kind serves no embedding model is not offered one.
   const embeddings = chosen?.servesEmbeddings ?? true;
 
@@ -115,11 +121,13 @@ function NewModelHead({
 
   const chooseProvider = (name: string): void => {
     form.set('provider', name);
+
     if (
       providers.find((provider) => provider.name === name)?.servesEmbeddings ===
       false
-    )
+    ) {
       choosePurpose('chat');
+    }
   };
 
   const providerOptions = [...providers]
@@ -131,13 +139,16 @@ function NewModelHead({
         kind: providerKindText(t, provider.kind).label,
       }),
     }));
+
   const purposes: readonly ModelPurpose[] = embeddings
     ? ['chat', 'embedding']
     : ['chat'];
+
   const purposeOptions = purposes.map((purpose) => ({
     value: purpose,
     label: t(`dialog.${purpose}`),
   }));
+
   const modelName = values.modelName.trim();
 
   return (
@@ -273,6 +284,7 @@ export function notifyAdded(
       defaults !== undefined &&
       defaults[DEFAULT_OF[purpose]] === null,
   );
+
   toast.success(
     text,
     unset === undefined
@@ -311,14 +323,17 @@ export function ModelDialog({
       await adminApi.models.create({ models: [createBodyOf(values)] });
       return;
     }
+
     try {
       await adminApi.models.update(model.id, updateBodyOf(model, values));
     } catch (error) {
       if (
         isApiRequestError(error) &&
         error.code === AccessErrorCode.MODEL_NOT_FOUND
-      )
+      ) {
         reloadAll();
+      }
+
       throw error;
     }
   };
@@ -326,8 +341,10 @@ export function ModelDialog({
   const saved = (): void => {
     onOpenChange(false);
     reloadAll();
-    if (adding)
+
+    if (adding) {
       notifyAdded(t, t('dialog.added'), [addedPurpose.current], defaults);
+    }
   };
 
   return (

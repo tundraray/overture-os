@@ -18,5 +18,6 @@ export function useAdminRight(): AdminRight {
   }, [currentUser]);
 
   if (user === null) return 'unknown';
+
   return user.isAdmin ? 'admin' : 'denied';
 }

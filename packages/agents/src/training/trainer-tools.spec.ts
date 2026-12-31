@@ -1,23 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
+import { fixtureId } from '@overture-os/contracts/testing';
 
 import type { OutsideAgentTool, ToolCaller } from '../tools/tool';
 
 import { createTrainerTools } from './trainer-tools';
 
-/** A UUID numbered `n`. */
-function uuid(n: number): string {
-  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-}
-
-const BASE_REPLAY = uuid(1);
-const ATTEMPT_REPLAY = uuid(2);
-const PAST_TASK = uuid(3);
-const FOREIGN_REPLAY = uuid(4);
-const FOREIGN_CHAT = uuid(5);
-const TEST_WITH_DOCUMENT = uuid(6);
-const TEST_WITHOUT_DOCUMENT = uuid(7);
+const BASE_REPLAY = fixtureId(1);
+const ATTEMPT_REPLAY = fixtureId(2);
+const PAST_TASK = fixtureId(3);
+const FOREIGN_REPLAY = fixtureId(4);
+const FOREIGN_CHAT = fixtureId(5);
+const TEST_WITH_DOCUMENT = fixtureId(6);
+const TEST_WITHOUT_DOCUMENT = fixtureId(7);
 
 const DOCUMENT = 7;
 
@@ -107,19 +103,20 @@ const tools = createTrainerTools({
     read: async () => ({
       value: {
         storeFromChars: 50_000,
-        previewChars: 2_000,
+        previewChars: 2000,
         readMaxTokens: 25_000,
       },
     }),
   },
   maskSecrets: (text: string) => text,
-  logger: createLogger({ sinks: [], minLevel: 'error' }),
+  logger: silentLogger,
 } as unknown as Parameters<typeof createTrainerTools>[0]);
 
 function callTool(toolName: string, args: Record<string, unknown>) {
   const tool = tools.find(
     ({ name }) => name === toolName,
   ) as unknown as OutsideAgentTool<unknown>;
+
   return tool.execute({
     args: tool.argsSchema.parse(args),
     callId: 'call',

@@ -56,10 +56,12 @@ async function user(
   extra: { status?: string } = {},
 ): Promise<string> {
   const unique = `vis-${Math.random().toString(16).slice(2)}`;
+
   const { rows } = await client.query<{ id: string }>(
     `INSERT INTO app.identity_users (email, login, status) VALUES ($1, $1, $2) RETURNING id`,
     [`${unique}@test.local`, extra.status ?? 'active'],
   );
+
   return rows[0].id;
 }
 
@@ -69,11 +71,14 @@ async function role(client: pg.Client, members: string[]): Promise<string> {
     `INSERT INTO app.identity_roles (name) VALUES ($1) RETURNING id`,
     [`vis-${Math.random().toString(16).slice(2)}`],
   );
-  for (const member of members)
+
+  for (const member of members) {
     await client.query(
       `INSERT INTO app.identity_role_members (role_id, user_id) VALUES ($1, $2)`,
       [rows[0].id, member],
     );
+  }
+
   return rows[0].id;
 }
 
@@ -100,19 +105,24 @@ async function record(
       row.deleted ?? false,
     ],
   );
+
   const id = rows[0].id;
   const versions: string[] = [];
+
   for (const [index, content] of contents.entries()) {
     const version = await client.query<{ id: string }>(
       `INSERT INTO app.agent_versions (agent_id, number, content) VALUES ($1, $2, $3) RETURNING id`,
       [id, index + 1, JSON.stringify(content)],
     );
+
     versions.push(version.rows[0].id);
   }
+
   await client.query(
     `UPDATE app.agents SET active_version_id = $2 WHERE id = $1`,
     [id, versions.at(-1)],
   );
+
   return { id, versions };
 }
 
@@ -123,13 +133,16 @@ async function releases(
   contents: { recordId: string; versionId: string }[][],
 ): Promise<void> {
   let last = '';
+
   for (const [index, records] of contents.entries()) {
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO app.agent_versions (agent_id, number, content) VALUES ($1, $2, $3) RETURNING id`,
       [pluginId, index + 2, JSON.stringify({ records, servers: [] })],
     );
+
     last = rows[0].id;
   }
+
   await client.query(
     `UPDATE app.agents SET active_version_id = $2 WHERE id = $1`,
     [pluginId, last],
@@ -176,6 +189,7 @@ async function enable(
 async function buildWorld(client: pg.Client): Promise<World> {
   const lead = await user(client);
   const personalOwner = await user(client);
+
   const viewers = {
     userHolder: await user(client),
     roleHolder: await user(client),
@@ -185,6 +199,7 @@ async function buildWorld(client: pg.Client): Promise<World> {
     shareRemoved: await user(client),
     disabled: await user(client, { status: 'disabled' }),
   };
+
   const holders = await role(client, [viewers.roleHolder]);
   await role(client, [viewers.everyoneWithRole]);
 
@@ -193,30 +208,36 @@ async function buildWorld(client: pg.Client): Promise<World> {
     { kind: 'plugin', ownerId: lead, name: 'sre-tools' },
     [{ records: [], servers: [] }],
   );
+
   const P2b = await record(
     client,
     { kind: 'plugin', ownerId: lead, name: 'other-tools' },
     [{ records: [], servers: [] }],
   );
+
   const P2 = await record(
     client,
     { kind: 'plugin', ownerId: lead, name: 'gone-tools', deleted: true },
     [{ records: [], servers: [] }],
   );
+
   const PE = await record(
     client,
     { kind: 'plugin', ownerId: lead, name: 'everyone-tools' },
     [{ records: [], servers: [] }],
   );
+
   const member = (name: string, pluginId: string, deleted = false) =>
     record(client, { kind: 'agent', ownerId: lead, name, pluginId, deleted }, [
       { prompt: `${name} v1` },
     ]);
+
   const a1 = await record(
     client,
     { kind: 'agent', ownerId: lead, name: 'a1', pluginId: P1.id },
     [{ prompt: 'released' }, { prompt: 'draft' }],
   );
+
   const a2 = await member('a2', P1.id);
   const a3 = await member('a3', P1.id);
   const gone = await member('gone', P1.id, true);
@@ -225,15 +246,18 @@ async function buildWorld(client: pg.Client): Promise<World> {
   const b1 = await member('b1', P2b.id);
   const c1 = await member('c1', P2.id);
   const e1 = await member('e1', PE.id);
+
   const pr = await record(
     client,
     { kind: 'skill', ownerId: personalOwner, name: 'pr' },
     [{ instruction: 'personal' }],
   );
+
   const pair = (r: { id: string; versions: string[] }, version = 0) => ({
     recordId: r.id,
     versionId: r.versions[version],
   });
+
   await releases(client, P1.id, [
     [pair(a2)],
     [
@@ -246,6 +270,7 @@ async function buildWorld(client: pg.Client): Promise<World> {
       { recordId: a3.id, versionId: a2.versions[0] },
     ],
   ]);
+
   await releases(client, P2b.id, [[pair(b1)]]);
   await releases(client, P2.id, [[pair(c1)]]);
   await releases(client, PE.id, [[pair(e1)]]);
@@ -256,11 +281,14 @@ async function buildWorld(client: pg.Client): Promise<World> {
   await share(client, P1.id, { roleId: holders });
   await share(client, PE.id, { everyone: true });
   await share(client, P1.id, { userId: viewers.shareRemoved });
+
   await client.query(
     `DELETE FROM app.agent_shares WHERE agent_id = $1 AND user_id = $2`,
     [P1.id, viewers.shareRemoved],
   );
+
   await share(client, P2.id, { everyone: true });
+
   for (const viewer of [
     viewers.userHolder,
     viewers.roleHolder,
@@ -272,12 +300,14 @@ async function buildWorld(client: pg.Client): Promise<World> {
     await enable(client, viewer, P1.id);
     await enable(client, viewer, P2.id);
   }
+
   for (const viewer of [
     viewers.everyoneWithRole,
     viewers.everyoneWithoutRoles,
     viewers.disabled,
-  ])
+  ]) {
     await enable(client, viewer, PE.id);
+  }
 
   return {
     ids: new Map<string, Label>([
@@ -340,11 +370,13 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     await applyMigrations(url);
     const client = new pg.Client({ connectionString: url });
     await client.connect();
+
     try {
       world = await buildWorld(client);
     } finally {
       await client.end();
     }
+
     connection = createDatabase({ connectionString: url, poolMax: 2 });
     const db = new Db(connection.db);
     repository = new AgentsRepository(db);
@@ -389,6 +421,7 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     async ({ label, expected }) => {
       const id = [...world.ids].find(([, name]) => name === label)?.[0];
       if (id === undefined) throw new Error(`no ${label}`);
+
       const rows = await repository.findVisible(
         await viewerOf(roles, 'userHolder', world.viewers.userHolder),
         id,

@@ -12,14 +12,9 @@ import {
 } from '@overture-os/client';
 import type { RecordKind, RecordSummary } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import { shellTargetElement } from '../../focus';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { failedText } from '../../server-text';
+import { ConfirmDialog, FormError } from '../../elements';
+import { failedText, shellTargetElement, useAppPlatform } from '../../lib';
+import { SCREEN_EDIT, useFollowUp, useShellServices } from '../../lib/shell';
 
 import { useRecordAction } from './record-action';
 
@@ -44,6 +39,7 @@ export type DeleteRecordDialogProps = {
 /** The list a deleted record's page leaves to. */
 function listPathOf(kind: RecordKind, mode: EditorMode): string {
   if (mode === 'system') return adminLibraryTabPath('system');
+
   return kind === 'app' ? spacePath() : LIBRARY_PATH;
 }
 
@@ -77,16 +73,21 @@ export function DeleteRecordDialog({
       },
       () => libraryClientOf(mode).remove(record.id),
     );
+
     void libraryIndex.refresh();
+
     toast.success(
       tLibrary('delete.deleted', { kind: record.kind, name: record.name }),
     );
+
     onDeleted?.();
-    if (leaveToList)
+
+    if (leaveToList) {
       followUp(() => {
         leaveGuard.release(SCREEN_EDIT);
         navigate(listPathOf(record.kind, mode), { replace: true });
       });
+    }
   }
 
   return (

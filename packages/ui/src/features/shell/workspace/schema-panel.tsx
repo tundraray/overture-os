@@ -20,13 +20,10 @@ import type {
   RecordKind,
 } from '@overture-os/contracts';
 
-import { formatListTime } from '../../../formats';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { PanelReadError } from '../../../panel-read';
-import { useAgentTasks } from '../../../session-task-list';
-import { ShellLink } from '../../../shell-link';
-import { Skeleton } from '../../../skeleton';
-import { useResource } from '../../../use-resource';
+import { PanelReadError, Skeleton } from '../../../elements';
+import { formatListTime, useResource } from '../../../lib';
+import type { ChatTasks } from '../../../lib/shell';
+import { ShellLink, useAgentTasks } from '../../../shared';
 import {
   useFeedSelector,
   useFeedStoreSelector,
@@ -45,10 +42,13 @@ const LINK_CLASS =
 /** The record the conversation last touched; null off a conversation and while it touched none. */
 export const selectFocus = (state: FeedState): RecordFocus | null =>
   state.view?.kind === 'thread' ? state.view.focus : null;
+
 const selectRoot = (state: FeedState): string | null =>
   state.view?.kind === 'thread' ? state.view.chat.rootAgentId : null;
+
 const selectThread = (state: FeedState): string | null =>
   selectThreadId(state.view);
+
 /**
  * A training's own conversation, or a chat with the test run it started: its run, shown on the tab «Test» or
  * «Training».
@@ -69,8 +69,10 @@ export function useChatTasks(feed: FeedStore | null): ChatTasks {
   // The root that has had a task in this visit: deleting every task does not take the tab away.
   const [listedRoot, setListedRoot] = useState<string | null>(null);
   const hasTasks = (tasks.data?.tasks.length ?? 0) > 0;
-  if (hasTasks && rootAgentId !== null && listedRoot !== rootAgentId)
+  if (hasTasks && rootAgentId !== null && listedRoot !== rootAgentId) {
     setListedRoot(rootAgentId);
+  }
+
   return {
     rootAgentId,
     tasks,
@@ -94,6 +96,7 @@ export function FocusSchema({ focus }: { focus: RecordFocus | null }) {
       </div>
     );
   }
+
   // A new key per record: nothing of one record's read carries over to the next.
   return <FocusRecord key={focus.recordId} focus={focus} />;
 }
@@ -109,15 +112,19 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
   const tLibrary = useTranslations('library');
   const tCard = useTranslations('agents.recordCard');
   const format = useFormatter();
+
   const record = useResource(
     () => libraryApi.get(focus.recordId),
     focus.recordId,
     'library',
   );
+
   const { reload } = record;
   const readAt = useRef(focus.at);
+
   useEffect(() => {
     if (readAt.current === focus.at) return;
+
     readAt.current = focus.at;
     reload();
   }, [focus.at, reload]);
@@ -127,6 +134,7 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
     (state) => state.view?.decisions ?? NO_DECISIONS,
     NO_DECISIONS,
   );
+
   const [lastRead, setLastRead] = useState<KnownRecord | null>(null);
   if (
     record.data !== undefined &&
@@ -149,6 +157,7 @@ function FocusRecord({ focus }: { focus: RecordFocus }) {
         </p>
       );
     }
+
     return <PanelReadError text={t('loadError')} onRetry={reload} />;
   }
 
@@ -191,6 +200,7 @@ function knownFromCards(
   const card = decisions
     .map(recordCardOf)
     .findLast((candidate) => candidate?.recordId === recordId);
+
   const shown = card?.next ?? card?.previous;
   return card == null || shown == null
     ? null

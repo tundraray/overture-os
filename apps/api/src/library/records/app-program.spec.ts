@@ -71,9 +71,11 @@ describe('appProgramProblems: a program that would not render or calls an unknow
       program,
       functionNames: ['countErrors'],
     });
+
     expect(
       problems.map(({ statement, code }) => ({ statement, code })),
     ).toEqual(expected);
+
     for (const problem of problems) expect(problem.message).not.toBe('');
   });
 });

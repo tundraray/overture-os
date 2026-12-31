@@ -3,137 +3,27 @@
 import {
   getMcpAppFromToolPart,
   type DataMessagePartComponent,
-  type GenerativeUISpec,
   type ToolCallMessagePartComponent,
   type ToolCallMessagePartProps,
   type Toolkit,
 } from '@assistant-ui/react';
-import type { ComponentType, FC } from 'react';
+import type { FC } from 'react';
 
 import {
   FEED_PART,
   feedThreadIdOf,
   sourceOfKey,
   viewSourceKeyOf,
-  type AppBuildData,
-  type DocumentPartData,
-  type FeedPartData,
-  type FeedPartName,
-  type FeedSource,
   type FeedView,
-  type LaunchData,
-  type NewDocumentData,
   type PanelTab,
-  type PlanCardData,
-  type PROCEDURE_TOOL,
-  type TaskCardData,
   type ToolCallOf,
 } from '@overture-os/client';
-import type {
-  ASK_USER_TOOL,
-  CliCall,
-  CliTool,
-  ConfirmationKind,
-  CREATE_APP_TOOL,
-  EDIT_APP_TOOL,
-  Form,
-  MANAGE_TASK_TOOL,
-  NOTEPAD_CREATE_TOOL,
-  PRESENT_TOOL,
-  ProcedureCallView,
-  START_AGENT_TOOL,
-  START_DEEP_AGENT_TOOL,
-  START_TRAINER_TOOL,
-  TASK_LIST_TOOLS,
-  TASK_TOOL,
-} from '@overture-os/contracts';
 
-import type { WaitingCardProps } from '../../../card-parts';
-import { outcomeOf } from '../../../tool-outcome';
-import type { OpenCard } from '../cards/compact-card';
+import { outcomeOf } from '../../../lib';
+import type { CardFeed, FeedWidgets, OpenCard } from '../../../lib/shell';
 import { ToolFallback } from '../thread/tool-fallback.aui';
 
 import { useFeedSelector, useOpenTab } from './feed-context';
-
-/** The four tools that start agents: their calls are items of the step's subagent block. */
-type LaunchTool =
-  | typeof START_AGENT_TOOL
-  | typeof START_DEEP_AGENT_TOOL
-  | typeof START_TRAINER_TOOL
-  | typeof TASK_TOOL;
-
-/** What the view of each tool that has a record in the registry reads from its call. */
-type FeedToolData = {
-  [ASK_USER_TOOL]: Form;
-  [CREATE_APP_TOOL]: AppBuildData;
-  [EDIT_APP_TOOL]: AppBuildData;
-  [MANAGE_TASK_TOOL]: TaskCardData;
-  [NOTEPAD_CREATE_TOOL]: DocumentPartData | NewDocumentData;
-  [PRESENT_TOOL]: GenerativeUISpec;
-  [PROCEDURE_TOOL]: ProcedureCallView;
-} & { [K in (typeof TASK_LIST_TOOLS)[number]]: PlanCardData } & {
-  [K in LaunchTool]: LaunchData;
-} & {
-  [K in CliTool]: CliCall;
-};
-
-/** Where a card stands: its feed's source and the conversation the feed stands in. */
-type CardFeed = { source: FeedSource; threadId: string | null };
-
-/**
- * The shape of the feed widget registry. A part of the
- * feed is a light row, which expands in place and leaves the panel alone, or a content card: its compact view and the
- * tab «Открыть» opens. A decision kind names its card in the waiting stack. A tool may have a record by the exact name
- * its call carries: a row, a card or `answer` (the whole view in the call's place), with the rule that reads its data
- * from the call; a call without a record, or one its rule reads nothing from, is the general call row. The shell fills
- * the registry from the areas that own the widgets (`ShellSlots.feedWidgets`); a part or a kind without its entry, or
- * an
- * entry without every view of its class, fails the typecheck.
- */
-export type FeedWidgets = {
-  [K in FeedPartName]:
-    | { class: 'row'; Row: FC<{ data: FeedPartData[K] }> }
-    | {
-        class: 'card';
-        Compact: FC<{ data: FeedPartData[K]; onOpen: OpenCard }>;
-        /** The tab of the part's item: its kind and params from the part, the card's name and the card's feed. */
-        tab: (
-          data: FeedPartData[K],
-          name: string,
-          feed: CardFeed,
-        ) => PanelTab | null;
-      };
-} & {
-  [K in ConfirmationKind]: { waiting: ComponentType<WaitingCardProps> };
-} & {
-  tools: {
-    [K in keyof FeedToolData]?: {
-      /** The view's data from the call and the kind of its feed; null hands the call to the general call row. */
-      dataOf: (
-        call: ToolCallOf,
-        feedKind: FeedView['kind'] | null,
-      ) => FeedToolData[K] | null;
-    } & (
-      | {
-          class: 'row';
-          Row: FC<{ data: FeedToolData[K]; call: ToolCallMessagePartProps }>;
-        }
-      | {
-          class: 'answer';
-          Answer: FC<{ data: FeedToolData[K]; call: ToolCallMessagePartProps }>;
-        }
-      | {
-          class: 'card';
-          Compact: FC<{ data: FeedToolData[K]; onOpen: OpenCard }>;
-          tab: (
-            data: FeedToolData[K],
-            name: string,
-            feed: CardFeed,
-          ) => PanelTab | null;
-        }
-    );
-  };
-};
 
 /** Any card entry: TypeScript does not pair a name with its entry inside a loop; the registry's type does. */
 type AnyCardEntry = {
@@ -160,17 +50,22 @@ type AnyToolEntry = {
 /** A content card: its compact view, with «Открыть» opening the tab its entry names. */
 function CardView({ entry, data }: { entry: AnyCardEntry; data: unknown }) {
   const { Compact } = entry;
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+
   const feed: CardFeed | null =
     sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
+
   // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
   const openTab = useOpenTab(
     feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
   );
+
   return (
     <Compact
       data={data}
@@ -193,8 +88,10 @@ export function feedPartComponents(widgets: FeedWidgets) {
       by_name: Object.fromEntries(
         Object.values(FEED_PART).map((name) => {
           const entry = widgets[name];
-          if (entry.class === 'row')
+          if (entry.class === 'row') {
             return [name, entry.Row as DataMessagePartComponent];
+          }
+
           const card = entry as AnyCardEntry;
           return [
             name,
@@ -244,6 +141,7 @@ export function standsAlone(
 ): boolean {
   const entry = recordOf(tools, call.toolName);
   if (entry === undefined) return getMcpAppFromToolPart(call) !== undefined;
+
   return entry.class !== 'row' && viewDataOf(entry, call, feedKind) !== null;
 }
 
@@ -253,6 +151,7 @@ function toolView(entry: AnyToolEntry): ToolCallMessagePartComponent {
     const feedKind = useFeedSelector((state) => state.view?.kind ?? null, null);
     const data = viewDataOf(entry, call, feedKind);
     if (data === null) return <ToolFallback {...call} />;
+
     switch (entry.class) {
       case 'row':
         return <entry.Row data={data} call={call} />;

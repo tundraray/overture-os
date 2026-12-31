@@ -14,12 +14,14 @@ const card = (seq: number, callId: string): CallRecord => ({
   createdAt: AT,
   content: { callId, questionId: `q-${callId}`, parked: true },
 });
+
 const sent = (seq: number, callId: string, args: unknown): CallRecord => ({
   seq,
   kind: 'tool_sent',
   createdAt: AT,
   content: { callId, startedAt: AT.toISOString(), args },
 });
+
 const question = (
   callId: string,
   end: Pick<Task, 'status'> & { result?: unknown },
@@ -48,6 +50,7 @@ function read(records: CallRecord[], questions: Partial<Task>[]) {
       get: async (id: string) => questions.find(({ taskId }) => taskId === id),
     },
   } as unknown as Pick<BaseAgent, 'history' | 'tasks'>;
+
   return readParkedCalls(agent, CTX);
 }
 
@@ -105,6 +108,7 @@ describe('a parked call is read from its card and its question, without the answ
       status: 'completed',
       result: { approve: true },
     } as const;
+
     const parked = await read(
       [card(7, 'c1'), card(8, 'c2')],
       [question('c2', approved), question('c1', approved)],

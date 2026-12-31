@@ -49,6 +49,7 @@ describe('visual report contract', () => {
         },
       ],
     });
+
     expect(result.success).toBe(true);
     expect(z.toJSONSchema(PresentArgsSchema).type).toBe('object');
   });

@@ -11,5 +11,6 @@ export function conversationName(
   untitled: string,
 ): string {
   if (assistant !== null && id === assistant.threadId) return assistant.name;
+
   return title?.trim() || untitled;
 }

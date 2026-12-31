@@ -160,12 +160,14 @@ export function createOutputLimit(onLine: (line: string) => void): {
   return {
     add(line) {
       if (truncated) return;
+
       const lineBytes = Buffer.byteLength(line, 'utf8') + 1;
       if (bytes + lineBytes + markBytes > OUTPUT_MAX_BYTES) {
         truncated = true;
         onLine(OUTPUT_TRUNCATED_MARK);
         return;
       }
+
       bytes += lineBytes;
       onLine(line);
     },
@@ -220,10 +222,12 @@ export function createFrameDecoder(limits: FrameDecoderLimits): FrameDecoder {
   /** Takes the first `count` bytes; the caller has checked that they arrived. */
   const take = (count: number): Buffer => {
     const [first] = chunks;
+
     const joined =
       first !== undefined && chunks.length === 1
         ? first
         : Buffer.concat(chunks);
+
     const rest = joined.subarray(count);
     chunks = rest.length === 0 ? [] : [rest];
     buffered = rest.length;
@@ -235,25 +239,34 @@ export function createFrameDecoder(limits: FrameDecoderLimits): FrameDecoder {
       chunks.push(chunk);
       buffered += chunk.length;
       const frames: unknown[] = [];
+
       while (buffered >= (bodyBytes ?? HEADER_BYTES)) {
         if (bodyBytes === null) {
           const length = take(HEADER_BYTES).readUInt32BE(0);
-          if (length > limits.frameMaxBytes)
+          if (length > limits.frameMaxBytes) {
             return { frames, violation: 'frame_too_large' };
+          }
+
           total += HEADER_BYTES + length;
-          if (total > limits.totalMaxBytes)
+
+          if (total > limits.totalMaxBytes) {
             return { frames, violation: 'run_frames_too_large' };
+          }
+
           bodyBytes = length;
           continue;
         }
+
         const body = take(bodyBytes).toString('utf8');
         bodyBytes = null;
+
         try {
           frames.push(JSON.parse(body));
         } catch {
           return { frames, violation: 'invalid_json' };
         }
       }
+
       return { frames };
     },
   };
@@ -263,10 +276,13 @@ export function createFrameDecoder(limits: FrameDecoderLimits): FrameDecoder {
 export function parseExecutorMessage(
   value: unknown,
 ): { message: ExecutorMessage } | { violation: ProtocolViolation } {
-  if (!isRecord(value) || typeof value.op !== 'string')
+  if (!isRecord(value) || typeof value.op !== 'string') {
     return { violation: 'invalid_message' };
+  }
+
   const message = shapeOf(value);
   if (message === 'unknown') return { violation: 'unknown_operation' };
+
   return message === null ? { violation: 'invalid_message' } : { message };
 }
 

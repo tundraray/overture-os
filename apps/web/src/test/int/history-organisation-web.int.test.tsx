@@ -31,6 +31,7 @@ const PLAN = threadSummary({ id: fixtureId(401), title: 'Release plan' });
 const BUDGET = threadSummary({ id: fixtureId(402), title: 'Budget' });
 const WORK: Section = { id: fixtureId(411), name: 'Work' };
 const TRAVEL: Section = { id: fixtureId(412), name: 'Travel' };
+
 const OLD = threadSummary({
   id: fixtureId(403),
   title: 'Old plan',
@@ -57,6 +58,7 @@ function firstPage({
     titleSetByHand: false,
     projectId: null,
   });
+
   return {
     threads: dates.map(item),
     pinned: pinned.map(item),
@@ -76,9 +78,11 @@ function recordRequests(
   matches: (path: string) => boolean,
 ): { path: string; body: unknown }[] {
   const seen: { path: string; body: unknown }[] = [];
+
   server.events.on('request:start', ({ request }) => {
     const path = new URL(request.url).pathname;
     if (request.method !== method || !matches(path)) return;
+
     void request
       .clone()
       .text()
@@ -86,6 +90,7 @@ function recordRequests(
         seen.push({ path, body: text === '' ? undefined : JSON.parse(text) }),
       );
   });
+
   return seen;
 }
 
@@ -102,6 +107,7 @@ const history = (): HTMLElement =>
 function titlesIn(name: string): string[] {
   const group = within(history()).queryByRole('list', { name });
   if (group === null) return [];
+
   return within(group)
     .queryAllByRole('link')
     .map((link) => link.textContent ?? '');
@@ -114,6 +120,7 @@ async function openRowMenu(user: User, title: string): Promise<HTMLElement> {
       name: `Actions for chat “${title}”`,
     }),
   );
+
   return screen.findByRole('menu');
 }
 
@@ -134,6 +141,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     let moveStatus = 500;
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -157,10 +165,13 @@ describe('history-organisation / web - the list, the archive, links, the outline
         () => new HttpResponse(null, { status: 204 }),
       ),
     );
+
     const places = recordRequests('PUT', (path) => path.endsWith('/place'));
+
     const sectionWrites = recordRequests('POST', (path) =>
       path.startsWith('/api/sections'),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
     await within(history()).findByRole('link', { name: 'Release plan' });
@@ -170,6 +181,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     const menu = await openRowMenu(user, 'Release plan');
     await user.click(within(menu).getByRole('menuitem', { name: 'Pin' }));
     await waitFor(() => expect(titlesIn('Pinned')).toEqual(['Release plan']));
+
     await waitFor(() =>
       expect(
         within(history()).getByRole('link', { name: 'Release plan' }),
@@ -180,26 +192,32 @@ describe('history-organisation / web - the list, the archive, links, the outline
     const work = await screen.findByRole('menuitemradio', { name: 'Work' });
     work.focus();
     await user.keyboard('{Enter}');
+
     expect(
       await screen.findByText("Couldn't move the conversation. Try again."),
     ).toBeInTheDocument();
+
     expect(titlesIn('Pinned')).toEqual(['Release plan']);
     expect(titlesIn('Work')).toEqual(['Budget']);
 
     // Into a new section «Travel»: created, then the move; the pin is gone
     moveStatus = 204;
     await openMoveMenu(user, 'Release plan');
+
     await user.click(
       await screen.findByRole('menuitem', { name: 'New section' }),
     );
+
     const name = await screen.findByRole('textbox', { name: 'Section name' });
     await user.clear(name);
     await user.type(name, 'Travel{Enter}');
     await waitFor(() => expect(titlesIn('Travel')).toEqual(['Release plan']));
     expect(titlesIn('Pinned')).toEqual([]);
+
     expect(sectionWrites).toEqual([
       { path: '/api/sections', body: { name: 'Travel' } },
     ]);
+
     expect(places.map(({ body }) => body)).toEqual([
       { place: 'pinned' },
       { place: 'section', sectionId: WORK.id },
@@ -212,15 +230,19 @@ describe('history-organisation / web - the list, the archive, links, the outline
         name: 'Actions for section “Work”',
       }),
     );
+
     await user.click(
       await screen.findByRole('menuitem', { name: 'Delete section' }),
     );
+
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Delete section?',
     });
+
     await user.click(
       within(dialog).getByRole('button', { name: 'Delete section' }),
     );
+
     await waitFor(() => expect(titlesIn('Today')).toEqual(['Budget']));
     expect(within(history()).queryByRole('list', { name: 'Work' })).toBeNull();
     expect(titlesIn('Travel')).toEqual(['Release plan']);
@@ -229,10 +251,12 @@ describe('history-organisation / web - the list, the archive, links, the outline
   it('archive from the menu with «Restore», a refusal keeps the row, the archive screen searches and restores, an archived conversation shows its strip', async () => {
     let archived = new Set<string>([OLD.id]);
     let budgetStatus = 500;
+
     const summaryOf = (thread: ThreadSummary): ThreadSummary => ({
       ...thread,
       archivedAt: archived.has(thread.id) ? '2026-10-20T10:00:00.000Z' : null,
     });
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -252,11 +276,14 @@ describe('history-organisation / web - the list, the archive, links, the outline
         async ({ params, request }) => {
           const id = String(params['id']);
           const body = (await request.json()) as { archived: boolean };
-          if (id === BUDGET.id && body.archived)
+          if (id === BUDGET.id && body.archived) {
             return new HttpResponse(null, { status: budgetStatus });
+          }
+
           archived = new Set(archived);
           if (body.archived) archived.add(id);
           else archived.delete(id);
+
           return new HttpResponse(null, { status: 204 });
         },
       ),
@@ -286,23 +313,29 @@ describe('history-organisation / web - the list, the archive, links, the outline
         ),
       ),
     );
+
     const searches: URLSearchParams[] = [];
+
     server.events.on('request:start', ({ request }) => {
       const url = new URL(request.url);
       if (url.pathname === '/api/search') searches.push(url.searchParams);
     });
+
     const archiveWrites = recordRequests('PUT', (path) =>
       path.endsWith('/archived'),
     );
+
     const user = userEvent.setup();
     const view = renderWithRuntime({ pathname: '/' });
     await within(history()).findByRole('link', { name: 'Release plan' });
 
     let menu = await openRowMenu(user, 'Budget');
     await user.click(within(menu).getByRole('menuitem', { name: 'Archive' }));
+
     expect(
       await screen.findByText("Couldn't archive the conversation. Try again."),
     ).toBeInTheDocument();
+
     expect(
       within(history()).getByRole('link', { name: 'Budget' }),
     ).toBeInTheDocument();
@@ -311,42 +344,54 @@ describe('history-organisation / web - the list, the archive, links, the outline
     menu = await openRowMenu(user, 'Release plan');
     await user.click(within(menu).getByRole('menuitem', { name: 'Archive' }));
     await waitFor(() => expect(titlesIn('Work')).toEqual([]));
+
     const notice = (await screen.findByText(/Release plan.+archived/)).closest(
       '[data-sonner-toast]',
     );
+
     if (!(notice instanceof HTMLElement)) throw new Error('no archive notice');
+
     await user.click(within(notice).getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(titlesIn('Work')).toEqual(['Release plan']));
 
     // The archive screen: its search asks for archived matches only, «Restore» takes the conversation out of the archive
     view.unmount();
     const screenView = renderWithRuntime({ pathname: '/chat/archive' });
+
     const list = await screen.findByRole('list', {
       name: 'Archived conversations',
     });
+
     expect(within(list).getAllByRole('link')).toHaveLength(1);
+
     await user.type(
       screen.getByRole('searchbox', { name: 'Search archive' }),
       'trip',
     );
+
     await waitFor(() =>
       expect(
         searches.map((params) => [params.get('q'), params.get('archived')]),
       ).toEqual([['trip', 'true']]),
     );
+
     const restoreOld = await screen.findByRole('button', {
       name: 'Restore “Old plan” from archive',
     });
+
     await user.click(restoreOld);
+
     expect(
       await screen.findByText(/Old plan.+is back in the list/),
     ).toBeInTheDocument();
+
     expect(archiveWrites.map(({ path, body }) => [path, body])).toEqual([
       [`/api/threads/${BUDGET.id}/archived`, { archived: true }],
       [`/api/threads/${PLAN.id}/archived`, { archived: true }],
       [`/api/threads/${PLAN.id}/archived`, { archived: false }],
       [`/api/threads/${OLD.id}/archived`, { archived: false }],
     ]);
+
     await user.clear(screen.getByRole('searchbox', { name: 'Search archive' }));
     expect(await screen.findByText('The archive is empty')).toBeInTheDocument();
     budgetStatus = 204;
@@ -355,15 +400,19 @@ describe('history-organisation / web - the list, the archive, links, the outline
     screenView.unmount();
     archived = new Set([OLD.id]);
     const opened = renderWithRuntime({ pathname: `/chat/${OLD.id}` });
+
     const strip = await screen.findByRole('region', {
       name: 'Archived conversation',
     });
+
     await user.click(
       within(strip).getByRole('button', {
         name: 'Restore conversation from archive',
       }),
     );
+
     opened.live.emit('change', { threadId: OLD.id, kind: 'summary' });
+
     await waitFor(() =>
       expect(
         screen.queryByRole('region', { name: 'Archived conversation' }),
@@ -377,10 +426,13 @@ describe('history-organisation / web - the list, the archive, links, the outline
       title: 'Payment errors (import)',
       forkedFrom: { threadId: null, title: null, throughSeq: 2 },
     });
+
     let answer: () => Response = () =>
       HttpResponse.json(imported, { status: 201 });
+
     /** The multipart bodies of the imports: jsdom's Request cannot parse them back into a form. */
     const sent: string[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(firstPage({ dates: [PLAN] }))),
       http.post(`${API}/api/threads/import`, async ({ request }) => {
@@ -415,6 +467,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
         ),
       ),
     );
+
     const refusal = (status: number, body: object) => () =>
       HttpResponse.json(
         { statusCode: status, message: 'Refused', ...body },
@@ -422,22 +475,28 @@ describe('history-organisation / web - the list, the archive, links, the outline
           status,
         },
       );
+
     const user = userEvent.setup();
     const view = renderWithRuntime({ pathname: '/' });
     await within(history()).findByRole('link', { name: 'Release plan' });
+
     const input = document.querySelector<HTMLInputElement>(
       'input[type="file"][accept="application/json,.json"]',
     );
+
     if (input === null) throw new Error('no import input');
+
     const exportFile = (): File =>
       new File(['{"format":"overture-os.conversation"}'], 'export.json', {
         type: 'application/json',
       });
 
     const tooBig = exportFile();
+
     Object.defineProperty(tooBig, 'size', {
       value: MAX_FILE_MB_MAX * MEGABYTE + 1,
     });
+
     const rows: {
       row: string;
       file: File;
@@ -482,47 +541,61 @@ describe('history-organisation / web - the list, the archive, links, the outline
         text: /^No chat model is set up\. Contact your Overture OS administrator\.$/,
       },
     ];
+
     for (const { row, file, answer: refused, text } of rows) {
       if (refused !== undefined) answer = refused;
+
       await user.upload(input, file);
+
       expect({
         row,
         shown: (await screen.findByText(text)).textContent,
       }).toEqual({ row, shown: expect.stringMatching(text) as string });
+
       act(() => {
         toast.dismiss();
       });
+
       await waitFor(() => expect(screen.queryByText(text)).toBeNull());
     }
+
     expect(view.router.push).not.toHaveBeenCalled();
 
     answer = () => HttpResponse.json(imported, { status: 201 });
     await user.upload(input, exportFile());
+
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${imported.id}`),
     );
+
     // Four refusals and the accepted file reached the server, each with a file part and the English title mark.
     expect(sent).toHaveLength(5);
+
     for (const body of sent) {
       expect(body).toMatch(/name="titleSuffix"\r\n\r\n\(import\)\r\n/);
       // jsdom's File reaches the network without its name and bytes: only the part is there to see.
       expect(body).toMatch(/name="file"; filename=/);
     }
+
     view.setPathname(`/chat/${imported.id}`);
+
     expect(
       await screen.findByText(/^Imported from file ·/),
     ).toBeInTheDocument();
+
     expect(screen.queryByText(/Forked from/)).toBeNull();
   });
 
   it('a message link marks its message once, an unknown one opens the conversation plainly; the outline lists, filters and shows messages in the feed', async () => {
     const thread = threadSummary({ id: fixtureId(405), title: 'Payments' });
+
     const outlineRow = (
       seq: number,
       author: 'user' | 'agent',
       text: string,
       files: string[] = [],
     ) => ({ seq, author, text, files, at: '2026-10-28T10:00:00.000Z' });
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(firstPage({ dates: [thread] })),
@@ -551,6 +624,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
         }),
       ),
     );
+
     const user = userEvent.setup();
 
     // A link to a message the conversation lacks: it opens unmarked, and `m` leaves the address
@@ -559,6 +633,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
       search: '?m=99',
       media: DESKTOP,
     });
+
     await screen.findByText('Orders 17 and 18.');
     expect(window.location.search).toBe('');
     expect(markedTexts()).toEqual([]);
@@ -570,9 +645,11 @@ describe('history-organisation / web - the list, the archive, links, the outline
       search: '?m=3',
       media: DESKTOP,
     });
+
     await waitFor(() =>
       expect(markedTexts()).toEqual([expect.stringContaining('Which ones?')]),
     );
+
     const target = document.querySelector<HTMLElement>('[data-search-target]');
     await waitFor(() => expect(target).toHaveFocus());
     expect(window.location.search).toBe('');
@@ -582,39 +659,49 @@ describe('history-organisation / web - the list, the archive, links, the outline
     screen.getByRole('button', { name: 'Open conversation view' }).focus();
     await user.keyboard('{Enter}');
     await user.click(await screen.findByRole('menuitem', { name: 'Outline' }));
+
     const outline = await screen.findByRole('list', {
       name: 'Conversation outline',
     });
+
     const rowNames = (): string[] =>
       within(outline)
         .getAllByRole('button')
         .map((row) => row.getAttribute('aria-label') ?? '');
+
     expect(rowNames()).toEqual([
       expect.stringMatching(/^You, .+: What failed\?, has attachment$/),
       expect.stringMatching(/^Chat, .+: Two payments failed\.$/),
       expect.stringMatching(/^You, .+: Which ones\?$/),
       expect.stringMatching(/^Chat, .+: Answer without text$/),
     ]);
+
     await user.click(screen.getByRole('radio', { name: 'Mine' }));
+
     await waitFor(() =>
       expect(rowNames()).toEqual([
         expect.stringMatching(/What failed\?/),
         expect.stringMatching(/Which ones\?/),
       ]),
     );
+
     const first = within(outline).getAllByRole('button')[0];
     if (first === undefined) throw new Error('no outline row');
+
     // From the keyboard: jsdom's zero-size layout puts every pointer press inside the panel's resize handle, which takes focus.
     first.focus();
     await user.keyboard('{Enter}');
+
     await waitFor(() =>
       expect(markedTexts()).toEqual([expect.stringContaining('What failed?')]),
     );
+
     expect(first).toHaveFocus();
   });
 
   it('Ctrl+K opens the palette from the message field, Esc gives focus back, a found conversation opens at its message, Alt+Enter does not send', async () => {
     const budget = threadSummary({ ...BUDGET, title: 'Budget review' });
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(firstPage({ dates: [PLAN, budget] })),
@@ -651,18 +738,24 @@ describe('history-organisation / web - the list, the archive, links, the outline
         ),
       ),
     );
+
     const sends = recordRequests('POST', (path) => path.endsWith('/messages'));
     const searches: (string | null)[] = [];
+
     server.events.on('request:start', ({ request }) => {
       const url = new URL(request.url);
-      if (url.pathname === '/api/search')
+      if (url.pathname === '/api/search') {
         searches.push(url.searchParams.get('q'));
+      }
     });
+
     const user = userEvent.setup();
+
     const view = renderWithRuntime({
       pathname: `/chat/${PLAN.id}`,
       media: DESKTOP,
     });
+
     await screen.findByText('Planned.');
     const field = screen.getByRole('textbox', { name: 'Message' });
     await user.click(field);
@@ -672,31 +765,39 @@ describe('history-organisation / web - the list, the archive, links, the outline
 
     // From the field: the palette opens; Esc closes it and the field has focus again
     await user.keyboard('{Control>}k{/Control}');
+
     const palette = await screen.findByRole('dialog', {
       name: 'Command palette',
     });
+
     await user.keyboard('{Escape}');
     await waitFor(() => expect(palette).not.toBeInTheDocument());
     await waitFor(() => expect(field).toHaveFocus());
 
     // A found conversation: chosen, it opens at its message
     await user.keyboard('{Control>}k{/Control}');
+
     const input = await within(
       await screen.findByRole('dialog', { name: 'Command palette' }),
     ).findByRole('combobox');
+
     await user.type(input, 'overspend');
     await screen.findByRole('option', { name: /Budget review/ });
     await user.keyboard('{Enter}');
+
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${budget.id}`),
     );
+
     expect(searches).toContain('overspend');
     view.setPathname(`/chat/${budget.id}`);
+
     await waitFor(() =>
       expect(markedTexts()).toEqual([
         expect.stringContaining('Any overspend in Q3?'),
       ]),
     );
+
     expect(sends).toEqual([]);
   });
 });

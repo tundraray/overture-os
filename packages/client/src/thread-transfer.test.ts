@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { exportFileName } from './thread-transfer';
 
 /** Two Cyrillic letters, spelled by code: the code itself stays English. */
-const CYRILLIC = String.fromCodePoint(0x436, 0x43e);
+const CYRILLIC = String.fromCodePoint(0x4_36, 0x4_3e);
 
 // The export file's name. Red when a character a file name cannot hold reaches the name, or a
 // conversation without a title gives ".json".

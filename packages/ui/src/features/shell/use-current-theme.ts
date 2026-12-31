@@ -4,14 +4,16 @@ import { useSyncExternalStore } from 'react';
 
 import type { ThemeId } from '@overture-os/contracts';
 
-import { DEFAULT_THEME, readTheme, THEME_ATTRIBUTE } from '../../theme-change';
+import { DEFAULT_THEME, readTheme, THEME_ATTRIBUTE } from '../../lib';
 
 function subscribe(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
+
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: [THEME_ATTRIBUTE],
   });
+
   return () => observer.disconnect();
 }
 

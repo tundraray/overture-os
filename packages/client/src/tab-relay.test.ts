@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 
-import { createLiveStore, HIDDEN_CLOSE_DELAY_MS } from './live-store';
+import { createLiveStore } from './live-store';
 import { createTabRelay } from './tab-relay';
 import { createTestLiveSource, silentAnnouncer } from './testing';
+
+/** How long the store keeps the stream of a hidden tab. */
+const HIDDEN_CLOSE_DELAY_MS = 5000;
 
 const attention = { threadId: 'thread-x', event: 'answer' } as const;
 
@@ -20,28 +23,41 @@ function hideForLong(): void {
 
 const openTabs: { close: () => void }[] = [];
 
+/** Each tab watches its own conversation, so the address of a stream tells which tab opens it. */
+const sourceOfUrl = new Map<string, ReturnType<typeof createTestLiveSource>>();
+
 /** A tab of `userId`: its own stream source and store; all tabs share the document's visibility. */
 async function openTab(userId: string, isAnswering = () => false) {
   const source = createTestLiveSource();
+  const target = `thread:tab-${openTabs.length}` as const;
+  sourceOfUrl.set(`/api/events?watch=${encodeURIComponent(target)}`, source);
+
+  vi.stubGlobal('EventSource', function (url: string) {
+    return sourceOfUrl.get(url)?.open(url);
+  });
+
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
   const relay = createTabRelay({
     currentUser: createStore(() => ({ user: { id: userId } })),
     logger,
   });
+
   const live = createLiveStore({
-    openEventSource: source.open,
     announcer: silentAnnouncer,
     logger,
     relay,
     isAnswering,
   });
+
   const attentions: unknown[] = [];
   let readies = 0;
   live.onAttention((event) => attentions.push(event));
   live.onReady(() => (readies += 1));
-  void live.watch(null);
+  void live.watch(target);
   // The lock is granted asynchronously: a tab opened later must queue behind this one.
   await navigator.locks.query();
+
   const tab = {
     source,
     relay,
@@ -50,6 +66,7 @@ async function openTab(userId: string, isAnswering = () => false) {
     streaming: () => source.current() !== undefined,
     close: () => live.dispose(),
   };
+
   openTabs.push(tab);
   return tab;
 }
@@ -60,6 +77,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const tab of openTabs.splice(0)) tab.close();
+  sourceOfUrl.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });

@@ -41,6 +41,7 @@ function headingsOf(text: string): Heading[] {
   const headings: Heading[] = [];
   let fence: string | null = null;
   let start = 0;
+
   for (const line of text.split('\n')) {
     if (fence === null) {
       fence = FENCE_START.exec(line)?.[1] ?? null;
@@ -49,8 +50,10 @@ function headingsOf(text: string): Heading[] {
     } else {
       if (FENCE_END.exec(line)?.[1]?.startsWith(fence)) fence = null;
     }
+
     start += line.length + 1;
   }
+
   return headings;
 }
 
@@ -65,49 +68,61 @@ function findSection(
   name: string,
 ): ({ readonly kind: 'section' } & Section) | Refusal {
   const headings = headingsOf(text);
-  if (headings.length === 0)
+  if (headings.length === 0) {
     return {
       kind: 'refused',
       text: 'The document has no headings, so it has no sections; change a fragment of it with notepad_replace and old.',
     };
+  }
+
   const found = headings.filter(
     ({ line }) => headingName(line) === headingName(name),
   );
+
   const [heading] = found;
   const list = headings.map(({ line }) => line).join('\n');
-  if (heading === undefined)
+  if (heading === undefined) {
     return {
       kind: 'refused',
       text: `The document has no section "${name}". Its headings:\n${list}`,
     };
-  if (found.length > 1)
+  }
+  if (found.length > 1) {
     return {
       kind: 'refused',
       text: `The document has ${found.length} sections "${name}"; change a fragment of the one you need with notepad_replace and old. The headings of the document:\n${list}`,
     };
+  }
+
   const next = headings.find(
     ({ start, level }) => start > heading.start && level <= heading.level,
   );
+
   return { kind: 'section', heading, end: next?.start ?? text.length };
 }
 
 /** Two texts with a blank line between them; nothing is added next to an empty one. */
 function joinBlocks(before: string, after: string): string {
   if (before === '' || after === '') return before + after;
+
   const breaks =
     (/\n*$/.exec(before)?.[0].length ?? 0) +
     (/^\n*/.exec(after)?.[0].length ?? 0);
+
   return before + '\n'.repeat(Math.max(0, 2 - breaks)) + after;
 }
 
 /** The new text of a section: it keeps its heading unless the text starts with one of the same or a higher level. */
 function sectionText({ level, line }: Heading, text: string): string {
   if (text.trim() === '') return '';
+
   const [first] = headingsOf(text);
+
   const startsWithHeading =
     first !== undefined &&
     first.level <= level &&
     text.slice(0, first.start).trim() === '';
+
   return startsWithHeading ? text : joinBlocks(line, text);
 }
 
@@ -117,16 +132,19 @@ function replaceFragment(
   edit: { readonly old: string; readonly new: string },
 ): EditDecision {
   const places = current.split(edit.old).length - 1;
-  if (places === 0)
+  if (places === 0) {
     return {
       kind: 'refused',
       text: 'The fragment is not in the document; read the document again with notepad_read and copy the fragment exactly.',
     };
-  if (places > 1)
+  }
+  if (places > 1) {
     return {
       kind: 'refused',
       text: `The fragment occurs ${places} times in the document; give a fragment that occurs exactly once.`,
     };
+  }
+
   const at = current.indexOf(edit.old);
   return {
     kind: 'text',
@@ -135,13 +153,17 @@ function replaceFragment(
 }
 
 function applyEdit(current: string, edit: DocumentEdit): EditDecision {
-  if (edit.kind === 'append')
+  if (edit.kind === 'append') {
     return { kind: 'text', text: joinBlocks(current, edit.text) };
+  }
   if (edit.kind === 'replace') return replaceFragment(current, edit);
+
   const section = findSection(current, edit.section);
   if (section.kind === 'refused') return section;
+
   const { heading, end } = section;
   const after = current.slice(end);
+
   const before =
     edit.kind === 'insert_after_section'
       ? joinBlocks(current.slice(0, end), edit.text)
@@ -149,6 +171,7 @@ function applyEdit(current: string, edit: DocumentEdit): EditDecision {
           current.slice(0, heading.start),
           sectionText(heading, edit.new),
         );
+
   return { kind: 'text', text: joinBlocks(before, after) };
 }
 
@@ -161,10 +184,12 @@ export function editDocument(
   edit: DocumentEdit,
 ): EditDecision {
   const decision = applyEdit(current, edit);
-  if (decision.kind === 'text' && decision.text.length > DOCUMENT_MAX_CHARS)
+  if (decision.kind === 'text' && decision.text.length > DOCUMENT_MAX_CHARS) {
     return {
       kind: 'refused',
       text: `The document would have ${decision.text.length} characters, over the limit of ${DOCUMENT_MAX_CHARS}; it now has ${current.length}. Nothing was written.`,
     };
+  }
+
   return decision;
 }

@@ -12,16 +12,15 @@ import {
   type SpaceItem,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { Segments } from '../../segments';
-import { usePagedResource } from '../../use-resource';
+import { Button, PageContainer, Segments } from '../../elements';
+import { useAppPlatform, usePagedResource } from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 import { CardGrid } from '../library/record-card';
 import { LoadingGroups, RecordGroup } from '../library/record-group';
 import { useInChat } from '../library/use-in-chat';
@@ -37,6 +36,7 @@ function useSpaceGroup(group: SpaceGroup, filter: SpaceFilter) {
     filter,
     'space',
   );
+
   useReloadOnReconnect(resource);
   const { items, total, ...paged } = resource;
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
@@ -62,10 +62,12 @@ export function SpaceScreen() {
   const askInChat = () => inChat({ text: t('askTemplate') });
 
   useFocusPageTitle();
+
   useEffect(() => {
     // The cards of the viewer's apps take what may be done to them from the library's list.
     void libraryIndex.refresh();
   }, [libraryIndex]);
+
   useReloadOnReconnect({ reload: libraryIndex.refresh });
 
   return (
@@ -117,8 +119,10 @@ function Groups({
   const mine = useSpaceGroup('mine', filter);
   const shared = useSpaceGroup('shared', filter);
 
-  if (mine.status === 'loading' || shared.status === 'loading')
+  if (mine.status === 'loading' || shared.status === 'loading') {
     return <LoadingGroups label={t('loading')} titles={[t('mine')]} />;
+  }
+
   const sharedShown = shared.status === 'error' || shared.items.length > 0;
   const nothing = filter === 'all' ? null : t(`none.${filter}`);
   return (
@@ -175,37 +179,43 @@ function GroupSection({
 
   useEffect(() => {
     if (focusAt === null || group.loadingMore) return;
+
     const section = ref.current;
     const card = section?.querySelectorAll('ul > li')[focusAt];
+
     (
       card?.querySelector('a') ?? section?.querySelector<HTMLElement>('h2')
     )?.focus();
+
     // Focus moves once per press.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFocusAt(null);
   }, [focusAt, items.length, group.loadingMore]);
 
+  const cards = () => {
+    if (group.status === 'error') return <LoadError onRetry={group.reload} />;
+    if (items.length === 0) return children;
+
+    return (
+      <CardGrid>
+        {items.map((item, index) => (
+          <SpaceCard
+            key={itemKey(item)}
+            item={item}
+            onDeleted={() => {
+              group.drop(item);
+              setFocusAt(index);
+            }}
+          />
+        ))}
+      </CardGrid>
+    );
+  };
+
   return (
     <div ref={ref}>
       <RecordGroup title={title} count={total}>
-        {group.status === 'error' ? (
-          <LoadError onRetry={group.reload} />
-        ) : items.length === 0 ? (
-          children
-        ) : (
-          <CardGrid>
-            {items.map((item, index) => (
-              <SpaceCard
-                key={itemKey(item)}
-                item={item}
-                onDeleted={() => {
-                  group.drop(item);
-                  setFocusAt(index);
-                }}
-              />
-            ))}
-          </CardGrid>
-        )}
+        {cards()}
         {group.loadMoreError === undefined ? (
           group.nextCursor !== null && (
             <Button

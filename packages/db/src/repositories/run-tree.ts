@@ -11,6 +11,7 @@ export function runTree(runIds: readonly string[]): SQL {
     runIds.map((id) => sql`${id}::uuid`),
     sql`, `,
   );
+
   return sql`with recursive tree (task_id, run_id) as (
         select task_id, task_id from ${runtimeTasks} where task_id in (${ids})
         union all

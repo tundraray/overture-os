@@ -4,13 +4,8 @@ import { z } from 'zod';
 
 import {
   CATALOGUE_HEADINGS,
-  conversationMessages,
   createLatch,
-  createScriptedModel,
-  DEFAULT_USAGE,
   listUnder,
-  typedText,
-  type ScriptedModel,
   type ScriptedReply,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
@@ -18,7 +13,6 @@ import {
   StartRefusedErrorSchema,
   type AgentNode,
   type ConversationView,
-  type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
@@ -31,7 +25,12 @@ import {
   useRunModels,
   type RunRole,
 } from './support/access';
-import { chatApi, expectBody, type ChatApi } from './support/api';
+import {
+  chatApi,
+  expectBody,
+  untilHasAnswer,
+  type ChatApi,
+} from './support/api';
 import {
   appOfBoot,
   createTestApp,
@@ -50,6 +49,8 @@ import {
   setRoleRights,
   shareThroughPlugin,
 } from './support/library';
+import { toolResultsOf, treeOf, type ToolResult } from './support/record-tools';
+import { recordingModel, type ModelCall } from './support/recording-model';
 import {
   apiRequest,
   createUser,
@@ -64,65 +65,12 @@ const TEST_TIMEOUT_MS = 300_000;
 const DEFAULT_MODEL = runModel('haiku');
 /** The title every first message gets. */
 const TITLE = 'Data model title';
-/** The answer of a call no script names: a child's report reaching a root, a call past a script's replies. */
-const UNSCRIPTED_ANSWER = 'Accepted.';
-
 const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 
 // ---------------------------------------------------------------------------------------------------------------
 // The model double: the scripted model behind a recorder of each call's instructions and messages
 // ---------------------------------------------------------------------------------------------------------------
-
-type TurnClient = ScriptedModel['turnClient'];
-
-interface ModelCall {
-  readonly instructions: string;
-  /** The task or the user's message the call answers. */
-  readonly lastUser: string | undefined;
-  readonly messages: Parameters<TurnClient['streamTurn']>[0]['messages'];
-}
-
-function isUnscripted(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    /^No script answers|has no answer for call/.test(error.message)
-  );
-}
-
-/** A call no script answers gets {@link UNSCRIPTED_ANSWER}: a row scripts the calls it asserts on, not every report. */
-function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
-  const scripted = createScriptedModel();
-  const calls: ModelCall[] = [];
-  const turnClient: TurnClient = {
-    async streamTurn(call, options) {
-      if (call.purpose === 'complete_text')
-        return scripted.turnClient.streamTurn(call, options);
-      const lastUser = conversationMessages(call.messages).findLast(
-        (message) => message.role === 'user',
-      );
-      calls.push({
-        instructions: call.instructions,
-        lastUser:
-          lastUser?.role === 'user' ? typedText(lastUser.content) : undefined,
-        messages: call.messages,
-      });
-      try {
-        return await scripted.turnClient.streamTurn(call, options);
-      } catch (error) {
-        if (!isUnscripted(error)) throw error;
-        return {
-          finishReason: 'stop',
-          text: UNSCRIPTED_ANSWER,
-          toolCalls: [],
-          reasoning: [],
-          usage: DEFAULT_USAGE,
-        };
-      }
-    },
-  };
-  return { model: { ...scripted, turnClient }, calls };
-}
 
 const recorder = recordingModel();
 
@@ -169,6 +117,7 @@ async function newRole(name: string): Promise<RunRole> {
     models: [DEFAULT_MODEL],
     servers: [],
   });
+
   made.roles.push(role.id);
   return role;
 }
@@ -181,6 +130,7 @@ async function newUser(
   const session = await createUser(liveApp, admin, { name });
   made.users.push(session.id);
   for (const role of roles) await role.add(session);
+
   if (roles.length === 0) {
     await grantTo(
       liveApp,
@@ -189,61 +139,20 @@ async function newUser(
       { effect: 'allow', target: { kind: 'model', model: DEFAULT_MODEL } },
     );
   }
-  return session;
-}
 
-function treeOf(nodes: readonly AgentNode[]): AgentNode[] {
-  return nodes.flatMap((node) => [node, ...treeOf(node.children)]);
+  return session;
 }
 
 function nodeOf(view: ConversationView, description: string): AgentNode {
   const found = treeOf(view.agents).find(
     (node) => node.description === description,
   );
-  if (found === undefined)
+
+  if (found === undefined) {
     throw new Error(`No agent "${description}" in ${view.thread.id}`);
+  }
+
   return found;
-}
-
-type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
-
-function resultsOf(view: ConversationView, tool: string): ToolResult[] {
-  return view.entries.flatMap((entry) =>
-    entry.kind === 'tool_result' && entry.content.tool === tool
-      ? [entry.content]
-      : [],
-  );
-}
-
-/** Waits until the chat of the conversation is free, nothing waits in its queue and the view satisfies `done`. */
-function untilIdle(
-  session: Session,
-  threadId: string,
-  done: (view: ConversationView) => boolean,
-  what: string,
-): Promise<ConversationView> {
-  return waitFor(
-    () => api(session).history(threadId),
-    (view) =>
-      view.chat.status === 'idle' && view.pending.length === 0 && done(view),
-    what,
-  );
-}
-
-function untilAnswered(
-  session: Session,
-  threadId: string,
-  text: string,
-): Promise<ConversationView> {
-  return untilIdle(
-    session,
-    threadId,
-    (view) =>
-      view.entries.some(
-        (entry) => entry.kind === 'model_answer' && entry.content.text === text,
-      ),
-    `the answer "${text}"`,
-  );
 }
 
 /**
@@ -257,15 +166,18 @@ async function chatCalls(
 ): Promise<{ view: ConversationView; message: string }> {
   const message = `${label}: message`;
   scriptTask(message, [{ calls }, { text: `${label}: done` }]);
+
   for (const call of calls) {
     const description = call.args.description;
-    if (call.tool === START_AGENT && typeof description === 'string')
+    if (call.tool === START_AGENT && typeof description === 'string') {
       scriptTask(taskOf(description), [{ text: `${description}: report` }]);
+    }
   }
+
   const { id } = await api(session).createThread();
   await api(session).send(id, message);
   return {
-    view: await untilAnswered(session, id, `${label}: done`),
+    view: await untilHasAnswer(api(session), id, `${label}: done`),
     message,
   };
 }
@@ -293,8 +205,10 @@ async function catalogueRowsNamed(
       WHERE lower(a.name) = lower($1)`,
     [name],
   );
+
   const [counts] = rows;
   if (counts === undefined) throw new Error('the count returned no row');
+
   return counts;
 }
 
@@ -304,6 +218,7 @@ async function conversationsOf(ownerId: string): Promise<number> {
     'SELECT count(*)::int AS count FROM app.conversations WHERE owner_id = $1',
     [ownerId],
   );
+
   return rows[0]?.count ?? 0;
 }
 
@@ -317,6 +232,7 @@ function masked(result: ToolResult | undefined, name: string): unknown {
     refusalDetail: result.refusalDetail,
     text: result.text,
   };
+
   return JSON.parse(
     JSON.stringify(answer ?? null)
       .replaceAll(
@@ -339,19 +255,24 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
   beforeAll(async () => {
     harness = await createTestApp({ workers: true, model: recorder.model });
     recorder.model.completeText({ text: TITLE });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-data-model-admin-${randomUUID()}`,
     );
+
     made.users.push(admin.id);
+
     restoreModels = await useRunModels(liveApp, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(liveApp, admin, DEFAULT_MODEL);
   }, TEST_TIMEOUT_MS);
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -400,44 +321,56 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       const anya = await newUser('Anya', []);
       const hidden = recordName('log-analyst');
       const borisPrompt = `Prompt of ${hidden}`;
+
       const borisAgent = await createRecord(
         liveApp,
         boris,
         agentBody(hidden, { model: DEFAULT_MODEL, prompt: borisPrompt }),
       );
+
       const nowhere = recordName('nowhere');
       const rowsBefore = await catalogueRowsNamed(hidden);
+
       const invisible = await chatCalls(anya, 'DM invisible', [
         startAgent(hidden, 'DM invisible'),
         startAgent(nowhere, 'DM nowhere'),
       ]);
+
       const temporary = nodeOf(invisible.view, 'DM invisible');
+
       expect([
         temporary.name,
         temporary.origin?.recordId,
         temporary.origin?.subagent,
       ]).toEqual([hidden, BUILTIN.generalPurpose.id, null]);
+
       await waitFor(
         async () => callsFor(taskOf('DM invisible')),
         (calls) => calls.length > 0,
         'the model call of the temporary agent',
       );
+
       expect(
         callsFor(taskOf('DM invisible')).some((call) =>
           call.instructions.includes(borisPrompt),
         ),
       ).toBe(false);
+
       expect(await catalogueRowsNamed(hidden)).toEqual(rowsBefore);
       const [listing] = callsFor(invisible.message);
-      if (listing === undefined)
+      if (listing === undefined) {
         throw new Error('No model call answered the message');
+      }
+
       expect(
         listUnder(listing, CATALOGUE_HEADINGS.agents).join('\n'),
       ).not.toContain(hidden);
-      const [hiddenAnswer, nowhereAnswer] = resultsOf(
-        invisible.view,
+
+      const [hiddenAnswer, nowhereAnswer] = toolResultsOf(
+        invisible.view.entries,
         START_AGENT,
       );
+
       expect(masked(hiddenAnswer, hidden)).toEqual(
         masked(nowhereAnswer, nowhere),
       );
@@ -451,7 +384,9 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         userIds: [anya.id],
         enabledBy: [anya],
       });
+
       if (inPlugin === undefined) throw new Error('no plugin record');
+
       await putRecord(liveApp, boris, inPlugin.id, {
         kind: 'agent',
         name: hidden,
@@ -462,18 +397,22 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
           prompt: `${borisPrompt}, draft`,
         },
       });
+
       const composite = `${plugin.name}:${hidden}`;
       const visible = await startedByName(anya, 'DM visible', composite);
+
       expect([
         visible.name,
         visible.origin?.recordId,
         visible.origin?.version,
       ]).toEqual([composite, inPlugin.id, 1]);
+
       // The plugin's record is called by its composite name only: its bare name is no visible record of Anya
       const bare = await startedByName(anya, 'DM visible: bare name', hidden);
       expect(bare.origin?.recordId).toBe(BUILTIN.generalPurpose.id);
       // The next release takes the edit: the next start runs version 2
       await releasePlugin(liveApp, boris, plugin.id);
+
       expect(
         (await startedByName(anya, 'DM visible: released', composite)).origin
           ?.version,
@@ -482,14 +421,21 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       // Row "wrong kind": the default deep agent by start_agent
       const vera = await newUser('Vera', []);
       const conversationsBefore = await conversationsOf(vera.id);
+
       const deepByStartAgent = await chatCalls(vera, 'DM wrong kind', [
         startAgent(BUILTIN.deepAgent.name, 'DM deep by start_agent'),
       ]);
-      const [wrongTool] = resultsOf(deepByStartAgent.view, START_AGENT);
+
+      const [wrongTool] = toolResultsOf(
+        deepByStartAgent.view.entries,
+        START_AGENT,
+      );
+
       expect([wrongTool?.outcome, wrongTool?.refusalReason]).toEqual([
         'refused',
         'not_allowed',
       ]);
+
       expect(wrongTool?.text ?? '').toContain(START_DEEP_AGENT);
       expect(treeOf(deepByStartAgent.view.agents)).toEqual([]);
       // Only the root was written
@@ -531,11 +477,13 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
       const boris = await newUser('Boris', [leads]);
       const anya = await newUser('Anya', []);
       const name = recordName('incident digest');
+
       const original = await createRecord(
         liveApp,
         boris,
         agentBody(name, { model: DEFAULT_MODEL, prompt: `Prompt of ${name}` }),
       );
+
       const {
         plugin,
         records: [agent],
@@ -543,23 +491,29 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         userIds: [anya.id],
         enabledBy: [anya],
       });
+
       if (agent === undefined) throw new Error('no plugin record');
+
       const composite = `${plugin.name}:${name}`;
       const held = createLatch();
       const label = 'DM deletion';
       const message = `${label}: message`;
+
       scriptTask(message, [
         { calls: [startAgent(composite, label)] },
         { text: `${label}: done` },
       ]);
+
       scriptTask(taskOf(label), [{ text: `${label}: report`, latch: held }]);
       const { id: threadId } = await api(anya).createThread();
       await api(anya).send(threadId, message);
       await held.reached();
+
       const running = nodeOf(
-        await untilAnswered(anya, threadId, `${label}: done`),
+        await untilHasAnswer(api(anya), threadId, `${label}: done`),
         label,
       );
+
       expect(running.origin?.recordId).toBe(agent.id);
 
       // When: Boris saves version 2, deletes the record, copies a new one of the same name into the plugin and releases
@@ -573,29 +527,35 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
           prompt: `Prompt of ${name}, version 2`,
         },
       });
+
       await deleteOwn(boris, agent.id);
+
       const successor = await copyIntoPlugin(
         liveApp,
         boris,
         original.id,
         plugin.id,
       );
+
       await releasePlugin(liveApp, boris, plugin.id);
 
       // Then: the deleted agent is gone from Anya's library, by id and by name; the new one is listed and takes the name
       const listed = (await listLibrary(liveApp, anya)).map((row) => row.id);
       expect(listed).not.toContain(agent.id);
       expect(listed).toContain(successor.id);
+
       await expectBody(
         apiRequest(liveApp, anya, 'get', `/library/${agent.id}`),
         404,
         z.unknown(),
       );
+
       const byName = await startedByName(
         anya,
         'DM deletion: lookup',
         composite,
       );
+
       expect([byName.name, byName.origin?.recordId]).toEqual([
         composite,
         successor.id,
@@ -606,20 +566,25 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
         'SELECT deleted_at IS NOT NULL AS deleted FROM app.agents WHERE id = $1',
         [agent.id],
       );
+
       expect(marks).toEqual([{ deleted: true }]);
       held.open();
+
       const finished = await waitFor(
         () => api(anya).history(threadId),
         (view) => nodeOf(view, label).status === 'completed',
         'the run of the deleted agent to finish',
       ).then((view) => nodeOf(view, label));
+
       const { rows: stored } = await harness.pool.query<{ number: number }>(
         `SELECT v.number FROM app.conversations c
            JOIN app.agent_versions v ON v.id = c.agent_version_id
           WHERE c.id = $1`,
         [running.agentId],
       );
+
       expect(stored.map((row) => row.number)).toEqual([1]);
+
       // the input keeps only `answerFields`; what the conversation
       // holds (version, name, model, assignment) is not copied into it, at the root and at its child.
       const { rows: inputs } = await harness.pool.query<{
@@ -631,7 +596,9 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
           ORDER BY t.depth`,
         [running.agentId],
       );
+
       expect(inputs.map((row) => Object.keys(row.input))).toEqual([[], []]);
+
       // The origin reads the agent row: its own name (the composite is the run's name) and its owner Boris
       expect(finished.origin).toEqual({
         recordId: agent.id,
@@ -645,11 +612,13 @@ describe('data-model / agents (real AppModule + real Postgres + real library, sc
 
       // Then: a restart of the finished run is refused and writes nothing
       const conversationsBefore = await conversationsOf(anya.id);
+
       const refused = await expectBody(
         apiRequest(liveApp, anya, 'post', `/agents/${running.agentId}/restart`),
         409,
         StartRefusedErrorSchema,
       );
+
       expect(refused.reason).toBe('record_unavailable');
       expect(await conversationsOf(anya.id)).toBe(conversationsBefore);
     },

@@ -11,7 +11,7 @@ import type {
   McpAppToolResult,
 } from '@overture-os/contracts';
 
-import { apiError, httpError, httpErrorWith } from '../common/api-error';
+import { apiError, httpError, httpErrorWith } from '../common';
 
 /** HTTP status of each refusal of the MCP registry and accounts (Error handling). */
 const STATUS_OF: Record<McpRefusalCode, number> = {
@@ -34,6 +34,7 @@ export async function mcpAnswer<T>(operation: Promise<T>): Promise<T> {
     return await operation;
   } catch (error) {
     if (!(error instanceof McpError)) throw error;
+
     throw apiError(
       STATUS_OF[error.code],
       error.code,

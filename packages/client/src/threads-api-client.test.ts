@@ -71,7 +71,8 @@ describe('threadsApiClient: error classification', () => {
 // without a cut last character. Catches a read past the limit, a replacement mark at the cut, or a short file's lost
 // tail. That the cut stops the transfer is a browser fact: the test server buffers the body whatever is read.
 describe('readThreadFileText: the first 200 KB of a file', () => {
-  const twoByteLetter = String.fromCodePoint(0x436);
+  const twoByteLetter = String.fromCodePoint(0x4_36);
+
   it.each([
     {
       name: 'a short text whole, its last two-byte letter included',

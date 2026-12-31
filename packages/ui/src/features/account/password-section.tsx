@@ -12,11 +12,8 @@ import {
 } from '@overture-os/client';
 import { IdentityValidationReason } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { FieldGroup } from '../../field';
-import { settingsHeading } from '../../focus';
-import { PasswordField } from '../../password-field';
+import { Button, FieldGroup, PasswordField } from '../../elements';
+import { settingsHeading, useLogger } from '../../lib';
 
 /** A field's message, kept as its key so a language change redraws it. */
 type FieldError = 'wrongCurrent' | 'currentRequired' | 'weak';
@@ -45,6 +42,7 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
     if (errors.current !== undefined) currentRef.current?.focus();
     else if (errors.next !== undefined) nextRef.current?.focus();
   }, [errors]);
+
   useEffect(() => {
     if (failed) formErrorRef.current?.focus();
   }, [failed]);
@@ -55,20 +53,24 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> {
     event.preventDefault();
+
     const checked: FieldErrors = {
       current: current === '' ? 'currentRequired' : undefined,
       next: next === '' ? 'weak' : undefined,
     };
+
     setFailed(false);
     setErrors(checked);
     if (checked.current !== undefined || checked.next !== undefined) return;
 
     setSaving(true);
+
     try {
       await userApi.changePassword({
         currentPassword: current,
         newPassword: next,
       });
+
       logger.info('account: password changed');
       setCurrent('');
       setNext('');
@@ -80,18 +82,21 @@ export function PasswordSection({ hasPassword }: { hasPassword: boolean }) {
           'account: password change refused',
           describeApiError(cause),
         );
+
         setErrors({ current: 'wrongCurrent' });
       } else if (reason === IdentityValidationReason.WEAK_PASSWORD) {
         logger.warn(
           'account: password change refused',
           describeApiError(cause),
         );
+
         setErrors({ next: 'weak' });
       } else {
         logger.error(
           'account: password change failed',
           describeApiError(cause),
         );
+
         setFailed(true);
       }
     } finally {

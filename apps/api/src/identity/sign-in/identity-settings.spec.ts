@@ -71,20 +71,24 @@ describe('public address without a saved one: the saved one wins, a valid FRONTE
     'saved $saved, FRONTEND_ORIGIN $frontendOrigin, saved by another request $savedByOther -> $expected',
     async ({ saved, frontendOrigin, savedByOther, expected, savedNow }) => {
       vi.stubEnv('FRONTEND_ORIGIN', frontendOrigin);
+
       readSettings
         .mockResolvedValueOnce(stored(saved))
         .mockResolvedValue(stored(savedByOther ?? saved));
+
       replaceIf.mockResolvedValue(savedByOther === undefined);
 
       await expect(settings.publicUrlFor()).resolves.toBe(expected);
 
-      if (savedNow === undefined) expect(replaceIf).not.toHaveBeenCalled();
-      else
+      if (savedNow === undefined) {
+        expect(replaceIf).not.toHaveBeenCalled();
+      } else {
         expect(replaceIf).toHaveBeenCalledWith(
           'sign_in_settings',
           { publicUrl: null, ...LIMITS },
           { publicUrl: savedNow, ...LIMITS },
         );
+      }
     },
   );
 
@@ -96,6 +100,7 @@ describe('public address without a saved one: the saved one wins, a valid FRONTE
       status: 409,
       response: { errorCode: 'PUBLIC_URL_REQUIRED' },
     });
+
     expect(replaceIf).not.toHaveBeenCalled();
   });
 });

@@ -169,10 +169,12 @@ export function createThreadListAdapter({
     quiet: (remoteId) => void quiet.add(remoteId),
     async list(params) {
       const isNextPage = params?.after !== undefined;
+
       try {
         const page = await api.listThreads(
           isNextPage ? { cursor: params.after } : {},
         );
+
         if (isNextPage) {
           status.getState().noteProjects(page.threads);
           status.getState().setLoadMoreFailed(false);
@@ -182,15 +184,18 @@ export function createThreadListAdapter({
             nextCursor: page.nextCursor ?? undefined,
           };
         }
+
         // The library holds the rows of all three groups; their order and the section names live in the places store.
         const pinned = page.pinned ?? [];
         const sections = page.sections ?? [];
         places.readFirstPage({ pinned, sections });
+
         const threads = [
           ...pinned,
           ...sections.flatMap((section) => section.threads),
           ...page.threads,
         ];
+
         status.getState().noteProjects(threads);
         return {
           threads: threads.map(toRemoteMetadata),
@@ -201,7 +206,9 @@ export function createThreadListAdapter({
           nextPage: isNextPage,
           ...describeApiError(error),
         });
+
         if (isNextPage) status.getState().setLoadMoreFailed(true);
+
         throw error;
       }
     },
@@ -221,8 +228,10 @@ export function createThreadListAdapter({
         if (
           describeApiError(error).kind === 'not_found' &&
           (await isAssistant(threadId))
-        )
+        ) {
           return unstartedAssistant(threadId);
+        }
+
         throw error;
       }
     },
@@ -232,6 +241,7 @@ export function createThreadListAdapter({
         places.forget(remoteId);
         return;
       }
+
       await places.remove(remoteId, {
         cleanup: empty.delete(remoteId),
         silent: quiet.delete(remoteId),

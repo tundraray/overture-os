@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadListEntry } from '@overture-os/client';
 
-import type { RowPlace } from '../../../move-to-section-menu';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
-import { SidebarProvider } from '../../../sidebar';
+import type { RowPlace } from '../../../elements/move-to-section-menu';
+import { SidebarProvider } from '../../../elements/sidebar';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../lib/sidebar-width';
 import {
   render,
   screen,
@@ -14,7 +15,6 @@ import {
   waitFor,
   within,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 
 import { ThreadHistoryItem } from './thread-history-item';
@@ -76,6 +76,7 @@ function renderItem(
   { selected = false, isActive = false } = {},
 ) {
   const onRename = vi.fn<(title: string) => void>();
+
   render(
     <ThreadHistoryItem
       entry={entry(title)}
@@ -94,6 +95,7 @@ function renderItem(
     />,
     { wrapper: Wrapper },
   );
+
   return { onRename };
 }
 
@@ -105,12 +107,15 @@ async function startRename(
   const trigger = screen.getByRole('button', {
     name: `Actions for chat “${title}”`,
   });
+
   await user.click(trigger);
   const menu = await screen.findByRole('menu');
   await user.click(within(menu).getByRole('menuitem', { name: 'Rename' }));
+
   const field = await screen.findByRole<HTMLInputElement>('textbox', {
     name: 'Chat title',
   });
+
   await waitFor(() => expect(field).toHaveFocus());
   return field;
 }
@@ -151,10 +156,12 @@ describe('ThreadHistoryItem — «⋯» menu', () => {
       const trigger = screen.getByRole('button', {
         name: 'Actions for chat “Release plan”',
       });
+
       expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
       await user.click(trigger);
 
       const menu = await screen.findByRole('menu');
+
       expect(
         within(menu)
           .getAllByRole('menuitem')
@@ -178,6 +185,7 @@ describe('ThreadHistoryItem — rename field', () => {
 
     expect(onRename).toHaveBeenCalledExactlyOnceWith('Q3 report');
     expect(screen.queryByRole('textbox', { name: 'Chat title' })).toBeNull();
+
     await waitFor(() =>
       expect(screen.getByRole('link', { name: 'Release plan' })).toHaveFocus(),
     );
@@ -188,6 +196,7 @@ describe('ThreadHistoryItem — rename field', () => {
     // The exit animation is long against the wait below, so focusing only after it ends fails the wait,
     // and the animation clock is the only reference: no tight wall-clock bound that load could trip.
     let animationFinished = false;
+
     const slowExit = {
       effect: { getTiming: () => ({ duration: 4000, iterations: 1 }) },
       finished: new Promise<void>((resolve) =>
@@ -199,16 +208,19 @@ describe('ThreadHistoryItem — rename field', () => {
       pending: false,
       playState: 'running',
     };
+
     Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
       configurable: true,
       value: () => [slowExit],
     });
+
     const user = userEvent.setup();
     renderItem('Release plan');
 
     await user.click(
       screen.getByRole('button', { name: 'Actions for chat “Release plan”' }),
     );
+
     await user.click(
       within(await screen.findByRole('menu')).getByRole('menuitem', {
         name: 'Rename',
@@ -220,6 +232,7 @@ describe('ThreadHistoryItem — rename field', () => {
       { name: 'Chat title' },
       { timeout: 2500 },
     );
+
     await waitFor(() => expect(field).toHaveFocus(), { timeout: 2500 });
     expect(animationFinished).toBe(false);
   });
@@ -228,6 +241,7 @@ describe('ThreadHistoryItem — rename field', () => {
   // the trigger of a menu used before, the field loses it and closes at once (fixed 2026-11-28).
   it('stays open with focus when another row’s menu was used before', async () => {
     const user = userEvent.setup();
+
     const row = (id: string, title: string) => (
       <ThreadHistoryItem
         entry={{ ...entry(title), id, remoteId: id }}
@@ -244,6 +258,7 @@ describe('ThreadHistoryItem — rename field', () => {
         {...ROW_EXTRAS}
       />
     );
+
     render(
       <>
         {row('a', 'Release plan')}
@@ -251,9 +266,11 @@ describe('ThreadHistoryItem — rename field', () => {
       </>,
       { wrapper: Wrapper },
     );
+
     await user.click(
       screen.getByRole('button', { name: 'Actions for chat “Report”' }),
     );
+
     await screen.findByRole('menu');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
@@ -276,6 +293,7 @@ describe('ThreadHistoryItem — rename field', () => {
 
     expect(onRename).not.toHaveBeenCalled();
     expect(screen.queryByRole('textbox', { name: 'Chat title' })).toBeNull();
+
     await waitFor(() =>
       expect(screen.getByRole('link', { name: 'Release plan' })).toHaveFocus(),
     );
@@ -348,6 +366,7 @@ describe('ThreadHistoryItem — title (D-06)', () => {
       'href',
       '/chat/a',
     );
+
     const field = await startRename(user, 'New chat');
 
     expect(field).toHaveValue('New chat');

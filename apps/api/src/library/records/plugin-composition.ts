@@ -8,6 +8,8 @@ import {
   type RecordBody,
 } from '@overture-os/contracts';
 
+import { compareCodeUnits } from '../../common';
+
 /**
  * What a plugin holds as its viewer may see it: pure, over
  * the plugin's records and versions already read.
@@ -70,23 +72,30 @@ function releaseRecords(
   parts: PluginParts,
 ): ShownRecord[] {
   const released = releasedVersionIds(release);
+
   const named = parts.records.flatMap((record) => {
     const versionId = released.get(record.id);
     if (versionId === undefined) return [];
+
     const version = parts.releaseVersions.find(
       (candidate) => candidate.id === versionId,
     );
-    if (version === undefined)
+
+    if (version === undefined) {
       throw new Error(
         `version ${versionId} of a release of record ${record.id} is missing`,
       );
+    }
+
     return [{ record, version }];
   });
+
   const liveNames = new Set(
     named
       .filter(({ record }) => !record.deleted)
       .map(({ record }) => record.name.toLowerCase()),
   );
+
   return named
     .filter(
       ({ record }) =>
@@ -111,10 +120,12 @@ function draftRecords(
   return parts.records.flatMap((record) => {
     const versionId = released.get(record.id);
     if (record.deleted && versionId === undefined) return [];
+
     let draft: PluginDraft | null = null;
     if (record.deleted) draft = 'removed';
     else if (versionId === undefined) draft = 'new';
     else if (versionId !== record.versionId) draft = 'changed';
+
     return [
       {
         id: record.id,
@@ -136,21 +147,26 @@ function compositionServers(
   const byName = new Map<string, { records: string[]; manual: boolean }>(
     manual.map((server) => [server, { records: [], manual: true }]),
   );
+
   for (const record of shown) {
     const servers = new Set(
       contentParts(record.body).flatMap((part) => part.servers),
     );
+
     for (const server of servers) {
       if (server === ALL_SERVERS) continue;
+
       const entry = byName.get(server) ?? { records: [], manual: false };
+
       byName.set(server, {
         ...entry,
         records: [...entry.records, record.name],
       });
     }
   }
+
   return [...byName]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareCodeUnits(a, b))
     .map(([name, entry]) => ({ name, ...entry }));
 }
 
@@ -165,6 +181,7 @@ export function pluginComposition(input: {
     input.view === 'draft'
       ? draftRecords(input.release, input.parts)
       : releaseRecords(input.release, input.parts);
+
   return {
     records: shown.map((record) => ({
       id: record.id,
@@ -189,12 +206,14 @@ export function pluginMissingRights(
   usableServers: readonly string[],
 ): MissingRight[] {
   const usable = new Set(usableServers);
+
   const missing = compositionServers(
     releaseRecords(release, parts),
     release.servers,
   )
     .map((server) => server.name)
     .filter((server) => !usable.has(server));
+
   return missing.length > 0
     ? [{ subagent: null, servers: missing, model: null }]
     : [];

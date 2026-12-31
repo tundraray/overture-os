@@ -8,13 +8,15 @@ import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
 import type { FormField } from '@overture-os/contracts';
 
-import { Button } from '../button';
-import { Calendar } from '../calendar';
-import { localDate } from '../formats';
-import { Input } from '../input';
-import { Popover, PopoverContent } from '../popover';
-import { SELECT_TRIGGER } from '../select';
-import { cn } from '../utils';
+import {
+  Button,
+  Calendar,
+  Input,
+  Popover,
+  PopoverContent,
+  SELECT_TRIGGER,
+} from '../elements';
+import { cn, localDate } from '../lib';
 
 import { formatFormDate } from './answer-text';
 import { FIELD_SURFACE, type FieldInputProps } from './field-input';
@@ -27,7 +29,9 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 function dayOf(value: string | undefined): Date | undefined {
   const match =
     value === undefined ? null : /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+
   if (match === null) return undefined;
+
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
@@ -56,14 +60,17 @@ export function DateField({
   const max = dayOf(field.max);
   const time = field.withTime ? value.slice(11, 16) : '';
   const [timeText, setTimeText] = useState(time);
+
   const shown =
     value === '' ? null : formatFormDate(format, value, field.withTime);
 
   const change = (nextDay: Date | undefined, nextTime: string): void => {
     if (nextDay === undefined) return onChange('');
+
     const date = localDate(nextDay);
     onChange(field.withTime ? `${date}T${nextTime || '00:00'}` : date);
   };
+
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (event.altKey && event.key === 'ArrowDown') {
       event.preventDefault();

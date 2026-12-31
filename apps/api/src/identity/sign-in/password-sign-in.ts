@@ -26,6 +26,7 @@ export class PasswordSignIn {
     const matches = await verifyPassword(password, user?.passwordHash ?? null);
     if (user === undefined) return { ok: false, reason: 'unknown_login', user };
     if (!matches) return { ok: false, reason: 'wrong_password', user };
+
     return { ok: true, user };
   }
 }

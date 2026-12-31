@@ -19,7 +19,7 @@ import {
 import { launchNodesOf } from './agent-launch';
 import { arrivingTextOf } from './document-feed';
 import { draftAfterRead, type Draft } from './draft';
-import { feedMessages } from './testing';
+import { answerDraft, callDraft, feedMessages } from './testing';
 import {
   canFork,
   documentCardOf,
@@ -29,6 +29,7 @@ import {
   trayEntries,
   waitingDecisions,
   type AnswerRefusedPartData,
+  type AppBuildData,
   type DocumentPartData,
   type EventPartData,
   type FeedMessage,
@@ -245,6 +246,7 @@ const ASKED = {
     },
   ],
 } satisfies Form;
+
 const askAnswer = (seq: number, callId: string): HistoryEntry =>
   historyEntry({
     kind: 'model_answer',
@@ -262,6 +264,7 @@ const askAnswer = (seq: number, callId: string): HistoryEntry =>
       ],
     },
   });
+
 const questionCard = (agentId: string) =>
   confirmation({
     decisionId: 'q1',
@@ -273,6 +276,7 @@ const questionCard = (agentId: string) =>
     content: ASKED,
     createdAt: fixtureTime(2.5),
   });
+
 /** The chat's decision on its `create_ticket` call: open, or approved and closed. */
 const ticketDecision = (open: boolean) =>
   confirmation({
@@ -296,11 +300,13 @@ const notice: HistoryEntry = {
   createdAt: fixtureTime(2),
   content: { text: 'Note for the model' },
 };
+
 const goOnNotice = (seq: number): HistoryEntry => ({
   ...notice,
   seq,
   content: { text: 'Go on', goesOn: true },
 });
+
 /** A refusal for want of the final subagent's completed report: the line names it from `missingReport`. */
 const reportNotice: HistoryEntry = {
   seq: 6,
@@ -311,6 +317,7 @@ const reportNotice: HistoryEntry = {
     missingReport: 'answer',
   },
 };
+
 const compaction: HistoryEntry = {
   seq: 3,
   kind: 'compaction',
@@ -337,28 +344,6 @@ const sentLocally: OptimisticEntry = {
   first: false,
   createdAt: fixtureTime(9),
 };
-
-/** A draft with only the answer's text, as a text part at offset 0 makes it. */
-const answerDraft = (text: string): Draft => ({
-  text,
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: 0,
-  reasoningAt: null,
-  calls: [],
-});
-
-/** A draft with only tool calls being written: `[callId, tool, args]`, each started at 5. */
-const callDraft = (
-  ...calls: readonly [callId: string, tool: string, args: string][]
-): Draft => ({
-  text: '',
-  reasoning: '',
-  generationId: 'generation-1',
-  textAt: null,
-  reasoningAt: null,
-  calls: calls.map(([callId, tool, args]) => ({ callId, tool, args, at: 5 })),
-});
 
 /** The chat of a conversation whose root works; `agent_limit` — it waits for a place. */
 const workingChat = (waitReason: 'agent_limit' | null = null) => ({
@@ -851,15 +836,18 @@ describe('the feed build', () => {
       const messages = feedMessages(feedView, draft, optimistic);
 
       expect(summary(messages)).toEqual(feed);
+
       if (turn !== undefined) {
         const custom = messages.findLast((m) => m.id?.startsWith('turn-'))
           ?.metadata?.custom as FeedMessageMeta | undefined;
+
         expect(
           custom?.kind === 'answer'
             ? { seqs: custom.seqs, answerSeq: custom.answerSeq }
             : null,
         ).toEqual(turn);
       }
+
       expect(
         trayEntries(feedView, optimistic).entries.map((entry) => entry.id),
       ).toEqual(tray);
@@ -900,6 +888,7 @@ describe('the feed build', () => {
     'trayEntries counts the files of a message: $name',
     ({ pending, optimistic, tray }) => {
       const view = feedViewOf(conversationView({ entries: [], pending }));
+
       expect(
         trayEntries(view, optimistic).entries.map(({ text, files }) => ({
           text,
@@ -971,6 +960,7 @@ describe('the feed build', () => {
       const message = feedMessages(view, null, optimistic).find(
         (feedMessage) => feedMessage.id === id,
       );
+
       const carried = customOf(message)['files'] as FileSummary[] | undefined;
       expect(carried?.map((file) => file.name)).toEqual(files);
     },
@@ -979,11 +969,13 @@ describe('the feed build', () => {
   // a message's mentions as its pills show them and the tiles beside them.
   // Catches an unavailable mention that still leads to its thing, and a large snapshot's file shown as a tile.
   const outage = { kind: 'conversation' as const, id: fixtureId(7) };
+
   const snapshot = {
     title: 'Payment outage',
     text: null,
     fileId: fixtureId(9),
   };
+
   it.each([
     {
       name: 'a mention with its title leads to its thing',
@@ -1043,10 +1035,13 @@ describe('the feed build', () => {
           unavailableMentions: unavailable,
         }),
       );
+
       const custom = customOf(
         feedMessages(view).find((message) => message.id === 'seq-2'),
       );
+
       expect(custom['mentions']).toEqual([pill]);
+
       expect(
         (custom['files'] as FileSummary[]).map((file) => file.name),
       ).toEqual(tiles);
@@ -1131,11 +1126,13 @@ describe('the feed build', () => {
         }),
       ),
     );
+
     const call = messages
       .flatMap((message) =>
         typeof message.content === 'string' ? [] : message.content,
       )
       .find((part) => part.type === 'tool-call');
+
     expect(call?.type === 'tool-call' ? call.approval : null).toEqual(approval);
   });
 
@@ -1212,11 +1209,13 @@ describe('the feed build', () => {
           }),
         ),
       );
+
       const call = messages
         .flatMap((message) =>
           typeof message.content === 'string' ? [] : message.content,
         )
         .find((part) => part.type === 'tool-call');
+
       expect(
         call?.type === 'tool-call'
           ? {
@@ -1276,6 +1275,7 @@ describe('the feed build', () => {
         resolvedAt: fixtureTime(2.4),
       },
     );
+
     const messages = feedMessages(
       feedViewOf(
         conversationView({
@@ -1288,11 +1288,13 @@ describe('the feed build', () => {
         }),
       ),
     );
+
     const call = messages
       .flatMap((message) =>
         typeof message.content === 'string' ? [] : message.content,
       )
       .find((part) => part.type === 'tool-call');
+
     expect(
       call?.type === 'tool-call'
         ? Reflect.get(Object(call.artifact), 'savedRecord')
@@ -1341,6 +1343,7 @@ describe('the feed build', () => {
       result,
       artifact: { server: null, outcome },
     };
+
     expect(documentCardOf(call, 'thread')).toEqual(card);
   });
 
@@ -1429,21 +1432,26 @@ describe('the feed build', () => {
         hasOlder: row.hasOlder ?? false,
       }),
     );
+
     const turns = feedMessages(view).flatMap((feedMessage) => {
       if (!feedMessage.id?.startsWith('turn-')) return [];
+
       const plan = partsOf(feedMessage).flatMap((part) =>
         part.type === 'tool-call' &&
         (part.artifact as ToolCallArtifact).firstTaskListCall === true
           ? [`plan:${part.toolCallId}`]
           : [],
       );
+
       const timing = feedMessage.metadata?.timing;
+
       const time =
         timing?.totalStreamTime === undefined
           ? []
           : [
               `time:${seconds(timing.streamStartTime)}+${timing.firstTokenTime === undefined ? '-' : timing.firstTokenTime / 1000}+${timing.totalStreamTime / 1000}`,
             ];
+
       return [[feedMessage.id, ...plan, ...time].join(' ')];
     });
 
@@ -1477,15 +1485,19 @@ describe('the feed build', () => {
         ],
       }),
     );
+
     const calls = feedMessages(view)
       .flatMap(partsOf)
       .flatMap((part) => {
         if (part.type !== 'tool-call') return [];
+
         const { startedAt, completedAt } = part.timing ?? {};
         const { agentIds, reports } = part.artifact as ToolCallArtifact;
+
         const reported = reports?.map(
           ({ agentId, text }) => `${agentId}:${text}`,
         );
+
         return [
           `${part.toolCallId} ${startedAt === undefined ? '-' : seconds(startedAt)}-${completedAt === undefined ? '' : seconds(completedAt)} ${agentIds?.join(',') ?? '-'} ${reported?.join(',') ?? '-'}`,
         ];
@@ -1500,6 +1512,7 @@ describe('the feed build', () => {
     ...answerDraft('Note '),
     calls: callDraft(['c8', 'create_app', '{"name":"Errors"}']).calls,
   };
+
   it.each<{ name: string; atStart: Draft; atEnd: Draft; feed: string[] }>([
     {
       name: "a late delta or call's part after the stored answer is dropped by the next read that finds the chat idle",
@@ -1591,6 +1604,7 @@ describe('the feed build', () => {
     },
   ])('the feed sets mcp.app for $name', ({ outcome, resourceUri, app }) => {
     const call = { callId: 'c1', tool: 'show_ticket_card', server: 'tracker' };
+
     const view = feedViewOf(
       conversationView({
         entries: [
@@ -1611,9 +1625,11 @@ describe('the feed build', () => {
         ],
       }),
     );
+
     const parts = feedMessages(view).flatMap((message) =>
       typeof message.content === 'string' ? [] : message.content,
     );
+
     const part = parts.find((p) => p.type === 'tool-call');
     expect(part?.type === 'tool-call' ? part.mcp?.app : null).toEqual(app);
   });
@@ -1633,8 +1649,10 @@ describe('the feed build', () => {
         },
       },
     });
+
     const ask = (seq: number): HistoryEntry =>
       historyEntry({ kind: 'user_message', seq });
+
     const retrain = (
       seq: number,
       outcome: 'success' | 'refused',
@@ -1642,6 +1660,7 @@ describe('the feed build', () => {
       answer(seq, [[`r${seq}`, 'retrain']]),
       result(seq + 1, `r${seq}`, 'retrain', outcome),
     ];
+
     const trainingView = (
       entries: HistoryEntry[],
       {
@@ -1666,6 +1685,7 @@ describe('the feed build', () => {
           },
         }),
       );
+
     /** Each message's id with its training cards as `card:<number>:<name>:<last>:<result version>` and result lines. */
     const cards = (view: ReturnType<typeof trainingView>) =>
       feedMessages(view).map((feedMessage) =>
@@ -1678,10 +1698,12 @@ describe('the feed build', () => {
                 `card:${data.number}:${data.name}:${data.last}:${data.result?.recommended[0]?.version ?? '-'}`,
               ];
             }
-            if (part.type === 'data-training-round')
+            if (part.type === 'data-training-round') {
               return [
                 `result:${(part.data as TrainingRoundPartData).result?.recommended[0]?.version ?? 'none'}`,
               ];
+            }
+
             return [];
           }),
         ].join(' '),
@@ -1774,6 +1796,7 @@ describe('the feed build', () => {
           content: { text: 'No version', trainingRound: null },
         },
       ]);
+
       expect(summary(feedMessages(view)).at(-1)).toBe(
         'turn-1 text~ tool:search#c1 text data-training-round',
       );
@@ -1815,6 +1838,7 @@ describe('waitingDecisions', () => {
     },
   ])('$name', ({ decisions, stack }) => {
     const view = feedViewOf(conversationView({ decisions }));
+
     expect(
       waitingDecisions(view).map((decision) => decision.decisionId),
     ).toEqual(stack);
@@ -1923,6 +1947,7 @@ describe('launchNodesOf', () => {
 describe('newDividerSeq', () => {
   const ownMessage = (seq: number) =>
     historyEntry({ kind: 'user_message', seq });
+
   const dividerOf = (
     entries: HistoryEntry[],
     range: { afterSeq: number; throughSeq: number },
@@ -1990,6 +2015,7 @@ describe('a failed event carries the model of the failed call', () => {
       seq: 2,
       content: { event: 'failed', reason, model },
     });
+
   it.each([
     {
       name: 'a provider failure of the root is a reply error with the event model',
@@ -2025,21 +2051,33 @@ describe('a failed event carries the model of the failed call', () => {
     const message = feedMessages(view).find(
       (candidate) => candidate.id === 'turn-1',
     );
+
     const status = message?.status;
+
     const part =
       message === undefined
         ? undefined
         : partsOf(message).find((each) => each.type === 'data-event');
+
     const line =
       part?.type === 'data-event'
         ? (part.data as EventPartData).model
         : undefined;
+
     expect({
       ...(status?.type === 'incomplete' && { error: status.error }),
       ...(line !== undefined && { line }),
     }).toEqual(expected);
   });
 });
+
+function previewLabel(preview: AppBuildData['preview']): string {
+  if (preview === null) return '';
+
+  return 'program' in preview
+    ? ` [${preview.program}]`
+    : ` [${preview.appId} + ${preview.patch}]`;
+}
 
 // A build group of a turn is one app card on its first
 // call. Catches an attempt to fix errors drawing a second card, a refusal to a non-owner drawing a card, and an unsaved
@@ -2050,6 +2088,7 @@ describe('app build groups', () => {
     tool: 'create_app' | 'edit_app',
     args: Record<string, unknown>,
   ];
+
   const appAnswer = (seq: number, calls: readonly AppCall[]): HistoryEntry =>
     historyEntry({
       kind: 'model_answer',
@@ -2065,6 +2104,7 @@ describe('app build groups', () => {
         })),
       },
     });
+
   /** The call's result: saved as `[appId, version]`, else refused with the reason. */
   const appResult = (
     seq: number,
@@ -2087,16 +2127,19 @@ describe('app build groups', () => {
             }),
       },
     });
+
   const create = (callId: string): AppCall => [
     callId,
     'create_app',
     { name: 'Errors' },
   ];
+
   const edit = (callId: string, appId: string): AppCall => [
     callId,
     'edit_app',
     { appId },
   ];
+
   const done = turnAnswer(20);
 
   it.each<{
@@ -2228,23 +2271,24 @@ describe('app build groups', () => {
         entries: [task, ...entries],
       }),
     );
+
     const drawn = feedMessages(view, draft)
       .flatMap(partsOf)
       .flatMap((part) => {
-        if (part.type !== 'tool-call' || part.toolName === 'find_runbooks')
+        if (part.type !== 'tool-call' || part.toolName === 'find_runbooks') {
           return [];
+        }
+
         const card = (part.artifact as ToolCallArtifact).appBuild;
         if (card === undefined) return [part.toolCallId];
+
         const saved =
           card.saved === null
             ? '-'
             : `v${card.saved.version}${card.saved.edited ? '-edited' : ''}`;
-        const preview =
-          card.preview === null
-            ? ''
-            : 'program' in card.preview
-              ? ` [${card.preview.program}]`
-              : ` [${card.preview.appId} + ${card.preview.patch}]`;
+
+        const preview = previewLabel(card.preview);
+
         return [
           `${part.toolCallId} ${card.appId ?? '-'} ${card.stage} ${saved} ${card.name ?? '-'}${preview}`,
         ];
@@ -2263,6 +2307,7 @@ describe('the reasoning a going turn stands on is marked running', () => {
     reasoning: 'Check',
     reasoningAt: 4,
   };
+
   /** A stored answer with reasoning, without calls; the report after it keeps its turn open. */
   const thought = (text: string): HistoryEntry[] => [
     historyEntry({
@@ -2333,6 +2378,7 @@ describe('the reasoning a going turn stands on is marked running', () => {
         decisions: waits ? [ticketDecision(true)] : [],
       }),
     );
+
     const running = feedMessages(view, draft)
       .flatMap(partsOf)
       .flatMap((part) =>

@@ -9,7 +9,6 @@ import {
 } from '@overture-os/contracts';
 import { Db, type RuntimeTaskRow } from '@overture-os/db';
 
-import { CrashPoints } from '../crash-points';
 import { RuntimeError } from '../errors';
 import {
   Inbox,
@@ -153,7 +152,6 @@ export class StepCommitter {
     @Inject(Inbox) private readonly inbox: Inbox,
     @Inject(TaskEnder) private readonly ender: TaskEnder,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
-    @Inject(CrashPoints) private readonly crashPoints: CrashPoints,
     @Inject(RUNTIME_CONFIG) config: RuntimeConfig,
   ) {
     this.inboxPayloadMaxBytes = config.inboxPayloadMaxBytes;
@@ -164,11 +162,11 @@ export class StepCommitter {
    * task ({@link fail}); a database unavailable on every retry leaves the step to the recovery sweeper.
    */
   async commit(step: TaskStepContext, result: StepResult): Promise<void> {
-    const { crashPoints } = this;
     const { logger } = step;
-    crashPoints.hit('step.before-commit');
+
     for (let attempt = 0; attempt <= COMMIT_RETRIES; attempt += 1) {
       const startedAt = Date.now();
+
       try {
         const outcome = await this.commitOnce(step, result);
         const durationMs = Date.now() - startedAt;
@@ -177,10 +175,12 @@ export class StepCommitter {
             'step result rejected: the attempt is no longer current',
             { outcome: result.outcome, durationMs },
           );
+
           return;
         }
-        crashPoints.hit('step.after-commit');
+
         this.ender.cutOff(outcome.stopped, 'stopped');
+
         // After the commit: one record for the children created, the question asked, the step, one per task ended.
         if (outcome.children.length > 0) {
           logger.info('child tasks created in step', {
@@ -201,17 +201,22 @@ export class StepCommitter {
             askerId: step.taskId,
           });
         }
+
         logger.info(
           'step committed',
           stepCommittedFields(step, result, outcome, durationMs),
         );
-        for (const record of outcome.ends.map(taskEndLog))
+
+        for (const record of outcome.ends.map(taskEndLog)) {
           logger[record.level]('task ended', record.fields);
+        }
+
         return;
       } catch (error) {
         const invalid =
           error instanceof InvalidStepResultError ||
           error instanceof RuntimeError;
+
         if (invalid || !mustRetryTransaction(error)) {
           return this.fail(
             step,
@@ -220,6 +225,7 @@ export class StepCommitter {
             startedAt,
           );
         }
+
         logger.warn('step commit transaction failed', {
           outcome: result.outcome,
           commitTry: attempt + 1,
@@ -228,6 +234,7 @@ export class StepCommitter {
         });
       }
     }
+
     logger.error('step commit abandoned to the recovery sweeper', {
       outcome: result.outcome,
       retries: COMMIT_RETRIES,
@@ -238,27 +245,31 @@ export class StepCommitter {
     step: TaskStepContext,
     result: StepResult,
   ): Promise<CommittedStep | typeof REJECTED> {
-    const { db, tasks, inbox, crashPoints } = this;
-    return db.transaction(async () => {
+    return this.db.transaction(async () => {
       // The step's first write is of its own row: a stop, an interrupt or a message of this task
       // comes entirely before this commit or entirely after it.
-      const task = await tasks.hold({
+      const task = await this.tasks.hold({
         taskId: step.taskId,
         from: [running],
         attempt: step.attempt,
       });
+
       if (!task) return REJECTED;
+
       this.checkOutcome(result);
 
       // Collected by this run of the transaction only: a retry starts from none.
       const effects = this.effects(task, result.outcome);
       if (result.commit) {
         await result.commit(effects.api);
+
         if (effects.state.problem !== undefined) {
           throw new InvalidStepResultError(effects.state.problem);
         }
       }
+
       const { children, sent, question } = effects.state;
+
       const written: Omit<CommittedStep, 'row'> = {
         children,
         sent,
@@ -266,8 +277,8 @@ export class StepCommitter {
         stopped: [],
         ends: [],
       };
-      crashPoints.hit('step.inside-commit');
-      await inbox.markDelivered(task, step.messages);
+
+      await this.inbox.markDelivered(task, step.messages);
 
       const stepFields: TaskValues = {
         stepNo: task.stepNo + 1,
@@ -286,6 +297,7 @@ export class StepCommitter {
           fields: stepFields,
           cause: 'step',
         });
+
         return {
           ...written,
           row: ended.row,
@@ -302,23 +314,26 @@ export class StepCommitter {
         // The wake-up rule decides which `child_finished` wakes the task — of an
         // awaited child or of the question; messages pending now or arriving meanwhile come with
         // the wake-up to the next step.
-        const row = await writeHeld(tasks, task, {
+        const row = await writeHeld(this.tasks, task, {
           kind: 'wait',
           reason: childrenReason,
           fields: stepFields,
         });
+
         return { ...written, row };
       }
 
-      const pending = await inbox.loadPending(task.taskId);
+      const pending = await this.inbox.loadPending(task.taskId);
       const waits = result.outcome === 'wait' && pending.length === 0;
+
       const row = await writeHeld(
-        tasks,
+        this.tasks,
         task,
         waits
           ? { kind: 'wait', reason: messages, fields: stepFields }
           : { kind: 'set', status: queued, fields: stepFields },
       );
+
       return { ...written, row };
     });
   }
@@ -326,6 +341,7 @@ export class StepCommitter {
   /** The checks of the result itself; a broken one rolls the commit back. */
   private checkOutcome(result: StepResult): void {
     const max = this.inboxPayloadMaxBytes;
+
     switch (result.outcome) {
       case 'complete': {
         const bytes = jsonByteLength(result.result ?? null);
@@ -334,6 +350,7 @@ export class StepCommitter {
             `result is ${bytes} bytes, over ${max}`,
           );
         }
+
         return;
       }
       case 'fail': {
@@ -341,11 +358,13 @@ export class StepCommitter {
           reason: result.reason,
           message: result.message,
         });
+
         if (bytes > max) {
           throw new InvalidStepResultError(
             `failure is ${bytes} bytes, over ${max}`,
           );
         }
+
         return;
       }
       default:
@@ -361,23 +380,26 @@ export class StepCommitter {
     task: RuntimeTaskRow,
     outcome: StepResult['outcome'],
   ): { api: StepEffects; state: EffectsState } {
-    const { db, handlers, tasks, inbox, inboxPayloadMaxBytes } = this;
     const state: EffectsState = {
       problem: undefined,
       children: [],
       sent: [],
       question: undefined,
     };
+
     /** Set before the first write of `ask`, so a second call in parallel is refused too. */
     let asked = false;
+
     const invalid = (problem: string): never => {
       state.problem ??= problem;
       throw new InvalidStepResultError(problem);
     };
+
     /** The child's input as its handler parsed it. */
     const checkChild = ({ type, input }: ChildTask): ChildTask => {
-      const handler = handlers.get(type);
+      const handler = this.handlers.get(type);
       if (!handler) return invalid(`unknown child task type "${type}"`);
+
       const parsed = handler.inputSchema.safeParse(input);
       if (!parsed.success) {
         const [issue] = parsed.error.issues;
@@ -385,21 +407,27 @@ export class StepCommitter {
           `input of child type "${type}" rejected at ${issue.path.join('.')}: ${issue.message}`,
         );
       }
+
       return { type, input: parsed.data };
     };
+
     /** An awaited child only with `wait`. */
     const checkAwaited = (child: ChildTask): boolean => {
       if (child.awaited !== true) return false;
-      if (outcome !== 'wait')
+      if (outcome !== 'wait') {
         return invalid(
           `an awaited child needs the outcome wait, not ${outcome}`,
         );
+      }
+
       return true;
     };
+
     const insertChild = async (child: ChildTask): Promise<string> => {
       const awaited = checkAwaited(child);
       const { type, input } = checkChild(child);
-      const row = await tasks.insert({
+
+      const row = await this.tasks.insert({
         taskId: randomUUID(),
         type,
         ownerId: task.ownerId,
@@ -410,45 +438,58 @@ export class StepCommitter {
         // The `step_no` this commit writes to the parent.
         awaitedStep: awaited ? task.stepNo + 1 : null,
       });
+
       state.children.push(row);
       return row.taskId;
     };
+
     /** Only with `wait` or `continue`, one per commit, the payload within `INBOX_PAYLOAD_MAX_BYTES`. */
     const checkQuestion = (question: Question): Question => {
-      if (outcome !== 'wait' && outcome !== 'continue')
+      if (outcome !== 'wait' && outcome !== 'continue') {
         return invalid(
           `a question needs the outcome wait or continue, not ${outcome}`,
         );
+      }
       if (asked) return invalid('a commit asks at most one question');
+
       const payload = question.payload ?? null;
       const bytes = jsonByteLength(payload);
-      if (bytes > inboxPayloadMaxBytes) {
+      if (bytes > this.inboxPayloadMaxBytes) {
         return invalid(
-          `question payload is ${bytes} bytes, over ${inboxPayloadMaxBytes}`,
+          `question payload is ${bytes} bytes, over ${this.inboxPayloadMaxBytes}`,
         );
       }
+
       return { kind: question.kind, payload };
     };
+
     const insertQuestion = async (question: Question): Promise<string> => {
       const input = checkQuestion(question);
       asked = true;
       // The `step_no` this commit writes to the parent; with `continue` the parent is queued, not held.
-      const row = await tasks.insertQuestion(task, input, task.stepNo + 1);
+      const row = await this.tasks.insertQuestion(task, input, task.stepNo + 1);
       state.question = { questionId: row.taskId, kind: input.kind };
       return row.taskId;
     };
+
     const api: StepEffects = {
       spawn: (child) => insertChild(child),
       ask: (question) => insertQuestion(question),
       enqueue: async (message: EnqueueMessage): Promise<EnqueuedMessage> => {
         const reserved = reservedKindProblem(message.kind);
         if (reserved !== undefined) return invalid(reserved);
-        const tooLarge = payloadTooLarge(message.payload, inboxPayloadMaxBytes);
+
+        const tooLarge = payloadTooLarge(
+          message.payload,
+          this.inboxPayloadMaxBytes,
+        );
+
         if (tooLarge) {
           state.problem ??= tooLarge.message;
           throw tooLarge;
         }
-        const inserted = await inbox.insertMessage({
+
+        const inserted = await this.inbox.insertMessage({
           recipientId: message.recipientId,
           ownerId: task.ownerId,
           kind: message.kind,
@@ -457,6 +498,7 @@ export class StepCommitter {
           revivedInput: message.revivedInput,
           wakesAwaiting: message.wakesAwaiting ?? false,
         });
+
         state.sent.push({
           messageId: inserted.messageId,
           kind: message.kind,
@@ -464,6 +506,7 @@ export class StepCommitter {
           revive: message.revive ?? false,
           recipientStatus: inserted.recipient.status,
         });
+
         return { messageId: inserted.messageId, seq: inserted.seq };
       },
       savepoint: async (fn) => {
@@ -474,8 +517,10 @@ export class StepCommitter {
           question: state.question,
           asked,
         };
-        const outcome = await inSavepoint(db, fn);
+
+        const outcome = await inSavepoint(this.db, fn);
         if (outcome.ok) return outcome;
+
         state.children.length = before.children;
         state.sent.length = before.sent;
         state.question = before.question;
@@ -483,6 +528,7 @@ export class StepCommitter {
         return outcome;
       },
     };
+
     return { api, state };
   }
 
@@ -497,6 +543,7 @@ export class StepCommitter {
     startedAt: number,
   ): Promise<void> {
     const { logger } = step;
+
     const ended = await withTxRetry(
       { db: this.db, logger, operation: 'step.fail', taskId: step.taskId },
       async () => {
@@ -505,7 +552,9 @@ export class StepCommitter {
           from: [running],
           attempt: step.attempt,
         });
+
         if (!task) return undefined;
+
         return this.ender.end(task, {
           status: failed,
           failure: { reason, message: failureMessage(error) },
@@ -520,15 +569,19 @@ export class StepCommitter {
       logger.error('step failure not written', { reason, error });
       throw writeError;
     });
+
     const fields = { reason, durationMs: Date.now() - startedAt, error };
     if (!ended) {
       logger.warn('step failure rejected: the attempt is no longer current', {
         ...fields,
         outcome: 'rejected',
       });
+
       return;
     }
+
     this.ender.cutOff(ended.stopped, 'stopped');
+
     logger.error('step failed: task failed', {
       ...fields,
       outcome: ended.row.status,
@@ -536,7 +589,9 @@ export class StepCommitter {
         stoppedIds: ended.stopped.map((task) => task.taskId),
       }),
     });
-    for (const record of ended.ends.map(taskEndLog))
+
+    for (const record of ended.ends.map(taskEndLog)) {
       logger[record.level]('task ended', record.fields);
+    }
   }
 }

@@ -3,7 +3,7 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import type { MarkdownTextPrimitiveProps } from '@assistant-ui/react-markdown';
 
-import { Skeleton } from '../../../skeleton';
+import { Skeleton } from '../../../elements';
 import { visualizationLanguages } from '../inline-vis/inline-visualization';
 
 import { MarkdownText } from './markdown-text';

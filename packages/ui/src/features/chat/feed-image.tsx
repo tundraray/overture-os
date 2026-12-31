@@ -6,17 +6,19 @@ import { useTranslations } from 'use-intl';
 import { fileContentUrl } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { FileName, MessageAttachments } from '../../conversation-file';
-import { EnlargedImage } from '../../enlarged-image';
-import { formatFileSize } from '../../formats';
-import { ImageFilename, ImagePreview, ImageRoot } from '../../image';
 import {
+  EnlargedImage,
+  FileName,
+  ImageFilename,
+  ImagePreview,
+  ImageRoot,
+  MessageAttachments,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../tooltip';
-import { cn } from '../../utils';
+} from '../../elements';
+import { cn, formatFileSize } from '../../lib';
 
 import { FileOpenTarget } from './conversation-file';
 import { useThreadFiles } from './files-tab';
@@ -45,13 +47,16 @@ export function FeedImage({
   const download = useFileDownload();
   const [failed, setFailed] = useState(false);
   const files = useThreadFiles(failed ? threadId : null);
+
   const deleted =
     failed && files.data?.files.every((one) => one.id !== file.id);
+
   const src = fileContentUrl(file.id);
   const t = useTranslations('chat.files');
   const tFormats = useTranslations('formats');
   const [enlarged, setEnlarged] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+
   const name = (
     <ImageFilename aria-hidden className="w-full">
       <FileName
@@ -60,7 +65,8 @@ export function FeedImage({
       />
     </ImageFilename>
   );
-  if (deleted)
+
+  if (deleted) {
     return (
       <div
         role="group"
@@ -73,6 +79,8 @@ export function FeedImage({
         {name}
       </div>
     );
+  }
+
   return (
     <>
       <TooltipProvider>

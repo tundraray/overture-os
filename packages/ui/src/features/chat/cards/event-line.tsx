@@ -9,7 +9,7 @@ import {
   GitBranchIcon,
   PlayIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import {
@@ -30,21 +30,25 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AgentStatus,
+  Button,
+  HistoryMark,
+  MarkLine,
+  QuotaFailureLine,
+  quotaRowOf,
+  type MarkEvent,
+} from '../../../elements';
+import {
+  cn,
   failureReasonText,
+  formatListTime,
   providerFailureHint,
   providerFailureText,
-} from '../../../agent-format';
-import { AgentStatus } from '../../../agent-status';
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
-import { formatListTime } from '../../../formats';
-import { HistoryMark, MarkLine, type MarkEvent } from '../../../history-mark';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useConversationName } from '../../../lib/shell/use-assistant';
-import { QuotaFailureLine, quotaRowOf } from '../../../quota-failure';
-import { ShellLink } from '../../../shell-link';
-import { useResource } from '../../../use-resource';
-import { cn } from '../../../utils';
+  useLogger,
+  useResource,
+} from '../../../lib';
+import { useConversationName, useShellServices } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useTakesMessages } from '../thread/thread-context';
@@ -86,14 +90,17 @@ export function EventLine({ data }: { data: EventPartData }) {
     );
   }
 
-  if (event === 'failed' && reason === 'quota_exhausted')
+  if (event === 'failed' && reason === 'quota_exhausted') {
     return <QuotaFailure data={data} />;
+  }
 
-  if (event === 'failed' && isProviderFailureReason(reason))
+  if (event === 'failed' && isProviderFailureReason(reason)) {
     return <ProviderFailureLine data={data} reason={reason} />;
+  }
 
-  if (event === 'failed' && reason === 'cli_hook_blocked')
+  if (event === 'failed' && reason === 'cli_hook_blocked') {
     return <HookBlockedLine data={data} />;
+  }
 
   if (event === 'failed') {
     const { text, hint } = failureReasonText(t, reason);
@@ -109,6 +116,7 @@ export function EventLine({ data }: { data: EventPartData }) {
   }
 
   const interruption = CliInterruptionSchema.safeParse(reason).data;
+
   const line = (
     <AgentStatus
       variant="event"
@@ -121,7 +129,8 @@ export function EventLine({ data }: { data: EventPartData }) {
       at={createdAt}
     />
   );
-  if (interruption === 'computer_offline')
+
+  if (interruption === 'computer_offline') {
     return (
       <div className="flex min-w-0 flex-col">
         {line}
@@ -130,8 +139,10 @@ export function EventLine({ data }: { data: EventPartData }) {
         </p>
       </div>
     );
+  }
   // A CLI's conversation goes on with the user's own message.
   if (!STOP_EVENTS.has(event) || executor !== null) return line;
+
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
       {line}
@@ -169,10 +180,13 @@ function ContinueButton() {
   const running = useAuiState((s) => s.thread.isRunning);
   const takesMessages = useTakesMessages();
   const [sending, setSending] = useState(false);
-  if (feed === null || !takesMessages || !isLast || running || sending)
+  if (feed === null || !takesMessages || !isLast || running || sending) {
     return null;
+  }
+
   const send = async () => {
     setSending(true);
+
     try {
       await feed.send(t('message'));
     } catch {
@@ -181,6 +195,7 @@ function ContinueButton() {
       setSending(false);
     }
   };
+
   return (
     <Button
       variant="outline"
@@ -206,35 +221,41 @@ const DIVIDER_LINE = 'bg-border-seam h-px min-w-4 flex-1 max-sm:hidden';
 function ForkDivider({ at }: { at: string }) {
   const t = useTranslations('agents.fork');
   const format = useFormatter();
+
   const forkedFrom = useFeedSelector(
     (state) =>
       state.view?.kind === 'thread' ? state.view.thread.forkedFrom : null,
     null,
   );
+
   const imported = forkedFrom?.threadId === null;
   const sourceId = forkedFrom?.threadId ?? null;
   const sourceTitle = forkedFrom?.title ?? null;
   const Icon = imported ? FileUpIcon : GitBranchIcon;
+
+  const source = (): ReactNode => {
+    if (imported) return t('imported');
+    if (sourceId === null || sourceTitle === null) return t('fromDeleted');
+
+    return t.rich('from', {
+      title: sourceTitle,
+      link: (chunks) => (
+        <ShellLink
+          href={threadPath(sourceId)}
+          className="rounded-sm underline-offset-2 hover:underline"
+        >
+          {chunks}
+        </ShellLink>
+      ),
+    });
+  };
+
   return (
     <div data-slot="feed-divider" className={DIVIDER_CLASS}>
       <span aria-hidden className={DIVIDER_LINE} />
       <p className="text-muted-foreground max-w-full text-center text-caption font-medium">
         <Icon aria-hidden className="me-1 inline size-3.5 align-[-2px]" />
-        {imported
-          ? t('imported')
-          : sourceId === null || sourceTitle === null
-            ? t('fromDeleted')
-            : t.rich('from', {
-                title: sourceTitle,
-                link: (chunks) => (
-                  <ShellLink
-                    href={threadPath(sourceId)}
-                    className="rounded-sm underline-offset-2 hover:underline"
-                  >
-                    {chunks}
-                  </ShellLink>
-                ),
-              })}
+        {source()}
         {' · '}
         <time dateTime={at} className="tabular-nums">
           {formatListTime(format, at)}
@@ -281,6 +302,7 @@ export function NewsLine({ data }: { data: NewsPartData }) {
   const t = useTranslations('agents.news');
   const nameOf = useConversationName();
   const { conversationId, title, event, createdAt } = data;
+
   const text = t.rich(event, {
     name: nameOf({ id: conversationId, title }),
     link: (chunks) => (
@@ -292,6 +314,7 @@ export function NewsLine({ data }: { data: NewsPartData }) {
       </ShellLink>
     ),
   });
+
   return <MarkLine Icon={BellIcon} text={text} at={createdAt} />;
 }
 
@@ -324,25 +347,32 @@ function QuotaFailure({ data }: { data: EventPartData }) {
   const { createdAt, model } = data;
   const { feedModels } = useShellServices();
   const logger = useLogger();
+
   // An event without the failed call's model has no row to read.
   const read = useResource(
     () => (model === null ? Promise.resolve(null) : feedModels()),
     model ?? '',
     'feed: quota failure',
   );
+
   const models = read.data ?? null;
+
   const row =
     model === null || models === null
       ? null
       : quotaRowOf(models, model, createdAt);
+
   const missingRow = models !== null && row === null;
+
   useEffect(() => {
-    if (missingRow)
+    if (missingRow) {
       logger.warn("feed: quota failure without the model's spent row", {
         model,
         at: createdAt,
       });
+    }
   }, [missingRow, model, createdAt, logger]);
+
   return (
     <QuotaFailureLine
       at={createdAt}
@@ -370,6 +400,7 @@ function ProviderFailureLine({
   const t = useTranslations('errors');
   const { feedModels } = useShellServices();
   const read = useResource(feedModels, model ?? '', 'feed: provider failure');
+
   const names: ModelNames | undefined =
     read.data === undefined ? undefined : { models: read.data.models };
 

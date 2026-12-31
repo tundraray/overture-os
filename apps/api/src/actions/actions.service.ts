@@ -23,8 +23,7 @@ import {
   type SentChangeRow,
 } from '@overture-os/db';
 
-import { apiError } from '../common/api-error';
-import { decodeCursor, pageOf } from '../common/opaque-cursor';
+import { apiError, decodeCursor, pageOf } from '../common';
 
 const ActionCursorSchema = z.strictObject({
   sentMicros: z.number().int().nonnegative(),
@@ -87,16 +86,19 @@ export class ActionsService {
       cursor === undefined
         ? undefined
         : decodeCursor(cursor, ActionCursorSchema, invalidCursor);
+
     const rows = await this.messages.sentChanges(
       after,
       ADMIN_ACTION_PAGE_SIZE + 1,
     );
+
     const { page, nextCursor } = pageOf(
       rows,
       ADMIN_ACTION_PAGE_SIZE,
       ({ sentMicros, conversationId, seq }) =>
         ({ sentMicros, conversationId, seq }) satisfies SentChangePosition,
     );
+
     const calls = await this.codeCalls.externalOfRuns(
       page
         .filter(({ tool, server }) => isCodeRunCall(tool, server))
@@ -105,6 +107,7 @@ export class ActionsService {
           callId,
         })),
     );
+
     return {
       actions: page.map((row) =>
         toAdminAction(

@@ -38,10 +38,12 @@ export function withStoppedPairsReset(
 ): AttemptPair[] {
   return pairs.map((pair) => {
     if (pair.base !== null && pair.attempt !== null) return pair;
-    if (pair.judgeRunId !== null)
+    if (pair.judgeRunId !== null) {
       return statuses.get(pair.judgeRunId) === stopped
         ? { ...pair, judgeRunId: null }
         : pair;
+    }
+
     return pair.replayId !== null && statuses.get(pair.replayId) === stopped
       ? { ...pair, replayId: null, base: null, attempt: null }
       : pair;
@@ -62,7 +64,7 @@ export function withStoppedTestsReset(
   return tests.map((test) => {
     const slot = test.rounds[round - 1];
     if (slot?.runId == null || slot.verdict !== null) return test;
-    if (slot.judgeRunId !== null)
+    if (slot.judgeRunId !== null) {
       return statuses.get(slot.judgeRunId) === stopped
         ? {
             ...test,
@@ -72,6 +74,8 @@ export function withStoppedTestsReset(
             }),
           }
         : test;
+    }
+
     return statuses.get(slot.runId) === stopped
       ? { ...test, rounds: test.rounds.slice(0, round - 1) }
       : test;

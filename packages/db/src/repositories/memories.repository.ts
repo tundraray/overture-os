@@ -45,11 +45,10 @@ export interface ListedMemoryRow {
   readonly lastText: string;
 }
 
-/** A live record a memory search reads: its owner, description, current version and that version's text. */
+/** A live record a memory search reads, with its current version and that version's text; `agentId` is `null` for a user's. */
 export interface SearchableMemoryRow {
   readonly id: string;
   readonly agentId: string | null;
-  readonly userId: string | null;
   readonly description: string;
   readonly version: number;
   readonly text: string;
@@ -142,7 +141,6 @@ export class MemoriesRepository {
       .select({
         id: memories.id,
         agentId: memories.agentId,
-        userId: memories.userId,
         description: memories.description,
         version: memoryVersions.version,
         // A live version always has text.
@@ -163,6 +161,7 @@ export class MemoriesRepository {
       .from(memories)
       .innerJoin(memoryVersions, currentVersionOf)
       .where(and(ownedBy(owner), eq(memories.description, description)));
+
     return row;
   }
 
@@ -176,6 +175,7 @@ export class MemoriesRepository {
       .from(memories)
       .innerJoin(memoryVersions, currentVersionOf)
       .where(and(ownedBy(owner), eq(memories.id, id)));
+
     return row;
   }
 
@@ -194,6 +194,7 @@ export class MemoriesRepository {
             : [memories.userId, memories.description],
       })
       .returning({ id: memories.id });
+
     return row?.id;
   }
 
@@ -206,6 +207,7 @@ export class MemoriesRepository {
         target: [memoryVersions.memoryId, memoryVersions.version],
       })
       .returning({ version: memoryVersions.version });
+
     return rows.length > 0;
   }
 
@@ -227,6 +229,7 @@ export class MemoriesRepository {
         ),
       )
       .returning({ id: memories.id });
+
     return rows.length > 0;
   }
 
@@ -243,6 +246,7 @@ export class MemoriesRepository {
           eq(memoryVersions.version, version),
         ),
       );
+
     return row;
   }
 
@@ -269,6 +273,7 @@ export class MemoriesRepository {
       .orderBy(desc(memoryVersions.version))
       .limit(1)
       .as('last_with_text');
+
     return this.db.client
       .select({
         id: memories.id,

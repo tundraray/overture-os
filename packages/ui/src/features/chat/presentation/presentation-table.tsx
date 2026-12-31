@@ -28,6 +28,7 @@ function numberOf(cell: string): number | null {
 export function PresentationTable({ table }: { table: Table }) {
   const locale = useLocale();
   const [sort, setSort] = useState<Sort | null>(null);
+
   const rows =
     sort === null
       ? table.rows
@@ -35,18 +36,22 @@ export function PresentationTable({ table }: { table: Table }) {
           const left = a[sort.column] ?? '';
           const right = b[sort.column] ?? '';
           const [x, y] = [numberOf(left), numberOf(right)];
+
           const order =
             x !== null && y !== null
               ? x - y
               : left.localeCompare(right, locale, { numeric: true });
+
           return sort.direction === 'ascending' ? order : -order;
         });
-  const next = (column: number): Sort | null =>
-    sort?.column === column
-      ? sort.direction === 'ascending'
-        ? { column, direction: 'descending' }
-        : null
-      : { column, direction: 'ascending' };
+
+  const next = (column: number): Sort | null => {
+    if (sort?.column !== column) return { column, direction: 'ascending' };
+
+    return sort.direction === 'ascending'
+      ? { column, direction: 'descending' }
+      : null;
+  };
 
   return (
     <div className="overflow-x-auto">

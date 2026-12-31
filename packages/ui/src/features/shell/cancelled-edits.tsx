@@ -6,11 +6,18 @@ import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { parseShellRoute } from '@overture-os/client';
+import { parseShellRoute, type ShellRoute } from '@overture-os/client';
 
-import { useAppPath } from '../../app-platform';
-import type { EditDrafts } from '../../documents/edit-drafts';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useAppPath } from '../../lib';
+import { useShellServices, type EditDrafts } from '../../lib/shell';
+
+/** The conversation, project or document the route shows. */
+function placeOf(route: ShellRoute): string | number | undefined {
+  if (route.kind === 'chat') return route.threadId;
+  if (route.kind === 'project') return route.projectId;
+
+  return route.kind === 'document' ? route.documentId : undefined;
+}
 
 /**
  * The notices of cancelled edits of documents. They stand in the shell, not in the document's view, so an edit can be
@@ -18,23 +25,21 @@ import { useShellServices } from '../../lib/shell/shell-services';
  */
 export function CancelledEdits() {
   const route = parseShellRoute(useAppPath());
-  const place =
-    route.kind === 'chat'
-      ? route.threadId
-      : route.kind === 'project'
-        ? route.projectId
-        : route.kind === 'document'
-          ? route.documentId
-          : undefined;
+
+  const place = placeOf(route);
+
   const { editDrafts } = useShellServices();
   const cancelled = useStore(editDrafts, (state) => state.cancelled);
+
   useEffect(
     () => () => {
-      for (const key of Object.keys(editDrafts.getState().cancelled))
+      for (const key of Object.keys(editDrafts.getState().cancelled)) {
         editDrafts.dropCancelled(key);
+      }
     },
     [place, editDrafts],
   );
+
   return Object.keys(cancelled).map((key) => (
     <CancelledEdit key={key} draftKey={key} editDrafts={editDrafts} />
   ));
@@ -49,12 +54,15 @@ function CancelledEdit({
   editDrafts: EditDrafts;
 }) {
   const t = useTranslations('agents.documents.editor');
+
   useEffect(() => {
     // A notice taken off here says so a moment later, when another edit may already stand under the key.
     let current = true;
+
     const drop = (): void => {
       if (current) editDrafts.dropCancelled(draftKey);
     };
+
     const notice = toast(t('cancelled'), {
       action: {
         label: t('bringBack'),
@@ -67,10 +75,12 @@ function CancelledEdit({
       onAutoClose: drop,
       onDismiss: drop,
     });
+
     return () => {
       current = false;
       toast.dismiss(notice);
     };
   }, [editDrafts, draftKey, t]);
+
   return null;
 }

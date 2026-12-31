@@ -18,14 +18,9 @@ import {
   type PushOutcome,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { RadioGroupItem } from '../../radio-group';
-import { cn } from '../../utils';
+import { Button, Label, RadioGroupItem } from '../../elements';
+import { cn, settingsHeading, useAppPlatform } from '../../lib';
+import { useEnableNotifications, useShellServices } from '../../lib/shell';
 
 import { ChoiceGroup, focusChecked } from './choice-group';
 import { useDeviceLine, useDeviceLineText } from './device-line';
@@ -60,11 +55,13 @@ export function NotificationsSection({
   currentUser: CurrentUserStore;
 }) {
   const t = useTranslations('account.notifications');
+
   const {
     canEnableNotifications,
     notifications: appNotifications,
     logger,
   } = useAppPlatform();
+
   const { notifications } = useShellServices();
   const askBrowser = useEnableNotifications();
   const language = LanguageSchema.parse(useLocale());
@@ -112,7 +109,9 @@ export function NotificationsSection({
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
       testRef.current?.focus();
-    } else focusChecked(levelRef.current);
+    } else {
+      focusChecked(levelRef.current);
+    }
   }
 
   function reconnect(): void {
@@ -136,6 +135,7 @@ export function NotificationsSection({
       logger.error('account: test notification failed', { error });
       return 'sendFailed';
     }
+
     logger.info('account: test notification shown');
     return 'sentToWindows';
   }

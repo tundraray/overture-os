@@ -16,18 +16,16 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { Chip } from '../../../chip';
-import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
-import { focusShellTarget } from '../../../focus';
+import { Chip, FieldPill, mentionKey } from '../../../elements';
+import { focusShellTarget, useLogger } from '../../../lib';
 import {
+  selectMainItem,
   useBesideTab,
   useComposerFocusTarget,
-} from '../../../lib/shell/beside-tab';
-import { selectMainItem } from '../../../lib/shell/main-thread';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { FieldPill, mentionKey } from '../../../mention-pill';
+  useShellServices,
+  useThreadTaken,
+} from '../../../lib/shell';
+import { CLI_ICON, TEST_RUN_ICON } from '../../../shared';
 import { RecordLabel } from '../../library/record-label';
 import {
   CliBlocked,
@@ -101,23 +99,29 @@ export const SeededComposer: FC<{
 }> = ({ sendBlocked, placeholder, target }) => {
   const t = useTranslations('chat');
   const format = useFormatter();
+
   const { composerSeed, announcer, status, currentUser, panel } =
     useShellServices();
+
   const newThreadFailure = useStore(status, ({ newThreadSendFailure }) =>
     newThreadSendFailure?.target === target ? newThreadSendFailure : null,
   );
+
   const chips = useStore(
     composerSeed,
     (state) => state.chips.get(target) ?? NO_CHIPS,
   );
+
   const files = useStore(
     composerSeed,
     (state) => state.files.get(target) ?? NO_FILES,
   );
+
   const pills = useStore(
     composerSeed,
     (state) => state.pills.get(target) ?? NO_PILLS,
   );
+
   const cliChip = chips.find(isCliChip);
   const feedCli = useCli().executor;
   // The CLI the message goes to: the one a new chat starts with, or the conversation's own.
@@ -129,10 +133,12 @@ export const SeededComposer: FC<{
   const action = chips.find(isActionChip) ?? null;
   const records = chips.filter(isRecordChip);
   const onlyRecord = records.length === 1 ? records[0] : undefined;
+
   const capUsd = useStore(
     currentUser,
     (state) => state.user?.trainingCapUsd ?? null,
   );
+
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target, executor !== null);
   const focusTarget = useComposerFocusTarget();
@@ -141,27 +147,36 @@ export const SeededComposer: FC<{
   // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored. The
   // beside conversation's tab mounts its runtime and field anew for each conversation: its field is always its own.
   const beside = useBesideTab() !== null;
+
   const ownsField = useAuiState((s) => {
     const item = selectMainItem(s);
     if (item?.remoteId !== undefined) return item.remoteId === target;
+
     // While a page's first message creates its conversation, the runtime keeps that field for the new chat opened next.
     return isNewChatTarget(target);
   });
+
   const threadTaken = useThreadTaken(target);
   const model = useModelNodes(target);
   // the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
+
   useEffect(() => {
     const { announce } = announcer.getState();
+
     for (const chip of chips) {
       if (announcedChips.has(chip) || composerSeed.isSavedChip(chip)) continue;
+
       announcedChips.add(chip);
-      if (isActionChip(chip)) announce('announce.testRunInComposer');
-      else
+
+      if (isActionChip(chip)) {
+        announce('announce.testRunInComposer');
+      } else {
         announce('announce.chipInComposer', {
           kind: isCliChip(chip) ? 'agent' : chip.kind,
           name: chip.name,
         });
+      }
     }
   }, [announcer, chips, composerSeed]);
 
@@ -171,25 +186,63 @@ export const SeededComposer: FC<{
     announcer.setState({ queue: [] });
     focusShellTarget(focusTarget, logger);
   };
+
   const removePill = (pill: Pill): void => {
     composerSeed.removePill(target, pill.ref);
     focusShellTarget(focusTarget, logger);
   };
+
   const dismissMaterial = (): void => {
     panel.dismissMaterial();
     focusShellTarget(focusTarget, logger);
   };
+
   // Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
-  const removeLast =
-    lastPill === undefined
-      ? isSent(material)
-        ? dismissMaterial
-        : lastChip === undefined
-          ? undefined
-          : () => removeChip(lastChip)
-      : () => removePill(lastPill);
+
+  const lastRemoval = (): (() => void) | undefined => {
+    if (lastPill !== undefined) return () => removePill(lastPill);
+    if (isSent(material)) return dismissMaterial;
+
+    return lastChip === undefined ? undefined : () => removeChip(lastChip);
+  };
+
+  const removeLast = lastRemoval();
+
+  const fieldPlaceholder = (): string => {
+    if (action !== null) {
+      return t(
+        isNewChatTarget(target)
+          ? 'composer.testRun.placeholderNew'
+          : 'composer.testRun.placeholderThread',
+      );
+    }
+    if (plan) return t('composer.plan.placeholder');
+    if (onlyRecord !== undefined) {
+      return t('chipPlaceholder', {
+        kind: onlyRecord.kind,
+        name: onlyRecord.name,
+      });
+    }
+    if (cliChip === undefined) return placeholder;
+
+    return t('chipPlaceholder', { kind: 'agent', name: cliChip.name });
+  };
+
+  const belowField = (): ReactNode => {
+    if (executor === null) return model.quota;
+    if (cliChip === undefined) return <CliFolder target={target} />;
+
+    return (
+      <>
+        {blocked !== null && (
+          <CliBlocked chip={cliChip} unavailable={blocked} />
+        )}
+        <CliStart executor={executor} target={target} />
+      </>
+    );
+  };
 
   return (
     <Composer
@@ -198,24 +251,7 @@ export const SeededComposer: FC<{
         blocked !== null ||
         (!beside && (!ownsField || threadTaken))
       }
-      placeholder={
-        action === null
-          ? plan
-            ? t('composer.plan.placeholder')
-            : onlyRecord === undefined
-              ? cliChip === undefined
-                ? placeholder
-                : t('chipPlaceholder', { kind: 'agent', name: cliChip.name })
-              : t('chipPlaceholder', {
-                  kind: onlyRecord.kind,
-                  name: onlyRecord.name,
-                })
-          : t(
-              isNewChatTarget(target)
-                ? 'composer.testRun.placeholderNew'
-                : 'composer.testRun.placeholderThread',
-            )
-      }
+      placeholder={fieldPlaceholder()}
       newThreadFailure={newThreadFailure}
       textTarget={target}
       savedTarget={beside || ownsField ? target : undefined}
@@ -281,20 +317,7 @@ export const SeededComposer: FC<{
           ? undefined
           : t('composer.testRun.note', { cap: format.number(capUsd, 'usd') })
       }
-      below={
-        executor === null ? (
-          model.quota
-        ) : cliChip === undefined ? (
-          <CliFolder target={target} />
-        ) : (
-          <>
-            {blocked !== null && (
-              <CliBlocked chip={cliChip} unavailable={blocked} />
-            )}
-            <CliStart executor={executor} target={target} />
-          </>
-        )
-      }
+      below={belowField()}
       files={files}
       fileRow={
         <ComposerFileRow target={target} files={files} className="order-2" />
@@ -316,10 +339,12 @@ export const TrainerComposer: FC<{
   target: SeedTarget;
 }> = ({ sendBlocked, placeholder, target }) => {
   const { composerSeed } = useShellServices();
+
   const files = useStore(
     composerSeed,
     (state) => state.files.get(target) ?? NO_FILES,
   );
+
   const attach = useAttachFiles(target);
   const model = useModelNodes(target);
   return (

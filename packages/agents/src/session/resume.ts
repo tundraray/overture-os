@@ -37,6 +37,7 @@ export function resumeOf(
   targetParent?: Task | null,
 ): Pick<MessagePayload, 'resume'> {
   if (target.status !== stopped) return {};
+
   return {
     resume: {
       stopped: true,
@@ -60,6 +61,7 @@ export function stoppedTogether(
   parent: Task | null | undefined,
 ): boolean {
   if (parent?.status !== stopped) return false;
+
   return (
     parent.finishedAt !== null &&
     target.finishedAt !== null &&
@@ -77,5 +79,6 @@ export function stopEvent(
   const event = withParent
     ? HistoryEventSchema.enum.stopped_with_parent
     : HistoryEventSchema.enum.stopped;
+
   return { kind: 'event', content: { event, reason: null, model: null } };
 }

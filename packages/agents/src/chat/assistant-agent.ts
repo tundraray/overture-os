@@ -57,9 +57,11 @@ export class AssistantAgent extends ChatAgent {
   override async cardDescription(): Promise<string> {
     const { taskId } = this.task;
     const turn = await writtenTurn(this.history, taskId);
+
     const spoken = turn.some(
       ({ kind }) => kind === 'task' || kind === 'user_message',
     );
+
     const news = turn
       .flatMap((entry) =>
         entry.kind === 'notice' && entry.content.news !== undefined
@@ -67,11 +69,16 @@ export class AssistantAgent extends ChatAgent {
           : [],
       )
       .at(-1);
-    if (!spoken && news !== undefined)
+
+    if (!spoken && news !== undefined) {
       return descriptionOf(news.title ?? threadPath(news.conversationId));
+    }
+
     const last = await this.history.lastMessage(taskId);
-    if (last === undefined)
+    if (last === undefined) {
       throw new Error(`Assistant ${taskId} asks before any message`);
+    }
+
     const { text, files } = last.content;
     return descriptionOf(
       text.trim() === '' ? files.map(({ name }) => name).join(', ') : text,
@@ -114,10 +121,12 @@ export class AssistantAgent extends ChatAgent {
 
   override async activities({ taskId }: StepContext): Promise<ToldActivities> {
     const { ownerId } = this.caller;
+
     const [open, closed] = await Promise.all([
       this.activityRows.latestOpen(ownerId, OPEN_TOLD),
       this.activityRows.latestClosed(ownerId, CLOSED_TOLD),
     ]);
+
     return { rootId: taskId, open, closed };
   }
 

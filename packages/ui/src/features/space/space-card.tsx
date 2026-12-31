@@ -12,18 +12,16 @@ import {
 } from '@overture-os/client';
 import { threadPath, type SpaceItem } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { fileKindIcon } from '../../conversation-file';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { formatFileSize, formatListTime } from '../../formats';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { ShellLink } from '../../shell-link';
-import { StateBadge } from '../../state-badge';
+  fileKindIcon,
+  StateBadge,
+} from '../../elements';
+import { formatFileSize, formatListTime, useAppPlatform } from '../../lib';
+import { useSpaceFilter } from '../../lib/shell';
+import { RECORD_KIND_ICON, ShellLink } from '../../shared';
 import { useAppOwnerActions, type OwnApp } from '../apps/app-owner-actions';
 import { useFileDownload } from '../chat/open-file';
 import { GridCard, MenuTrigger } from '../library/record-card';
@@ -102,8 +100,10 @@ function FileCard({ item, onDeleted }: CardProps<'file'>) {
   const href = filePath(item.id, useSpaceFilter());
   const { id, title, mediaType, fileKind, size } = item;
   const noun = fileKind === 'image' ? 'image' : 'file';
+
   const save = () =>
     download({ id, name: title, mediaType, kind: fileKind, size });
+
   return (
     <GridCard
       Icon={noun === 'image' ? ImageIcon : fileKindIcon(title)}
@@ -166,6 +166,7 @@ function CardName({
   const t = useTranslations('space');
   const tLevel = useTranslations('library.share.level');
   const format = useFormatter();
+
   const facts = [
     ...(item.access === 'owner' ? [] : [item.owner.name]),
     ...(item.kind === 'document' && item.access !== 'owner'
@@ -173,6 +174,7 @@ function CardName({
       : []),
     formatListTime(format, item.updatedAt),
   ];
+
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <ShellLink
@@ -311,10 +313,12 @@ function OwnAppMenu({
   onDeleted: () => void;
 }) {
   const t = useTranslations('space.menu');
+
   const { refine, share, remove, dialogs } = useAppOwnerActions({
     record,
     onDeleted,
   });
+
   return (
     <>
       <CardMenu title={record.name} href={href}>

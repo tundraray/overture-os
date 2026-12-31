@@ -29,12 +29,15 @@ export async function passDueRows<Row>({
 }: DueRowsPass<Row>): Promise<boolean> {
   const startedAt = Date.now();
   let failed = 0;
+
   for (const row of due) {
     const claimStartedAt = Date.now();
+
     try {
       await claim(row);
     } catch (error) {
       failed += 1;
+
       logger.error(messages.failed, {
         ...fieldsOf(row),
         durationMs: Date.now() - claimStartedAt,
@@ -42,12 +45,15 @@ export async function passDueRows<Row>({
       });
     }
   }
+
   const more = due.length === limit && failed < due.length;
+
   logger.info(messages.pass, {
     due: due.length,
     failed,
     more,
     durationMs: Date.now() - startedAt,
   });
+
   return more;
 }

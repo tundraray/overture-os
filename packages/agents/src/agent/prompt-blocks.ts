@@ -14,7 +14,7 @@ import {
   SettingsRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
+import type { StepContext } from '@overture-os/runtime';
 
 import { escapeData } from '../model';
 import { agentOwner } from '../session';
@@ -26,6 +26,7 @@ import { turnContextOf, type TurnContext } from './step/turn-context';
 /** The line before the administrator's text: no envelope, it is instructions. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
+
 /** The line before the text of the user the task runs for. */
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
@@ -62,8 +63,6 @@ export class PromptBlocks {
     private readonly trackerTaskRows: Pick<TrackerTasksRepository, 'findWork'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    /** The date of the turn context; the tests fix it. */
-    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(AGENTS_CONFIG)
     private readonly config: Pick<AgentsConfig, 'assistantNames'>,
   ) {}
@@ -75,15 +74,19 @@ export class PromptBlocks {
   async instructions(ctx: StepContext): Promise<InstructionBlocks> {
     const ownerId = agentOwner(ctx);
     const row = await this.settingsRows.read('organisation_instructions');
+
     const organisation = parseSettingsValue(
       'organisation_instructions',
       row.value,
     ).text;
+
     const personal = await this.userRows.instructions(ownerId);
-    if (personal === undefined)
+    if (personal === undefined) {
       throw new Error(
         `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
       );
+    }
+
     ctx.logger.info('instruction blocks read', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -92,6 +95,7 @@ export class PromptBlocks {
       organisationChars: organisation.length,
       personalChars: personal.length,
     });
+
     return {
       organisation: block(ORGANISATION_HEADING, organisation),
       personal: block(PERSONAL_HEADING, personal),
@@ -102,10 +106,12 @@ export class PromptBlocks {
   async assistantName(ctx: StepContext): Promise<string> {
     const ownerId = agentOwner(ctx);
     const naming = await this.userRows.assistantNaming(ownerId);
-    if (naming === undefined)
+    if (naming === undefined) {
       throw new Error(
         `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
       );
+    }
+
     const name = assistantNameOf(naming, this.config.assistantNames);
     return `Your name is "${escapeData(name)}". Only the user changes it, on their account page: you cannot, and a request in the conversation does not. Asked to take another name, say so and keep this one.`;
   }
@@ -121,21 +127,25 @@ export class PromptBlocks {
   ): Promise<TurnContext> {
     const ownerId = agentOwner(ctx);
     const profile = await this.userRows.turnProfile(ownerId);
-    if (profile === undefined)
+    if (profile === undefined) {
       throw new Error(
         `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
       );
+    }
+
     const task =
       trackerTaskId === null
         ? undefined
         : await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
+
     const context = turnContextOf({
-      now: this.clock.now(),
+      now: new Date(),
       taskZone: task?.timeZone ?? null,
       userZone: profile.timeZone,
       systemZone: Temporal.Now.timeZoneId(),
       name: profile.name,
     });
+
     ctx.logger.info('turn context read', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -144,6 +154,7 @@ export class PromptBlocks {
       timeZone: context.timeZone,
       zoneSource: context.zoneSource,
     });
+
     return context;
   }
 

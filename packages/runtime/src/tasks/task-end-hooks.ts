@@ -58,6 +58,7 @@ export class TaskEndHooks {
     if (this.hooks.some((registered) => registered.name === name)) {
       throw new Error(`Task end hook "${name}" is already registered`);
     }
+
     this.hooks.push({ name, hook });
   }
 

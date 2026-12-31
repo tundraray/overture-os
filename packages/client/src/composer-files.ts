@@ -18,15 +18,20 @@ export function selectAttachments(
 ) {
   const accepted: File[] = [];
   const names: string[] = [];
+
   for (const file of files) {
-    if (maxFileMb !== undefined && file.size > maxFileMb * MEGABYTE)
+    if (maxFileMb !== undefined && file.size > maxFileMb * MEGABYTE) {
       names.push(file.name);
-    else accepted.push(file);
+    } else {
+      accepted.push(file);
+    }
   }
+
   const refusal: FileRefusal | null =
     maxFileMb === undefined || names.length === 0
       ? null
       : { names, limitMb: maxFileMb };
+
   return { accepted, refusal };
 }
 

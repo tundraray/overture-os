@@ -89,6 +89,7 @@ const ownSpendLine = (shares: SpendByShare): string =>
 /** A part of the answer with its heading and its last lines; nothing for a part the item does not have. */
 function part(heading: string, lines: readonly string[]): string[] {
   if (lines.length === 0) return [];
+
   const left = lines.length - LINES_PER_PART;
   return [
     `${heading}:`,
@@ -100,6 +101,7 @@ function part(heading: string, lines: readonly string[]): string[] {
 function blockLine(block: WorkBlock, timeOf: (moment: Date) => string): string {
   const name = `"${dataText(block.name)}"`;
   const at = timeOf(block.at);
+
   switch (block.kind) {
     case 'card':
       return `${name} waits for ${askedFor(block.card)}, since ${at}`;
@@ -161,10 +163,13 @@ function activityLines(
 function detailsText(details: WorkDetails): string[] {
   const { item, kind, place, rest, question, steps, working, activity } =
     details;
+
   const timeOf = timeIn(details);
+
   const closed = steps.filter(
     ({ status }) => status === SessionTaskStatusSchema.enum.completed,
   );
+
   const open = steps.filter((step) => !closed.includes(step));
   return [
     readLine(details),

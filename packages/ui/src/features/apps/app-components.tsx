@@ -46,10 +46,12 @@ function reportBlock<Name extends keyof AppComponentProps>(
 ): ComponentRenderer<AppComponentProps[Name]> {
   return function ReportBlock({ props, bindSource }) {
     const { client } = useAppScreen();
+
     const title =
       'title' in props && typeof props.title === 'string'
         ? props.title
         : undefined;
+
     return (
       <Block bindSource={bindSource} props={props} title={title} shape={shape}>
         {() => (
@@ -65,8 +67,10 @@ function TextField({
   props: { label, value, multiline, ...settings },
 }: Parameters<Renderers['TextField']>[0]) {
   const formName = useFormName();
-  if (formName === undefined && multiline !== true)
+  if (formName === undefined && multiline !== true) {
     return <SearchFilter label={label} bound={value} />;
+  }
+
   return (
     <InputField
       field={
@@ -123,18 +127,16 @@ function SelectView({ props, bindSource }: Parameters<Renderers['Select']>[0]) {
             }}
             bound={value}
             binding={{
-              draft: (chosen) =>
-                Array.isArray(chosen)
-                  ? chosen
-                  : typeof chosen === 'string'
-                    ? [chosen]
-                    : [],
-              value: (draft) =>
-                Array.isArray(draft)
-                  ? multi
-                    ? [...draft]
-                    : (draft[0] ?? null)
-                  : null,
+              draft: (chosen) => {
+                if (Array.isArray(chosen)) return chosen;
+
+                return typeof chosen === 'string' ? [chosen] : [];
+              },
+              value: (draft) => {
+                if (!Array.isArray(draft)) return null;
+
+                return multi ? [...draft] : (draft[0] ?? null);
+              },
             }}
           />
         )
@@ -263,7 +265,9 @@ const isRendered = (name: string): name is keyof Renderers =>
  * general schema; the renderer of a name takes exactly that name's props.
  */
 export function appRenderer(name: string): ComponentRenderer {
-  if (!isRendered(name))
+  if (!isRendered(name)) {
     throw new Error(`The app component ${name} has no renderer`);
+  }
+
   return RENDERERS[name] as ComponentRenderer;
 }

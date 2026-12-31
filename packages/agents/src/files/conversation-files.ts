@@ -106,8 +106,10 @@ function addedByOf(row: {
   addedByType: string | null;
 }): ThreadFile['addedBy'] {
   if (row.addedBy === null) return null;
-  if (row.addedByName === null)
+  if (row.addedByName === null) {
     throw new Error(`conversation ${row.addedBy} of a saved file is missing`);
+  }
+
   return {
     agentId: row.addedBy,
     name: row.addedByName,
@@ -169,6 +171,7 @@ export class ConversationFiles {
       size: bytes.byteLength,
       bytes,
     });
+
     return summaryOf(row);
   }
 
@@ -232,6 +235,7 @@ export class ConversationFiles {
   }): Promise<FileWrite> {
     const limitMb = await this.maxFileMb();
     if (exceedsFileLimit(bytes, limitMb)) return { kind: 'too_large', limitMb };
+
     const row = await this.rows.insert({
       ownerId,
       addedBy: agentId,
@@ -240,6 +244,7 @@ export class ConversationFiles {
       size: bytes.byteLength,
       bytes,
     });
+
     return { kind: 'written', file: summaryOf(row) };
   }
 
@@ -249,13 +254,17 @@ export class ConversationFiles {
    */
   async ofAgent(agentId: string): Promise<FileSummary[]> {
     const session = await this.sessions.get(agentId);
-    if (session === undefined)
+    if (session === undefined) {
       throw new Error(`Agent ${agentId} has no session`);
+    }
+
     const { parentId, forkedThroughSeq } = session;
+
     const inherited =
       parentId === null || forkedThroughSeq === null
         ? []
         : await this.history.through(parentId, forkedThroughSeq);
+
     return agentFiles({ own: await this.history.after(agentId, 0), inherited });
   }
 
@@ -268,6 +277,7 @@ export class ConversationFiles {
     ids: readonly string[],
   ): Promise<FileSummary[] | undefined> {
     if (ids.length === 0) return [];
+
     return givenFiles(await this.ofAgent(agentId), ids);
   }
 
@@ -285,11 +295,13 @@ export class ConversationFiles {
     const unwritten = agentFiles({ own: delivered, inherited: [] });
     const ids = new Set([...written, ...unwritten].map((file) => file.id));
     if (ids.size === 0) return [];
+
     const rows = await this.rows.listInTree(
       rootId,
       ownerId,
       unwritten.map((file) => file.id),
     );
+
     return rows.filter((row) => ids.has(row.id)).map(threadFileOf);
   }
 
@@ -305,6 +317,7 @@ export class ConversationFiles {
     const known = visible.some((file) => file.id === fileId);
     const row = known ? await this.rows.find(fileId, ownerId) : undefined;
     if (row === undefined) return { kind: 'not_found' };
+
     const file = summaryOf(row);
     return file.kind === 'text'
       ? { kind: 'text', file, text: row.bytes.toString('utf8') }
@@ -320,6 +333,7 @@ export class ConversationFiles {
     ids: readonly string[],
   ): Promise<FileSummary[] | undefined> {
     if (ids.length === 0) return [];
+
     return givenFiles(
       (await this.rows.findOwned(ids, ownerId)).map(summaryOf),
       ids,

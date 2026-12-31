@@ -10,6 +10,7 @@ async function taskOf(
   answerFields: StartChildRequest['answerFields'],
 ): Promise<string | undefined> {
   const started: SessionStart[] = [];
+
   await startChild(
     {
       sessions: {
@@ -40,6 +41,7 @@ async function taskOf(
       answerFields,
     },
   );
+
   return started[0]?.prompt;
 }
 

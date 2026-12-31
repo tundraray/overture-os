@@ -25,6 +25,7 @@ const EditableDocumentSchema = z.discriminatedUnion('access', [
   DocumentSchema.options[1],
   DocumentSchema.options[2],
 ]);
+
 export type EditableDocument = z.infer<typeof EditableDocumentSchema>;
 
 export const documentApi = {

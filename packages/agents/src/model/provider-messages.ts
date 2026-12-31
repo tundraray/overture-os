@@ -64,7 +64,7 @@ export function envelope(source: string, author: string, data: string): string {
 }
 
 /** The first line of a platform message: whose words it is, how to read its parts and what to do next. */
-export const PLATFORM_MESSAGE_HEADING =
+const PLATFORM_MESSAGE_HEADING =
   'From the platform, not from the user. The parts below changed; each is complete and replaces what you were told about it: ' +
   "what it does not list no longer exists. Use it, do not retell it unless asked, and go on with the user's latest words.";
 
@@ -83,7 +83,7 @@ const PACKAGE_AUTHOR = 'agents';
  * The platform's line before the summary's envelope: the summary is the model's own account of the earlier
  * conversation, so its goal, constraints and agreements still bind it.
  */
-export const SUMMARY_HEADING =
+const SUMMARY_HEADING =
   'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
   'The goal, constraints and agreements in it still apply.';
 
@@ -132,12 +132,16 @@ function lastCompactionOf(
 export function previewCharsOf(
   input: Pick<ProviderMessagesInput, 'entries' | 'toolResultPreviewChars'>,
 ): (entry: HistoryEntry) => number | undefined {
-  if (input.toolResultPreviewChars !== undefined)
+  if (input.toolResultPreviewChars !== undefined) {
     return () => input.toolResultPreviewChars;
+  }
+
   const compaction = lastCompactionOf(input.entries);
   const tailPreviewChars = compaction?.content.tailPreviewChars ?? null;
-  if (compaction === undefined || tailPreviewChars === null)
+  if (compaction === undefined || tailPreviewChars === null) {
     return () => undefined;
+  }
+
   return (entry) => (entry.seq < compaction.seq ? tailPreviewChars : undefined);
 }
 
@@ -146,17 +150,21 @@ function childReportText(report: HistoryContent<'child_report'>): string {
     report.reason === null
       ? report.status
       : `${report.status} (${report.reason})`;
+
   const facts =
     `Agent "${report.description}" ended: ${ending}. ` +
     `Tool calls: ${report.toolCalls}, duration: ${report.durationMs} ms.`;
+
   const body =
     report.text ??
     (report.message === null ? '(no report)' : `Error: ${report.message}`);
+
   // The model sees the document's number and title, never its text.
   const document =
     report.document === null
       ? ''
       : `\nReport document: ${report.document.id} "${report.document.title}" — the user sees it in the conversation.`;
+
   return `${facts}\n${body}${document}`;
 }
 
@@ -202,19 +210,19 @@ function toolReading({
 }
 
 /** The platform's line before the text of a result that itself went as references to tools. */
-export const OPENED_RESULT_HEADING =
+const OPENED_RESULT_HEADING =
   'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
 
 /** The platform's line before a result that came after the conversation had gone on without it. */
-export const LATE_RESULT_HEADING =
+const LATE_RESULT_HEADING =
   'From the platform, not from the user: your earlier tool call named below is over. ' +
   'Nothing waits for the user on it any more, whatever you read about it before.';
 
 /** The most characters of the arguments that name a late call. */
-const LATE_ARGS_MAX_CHARS = 1_000;
+const LATE_ARGS_MAX_CHARS = 1000;
 
 /** What stands for good in the place of a result that waited for the user while the conversation went on. */
-export const PARKED_CALL_TEXT =
+const PARKED_CALL_TEXT =
   '[awaiting the user]\nThis call waits for the user: he has its card and has not decided yet. Its result will come later as a separate message. ' +
   'Go on with what does not depend on it, and do not repeat the call.';
 
@@ -226,6 +234,7 @@ function resultAuthor({ tool, server }: HistoryContent<'tool_result'>): string {
     ...TRAINING_TOOLS,
     READ_RUN_TOOL,
   ].some((name) => name === tool);
+
   return server ?? (byModel ? MODEL_AUTHOR : PACKAGE_AUTHOR);
 }
 
@@ -246,6 +255,7 @@ export function endingText(
     resultText(result.text ?? '', previewChars),
     result.sources,
   );
+
   return result.outcome === 'success'
     ? text
     : [
@@ -295,6 +305,7 @@ function toolResultOf(
   const { tools = [] } = result;
   const source = `tool ${result.tool}`;
   const author = resultAuthor(result);
+
   const call = {
     toolCallId: result.callId,
     toolName: requestedName(result),
@@ -304,7 +315,9 @@ function toolResultOf(
       [data, ...tools.map(toolReading)].join('\n\n'),
     ),
   };
+
   if (tools.length === 0) return call;
+
   return {
     ...call,
     opened: {
@@ -356,11 +369,14 @@ function userMessage(
   content: HistoryContent<'task' | 'user_message'>,
 ): AgentTurnMessage {
   const words = escapePlatformTag(content.text);
+
   const text =
     content.fromAssistant === undefined
       ? words
       : `${PASSED_ON_TEXT}\n\n${words}`;
+
   if (content.files.length === 0) return { role: 'user', content: text };
+
   return {
     role: 'user',
     content: [
@@ -404,11 +420,13 @@ function messageOf(
       };
     case 'child_report': {
       const { agentId } = entry.content;
+
       const report = envelope(
         'child agent report',
         agentId,
         childReportText(entry.content),
       );
+
       const path = reportPathOf?.(agentId) ?? null;
       return {
         role: 'user',
@@ -454,13 +472,17 @@ function visibleSegments(input: ProviderMessagesInput): Segment[] {
   if (lastCompaction !== undefined) {
     // The summary covers the fork prefix too: it was made from what the model saw before it.
     const { throughSeq } = lastCompaction.content;
+
     const after = input.entries.filter(
       (entry) => entry.seq > throughSeq && entry.kind !== 'compaction',
     );
+
     return [{ entries: [lastCompaction, ...after], startSeq }];
   }
+
   const own = { entries: input.entries, startSeq };
   if (input.forkPrefix === undefined) return [own];
+
   const { throughSeq } = input.forkPrefix;
   return [
     {
@@ -481,16 +503,21 @@ function answerCalls(
   segment: readonly HistoryEntry[],
 ): Map<number, AgentToolCall[]> {
   const byAnswer = new Map<number, AgentToolCall[]>();
+
   for (const call of foldCalls(segment)) {
     if (call.origin.kind !== 'model') continue;
+
     const calls = byAnswer.get(call.answerSeq) ?? [];
+
     calls.push({
       toolCallId: call.callId,
       toolName: requestedName(call),
       args: call.args,
     });
+
     byAnswer.set(call.answerSeq, calls);
   }
+
   return byAnswer;
 }
 
@@ -513,6 +540,7 @@ export function buildProviderMessages(
   let results: AgentToolResult[] = [];
   let deferred: AgentTurnMessage[] = [];
   const previewChars = previewCharsOf(input);
+
   const startTools = new Map(
     input.startTools.map(({ name, loaded }) => [name, loaded]),
   );
@@ -521,7 +549,9 @@ export function buildProviderMessages(
   const passParked = (): void => {
     for (const [toolCallId, toolName] of openCalls) {
       if (!parkedCalls.has(toolCallId)) continue;
+
       openCalls.delete(toolCallId);
+
       results.push({
         toolCallId,
         toolName,
@@ -533,6 +563,7 @@ export function buildProviderMessages(
   const closeAnswer = (): void => {
     passParked();
     if (results.length > 0) messages.push({ role: 'tool', results });
+
     messages.push(...deferred);
     openCalls = new Map();
     results = [];
@@ -542,10 +573,12 @@ export function buildProviderMessages(
   /** Adds a message after the results of the last answer, deferred while a call of it is still open. */
   const say = (message: AgentTurnMessage): void => {
     passParked();
+
     if (openCalls.size > 0) {
       deferred.push(message);
       return;
     }
+
     closeAnswer();
     messages.push(message);
   };
@@ -561,6 +594,7 @@ export function buildProviderMessages(
         closeAnswer();
         const toolCalls = calls.get(entry.seq) ?? [];
         const { reasoning, parts } = entry.content;
+
         messages.push({
           role: 'assistant',
           content: entry.content.text,
@@ -573,20 +607,25 @@ export function buildProviderMessages(
               }),
           ...(parts === undefined ? {} : { parts }),
         });
+
         openCalls = new Map(
           toolCalls.map(({ toolCallId, toolName }) => [toolCallId, toolName]),
         );
+
         break;
       }
       case 'tool_confirmation':
-        if (entry.content.parked === true)
+        if (entry.content.parked === true) {
           parkedCalls.add(entry.content.callId);
+        }
+
         break;
       case 'tool_result':
         if (!openCalls.has(entry.content.callId)) {
           say(lateResultOf(entry.content, previewChars(entry)));
           break;
         }
+
         results.push(
           toolResultOf(entry.content, previewChars(entry), (name) =>
             // The request holds as loaded whatever was opened after its start, but what the start gives without
@@ -596,8 +635,10 @@ export function buildProviderMessages(
               : startTools.get(name) === true,
           ),
         );
+
         openCalls.delete(entry.content.callId);
         if (openCalls.size === 0) closeAnswer();
+
         break;
       case 'action_call':
       case 'tool_decision':
@@ -613,12 +654,16 @@ export function buildProviderMessages(
     // The calls the model did not make are journal data, not separate model messages.
     const segment = withoutInnerCalls(entries);
     const calls = answerCalls(segment);
+
     for (const entry of segment) {
-      if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event))
+      if (entry.kind === 'event' && STATE_EVENTS.has(entry.content.event)) {
         continue;
+      }
+
       addEntry(entry, startSeq, calls);
     }
   }
+
   closeAnswer();
   return messages;
 }
@@ -635,16 +680,21 @@ export function withToolReferences(
 ): AgentTurnMessage[] {
   return messages.flatMap((message): AgentTurnMessage[] => {
     if (message.role !== 'tool') return [message];
+
     const texts: AgentTurnMessage[] = [];
+
     const results = message.results.map(
       ({ opened, ...result }): AgentToolResult => {
         if (opened === undefined || !toolReferences) return result;
+
         const { references, output, text } = opened;
         if (references.length === 0) return { ...result, output };
+
         texts.push({ role: 'user', content: text });
         return { ...result, output, references };
       },
     );
+
     return [{ role: 'tool', results }, ...texts];
   });
 }
@@ -671,26 +721,33 @@ export function withReasoningOf(
 ): AgentTurnMessage[] {
   return messages.map((message) => {
     if (message.role !== 'assistant') return message;
+
     const { reasoning = [], parts, beforeStart, ...answer } = message;
+
     const sends = (part: ReasoningPart, afterCall: boolean): boolean =>
       part.model === call.model &&
       (call.boundToStart
         ? beforeStart === undefined && !afterCall
         : call.reasoning !== 'off');
+
     if (parts === undefined) {
       const sent = reasoning.filter((part) => sends(part, false));
       return sent.length === 0 ? answer : { ...answer, reasoning: sent };
     }
+
     const left = [...reasoning];
     const sent: ReasoningPart[] = [];
     let afterCall = false;
+
     const order = parts.filter(({ kind }) => {
       if (kind === 'tool_call') afterCall = true;
       if (kind !== 'reasoning') return true;
+
       const kept = left.splice(0, 1).filter((part) => sends(part, afterCall));
       sent.push(...kept);
       return kept.length > 0;
     });
+
     return {
       ...answer,
       parts: order,

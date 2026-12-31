@@ -23,33 +23,30 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { FormError } from '../../form-feedback';
-import { Input } from '../../input';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { Textarea } from '../../textarea';
-import { cn } from '../../utils';
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormError,
+  Input,
+  Textarea,
+} from '../../elements';
+import { builtinName, cn, useAppPlatform } from '../../lib';
+import { leaveTo, useFollowUp, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { validateRecordText } from './agent-fields';
 import { describeLibraryError } from './library-errors';
@@ -133,10 +130,12 @@ export function TextInput({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const invalid = error !== undefined && error !== null;
+
   const describedBy =
     [hint === undefined ? null : hintId, invalid ? errorId : null]
       .filter((part) => part !== null)
       .join(' ') || undefined;
+
   const shared = {
     id,
     value,
@@ -144,6 +143,7 @@ export function TextInput({
     'aria-invalid': invalid,
     'aria-describedby': describedBy,
   };
+
   return (
     <Field data-invalid={invalid} className="gap-1.5">
       <FieldLabel htmlFor={id} className="text-foreground text-ui font-medium">
@@ -231,27 +231,34 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+
   const [errors, setErrors] = useState<
     Partial<Record<'name' | 'description', ReactNode>>
   >({});
+
   const [formError, setFormError] = useState<ReactNode>(null);
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (pending) return;
+
     const checked = validateRecordText({ name, description });
     setErrors(checked);
     setFormError(null);
+
     if (Object.keys(checked).length > 0) {
       requestAnimationFrame(() =>
         formRef.current
           ?.querySelector<HTMLElement>('[aria-invalid="true"]')
           ?.focus(),
       );
+
       return;
     }
+
     setPending(true);
+
     try {
       const plugin = await recordAction(
         { recordId: null, kind: 'plugin', action: 'create', version: null },
@@ -262,6 +269,7 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
             description: description.trim(),
           }),
       );
+
       void libraryIndex.refresh();
       onDone();
       followUp(() => navigate(recordPath(plugin.id)));
@@ -271,9 +279,12 @@ function NewPluginForm({ onDone }: { onDone: () => void }) {
         where: 'new_plugin',
         name: name.trim(),
       });
-      if (refusal.place.at === 'field' && refusal.place.field === 'name')
+
+      if (refusal.place.at === 'field' && refusal.place.field === 'name') {
         setErrors({ name: refusal.text });
-      else setFormError(refusal.text);
+      } else {
+        setFormError(refusal.text);
+      }
     } finally {
       setPending(false);
     }
@@ -373,6 +384,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const choosesPlugin = props.record !== undefined;
+
   const candidates = useMemo(
     () =>
       choosesPlugin
@@ -389,6 +401,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
           ),
     [choosesPlugin, ledPlugins, records, locale],
   );
+
   const [chosen, setChosen] = useState<RecordSummary | null>(null);
   const [fieldError, setFieldError] = useState<ReactNode>(null);
   const [formError, setFormError] = useState<ReactNode>(null);
@@ -399,15 +412,19 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (pending || chosen === null) return;
+
     const source: CopiedRecord = props.record ?? chosen;
+
     const plugin = props.plugin ?? {
       id: chosen.id,
       name: builtinName(chosen, locale),
     };
+
     const name = builtinName(source, locale);
     setFieldError(null);
     setFormError(null);
     setPending(true);
+
     try {
       const result = await recordAction(
         {
@@ -418,6 +435,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
         },
         () => libraryApi.copyToPlugin(source.id, plugin.id, locale),
       );
+
       void libraryIndex.refresh();
       props.onOpenChange(false);
       const added = t('addToPlugin.added', { name, plugin: plugin.name });
@@ -426,7 +444,9 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
         props.onAdded(result);
         return;
       }
+
       const dropped = droppedNames(result, records);
+
       toast.success(added, {
         description:
           dropped.length === 0
@@ -453,10 +473,13 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
         kind: source.kind,
         name,
       });
+
       if (refusal.place.at === 'field') {
         setFieldError(refusal.text);
         inputRef.current?.focus();
-      } else setFormError(refusal.text);
+      } else {
+        setFormError(refusal.text);
+      }
     } finally {
       setPending(false);
     }
@@ -465,6 +488,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
   const label = choosesPlugin
     ? t('addToPlugin.plugin')
     : t('addToPlugin.record');
+
   const invalid = fieldError !== null;
   return (
     <form

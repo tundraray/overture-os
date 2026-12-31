@@ -27,12 +27,14 @@ export function createAppLogger(env: NodeJS.ProcessEnv): Logger {
 
 function readLogLevel(value: string | undefined): LogLevel {
   if (!value) return 'debug';
+
   const level = LOG_LEVELS.find((candidate) => candidate === value);
   if (!level) {
     throw new Error(
       `LOG_LEVEL must be one of ${LOG_LEVELS.join(', ')}, got "${value}"`,
     );
   }
+
   return level;
 }
 
@@ -44,7 +46,9 @@ function collectSecrets(env: NodeJS.ProcessEnv): string[] {
 /** The password of the connection string, as written and decoded; nothing when the URL has none. */
 function databasePassword(databaseUrl: string | undefined): string[] {
   if (!databaseUrl || !URL.canParse(databaseUrl)) return [];
+
   const { password } = new URL(databaseUrl);
   if (!password) return [];
+
   return [password, decodeURIComponent(password)];
 }

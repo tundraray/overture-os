@@ -5,9 +5,8 @@ import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 
-import { findPlace, placeAt, type CommentPlace } from '../comment-place';
-
 import { COMMENT_MARK_ATTRIBUTE } from './comment-action';
+import { findPlace, placeAt, type CommentPlace } from './comment-place';
 import type { SelectedText } from './text-menus';
 
 /** The phrase of a comment; one without a mark is only looked up. */
@@ -31,21 +30,29 @@ export type CommentMarks = {
 /** A run of characters of the document and where it starts in the visible text. */
 type Run = { offset: number; pos: number; length: number };
 
+/** What a node adds to the visible text by itself. */
+function shownText(node: Node): string {
+  if (node.isText) return node.text ?? '';
+
+  return node.type.name === 'hardbreak' ? '\n' : '';
+}
+
 /** The text as it reads: no Markdown marks, a line break between blocks, no charts or formulas. */
 function readVisible(doc: Node): { text: string; runs: Run[] } {
   let text = '';
   const runs: Run[] = [];
+
   doc.descendants((node, pos) => {
     if (node.isTextblock && text !== '') text += '\n';
-    const shown = node.isText
-      ? (node.text ?? '')
-      : node.type.name === 'hardbreak'
-        ? '\n'
-        : '';
+
+    const shown = shownText(node);
+
     if (shown === '') return;
+
     runs.push({ offset: text.length, pos, length: shown.length });
     text += shown;
   });
+
   return { text, runs };
 }
 
@@ -54,9 +61,11 @@ function spanOf(runs: readonly Run[], { from, to }: SelectedText) {
   const covered = runs.filter(
     ({ pos, length }) => pos < to && pos + length > from,
   );
+
   const first = covered[0];
   const last = covered.at(-1);
   if (first === undefined || last === undefined) return null;
+
   return {
     start: first.offset + Math.max(0, from - first.pos),
     end: last.offset + Math.min(last.length, to - last.pos),
@@ -84,6 +93,7 @@ export function createCommentMarks(description: string) {
             const next: Partial<Marks> | undefined = tr.getMeta(marksKey);
             if (next !== undefined) return { ...marks, ...next };
             if (!tr.docChanged) return marks;
+
             const ranges = new Map(
               [...marks.ranges].map(([id, { from, to, marked }]) => [
                 id,
@@ -94,6 +104,7 @@ export function createCommentMarks(description: string) {
                 },
               ]),
             );
+
             return { ...marks, ranges };
           },
         },
@@ -101,6 +112,7 @@ export function createCommentMarks(description: string) {
           decorations: (state) => {
             const marks = marksKey.getState(state);
             if (marks === undefined || marks.ranges.size === 0) return null;
+
             return DecorationSet.create(
               state.doc,
               [...marks.ranges]
@@ -121,30 +133,38 @@ export function createCommentMarks(description: string) {
 
   const actions = (ctx: Ctx): CommentMarks => {
     const view = ctx.get(editorViewCtx);
+
     const change = (marks: Partial<Marks>): void =>
       view.dispatch(view.state.tr.setMeta(marksKey, marks));
+
     const rangeOf = (id: string): SelectedText | null =>
       marksKey.getState(view.state)?.ranges.get(id) ?? null;
+
     return {
       show: (phrases) => {
         const { text, runs } = readVisible(view.state.doc);
         const starts = new Map<string, number | null>();
         const ranges = new Map<string, FoundPhrase>();
+
         for (const phrase of phrases) {
           const span = findPlace(text, phrase);
           starts.set(phrase.id, span?.start ?? null);
           if (span === null) continue;
+
           const first = runs.find(
             ({ offset, length }) => offset + length > span.start,
           );
+
           const last = runs.findLast(({ offset }) => offset < span.end);
           if (first === undefined || last === undefined) continue;
+
           ranges.set(phrase.id, {
             from: first.pos + Math.max(0, span.start - first.offset),
             to: last.pos + Math.min(last.length, span.end - last.offset),
             marked: phrase.marked,
           });
         }
+
         change({ ranges });
         return starts;
       },
@@ -158,7 +178,9 @@ export function createCommentMarks(description: string) {
       focusPhrase: (id) => {
         const range = rangeOf(id);
         if (range === null) return;
+
         view.focus();
+
         view.dispatch(
           view.state.tr.setSelection(
             TextSelection.create(view.state.doc, range.from),

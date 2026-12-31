@@ -8,14 +8,13 @@ import { useStore } from 'zustand';
 
 import { describeApiError, userApi } from '@overture-os/client';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { DialogPopup } from '../../dialog';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useSidebar } from '../../sidebar';
-import { cn } from '../../utils';
+import { Button, DialogPopup, useSidebar } from '../../elements';
+import { cn, useAppPlatform, useLogger } from '../../lib';
+import {
+  useShellActions,
+  useShellServices,
+  type TourStepName,
+} from '../../lib/shell';
 import {
   useDeviceLine,
   useDeviceLineText,
@@ -58,6 +57,7 @@ export function Tour() {
       waiting.current = tourOpensItself(user);
     }
     if (!waiting.current || dialog !== null) return;
+
     waiting.current = false;
     auto.current = true;
     logger.info('tour: opened by itself', { userId: user.id });
@@ -69,8 +69,10 @@ export function Tour() {
   const close = (): void => {
     closeShellDialog();
     if (!auto.current) return;
+
     auto.current = false;
     currentUser.setTourDone();
+
     userApi.saveTourDone().then(
       () => logger.info('tour: done saved'),
       (error: unknown) =>
@@ -109,6 +111,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
     const frame = requestAnimationFrame(() =>
       setSteps(TOUR_STEPS.filter((name) => visibleAnchor(name) !== null)),
     );
+
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -119,13 +122,16 @@ function TourHint({ onClose }: { onClose: () => void }) {
   // The cutout follows the element; an element gone from the screen moves the tour on.
   useEffect(() => {
     if (step === undefined) return;
+
     let missing = 0;
     let last = '';
     let frame = 0;
+
     const track = (): void => {
       const element = visibleAnchor(step);
       if (element === null) {
         missing += 1;
+
         if (missing >= MISSING_FRAMES) {
           setIndex((current) => current + 1);
           return;
@@ -140,8 +146,10 @@ function TourHint({ onClose }: { onClose: () => void }) {
           setTarget({ box: rect, side });
         }
       }
+
       frame = requestAnimationFrame(track);
     };
+
     frame = requestAnimationFrame(track);
     return () => cancelAnimationFrame(frame);
   }, [step]);
@@ -149,6 +157,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
   // The card's height places it above the composer and keeps it inside the window.
   const measureCard = useCallback((card: HTMLDivElement | null) => {
     if (card === null) return;
+
     const observer = new ResizeObserver(() => setCardHeight(card.offsetHeight));
     observer.observe(card);
     return () => observer.disconnect();
@@ -177,12 +186,14 @@ function TourHint({ onClose }: { onClose: () => void }) {
     const following = steps.findIndex(
       (name, position) => position > index && visibleAnchor(name) !== null,
     );
+
     if (following === -1) onClose();
     else setIndex(following);
   };
 
   const enable = async (): Promise<void> => {
     setAsk('asking');
+
     try {
       const answer = await notifications.ask();
       logger.info('tour: notifications answered', { answer });
@@ -192,6 +203,13 @@ function TourHint({ onClose }: { onClose: () => void }) {
       logger.error('tour: notifications request failed', { error });
       setAsk('idle');
     }
+  };
+
+  const primaryLabel = (): string => {
+    if (asking) return t('enabling');
+    if (canEnable) return t('enable');
+
+    return isLast ? t('done') : t('next');
   };
 
   return (
@@ -284,13 +302,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
               {asking && (
                 <LoaderCircleIcon aria-hidden className="animate-spin" />
               )}
-              {asking
-                ? t('enabling')
-                : canEnable
-                  ? t('enable')
-                  : isLast
-                    ? t('done')
-                    : t('next')}
+              {primaryLabel()}
             </Button>
           </div>
         </DialogPopup>
@@ -312,13 +324,15 @@ function DeviceStatus({
 }) {
   const t = useTranslations('shell');
   const lineText = useDeviceLineText();
-  if (refused)
+  if (refused) {
     return (
       <p role="alert" className="mt-3 text-caption text-destructive">
         {t('notifications.denied')}
       </p>
     );
+  }
   if (line === 'default') return null;
+
   return (
     <p role="status" className="mt-3 text-caption text-muted-foreground">
       {line === 'appleHint' ? t('tour.appleHint') : lineText(line)}
@@ -335,6 +349,7 @@ type Target = { box: DOMRect; side: CardSide };
 /** The row the element stands in decides the side: the header is the chrome row, whichever step stands there. */
 function cardSide(step: TourStepName, element: HTMLElement): CardSide {
   if (step === 'composer-add') return 'above';
+
   return element.closest('header') === null ? 'right' : 'below';
 }
 
@@ -346,9 +361,12 @@ function cardPlace(side: CardSide, box: DOMRect, height: number): CardPlace {
   const centerY = box.top + box.height / 2;
   const maxLeft = window.innerWidth - EDGE - CARD_WIDTH;
   const maxTop = window.innerHeight - EDGE - height;
+
   const clamp = (value: number, max: number): number =>
     Math.max(EDGE, Math.min(value, max));
+
   const reach = CUTOUT_PAD + CARD_GAP;
+
   switch (side) {
     case 'above':
       return {
@@ -385,11 +403,13 @@ function Arrow({
 }) {
   const base =
     'pointer-events-none absolute size-2.5 -translate-x-1/2 rotate-45 border-border bg-popover';
+
   if (side !== 'right') {
     const left = Math.max(
       ARROW_INSET,
       Math.min(box.left + box.width / 2 - place.left, CARD_WIDTH - ARROW_INSET),
     );
+
     return (
       <span
         aria-hidden
@@ -403,10 +423,12 @@ function Arrow({
       />
     );
   }
+
   const top = Math.max(
     ARROW_INSET,
     Math.min(box.top + box.height / 2 - place.top, height - ARROW_INSET),
   );
+
   return (
     <span
       aria-hidden

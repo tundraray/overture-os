@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { createLogger } from '@overture-os/common';
+import { silentLogger } from '@overture-os/common/testing';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
 import type { CallState } from '../../session/call-state';
@@ -17,6 +17,7 @@ async function callIn(attendance: Attendance) {
   let ran = false;
   const endings: { outcome: string; refusalReason?: string }[] = [];
   const argsSchema = z.object({});
+
   const tool: AgentTool = {
     name: 'manage_task',
     description: 'Change a task',
@@ -28,6 +29,7 @@ async function callIn(attendance: Attendance) {
       return done('Changed');
     },
   };
+
   const listed: SessionTool = {
     kind: 'external',
     name: tool.name,
@@ -35,16 +37,20 @@ async function callIn(attendance: Attendance) {
     inputSchema: argsSchema,
     tool,
   };
+
   const startedBy =
     attendance.kind === 'tracker_task' ? attendance.trackerTaskId : undefined;
+
   const access =
     attendance.kind === 'tracker_task' ? attendance.access : undefined;
+
   const callRecords = {
     close: async (_caller: unknown, _call: unknown, ending: never) => {
       endings.push(ending);
       return undefined;
     },
   };
+
   const agent = {
     runner: new ToolRunner(callRecords as never, {} as never, {} as never),
     callRecords,
@@ -65,6 +71,7 @@ async function callIn(attendance: Attendance) {
     delegates: () => false,
     operationValue: () => undefined,
   } as unknown as BaseAgent;
+
   const call = {
     callId: 'call-1',
     origin: { kind: 'model' },
@@ -84,18 +91,20 @@ async function callIn(attendance: Attendance) {
       ownerId: 'anna',
       messages: [],
       signal: new AbortController().signal,
-      logger: createLogger({ sinks: [], minLevel: 'error' }),
+      logger: silentLogger,
     } as unknown as StepContext,
     { session: {}, entries: [], requestStart: null } as unknown as AgentState,
     [call],
     { tools: [listed], connectable: [] },
   );
+
   await step.commit?.({
     savepoint: async (work: () => Promise<unknown>) => ({
       ok: true,
       value: await work(),
     }),
   } as unknown as StepEffects);
+
   return { ran, endings };
 }
 

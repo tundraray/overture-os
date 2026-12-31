@@ -5,7 +5,7 @@ import {
 } from '@overture-os/contracts';
 
 /** The last line of a snapshot file cut at the file limit. */
-export const SNAPSHOT_CUT_LINE =
+const SNAPSHOT_CUT_LINE =
   '[The text is cut here: it was longer than the file size limit]';
 
 /** The longest file name an upload takes (`FILE_NAME_MAX` of the agents' file rules). */
@@ -24,8 +24,10 @@ export function snapshotPlacement(
   | { readonly kind: 'inline' }
   | { readonly kind: 'file'; readonly bytes: Buffer } {
   if (text.length <= MENTION_INLINE_MAX_CHARS) return { kind: 'inline' };
+
   const bytes = Buffer.from(text, 'utf8');
   if (bytes.byteLength <= maxFileBytes) return { kind: 'file', bytes };
+
   const ending = Buffer.from(`\n${SNAPSHOT_CUT_LINE}`, 'utf8');
   let end = Math.max(0, maxFileBytes - ending.byteLength);
   // A continuation byte (10xxxxxx) at the cut means a character starts before it and would be split.
@@ -56,13 +58,16 @@ export function conversationSnapshot(
 ): string {
   return entries
     .flatMap((entry) => {
-      if (entry.kind === 'task' || entry.kind === 'user_message')
+      if (entry.kind === 'task' || entry.kind === 'user_message') {
         return entry.content.text === '' ? [] : [`User: ${entry.content.text}`];
-      if (entry.kind === 'model_answer')
+      }
+      if (entry.kind === 'model_answer') {
         return entry.content.text === '' ||
           entry.content.parentCallId !== undefined
           ? []
           : [`Agent: ${entry.content.text}`];
+      }
+
       return [];
     })
     .join('\n\n');

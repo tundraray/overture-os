@@ -1,6 +1,6 @@
 import type { CurrentUser } from '@overture-os/contracts';
 
-import type { TourStepName } from '../../lib/shell/tour-step';
+import type { TourStepName } from '../../lib/shell';
 
 /**
  * The tour's steps in order; each name is the `data-tour` anchor of its element and the key of its title and text under
@@ -40,8 +40,10 @@ export function visibleAnchor(name: TourStepName): HTMLElement | null {
       box.bottom > 0 &&
       box.left < window.innerWidth &&
       box.top < window.innerHeight
-    )
+    ) {
       return element;
+    }
   }
+
   return null;
 }

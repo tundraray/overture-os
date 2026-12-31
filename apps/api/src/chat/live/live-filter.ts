@@ -4,7 +4,7 @@ import {
   type RuntimeTreeSignal,
 } from '@overture-os/contracts';
 
-import { isUuid } from '../../common/is-uuid';
+import { isUuid } from '../../common';
 
 const { running, queued } = TaskStatusSchema.enum;
 
@@ -34,13 +34,16 @@ export interface DeltaAddress {
  */
 export function parseWatch(value: string | undefined): Watch | null {
   if (value === undefined) return null;
+
   const separator = value.indexOf(':');
   if (separator < 0) return null;
+
   const prefix = value.slice(0, separator);
   const id = value.slice(separator + 1);
   if (!isUuid(id)) return null;
   if (prefix === 'thread') return { kind: 'thread', threadId: id };
   if (prefix === 'agent') return { kind: 'agent', agentId: id };
+
   return null;
 }
 
@@ -56,11 +59,14 @@ export function runtimeChanges({
   status,
 }: RuntimeTreeSignal): LiveChangeEvent[] {
   if (status === running) return [];
+
   const entries: LiveChangeEvent = {
     type: 'change',
     data: { threadId: rootId, kind: 'entries', agentId: taskId },
   };
+
   if (status === queued) return [entries];
+
   return [
     entries,
     { type: 'change', data: { threadId: rootId, kind: 'state' } },
@@ -86,8 +92,10 @@ export function deltaTargets<S extends LiveStream>(
 ): S[] {
   return [...streams].filter((stream) => {
     if (stream.ownerId !== delta.ownerId || stream.watch === null) return false;
-    if (stream.watch.kind === 'agent')
+    if (stream.watch.kind === 'agent') {
       return stream.watch.agentId === delta.agentId;
+    }
+
     return (
       delta.agentId === delta.rootId && stream.watch.threadId === delta.rootId
     );

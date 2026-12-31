@@ -43,8 +43,7 @@ import {
 import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 
-import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
-import type { TrainingService } from '../../training/training.service';
+import { TEST_RUN_SUMMARY_TOOLS, type TrainingService } from '../../training';
 
 /**
  * The views of `agents` and `runtime` as the chat API returns them (* ConversationView, AgentNode, Confirmation):
@@ -54,6 +53,7 @@ import type { TrainingService } from '../../training/training.service';
  */
 
 const iso = (date: Date): string => date.toISOString();
+
 const isoOrNull = (date: Date | null): string | null =>
   date === null ? null : iso(date);
 
@@ -122,17 +122,21 @@ export function toAgentTree(
   parentId: string,
 ): AgentNode[] {
   const byParent = new Map<string, AgentView[]>();
+
   for (const view of agents.map(toAgentView)) {
     if (view.parentId === null) continue;
+
     const siblings = byParent.get(view.parentId) ?? [];
     siblings.push(view);
     byParent.set(view.parentId, siblings);
   }
+
   const nodesOf = (id: string): AgentNode[] =>
     (byParent.get(id) ?? []).map((view) => ({
       ...view,
       children: nodesOf(view.agentId),
     }));
+
   return nodesOf(parentId);
 }
 
@@ -152,6 +156,7 @@ function shownMessage<
  */
 export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
   const createdAt = iso(entry.createdAt);
+
   switch (entry.kind) {
     case 'model_answer':
       return {
@@ -210,6 +215,7 @@ export function toConfirmation(
 ): Confirmation {
   const origin =
     views.find((view) => view.agentId === confirmation.agentId)?.origin ?? null;
+
   return {
     ...confirmation,
     origin: origin === null ? null : toRunOrigin(origin),
@@ -276,23 +282,29 @@ function focusTargetOf(
         confirmation.resolvedAt !== null &&
         confirmation.resolvedAt <= result.createdAt,
     );
+
     const content = RecordIdArgsSchema.safeParse(card?.content);
     return content.success
       ? { recordId: content.data.recordId, action: 'created' }
       : undefined;
   }
+
   const startsDeepAgent = confirmations.some(
     (confirmation) =>
       confirmation.kind === AGENTS_BRIEF_CONFIRMATION &&
       confirmation.tool === tool,
   );
+
   if (!startsDeepAgent) return undefined;
+
   const args = DeepAgentArgsSchema.safeParse(callArgs);
   if (!args.success) return undefined;
+
   const run = startedRuns.findLast(
     ({ origin }) =>
       origin?.name === args.data.deepAgent && origin.subagent === null,
   );
+
   return run?.origin == null
     ? undefined
     : { recordId: run.origin.recordId, action: 'started' };
@@ -310,12 +322,16 @@ export function focusOf(
   startedRuns: readonly StartedRun[],
 ): RecordFocus | null {
   for (const entry of [...entries].reverse()) {
-    if (entry.kind !== 'tool_result' || entry.content.outcome !== 'success')
+    if (entry.kind !== 'tool_result' || entry.content.outcome !== 'success') {
       continue;
+    }
+
     const target = focusTargetOf(entry, confirmations, startedRuns);
-    if (target !== undefined)
+    if (target !== undefined) {
       return { ...target, at: entry.content.finishedAt ?? entry.createdAt };
+    }
   }
+
   return null;
 }
 
@@ -327,6 +343,7 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
   const briefTools = confirmations
     .filter((confirmation) => confirmation.kind === AGENTS_BRIEF_CONFIRMATION)
     .map((confirmation) => confirmation.tool);
+
   return [
     ...new Set([
       ...Object.keys(RECORD_ID_ACTIONS),
@@ -338,7 +355,9 @@ export function focusTools(confirmations: readonly Confirmation[]): string[] {
 
 /** Payloads of the queue messages of an agent (the agents package, `agent/step/deliver.ts`). */
 const TextPayloadSchema = z.object({ text: z.string() });
+
 const UserPayloadSchema = TextPayloadSchema.extend({
+  trackerTaskId: z.string().optional(),
   fromAssistant: z.literal(true).optional(),
   files: z.array(FileSummarySchema),
   mentions: z.array(MentionSchema),
@@ -363,7 +382,7 @@ const {
  * shows only as the turn running again; so is a `compact`, a command the history's row
  * shows done; so is a subagent's `child_waiting`, which its
  * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows
- * it. `confirmations` —
+ * it; so is a message a tracker task sent: its instruction shows only on the task's page. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
  * holds only these eight.
  */
@@ -377,12 +396,19 @@ export function toPending(
     ...views.map((view) => [view.agentId, view.description] as const),
     ...scripts.map((script) => [script.id, script.title] as const),
   ]);
+
   const questions = new Set(
     confirmations.map((confirmation) => confirmation.decisionId),
   );
+
+  const isSentByTask = (message: StepMessage): boolean =>
+    message.kind === userMessage &&
+    UserPayloadSchema.parse(message.payload).trackerTaskId !== undefined;
+
   const isQuestionEnd = (message: StepMessage): boolean =>
     message.kind === CHILD_FINISHED_KIND &&
     questions.has(ChildFinishedPayloadSchema.parse(message.payload).taskId);
+
   return messages
     .filter(
       (message) =>
@@ -391,6 +417,7 @@ export function toPending(
         message.kind !== compact &&
         message.kind !== childWaiting &&
         message.kind !== conversationNews &&
+        !isSentByTask(message) &&
         !isQuestionEnd(message),
     )
     .sort((left, right) => left.seq - right.seq)
@@ -399,6 +426,7 @@ export function toPending(
         messageId: message.messageId,
         createdAt: iso(message.createdAt),
       };
+
       switch (message.kind) {
         case userMessage: {
           const payload = UserPayloadSchema.parse(message.payload);
@@ -438,6 +466,7 @@ export async function shownPending(
     ownerId,
     pending.filter((message) => message.source === 'user'),
   );
+
   return pending.map((message) =>
     message.source === 'user' ? shown(message) : message,
   );
@@ -458,5 +487,6 @@ export async function testRunSummaryOf(
     ownerId,
     TEST_RUN_SUMMARY_TOOLS,
   );
+
   return training.runSummary(row, entries.map(toHistoryEntry));
 }

@@ -27,6 +27,7 @@ const REASONS: Partial<Record<AssistantError, CliFailureReason>> = {
   billing_error: 'cli_billing',
   account_on_hold: 'cli_billing',
 };
+
 const OVERLOADED = 529;
 
 /** A hook of the user has kept a message from the model; the types of the SDK do not name the field. */
@@ -58,16 +59,22 @@ export function openTurnEnd() {
 
   function failureOf(report: Report): CliFailure {
     const detail = textOf(report);
+
     const startup =
       report.subtype === 'success' ? undefined : report.startup_failure_reason;
-    if (startup === 'resume_target_not_found')
+
+    if (startup === 'resume_target_not_found') {
       return { reason: 'cli_session_missing' };
+    }
     if (startup === 'org_signin_ended') return { reason: 'cli_sign_in' };
+
     const isOverloaded =
       report.subtype === 'success' && report.api_error_status === OVERLOADED;
+
     const reason = isOverloaded
       ? 'cli_overloaded'
       : ((error && REASONS[error]) ?? 'cli_failed');
+
     return {
       reason,
       ...(reason === 'cli_limit' && resetAt !== undefined && { resetAt }),
@@ -79,12 +86,14 @@ export function openTurnEnd() {
     reported = true;
     for (const id of report.user_message_uuids ?? []) unread.delete(id);
     if (interrupted) return { outcome: 'interrupted' };
-    if (blocked !== undefined)
+    if (blocked !== undefined) {
       return {
         outcome: 'failed',
         reason: 'cli_hook_blocked',
         ...(blocked !== '' && { detail: blocked }),
       };
+    }
+
     return report.is_error
       ? { outcome: 'failed', ...failureOf(report) }
       : undefined;
@@ -94,16 +103,21 @@ export function openTurnEnd() {
     switch (message.type) {
       case 'command_lifecycle':
         // A command of the program itself is read without a report that names it.
-        if (['completed', 'cancelled'].includes(message.state))
+        if (['completed', 'cancelled'].includes(message.state)) {
           unread.delete(message.command_uuid);
+        }
+
         return undefined;
       case 'assistant':
         if (message.parent_tool_use_id === null) error = message.error;
+
         return undefined;
       case 'rate_limit_event': {
         const { status, resetsAt } = message.rate_limit_info;
-        if (status === 'rejected' && resetsAt !== undefined)
+        if (status === 'rejected' && resetsAt !== undefined) {
           resetAt = isoTime(resetsAt);
+        }
+
         return undefined;
       }
       case 'result':
@@ -113,14 +127,18 @@ export function openTurnEnd() {
       default:
         return undefined;
     }
-    if (message.subtype === 'api_retry' && message.usage_limit)
+
+    if (message.subtype === 'api_retry' && message.usage_limit) {
       resetAt = isoTime(message.usage_limit.resets_at);
+    }
     if (message.subtype === 'informational') {
       const { data } = BlockedSchema.safeParse(message);
       if (data) blocked = data.prompt_submit_outcome.reason ?? '';
     }
-    if (message.subtype === 'session_state_changed')
+    if (message.subtype === 'session_state_changed') {
       isIdle = message.state === 'idle';
+    }
+
     return undefined;
   }
 
@@ -131,6 +149,7 @@ export function openTurnEnd() {
       const end = onMessage(message);
       if (end) return end;
       if (!isIdle || !reported || unread.size > 0) return undefined;
+
       return { outcome: 'completed' };
     },
     /** The user stops the turn: its next report ends it. */

@@ -71,6 +71,7 @@ export function createCurrentUserStore({
     load: (): void => void load(),
     isAssistant: async (threadId: string): Promise<boolean> => {
       if (state.getState().user === null) await load();
+
       return state.getState().user?.assistant.threadId === threadId;
     },
     revokeAdmin: (): void => {

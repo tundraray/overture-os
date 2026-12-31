@@ -47,6 +47,7 @@ export function connect(
 
   function lose(error: unknown): void {
     if (lost) return;
+
     lost = { error };
     for (const { reject } of waiting.values()) reject(error);
     waiting.clear();
@@ -63,9 +64,12 @@ export function connect(
     if (!('method' in message)) {
       const call = waiting.get(message.id);
       waiting.delete(message.id);
-      if ('error' in message)
+
+      if ('error' in message) {
         call?.reject(new RefusedError(message.error.message));
-      else call?.resolve(message.result);
+      } else {
+        call?.resolve(message.result);
+      }
     } else if ('id' in message) {
       const { id, method, params } = message;
       deliver(() => listener?.onRequest(id, method, params));
@@ -76,14 +80,17 @@ export function connect(
   }
 
   const lines = createInterface({ input: child.stdout });
+
   lines.on('line', (line) => {
     if (lost) return;
+
     try {
       read(line);
     } catch (error) {
       logger.error('codex message not read', {
         errorName: (error as Error).name,
       });
+
       lose(error);
     }
   });
@@ -100,6 +107,7 @@ export function connect(
     answer: Schema,
   ): Promise<z.infer<Schema>> {
     if (lost) throw lost.error;
+
     const id = ++lastId;
     const reply = Promise.withResolvers<unknown>();
     waiting.set(id, reply);
@@ -111,7 +119,7 @@ export function connect(
     call,
     respond: (id: RequestId, result: object) => send({ id, result }),
     refuse: (id: RequestId) =>
-      send({ id, error: { code: -32601, message: 'Not supported' } }),
+      send({ id, error: { code: -32_601, message: 'Not supported' } }),
     /** Hands over what has come so far, then everything as it comes. */
     listen(to: Listener): void {
       listener = to;
@@ -131,8 +139,10 @@ export function connect(
         },
         AnySchema,
       );
+
       send({ method: 'initialized' });
     },
   };
 }
+
 export type Connection = ReturnType<typeof connect>;

@@ -81,6 +81,13 @@ export function deepAgentOrigin(): RunOrigin {
   });
 }
 
+/** The kind of the entry at `index` of turns that alternate from the user, the first being the task. */
+function turnKind(index: number) {
+  if (index === 0) return 'task';
+
+  return index % 2 === 1 ? 'model_answer' : 'user_message';
+}
+
 /**
  * GET /threads/:id/history of an idle conversation whose turns alternate from the user: the first
  * text is the task, then the root's answer, then a message, and so on (seq 1, 2, …).
@@ -93,12 +100,7 @@ export function conversationWithTurns(
     thread,
     entries: texts.map((text, index) =>
       historyEntry({
-        kind:
-          index === 0
-            ? 'task'
-            : index % 2 === 1
-              ? 'model_answer'
-              : 'user_message',
+        kind: turnKind(index),
         seq: index + 1,
         content: { text },
       }),
@@ -288,6 +290,7 @@ export function mcpServerView(
     note = '',
     ...summary
   } = overrides;
+
   return McpServerViewSchema.parse({
     ...mcpServerSummary({ toolCount: tools.length, ...summary }),
     sharedTokenSet,
@@ -436,3 +439,10 @@ export function deferred<T = void>(): Deferred<T> {
   const { promise, resolve, reject } = Promise.withResolvers<T>();
   return { promise, resolve, reject };
 }
+
+/** The one body of every invisible record: the server answers it like a missing one. */
+export const RECORD_NOT_FOUND = {
+  statusCode: 404,
+  message: 'Record not found',
+  errorCode: 'RECORD_NOT_FOUND',
+};

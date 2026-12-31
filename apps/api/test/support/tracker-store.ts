@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 import type { ConversationOperations } from '@overture-os/agents';
 import { createLogger } from '@overture-os/common';
@@ -13,12 +14,11 @@ import type {
   TrackerTaskRunsRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import type { Clock } from '@overture-os/runtime';
 
 import type { AuditLog } from '../../src/audit/audit-log';
 import type { ConversationsService } from '../../src/chat/threads/conversations.service';
 import type { TitleService } from '../../src/chat/threads/title.service';
-import { TaskReader } from '../../src/tracker/task-reader';
+import { TaskReader } from '../../src/tracker/state/task-reader';
 import { TrackerService } from '../../src/tracker/tracker.service';
 
 export const silentLogger = createLogger({ sinks: [], minLevel: 'error' });
@@ -63,6 +63,7 @@ export function assignNamed(row: TrackerTaskRow, change: object): void {
 export function transactionsOver(rows: TrackerTaskRow[]): Db {
   const run = async <T>(work: () => Promise<T>): Promise<T> => {
     const before = structuredClone(rows);
+
     try {
       return await work();
     } catch (error) {
@@ -70,25 +71,33 @@ export function transactionsOver(rows: TrackerTaskRow[]): Db {
       throw error;
     }
   };
+
   return { transaction: run, savepoint: run } as unknown as Db;
 }
 
-/** The clock of the tracker's unit tests; its zone and that of the users is UTC. */
-export const clockAt = (iso: string): Clock => ({
-  now: () => new Date(iso),
-  setTimer: () => () => undefined,
-});
+/** Sets the system time every test of the calling file runs at; the zone of the users is UTC. */
+export function atTrackerTime(): void {
+  beforeEach(() => {
+    vi.setSystemTime('2026-12-10T12:00:00.000Z');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
 
 /** `TrackerService` over tasks and activities kept in `rows`, each found only as its repository finds it, by the owner. */
 export function trackerOver(rows: TrackerTaskRow[]) {
   const work = (id: string, ownerId: string) =>
     rows.find((row) => row.id === id && row.ownerId === ownerId);
+
   const task = (id: string, ownerId: string) => {
     const row = work(id, ownerId);
     return row?.ledBy === 'user' ? row : undefined;
   };
+
   const db = transactionsOver(rows);
-  const clock = clockAt('2026-12-10T12:00:00.000Z');
+
   const tasks = {
     insert: async (fields: Partial<TrackerTaskRow>) => {
       const row = taskRow({ ...fields });
@@ -120,6 +129,7 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     update: async (id: string, ownerId: string, change: TrackerTaskChange) => {
       const row = task(id, ownerId);
       if (row !== undefined) assignNamed(row, change);
+
       return row;
     },
     change: async (id: string, change: TrackerTaskChange) => {
@@ -129,18 +139,22 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     delete: async (id: string, ownerId: string) => {
       const row = task(id, ownerId);
       if (row !== undefined) rows.splice(rows.indexOf(row), 1);
+
       return row !== undefined;
     },
     conversationIds: async () => [],
   } as unknown as TrackerTasksRepository;
+
   const runs = {
     lastOf: async () => [],
     page: async () => [],
   } as unknown as TrackerTaskRunsRepository;
+
   const users = {
     turnProfile: async () => ({ name: null, timeZone: 'UTC' }),
     assistantOwner: async () => undefined,
   } as unknown as IdentityUsersRepository;
+
   const service = new TrackerService(
     db,
     tasks,
@@ -159,8 +173,8 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     } as unknown as TitleService,
     {} as ConversationOperations,
     { record: async () => undefined } as unknown as AuditLog,
-    clock,
     silentLogger,
   );
-  return { service, tasks, users, db, clock };
+
+  return { service, tasks, users, db };
 }

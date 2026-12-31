@@ -44,9 +44,11 @@ function agentWith(
   approved: boolean,
 ): Pick<BaseAgent, 'history' | 'messageRows'> {
   const history = { lastMessage: () => Promise.resolve(writtenMessage(plan)) };
+
   const messageRows = {
     succeededSinceLastMessage: () => Promise.resolve(approved),
   };
+
   return { history, messageRows } as unknown as Pick<
     BaseAgent,
     'history' | 'messageRows'

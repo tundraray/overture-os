@@ -81,12 +81,16 @@ type LibrarySectionProps = {
  * `AdminScreen` only, under `AdminGate`.
  */
 export function LibrarySection({ page }: LibrarySectionProps) {
-  if (page.kind === 'record')
+  if (page.kind === 'record') {
     return <LibraryRecord key={page.key} id={page.key} />;
-  if (page.kind === 'memory')
+  }
+  if (page.kind === 'memory') {
     return <MemoryPage key={page.key} id={page.key} variant="panel" />;
-  if (page.kind === 'new' && page.recordKind !== undefined)
+  }
+  if (page.kind === 'new' && page.recordKind !== undefined) {
     return <NewSystemRecordPage key={page.recordKind} kind={page.recordKind} />;
+  }
+
   return (
     <LibraryTabs
       tab={page.kind === 'list' ? (page.tab ?? 'system') : 'system'}
@@ -100,8 +104,9 @@ function LibraryRecord({ id }: { id: string }) {
   const record = useResource(() => systemLibraryApi.get(id), `library:${id}`);
   // Taken on mount, before the record is read: leaving during the read must not leave the handoff behind.
   const created = useCreatedHandoff(adminRecordPath('library', id));
-  if (isNotFound(record.error))
+  if (isNotFound(record.error)) {
     return <ThreadNotice variant="record-not-found" section="library" />;
+  }
   if (record.data === undefined) {
     return (
       <RecordPlaceholder
@@ -112,8 +117,10 @@ function LibraryRecord({ id }: { id: string }) {
     );
   }
   // A plugin and an app have pages of their own in the library, never in the panel.
-  if (record.data.kind === 'plugin' || record.data.kind === 'app')
+  if (record.data.kind === 'plugin' || record.data.kind === 'app') {
     return <ThreadNotice variant="record-not-found" section="library" />;
+  }
+
   // A system record: the administrator edits it.
   return <SystemRecordPage record={record.data} created={created} />;
 }
@@ -240,11 +247,13 @@ function SystemTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');
   const locale = useLocale();
+
   const state = resourceTableState(list, t('loadFailed'), (records) => ({
     rows: records
       .filter((record) => record.kind !== 'plugin' && shownInLibrary(record))
       .map((record) => systemRow(record, { t, tLibrary, locale })),
   }));
+
   return (
     <DataTable caption={caption} columns={systemColumns(t)} state={state} />
   );
@@ -255,6 +264,7 @@ function PluginsTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');
   const locale = useLocale();
+
   const state = resourceTableState(list, t('loadFailed'), (records) => ({
     rows: records
       .filter((record) => record.kind === 'plugin')
@@ -287,6 +297,7 @@ function PluginsTab({ caption, list }: TabProps) {
       description: t('pluginsEmptyHint'),
     },
   }));
+
   return (
     <DataTable caption={caption} columns={pluginColumns(t)} state={state} />
   );

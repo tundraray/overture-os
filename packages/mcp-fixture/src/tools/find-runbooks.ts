@@ -34,6 +34,7 @@ export const findRunbooksTool: FixtureTool = {
   call(args) {
     const parsed = parseArgs(definition, args);
     if (!parsed.ok) return parsed;
+
     const { service } = parsed.args;
     return {
       ok: true,

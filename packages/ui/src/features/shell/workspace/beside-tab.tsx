@@ -12,24 +12,28 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { BesideHeading } from '../../../beside-chat';
-import { leaveThenGo } from '../../../documents/leave-guard';
-import { focusShellTarget } from '../../../focus';
+import {
+  BesideHeading,
+  TabClosed,
+  TabError,
+  type GoneItem,
+} from '../../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  useAppPlatform,
+  useLogger,
+} from '../../../lib';
 import {
   BesideTabContext,
+  ChatTasksContext,
+  leaveThenGo,
+  useAssistant,
   useBesideOpener,
-} from '../../../lib/shell/beside-tab';
-import { ChatTasksContext } from '../../../lib/shell/chat-tasks';
-import {
   useShellServices,
   useShellStatus,
-} from '../../../lib/shell/shell-services';
-import { useAssistant } from '../../../lib/shell/use-assistant';
-import { TabError } from '../../../panel-read';
-import { TabClosed, type GoneItem } from '../../../tab-state';
-import { CopyTyped } from '../../../thread-notice';
-import { isFinePointer } from '../../../use-media-query';
+} from '../../../lib/shell';
+import { CopyTyped } from '../../../shared';
 import {
   FeedProvider,
   FeedRuntimeProvider,
@@ -82,14 +86,17 @@ function useBesideTitle(threadId: string): string {
   const t = useTranslations('shell.panel.beside');
   const assistant = useAssistant();
   const feed = useBesideFeed(threadId);
+
   const readTitle = useStore(feed, (state) =>
     state.view?.kind === 'thread' ? (state.view.thread.title ?? '') : null,
   );
+
   const listTitle = useAuiState(
     (s) =>
       s.threads.threadItems.find((item) => item.remoteId === threadId)?.title ??
       '',
   );
+
   const shown = useShellStatus((state) => isConversationShown(state, threadId));
   return shown
     ? conversationName(
@@ -131,6 +138,7 @@ export function BesideTabBody({
   // the message goes with the field's chip, pills, tiles and plan mode of this conversation.
   // The beside conversation's plan cards read its own list.
   const chatTasks = useChatTasks(feed);
+
   const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
     sendFromSeat(feed, text, {
       composerSeed,
@@ -154,8 +162,9 @@ export function BesideTabBody({
       </TabClosed>
     );
   }
-  if (!loaded && loadError === 'failed')
+  if (!loaded && loadError === 'failed') {
     return <TabError text={t('loadError')} onRetry={() => void feed.load()} />;
+  }
 
   return (
     <BesideTabContext value={tab}>
@@ -202,6 +211,7 @@ function BesideRow({
   const logger = useLogger();
   const { leaveGuard } = useShellServices();
   const { navigate } = useAppPlatform();
+
   // The tab closes only once the move is decided: "Stay" leaves it and the screen as they were.
   const open = (): void =>
     leaveThenGo(leaveGuard, () => {
@@ -209,5 +219,6 @@ function BesideRow({
       navigate(threadPath(threadId));
       focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
     });
+
   return <BesideHeading title={title} open={open} />;
 }

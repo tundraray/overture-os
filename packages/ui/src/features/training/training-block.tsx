@@ -11,35 +11,39 @@ import {
   TRAINING_GOAL_MAX,
 } from '@overture-os/contracts';
 
-import { AdminTextField } from '../../admin-form';
-import { TrainingStatusLabel } from '../../agent-status';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  AdminTextField,
+  Button,
+  CAPTION,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { formatListTime } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TrainingBlockProps } from '../../lib/shell/shell-slots';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { ShellLink } from '../../shell-link';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  FormError,
+  TrainingStatusLabel,
+} from '../../elements';
+import {
+  cn,
+  formatListTime,
+  useAppPlatform,
+  useLogger,
+  useResource,
+} from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnReconnect,
+  useShellServices,
+  type TrainingBlockProps,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 import { describeLibraryError } from '../library/library-errors';
+
+import { LINK } from './link';
 
 /** Three lines of the goal at first, growing with its text up to eight. */
 const GOAL_HEIGHT = 'min-h-[calc(3lh+1rem)] max-h-[calc(8lh+1rem)]';
-
-const LINK =
-  'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
  * «Train» and its start window: an optional goal, the spend line and «Start training». The goal goes trimmed and
@@ -76,19 +80,23 @@ function StartTrainingDialog({
       setGoal('');
       setError(null);
     }
+
     setOpen(next);
   };
 
   async function start(): Promise<void> {
     if (starting) return;
+
     setStarting(true);
     setError(null);
     const trimmed = goal.trim();
+
     try {
       const started = await libraryApi.startTraining(id, {
         language: locale,
         ...(trimmed !== '' && { goal: trimmed }),
       });
+
       setOpen(false);
       followUp(() => navigate(threadPath(started.trainingId)));
     } catch (cause) {
@@ -96,6 +104,7 @@ function StartTrainingDialog({
         recordId: id,
         failure: describeApiError(cause),
       });
+
       setError(describeLibraryError(tErrors, cause, { where: 'train' }).text);
       onRefused();
     } finally {
@@ -157,18 +166,22 @@ function StartTrainingDialog({
 export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
   const t = useTranslations('library');
   const format = useFormatter();
+
   const state = useResource(
     () => libraryApi.trainingState(id),
     `training-state:${id}`,
     'library',
   );
+
   useReloadOnReconnect(state);
   const { panel } = useShellServices();
+
   // The training's conversation opens with its tab «Training»: put in that conversation before going there.
   const showRun = (threadId: string) => (): void =>
     panel.open(threadId, { kind: 'run' });
 
   if (state.data === undefined || !state.data.canTrain) return null;
+
   const { running, lastFinished, capUsd, attemptLimit } = state.data;
   const on = selfLearning ?? state.data.selfLearning;
   const usd = (value: number) => format.number(value, 'usd');

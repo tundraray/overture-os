@@ -2,7 +2,7 @@ import type { HttpException } from '@nestjs/common';
 
 import type { TestRunRunningError } from '@overture-os/contracts';
 
-import { httpErrorWith } from '../common/api-error';
+import { httpErrorWith } from '../common';
 
 /** 409 TEST_RUN_RUNNING with the conversation the unfinished test run is in and its title. */
 export function testRunRunning(

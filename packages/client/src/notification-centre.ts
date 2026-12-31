@@ -71,8 +71,10 @@ function centrePage(page: ThreadListResponse): {
   assistant: ConversationState | null;
   nextCursor: string | null;
 } {
-  if (page.counts === null)
+  if (page.counts === null) {
     throw new Error('The notification centre page came without counts');
+  }
+
   return {
     threads: page.threads,
     counts: page.counts,
@@ -105,10 +107,12 @@ export function createNotificationCentreStore({
   /** As many pages as are loaded, from the start; resolves in every case. */
   const readLoaded = async (): Promise<void> => {
     const wanted = store.getState().pages;
+
     try {
       let page = centrePage(await api.listThreads({ filter: 'attention' }));
       const threads = [...page.threads];
       let pages = 1;
+
       while (pages < wanted && page.nextCursor !== null) {
         page = centrePage(
           await api.listThreads({
@@ -116,14 +120,17 @@ export function createNotificationCentreStore({
             cursor: page.nextCursor,
           }),
         );
+
         threads.push(...page.threads);
         pages += 1;
       }
+
       // A "Load more" that finished meanwhile added a page this read did not take: read again rather than drop it.
       if (store.getState().pages > wanted) {
         read();
         return;
       }
+
       store.setState({
         status: 'ready',
         threads,
@@ -138,8 +145,10 @@ export function createNotificationCentreStore({
         pages: wanted,
         ...describeApiError(error),
       });
-      if (store.getState().status !== 'ready')
+
+      if (store.getState().status !== 'ready') {
         store.setState({ status: 'error' });
+      }
     }
   };
 
@@ -148,6 +157,7 @@ export function createNotificationCentreStore({
     kinds: ['state', 'summary', 'deleted'],
     read: readLoaded,
   });
+
   const read = (): void => {
     void reads.request();
   };
@@ -155,17 +165,21 @@ export function createNotificationCentreStore({
   const loadMore = async (): Promise<void> => {
     const { nextCursor, loadingMore, threads, pages } = store.getState();
     if (nextCursor === null || loadingMore) return;
+
     store.setState({ loadingMore: true, loadMoreFailed: false });
+
     try {
       const page = centrePage(
         await api.listThreads({ filter: 'attention', cursor: nextCursor }),
       );
+
       // A re-read replaced the rows meanwhile: this page may repeat them, so the next re-read reads it with the rest.
       if (store.getState().threads !== threads) {
         store.setState({ loadingMore: false, pages: pages + 1 });
         read();
         return;
       }
+
       store.setState({
         threads: [...threads, ...page.threads],
         counts: page.counts,
@@ -179,6 +193,7 @@ export function createNotificationCentreStore({
         pages,
         ...describeApiError(error),
       });
+
       store.setState({ loadingMore: false, loadMoreFailed: true });
     }
   };
@@ -190,6 +205,7 @@ export function createNotificationCentreStore({
 
   const markAllSeen = async (): Promise<boolean> => {
     store.setState({ marking: true });
+
     try {
       await api.markAllSeen();
     } catch (error) {
@@ -197,6 +213,7 @@ export function createNotificationCentreStore({
       store.setState({ marking: false });
       return false;
     }
+
     await reads.request();
     store.setState({ marking: false });
     return true;

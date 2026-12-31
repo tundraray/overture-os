@@ -95,12 +95,14 @@ export function hasOpenQuestion(
 export function descendantsOf(tree: readonly Task[], agentId: string): Task[] {
   const subtree = new Set([agentId]);
   const descendants: Task[] = [];
+
   for (const task of agentTasksOf(tree)) {
     if (task.parentId !== null && subtree.has(task.parentId)) {
       subtree.add(task.taskId);
       descendants.push(task);
     }
   }
+
   return descendants;
 }
 

@@ -5,11 +5,12 @@ import { useTranslations } from 'use-intl';
 import type { DecisionRequest } from '@overture-os/contracts';
 
 import {
+  StepsBody,
+  stepsOf,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../../card-parts';
-import { StepsBody, stepsOf } from '../../../../decision-call';
+} from '../../../../elements';
 import { OriginLabel } from '../origin-label';
 
 import { ActionCard } from './action-card';
@@ -23,10 +24,10 @@ export function StepsCard(props: WaitingCardProps) {
   const send = useDecisionSend<'approve' | 'reject', DecisionRequest>(onDecide);
   const steps = stepsOf(confirmation);
   if (steps === null) return <ActionCard {...props} />;
+
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       narrow="row"
       body={

@@ -19,11 +19,10 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { useIsomorphicLayoutEffect } from '../../../use-isomorphic-layout-effect';
-import { useSecondsSince } from '../../../use-seconds-since';
-import { cn } from '../../../utils';
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn, useIsomorphicLayoutEffect, useSecondsSince } from '../../../lib';
 import { MarkdownText } from '../content/markdown-text';
 
 /** The row disclosure (foundations, Motion: 200 ms). */
@@ -48,8 +47,10 @@ export function ReasoningRoot({
   const isOpen = userOpen ?? streaming;
 
   const prevStreamingRef = useRef(streaming);
+
   useIsomorphicLayoutEffect(() => {
     if (prevStreamingRef.current === streaming) return;
+
     prevStreamingRef.current = streaming;
     if (userOpen === null) lockScroll();
   }, [streaming, userOpen, lockScroll]);
@@ -183,6 +184,7 @@ function ReasoningText({
 
   useEffect(() => {
     if (!isPreview) return;
+
     const scrollEl = scrollRef.current;
     const contentEl = contentRef.current;
     if (!scrollEl || !contentEl) return;
@@ -190,6 +192,7 @@ function ReasoningText({
     let pinned = true;
     let lastScrollTop = scrollEl.scrollTop;
     let lastScrollHeight = scrollEl.scrollHeight;
+
     const isAtBottom = () =>
       Math.abs(
         scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight,
@@ -197,8 +200,10 @@ function ReasoningText({
 
     const pin = () => {
       if (!pinned) return;
+
       scrollEl.scrollTop = scrollEl.scrollHeight;
     };
+
     // A pin's own scroll event can arrive after new content grew the scroll
     // height and read as "not at bottom"; only an upward move at unchanged
     // scroll height is user intent.
@@ -211,6 +216,7 @@ function ReasoningText({
       ) {
         pinned = false;
       }
+
       lastScrollTop = scrollEl.scrollTop;
       lastScrollHeight = scrollEl.scrollHeight;
     };
@@ -219,6 +225,7 @@ function ReasoningText({
     scrollEl.addEventListener('scroll', onScroll);
     const observer = new ResizeObserver(pin);
     observer.observe(contentEl);
+
     return () => {
       scrollEl.removeEventListener('scroll', onScroll);
       observer.disconnect();
@@ -259,6 +266,7 @@ export function ReasoningBody({
     timing?.completedAt === undefined
       ? undefined
       : Math.round((timing.completedAt - timing.startedAt) / 1000);
+
   return (
     <>
       {streaming && timing && timing.completedAt === undefined ? (
