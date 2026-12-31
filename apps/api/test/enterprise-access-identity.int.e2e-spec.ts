@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request, { type Response, type Test } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createLatch } from '@overture-os/agents/testing';
 import {
@@ -60,6 +60,15 @@ import {
   type ProviderAnswer,
   type TestProvider,
 } from './support/test-provider';
+
+/** The issuer the `google` provider type signs in at: the in-process one, known once it listens. */
+const google = vi.hoisted(() => ({ issuer: '' }));
+
+vi.mock('../src/identity/sign-in/google-issuer', () => ({
+  get GOOGLE_ISSUER_URL() {
+    return google.issuer;
+  },
+}));
 
 /** Bound of one test; the requests settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -475,10 +484,10 @@ async function buttonsOf(providerIds: readonly string[]) {
 describe('enterprise-access / identity - integration (real AppModule + real Postgres + in-process OIDC issuer)', () => {
   beforeAll(async () => {
     provider = await startTestProvider();
+    google.issuer = provider.issuer;
 
     harness = await createTestApp({
       workers: true,
-      providerEndpoints: { google: provider.issuer },
       captureLog: true,
     });
 
@@ -707,7 +716,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
         // 2 (the identity half): the rights check reads the assignment at its next call, no cache.
         const directory = app.get(IdentityDirectory);
-        expect(await directory.rolesOf(user.id)).toContain(role.id);
+        expect((await directory.viewerOf(user.id)).roleIds).toContain(role.id);
 
         await expectBody(
           apiRequest(app, user, 'get', ADMIN_ROUTE),
@@ -732,7 +741,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           'ADMIN_REQUIRED',
         );
 
-        expect(await directory.rolesOf(user.id)).not.toContain(role.id);
+        expect((await directory.viewerOf(user.id)).roleIds).not.toContain(
+          role.id,
+        );
 
         // The user's creation is an `admin_change` on him too, with no `before`.
         const roleChanges = (await auditRows('admin_change', admin.id)).filter(

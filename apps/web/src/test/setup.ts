@@ -19,6 +19,7 @@ afterEach(() => {
   resetTestPage();
   server.resetHandlers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 afterAll(() => {

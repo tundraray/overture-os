@@ -75,10 +75,7 @@ function* linesOf(bytes: Buffer): Generator<Buffer> {
  * The text of a program's output. Programs of one command may print in different encodings, so each line is read alone.
  * Zero characters, which the server takes in no text, are left out.
  */
-export async function readOutput(
-  bytes: Buffer,
-  codePage: () => Promise<string | undefined> = consoleCodePage,
-): Promise<string> {
+export async function readOutput(bytes: Buffer): Promise<string> {
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   let fallback: TextDecoder | undefined;
   let text = '';
@@ -87,7 +84,7 @@ export async function readOutput(
     try {
       text += utf8.decode(line);
     } catch {
-      fallback ??= codePageDecoder(await codePage());
+      fallback ??= codePageDecoder(await consoleCodePage());
       text += fallback.decode(line);
     }
   }

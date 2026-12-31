@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
+
 import { type ChipRecord, type LiveEvent } from '@overture-os/contracts';
 
 import { type Pill } from './composer-choices';
 import type { Draft } from './draft';
-import type { LiveEventSource, OpenEventSource } from './live-store';
 import {
   liveTail,
   settledFeed,
@@ -29,8 +30,8 @@ export type OpenedLiveSource = {
 export type SourceChoice = { url?: string };
 
 export type TestLiveSource = {
-  /** Passed to `ChatShell` in place of `new EventSource(url)`; the shell's both streams open through it. */
-  open: OpenEventSource;
+  /** What `new EventSource(url)` answers with; the shell's both streams open through it. */
+  open: (url: string) => EventTarget;
   /** Every source opened so far, oldest first. */
   opened: readonly OpenedLiveSource[];
   /** The chosen source while it is open. */
@@ -50,7 +51,7 @@ export type TestLiveSource = {
   fail: (options?: SourceChoice & { closed?: boolean }) => void;
 };
 
-class TestEventSource extends EventTarget implements LiveEventSource {
+class TestEventSource extends EventTarget {
   readyState = CONNECTING;
   closed = false;
   readonly url: string;
@@ -79,8 +80,8 @@ class TestEventSource extends EventTarget implements LiveEventSource {
 const MAIN_STREAM = 0;
 
 /**
- * The event source injected into `LiveStore` (a test environment has no `EventSource`): it records what the store
- * opens and lets the test push the frames the server would send. Each frame is delivered inside `around`: a test that
+ * Stands in for the global `EventSource`, which a test environment does not have, until the test's globals are
+ * restored: it records what the live stores open and lets the test push the frames the server would send. Each frame is delivered inside `around`: a test that
  * draws the stores wraps it for its renderer.
  */
 export function createTestLiveSource(
@@ -114,7 +115,7 @@ export function createTestLiveSource(
     return source;
   };
 
-  return {
+  const testSource: TestLiveSource = {
     open: (url) => {
       const stream = justClosed?.stream ?? streams++;
       justClosed = null;
@@ -162,6 +163,12 @@ export function createTestLiveSource(
       });
     },
   };
+
+  vi.stubGlobal('EventSource', function (url: string) {
+    return testSource.open(url);
+  });
+
+  return testSource;
 }
 
 /** An announcer that says nothing, for a live store whose phrases the test does not check. */

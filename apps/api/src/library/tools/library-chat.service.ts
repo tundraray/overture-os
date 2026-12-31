@@ -76,9 +76,8 @@ const SYSTEM_CREATE_REFUSAL = chatRefused('admin_only', {
  * The record a chat change may change (Invariant 4): the user's own
  * record, and a system one for an administrator; missing or not seen is `not_found`, a system one for anyone else
  * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`.
- * @internal
  */
-export function chatScope<
+function chatScope<
   Target extends Parameters<typeof isPersonalOf>[0] &
     Parameters<typeof hasHolders>[0],
 >(

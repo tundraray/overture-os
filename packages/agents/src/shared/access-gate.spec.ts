@@ -18,11 +18,7 @@ import {
   ToolResultsRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import {
-  systemClock,
-  type StepContext,
-  type StepResult,
-} from '@overture-os/runtime';
+import type { StepContext, StepResult } from '@overture-os/runtime';
 
 import { PromptBlocks } from '../agent/prompt-blocks';
 import { historyFacts } from '../agent/rules/compaction-rules';
@@ -213,7 +209,6 @@ async function agentOver(access: AccessGate, session: Session) {
       new MemoriesRepository(db),
       new TrackerTasksRepository(db),
       new ConversationTasksRepository(db),
-      systemClock,
       { assistantNames: { en: 'Assistant', ru: 'Assistant' } },
     ),
   };
@@ -269,7 +264,6 @@ async function agentOver(access: AccessGate, session: Session) {
     access,
     createProviderRegistryDouble({ anthropic: 'ready' }),
     audit,
-    systemClock,
     { bytesOf: async () => undefined },
     () => {},
   );
@@ -291,7 +285,7 @@ async function agentOver(access: AccessGate, session: Session) {
   const agent = Object.assign(new ChatAgent(), {
     ...stores,
     // The start reads the session and its version.
-    sessions: Object.assign(new Sessions(sessionRows, systemClock, access), {
+    sessions: Object.assign(new Sessions(sessionRows, access), {
       get: async () => session,
     }),
     conversationRows: sessionRows,
@@ -446,7 +440,6 @@ describe('the model call goes at the level of the turn, only on a model the cata
           context: null,
           installationId: null,
         },
-        revive: false,
         createdAt: new Date(0),
       },
     ],

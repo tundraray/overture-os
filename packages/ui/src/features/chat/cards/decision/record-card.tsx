@@ -42,7 +42,6 @@ export function RecordCard(props: WaitingCardProps) {
   return (
     <WaitingCard
       label={tDecision('groupAction', { tool: heading })}
-      confirmation={confirmation}
       state="open"
       narrow="column"
       body={

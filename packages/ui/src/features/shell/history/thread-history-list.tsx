@@ -73,16 +73,16 @@ import { ThreadHistoryItem } from './thread-history-item';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 import { useFocusAfterRemoval } from './use-focus-after-removal';
 
-export type ThreadHistoryListState =
+type ThreadHistoryListState =
   | { kind: 'loading' }
   | { kind: 'error'; onRetry: () => void }
   | { kind: 'ready'; groups: readonly ThreadGroup[] };
 
 /** What started a next-page load: only a keyboard start moves focus to the first new thread. */
-export type LoadMoreSource = 'keyboard' | 'pointer' | 'viewport';
+type LoadMoreSource = 'keyboard' | 'pointer' | 'viewport';
 
 /** The runtime's `hasMore`/`isLoadingMore`, ShellStatus `loadMoreFailed` and `threads.loadMore()`. */
-export type ThreadListPagination = {
+type ThreadListPagination = {
   hasMore: boolean;
   isLoadingMore: boolean;
   loadMoreFailed: boolean;
@@ -112,7 +112,7 @@ export type ListArchiving = {
   restore: (remoteId: string) => Promise<boolean>;
 };
 
-export type ThreadHistoryListViewProps = {
+type ThreadHistoryListViewProps = {
   state: ThreadHistoryListState;
   pagination: ThreadListPagination;
   /** Renders one thread row; the container decides which row is active. */
@@ -158,9 +158,8 @@ const entryIdsOf = (state: ThreadHistoryListState): ReadonlySet<string> =>
 /**
  * The thread list — the pinned ones, the sections and the date groups — its loading skeleton, empty text, load error
  * and next page; the delete dialog for its rows, the delete confirmation for its sections, the new section's field.
- * @internal
  */
-export function ThreadHistoryListView({
+function ThreadHistoryListView({
   state,
   pagination,
   renderItem,

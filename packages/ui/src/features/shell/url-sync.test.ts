@@ -4,7 +4,6 @@ import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
-  projectTarget,
 } from '@overture-os/client';
 
 import type { AppPlatform } from '../../lib/app-platform';
@@ -19,7 +18,7 @@ function setup(pathname: string) {
   };
 }
 
-const PROJECT = projectTarget('p');
+const PROJECT = 'project:p';
 
 describe('features/shell/url-sync: syncUrlWithThread', () => {
   it.each([

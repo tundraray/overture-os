@@ -100,10 +100,8 @@ export function AdminSidebarNav({
         {loading ? (
           <div aria-hidden className="flex flex-col gap-1">
             {ADMIN_SECTIONS.map(({ section }, index) => (
-              // The slot the admin panel tests find the skeleton rows by.
               <div
                 key={section}
-                data-slot="sidebar-menu-skeleton"
                 className="flex h-(--sidebar-row) items-center gap-2 px-2"
               >
                 <Skeleton className="size-4 shrink-0" />

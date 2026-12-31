@@ -1,7 +1,6 @@
 import type { Logger } from '@overture-os/common';
 import type { VectorStoreSettings } from '@overture-os/contracts';
 import type { SearchableMemoryRow } from '@overture-os/db';
-import type { Clock } from '@overture-os/runtime';
 
 import { AgentsEmbeddings } from '../../model/embeddings/embeddings';
 import type { EmbeddingVerdict } from '../../shared/access-gate';
@@ -62,7 +61,6 @@ function record(
   return {
     id,
     agentId: owner === 'agent' ? 'agent-1' : null,
-    userId: owner === 'user' ? 'user-1' : null,
     description,
     version: 1,
     text: `what is known about ${description}`,
@@ -102,13 +100,6 @@ function world(initial: readonly SearchableMemoryRow[]) {
     child: () => logger,
   };
 
-  const clock: Clock = {
-    now: () => new Date(0),
-    setTimer: () => {
-      throw new Error('a memory search sets no timer');
-    },
-  };
-
   const state = {
     seam,
     store,
@@ -142,7 +133,6 @@ function world(initial: readonly SearchableMemoryRow[]) {
     { embedding: async () => state.verdict },
     createProviderRegistryDouble({ gemini: 'ready' }),
     { record: async () => ({ callId: 'model-call', costUsd: 0 }) },
-    clock,
   );
 
   const search = new MemorySearch(

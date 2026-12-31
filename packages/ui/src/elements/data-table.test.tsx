@@ -2,7 +2,7 @@ import { UsersIcon } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { render, screen, waitFor } from '../test-support';
-import { setTestMedia } from '../testing';
+import { setTestMedia } from '../testing/page';
 
 import { DataTable, type DataTableRow } from './data-table';
 

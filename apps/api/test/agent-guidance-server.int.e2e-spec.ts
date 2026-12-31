@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { skillScriptToolName } from '@overture-os/agents';
 import {
   CATALOGUE_HEADINGS,
   listUnder,
+  skillScriptToolName,
   toldState,
 } from '@overture-os/agents/testing';
 import {

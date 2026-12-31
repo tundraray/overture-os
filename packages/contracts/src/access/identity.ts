@@ -267,7 +267,7 @@ export const ProviderTypeSchema = z.enum(['google', 'oidc']);
 export type ProviderType = z.infer<typeof ProviderTypeSchema>;
 
 /** One enabled provider on the sign-in page (GET /api/auth/providers, creation order). */
-export const ProviderButtonSchema = z.object({
+const ProviderButtonSchema = z.object({
   id: IdSchema,
   name: z.string(),
   type: ProviderTypeSchema,
@@ -421,7 +421,7 @@ export const ProviderOptionsViewSchema = z.object({
 export type ProviderOptionsView = z.infer<typeof ProviderOptionsViewSchema>;
 
 /** Values the admin copies into the app registration at the provider. */
-export const ProviderDataSchema = z.object({
+const ProviderDataSchema = z.object({
   redirectUri: z.string(),
   scopes: z.string(),
 });

@@ -35,18 +35,16 @@ export function providerFailureHint(
 /**
  * The words after "Failed:" (event line) and "Reason:" (report) for a failure reason, and the code to show as
  * the hint when the words do not name it: every reason an agent fails with by itself has its message,
- * so a new one does not compile without it; any other reads "platform error". `model` — the label a
- * provider reason names.
+ * so a new one does not compile without it; any other reads "platform error".
  */
 export function failureReasonText(
   t: ErrorsTranslator,
   reason: string | null,
-  model?: string,
 ): { text: string; hint: string | null } {
   const named = AgentFailureReasonSchema.safeParse(reason);
   if (!named.success) return { text: t('platformFailure'), hint: reason };
   if (isProviderFailureReason(named.data)) {
-    return { text: providerFailureText(t, named.data, model), hint: null };
+    return { text: providerFailureText(t, named.data), hint: null };
   }
 
   return { text: t(`failureReason.${named.data}`), hint: null };

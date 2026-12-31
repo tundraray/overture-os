@@ -8,31 +8,17 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import { DbModule } from '@overture-os/db';
 import { databaseUrl } from '@overture-os/db/testing';
 
-import { systemClock, type Clock } from './clock';
 import type { RuntimeConfig } from './runtime-config';
 import { RuntimeModule } from './runtime.module';
+
+export type { ModelCallRecord } from './ledger/token-ledger';
+export { RuntimeWorkers } from './workers/runtime-workers';
 
 /**
  * Test support of the suites that build a runtime (`@overture-os/runtime/testing`): the Nest modules of a test
  * process and the harness of a child process that runs a runtime with workers on. The child processes load
  * this file under plain `tsx`, outside Vitest: it imports nothing of Vitest.
  */
-
-/** A clock whose `now` the test sets; timers are the system's. */
-interface SettableClock extends Clock {
-  set(now: Date): void;
-}
-
-export function settableClock(start: Date): SettableClock {
-  let current = start;
-  return {
-    now: () => current,
-    setTimer: (...args) => systemClock.setTimer(...args),
-    set: (now) => {
-      current = now;
-    },
-  };
-}
 
 @Module({})
 class LoggerModule {}

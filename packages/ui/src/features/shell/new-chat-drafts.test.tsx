@@ -6,7 +6,6 @@ import { expect, it, vi } from 'vitest';
 import {
   NEW_THREAD_TARGET,
   projectPath,
-  projectTarget,
   type PanelTab,
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
@@ -23,7 +22,7 @@ import {
   server,
   waitFor,
 } from '../../test-support';
-import { TestAppPlatform } from '../../testing';
+import { TestAppPlatform } from '../../testing/app-platform';
 
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { MainView } from './main-view';
@@ -41,12 +40,20 @@ const project = (id: string): ProjectView => ({
   documents: [],
 });
 
-/** The main area over the shell's real runtime and stores; `at` goes to a page. */
+const serverError = () =>
+  HttpResponse.json({ statusCode: 500, message: 'Failed' }, { status: 500 });
+
+/**
+ * The main area over the shell's real runtime and stores; `at` goes to a page. `answer` — what the server says to a
+ * message, a server error by default; `removed` — the conversations the page asked the server to delete.
+ */
 function openMainArea(
   start: string,
   created: Promise<void> = Promise.resolve(),
+  answer: () => Response = serverError,
 ) {
   const sent = vi.fn();
+  const removed: unknown[] = [];
 
   server.use(
     http.get('/api/threads', () =>
@@ -64,16 +71,16 @@ function openMainArea(
     }),
     http.post('/api/threads/:id/messages', async ({ request }) => {
       sent(await request.json());
-      return HttpResponse.json(
-        { statusCode: 500, message: 'Failed' },
-        { status: 500 },
-      );
+      return answer();
+    }),
+    http.delete('/api/threads/:id', ({ params }) => {
+      removed.push(params['id']);
+      return new HttpResponse(null, { status: 204 });
     }),
   );
 
-  const services = createTestShellServices({
-    openEventSource: createTestLiveSource().open,
-  });
+  createTestLiveSource();
+  const services = createTestShellServices();
 
   services.currentUser.load();
   let go: (path: string) => void = () => undefined;
@@ -113,6 +120,7 @@ function openMainArea(
   return {
     services,
     sent,
+    removed,
     at: (next: string) => waitFor(() => go(next)),
     path: () => path,
   };
@@ -175,7 +183,7 @@ it('a page left while its conversation is created sends what stood in it and lea
   const { sent, at, services } = openMainArea(projectPath(P1), created.promise);
   const { panel } = services;
   await screen.findByText(/^No chats yet/);
-  panel.show(projectTarget(P1));
+  panel.show(`project:${P1}`);
   panel.open(null, fileTab(REPORT));
   await user.type(await field(), 'for one{Enter}');
   await holds('');
@@ -229,4 +237,60 @@ it('while one project creates its conversation, a message written elsewhere wait
 
   expect(sent).toHaveBeenCalledTimes(1);
   await holds('ordinary');
+});
+
+// Catches: a delete of a conversation the server never had; a conversation the server did save left in the list with its
+// message back in the field, to be sent and paid for twice.
+it.each([
+  {
+    row: 'refused',
+    answer: () =>
+      HttpResponse.json(
+        { statusCode: 409, message: 'Refused' },
+        { status: 409 },
+      ),
+    deleted: [],
+  },
+  { row: 'no answer came', answer: () => Response.error(), deleted: [CREATED] },
+  { row: 'server error', answer: serverError, deleted: [CREATED] },
+])(
+  'a first message that did not go returns; the conversation is deleted on the server only when it may have been saved: $row',
+  async ({ answer, deleted }) => {
+    const user = userEvent.setup();
+    const { sent, removed } = openMainArea('/', undefined, answer);
+
+    await user.type(await field(), 'hello{Enter}');
+    await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+    await holds('hello');
+    // A delete that must not come has had its time.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(removed).toEqual(deleted);
+  },
+);
+
+it('a first message whose file did not upload is not sent, and nothing is deleted on the server', async () => {
+  const user = userEvent.setup();
+  const { sent, removed, services } = openMainArea('/');
+  const upload = Promise.withResolvers<never>();
+  upload.promise.catch(() => undefined);
+  await field();
+
+  services.composerSeed.addFiles(NEW_THREAD_TARGET, [
+    {
+      key: 'file-1',
+      file: new File(['a'], 'a.txt', { type: 'text/plain' }),
+      upload: new AbortController(),
+      outcome: upload.promise,
+      status: 'uploading',
+      progress: 0,
+    },
+  ]);
+
+  await user.type(await field(), 'hello{Enter}');
+  await holds('');
+  upload.reject(new Error('lost'));
+  await holds('hello');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(sent).not.toHaveBeenCalled();
+  expect(removed).toEqual([]);
 });

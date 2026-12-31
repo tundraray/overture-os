@@ -9,7 +9,7 @@ import {
   screen,
   ShellServicesProvider,
 } from '../../../test-support';
-import { openEditor } from '../../../testing';
+import { openEditor } from '../../../testing/document-edits';
 
 function SidebarState() {
   const { state, toggleSidebar } = useSidebar();

@@ -141,7 +141,7 @@ describe('an open app is served only when the viewer sees it', () => {
     const { service, audit } = serviceSeeing({ body });
 
     const refusal = await service
-      .visibleApp(VIEWER, APP_ID)
+      .consentState(VIEWER, APP_ID)
       .catch((error: unknown) => error);
 
     expect(errorOf(refusal)).toMatchObject({
@@ -155,12 +155,9 @@ describe('an open app is served only when the viewer sees it', () => {
   it('a visible app goes on with its active version', async () => {
     const { service, audit } = serviceSeeing({ body: APP });
 
-    expect(await service.visibleApp(VIEWER, APP_ID)).toEqual({
-      id: APP_ID,
-      ownerId: OWNER,
-      shipped: false,
+    expect(await service.consentState(VIEWER, APP_ID)).toEqual({
       version: ACTIVE_VERSION,
-      content: CONTENT,
+      consented: false,
     });
 
     expect(audit).toEqual([]);

@@ -629,7 +629,6 @@ function FormCard({
   return (
     <WaitingCard
       label={variant.label}
-      confirmation={confirmation}
       state="open"
       narrow="form"
       onKeyDown={onCardKeyDown}

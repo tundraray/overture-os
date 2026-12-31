@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { AgentHistoryEntry, AgentTurnMessage } from '@overture-os/agents';
+import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   createScriptedModel,
   type ScriptedAnswer,
@@ -22,6 +22,7 @@ import {
 } from '@overture-os/mcp-fixture';
 
 import { McpClient } from '../src/mcp/mcp-client';
+import type { AgentTurnMessage } from '../src/model/mastra-turn';
 import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
 
 import {

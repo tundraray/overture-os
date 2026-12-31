@@ -132,7 +132,6 @@ export type ShellServices = {
   slots: ShellSlots;
 };
 
-/** Exported for tests that render a bare `Thread`, which announces through the shell's announcer. */
 export const ShellServicesContext = createContext<ShellServices | null>(null);
 
 /** The shell's live streams, announcer, feed stores and API client for the screens' components. */

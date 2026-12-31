@@ -2,7 +2,6 @@ import fc from 'fast-check';
 
 import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
-import { systemClock } from '@overture-os/runtime';
 
 import { DeltaPublisher } from './delta-publisher';
 
@@ -45,8 +44,6 @@ function setup(notify?: (part: TextDelta) => Promise<void>) {
         payloads.push(JSON.stringify(sentPart));
         return Promise.resolve();
       }),
-    // The real clock: its `setTimeout` is the fake one of vitest.
-    clock: systemClock,
     logger,
   });
 

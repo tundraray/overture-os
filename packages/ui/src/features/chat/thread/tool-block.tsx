@@ -401,7 +401,6 @@ export function ToolBlock({
   return (
     <Collapsible.Root
       data-slot="tool-fallback-root"
-      data-outcome={outcome}
       {...root}
       className={cn('w-full', SEARCH_MARK_CLASS)}
     >

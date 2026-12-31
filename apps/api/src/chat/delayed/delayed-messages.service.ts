@@ -22,10 +22,8 @@ import {
 } from '@overture-os/db';
 import {
   BackgroundPasses,
-  CLOCK,
   inSavepoint,
   passDueRows,
-  type Clock,
 } from '@overture-os/runtime';
 
 import { httpError, isUuid } from '../../common';
@@ -77,7 +75,6 @@ export class DelayedMessagesService implements OnModuleInit {
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
     @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'chat.delayed' });
@@ -93,7 +90,7 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * POST /threads/:threadId/delayed: a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the conversation is
+   * POST /threads/:threadId/delayed: a term not after now is 400 `SEND_AT_PASSED`; the conversation is
    * the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and tools are checked
    * as a send checks them. The row keeps the mentions' references and the open document or file without snapshots: the
    * send at the term checks them and takes the snapshots. It keeps the computer it was written on too, whoever sends it
@@ -106,7 +103,7 @@ export class DelayedMessagesService implements OnModuleInit {
     installationId: string | null,
   ): Promise<DelayedMessage> {
     const term = new Date(sendAt);
-    if (term.getTime() <= this.clock.now().getTime()) {
+    if (term.getTime() <= Date.now()) {
       throw httpError('SEND_AT_PASSED');
     }
 
@@ -216,7 +213,7 @@ export class DelayedMessagesService implements OnModuleInit {
    */
   async pass(): Promise<boolean> {
     return passDueRows({
-      due: await this.rows.listDue(this.clock.now(), DUE_PASS_BATCH),
+      due: await this.rows.listDue(new Date(), DUE_PASS_BATCH),
       limit: DUE_PASS_BATCH,
       claim: (row) => this.claim(row.id, 'pass'),
       fieldsOf: (row) => this.fieldsOf(row),

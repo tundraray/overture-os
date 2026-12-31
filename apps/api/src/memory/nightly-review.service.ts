@@ -4,12 +4,7 @@ import { ReviewOperations } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { NightlyReviewState } from '@overture-os/contracts';
 import { ConversationsRepository, Db } from '@overture-os/db';
-import {
-  BackgroundPasses,
-  CLOCK,
-  inSavepoint,
-  type Clock,
-} from '@overture-os/runtime';
+import { BackgroundPasses, inSavepoint } from '@overture-os/runtime';
 
 import { AuditLog, SYSTEM_ACTOR } from '../audit';
 import { DUE_PASS_PERIOD_MS } from '../runtime';
@@ -55,7 +50,6 @@ export class NightlyReviewService implements OnModuleInit {
     @Inject(ReviewOperations) private readonly reviews: ReviewOperations,
     private readonly auditLog: AuditLog,
     @Inject(BackgroundPasses) private readonly passes: BackgroundPasses,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'memory.nightly-review' });
@@ -76,7 +70,7 @@ export class NightlyReviewService implements OnModuleInit {
   async pass(): Promise<boolean> {
     const settings = await this.settings.read(SETTINGS);
     const state = await this.settings.read(STATE);
-    if (this.due(settings, state.value, this.clock.now())) {
+    if (this.due(settings, state.value, new Date())) {
       await this.claimAtMidnight();
     }
 
@@ -90,7 +84,7 @@ export class NightlyReviewService implements OnModuleInit {
   async runNow(actorId: string): Promise<Date> {
     const { startedAt, outcome } = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
-      const now = this.clock.now();
+      const now = new Date();
       const claimed = await this.startPairs(held.value, now, actorId);
       return { startedAt: now, outcome: claimed };
     });
@@ -110,7 +104,7 @@ export class NightlyReviewService implements OnModuleInit {
   private async claimAtMidnight(): Promise<void> {
     const claimed = await this.db.transaction(async () => {
       const held = await this.settings.hold(STATE);
-      const now = this.clock.now();
+      const now = new Date();
       if (!this.due(await this.settings.read(SETTINGS), held.value, now)) {
         return undefined;
       }

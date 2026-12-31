@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createLatch } from '@overture-os/agents/testing';
 import {
@@ -11,7 +11,6 @@ import {
   type ConversationView,
   type DelayedMessage,
 } from '@overture-os/contracts';
-import { settableClock } from '@overture-os/runtime/testing';
 
 import { DelayedMessagesService } from '../src/chat/delayed/delayed-messages.service';
 
@@ -38,10 +37,6 @@ import { openSuiteRows, type SuiteRows } from './support/suite-rows';
 const TEST_TIMEOUT_MS = 180_000;
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 
-/** Every case lives on a day of its own; the clock only moves forward. */
-const clock = settableClock(new Date('2031-01-06T08:00:00Z'));
-const at = (iso: string): Date => new Date(iso);
-
 let harness: TestApp;
 
 const currentApp = appOfBoot(() => harness);
@@ -49,7 +44,6 @@ const currentApp = appOfBoot(() => harness);
 function appOptions(): TestAppOptions {
   return {
     workers: true,
-    clock,
     ...(harness === undefined ? {} : { model: harness.model }),
   };
 }
@@ -106,13 +100,18 @@ function stateChanges(events: readonly SseEvent[], threadId: string): number {
   }).length;
 }
 
-describe('composer-context / server - delayed messages (real AppModule + real Postgres, settable clock)', () => {
+/**
+ * Every case lives on a day of its own, and the system time only moves forward. The days are in the past, because the
+ * database opens the sessions of the users at its own time, and a session ends some days after that.
+ */
+describe('composer-context / server - delayed messages (real AppModule + real Postgres, set system time)', () => {
   let suiteRows: SuiteRows | undefined;
   let user: () => Promise<Session>;
   let replies: ReturnType<typeof chatReplies>;
   const streams: SseStream[] = [];
 
   beforeAll(async () => {
+    vi.setSystemTime('2025-01-06T08:00:00Z');
     harness = await createTestApp(appOptions());
     harness.model.completeText({ text: 'Conversation title' });
     replies = chatReplies(harness.model);
@@ -124,6 +123,11 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
     user = suiteRows.newUser;
   }, TEST_TIMEOUT_MS);
+
+  // Runs after the app is closed, so its workers never see the suite's rows at the real time.
+  afterAll(() => {
+    vi.useRealTimers();
+  });
 
   afterAll(async () => {
     if (harness === undefined) return;
@@ -148,7 +152,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
   it(
     'delayed messages leave at their term in order with their mentions taken then, queue behind a busy agent, never leave once deleted or with their conversation; another user reaches none',
     async () => {
-      clock.set(at('2031-01-06T08:00:00Z'));
+      vi.setSystemTime('2025-01-06T08:00:00Z');
       const a = await user();
       const b = await user();
       const api = chatApi(harness.app, a);
@@ -177,7 +181,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       // A term not after now is refused and writes nothing
       const passed = await api.raw('post', `/threads/${thread}/delayed`, {
         text: '[cc4] too late',
-        sendAt: '2031-01-06T08:00:00Z',
+        sendAt: '2025-01-06T08:00:00Z',
       });
 
       expect((await expectError(passed, 400)).errorCode).toBe('SEND_AT_PASSED');
@@ -185,19 +189,19 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       // Three rows: the later first; two of one term in their creation order. Each tells the stream.
       const later = await delayed.create(thread, {
         text: '[cc4] at half past nine',
-        sendAt: '2031-01-06T09:30:00Z',
+        sendAt: '2025-01-06T09:30:00Z',
       });
 
       await delayed.create(thread, {
         text: '[cc4] at nine, first',
-        sendAt: '2031-01-06T11:00:00+02:00',
+        sendAt: '2025-01-06T11:00:00+02:00',
         tools: [{ kind: 'plan' }],
         mentions: [{ kind: 'task', id: task.id }],
       });
 
       await delayed.create(thread, {
         text: '[cc4] at nine, second',
-        sendAt: '2031-01-06T09:00:00Z',
+        sendAt: '2025-01-06T09:00:00Z',
       });
 
       await tab.until(
@@ -206,9 +210,9 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       );
 
       expect(delayedLines(await api.history(thread))).toEqual([
-        ['[cc4] at nine, first', '2031-01-06T09:00:00.000Z', null],
-        ['[cc4] at nine, second', '2031-01-06T09:00:00.000Z', null],
-        ['[cc4] at half past nine', '2031-01-06T09:30:00.000Z', null],
+        ['[cc4] at nine, first', '2025-01-06T09:00:00.000Z', null],
+        ['[cc4] at nine, second', '2025-01-06T09:00:00.000Z', null],
+        ['[cc4] at half past nine', '2025-01-06T09:30:00.000Z', null],
       ]);
 
       // Another user: creates nothing in the conversation, sends or deletes no row; the rows stay
@@ -219,7 +223,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
           await expectError(
             apiB.raw('post', `/threads/${thread}/delayed`, {
               text: '[cc4] foreign',
-              sendAt: '2031-01-06T10:00:00Z',
+              sendAt: '2025-01-06T10:00:00Z',
             }),
             404,
           )
@@ -259,7 +263,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         instruction: 'CC4 instruction two',
       });
 
-      clock.set(at('2031-01-06T09:00:01Z'));
+      vi.setSystemTime('2025-01-06T09:00:01Z');
       await pass();
       const sent = await untilMessagesAnswered(api, thread, 3);
 
@@ -281,7 +285,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       });
 
       expect(sent.delayed).toEqual([]);
-      clock.set(at('2031-01-06T09:30:01Z'));
+      vi.setSystemTime('2025-01-06T09:30:01Z');
       await pass();
       expect(texts(await api.history(thread))).toHaveLength(3);
 
@@ -303,10 +307,10 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       await delayed.create(thread, {
         text: '[cc4] while busy',
-        sendAt: '2031-01-06T10:00:00Z',
+        sendAt: '2025-01-06T10:00:00Z',
       });
 
-      clock.set(at('2031-01-06T10:00:01Z'));
+      vi.setSystemTime('2025-01-06T10:00:01Z');
       await pass();
       const queued = await api.history(thread);
       expect(queued.delayed).toEqual([]);
@@ -328,11 +332,11 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       const orphan = await delayed.create(doomed, {
         text: '[cc4] never',
-        sendAt: '2031-01-06T11:00:00Z',
+        sendAt: '2025-01-06T11:00:00Z',
       });
 
       await api.deleteThread(doomed);
-      clock.set(at('2031-01-06T11:00:01Z'));
+      vi.setSystemTime('2025-01-06T11:00:01Z');
       await pass();
 
       const { rows } = await harness.pool.query<{ refusal: string | null }>(
@@ -355,7 +359,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
   it(
     '7, Invariants 1, 2: the pass and «send now» at once send one message; after a restart past the term the message leaves once',
     async () => {
-      clock.set(at('2031-01-07T08:00:00Z'));
+      vi.setSystemTime('2025-01-07T08:00:00Z');
       const a = await user();
       // The restart below replaces the app: the requests go to whichever is up.
       const api = chatApi(currentApp, a);
@@ -366,10 +370,10 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       // The pass and «send now» race for one due row
       const raced = await delayed.create(thread, {
         text: '[cc5] raced',
-        sendAt: '2031-01-07T09:00:00Z',
+        sendAt: '2025-01-07T09:00:00Z',
       });
 
-      clock.set(at('2031-01-07T09:00:01Z'));
+      vi.setSystemTime('2025-01-07T09:00:01Z');
 
       const [, now] = await Promise.all([
         pass(),
@@ -397,11 +401,11 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       // The server is down at the term; the restarted one sends the message once
       await delayed.create(thread, {
         text: '[cc5] after the restart',
-        sendAt: '2031-01-07T10:00:00Z',
+        sendAt: '2025-01-07T10:00:00Z',
       });
 
       await harness.close();
-      clock.set(at('2031-01-07T10:30:00Z'));
+      vi.setSystemTime('2025-01-07T10:30:00Z');
       harness = await createTestApp(appOptions());
       await pass();
       const restarted = await untilMessagesAnswered(api, thread, 3);

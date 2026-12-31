@@ -10,8 +10,9 @@ import {
   type StepContext,
   type StepResult,
   type TaskEndHookInput,
-  type TaskHandler,
 } from '@overture-os/runtime';
+
+import type { TaskHandler } from '../src/steps/step-contract';
 
 import {
   childRowsOf,

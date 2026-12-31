@@ -28,7 +28,6 @@ export function StepsCard(props: WaitingCardProps) {
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       narrow="row"
       body={

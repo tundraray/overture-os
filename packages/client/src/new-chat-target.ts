@@ -5,7 +5,7 @@ import type { ShellRoute } from './shell-route';
 const PROJECT_TARGET_PREFIX = 'project:';
 
 /** The new chat of a project's page: its field, choices and panel are kept apart from every other new chat. */
-export const projectTarget = (projectId: string): SeedTarget =>
+const projectTarget = (projectId: string): SeedTarget =>
   `${PROJECT_TARGET_PREFIX}${projectId}`;
 
 /** The project of a new chat; `null` outside projects. */

@@ -2,6 +2,7 @@ import {
   conversationMessages,
   createScriptedModel,
   DEFAULT_USAGE,
+  isTextCompletion,
   typedText,
   type ScriptedModel,
 } from '@overture-os/agents/testing';
@@ -61,7 +62,7 @@ export function recordingModel(): { model: ScriptedModel; calls: ModelCall[] } {
 
   const turnClient: TurnClient = {
     async streamTurn(call, options): Promise<TurnGeneration> {
-      if (call.purpose === 'complete_text') {
+      if (isTextCompletion(call)) {
         return scripted.turnClient.streamTurn(call, options);
       }
 

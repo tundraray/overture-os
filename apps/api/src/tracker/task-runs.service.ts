@@ -21,12 +21,7 @@ import {
   type IdentityUserRow,
   type TrackerTaskRow,
 } from '@overture-os/db';
-import {
-  CLOCK,
-  inSavepoint,
-  passDueRows,
-  type Clock,
-} from '@overture-os/runtime';
+import { inSavepoint, passDueRows } from '@overture-os/runtime';
 
 import { ConversationsService, refusalOf } from '../chat';
 import { DUE_PASS_BATCH } from '../runtime';
@@ -92,7 +87,6 @@ export class TaskRunsService {
     /** The sender of the live events. */
     private readonly signals: RuntimeTasksRepository,
     private readonly chats: ConversationsService,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker.runs' });
@@ -104,7 +98,7 @@ export class TaskRunsService {
    */
   async pass(): Promise<boolean> {
     return passDueRows({
-      due: await this.tasks.listDue(this.clock.now(), DUE_PASS_BATCH),
+      due: await this.tasks.listDue(new Date(), DUE_PASS_BATCH),
       limit: DUE_PASS_BATCH,
       claim: (task) => this.claimDue(task),
       fieldsOf: (task) => ({
@@ -123,7 +117,7 @@ export class TaskRunsService {
    */
   private async claimDue(due: TrackerTaskRow): Promise<void> {
     const startedAt = Date.now();
-    const now = this.clock.now();
+    const now = new Date();
 
     await this.db.transaction(async () => {
       const task = await this.tasks.hold(due.id);

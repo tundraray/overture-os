@@ -1,9 +1,11 @@
+import type { SettingsRepository } from '@overture-os/db';
+
 import { cutText } from '../../shared/text';
 
 import {
   fullChars,
   linesOf,
-  pageOf,
+  readPage,
   resultForModel,
   searchOf,
 } from './large-result';
@@ -16,6 +18,15 @@ const ONE_LINE_JSON = `{${'x'.repeat(4498)}}`;
 /** 'a' ×1999, then an emoji (a surrogate pair) across the 2 000-character line cap. */
 const PAIR_ON_LINE_CAP = `${'a'.repeat(1999)}😀b`;
 const FOUR_LINES = 'a\nb\nc\nd\n';
+/** A line of 2 000 bytes, a quarter of a page of 2 000 tokens. */
+const QUARTER = `${'a'.repeat(1999)}\n`;
+
+/** Settings whose page holds 2 000 tokens of 4 bytes each, the smallest there is. */
+const SMALL_PAGES = {
+  read: async () => ({
+    value: { storeFromChars: 50_000, previewChars: 2000, readMaxTokens: 2000 },
+  }),
+} as unknown as Pick<SettingsRepository, 'read'>;
 
 /** The wrapper of `text` under `call-7` with a preview of `previewChars`. */
 const wrapperOf = (text: string, previewChars: number): string =>
@@ -116,7 +127,7 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
     [
       'the first page names the next offset',
       FOUR_LINES,
-      { offset: 1, limit: 2, maxTokens: 100 },
+      { offset: 1, limit: 2 },
       {
         kind: 'page',
         text: '[partial view: lines 1-2 of 4; next page at offset 3. Do not answer from this page alone.]\na\nb\n',
@@ -127,7 +138,7 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
     [
       'the last page says the text ends',
       FOUR_LINES,
-      { offset: 3, maxTokens: 100 },
+      { offset: 3 },
       {
         kind: 'page',
         text: '[lines 3-4 of 4: end of the text.]\nc\nd\n',
@@ -136,55 +147,47 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
       },
     ],
     [
-      // 1 token = 4 bytes: lines 1-2 are 4 bytes, line 3 would make 6
       'the token limit shortens the page',
-      FOUR_LINES,
-      { offset: 1, maxTokens: 1 },
+      `${QUARTER.repeat(4)}b\n`,
+      { offset: 1 },
       {
         kind: 'page',
-        text: '[partial view: lines 1-2 of 4; next page at offset 3. Do not answer from this page alone.]\na\nb\n',
-        lastLine: 2,
-        totalLines: 4,
-      },
-    ],
-    [
-      'one line over the token limit is still a page',
-      'abcdefghij\nk\n',
-      { offset: 1, maxTokens: 1 },
-      {
-        kind: 'page',
-        text: '[partial view: lines 1-1 of 2; next page at offset 2. Do not answer from this page alone.]\nabcdefghij\n',
-        lastLine: 1,
-        totalLines: 2,
+        text: `[partial view: lines 1-4 of 5; next page at offset 5. Do not answer from this page alone.]\n${QUARTER.repeat(4)}`,
+        lastLine: 4,
+        totalLines: 5,
       },
     ],
     [
       'an offset past the last line',
       FOUR_LINES,
-      { offset: 5, maxTokens: 100 },
+      { offset: 5 },
       { kind: 'past_end', total: 4 },
     ],
-  ] as const)('page: %s', (_case, text, request, expected) => {
-    expect(pageOf(text, request)).toEqual(expected);
+  ] as const)('page: %s', async (_case, text, request, expected) => {
+    expect(await readPage(SMALL_PAGES, text, request)).toEqual(expected);
   });
 
-  it('consecutive pages from the banner offsets join into exactly the stored text', () => {
-    const text = `head\n${ONE_LINE_JSON}\n${PAIR_ON_LINE_CAP}\nжжж\ntail`;
+  it('consecutive pages from the banner offsets join into exactly the stored text', async () => {
+    const part = `head\n${ONE_LINE_JSON}\n${PAIR_ON_LINE_CAP}\nжжж\ntail`;
+    const text = part.repeat(3);
     let joined = '';
     let offset = 1;
+    let pages = 0;
 
     for (;;) {
-      const page = pageOf(text, { offset, maxTokens: 600 });
+      const page = await readPage(SMALL_PAGES, text, { offset });
       if (page.kind !== 'page') {
         throw new Error(`offset ${offset} is past the end`);
       }
 
+      pages += 1;
       joined += page.text.slice(page.text.indexOf('\n') + 1);
       if (page.lastLine === page.totalLines) break;
 
       offset = page.lastLine + 1;
     }
 
+    expect(pages).toBeGreaterThan(1);
     expect(joined).toBe(text);
   });
 

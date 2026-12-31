@@ -6,22 +6,19 @@ const MAX_BLOCKS = 12;
 const MAX_SECTIONS = 4;
 const MAX_BYTES = 64 * 1024;
 /** The status of a metric (`present` and the app's `Metrics`). */
-export const PresentStatusSchema = z.enum([
-  'neutral',
-  'success',
-  'warning',
-  'error',
-]);
+const PresentStatusSchema = z.enum(['neutral', 'success', 'warning', 'error']);
+
 /** The status of a step or a phase (`present` and the app's `StatusList` and `Timeline`). */
-export const PresentStepStatusSchema = z.enum([
+const PresentStepStatusSchema = z.enum([
   'pending',
   'running',
   'success',
   'warning',
   'error',
 ]);
+
 /** The kind of a chart (`present` and the app's `Chart`). */
-export const PresentChartVariantSchema = z
+const PresentChartVariantSchema = z
   .enum(['bar', 'line', 'area', 'pie', 'scatter'])
   .describe(
     'pie: one series of shares; scatter: the first series is X, the others Y',

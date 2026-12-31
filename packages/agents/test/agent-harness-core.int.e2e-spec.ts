@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
-  COMPACTION_REQUEST,
   createLibraryDouble,
   createScriptedModel,
   inputLines,
@@ -497,7 +496,9 @@ describe('agent-harness / core - the loop tells the model what went wrong', () =
 
         expect(compactor.calls.map((call) => call.temporaryMessage)).toEqual([
           null,
-          COMPACTION_REQUEST,
+          expect.stringMatching(
+            /^The conversation above is getting too long\./,
+          ),
           null,
         ]);
 

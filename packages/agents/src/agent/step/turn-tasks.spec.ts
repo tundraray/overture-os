@@ -105,7 +105,6 @@ const PROMPT_BLOCKS = new PromptBlocks(
   } as never,
   {} as never,
   {} as never,
-  {} as never,
 );
 
 /** Who attends a step over a history the database would hold, and the tasks it works for. */

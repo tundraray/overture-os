@@ -1,3 +1,4 @@
+import type { SpawnOptions } from 'node:child_process';
 import dgram from 'node:dgram';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import inspector from 'node:inspector';
@@ -5,9 +6,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { createLogger, type Logger, type LogRecord } from '@overture-os/common';
+import { createLogger, type Logger } from '@overture-os/common';
 
 import {
   createCodeRunner,
@@ -30,8 +31,41 @@ const REPO_ROOT = path.resolve(PACKAGE_ROOT, '..', '..');
 const CHILD_ROOT = path.join(PACKAGE_ROOT, 'test', 'support');
 const HOSTILE_ENTRY = path.join(CHILD_ROOT, 'hostile-entry.ts');
 const BROKEN_ENTRY = path.join(CHILD_ROOT, 'broken-entry.ts');
-/** All a test entry may read: its own directory and the executor-side modules it imports. */
-const READ_PATHS = [CHILD_ROOT, path.join(PACKAGE_ROOT, 'src', 'executor')];
+
+/** The entry the host starts in production. */
+const EXECUTOR_ENTRY = path.join(
+  PACKAGE_ROOT,
+  'src',
+  'executor',
+  'executor-main.ts',
+);
+
+/** The entry the next processes run in place of the executor's. */
+const started = vi.hoisted(() => ({ entry: '' }));
+
+// The host's spawn with the test entry in place of the executor's and its directory readable; every other flag, the
+// environment and the pipes are the host's own.
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>();
+
+  return {
+    ...original,
+    spawn: (command: string, args: string[], options: SpawnOptions) => {
+      if (!args.includes(EXECUTOR_ENTRY)) {
+        throw new Error(`The host started no executor: ${args.join(' ')}`);
+      }
+
+      return original.spawn(
+        command,
+        [
+          `--allow-fs-read=${CHILD_ROOT}`,
+          ...args.map((arg) => (arg === EXECUTOR_ENTRY ? started.entry : arg)),
+        ],
+        options,
+      );
+    },
+  };
+});
 
 /** A run ends no later than this after its time limit, whatever the executor does. */
 const END_AFTER_LIMIT_MS = 5000;
@@ -52,6 +86,9 @@ const unexpectedRequest = async (): Promise<RequestAnswer> => ({
   kind: 'finish',
   reason: 'protocol',
 });
+
+type LogSink = Parameters<typeof createLogger>[0]['sinks'][number];
+type LogRecord = Parameters<LogSink['write']>[0];
 
 /** The host's log records in memory (the package imports `@overture-os/common` only through its entry `.`). */
 interface MemorySink {
@@ -175,12 +212,8 @@ describe('the executor process is a second barrier and cannot take the API down'
 
       ({ logger } = recordingLogger());
 
-      runner = createCodeRunner({
-        maxConcurrent: 4,
-        logger,
-        entryPath: HOSTILE_ENTRY,
-        readPaths: READ_PATHS,
-      });
+      started.entry = HOSTILE_ENTRY;
+      runner = createCodeRunner({ maxConcurrent: 4, logger });
     });
 
     afterAll(async () => {
@@ -285,6 +318,10 @@ describe('the executor process is a second barrier and cannot take the API down'
       output: '',
     };
 
+    beforeAll(() => {
+      started.entry = BROKEN_ENTRY;
+    });
+
     function brokenHost(maxConcurrent: number): {
       runner: CodeRunner;
       logger: Logger;
@@ -292,12 +329,7 @@ describe('the executor process is a second barrier and cannot take the API down'
     } {
       const { logger, sink } = recordingLogger();
       return {
-        runner: createCodeRunner({
-          maxConcurrent,
-          logger,
-          entryPath: BROKEN_ENTRY,
-          readPaths: READ_PATHS,
-        }),
+        runner: createCodeRunner({ maxConcurrent, logger }),
         logger,
         sink,
       };

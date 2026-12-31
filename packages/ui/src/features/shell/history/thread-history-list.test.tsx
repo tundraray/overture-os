@@ -1,266 +1,127 @@
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
 
-import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
+import { ThreadArchivedRequestSchema } from '@overture-os/contracts';
+import { threadList, threadSummary } from '@overture-os/contracts/testing';
 
 import { SidebarProvider } from '../../../elements/sidebar';
 import { Toaster } from '../../../elements/toaster';
 import { TooltipProvider } from '../../../elements/tooltip';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../lib/sidebar-width';
 import {
+  createTestLiveSource,
+  createTestShellServices,
   render,
   screen,
-  ShellServicesProvider,
+  server,
   waitFor,
   within,
 } from '../../../test-support';
-import type { RowNotifications } from '../notifications/thread-notifications-menu';
+import { TestAppPlatform } from '../../../testing/app-platform';
+import { ChatRuntimeProvider } from '../chat-runtime-provider';
 
 import { HistorySelectionProvider } from './history-selection';
 import { SendToSelectedDialog } from './send-to-selected-dialog';
-import { ThreadHistoryItem } from './thread-history-item';
-import {
-  ThreadHistoryListView,
-  type ThreadHistoryListViewProps,
-} from './thread-history-list';
+import { ThreadHistoryList } from './thread-history-list';
 
-const entry = (
-  id: string,
-  title: string | undefined,
-  overrides: Partial<ThreadListEntry> = {},
-): ThreadListEntry => ({
-  id,
-  remoteId: id,
-  title,
-  activityAt: 0,
-  forkable: true,
-  origin: null,
-  executor: null,
-  state: null,
-  answered: false,
-  titleSetByHand: false,
-  projectId: null,
-  notificationLevel: null,
-  ...overrides,
-});
+const HOUR_MS = 60 * 60 * 1000;
 
-const NO_MARKS = { read: false, unread: false };
+const chat = (id: string, title: string, hoursAgo: number) =>
+  threadSummary({
+    id,
+    title,
+    updatedAt: new Date(Date.now() - hoursAgo * HOUR_MS).toISOString(),
+  });
 
-const NOTIFICATIONS: RowNotifications = {
-  defaultLevel: 'all',
-  permission: 'granted',
-  onChoose: vi.fn(),
-  onEnable: vi.fn(),
-};
+const RELEASE = chat('a', 'Release plan', 0);
+const REPORT = chat('b', 'Report', 1);
+const NOTES = chat('c', 'Notes', 30);
+const OLD = chat('d', 'Archive', 10_000);
+const CHATS = [RELEASE, REPORT, NOTES, OLD];
+const TITLES = ['Release plan', 'Report', 'Notes', 'Archive'];
 
-const GROUPS: readonly ThreadGroup[] = [
-  {
-    kind: 'date',
-    key: 'today',
-    entries: [entry('a', 'Release plan'), entry('b', 'Report')],
-  },
-  { kind: 'date', key: 'yesterday', entries: [entry('c', 'Notes')] },
-  { kind: 'date', key: 'older', entries: [entry('d', 'Archive')] },
-];
+const failed = () =>
+  HttpResponse.json({ statusCode: 500, message: 'Failed' }, { status: 500 });
 
-function Wrapper({ children }: { children: ReactNode }) {
-  return (
-    <ShellServicesProvider>
+/** The first page of the list; a test that reads another one or changes a conversation answers for itself. */
+const servePage = (nextCursor: string | null = null) =>
+  http.get('/api/threads', () =>
+    HttpResponse.json(threadList(CHATS, nextCursor)),
+  );
+
+/** The list of the sidebar over the shell's real runtime; a new `layout` draws the list anew, as the drawer does. */
+async function openList() {
+  createTestLiveSource();
+  const services = createTestShellServices();
+
+  const view = (layout: string) => (
+    <TestAppPlatform>
       <TooltipProvider>
-        <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
-          <HistorySelectionProvider
-            focusFallback={() => null}
-            renderMessage={(props) => <SendToSelectedDialog {...props} />}
-          >
-            <nav aria-label="Chat history">{children}</nav>
-          </HistorySelectionProvider>
+        <SidebarProvider>
+          <ChatRuntimeProvider services={services}>
+            <HistorySelectionProvider
+              focusFallback={() => null}
+              renderMessage={(props) => <SendToSelectedDialog {...props} />}
+            >
+              <nav key={layout} aria-label="Chat history">
+                <ThreadHistoryList />
+              </nav>
+            </HistorySelectionProvider>
+          </ChatRuntimeProvider>
+          <Toaster />
         </SidebarProvider>
       </TooltipProvider>
-    </ShellServicesProvider>
+    </TestAppPlatform>
   );
+
+  const { rerender } = render(view('column'));
+  await screen.findByRole('link', { name: 'Archive' });
+  return { drawAs: (layout: string) => rerender(view(layout)) };
 }
 
-/** No place change is exercised here: the store's actions are inert. */
-const PLACES: ThreadHistoryListViewProps['places'] = {
-  place: vi.fn(),
-  createSectionWith: vi.fn(),
-  renameSection: vi.fn(),
-  moveSection: vi.fn(),
-  deleteSection: vi.fn(),
-};
+const titles = () =>
+  screen.getAllByRole('link').map((link) => link.textContent);
 
-const renderItem: ThreadHistoryListViewProps['renderItem'] = (item, row) => (
-  <ThreadHistoryItem
-    key={item.id}
-    entry={item}
-    state={null}
-    isActive={false}
-    titlePending={false}
-    onRename={vi.fn()}
-    onRequestDelete={row.onRequestDelete}
-    onFork={vi.fn()}
-    onOpenBeside={vi.fn()}
-    onArchive={row.onArchive}
-    notifications={NOTIFICATIONS}
-    place={row.place}
-    marks={NO_MARKS}
-    onMark={vi.fn()}
-    onUpdateTitle={vi.fn()}
-    selection={row.selection}
-  />
-);
-
-/** Inert defaults for tests that exercise individual rows or only one batch action. */
-const SELECTION_ACTIONS: ThreadHistoryListViewProps['selectionActions'] = {
-  marksOf: () => NO_MARKS,
-  archive: vi.fn(),
-  restore: vi.fn(),
-  delete: vi.fn(),
-  mark: vi.fn(),
-};
-
-/** No archive is exercised here: the actions are inert. */
-const ARCHIVING: ThreadHistoryListViewProps['archiving'] = {
-  archive: vi.fn(),
-  restore: vi.fn(),
-};
-
-const NO_MORE_PAGES: ThreadHistoryListViewProps['pagination'] = {
-  hasMore: false,
-  isLoadingMore: false,
-  loadMoreFailed: false,
-  onLoadMore: () => {},
-};
-
-function renderView(
-  props: Pick<ThreadHistoryListViewProps, 'state'> &
-    Partial<Pick<ThreadHistoryListViewProps, 'pagination'>> & {
-      activeThreadId?: string;
-    },
-): void {
-  const renderActiveItem: ThreadHistoryListViewProps['renderItem'] = (
-    item,
-    row,
-  ) => (
-    <ThreadHistoryItem
-      key={item.id}
-      entry={item}
-      state={null}
-      isActive={item.id === props.activeThreadId}
-      titlePending={false}
-      onRename={vi.fn()}
-      onRequestDelete={row.onRequestDelete}
-      onFork={vi.fn()}
-      onOpenBeside={vi.fn()}
-      onArchive={row.onArchive}
-      notifications={NOTIFICATIONS}
-      place={row.place}
-      marks={NO_MARKS}
-      onMark={vi.fn()}
-      onUpdateTitle={vi.fn()}
-      selection={row.selection}
-    />
-  );
-
-  render(
-    <ThreadHistoryListView
-      state={props.state}
-      pagination={props.pagination ?? NO_MORE_PAGES}
-      renderItem={renderActiveItem}
-      places={PLACES}
-      archiving={ARCHIVING}
-      selectionActions={SELECTION_ACTIONS}
-      openThreadId={props.activeThreadId}
-      onDelete={vi.fn()}
-    />,
-    { wrapper: Wrapper },
-  );
-}
-
-/** The list with an optimistic delete: a confirmed thread leaves the groups, as the runtime's list does. */
-function DeletableList({
-  onDelete,
-}: {
-  onDelete: (entry: ThreadListEntry) => void;
-}) {
-  const [groups, setGroups] = useState(GROUPS);
-  return (
-    <ThreadHistoryListView
-      state={{ kind: 'ready', groups }}
-      pagination={NO_MORE_PAGES}
-      renderItem={renderItem}
-      places={PLACES}
-      archiving={ARCHIVING}
-      selectionActions={SELECTION_ACTIONS}
-      openThreadId={undefined}
-      onDelete={(deleted) => {
-        onDelete(deleted);
-
-        setGroups((current) =>
-          current
-            .map((group) => ({
-              ...group,
-              entries: group.entries.filter((item) => item.id !== deleted.id),
-            }))
-            .filter((group) => group.entries.length > 0),
-        );
-      }}
-    />
-  );
-}
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-describe('ThreadHistoryListView — next page', () => {
-  it(`Error: «Couldn't load more chats» in role="alert", «Retry» calls onLoadMore, loaded threads stay`, async () => {
+describe('ThreadHistoryList — next page', () => {
+  it('a failed page is told and keeps the loaded chats; «Retry» loads it', async () => {
     const user = userEvent.setup();
+    let pages = 0;
 
-    const onLoadMore =
-      vi.fn<ThreadHistoryListViewProps['pagination']['onLoadMore']>();
+    server.use(
+      http.get('/api/threads', ({ request }) => {
+        if (!new URL(request.url).searchParams.has('cursor')) {
+          return HttpResponse.json(threadList(CHATS, 'page-2'));
+        }
 
-    renderView({
-      state: { kind: 'ready', groups: GROUPS },
-      pagination: {
-        hasMore: true,
-        isLoadingMore: false,
-        loadMoreFailed: true,
-        onLoadMore,
-      },
-    });
-
-    const loadedTitles = ['Release plan', 'Report', 'Notes', 'Archive'];
-
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      loadedTitles,
+        pages += 1;
+        return pages === 1
+          ? failed()
+          : HttpResponse.json(threadList([chat('e', 'First steps', 12_000)]));
+      }),
     );
 
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent("Couldn't load more chats");
+    await openList();
+    await user.click(screen.getByRole('button', { name: /^Show more/ }));
 
-    expect(
-      screen.queryByRole('button', { name: 'Show more chats' }),
-    ).toBeNull();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't load more chats");
+    expect(titles()).toEqual(TITLES);
+    expect(screen.queryByRole('button', { name: /^Show more/ })).toBeNull();
 
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(alert).not.toContainElement(retry);
-
     await user.click(retry);
 
-    expect(onLoadMore).toHaveBeenCalledExactlyOnceWith('pointer');
-
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
-      loadedTitles,
-    );
+    await screen.findByRole('link', { name: 'First steps' });
+    expect(titles()).toEqual([...TITLES, 'First steps']);
   });
 });
 
-describe('ThreadHistoryListView — keyboard', () => {
+describe('ThreadHistoryList — keyboard', () => {
   it('↑/↓ move focus between thread links across group boundaries; Home/End jump to the first/last link', async () => {
     const user = userEvent.setup();
-    renderView({ state: { kind: 'ready', groups: GROUPS } });
+    server.use(servePage());
+    await openList();
     const link = (name: string) => screen.getByRole('link', { name });
 
     link('Report').focus();
@@ -283,7 +144,7 @@ describe('ThreadHistoryListView — keyboard', () => {
   });
 });
 
-describe('ThreadHistoryListView — deleting a thread that is not open', () => {
+describe('ThreadHistoryList — deleting a thread that is not open', () => {
   it.each([
     {
       name: 'moves focus to the next link, across group boundaries',
@@ -301,8 +162,17 @@ describe('ThreadHistoryListView — deleting a thread that is not open', () => {
     '«⋯» → «Delete» → «Delete» deletes the thread and $name',
     async ({ id, title, focused }) => {
       const user = userEvent.setup();
-      const onDelete = vi.fn<(entry: ThreadListEntry) => void>();
-      render(<DeletableList onDelete={onDelete} />, { wrapper: Wrapper });
+      const deleted: unknown[] = [];
+
+      server.use(
+        servePage(),
+        http.delete('/api/threads/:id', ({ params }) => {
+          deleted.push(params['id']);
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+
+      await openList();
 
       await user.click(
         screen.getByRole('button', { name: `Actions for chat “${title}”` }),
@@ -320,58 +190,35 @@ describe('ThreadHistoryListView — deleting a thread that is not open', () => {
 
       await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
-      expect(onDelete).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ id, title }),
-      );
-
-      expect(screen.queryByRole('link', { name: title })).toBeNull();
+      await waitFor(() => expect(deleted).toEqual([id]));
 
       await waitFor(() =>
         expect(screen.getByRole('link', { name: focused })).toHaveFocus(),
       );
+
+      expect(screen.queryByRole('link', { name: title })).toBeNull();
     },
   );
 });
 
 it('selects across groups and restores only the conversations that were archived', async () => {
   const user = userEvent.setup();
-  const first = entry('a', 'Release plan');
-  const refused = entry('b', 'Report');
-  const last = entry('c', 'Notes');
+  const archived: unknown[] = [];
+  const restored: unknown[] = [];
 
-  const restore = vi.fn(async (entries: readonly ThreadListEntry[]) => [
-    ...entries,
-  ]);
+  server.use(
+    servePage(),
+    http.put('/api/threads/:id/archived', async ({ params, request }) => {
+      if (params['id'] === REPORT.id) return failed();
 
-  const archive = vi.fn(async (entries: readonly ThreadListEntry[]) =>
-    entries.filter((item) => item.id !== refused.id),
+      const body = await request.json();
+      const { archived: toArchive } = ThreadArchivedRequestSchema.parse(body);
+      (toArchive ? archived : restored).push(params['id']);
+      return new HttpResponse(null, { status: 204 });
+    }),
   );
 
-  function view(groups: readonly ThreadGroup[]) {
-    return (
-      <>
-        <ThreadHistoryListView
-          state={{ kind: 'ready', groups }}
-          pagination={NO_MORE_PAGES}
-          renderItem={renderItem}
-          places={PLACES}
-          archiving={ARCHIVING}
-          selectionActions={{ ...SELECTION_ACTIONS, archive, restore }}
-          openThreadId={undefined}
-          onDelete={vi.fn()}
-        />
-        <Toaster />
-      </>
-    );
-  }
-
-  const { rerender } = render(
-    view([
-      { kind: 'pinned', entries: [first, refused] },
-      { kind: 'date', key: 'today', entries: [last] },
-    ]),
-    { wrapper: Wrapper },
-  );
+  await openList();
 
   await user.keyboard('{Control>}');
   await user.click(screen.getByRole('link', { name: 'Release plan' }));
@@ -381,7 +228,6 @@ it('selects across groups and restores only the conversations that were archived
   expect(screen.getByText('Selected: 3')).toBeInTheDocument();
 
   await user.click(screen.getByRole('button', { name: 'Archive' }));
-  expect(archive).toHaveBeenCalledExactlyOnceWith([first, refused, last]);
 
   expect(
     await screen.findByText('2 conversations archived'),
@@ -391,34 +237,24 @@ it('selects across groups and restores only the conversations that were archived
     screen.getByText("Couldn't change 1 conversation"),
   ).toBeInTheDocument();
 
-  rerender(view([{ kind: 'pinned', entries: [refused] }]));
+  expect(archived).toEqual([RELEASE.id, NOTES.id]);
 
   await waitFor(() =>
     expect(screen.getByRole('link', { name: 'Report' })).toHaveFocus(),
   );
 
+  expect(titles()).toEqual(['Report', 'Archive']);
+
   await user.click(screen.getByRole('button', { name: 'Restore' }));
-  expect(restore).toHaveBeenCalledExactlyOnceWith([first, last]);
+  await waitFor(() => expect(restored).toEqual([RELEASE.id, NOTES.id]));
+  await waitFor(() => expect(titles()).toEqual(TITLES));
 });
 
 it('keeps the message, recipients and selection when the sidebar changes layout', async () => {
   const user = userEvent.setup();
+  server.use(servePage());
+  const { drawAs } = await openList();
 
-  const view = (layout: string) => (
-    <ThreadHistoryListView
-      key={layout}
-      state={{ kind: 'ready', groups: GROUPS }}
-      pagination={NO_MORE_PAGES}
-      renderItem={renderItem}
-      places={PLACES}
-      archiving={ARCHIVING}
-      selectionActions={SELECTION_ACTIONS}
-      openThreadId={undefined}
-      onDelete={vi.fn()}
-    />
-  );
-
-  const { rerender } = render(view('drawer'), { wrapper: Wrapper });
   await user.keyboard('{Control>}');
   await user.click(screen.getByRole('link', { name: 'Release plan' }));
   await user.click(screen.getByRole('link', { name: 'Notes' }));
@@ -427,7 +263,7 @@ it('keeps the message, recipients and selection when the sidebar changes layout'
   const field = screen.getByRole('textbox', { name: 'Message' });
   await user.type(field, 'Review the notes');
   const dialog = screen.getByRole('dialog');
-  rerender(view('column'));
+  drawAs('drawer');
   expect(screen.getByRole('dialog')).toBe(dialog);
   expect(field).toHaveValue('Review the notes');
   expect(within(dialog).getByText('Release plan')).toBeInTheDocument();

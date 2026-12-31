@@ -9,12 +9,12 @@ import {
   createShellServices,
   formats,
   SCREEN_EDIT,
-  ShellServicesContext,
   TooltipProvider,
   uiMessages,
   useAppPlatform,
   useOpenPath,
 } from '@overture-os/ui';
+import { ShellServicesContext } from '@overture-os/ui/testing';
 
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';

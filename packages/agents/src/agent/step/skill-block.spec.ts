@@ -1,4 +1,5 @@
-import { createLogger, type LogRecord } from '@overture-os/common';
+import { createLogger } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import {
   READ_SKILL_TOOL,
   type RecordPin,
@@ -55,7 +56,6 @@ function skill(
       name,
       description: `When ${name}`,
       ...owner,
-      number: version,
       kind: 'skill',
       content: {
         text: `${name} v${version} text`,

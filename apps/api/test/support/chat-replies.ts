@@ -1,6 +1,6 @@
-import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   userText,
+  type AgentTurnMessage,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedModel,

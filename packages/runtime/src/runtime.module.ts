@@ -10,11 +10,10 @@ import {
 
 import { LOGGER, type Logger } from '@overture-os/common';
 
-import { systemClock } from './clock';
 import { TokenLedger } from './ledger/token-ledger';
 import { Inbox } from './messaging/inbox';
 import type { RuntimeConfig } from './runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from './runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from './runtime.tokens';
 import { Dispatcher } from './steps/dispatcher';
 import { HandlerRegistry } from './steps/handler.registry';
 import { StepCommitter } from './steps/step-commit';
@@ -72,7 +71,6 @@ export class RuntimeModule {
           inject: options.inject ?? [],
           useFactory: options.useFactory,
         },
-        { provide: CLOCK, useValue: systemClock },
         {
           provide: RUNTIME_LOGGER,
           inject: [LOGGER],
@@ -86,7 +84,7 @@ export class RuntimeModule {
         RecoverySweeper,
         ...PUBLIC_SERVICES,
       ],
-      exports: [CLOCK, RUNTIME_CONFIG, ...PUBLIC_SERVICES],
+      exports: [RUNTIME_CONFIG, ...PUBLIC_SERVICES],
     };
   }
 }

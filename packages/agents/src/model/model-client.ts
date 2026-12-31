@@ -12,12 +12,7 @@ import {
   type ProviderRefusalReason,
   type ReasoningLevel,
 } from '@overture-os/contracts';
-import {
-  CLOCK,
-  TokenLedger,
-  type CallUsage,
-  type Clock,
-} from '@overture-os/runtime';
+import { TokenLedger, type CallUsage } from '@overture-os/runtime';
 
 import { ConversationFiles } from '../files';
 import type { RequestTool } from '../session';
@@ -181,8 +176,8 @@ export interface ModelAnswer {
   /** The id every part of this answer carried, made before the request; the history keeps it with the answer. */
   readonly generationId: string;
   /**
-   * When the first part of the answer of any kind (text, reasoning, tool call arguments) arrived, ISO 8601 in UTC
-   * by the client's clock; `null` — no part arrived.
+   * When the first part of the answer of any kind (text, reasoning, tool call arguments) arrived, ISO 8601 in UTC;
+   * `null` — no part arrived.
    */
   readonly firstTokenAt: string | null;
   /**
@@ -596,7 +591,7 @@ export class ModelClient {
   private readonly heldCalls = new Map<string, HeldCall>();
 
   constructor(
-    /** The seam of the model: Mastra in production, a scripted double in tests. */
+    /** Sends the request to the model's provider. */
     @Inject(AGENT_TURN_CLIENT)
     private readonly turnClient: AgentTurnModelClient,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
@@ -612,8 +607,6 @@ export class ModelClient {
     private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     /** Gets the `access_denied` record of a refused title; a step's refusal is audited by the step. */
     @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
-    /** Times the request for the logs. */
-    @Inject(CLOCK) private readonly clock: Clock,
     /** Reads the bytes of the attachments the rule of kind sends. */
     @Inject(ConversationFiles)
     private readonly files: Pick<ConversationFiles, 'bytesOf'>,
@@ -677,7 +670,7 @@ export class ModelClient {
       },
     );
 
-    const sentAt = this.clock.now().getTime();
+    const sentAt = Date.now();
 
     const {
       sent: result,
@@ -686,7 +679,6 @@ export class ModelClient {
     } = await this.holdingCall(request, (receivers) =>
       this.generate({
         call: {
-          purpose: 'agent_turn',
           agentName: request.agentName,
           model: request.model,
           connection: connected.connection,
@@ -813,7 +805,6 @@ export class ModelClient {
 
     const result = await this.generate({
       call: {
-        purpose: 'complete_text',
         agentName: 'complete-text',
         model,
         connection: connected.connection,
@@ -929,7 +920,7 @@ export class ModelClient {
     const sentBytes = requestBytes(sent.call);
     const { connection } = sent.call;
     sent.signal.throwIfAborted();
-    const startedAt = this.clock.now().getTime();
+    const startedAt = Date.now();
     let answerBegan = false;
     let streamedBytes = 0;
     let generation: AgentTurnGeneration;
@@ -990,7 +981,7 @@ export class ModelClient {
             ...usage,
             estimated: reported === null,
             aborted,
-            durationMs: this.clock.now().getTime() - startedAt,
+            durationMs: Date.now() - startedAt,
           },
         );
       }
@@ -1009,7 +1000,7 @@ export class ModelClient {
         reason,
         statusCode: providerError.statusCode,
         responseBody: providerError.responseBody,
-        durationMs: this.clock.now().getTime() - startedAt,
+        durationMs: Date.now() - startedAt,
       });
 
       return {
@@ -1033,7 +1024,7 @@ export class ModelClient {
         provider: connection.name,
         callId,
         ...answered.usage,
-        durationMs: this.clock.now().getTime() - startedAt,
+        durationMs: Date.now() - startedAt,
       });
 
       return {
@@ -1082,7 +1073,7 @@ export class ModelClient {
       kind: 'generated',
       generation: answered,
       callId,
-      durationMs: this.clock.now().getTime() - startedAt,
+      durationMs: Date.now() - startedAt,
     };
   }
 
@@ -1111,7 +1102,7 @@ export class ModelClient {
 
   /**
    * Runs one request of an agent call with its text and reasoning parts going to the feed and the time of its first
-   * part of any kind taken by the client's clock. When the call streams its text
+   * part of any kind. When the call streams its text
    * (`streamsText`), its answer's text and that time are held by task until the call ends in any way; a
    * compaction call is not held. A call of a cut-off step that ends after the task's next call began releases only
    * its own state.
@@ -1135,7 +1126,7 @@ export class ModelClient {
     };
 
     const arrived = (): void => {
-      held.firstTokenAt ??= this.clock.now();
+      held.firstTokenAt ??= new Date();
     };
 
     const receivers: PartReceivers = {

@@ -25,7 +25,7 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
   );
 
   const source = createTestLiveSource();
-  const services = createTestShellServices({ openEventSource: source.open });
+  const services = createTestShellServices();
   void services.live.watch('thread:t1');
 
   function Answer() {

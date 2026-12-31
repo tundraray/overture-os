@@ -7,9 +7,8 @@ import {
 
 import type { Logger } from '@overture-os/common';
 
-import type { Clock } from '../clock';
 import type { RuntimeConfig } from '../runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { Dispatcher } from '../steps/dispatcher';
 import { HandlerRegistry } from '../steps/handler.registry';
 
@@ -33,7 +32,6 @@ export class RuntimeWorkers
   constructor(
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
     @Inject(RUNTIME_LOGGER) private readonly logger: Logger,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(Dispatcher) private readonly dispatcher: Dispatcher,
     @Inject(RecoverySweeper) private readonly sweeper: RecoverySweeper,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
@@ -65,7 +63,6 @@ export class RuntimeWorkers
           name,
           periodMs,
           pollMs: this.config.pollMs,
-          clock: this.clock,
           logger: this.logger.child({ worker: name }),
           pass,
         }),

@@ -62,7 +62,6 @@ export type WaitingCardProps = {
  */
 export function WaitingCard({
   label,
-  confirmation,
   state,
   body,
   actions,
@@ -71,7 +70,6 @@ export function WaitingCard({
 }: {
   /** The card's group name (decision-card.md, Accessibility). */
   label: string;
-  confirmation: Confirmation;
   state: 'open' | 'editing';
   body: ReactNode;
   actions: ReactNode;
@@ -90,7 +88,6 @@ export function WaitingCard({
       role="group"
       aria-label={label}
       data-slot="waiting-card"
-      data-decision-id={confirmation.decisionId}
       data-state={state}
       className={cn(
         'flex min-w-0 flex-col',

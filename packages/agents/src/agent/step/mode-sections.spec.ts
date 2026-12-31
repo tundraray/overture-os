@@ -1,6 +1,6 @@
 import type { Attendance } from '../../tools/tool';
 
-import { MODE_HEADINGS, modeSections } from './mode-sections';
+import { modeSections } from './mode-sections';
 
 const USER: Attendance = { kind: 'user' };
 
@@ -39,8 +39,14 @@ describe('each mode of the turn is a section that starts with its own line', () 
         attendance: USER,
       },
       [
-        ['mode:plan', MODE_HEADINGS.plan],
-        ['mode:trainer', MODE_HEADINGS.trainer],
+        [
+          'mode:plan',
+          'Plan mode is on: the user wants to agree on the steps before anything is changed.',
+        ],
+        [
+          'mode:trainer',
+          'The user chose to create and test a new agent with the trainer for their latest message.',
+        ],
       ],
     ],
     [
@@ -50,7 +56,12 @@ describe('each mode of the turn is a section that starts with its own line', () 
         awaitsTrainer: false,
         attendance: taskRun('read'),
       },
-      [['mode:task_run', MODE_HEADINGS.taskRun]],
+      [
+        [
+          'mode:task_run',
+          'This run was started by a task at its time: the user is not here to answer.',
+        ],
+      ],
     ],
   ])('%s', (_, modes, expected) => {
     expect(

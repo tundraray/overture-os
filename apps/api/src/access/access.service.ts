@@ -24,7 +24,7 @@ import {
   IdentityRolesRepository,
   ModelsRepository,
 } from '@overture-os/db';
-import { CLOCK, monthOf, TokenLedger, type Clock } from '@overture-os/runtime';
+import { monthOf, TokenLedger } from '@overture-os/runtime';
 
 import { isUuid } from '../common';
 import { IdentityDirectory } from '../identity';
@@ -73,7 +73,6 @@ export function isChatModel(model: CatalogModel): model is ChatCatalogModel {
 export class AccessService implements AccessGate {
   constructor(
     @Inject(TokenLedger) private readonly ledger: TokenLedger,
-    @Inject(CLOCK) private readonly clock: Clock,
     private readonly identity: IdentityDirectory,
     private readonly grants: AccessGrantsRepository,
     private readonly roles: IdentityRolesRepository,
@@ -141,7 +140,7 @@ export class AccessService implements AccessGate {
   ): Promise<ModelVerdict> {
     const startedAt = Date.now();
     const platformSpend = payerId === null;
-    const month = monthOf(this.clock.now());
+    const month = monthOf(new Date());
     // One after another: inside a caller's transaction (a task's run) every read shares one client.
     const active = await this.identity.isActive(ownerId);
     const catalogued = await this.findModel(model);
@@ -241,7 +240,7 @@ export class AccessService implements AccessGate {
   ): Promise<MyModels> {
     const { readinessOf } = facts;
     const startedAt = Date.now();
-    const month = monthOf(this.clock.now());
+    const month = monthOf(new Date());
     const { access, catalogue } = await this.allowedOf(ownerId);
 
     const [spend, readiness] =
@@ -313,7 +312,7 @@ export class AccessService implements AccessGate {
     ownerId: string,
     models: readonly string[],
   ): Promise<OverspentModel[]> {
-    const month = monthOf(this.clock.now());
+    const month = monthOf(new Date());
 
     const [access, spend] = await Promise.all([
       this.accessOf(ownerId),

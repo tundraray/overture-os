@@ -8,20 +8,19 @@ import {
   JIRA_CONNECTION,
   SENTRY_CONNECTION,
 } from '@overture-os/contracts/testing';
+import { TooltipProvider, type ShellServices } from '@overture-os/ui';
 import {
+  createTestLiveSource,
   ShellActionsContext,
   ShellServicesContext,
-  SIDEBAR_DEFAULT_WIDTH,
-  TooltipProvider,
   UserMenu,
   type ShellActions,
-  type ShellServices,
-} from '@overture-os/ui';
-import { createTestLiveSource } from '@overture-os/ui/testing';
+} from '@overture-os/ui/testing';
 
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { createWebShellServices } from '@/features/shell/create-web-shell-services';
+import { stubLocationAssign } from '@/test/location';
 import { server } from '@/test/msw-server';
 import { render, screen, waitFor, within } from '@/test/render';
 
@@ -66,10 +65,8 @@ function Harness({ services }: { services: ShellServices }) {
 function renderUserMenu(assign: (url: string) => void = vi.fn()) {
   const liveSource = createTestLiveSource();
 
-  const services = createWebShellServices({
-    location: { assign },
-    openEventSource: liveSource.open,
-  });
+  stubLocationAssign(assign);
+  const services = createWebShellServices();
 
   render(
     <ThemeProvider
@@ -80,7 +77,7 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
       disableTransitionOnChange
     >
       <TooltipProvider>
-        <SidebarProvider defaultOpen defaultWidth={SIDEBAR_DEFAULT_WIDTH}>
+        <SidebarProvider defaultOpen>
           <Harness services={services} />
         </SidebarProvider>
       </TooltipProvider>

@@ -12,8 +12,8 @@ import type { Attendance } from '../../tools';
 
 import type { MessageMarks } from './offered-tools';
 
-/** The first line of each mode: it names the mode, so the line that ends it says which one is over. @internal */
-export const MODE_HEADINGS = {
+/** The first line of each mode: it names the mode, so the line that ends it says which one is over. */
+const MODE_HEADINGS = {
   plan: 'Plan mode is on: the user wants to agree on the steps before anything is changed.',
   taskRun:
     'This run was started by a task at its time: the user is not here to answer.',

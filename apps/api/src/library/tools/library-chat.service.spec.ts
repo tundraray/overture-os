@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest';
 import type { LibraryRecordCard } from '@overture-os/contracts';
 
 import type { IdentityDirectory } from '../../identity/identity-directory';
-import type { ChatContext, ChatRecordInput } from '../library.types';
+import type {
+  ChatContext,
+  ChatRecordInput,
+  LibraryRecord,
+} from '../library.types';
 import type { LibraryRecords } from '../records/library-records';
 import type { LibrarySave } from '../records/library-save';
 
-import { chatScope, LibraryChatService } from './library-chat.service';
+import { LibraryChatService } from './library-chat.service';
 
 const USER = 'user-a';
 const COLLEAGUE = 'user-b';
@@ -16,9 +20,25 @@ const NOBODY = { everyone: false, roles: [], users: [] };
 const BORIS = { id: 'user-c', name: 'Boris' };
 
 const own = {
+  id: '11111111-1111-4111-8111-111111111111',
+  version: 1,
+  name: 'Researcher',
+  description: '',
   ownerId: USER,
+  builtinKey: null,
   plugin: null,
-  body: { kind: 'deep_agent' },
+  body: {
+    kind: 'agent',
+    content: {
+      prompt: 'Research.',
+      agents: [],
+      tools: [],
+      servers: [],
+      model: null,
+      maxTurns: 10,
+      skills: [],
+    },
+  },
   holders: NOBODY,
 } as const;
 
@@ -33,31 +53,11 @@ const colleagues = {
 
 const ownInPlugin = { ...own, plugin: { id: 'plugin-1' } };
 
-const builtin = {
+const system = {
   ...own,
   ownerId: null,
   holders: { ...NOBODY, everyone: true },
 };
-
-// The rights of a chat change of a named record (in its order): who may change
-// which record from the chat.
-describe('chatScope', () => {
-  it.each([
-    ['a missing record', undefined, false, 'not_found'],
-    ['the own record', own, false, 'allowed'],
-    ["a colleague's record", colleagues, true, 'read_only'],
-    ['the own record of a plugin', ownInPlugin, true, 'read_only'],
-    ['the own record with holders', ownShared, true, 'shared'],
-    ['a built-in record, not an administrator', builtin, false, 'admin_only'],
-    ['a built-in record, an administrator', builtin, true, 'allowed'],
-  ] as const)('%s', (_case, record, isAdmin, expected) => {
-    const scope = chatScope(record, { isAdmin, viewer: { id: USER } });
-
-    expect(scope.outcome === 'refused' ? scope.refusal : scope.outcome).toBe(
-      expected,
-    );
-  });
-});
 
 // Save rules that refuse every request as `not_found`: a create that passes the rights check ends with it.
 const refusingSave = {
@@ -87,6 +87,58 @@ function contextOf(isAdmin: boolean): ChatContext {
     catalogueModels: [],
   } as unknown as ChatContext;
 }
+
+// Who may change which record from the chat: before the card and again on the save of an approved card.
+describe('chat change of a named record', () => {
+  it.each([
+    ['a missing record', undefined, false, 'not_found'],
+    ['the own record', own, false, 'allowed'],
+    ["a colleague's record", colleagues, true, 'read_only'],
+    ['the own record of a plugin', ownInPlugin, true, 'read_only'],
+    ['the own record with holders', ownShared, true, 'shared'],
+    ['a system record, not an administrator', system, false, 'admin_only'],
+    ['a system record, an administrator', system, true, 'allowed'],
+  ] as const)('%s', async (_case, stored, isAdmin, expected) => {
+    const deleted: unknown[] = [];
+
+    const chat = new LibraryChatService(
+      {
+        visibleOne: async () => stored,
+        deleteChecked: async (_actorId: string, target: LibraryRecord) => {
+          deleted.push(target);
+        },
+      } as unknown as LibraryRecords,
+      refusingSave,
+      {} as IdentityDirectory,
+    );
+
+    const context = contextOf(isAdmin);
+
+    const review = await chat.reviewChatChange(context, {
+      action: 'delete',
+      recordId: own.id,
+    });
+
+    const save = await chat.saveChatChange(context, {
+      action: 'delete',
+      recordId: own.id,
+      kind: 'agent',
+      system: false,
+      next: null,
+      previous: { version: own.version },
+    } as unknown as LibraryRecordCard);
+
+    if (expected === 'allowed') {
+      expect(review.outcome).toBe('card');
+      expect(save.outcome).toBe('saved');
+      expect(deleted).toEqual([stored]);
+    } else {
+      expect(review).toMatchObject({ outcome: 'refused', refusal: expected });
+      expect(save).toMatchObject({ outcome: 'refused', refusal: expected });
+      expect(deleted).toEqual([]);
+    }
+  });
+});
 
 // A system record is created from the chat only by an administrator: before the
 // card and again on the save of an approved card.

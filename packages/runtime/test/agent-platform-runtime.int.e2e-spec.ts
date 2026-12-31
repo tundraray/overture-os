@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { runtimeModelCalls, runtimeTasks } from '@overture-os/db';
@@ -11,13 +11,12 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   QUESTION_TASK_TYPE,
   RuntimeError,
-  type GuardResult,
-  type NewMessage,
   type StepContext,
   type StepResult,
-  type TaskHandler,
 } from '@overture-os/runtime';
-import { settableClock } from '@overture-os/runtime/testing';
+
+import type { NewMessage } from '../src/messaging/inbox';
+import type { GuardResult, TaskHandler } from '../src/steps/step-contract';
 
 import {
   closeRuntimeDb,
@@ -237,6 +236,10 @@ function callsBy(
 }
 
 describe('runtime: integration (in-process runtime + real Postgres)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   afterAll(closeRuntimeDb);
 
   // Catches: a child's notification reviving a stopped or completed parent; a revive message not queueing it.
@@ -314,12 +317,16 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
         );
 
         expect(
-          (await harness.inbox.listPending(stoppedParentId, ownerId)).map(
-            (message) => [message.kind, message.revive, message.payload],
-          ),
+          (await inboxOf(stoppedParentId)).map((message) => [
+            message.kind,
+            message.revive,
+            message.delivered,
+            message.payload,
+          ]),
         ).toEqual([
           [
             'child_finished',
+            false,
             false,
             {
               taskId: stoppedChildId,
@@ -369,12 +376,16 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
         });
 
         expect(
-          (await harness.inbox.listPending(completedParentId, ownerId)).map(
-            (message) => [message.kind, message.revive, message.payload],
-          ),
+          (await inboxOf(completedParentId)).map((message) => [
+            message.kind,
+            message.revive,
+            message.delivered,
+            message.payload,
+          ]),
         ).toEqual([
           [
             'child_finished',
+            false,
             false,
             {
               taskId: lateChildId,
@@ -407,18 +418,21 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           'the revived step to commit',
         );
 
-        expect(
-          seen[1].messages.map((message) => [message.kind, message.revive]),
-        ).toEqual([
-          ['child_finished', false],
-          ['note', true],
+        expect(seen[1].messages.map((message) => message.kind)).toEqual([
+          'child_finished',
+          'note',
         ]);
 
         expect(
-          (await inboxOf(completedParentId)).map(
-            (message) => message.delivered,
-          ),
-        ).toEqual([true, true]);
+          (await inboxOf(completedParentId)).map((message) => [
+            message.kind,
+            message.revive,
+            message.delivered,
+          ]),
+        ).toEqual([
+          ['child_finished', false, true],
+          ['note', true, true],
+        ]);
       } finally {
         await harness.close();
       }
@@ -638,8 +652,16 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           'the revived step to commit',
         );
 
+        expect(seen[1].messages.map((message) => message.payload)).toEqual([
+          { n: 1 },
+          { n: 2 },
+        ]);
+
         expect(
-          seen[1].messages.map((message) => [message.payload, message.revive]),
+          (await inboxOf(childId)).map((message) => [
+            message.payload,
+            message.revive,
+          ]),
         ).toEqual([
           [{ n: 1 }, false],
           [{ n: 2 }, true],
@@ -1190,11 +1212,9 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
     async () => {
       const ownerA = await newUser();
       const ownerB = await newUser();
-      const clock = settableClock(new Date('2026-11-01T00:00:00Z'));
 
       const harness = await createRuntimeHarness({
         handlers: [],
-        clock,
         startWorkers: false,
       });
 
@@ -1219,7 +1239,7 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
 
       try {
         for (const { at, ...call } of calls) {
-          clock.set(new Date(at));
+          vi.setSystemTime(at);
           await harness.ledger.record({ ...call, usage, purpose: 'turn' });
         }
 
@@ -1279,6 +1299,7 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
       const rootType = uniqueType('int5d-root');
       const childType = uniqueType('int5d-child');
       const calledAt = new Date('2026-11-14T10:00:00Z');
+      vi.setSystemTime(calledAt);
 
       const harness = await createRuntimeHarness({
         handlers: [
@@ -1294,7 +1315,6 @@ describe('runtime: integration (in-process runtime + real Postgres)', () => {
           }),
           scriptedHandler({ type: childType, steps: [{ outcome: 'wait' }] }),
         ],
-        clock: settableClock(calledAt),
       });
 
       try {

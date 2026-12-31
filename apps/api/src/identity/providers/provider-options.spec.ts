@@ -1,4 +1,5 @@
 import { HttpException } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProviderType } from '@overture-os/contracts';
 
@@ -6,7 +7,6 @@ import {
   isComplete,
   parseProviderType,
   resolveProviderOptions,
-  type FetchFn,
   type ProviderOptions,
   type ProviderOptionsInput,
 } from './provider-options';
@@ -20,19 +20,21 @@ const DISCOVERY = {
   jwks_uri: `${ISSUER}/jwks`,
 };
 
-/** A fetch double: answers every request with the given outcome and remembers the URLs asked. */
-function fakeFetch(
-  answer: () => Promise<Response>,
-): FetchFn & { urls: string[] } {
+/** Replaces the global `fetch`: answers every request with the given outcome and remembers the URLs asked. */
+function stubFetch(answer: () => Promise<Response>): string[] {
   const urls: string[] = [];
 
-  const fetch = (url: string) => {
+  vi.stubGlobal('fetch', (url: string) => {
     urls.push(url);
     return answer();
-  };
+  });
 
-  return Object.assign(fetch, { urls });
+  return urls;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const json =
   (body: unknown, status = 200) =>
@@ -149,14 +151,13 @@ describe('provider options by type: completeness, unknown_type and the three PRO
   ])(
     'oidc issuer $issuer -> 422 $reason',
     async ({ issuer, answer, reason, asked }) => {
-      const fetch = fakeFetch(answer);
+      const urls = stubFetch(answer);
 
       const failure = await failureOf(() =>
         resolveProviderOptions({
           type: 'oidc',
           stored: {},
           input: { issuer },
-          fetch,
         }),
       );
 
@@ -168,7 +169,7 @@ describe('provider options by type: completeness, unknown_type and the three PRO
         }),
       });
 
-      expect(fetch.urls.length > 0).toBe(asked);
+      expect(urls.length > 0).toBe(asked);
     },
   );
 
@@ -205,12 +206,12 @@ describe('provider options by type: completeness, unknown_type and the three PRO
     expected: ProviderOptions;
     asked: string[];
   }[])('$case', async ({ type, stored, input, expected, asked }) => {
-    const fetch = fakeFetch(json(DISCOVERY));
+    const urls = stubFetch(json(DISCOVERY));
 
     await expect(
-      resolveProviderOptions({ type, stored, input, fetch }),
+      resolveProviderOptions({ type, stored, input }),
     ).resolves.toEqual(expected);
 
-    expect(fetch.urls).toEqual(asked);
+    expect(urls).toEqual(asked);
   });
 });

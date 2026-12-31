@@ -78,20 +78,6 @@ export type ReadyConnection =
   | { readonly kind: 'ready'; readonly connection: ProviderConnection }
   | { readonly kind: 'refused'; readonly reason: ProviderRefusalReason };
 
-/** The connection as a call takes it: `null` — the provider is not registered. @internal */
-export function readyConnectionOf(
-  connection: ProviderConnection | null,
-): ReadyConnection {
-  if (connection === null) {
-    return { kind: 'refused', reason: 'provider_missing' };
-  }
-
-  const reason = providerRefusalReason(providerState(connection));
-  return reason === null
-    ? { kind: 'ready', connection }
-    : { kind: 'refused', reason };
-}
-
 function kindOf(row: ModelProviderRow): ModelProviderKind {
   return ModelProviderKindSchema.parse(row.kind);
 }
@@ -287,7 +273,15 @@ export class AgentsProviders {
   /** The connection of the model's provider with its key when the provider is ready, else why it refuses the call. */
   async readyConnection(model: string): Promise<ReadyConnection> {
     const row = remembered(await this.providerRows.find(modelProvider(model)));
-    return readyConnectionOf(row === undefined ? null : connectionOf(row));
+    if (row === undefined) {
+      return { kind: 'refused', reason: 'provider_missing' };
+    }
+
+    const connection = connectionOf(row);
+    const reason = providerRefusalReason(providerState(connection));
+    return reason === null
+      ? { kind: 'ready', connection }
+      : { kind: 'refused', reason };
   }
 
   /** One request with the stored address and key; no ledger row, no audit. */

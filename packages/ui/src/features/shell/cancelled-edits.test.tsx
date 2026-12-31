@@ -11,7 +11,8 @@ import {
   screen,
   waitFor,
 } from '../../test-support';
-import { openEditor, TestAppPlatform, typeAfter } from '../../testing';
+import { TestAppPlatform } from '../../testing/app-platform';
+import { openEditor, typeAfter } from '../../testing/document-edits';
 
 import { CancelledEdits } from './cancelled-edits';
 

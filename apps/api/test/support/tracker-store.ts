@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { afterEach, beforeEach, vi } from 'vitest';
 
 import type { ConversationOperations } from '@overture-os/agents';
 import { createLogger } from '@overture-os/common';
@@ -13,7 +14,6 @@ import type {
   TrackerTaskRunsRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import type { Clock } from '@overture-os/runtime';
 
 import type { AuditLog } from '../../src/audit/audit-log';
 import type { ConversationsService } from '../../src/chat/threads/conversations.service';
@@ -75,11 +75,16 @@ export function transactionsOver(rows: TrackerTaskRow[]): Db {
   return { transaction: run, savepoint: run } as unknown as Db;
 }
 
-/** The clock of the tracker's unit tests; its zone and that of the users is UTC. */
-export const clockAt = (iso: string): Clock => ({
-  now: () => new Date(iso),
-  setTimer: () => () => undefined,
-});
+/** Sets the system time every test of the calling file runs at; the zone of the users is UTC. */
+export function atTrackerTime(): void {
+  beforeEach(() => {
+    vi.setSystemTime('2026-12-10T12:00:00.000Z');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
 
 /** `TrackerService` over tasks and activities kept in `rows`, each found only as its repository finds it, by the owner. */
 export function trackerOver(rows: TrackerTaskRow[]) {
@@ -92,7 +97,6 @@ export function trackerOver(rows: TrackerTaskRow[]) {
   };
 
   const db = transactionsOver(rows);
-  const clock = clockAt('2026-12-10T12:00:00.000Z');
 
   const tasks = {
     insert: async (fields: Partial<TrackerTaskRow>) => {
@@ -169,9 +173,8 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     } as unknown as TitleService,
     {} as ConversationOperations,
     { record: async () => undefined } as unknown as AuditLog,
-    clock,
     silentLogger,
   );
 
-  return { service, tasks, users, db, clock };
+  return { service, tasks, users, db };
 }

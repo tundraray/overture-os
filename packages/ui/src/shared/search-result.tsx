@@ -44,9 +44,8 @@ function titleCut(text: string, found: number): number {
  * The title from a word boundary shortly before its first found range, after «…», when that range starts past
  * the visible start; otherwise the title as it is. Only a space is a boundary: a hyphenated word stays whole. The
  * ranges move with the text.
- * @internal
  */
-export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
+function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   const first = marks[0];
   if (first === undefined || first.start <= TITLE_VISIBLE_START) {
     return { text, marks };

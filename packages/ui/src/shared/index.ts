@@ -71,10 +71,7 @@ export {
 export { LaunchBlock, type LaunchCall } from './subagent-block';
 export type { OpenAgent } from './subagent-row';
 export { CopyTyped, DeletedNotice, ThreadNotice } from './thread-notice';
-export {
-  type AttentionNotificationsInput,
-  useAttentionNotifications,
-} from './use-attention-notifications';
+export { useAttentionNotifications } from './use-attention-notifications';
 export { useDocumentTitle } from './use-document-title';
 export { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 export {

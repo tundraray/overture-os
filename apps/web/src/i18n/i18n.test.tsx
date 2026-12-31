@@ -10,7 +10,8 @@ import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { threadList, threadSummary } from '@overture-os/contracts/testing';
-import { ShellServicesContext, Thread, TooltipProvider } from '@overture-os/ui';
+import { TooltipProvider } from '@overture-os/ui';
+import { ShellServicesContext, Thread } from '@overture-os/ui/testing';
 
 import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 import { TestIntlProvider } from '@/test/intl';

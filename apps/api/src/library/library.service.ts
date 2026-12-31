@@ -1082,7 +1082,6 @@ export class LibraryService {
               description: row.description,
               ownerId: row.ownerId,
               draft: row.activeVersionId === null,
-              number: row.number,
               ...body,
             },
           ]

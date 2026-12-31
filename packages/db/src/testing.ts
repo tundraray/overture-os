@@ -5,6 +5,8 @@ import type { TestProject } from 'vitest/node';
 import { createDatabase, type DatabaseConnection } from './database';
 import { applyMigrations } from './migrate';
 
+export type { Database } from './database';
+export { DATABASE } from './db.tokens';
 export {
   insertTestPlugin,
   removeTestPlugin,
@@ -118,11 +120,12 @@ export async function waitFor<T>(
   what: string,
   timeoutMs = 30_000,
 ): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+  // A suite may have set the system time, which stands still then.
+  const deadline = performance.now() + timeoutMs;
   let value = await read();
 
   while (!done(value)) {
-    if (Date.now() >= deadline) {
+    if (performance.now() >= deadline) {
       throw new Error(
         `Timed out after ${timeoutMs} ms waiting for ${what}; last: ${JSON.stringify(
           value instanceof Map ? [...value] : value,

@@ -34,7 +34,7 @@ type AppCardLine =
   | 'unavailable';
 
 /** What the card shows: its state and its line — null while the open version is not known yet. */
-export type AppCardView = {
+type AppCardView = {
   state: CompactCardState;
   line: { key: AppCardLine; version?: number } | null;
 };
@@ -43,9 +43,8 @@ export type AppCardView = {
  * The card's state from its build group and the app's row in `libraryIndex`: `live`
  * `null` — the list read after the success does not hold the app; `undefined` — not read yet. A saved card names the
  * version its own call made, whichever version is active; an unsaved change names the open one.
- * @internal
  */
-export function appCardView(
+function appCardView(
   { appId, stage, saved }: AppBuildData,
   live: RecordSummary | null | undefined,
 ): AppCardView {

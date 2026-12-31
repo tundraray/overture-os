@@ -20,8 +20,8 @@ import {
 import { listSection } from './state-message';
 import type { StepTools } from './turn-tools';
 
-/** The first line of each list: it tells the list from the others, so the line that ends it names it. @internal */
-export const CATALOGUE_HEADINGS = {
+/** The first line of each list: it tells the list from the others, so the line that ends it names it. */
+const CATALOGUE_HEADINGS = {
   agents: `Agents you may start with ${START_AGENT_TOOL}, by name:`,
   deepAgents: `Deep agents you may start with ${START_DEEP_AGENT_TOOL}, by name:`,
   skills: `Skills you may read with ${READ_SKILL_TOOL}, by name:`,
@@ -29,11 +29,11 @@ export const CATALOGUE_HEADINGS = {
   servers: `Servers you may ask the user to connect with ${CONNECT_SERVER_TOOL}, by name:`,
 } as const;
 
-/** The first line of the section that names what the model may no longer call. @internal */
-export const UNAVAILABLE_HEADING = 'Tools you cannot call now, by name:';
+/** The first line of the section that names what the model may no longer call. */
+const UNAVAILABLE_HEADING = 'Tools you cannot call now, by name:';
 
-/** The first line of a server's list; the name is safe outside the envelope: latin letters, digits and dashes. @internal */
-export function serverToolsHeading(server: string): string {
+/** The first line of a server's list; the name is safe outside the envelope: latin letters, digits and dashes. */
+function serverToolsHeading(server: string): string {
   return `Tools of server ${server} you may load with ${LOAD_TOOLS_TOOL}, by name:`;
 }
 

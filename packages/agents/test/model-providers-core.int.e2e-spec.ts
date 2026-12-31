@@ -11,8 +11,8 @@ import {
   removeServer,
 } from '@overture-os/agents/testing';
 import type { ModelPrice, ModelProviderKind } from '@overture-os/contracts';
-import { runtimeModelCalls, type Database } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
+import { runtimeModelCalls } from '@overture-os/db';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 import { FIXTURE_SHARED_TOKEN, fixtureCallsOf } from '@overture-os/mcp-fixture';
 import { monthOf } from '@overture-os/runtime';
 

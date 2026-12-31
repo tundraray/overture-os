@@ -1,7 +1,7 @@
 import { undo } from '@milkdown/kit/prose/history';
 import { describe, expect, it, vi } from 'vitest';
 
-import { openEditor, typeAfter } from '../../testing';
+import { openEditor, typeAfter } from '../../testing/document-edits';
 
 import { createEditDrafts, type EditDrafts } from './edit-drafts';
 import { createLeaveGuard, type LeaveGuard } from './leave-guard';

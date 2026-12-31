@@ -2,10 +2,7 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { createStore } from 'zustand/vanilla';
 
 import { WaitingFrameContext } from './elements/card-parts';
-import {
-  createShellServices,
-  type CreateShellServicesOptions,
-} from './features/shell/create-shell-services';
+import { createShellServices } from './features/shell/create-shell-services';
 import type {
   NotificationsState,
   NotificationsStore,
@@ -15,12 +12,10 @@ import {
   type ShellServices,
 } from './lib/shell/shell-services';
 import type { ShellSections } from './lib/shell/shell-slots';
-import {
-  createTestIntl,
-  createTestLiveSource,
-  createTestRender,
-} from './testing';
 import { silentLogger } from './testing/app-platform';
+import { createTestIntl } from './testing/intl';
+import { createTestLiveSource } from './testing/live-source';
+import { createTestRender } from './testing/render';
 import { uiMessages } from './translations';
 
 export * from '@testing-library/react';
@@ -55,11 +50,8 @@ const testNotifications = (): NotificationsStore =>
 const NO_SECTIONS: ShellSections = { AdminSidebarNav: () => null };
 
 /** The shell's real services in an app without sections. */
-export const createTestShellServices = (
-  options: Pick<CreateShellServicesOptions, 'openEventSource'> = {},
-): ShellServices =>
+export const createTestShellServices = (): ShellServices =>
   createShellServices({
-    ...options,
     logger: silentLogger,
     notifications: testNotifications(),
     sections: NO_SECTIONS,

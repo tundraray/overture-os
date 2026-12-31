@@ -82,9 +82,8 @@ const PACKAGE_AUTHOR = 'agents';
 /**
  * The platform's line before the summary's envelope: the summary is the model's own account of the earlier
  * conversation, so its goal, constraints and agreements still bind it.
- * @internal
  */
-export const SUMMARY_HEADING =
+const SUMMARY_HEADING =
   'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
   'The goal, constraints and agreements in it still apply.';
 
@@ -210,8 +209,8 @@ function toolReading({
   ].join('\n');
 }
 
-/** The platform's line before the text of a result that itself went as references to tools. @internal */
-export const OPENED_RESULT_HEADING =
+/** The platform's line before the text of a result that itself went as references to tools. */
+const OPENED_RESULT_HEADING =
   'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
 
 /** The platform's line before a result that came after the conversation had gone on without it. */

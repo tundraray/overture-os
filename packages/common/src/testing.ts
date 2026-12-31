@@ -7,6 +7,8 @@ import {
   type LogSink,
 } from './logger';
 
+export type { LogRecord };
+
 export interface MemorySink extends LogSink {
   readonly records: LogRecord[];
 }

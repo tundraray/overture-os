@@ -43,9 +43,7 @@ function uniqueUuids(ids: readonly string[]): string[] {
 /**
  * The user for `access` and the owner check (Contract
  * Definitions): read at each call, no cache, so a changed role or status counts from the next call.
- * An id that is not a UUID (owners left by the old development stub and `e2e-…` owners in the shared database) names
- * nobody and
- * never reaches Postgres.
+ * An id that is not a UUID names nobody and never reaches Postgres.
  */
 @Injectable()
 export class IdentityDirectory {
@@ -55,7 +53,7 @@ export class IdentityDirectory {
   ) {}
 
   /** Ids of the roles the user holds at the moment of the call, "All users" among them; none for an unknown user. */
-  async rolesOf(userId: string): Promise<string[]> {
+  private async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
 
     const roles = await this.roles.ofUser(userId);

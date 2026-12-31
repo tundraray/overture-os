@@ -154,7 +154,6 @@ export function ConnectCardView({
   return (
     <WaitingCard
       label={t('title', { server })}
-      confirmation={confirmation}
       state="open"
       narrow="column"
       body={

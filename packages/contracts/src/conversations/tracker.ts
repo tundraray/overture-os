@@ -80,7 +80,7 @@ export const TrackerRuleSchema = z.discriminatedUnion('kind', [
 export type TrackerRule = z.infer<typeof TrackerRuleSchema>;
 
 /** An IANA time zone name; the service checks that it exists. */
-export const TrackerTimeZoneSchema = z.string().min(1).max(64);
+const TrackerTimeZoneSchema = z.string().min(1).max(64);
 
 /** The time of a task. */
 export const TrackerWhenSchema = z.object({

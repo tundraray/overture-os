@@ -1,7 +1,7 @@
 // The executor process entry. Started by the API process under `--permission` with read access to its own
 // directory and the QuickJS store entries only, so it imports nothing but `node:` built-ins, its siblings and
 // QuickJS by absolute path: `process.argv[2]` is the `quickjs-emscripten-core` root, `process.argv[3]` the
-// `@jitl/quickjs-wasmfile-release-sync` root. In tests plain Node runs this directory from source, with no
+// `@jitl/quickjs-wasmfile-release-sync` root. From source plain Node runs this directory with no
 // loader: its modules import each other through `#executor/*` of package.json (Node does not resolve a
 // relative import without an extension) and hold only syntax Node can strip.
 import path from 'node:path';

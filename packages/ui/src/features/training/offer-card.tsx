@@ -58,7 +58,6 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       narrow="column"
       body={

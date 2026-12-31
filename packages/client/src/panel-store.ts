@@ -138,7 +138,7 @@ const EMPTY: SavedPanel = { tabs: [], selected: null, open: false };
 const STORAGE_PREFIX = 'aos_panel_tabs:';
 
 /** One key per employee and conversation: the next employee of the browser does not get the tabs. */
-export const panelStorageKey = (userId: string, threadId: string): string =>
+const panelStorageKey = (userId: string, threadId: string): string =>
   `${STORAGE_PREFIX}${userId}:${threadId}`;
 
 /** The tabs of `moved` join those opened in `panel` meanwhile, which stay as they are. */

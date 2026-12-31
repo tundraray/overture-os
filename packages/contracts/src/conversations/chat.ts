@@ -95,8 +95,8 @@ export const AGENTS_CLI_PERMISSION_CONFIRMATION = 'agents.cli_permission';
 export const AGENTS_CLI_PLAN_CONFIRMATION = 'agents.cli_plan';
 
 /** Bounds of an order of steps. */
-export const ACTION_PLAN_STEPS_MIN = 1;
-export const ACTION_PLAN_STEPS_MAX = 20;
+const ACTION_PLAN_STEPS_MIN = 1;
+const ACTION_PLAN_STEPS_MAX = 20;
 
 /**
  * Arguments of `propose_steps` and the content of its `agents.action_plan` card: the steps of the order of actions,
@@ -135,7 +135,7 @@ const SeqSchema = z.number().int().nonnegative();
 // Mentions
 
 /** At most this many mentions in one message. */
-export const MENTIONS_MAX = 10;
+const MENTIONS_MAX = 10;
 /** A snapshot longer than this many characters is written as a conversation file. */
 export const MENTION_INLINE_MAX_CHARS = 8000;
 
@@ -842,11 +842,7 @@ export const toolResultFields = {
 };
 
 /** The end of a tool call: its outcome and what it returned. */
-export const ToolResultEntrySchema = entry(
-  'tool_result',
-  z.object(toolResultFields),
-);
-export type ToolResultEntry = z.infer<typeof ToolResultEntrySchema>;
+const ToolResultEntrySchema = entry('tool_result', z.object(toolResultFields));
 
 /**
  * One entry of an agent's history (HistoryEntry) as the agents' `history` returns it: a `model_answer` carries its tool

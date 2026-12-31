@@ -11,10 +11,9 @@ import {
   type RuntimeTaskRow,
 } from '@overture-os/db';
 
-import type { Clock } from '../clock';
 import { Inbox, toStepMessage } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { HandlerRegistry } from '../steps/handler.registry';
 import { RunningTaskRegistry } from '../tasks/running-task.registry';
 import {
@@ -56,7 +55,6 @@ export class RecoverySweeper {
   constructor(
     @Inject(Db) private readonly db: Db,
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
-    @Inject(CLOCK) clock: Clock,
     @Inject(RUNTIME_LOGGER) runtimeLogger: Logger,
     @Inject(Tasks) private readonly tasks: Tasks,
     @Inject(RuntimeTasksRepository)
@@ -72,7 +70,6 @@ export class RecoverySweeper {
       name: 'sweeper',
       periodMs: config.reaperMs,
       pollMs: config.pollMs,
-      clock,
       logger: this.logger,
       pass: () => this.sweep(),
     });

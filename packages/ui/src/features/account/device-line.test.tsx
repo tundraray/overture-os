@@ -1,6 +1,56 @@
-import { describe, expect, it } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createStore } from 'zustand/vanilla';
 
-import { deviceLine, type BrowserTraits, type DeviceLine } from './device-line';
+import type { NotificationsState } from '../../lib/shell/notifications';
+import type { ShellServices } from '../../lib/shell/shell-services';
+import { setTestMedia } from '../../testing/page';
+
+import type { DeviceLine } from './device-line';
+
+type BrowserTraits = {
+  userAgent: string;
+  maxTouchPoints: number;
+  standalone: boolean;
+};
+
+/** The line of a page loaded anew in `browser`: the page reads the browser once. */
+async function lineIn(
+  browser: BrowserTraits,
+  state: Pick<NotificationsState, 'permission' | 'pushSupported' | 'device'>,
+): Promise<DeviceLine> {
+  vi.stubGlobal('navigator', {
+    userAgent: browser.userAgent,
+    maxTouchPoints: browser.maxTouchPoints,
+  });
+
+  setTestMedia({
+    queries: { '(display-mode: standalone)': browser.standalone },
+  });
+
+  vi.resetModules();
+  const { ShellServicesContext } = await import('../../lib/shell');
+  const { useDeviceLine } = await import('./device-line');
+
+  const services = {
+    notifications: createStore(() => state),
+  } as unknown as ShellServices;
+
+  const { result } = renderHook(() => useDeviceLine(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ShellServicesContext.Provider value={services}>
+        {children}
+      </ShellServicesContext.Provider>
+    ),
+  });
+
+  return result.current;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const DESKTOP: BrowserTraits = {
   userAgent:
@@ -27,7 +77,7 @@ const IPHONE_TAB: BrowserTraits = {
 
 const IPHONE_APP: BrowserTraits = { ...IPHONE_TAB, standalone: true };
 
-describe('deviceLine', () => {
+describe('useDeviceLine', () => {
   it.each<{
     name: string;
     permission: 'default' | 'granted' | 'denied' | 'insecure' | 'unsupported';
@@ -124,7 +174,7 @@ describe('deviceLine', () => {
       browser: IPHONE_APP,
       line: 'default',
     },
-  ])('$name -> $line', ({ line, ...input }) => {
-    expect(deviceLine(input)).toBe(line);
+  ])('$name -> $line', async ({ line, browser, ...state }) => {
+    expect(await lineIn(browser, state)).toBe(line);
   });
 });

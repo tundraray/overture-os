@@ -1,51 +1,67 @@
-import { describe, expect, it } from 'vitest';
-import { WebPushError } from 'web-push';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { sendNotification, WebPushError } from 'web-push';
 
-import { settledOutcome } from './push-sender';
+import { PushSender } from './push-sender';
 
-const refused = (statusCode: number): PromiseSettledResult<never> => ({
-  status: 'rejected',
-  reason: new WebPushError(
+vi.mock('web-push', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('web-push')>()),
+  sendNotification: vi.fn(),
+}));
+
+const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/x';
+
+const refused = (statusCode: number): WebPushError =>
+  new WebPushError(
     'Received unexpected response code',
     statusCode,
     {},
     '',
-    'https://fcm.googleapis.com/fcm/send/x',
-  ),
+    ENDPOINT,
+  );
+
+const send = () =>
+  new PushSender().send({
+    subscription: { endpoint: ENDPOINT, p256dh: 'p256dh', auth: 'auth' },
+    payload: {} as Parameters<PushSender['send']>[0]['payload'],
+    keys: { publicKey: 'public', privateKey: 'private' },
+  });
+
+afterEach(() => {
+  vi.mocked(sendNotification).mockReset();
 });
 
-const failed = (error: Error): PromiseSettledResult<never> => ({
-  status: 'rejected',
-  reason: error,
-});
+// Catches: a subscription dropped on a passing failure, or kept though the push service no longer has it.
+describe('the answer of the push service decides the outcome of a push', () => {
+  it('201 -> sent', async () => {
+    vi.mocked(sendNotification).mockResolvedValue({
+      statusCode: 201,
+      body: '',
+      headers: {},
+    });
 
-describe('settledOutcome: the push service answer or the library error -> outcome', () => {
-  it.each([
-    {
-      name: '201',
-      settled: { status: 'fulfilled', value: { statusCode: 201 } } as const,
+    expect(await send()).toEqual({
       outcome: 'sent',
       statusCode: 201,
-    },
-    { name: '404', settled: refused(404), outcome: 'gone', statusCode: 404 },
-    { name: '410', settled: refused(410), outcome: 'gone', statusCode: 410 },
-    {
-      name: '500',
-      settled: refused(500),
-      outcome: 'unreachable',
-      statusCode: 500,
-    },
-    {
-      name: 'network error',
-      settled: failed(
-        Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), {
-          code: 'ENOTFOUND',
-        }),
-      ),
-      outcome: 'unreachable',
-      statusCode: null,
-    },
-  ])('$name -> $outcome', ({ settled, outcome, statusCode }) => {
-    expect(settledOutcome(settled)).toMatchObject({ outcome, statusCode });
+      errorCode: null,
+    });
+  });
+
+  it.each([
+    ['404', refused(404), 'gone', 404, null],
+    ['410', refused(410), 'gone', 410, null],
+    ['500', refused(500), 'unreachable', 500, null],
+    [
+      'a network error',
+      Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), {
+        code: 'ENOTFOUND',
+      }),
+      'unreachable',
+      null,
+      'ENOTFOUND',
+    ],
+  ])('%s', async (_case, error, outcome, statusCode, errorCode) => {
+    vi.mocked(sendNotification).mockRejectedValue(error);
+
+    expect(await send()).toEqual({ outcome, statusCode, errorCode });
   });
 });

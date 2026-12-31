@@ -271,7 +271,6 @@ const sent = {
     context: null,
     installationId: null,
   },
-  revive: true,
   createdAt: new Date('2026-12-21T10:00:00.000Z'),
 };
 

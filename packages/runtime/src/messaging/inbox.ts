@@ -71,7 +71,6 @@ export const toStepMessage = (row: RuntimeInboxRow): StepMessage => ({
   seq: row.seq,
   kind: row.kind,
   payload: row.payload,
-  revive: row.revive,
   createdAt: row.createdAt,
 });
 

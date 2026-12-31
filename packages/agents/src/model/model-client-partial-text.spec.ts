@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { silentLogger } from '@overture-os/common/testing';
-import { systemClock, type Clock } from '@overture-os/runtime';
 
 import {
   ALLOWED_VERDICT,
@@ -60,10 +59,7 @@ function heldPort(
   };
 }
 
-function modelClientOver(
-  turnClient: AgentTurnModelClient,
-  clock: Clock = systemClock,
-): ModelClient {
+function modelClientOver(turnClient: AgentTurnModelClient): ModelClient {
   const logger = silentLogger;
   return new ModelClient(
     turnClient,
@@ -75,7 +71,6 @@ function modelClientOver(
     },
     createProviderRegistryDouble({ anthropic: 'ready' }),
     async () => {},
-    clock,
     { bytesOf: async () => undefined },
     () => {},
   );
@@ -253,27 +248,25 @@ describe('ModelClient holds the text of a running agent call until the call ends
   });
 });
 
-/** A part of the answer as the port streams it, at the clock's time `at`. */
+/** A part of the answer as the port streams it, at the time `at`. */
 interface TimedPart {
   readonly kind: 'text' | 'reasoning' | 'toolArgs';
   readonly at: string;
 }
 
-/** The clock the port moves: each part arrives at its own time, the call ends at `END`. */
-function movedClock(): Clock & { set(iso: string): void } {
-  let now = new Date('2026-12-12T10:00:00.000Z');
-  return {
-    now: () => now,
-    setTimer: (...args) => systemClock.setTimer(...args),
-    set(iso) {
-      now = new Date(iso);
-    },
-  };
-}
-
+/** The time the call starts, and the one it ends at. */
+const START = '2026-12-12T10:00:00.000Z';
 const END = '2026-12-12T10:00:09.000Z';
 
 describe('ModelClient takes the time of the first part of any kind', () => {
+  beforeEach(() => {
+    vi.setSystemTime(START);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // Rows (the parts in order -> `firstTokenAt` of the answer and of the held partial text).
   // Catches: the time taken from the first text part only, or from the end of the call (the partial answer).
   // @category: core-functionality  @dependency: ModelClient  @complexity: low
@@ -295,20 +288,19 @@ describe('ModelClient takes the time of the first part of any kind', () => {
       '2026-12-12T10:00:03.000Z',
     ],
   ])('%s', async (_, parts, firstTokenAt) => {
-    const clock = movedClock();
     const held = createLatch();
 
     const port: AgentTurnModelClient = {
       async streamTurn(_call, { onText, onReasoning, onToolArgs, signal }) {
         for (const part of parts) {
-          clock.set(part.at);
+          vi.setSystemTime(part.at);
           if (part.kind === 'text') onText('Answer');
           else if (part.kind === 'reasoning') onReasoning?.('Thinking');
           else onToolArgs?.({ callId: 'call-1', tool: 'search', text: '{' });
         }
 
         await held.pass(signal);
-        clock.set(END);
+        vi.setSystemTime(END);
         return {
           finishReason: 'stop',
           text: 'Answer',
@@ -319,7 +311,7 @@ describe('ModelClient takes the time of the first part of any kind', () => {
       },
     };
 
-    const client = modelClientOver(port, clock);
+    const client = modelClientOver(port);
 
     const running = startCall(client, 'agent-1', {
       streamsText: true,

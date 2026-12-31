@@ -115,7 +115,6 @@ export function TrainerPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   return (
     <WaitingCard
       label={tAgents('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state={editing ? 'editing' : 'open'}
       narrow="column"
       onKeyDown={editing ? onKeyDown : undefined}

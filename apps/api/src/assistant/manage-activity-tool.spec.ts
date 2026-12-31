@@ -17,6 +17,7 @@ import type {
 
 import {
   assignNamed,
+  atTrackerTime,
   silentLogger,
   taskRow,
   trackerOver,
@@ -134,6 +135,8 @@ async function manage(
     prepared: [],
   } as never);
 }
+
+atTrackerTime();
 
 // Red if the platform goes on sending the goal of an activity that is over.
 describe('the time of an activity', () => {

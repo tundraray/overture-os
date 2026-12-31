@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   conversationMessages,
   createLatch,
-  MODE_HEADINGS,
   modelError,
   sectionInForce,
   userText,
@@ -74,6 +73,11 @@ import { hypothesisOf, withTrainingCap } from './support/training';
 
 const TEST_TIMEOUT_MS = 300_000;
 const MODEL = runModel('haiku-test-run');
+
+/** How the platform tells the chat that the user chose the trainer. */
+const TRAINER_HEADING =
+  'The user chose to create and test a new agent with the trainer for their latest message.';
+
 const TITLE = 'Test run';
 
 const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
@@ -283,7 +287,7 @@ const trainerAsks = new Map<string, string>();
  * description of the message it answers; afterwards it acknowledges the trainer's report.
  */
 const chatReply: ScriptedReply = (_messages, recorded) => {
-  if (!sectionInForce(recorded, MODE_HEADINGS.trainer)) {
+  if (!sectionInForce(recorded, TRAINER_HEADING)) {
     return { text: 'Understood.' };
   }
 

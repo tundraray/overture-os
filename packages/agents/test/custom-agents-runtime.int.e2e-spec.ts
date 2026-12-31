@@ -10,10 +10,9 @@ import {
   type ScriptedModel,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
-import type { LogRecord } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import type { DeepAgentContent } from '@overture-os/contracts';
-import type { Database } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 
 import {
   childReportsOf,

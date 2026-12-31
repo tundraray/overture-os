@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { AgentTurnMessage } from '@overture-os/agents';
 import {
   conversationMessages,
   createLatch,
   modelError,
   userText,
+  type AgentTurnMessage,
   type RecordedModelCall,
   type ScriptedAnswer,
   type ScriptedReply,

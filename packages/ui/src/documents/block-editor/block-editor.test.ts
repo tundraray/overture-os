@@ -7,7 +7,7 @@ import {
   openEditor,
   removeNode,
   typeAfter,
-} from '../../testing';
+} from '../../testing/document-edits';
 
 import type { BlockEditor } from './block-editor';
 import { chooseBlock, moveBlock } from './block-edits';

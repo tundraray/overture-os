@@ -334,7 +334,6 @@ function runTurn(
 
   const result = client.streamTurn(
     {
-      purpose: 'agent_turn',
       agentName: 'probe',
       model: 'anthropic/claude-probe',
       connection: {

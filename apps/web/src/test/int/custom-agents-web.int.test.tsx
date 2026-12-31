@@ -751,13 +751,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     );
 
     // Assert (row 1): the decision card names the asking agent's record - name and author from `origin`
-    const decision = view.container.querySelector<HTMLElement>(
-      '[data-decision-id="d1"]',
-    );
-
-    if (decision === null) {
-      throw new Error('the decision card d1 is not rendered');
-    }
+    const decision = within(view.container).getByRole('group', {
+      name: /^Decision needed: /,
+    });
 
     const decisionLabel = labelOf(decision, 'Incident review');
 
@@ -896,7 +892,9 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // ...and nothing else breaks: the conversation and the decision card are on screen
     expect(
-      failedView.container.querySelector('[data-decision-id="d1"]'),
+      within(failedView.container).getByRole('group', {
+        name: /^Decision needed: /,
+      }),
     ).toHaveTextContent('wants to run:');
 
     expect(screen.getByText('Look into incident 42')).toBeInTheDocument();

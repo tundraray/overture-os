@@ -10,9 +10,9 @@ import { NoNulPipe } from './common';
 const JSON_BODY_LIMIT = '8mb';
 
 /**
- * HTTP surface shared by `main.ts` and the e2e test app: global `/api` prefix, the JSON body limit and the refusal of
- * U+0000 in every body, query and path parameter. Bodies are validated per route by `ZodValidationPipe`. No CORS: the
- * browser reaches the API only through the web's `/api` forwarding, on the web's own origin.
+ * The HTTP surface: global `/api` prefix, the JSON body limit and the refusal of U+0000 in every body, query and path
+ * parameter. Bodies are validated per route by `ZodValidationPipe`. No CORS: the browser reaches the API only through
+ * the web's `/api` forwarding, on the web's own origin.
  */
 export function configureApp(app: NestExpressApplication): void {
   app.setGlobalPrefix('api');

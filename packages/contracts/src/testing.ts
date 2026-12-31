@@ -115,7 +115,7 @@ const FIXTURE_MODEL = 'claude-haiku-4-5';
 const FIXTURE_RECORD_MODEL = 'anthropic/claude-haiku-4-5';
 
 /** An agent as the API returns it: a working child of the root `root` in thread `t1`. */
-export function agentView(
+function agentView(
   overrides: Partial<AgentView> & Pick<AgentView, 'agentId'>,
 ): AgentView {
   return AgentViewSchema.parse({

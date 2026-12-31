@@ -61,7 +61,6 @@ export function ActionCard({
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}
-      confirmation={confirmation}
       state="open"
       // The three answers stand in a full-width column below 480 px.
       narrow={allowsInConversation ? 'column' : 'row'}

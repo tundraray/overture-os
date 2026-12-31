@@ -6,8 +6,8 @@ import {
   rememberSecret,
   sentrySink,
   withoutQueryParamsText,
-  type SentrySdk,
 } from './index';
+import type { SentrySdk } from './sinks';
 import { memorySink, type MemorySink } from './testing';
 
 // the logger redacts, expands and truncates before both sinks.

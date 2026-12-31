@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import {
   activityPath,
@@ -19,12 +19,7 @@ import {
   type ActivityListRow,
   type RootConversationRow,
 } from '@overture-os/db';
-import {
-  CLOCK,
-  QUESTION_TASK_TYPE,
-  TaskControl,
-  type Clock,
-} from '@overture-os/runtime';
+import { QUESTION_TASK_TYPE, TaskControl } from '@overture-os/runtime';
 
 import { conversationState } from '../chat';
 import { TrackerService } from '../tracker';
@@ -77,7 +72,6 @@ export class WorkOverviewService {
     private readonly taskReader: TaskReader,
     private readonly tracker: TrackerService,
     private readonly control: TaskControl,
-    @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async overview({
@@ -116,7 +110,7 @@ export class WorkOverviewService {
     readonly records: WorkRecords;
     readonly roots: readonly RootConversationRow[];
   }> {
-    const readAt = this.clock.now();
+    const readAt = new Date();
 
     const [roots, delayed, taskRows, activities] = await Promise.all([
       this.conversations.roots(ownerId),

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { type Logger } from '@overture-os/common';
 import { spyLogger } from '@overture-os/common/testing';
 import type { ModelPrice } from '@overture-os/contracts';
-import { type Clock, type ModelCallRecord } from '@overture-os/runtime';
+import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
 import type { McpTool } from '../mcp/mcp-tool';
 import type {
@@ -245,13 +245,6 @@ describe('ModelClient streams text parts with running offsets, records a failed 
     const ledgerRows: ModelCallRecord[] = [];
     const logger = spyLogger();
 
-    const clock: Clock = {
-      now: () => new Date(0),
-      setTimer: () => {
-        throw new Error('ModelClient sets no timer');
-      },
-    };
-
     const client = createTestModelClient({
       turnClient: portDouble(row.attempts),
       ledger: {
@@ -268,7 +261,6 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         deltas.push(delta);
         if (row.hookFails) throw new Error('notify is down');
       },
-      clock,
     });
 
     const text =
@@ -475,13 +467,6 @@ describe('the model verdict comes before the request: a refusal makes no call, a
       },
       audit: async (entry) => {
         audits.push(entry);
-      },
-      clock: {
-        now: () => new Date(0),
-        setTimer: (_ms, callback) => {
-          queueMicrotask(callback);
-          return () => {};
-        },
       },
     });
 

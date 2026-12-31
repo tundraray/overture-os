@@ -96,11 +96,9 @@ const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
  * The day of a moment: “Nov 12”, with the year when it is not this year's. A calendar day `YYYY-MM-DD` reads as
  * midnight UTC and prints in UTC, so it shows the day it names in every time zone.
  */
-export function formatDay(
-  format: Formatter,
-  at: Moment,
-  now: Date = new Date(),
-): string {
+export function formatDay(format: Formatter, at: Moment): string {
+  const now = new Date();
+
   if (typeof at === 'string' && DAY_ONLY.test(at)) {
     const day = new Date(`${at}T00:00:00Z`);
 

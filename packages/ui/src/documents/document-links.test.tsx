@@ -7,7 +7,7 @@ import {
   screen,
   ShellServicesProvider,
 } from '../test-support';
-import { openEditor } from '../testing';
+import { openEditor } from '../testing/document-edits';
 
 import { BlockEditorView } from './block-editor-view';
 

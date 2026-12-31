@@ -23,12 +23,7 @@ import {
   listenChannel,
   type DatabaseConnection,
 } from '@overture-os/db';
-import {
-  CLOCK,
-  RUNTIME_TREE_CHANNEL,
-  type CancelTimer,
-  type Clock,
-} from '@overture-os/runtime';
+import { RUNTIME_TREE_CHANNEL } from '@overture-os/runtime';
 
 import { AGENT_TEXT_DELTA_CHANNEL } from '../../agents';
 import { PushService } from '../../push';
@@ -110,7 +105,7 @@ export class LiveHub
   /** Signals are handled one after another, so the parts of one agent keep their order. */
   private signals: Promise<void> = Promise.resolve();
   private releaseListener: (() => void) | undefined;
-  private cancelReconnect: CancelTimer | undefined;
+  private reconnectTimer: NodeJS.Timeout | undefined;
   private stopped = false;
 
   constructor(
@@ -118,7 +113,6 @@ export class LiveHub
     private readonly database: DatabaseConnection,
     @Inject(ConversationsRepository)
     private readonly conversations: ConversationsRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     private readonly push: PushService,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -131,7 +125,7 @@ export class LiveHub
 
   beforeApplicationShutdown(): void {
     this.stopped = true;
-    this.cancelReconnect?.();
+    clearTimeout(this.reconnectTimer);
     for (const stream of Array.from(this.streams)) stream.subscriber.complete();
     this.releaseListener?.();
     this.releaseListener = undefined;
@@ -184,14 +178,12 @@ export class LiveHub
   }
 
   private scheduleReconnect(): void {
-    this.cancelReconnect = this.clock.setTimer(RECONNECT_MS, () => {
-      this.cancelReconnect = undefined;
-
+    this.reconnectTimer = setTimeout(() => {
       this.reconnect().catch((error: unknown) => {
         this.logger.warn('live hub reconnect failed, retrying', { error });
         if (!this.stopped) this.scheduleReconnect();
       });
-    });
+    }, RECONNECT_MS);
   }
 
   private async reconnect(): Promise<void> {

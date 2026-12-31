@@ -977,7 +977,7 @@ describe('admin panel: web integration (jsdom + MSW)', () => {
     const unknownNav = screen.getByRole('navigation', { name: 'Admin panel' });
 
     expect(
-      unknownNav.querySelectorAll('[data-slot="sidebar-menu-skeleton"]'),
+      unknownNav.querySelectorAll('div[aria-hidden="true"] > div'),
     ).toHaveLength(9);
 
     expect(

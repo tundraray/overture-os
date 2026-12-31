@@ -74,10 +74,7 @@ export class SessionStore {
   }
 
   /** The session of the token with its user, admin right and expiry, or undefined when there is none. */
-  async find(
-    token: string,
-    now: Date = new Date(),
-  ): Promise<FoundSession | undefined> {
+  async find(token: string): Promise<FoundSession | undefined> {
     const row = await this.sessions.findByTokenHash(hashToken(token));
     if (row === undefined) return undefined;
 
@@ -89,7 +86,7 @@ export class SessionStore {
       createdAt: row.createdAt,
       lastSeenAt: row.lastSeenAt,
       endedReason: row.endedReason,
-      expired: isSessionExpired(row, limits, now),
+      expired: isSessionExpired(row, limits, new Date()),
       userStatus: UserStatusSchema.parse(row.status),
       user: {
         id: row.userId,
@@ -115,8 +112,8 @@ export class SessionStore {
   /** Records the request time, at most once per 5 minutes. */
   async touch(
     session: Pick<FoundSession, 'sessionId' | 'lastSeenAt'>,
-    now: Date = new Date(),
   ): Promise<void> {
+    const now = new Date();
     if (!needsTouch(session.lastSeenAt, now)) return;
 
     await this.sessions.touch(session.sessionId, now);

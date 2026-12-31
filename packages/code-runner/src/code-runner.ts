@@ -74,10 +74,6 @@ export interface CodeRunner {
 export interface CodeRunnerOptions {
   maxConcurrent: number;
   logger: Logger;
-  /** The executor entry; tests pass a hostile entry run with the same flags. */
-  entryPath?: string;
-  /** Directories the executor may read; each must hold no links leading out (spike). */
-  readPaths?: string[];
 }
 
 interface QuickJsPaths {
@@ -88,7 +84,7 @@ interface QuickJsPaths {
 
 /**
  * The executor entry: `executor/executor-main` next to this module, with this module's own extension. The API
- * build emits it as plain `.js` next to the bundle; from source (tests) Node runs the `.ts` itself, because
+ * build emits it as plain `.js` next to the bundle; from source Node runs the `.ts` itself, because
  * the permission model leaves no room for a loader. `executor/` holds everything the executor imports, so it
  * is its only readable directory besides QuickJS.
  */
@@ -114,19 +110,16 @@ function assertNetworkBarrier(nodeVersion: string): void {
 
 export function createCodeRunner(options: CodeRunnerOptions): CodeRunner {
   assertNetworkBarrier(process.versions.node);
-  const entryPath = options.entryPath ?? EXECUTOR_ENTRY;
   const quickJs = resolveQuickJs();
 
-  const readPaths = options.readPaths ?? [
-    path.dirname(entryPath),
-    ...quickJs.storeEntries,
-  ];
+  // Each directory must hold no links leading out.
+  const readPaths = [path.dirname(EXECUTOR_ENTRY), ...quickJs.storeEntries];
 
   const args = [
     '--permission',
     ...readPaths.map((readPath) => `--allow-fs-read=${readPath}`),
     `--max-old-space-size=${EXECUTOR_MAX_OLD_SPACE_MB}`,
-    entryPath,
+    EXECUTOR_ENTRY,
     quickJs.coreRoot,
     quickJs.variantRoot,
   ];
@@ -134,7 +127,7 @@ export function createCodeRunner(options: CodeRunnerOptions): CodeRunner {
   let active = 0;
 
   options.logger.info('code runner created', {
-    entryPath,
+    entryPath: EXECUTOR_ENTRY,
     readPaths,
     maxConcurrent: options.maxConcurrent,
   });

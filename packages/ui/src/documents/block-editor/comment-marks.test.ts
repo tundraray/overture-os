@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { openEditor } from '../../testing';
+import { openEditor } from '../../testing/document-edits';
 
 const TEXT =
   '# Plan\n\nThe **queue** grew.\n\n$$\nx^2\n$$\n\n- The queue grew.\n- The end.\n';

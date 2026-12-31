@@ -1,10 +1,6 @@
 import { Test } from '@nestjs/testing';
 
-import {
-  AGENT_TURN_CLIENT,
-  EMBEDDING_CLIENT,
-  parseAgentsConfig,
-} from '@overture-os/agents';
+import { parseAgentsConfig } from '@overture-os/agents';
 import {
   createAccessGateDouble,
   createLibraryDouble,
@@ -14,9 +10,11 @@ import {
 } from '@overture-os/agents/testing';
 import { consoleSink, createLogger } from '@overture-os/common';
 import { RUN_CODE_TOOL, type ModelPrice } from '@overture-os/contracts';
-import { DATABASE, type Database } from '@overture-os/db';
+import { DATABASE, type Database } from '@overture-os/db/testing';
 import { parseRuntimeConfig } from '@overture-os/runtime';
 import { runtimeModules, serveHarness } from '@overture-os/runtime/testing';
+
+import { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from '../../src/shared/tokens';
 
 import {
   CHILD_MODEL,

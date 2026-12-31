@@ -6,8 +6,8 @@ import {
   createScriptedModel,
   type LibraryDouble,
 } from '@overture-os/agents/testing';
-import { conversations, type Database } from '@overture-os/db';
-import { newUser, waitFor } from '@overture-os/db/testing';
+import { conversations } from '@overture-os/db';
+import { newUser, waitFor, type Database } from '@overture-os/db/testing';
 
 import {
   createAgentsHarness,

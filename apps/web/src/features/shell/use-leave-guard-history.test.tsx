@@ -5,11 +5,11 @@ import {
   isHeld,
   leaveThenGo,
   SCREEN_EDIT,
-  ShellServicesContext,
   useAppPlatform,
   type AppPlatform,
   type ShellServices,
 } from '@overture-os/ui';
+import { ShellServicesContext } from '@overture-os/ui/testing';
 
 import { TestIntlProvider } from '@/test/intl';
 import { act, renderHook, waitFor } from '@/test/render';

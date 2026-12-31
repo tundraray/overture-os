@@ -27,9 +27,8 @@ export interface EmbeddingBatch {
 }
 
 /**
- * The seam of the embeddings: the real one calls the provider through the adapter of
- * its kind, a test passes `createScriptedEmbeddings()`. A provider rejection rejects as the AI SDK gives it
- * (`AI_APICallError`); the request's own timeout rejects with `EmbeddingTimeoutError`.
+ * The seam of the embeddings: calls the provider through the adapter of its kind. A provider rejection rejects as
+ * the AI SDK gives it (`AI_APICallError`); the request's own timeout rejects with `EmbeddingTimeoutError`.
  */
 export interface EmbeddingClient {
   embed(request: EmbeddingRequest): Promise<EmbeddingBatch>;

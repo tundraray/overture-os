@@ -110,10 +110,10 @@ export interface NamedStartRequest {
 /** What a name starts besides an agent on a model. */
 type NamedExceptAgent =
   /**
-   * The owner sees no agent of the asked kind with the name, but one of `found`: the tool refuses it with `not_allowed`
-   * and names the tool that starts it.
+   * The owner sees no agent of the asked kind with the name, but one of the other kind: the tool refuses it with
+   * `not_allowed` and names the tool that starts it.
    */
-  | { readonly kind: 'other_kind'; readonly found: StartableKind }
+  | { readonly kind: 'other_kind' }
   /** An agent that works in a CLI on the user's computer: no model of the platform is asked for. */
   | { readonly kind: 'cli'; readonly run: RunStart }
   /** The name of such an agent whose plugin the owner turned off: nothing starts in its place. */
@@ -207,7 +207,7 @@ async function pickNamed(
 
   if (header !== null) return pickListed(header, library);
   if (nameWinner(listed, otherKind(kind), name) !== null) {
-    return { kind: 'other_kind', found: otherKind(kind) };
+    return { kind: 'other_kind' };
   }
 
   const cliAgent = (await library.cliAgentNames()).find((names) =>
@@ -222,7 +222,7 @@ async function pickNamed(
       record: { ...(await library.resolveBuiltin(kind)), name },
     };
   }
-  if (kind !== 'agent') return { kind: 'other_kind', found: 'agent' };
+  if (kind !== 'agent') return { kind: 'other_kind' };
 
   // The list holds the agent of a plugin only while the plugin is on.
   const cliHeader = nameWinner(listed, 'agent', cliAgent.listed);

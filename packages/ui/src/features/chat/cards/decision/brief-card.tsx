@@ -150,7 +150,6 @@ export function BriefCard(props: WaitingCardProps) {
   return (
     <WaitingCard
       label={t('decision.groupBrief', { question: brief.text.question })}
-      confirmation={confirmation}
       state={draft === null ? 'open' : 'editing'}
       narrow="row"
       body={

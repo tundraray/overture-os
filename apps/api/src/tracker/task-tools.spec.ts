@@ -7,6 +7,7 @@ import type { TaskToolArgs, TrackerAccess } from '@overture-os/contracts';
 import type { TrackerTaskRow } from '@overture-os/db';
 
 import {
+  atTrackerTime,
   silentLogger,
   taskRow,
   trackerOver,
@@ -23,7 +24,7 @@ const CALLER = {
 
 function manageTaskOver(rows: TrackerTaskRow[]) {
   const registered: InCommitAgentTool<TaskToolArgs>[] = [];
-  const { service, tasks, users, db, clock } = trackerOver(rows);
+  const { service, tasks, users, db } = trackerOver(rows);
 
   new TaskTools(
     {
@@ -34,7 +35,6 @@ function manageTaskOver(rows: TrackerTaskRow[]) {
     service,
     tasks,
     users,
-    clock,
     silentLogger,
   ).onModuleInit();
 
@@ -51,6 +51,8 @@ const execute = (tool: InCommitAgentTool<TaskToolArgs>, args: unknown) =>
     caller: CALLER,
     prepared: undefined,
   } as never);
+
+atTrackerTime();
 
 // Red if a text the model has read gives a task full access, or rewrites what a task with full access does and leaves
 // it that access.

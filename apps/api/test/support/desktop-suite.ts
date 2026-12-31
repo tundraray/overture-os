@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import {
@@ -10,12 +10,7 @@ import {
   type ProjectFolderArgs,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import {
-  RuntimeWorkers,
-  systemClock,
-  type CancelTimer,
-  type Clock,
-} from '@overture-os/runtime';
+import { RuntimeWorkers } from '@overture-os/runtime/testing';
 
 import { removeRunRows } from './access';
 import type { ChatApi } from './api';
@@ -82,26 +77,6 @@ export async function openCard(
   }
 
   return card;
-}
-
-/** The system clock whose timers start only once `start` resolves: an app booted on it takes no step before. */
-function clockFrom(start: Promise<void>): Clock {
-  return {
-    now: () => systemClock.now(),
-    setTimer: (ms, callback) => {
-      let cancelled = false;
-      let cancel: CancelTimer | undefined;
-
-      void start.then(() => {
-        if (!cancelled) cancel = systemClock.setTimer(ms, callback);
-      });
-
-      return () => {
-        cancelled = true;
-        cancel?.();
-      };
-    },
-  };
 }
 
 /** Boots the app for the suite that calls it and removes its rows after it; its users have these plugins on. */
@@ -199,21 +174,24 @@ export function desktopSuite(plugins: readonly string[]) {
     await app.get(RuntimeWorkers).stop();
     closeDesktops();
     await harness.close();
-    let start = (): void => undefined;
 
-    const started = new Promise<void>((resolve) => {
-      start = resolve;
-    });
+    // The boot starts no workers, so the new server takes no step until they start below.
+    const workersStart = vi
+      .spyOn(RuntimeWorkers.prototype, 'start')
+      .mockImplementation(() => undefined);
 
-    harness = await createTestApp({
-      ...options,
-      workers: true,
-      model: harness.model,
-      clock: clockFrom(started),
-    });
+    try {
+      harness = await createTestApp({
+        ...options,
+        workers: true,
+        model: harness.model,
+      });
+    } finally {
+      workersStart.mockRestore();
+    }
 
     const connected = await reconnect();
-    start();
+    app.get(RuntimeWorkers).start();
     return connected;
   }
 

@@ -1,9 +1,9 @@
 import { createFormatter, createTranslator, type Messages } from 'use-intl';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Language as Locale } from '@overture-os/contracts';
 
-import { testFormatter } from '../testing';
+import { testFormatter } from '../testing/intl';
 import { uiMessages } from '../translations';
 
 import {
@@ -33,6 +33,14 @@ const westOfUtc = createFormatter({
 // 1, foundations «Даты, числа и деньги»: a date never reads in digits only, the clock is 24-hour,
 // and each language keeps its own day-month order.
 describe('formats moments by the interface language', () => {
+  beforeEach(() => {
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each<[string, Locale, (format: Formatter) => string, string]>([
     // English would show a 12-hour clock without `hourCycle: 'h23'`.
     ['list time today', 'en', (f) => formatListTime(f, TODAY, NOW), '14:32'],
@@ -42,24 +50,24 @@ describe('formats moments by the interface language', () => {
       (f) => formatListTime(f, THIS_YEAR, NOW),
       'Nov 12, 14:32',
     ],
-    ['day of this year', 'ru', (f) => formatDay(f, THIS_YEAR, NOW), '12 нояб.'],
+    ['day of this year', 'ru', (f) => formatDay(f, THIS_YEAR), '12 нояб.'],
     [
       'day of another year',
       'ru',
-      (f) => formatDay(f, LAST_YEAR, NOW),
+      (f) => formatDay(f, LAST_YEAR),
       '12 нояб. 2025 г.',
     ],
     // a due date is the calendar day it names; west of UTC its midnight UTC is still the previous evening.
     [
       'due day west of UTC',
       'en',
-      () => formatDay(westOfUtc, '2026-12-10', NOW),
+      () => formatDay(westOfUtc, '2026-12-10'),
       'Dec 10',
     ],
     [
       'due day of another year west of UTC',
       'en',
-      () => formatDay(westOfUtc, '2025-12-10', NOW),
+      () => formatDay(westOfUtc, '2025-12-10'),
       'Dec 10, 2025',
     ],
   ])('%s in %s', (_case, locale, render, expected) => {

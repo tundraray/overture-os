@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { WebPushError } from 'web-push';
 
 import {
   PushKeySchema,
@@ -11,7 +10,7 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 
-import { PushSender, settledOutcome } from '../src/push/push-sender';
+import { PushSender, type SentPush } from '../src/push/push-sender';
 
 import { removeRunRows } from './support/access';
 import { expectBody, expectError, type ChatApi } from './support/api';
@@ -32,12 +31,25 @@ import { openStream } from './support/sseClient';
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
 
+const ACCEPTED: SentPush = {
+  outcome: 'sent',
+  statusCode: 201,
+  errorCode: null,
+};
+
 /** How the push service answers one device. */
-type ServiceAnswer = 'accept' | 'gone' | 'timeout' | 'hang';
+const SERVICE_ANSWERS = {
+  accept: ACCEPTED,
+  hang: ACCEPTED,
+  gone: { outcome: 'gone', statusCode: 410, errorCode: null },
+  timeout: { outcome: 'unreachable', statusCode: null, errorCode: null },
+} as const satisfies Record<string, SentPush>;
+
+type ServiceAnswer = keyof typeof SERVICE_ANSWERS;
 
 /**
- * `PushSender` without the network: records every push and answers per endpoint (`accept` by default). The answer goes through the real
- * `settledOutcome`, as the library's would; `hang` never answers until `releaseHeld`.
+ * `PushSender` without the network: records every push and answers per endpoint (`accept` by default);
+ * `hang` never answers until `releaseHeld`.
  */
 class RecordingPushSender extends PushSender {
   readonly sends: { endpoint: string; payload: PushPayload }[] = [];
@@ -62,41 +74,14 @@ class RecordingPushSender extends PushSender {
   override async send({
     subscription,
     payload,
-  }: Parameters<PushSender['send']>[0]): ReturnType<PushSender['send']> {
+  }: Parameters<PushSender['send']>[0]): Promise<SentPush> {
     this.sends.push({ endpoint: subscription.endpoint, payload });
     const answer = this.answers.get(subscription.endpoint) ?? 'accept';
-
-    const [settled] = await Promise.allSettled([
-      this.serviceAnswer(answer, subscription.endpoint),
-    ]);
-
-    return settledOutcome(settled);
-  }
-
-  private serviceAnswer(
-    answer: ServiceAnswer,
-    endpoint: string,
-  ): Promise<{ statusCode: number }> {
-    switch (answer) {
-      case 'accept':
-        return Promise.resolve({ statusCode: 201 });
-      case 'gone':
-        return Promise.reject(
-          new WebPushError(
-            'Received unexpected response code',
-            410,
-            {},
-            '',
-            endpoint,
-          ),
-        );
-      case 'timeout':
-        return Promise.reject(new Error('Socket timeout'));
-      case 'hang':
-        return new Promise((resolve) =>
-          this.held.push(() => resolve({ statusCode: 201 })),
-        );
+    if (answer === 'hang') {
+      await new Promise<void>((resolve) => this.held.push(resolve));
     }
+
+    return SERVICE_ANSWERS[answer];
   }
 }
 

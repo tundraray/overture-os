@@ -43,7 +43,6 @@ describe('LiveStore — closed stream probes the session', () => {
       const source = createTestLiveSource();
 
       const live = createLiveStore({
-        openEventSource: source.open,
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });

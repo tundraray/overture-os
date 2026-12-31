@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  COMPACTION_REQUEST,
   createLatch,
   createLibraryDouble,
   createScriptedModel,
@@ -271,7 +270,9 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           '3. [completed] Write the finding',
         ].join('\n');
 
-        expect(deepAgent.calls[2]?.temporaryMessage).toBe(COMPACTION_REQUEST);
+        expect(deepAgent.calls[2]?.temporaryMessage).toMatch(
+          /^The conversation above is getting too long\./,
+        );
 
         const afterCompaction = inputLines(
           deepAgent.calls[3]?.messages ?? [],

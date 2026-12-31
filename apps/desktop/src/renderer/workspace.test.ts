@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { threadPath } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
-import { sendFromSeat } from '@overture-os/ui';
+import { sendFromSeat } from '@overture-os/ui/testing';
 
 import { enterStorage, saveAddress } from './window-storage';
 import { activeAddress } from './window-tabs';

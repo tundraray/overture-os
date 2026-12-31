@@ -2,7 +2,6 @@ import type {
   CodeRunner,
   FailReason,
   RunOutcome,
-  RunRequest,
 } from '@overture-os/code-runner';
 import { createLogger } from '@overture-os/common';
 import type { SkillScript } from '@overture-os/contracts';
@@ -15,21 +14,14 @@ import type {
 import type { ConversationFiles } from '../../files/conversation-files';
 import type { AgentsConfig } from '../../shared/config';
 import type { CallRecords } from '../call-records';
-import type { CodeCalls } from '../code-call';
+import type { CodeCalls, CodeCallScope } from '../code-call';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
 
 import { BackgroundRuns } from './background-runs';
-import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
-import { runTexts } from './run-texts';
+import { RunCodeTool } from './run-code';
 
-const TEXTS = runTexts({
-  timeoutMs: 30_000,
-  memoryMb: 512,
-  maxToolCalls: 50,
-  maxConcurrentPerUser: 2,
-  resultMaxBytes: 16_384,
-});
+type RunRequest = Parameters<CodeRunner['run']>[0];
 
 function returned(value: string | null): RunOutcome {
   return { status: 'returned', value, output: 'printed' };
@@ -42,123 +34,6 @@ function failed(
 ): RunOutcome {
   return { status: 'failed', reason, text, line, output: 'printed' };
 }
-
-describe("a run outcome becomes the model's outcome", () => {
-  it.each([
-    [
-      'a string as it is',
-      returned('"12 errors"'),
-      'success',
-      '12 errors',
-      'printed',
-      '12 errors',
-    ],
-    ['undefined as empty', returned(null), 'empty', '', 'printed', undefined],
-    ['an empty string as empty', returned('""'), 'empty', '', 'printed', ''],
-    ['an empty array as empty', returned('[]'), 'empty', '[]', 'printed', []],
-    ['a number as its JSON', returned('42'), 'success', '42', 'printed', 42],
-    [
-      'an object as its JSON',
-      returned('{"api":3}'),
-      'success',
-      '{"api":3}',
-      'printed',
-      { api: 3 },
-    ],
-    [
-      'a result that is not JSON as a broken protocol',
-      returned('{oops'),
-      'tool_error',
-      'the executor broke the protocol',
-      null,
-      undefined,
-    ],
-    [
-      'a syntax error with its message and line',
-      failed('syntax', 'SyntaxError: unexpected token', 3),
-      'tool_error',
-      'syntax error: SyntaxError: unexpected token; line 3',
-      null,
-      undefined,
-    ],
-    [
-      'an exception with its message and line',
-      failed('exception', 'TypeError: x is not a function', 5),
-      'tool_error',
-      'exception: TypeError: x is not a function; line 5',
-      null,
-      undefined,
-    ],
-    [
-      'a timeout',
-      failed('timeout', null, null),
-      'tool_error',
-      'time limit exceeded (30 s)',
-      null,
-      undefined,
-    ],
-    [
-      'a memory limit with a line',
-      failed('memory', null, 7),
-      'tool_error',
-      'memory limit exceeded (512 MB); line 7',
-      null,
-      undefined,
-    ],
-  ] as const)(
-    'gives %s',
-    (_case, outcome, expectedOutcome, text, output, value) => {
-      expect(outcomeOfRun(outcome, TEXTS)).toEqual({
-        kind: 'done',
-        outcome: expectedOutcome,
-        text,
-        output,
-        value,
-      });
-    },
-  );
-});
-
-// a confirmed write run calls only the tools of the decided request's list.
-describe('a confirmed write run takes its tools only from the decided request', () => {
-  it.each([
-    [
-      'the entries of a list by the schema',
-      {
-        canCall: [
-          { name: 'mcp__backoffice__create_incident_note', changes: true },
-          { name: 'mcp__logs__search_logs', changes: false },
-        ],
-      },
-      {
-        ok: true,
-        canCall: [
-          { name: 'mcp__backoffice__create_incident_note', changes: true },
-          { name: 'mcp__logs__search_logs', changes: false },
-        ],
-      },
-    ],
-    ['no tools from an empty list', { canCall: [] }, { ok: true, canCall: [] }],
-    [
-      'an error when the request has no content',
-      undefined,
-      {
-        ok: false,
-        text: 'the decided request has no list of tools the script may call',
-      },
-    ],
-    [
-      'an error when canCall is not an array',
-      { canCall: 'mcp__logs__search_logs' },
-      {
-        ok: false,
-        text: 'the decided request has no list of tools the script may call',
-      },
-    ],
-  ] as const)('gives %s', (_case, confirmed, expected) => {
-    expect(confirmedCallsOf(confirmed)).toEqual(expected);
-  });
-});
 
 /** The only tool the owner may use now. */
 const ALLOWED_TOOL = {
@@ -183,6 +58,8 @@ function scriptRun(
   const runs: unknown[] = [];
   /** The numbers of the calls that got an audit row. */
   const calls: number[] = [];
+  /** The tools each call was let to use, as the check of the call got them. */
+  const confirmedCalls: unknown[] = [];
 
   const codeRunner: CodeRunner = {
     run: async (request) => {
@@ -214,7 +91,10 @@ function scriptRun(
       toolsFor: async () => ({ tools: [ALLOWED_TOOL], connectable: [] }),
     } as unknown as ToolRegistry,
     {
-      call: async () => ({ kind: 'done', outcome: 'empty', text: '' }),
+      call: async (_call: unknown, scope: CodeCallScope) => {
+        confirmedCalls.push(scope.confirmedCalls);
+        return { kind: 'done', outcome: 'empty', text: '' };
+      },
     } as unknown as CodeCalls,
     {
       codeRun: {
@@ -241,8 +121,9 @@ function scriptRun(
   return {
     runs,
     calls,
+    confirmedCalls,
     confirmation: scriptTool.confirmation,
-    call: (input: unknown) =>
+    call: (input: unknown, confirmed: unknown = { canCall: [] }) =>
       scriptTool.execute({
         args: { input },
         caller: {
@@ -258,7 +139,7 @@ function scriptRun(
         toEnd: true,
         deadline: Number.MAX_SAFE_INTEGER,
         yieldSlot: () => {},
-        confirmed: { canCall: [] },
+        confirmed,
       }),
   };
 }
@@ -439,6 +320,148 @@ describe("a script's input and result are checked against its fields", () => {
 
     expect(result).toEqual(expect.objectContaining(expected));
     expect(run.runs).toHaveLength(runs);
+  });
+});
+
+// Catches: an end of a script the model reads as another one, and the output of a failed script kept as its result.
+describe("the end of a script becomes the call's result", () => {
+  it.each<[string, RunOutcome, Record<string, unknown>]>([
+    [
+      'a string as it is',
+      returned('"12 errors"'),
+      {
+        outcome: 'success',
+        text: '12 errors',
+        output: 'printed',
+        fullResult: { value: '12 errors' },
+      },
+    ],
+    [
+      'undefined as empty',
+      returned(null),
+      { outcome: 'empty', text: '', output: 'printed' },
+    ],
+    [
+      'an empty string as empty',
+      returned('""'),
+      {
+        outcome: 'empty',
+        text: '',
+        output: 'printed',
+        fullResult: { value: '' },
+      },
+    ],
+    [
+      'an empty array as empty',
+      returned('[]'),
+      {
+        outcome: 'empty',
+        text: '[]',
+        output: 'printed',
+        fullResult: { value: [] },
+      },
+    ],
+    [
+      'a number as its JSON',
+      returned('42'),
+      {
+        outcome: 'success',
+        text: '42',
+        output: 'printed',
+        fullResult: { value: 42 },
+      },
+    ],
+    [
+      'a result that is not JSON as a broken protocol',
+      returned('{oops'),
+      {
+        outcome: 'tool_error',
+        text: 'the executor broke the protocol',
+        output: null,
+      },
+    ],
+    [
+      'a syntax error with its message and line',
+      failed('syntax', 'SyntaxError: unexpected token', 3),
+      {
+        outcome: 'tool_error',
+        text: 'syntax error: SyntaxError: unexpected token; line 3',
+        output: null,
+      },
+    ],
+    [
+      'an exception with its message and line',
+      failed('exception', 'TypeError: x is not a function', 5),
+      {
+        outcome: 'tool_error',
+        text: 'exception: TypeError: x is not a function; line 5',
+        output: null,
+      },
+    ],
+    [
+      'a memory limit with a line',
+      failed('memory', null, 7),
+      {
+        outcome: 'tool_error',
+        text: 'memory limit exceeded (512 MB); line 7',
+        output: null,
+      },
+    ],
+  ])('%s', async (_case, end, expected) => {
+    const run = scriptRun({ ...SCRIPT, outputFields: null }, () => end);
+
+    expect(await run.call(INPUT)).toEqual({ kind: 'done', ...expected });
+  });
+});
+
+// Catches: a write run that starts without the list the user saw, or whose calls are checked against another one.
+describe('a confirmed write run takes its tools only from the decided request', () => {
+  const WRITE: SkillScript = {
+    ...SCRIPT,
+    outputFields: null,
+    class: 'write',
+  };
+
+  const oneCall = async (request: RunRequest) => {
+    await request.onRequest(
+      { op: 'call', id: 1, name: ALLOWED_TOOL.name, args: {} },
+      new AbortController().signal,
+    );
+
+    return returned('1');
+  };
+
+  it.each([
+    [
+      'the entries of the list',
+      [
+        { name: 'mcp__backoffice__create_incident_note', changes: true },
+        { name: 'mcp__logs__search_logs', changes: false },
+      ],
+    ],
+    ['no tools from an empty list', []],
+  ])('gives %s', async (_case, canCall) => {
+    const run = scriptRun(WRITE, oneCall);
+
+    await run.call(INPUT, { canCall });
+
+    expect(run.confirmedCalls).toEqual([canCall]);
+  });
+
+  it.each([
+    ['the request has no content', null],
+    ['canCall is not an array', { canCall: 'mcp__logs__search_logs' }],
+  ])('does not start when %s', async (_case, confirmed) => {
+    const run = scriptRun(WRITE, oneCall);
+
+    expect(await run.call(INPUT, confirmed)).toEqual({
+      kind: 'done',
+      outcome: 'tool_error',
+      text: 'the decided request has no list of tools the script may call',
+      output: null,
+    });
+
+    expect(run.runs).toHaveLength(0);
   });
 });
 

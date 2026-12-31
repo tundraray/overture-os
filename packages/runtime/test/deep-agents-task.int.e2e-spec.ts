@@ -3,7 +3,9 @@ import { z } from 'zod';
 
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
-import type { StepResult, TaskHandler } from '@overture-os/runtime';
+import type { StepResult } from '@overture-os/runtime';
+
+import type { TaskHandler } from '../src/steps/step-contract';
 
 import {
   childRowsOf,

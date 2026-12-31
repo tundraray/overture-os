@@ -1,8 +1,4 @@
-import type {
-  CodeRunner,
-  RunOutcome,
-  RunRequest,
-} from '@overture-os/code-runner';
+import type { CodeRunner, RunOutcome } from '@overture-os/code-runner';
 import { createLogger } from '@overture-os/common';
 import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import type {
@@ -28,6 +24,8 @@ import type { ToolRegistry } from '../tool-registry';
 import { BackgroundRuns } from './background-runs';
 import { CodeRunTask } from './code-run-task';
 import { RunCodeTool } from './run-code';
+
+type RunRequest = Parameters<CodeRunner['run']>[0];
 
 const PAYLOAD_MAX_BYTES = 2000;
 const TASK_ID = 'script-1';

@@ -17,10 +17,9 @@ import {
   type RuntimeTaskRow,
 } from '@overture-os/db';
 
-import type { CancelTimer, Clock } from '../clock';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
-import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { readRunningLimit } from '../tasks/running-limit';
 import {
   RunningTaskRegistry,
@@ -84,7 +83,7 @@ export class Dispatcher {
   /** Slots taken by claims in flight and running steps. */
   private busySlots = 0;
   private readonly steps = new Set<Promise<void>>();
-  private cancelTick: CancelTimer | undefined;
+  private tickTimer: NodeJS.Timeout | undefined;
   private tickInFlight: Promise<void> | undefined;
   private tickRequested = false;
   private loopFailures = 0;
@@ -100,7 +99,6 @@ export class Dispatcher {
     @Inject(DATABASE_CONNECTION)
     private readonly connection: DatabaseConnection,
     @Inject(RUNTIME_CONFIG) private readonly config: RuntimeConfig,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUNTIME_LOGGER) logger: Logger,
     @Inject(HandlerRegistry) private readonly handlers: HandlerRegistry,
     @Inject(Tasks) private readonly tasks: Tasks,
@@ -130,8 +128,7 @@ export class Dispatcher {
    */
   async shutdown(): Promise<void> {
     this.started = false;
-    this.cancelTick?.();
-    this.cancelTick = undefined;
+    clearTimeout(this.tickTimer);
     await this.tickInFlight;
     this.shutdownSignal.resolve();
     await this.running.abortAll('shutdown');
@@ -156,15 +153,13 @@ export class Dispatcher {
   }
 
   private schedule(delayMs: number): void {
-    this.cancelTick?.();
+    clearTimeout(this.tickTimer);
 
-    this.cancelTick = this.clock.setTimer(delayMs, () => {
-      this.cancelTick = undefined;
-
+    this.tickTimer = setTimeout(() => {
       this.tickInFlight = this.tick().finally(() => {
         this.tickInFlight = undefined;
       });
-    });
+    }, delayMs);
   }
 
   private async tick(): Promise<void> {
@@ -304,7 +299,7 @@ export class Dispatcher {
         task,
         messages,
         signal: handle.signal,
-        deadline: this.clock.now().getTime() + this.config.stepMs,
+        deadline: Date.now() + this.config.stepMs,
         freeSlot,
       },
     );
@@ -355,13 +350,13 @@ export class Dispatcher {
         (error: unknown): HandlerEnd => ({ kind: 'threw', error }),
       );
 
-    let cancelLimit: CancelTimer | undefined;
+    let limitTimer: NodeJS.Timeout | undefined;
 
     const timedOut = new Promise<Execution>((resolve) => {
-      cancelLimit = this.clock.setTimer(this.config.stepMs, () => {
+      limitTimer = setTimeout(() => {
         handle.abort('step_timeout');
         resolve({ kind: 'timed_out' });
-      });
+      }, this.config.stepMs);
     });
 
     const shutdown = this.shutdownSignal.promise.then(
@@ -375,17 +370,18 @@ export class Dispatcher {
       handle.abort('shutdown');
       return await this.withinGrace(run);
     } finally {
-      cancelLimit?.();
+      clearTimeout(limitTimer);
     }
   }
 
   /** The handler's end within `RUNTIME_SHUTDOWN_GRACE_MS`, else `shut_down`. */
   private async withinGrace(run: Promise<HandlerEnd>): Promise<Execution> {
-    let cancel: CancelTimer | undefined;
+    let graceTimer: NodeJS.Timeout | undefined;
 
     const grace = new Promise<Execution>((resolve) => {
-      cancel = this.clock.setTimer(this.config.shutdownGraceMs, () =>
-        resolve({ kind: 'shut_down' }),
+      graceTimer = setTimeout(
+        () => resolve({ kind: 'shut_down' }),
+        this.config.shutdownGraceMs,
       );
     });
 
@@ -394,7 +390,7 @@ export class Dispatcher {
       // An exception after the shutdown signal is the handler giving up the step, not a failure.
       return end.kind === 'threw' ? { kind: 'shut_down' } : end;
     } finally {
-      cancel?.();
+      clearTimeout(graceTimer);
     }
   }
 

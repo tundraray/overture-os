@@ -11,7 +11,7 @@ import { useReloadOnThreadChange } from './use-reload-on-thread-change';
 
 it('useReloadOnThreadChange reads again when the stream is ready', () => {
   const source = createTestLiveSource();
-  const services = createTestShellServices({ openEventSource: source.open });
+  const services = createTestShellServices();
   const reload = vi.fn();
   void services.live.watch(null);
 

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { createLiveStore, type LiveEventSource } from './live-store';
+import { createLiveStore } from './live-store';
 import { silentAnnouncer } from './testing';
 
 /** `EventSource.OPEN`; Node has no `EventSource`. */
 const OPEN = 1;
 
 /** The raw source: a row sends a body the shared test source would not let through its types (an unknown kind). */
-class RawSource extends EventTarget implements LiveEventSource {
+class RawSource extends EventTarget {
   readyState = OPEN;
   close(): void {}
   send(type: string, body: string): void {
@@ -83,11 +83,12 @@ describe('live-store - subscription by kind', () => {
     ({ type, body, called }) => {
       let source: RawSource | undefined;
 
+      vi.stubGlobal('EventSource', function () {
+        source = new RawSource();
+        return source;
+      });
+
       const live = createLiveStore({
-        openEventSource: () => {
-          source = new RawSource();
-          return source;
-        },
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FIXTURE_TYPED_PRICES } from '@overture-os/contracts/testing';
 
 import { testTranslator } from '../test-support';
-import { testFormatter } from '../testing';
+import { testFormatter } from '../testing/intl';
 
 import {
   accountRules,

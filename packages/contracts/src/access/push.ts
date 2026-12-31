@@ -7,7 +7,7 @@ import { LanguageSchema } from './identity';
  * Validation): an exact host, or — when the entry starts with a dot — any host under it. The server sends to the
  * address the browser gave, so an address inside the organisation's network cannot be written.
  */
-export const PUSH_SERVICE_HOSTS = [
+const PUSH_SERVICE_HOSTS = [
   'fcm.googleapis.com',
   'updates.push.services.mozilla.com',
   '.push.apple.com',

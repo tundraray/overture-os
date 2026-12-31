@@ -13,7 +13,6 @@ import {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import { Db, RuntimeTasksRepository } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
 import { AccessModule, AccessService } from '../access';
 import { AuditLog } from '../audit';
@@ -92,15 +91,13 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
       provide: DeltaPublisher,
       useFactory: (
         signals: RuntimeTasksRepository,
-        clock: Clock,
         logger: Logger,
       ): DeltaPublisher =>
         new DeltaPublisher({
           notify: (part) => signals.notify(AGENT_TEXT_DELTA_CHANNEL, part),
-          clock,
           logger: logger.child({ service: 'agents.delta' }),
         }),
-      inject: [RuntimeTasksRepository, CLOCK, LOGGER],
+      inject: [RuntimeTasksRepository, LOGGER],
     },
     {
       provide: ON_TEXT_DELTA,

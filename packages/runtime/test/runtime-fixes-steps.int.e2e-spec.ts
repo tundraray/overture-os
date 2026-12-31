@@ -7,9 +7,10 @@ import { newUser, waitFor } from '@overture-os/db/testing';
 import type {
   StepContext,
   StepResult,
-  TaskHandler,
   TaskInterruptHookInput,
 } from '@overture-os/runtime';
+
+import type { TaskHandler } from '../src/steps/step-contract';
 
 import { closeRuntimeDb, handlerRowsOf } from './support/runtimeDb';
 import {

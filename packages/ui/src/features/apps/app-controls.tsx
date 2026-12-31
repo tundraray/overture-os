@@ -181,9 +181,8 @@ function useActionRun(onSaved: () => void): ActionRun {
 /**
  * The messages of a button's «to the conversation» steps: the step's text and the program's context as JSON; the sent
  * text is the step's text, then the context after a blank line.
- * @internal
  */
-export const chatMessagesOf = (plan: ActionPlan): ChatMessage[] =>
+const chatMessagesOf = (plan: ActionPlan): ChatMessage[] =>
   plan.steps.flatMap((step) => {
     if (step.type !== 'continue_conversation') return [];
 

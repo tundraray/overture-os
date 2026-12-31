@@ -45,11 +45,10 @@ export interface ListedMemoryRow {
   readonly lastText: string;
 }
 
-/** A live record a memory search reads: its owner, description, current version and that version's text. */
+/** A live record a memory search reads, with its current version and that version's text; `agentId` is `null` for a user's. */
 export interface SearchableMemoryRow {
   readonly id: string;
   readonly agentId: string | null;
-  readonly userId: string | null;
   readonly description: string;
   readonly version: number;
   readonly text: string;
@@ -142,7 +141,6 @@ export class MemoriesRepository {
       .select({
         id: memories.id,
         agentId: memories.agentId,
-        userId: memories.userId,
         description: memories.description,
         version: memoryVersions.version,
         // A live version always has text.

@@ -14,7 +14,7 @@ import {
   SettingsRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
+import type { StepContext } from '@overture-os/runtime';
 
 import { escapeData } from '../model';
 import { agentOwner } from '../session';
@@ -63,8 +63,6 @@ export class PromptBlocks {
     private readonly trackerTaskRows: Pick<TrackerTasksRepository, 'findWork'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    /** The date of the turn context; the tests fix it. */
-    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(AGENTS_CONFIG)
     private readonly config: Pick<AgentsConfig, 'assistantNames'>,
   ) {}
@@ -141,7 +139,7 @@ export class PromptBlocks {
         : await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
 
     const context = turnContextOf({
-      now: this.clock.now(),
+      now: new Date(),
       taskZone: task?.timeZone ?? null,
       userZone: profile.timeZone,
       systemZone: Temporal.Now.timeZoneId(),

@@ -4,13 +4,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { ThreadSummarySchema } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
+import { createShellServices, formats, uiMessages } from '@overture-os/ui';
 import {
-  createShellServices,
-  formats,
-  uiMessages,
   useAttentionNotifications,
   type AttentionNotificationsInput,
-} from '@overture-os/ui';
+} from '@overture-os/ui/testing';
 
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';

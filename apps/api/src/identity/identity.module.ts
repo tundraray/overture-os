@@ -5,10 +5,6 @@ import { SettingsModule } from '../settings';
 
 import { HealthController } from './health.controller';
 import { IdentityDirectory } from './identity-directory';
-import {
-  DEFAULT_GOOGLE_ISSUER_URL,
-  GOOGLE_ISSUER_URL,
-} from './identity.tokens';
 import { AdminProvidersController } from './providers/admin-providers.controller';
 import { ProvidersService } from './providers/providers.service';
 import { SessionGuard } from './session/session.guard';
@@ -48,7 +44,6 @@ import { UsersService } from './users/users.service';
     SessionStore,
     SignInService,
     UsersService,
-    { provide: GOOGLE_ISSUER_URL, useValue: DEFAULT_GOOGLE_ISSUER_URL },
     { provide: APP_GUARD, useClass: SessionGuard },
   ],
   exports: [IdentityDirectory, IdentitySettings, RolesService, UsersService],

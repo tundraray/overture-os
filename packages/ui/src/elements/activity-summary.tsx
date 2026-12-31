@@ -70,7 +70,7 @@ export const STEP_LINES: ReadonlySet<unknown> = new Set([
 ]);
 
 /** What the chain's summary counts over its parts. */
-export type ChainCounts = {
+type ChainCounts = {
   /** Tool calls; a launch call stands in the subagent block, outside the chain. */
   calls: number;
   /** Calls that ended in a tool error, a lost server or an unknown outcome (run-activity.md, «С ошибками»). */
@@ -100,8 +100,8 @@ function isStep(part: TurnPart): boolean {
   }
 }
 
-/** The calls, failures and steps of the chain, as its summary tells them. @internal */
-export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
+/** The calls, failures and steps of the chain, as its summary tells them. */
+function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
   const counts: ChainCounts = {
     calls: 0,
     failed: 0,
@@ -155,9 +155,8 @@ function timingOf(
  * The chain's «Worked» time in ms: from the turn's start, else its first call's, to its last call's end, else
  * the turn's end. Only what a reload reads again counts — calls and the turn — never a reasoning part's live time, so
  * the label is the same live and after a reload. Null when nothing gives both ends.
- * @internal
  */
-export function chainDurationOf(
+function chainDurationOf(
   parts: readonly TurnPart[],
   turn: TurnTiming | undefined,
 ): number | null {
@@ -221,9 +220,8 @@ type GoingStep = { toolName: string; artifact: unknown } | null;
 /**
  * The step the going turn is on: the chain's latest running call. Agents are no
  * step of the summary: the subagent block shows them.
- * @internal
  */
-export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
+function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
   const step = chainParts.findLast(runs);
   if (step === undefined) return null;
 

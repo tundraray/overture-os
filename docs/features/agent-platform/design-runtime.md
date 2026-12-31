@@ -699,7 +699,7 @@ sequenceDiagram
 
 **Сборка**
 
-- **`RuntimeModule.forRootAsync(options)`** — глобальный модуль runtime над `DbModule` с разобранными настройками `RuntimeConfig`, логгером `LOGGER` и часами `CLOCK`. Отдаёт сервисы `HandlerRegistry`, `TaskControl`, `Inbox`, `TaskEndHooks`, `TaskInterruptHooks`, `TokenLedger`, `BackgroundPasses` и `RuntimeWorkers`. Обработчики и крючки регистрируются в `onModuleInit`; `RuntimeWorkers` запускает воркеры в `onApplicationBootstrap` и останавливает в `beforeApplicationShutdown`.
+- **`RuntimeModule.forRootAsync(options)`** — глобальный модуль runtime над `DbModule` с разобранными настройками `RuntimeConfig` и логгером `LOGGER`. Отдаёт сервисы `HandlerRegistry`, `TaskControl`, `Inbox`, `TaskEndHooks`, `TaskInterruptHooks`, `TokenLedger`, `BackgroundPasses` и `RuntimeWorkers`. Обработчики и крючки регистрируются в `onModuleInit`; `RuntimeWorkers` запускает воркеры в `onApplicationBootstrap` и останавливает в `beforeApplicationShutdown`.
 - **`parseRuntimeConfig(variables)`** — проверяет переменные из [Runtime settings](#runtime-settings) и отдаёт `RuntimeConfig`; неверное значение останавливает старт с именем переменной.
 
 **Порт обработчика**
@@ -1020,3 +1020,4 @@ stateDiagram-v2
 | 1.14 | 2026-12-30 | Журнал токенов пишет назначение вызова (`record`, таблица `runtime_model_calls`) |
 | 1.15 | 2026-12-30 | Настройки `RUNTIME_NOTIFY` нет; `deleteTree` ничего не возвращает |
 | 1.16 | 2026-12-31 | По коду: восстановление проверяют убийством дочернего процесса, пока тестовый обработчик держит шаг (Runtime settings, Test Strategy, UC-2) |
+| 1.17 | 2026-12-31 | По коду: runtime берёт системное время (Contract Definitions) |

@@ -328,11 +328,7 @@ export const AppStoreOperationSchema = z.enum([
 export type AppStoreOperation = z.infer<typeof AppStoreOperationSchema>;
 
 /** The fields of a store record the server sets; a record's data never holds them. */
-export const APP_STORE_SERVER_FIELDS = [
-  'id',
-  'createdAt',
-  'updatedAt',
-] as const;
+const APP_STORE_SERVER_FIELDS = ['id', 'createdAt', 'updatedAt'] as const;
 
 /**
  * A name or id an app's call puts into its route as one path segment: `.` and `..` would point the request at

@@ -66,7 +66,6 @@ export {
   type ServersTranslator,
   settingsHeading,
   sharedTokenRules,
-  SIDEBAR_DEFAULT_WIDTH,
   signInSettingsRules,
   type SignInSettingsValues,
   THEME_ATTRIBUTE,
@@ -207,11 +206,8 @@ export {
   type NotificationsState,
   type NotificationsStore,
   SCREEN_EDIT,
-  type ShellActions,
-  ShellActionsContext,
   type ShellSections,
   type ShellServices,
-  ShellServicesContext,
   useAdminRight,
   useAdminTitles,
   useConversationName,
@@ -219,7 +215,6 @@ export {
 } from './lib/shell';
 export { useSavedShown } from './documents';
 export { InstructionOverflowError } from './features/chat/cards/instructions-card';
-export { Thread } from './features/chat/thread/thread.aui';
 export { BLANK_SKILL, blankAgent } from './features/library/agent-fields';
 export {
   RecordEditor,
@@ -235,11 +230,7 @@ export {
   type ShownRecord,
 } from './features/library/record-rules';
 export { ChatShell } from './features/shell/chat-shell';
-export {
-  createShellServices,
-  type CreateShellServicesOptions,
-} from './features/shell/create-shell-services';
-export { SIDEBAR_ID } from './features/shell/nav-rail';
+export { createShellServices } from './features/shell/create-shell-services';
 export { sectionOf } from './features/shell/section-list';
 export {
   hasSectionScreen,
@@ -247,15 +238,11 @@ export {
 } from './features/shell/section-screens';
 export { useOpenPath } from './features/shell/notifications/use-open-path';
 export { useThreadTitles } from './features/shell/use-thread-titles';
-export { UserMenu } from './features/shell/user-menu';
 export {
-  type AttentionNotificationsInput,
   PageHeader,
   RecordPlaceholder,
   ShellLink,
   ThreadNotice,
-  useAttentionNotifications,
   useDocumentTitle,
 } from './shared';
-export { sendFromSeat } from './features/chat/feed/use-feed-runtime';
 export { uiMessages } from './translations';

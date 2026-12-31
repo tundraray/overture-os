@@ -9,7 +9,7 @@ import { ScriptNameSchema } from './agents';
  * of its own to a tool description.
  */
 // oxlint-disable-next-line no-control-regex -- the C0 and C1 controls (Unicode Cc) as a range: model providers reject \P{Cc} in a tool schema's pattern
-export const ONE_LINE = /^[^\u0000-\u001F\u007F-\u009F]*$/;
+const ONE_LINE = /^[^\u0000-\u001F\u007F-\u009F]*$/;
 
 /**
  * `pattern` replaces the one-line rule with a stricter one rather than adding a second `.regex()`: zod emits two

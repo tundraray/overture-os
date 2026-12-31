@@ -34,7 +34,6 @@ import {
   type TrackerTaskListRow,
   type TrackerTaskRow,
 } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
 import { AuditLog } from '../audit';
 import { ConversationsService, failureReason, TitleService } from '../chat';
@@ -149,7 +148,6 @@ export class TrackerService {
     @Inject(ConversationOperations)
     private readonly conversationOps: ConversationOperations,
     private readonly auditLog: AuditLog,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker' });
@@ -207,7 +205,7 @@ export class TrackerService {
 
   /** The nearest run of a time; writes nothing. */
   nextRun(when: TrackerWhen): TrackerNextRunResponse {
-    const now = this.clock.now();
+    const now = new Date();
     return {
       nextRunAt: this.firstRun({ ...when, ruleSetAt: now }, now).toISOString(),
     };
@@ -381,7 +379,7 @@ export class TrackerService {
     body: Exclude<TaskCreation, { when: null }>,
   ): Promise<TrackerTaskRow> {
     const { instruction, agentId, when, newChatPerRun, access } = body;
-    const now = this.clock.now();
+    const now = new Date();
     const nextRunAt = this.firstRun({ ...when, ruleSetAt: now }, now);
     this.checkConsent(access, body.consent);
     await this.checkAgent(ownerId, agentId);
@@ -421,7 +419,7 @@ export class TrackerService {
   ): TrackerTaskChange {
     if (patch.when === undefined && patch.paused === undefined) return {};
 
-    const now = this.clock.now();
+    const now = new Date();
     const saved = whenOf(task);
     const when = patch.when ?? saved;
     if (when === null) return {};

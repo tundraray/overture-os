@@ -1,11 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  AgentConfirmation,
-  AgentHistoryEntry,
-  AgentTurnMessage,
-} from '@overture-os/agents';
+import type { AgentConfirmation, AgentHistoryEntry } from '@overture-os/agents';
 import {
   createScriptedModel,
   inputLines,
@@ -21,6 +17,8 @@ import {
   readFixtureLog,
   type FixtureFiles,
 } from '@overture-os/mcp-fixture';
+
+import type { AgentTurnMessage } from '../src/model/mastra-turn';
 
 import {
   codeCallRowsOf,

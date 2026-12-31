@@ -4,12 +4,9 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Db } from '@overture-os/db';
-import type {
-  ChildTask,
-  StepContext,
-  StepResult,
-  TaskHandler,
-} from '@overture-os/runtime';
+import type { StepContext, StepResult } from '@overture-os/runtime';
+
+import type { ChildTask, TaskHandler } from '../../src/steps/step-contract';
 
 /**
  * Test handlers of the runtime: plain objects, so the in-process tests and the child process of
@@ -138,7 +135,6 @@ export interface SeenMessage {
   seq: number;
   kind: string;
   payload: unknown;
-  revive: boolean;
 }
 
 /** What a step's context held when the handler was called. */
@@ -178,7 +174,6 @@ function viewOf(ctx: StepContext): StepView {
       seq: message.seq,
       kind: message.kind,
       payload: message.payload,
-      revive: message.revive,
     })),
   };
 }

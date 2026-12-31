@@ -33,7 +33,7 @@ import {
   IdentityUsersRepository,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { CLOCK, inSavepoint, type Clock } from '@overture-os/runtime';
+import { inSavepoint } from '@overture-os/runtime';
 
 import { errorCodeOf, isUuid } from '../common';
 
@@ -189,7 +189,7 @@ export class TaskTools implements OnModuleInit {
         ]);
 
         return [
-          `Now: ${localTime(this.clock.now(), timeZone)} (${timeZone})`,
+          `Now: ${localTime(new Date(), timeZone)} (${timeZone})`,
           tasks.length === 0 ? 'Tasks: none' : `Tasks (${tasks.length}):`,
           ...tasks.map(listedTask),
         ].join('\n');
@@ -270,7 +270,6 @@ export class TaskTools implements OnModuleInit {
     private readonly tracker: TrackerService,
     private readonly tasks: TrackerTasksRepository,
     private readonly users: IdentityUsersRepository,
-    @Inject(CLOCK) private readonly clock: Clock,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'tracker.task_tools' });

@@ -4,11 +4,8 @@ import { beforeEach } from 'vitest';
 import { z } from 'zod';
 
 import {
-  AGENT_TURN_CLIENT,
   AgentsProviders,
-  CODE_RUNNER,
   ControlOperations,
-  EMBEDDING_CLIENT,
   McpAccounts,
   McpRegistry,
   parseAgentsConfig,
@@ -17,12 +14,9 @@ import {
   ViewOperations,
   type AgentConfirmation,
   type AgentHistoryEntry,
-  type AgentTurnMessage,
   type AgentView,
-  type AuditRecord,
   type EmbeddingVerdict,
   type InCommitAgentTool,
-  type StartResolution,
   type TextDelta,
 } from '@overture-os/agents';
 import {
@@ -40,8 +34,8 @@ import {
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import type { CodeRunner } from '@overture-os/code-runner';
-import { createLogger, type LogRecord } from '@overture-os/common';
-import { memorySink } from '@overture-os/common/testing';
+import { createLogger } from '@overture-os/common';
+import { memorySink, type LogRecord } from '@overture-os/common/testing';
 import {
   BuiltinKeySchema,
   CHAT_BUILTIN_KEY,
@@ -54,14 +48,18 @@ import {
   codeCalls,
   ConversationsRepository,
   conversationTasks,
-  DATABASE,
   modelProviders,
   runtimeInbox,
   runtimeModelCalls,
   runtimeTasks,
-  type Database,
 } from '@overture-os/db';
-import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
+import {
+  DATABASE,
+  databaseUrl,
+  newUser,
+  waitFor,
+  type Database,
+} from '@overture-os/db/testing';
 import {
   createFixtureFiles,
   startFixtureProcess,
@@ -71,16 +69,26 @@ import {
 } from '@overture-os/mcp-fixture';
 import {
   parseRuntimeConfig,
-  RuntimeWorkers,
   TaskControl,
   TokenLedger,
   type RuntimeConfig,
   type Task,
 } from '@overture-os/runtime';
-import { runtimeModules } from '@overture-os/runtime/testing';
+import { runtimeModules, RuntimeWorkers } from '@overture-os/runtime/testing';
 
+import type { AgentTurnMessage } from '../../src/model/mastra-turn';
 import { Sessions } from '../../src/session/sessions';
-import { resolveStart, type StartDeps } from '../../src/start/resolve-start';
+import type { AuditRecord } from '../../src/shared/access-gate';
+import {
+  AGENT_TURN_CLIENT,
+  CODE_RUNNER,
+  EMBEDDING_CLIENT,
+} from '../../src/shared/tokens';
+import {
+  resolveStart,
+  type StartDeps,
+  type StartResolution,
+} from '../../src/start/resolve-start';
 import {
   startChild,
   type StartChildDeps,

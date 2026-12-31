@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import { PluginKeySchema } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { RuntimeWorkers } from '@overture-os/runtime';
+import { RuntimeWorkers } from '@overture-os/runtime/testing';
 
 import { untilAnswered } from './support/api';
 import { signInDesktop, type FakeDesktop } from './support/desktop';

@@ -8,14 +8,17 @@ import type {
   HistoryEntry,
   RequestTool,
 } from '../session/history-entries';
-import { agentMessageEntry, userMessageEntry } from '../testing';
+import {
+  agentMessageEntry,
+  OPENED_RESULT_HEADING,
+  SUMMARY_HEADING,
+  userMessageEntry,
+} from '../testing';
 
 import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
   envelope,
-  OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
   withReasoningOf,
   withToolReferences,
   type ProviderMessagesInput,

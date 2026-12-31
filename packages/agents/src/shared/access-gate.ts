@@ -342,7 +342,6 @@ export type AccessAudit = (entry: AuditRecord) => Promise<void>;
 /** A model or tool call stopped because the owner is disabled or unknown; the call does not start. */
 export class OwnerDisabledError extends Error {
   override readonly name = 'OwnerDisabledError';
-  readonly code = 'OWNER_DISABLED';
 
   constructor(readonly ownerId: string) {
     super(`Owner ${ownerId} is disabled or unknown`);

@@ -159,10 +159,20 @@ function answerRows(content: Element | null): string[] {
         return [
           `Chain: ${text(row.querySelector('[data-slot="chain-trigger-label"]'))}`,
         ];
-      case 'tool-fallback-root':
+      case 'tool-fallback-root': {
+        const trigger = row.querySelector(
+          '[data-slot="tool-fallback-trigger"]',
+        );
+
+        // The trigger's accessible name reads «tool: outcome, time».
+        const outcome = /: ([^,]+)/.exec(
+          trigger?.getAttribute('aria-label') ?? '',
+        )?.[1];
+
         return [
-          `${text(row.querySelector('[data-slot="tool-fallback-trigger"] [title]'))} (${row.getAttribute('data-outcome') ?? '?'})`,
+          `${text(trigger?.querySelector('[title]') ?? null)} (${outcome ?? '?'})`,
         ];
+      }
       case 'subagent-list': {
         // A handoff item reads as its own row (`agent-handoff`); a list of handoffs alone draws no block row.
         const items = Array.from(row.querySelectorAll('li'))
@@ -507,7 +517,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
     await waitFor(() =>
       expect(feedItems()).toEqual([
         task,
-        'Answer: Chain: Working · search (success) · Looking at the logs. · Preparing a brief. · Block One agent: Research (Working) · Started the research, waiting for the report.',
+        'Answer: Chain: Working · search (done) · Looking at the logs. · Preparing a brief. · Block One agent: Research (Working) · Started the research, waiting for the report.',
       ]),
     );
 
@@ -549,7 +559,7 @@ describe('Agent platform web: the conversation feed, live and after a re-read', 
       expect(feedItems()).toEqual([
         task,
         expect.stringMatching(
-          /^Answer: Chain: Worked .+ · 1 tool call · search \(success\) · Looking at the logs\. · Preparing a brief\. · Handoff: Research · Started the research, waiting for the report\.$/,
+          /^Answer: Chain: Worked .+ · 1 tool call · search \(done\) · Looking at the logs\. · Preparing a brief\. · Handoff: Research · Started the research, waiting for the report\.$/,
         ),
       ]),
     );
@@ -1269,7 +1279,7 @@ describe("Agent platform web: a sub-agent's tab and its controls", () => {
       expect(feedItems(tab)).toEqual([
         'You: Find errors in the logs',
         // A chain of one step shows as that step's row; the turn's text follows it.
-        'Answer: Chain: Working · search (success) · Looking at the logs.',
+        'Answer: Chain: Working · search (done) · Looking at the logs.',
       ]),
     );
 

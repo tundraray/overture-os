@@ -55,9 +55,6 @@ type CompleteOptions = ProviderOptions & {
 /** Settings as an admin sends them: a field that is absent keeps its stored value. */
 export type ProviderOptionsInput = NonNullable<CreateProviderBody['options']>;
 
-/** Fetch of the issuer's discovery document; a parameter so the check runs without the network. */
-export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
-
 /** How long the issuer may take to answer its discovery document. */
 const DISCOVERY_TIMEOUT_MS = 5000;
 const DISCOVERY_PATH = '/.well-known/openid-configuration';
@@ -108,9 +105,8 @@ export async function resolveProviderOptions(params: {
   type: ProviderType;
   stored: ProviderOptions;
   input: ProviderOptionsInput | undefined;
-  fetch: FetchFn;
 }): Promise<ProviderOptions> {
-  const { type, stored, input = {}, fetch } = params;
+  const { type, stored, input = {} } = params;
   const merged: ProviderOptions = {};
 
   for (const field of REQUIRED_FIELDS[type]) {
@@ -119,14 +115,14 @@ export async function resolveProviderOptions(params: {
   }
 
   if (type === 'oidc' && input.issuer !== undefined) {
-    await checkIssuer(input.issuer, fetch);
+    await checkIssuer(input.issuer);
   }
 
   return merged;
 }
 
 /** Discovery of the issuer: a secure address that answers with the OIDC document of this very issuer. */
-async function checkIssuer(issuer: string, fetch: FetchFn): Promise<void> {
+async function checkIssuer(issuer: string): Promise<void> {
   if (!URL.canParse(issuer) || !isHttpsOrLocalhost(new URL(issuer))) {
     throw checkFailed(ProviderCheckFailure.INSECURE_URL);
   }

@@ -106,7 +106,6 @@ export class ProvidersService {
       type,
       stored: {},
       input: body.options,
-      fetch: globalThis.fetch,
     });
 
     const publicUrl = await this.settings.publicUrlFor();
@@ -160,7 +159,6 @@ export class ProvidersService {
         type: before.type,
         stored: before.options,
         input: body.options,
-        fetch: globalThis.fetch,
       }),
     };
 

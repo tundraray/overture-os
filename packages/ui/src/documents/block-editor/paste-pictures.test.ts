@@ -1,7 +1,7 @@
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { expect, it } from 'vitest';
 
-import { openEditor } from '../../testing';
+import { openEditor } from '../../testing/document-edits';
 
 type Clipboard = { text?: string; html?: string; files?: File[] };
 

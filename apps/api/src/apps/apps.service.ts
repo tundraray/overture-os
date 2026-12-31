@@ -61,7 +61,10 @@ export class AppsService {
     private readonly pluginActions: PluginActionsService,
   ) {}
 
-  async visibleApp(viewerId: string, appId: string): Promise<VisibleApp> {
+  private async visibleApp(
+    viewerId: string,
+    appId: string,
+  ): Promise<VisibleApp> {
     return (
       (await this.findVisible(viewerId, appId)) ?? this.missing(viewerId, appId)
     );

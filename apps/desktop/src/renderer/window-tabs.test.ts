@@ -4,7 +4,6 @@ import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
-  projectTarget,
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
@@ -92,7 +91,7 @@ it.each<{
     act: (tabs, status) => {
       tabs.open(PROJECT);
       tabs.open(B);
-      status.getState().setStartedFrom('a', projectTarget('p'));
+      status.getState().setStartedFrom('a', 'project:p');
     },
     opened: ['/', A, B],
     active: B,
@@ -105,7 +104,7 @@ it.each<{
       tabs.open(B);
 
       status.getState().setNewThreadSendFailure({
-        target: projectTarget('p'),
+        target: 'project:p',
         threadId: 'a',
         text: 'Budget',
         files: [],

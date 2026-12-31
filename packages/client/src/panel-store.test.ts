@@ -5,11 +5,9 @@ import { currentUser } from '@overture-os/contracts/testing';
 
 import { NEW_THREAD_TARGET } from './composer-seed';
 import type { CurrentUserState } from './current-user';
-import { projectTarget } from './new-chat-target';
 import {
   besideTabOf,
   createPanelStore,
-  panelStorageKey,
   screenOf,
   tabKey,
   type PanelStore,
@@ -18,7 +16,7 @@ import {
 
 const A = 'thread-a';
 const B = 'thread-b';
-const PROJECT = projectTarget('p1');
+const PROJECT = 'project:p1';
 
 const DOC_1: PanelTab = {
   kind: 'document',
@@ -224,7 +222,7 @@ describe('panel store', () => {
       name: 'a value that does not parse reads as an empty panel',
       act: () => {
         saved.set(
-          panelStorageKey(ANNA, A),
+          `aos_panel_tabs:${ANNA}:${A}`,
           '{"tabs":[{"kind":"nope"}],"selected":null,"open":true}',
         );
 
@@ -237,7 +235,7 @@ describe('panel store', () => {
       name: 'a saved Overview with tabs open reads as Overview after a reload',
       act: () => {
         saved.set(
-          panelStorageKey(ANNA, A),
+          `aos_panel_tabs:${ANNA}:${A}`,
           '{"tabs":[{"kind":"schema"},{"kind":"files"}],"selected":null,"open":true}',
         );
 

@@ -1,7 +1,7 @@
 import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { setTestMedia } from '../testing';
+import { setTestMedia } from '../testing/page';
 
 import { focusAfterNewChat, focusShellTarget } from './focus';
 import { isFinePointer } from './use-media-query';

@@ -99,7 +99,7 @@ export {
   type FieldValues,
   procedureArgsSchema,
 } from './run-code/typed-fields';
-export { scriptToolName, skillScriptToolName } from './script-tool-name';
+export { scriptToolName } from './script-tool-name';
 export { skillScriptTools } from './skill-script-tools';
 export { taskLine } from './task-list/task-list-rules';
 export { McpCalls, type NotSent, type ToolExecution } from './tool-execution';

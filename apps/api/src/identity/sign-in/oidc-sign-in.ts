@@ -10,9 +10,9 @@ import {
 import { IdentityProvidersRepository } from '@overture-os/db';
 
 import { isUuid } from '../../common';
-import { GOOGLE_ISSUER_URL } from '../identity.tokens';
 import { isComplete, toProvider } from '../providers/provider-options';
 
+import { GOOGLE_ISSUER_URL } from './google-issuer';
 import { IdentitySettings } from './identity-settings';
 import { issueLoginRequest } from './login-request';
 
@@ -109,7 +109,6 @@ export class OidcSignIn {
   constructor(
     private readonly providers: IdentityProvidersRepository,
     private readonly settings: IdentitySettings,
-    @Inject(GOOGLE_ISSUER_URL) private readonly googleIssuer: string,
     @Inject(LOGGER) logger: Logger,
   ) {
     this.logger = logger.child({ service: 'identity.oidc' });
@@ -340,7 +339,7 @@ export class OidcSignIn {
     const startedAt = Date.now();
 
     const issuerUrl =
-      provider.type === 'google' ? this.googleIssuer : provider.issuer;
+      provider.type === 'google' ? GOOGLE_ISSUER_URL : provider.issuer;
 
     if (issuerUrl === undefined) throw new Error('the provider has no issuer');
 

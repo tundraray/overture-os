@@ -7,14 +7,13 @@ export {
 } from './action-check';
 export { APP_FUNCTION_TIMEOUT_MS } from './app-function-rules';
 export {
-  type AppFunctionRun,
   type AppFunctionRunAnswer,
   AppFunctions,
   type AppFunctionTrialAnswer,
   appToolData,
   type AppToolFailure,
 } from './app-functions';
-export { AppStore, type AppStoreAnswer, type AppStoreScope } from './app-store';
+export { AppStore, type AppStoreScope } from './app-store';
 export { latestComputer } from './call-address';
 export { LocalActionRuns, STEP_RESERVE_MS } from './local-action-runs';
 export type {

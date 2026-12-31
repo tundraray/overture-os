@@ -434,7 +434,7 @@ export const ExportTooLargeErrorSchema = ApiErrorSchema.extend({
 export type ExportTooLargeError = z.infer<typeof ExportTooLargeErrorSchema>;
 
 /** The longest mark the web adds to an imported conversation's title, in characters after trimming. */
-export const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
+const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
 
 /**
  * The text field `titleSuffix` of POST /api/threads/import: the mark added to the
@@ -544,7 +544,7 @@ export const DocumentRefSchema = z.object({
 });
 
 /** The pending proposal of an agent on a document. */
-export const DocumentProposalSchema = z.object({
+const DocumentProposalSchema = z.object({
   /** Name of the agent that changed the proposal last. */
   writer: z.string(),
   /** The time of its last change. */

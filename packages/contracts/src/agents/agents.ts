@@ -419,7 +419,7 @@ export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 export const SCRIPT_TOOL_PREFIX = 'script__';
 
 /** The name of a saved procedure tool of a deep agent's version. */
-export const PROCEDURE_TOOL_PREFIX = 'procedure__';
+const PROCEDURE_TOOL_PREFIX = 'procedure__';
 
 export function procedureToolName(name: string): string {
   return `${PROCEDURE_TOOL_PREFIX}${name}`;

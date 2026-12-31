@@ -1,5 +1,5 @@
 import { spyLogger } from '@overture-os/common/testing';
-import type { Clock, ModelCallRecord } from '@overture-os/runtime';
+import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
 import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
@@ -187,13 +187,6 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
     const ledgerRows: ModelCallRecord[] = [];
     const logger = spyLogger();
 
-    const clock: Clock = {
-      now: () => new Date(0),
-      setTimer: () => {
-        throw new Error('AgentsEmbeddings sets no timer');
-      },
-    };
-
     const embeddings = new AgentsEmbeddings(
       seam.client,
       { embedding: async () => row.verdict },
@@ -204,7 +197,6 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
           return { callId: `model-call-${ledgerRows.length}`, costUsd: 0 };
         },
       },
-      clock,
     );
 
     const result = await embeddings.embed({

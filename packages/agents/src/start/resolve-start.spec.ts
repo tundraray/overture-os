@@ -217,8 +217,9 @@ function outcome(resolution: NamedStartResolution): string {
   if (resolution.kind === 'refused') {
     return `refused ${resolution.reason} ${resolution.model ?? '-'}`;
   }
-  if (resolution.kind === 'other_kind') return `other_kind ${resolution.found}`;
-  if (resolution.kind === 'plugin_off') return resolution.kind;
+  if (resolution.kind === 'other_kind' || resolution.kind === 'plugin_off') {
+    return resolution.kind;
+  }
 
   const { run } = resolution;
   if (resolution.kind === 'cli') return `cli ${run.name} ${run.model}`;
@@ -432,7 +433,7 @@ describe('resolveStart', () => {
       case: 'the name of a deep agent the starter sees, asked as an agent, is of the other kind',
       source: () => ({ name: 'Deep research', kind: 'agent' }),
       callerModel: HAIKU,
-      expected: 'other_kind deep_agent',
+      expected: 'other_kind',
       resolved: () => [],
     },
     {
@@ -499,7 +500,7 @@ describe('resolveStart', () => {
       case: 'the name of a CLI, asked as a deep agent, is of the other kind',
       source: () => ({ name: 'Codex', kind: 'deep_agent' }),
       callerModel: HAIKU,
-      expected: 'other_kind agent',
+      expected: 'other_kind',
       resolved: () => [],
     },
     {

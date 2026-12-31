@@ -89,12 +89,11 @@ function sharingLabel(shared: boolean): string {
  * The answer of `list_records` and of the test run's `library_overview`: one line per record (id, kind,
  * name, whose, shared or not, description),
  * then the servers the user may use with the tools he has a right to call — a server without such a
- * tool is not named. Past `maxChars` the lines stop and a note says how many were left out.
+ * tool is not named. Past `RECORD_LIST_MAX_CHARS` the lines stop and a note says how many were left out.
  */
 export function recordListText(
   records: readonly ChatRecord[],
   servers: readonly UsableServer[],
-  maxChars: number = RECORD_LIST_MAX_CHARS,
 ): string {
   const lines = [
     records.length === 0
@@ -108,7 +107,7 @@ export function recordListText(
     ...serverLines(servers),
   ];
 
-  return cutLines(lines, maxChars);
+  return cutLines(lines);
 }
 
 /** The servers the user may use with the tools he has a right to call; a server without such a tool is not named. */
@@ -122,23 +121,23 @@ function serverLines(servers: readonly UsableServer[]): string[] {
   ];
 }
 
-/** The lines that fit into `maxChars` with the note of the cut, or all of them. */
-function cutLines(lines: readonly string[], maxChars: number): string {
+/** The lines that fit into `RECORD_LIST_MAX_CHARS` with the note of the cut, or all of them. */
+function cutLines(lines: readonly string[]): string {
   const whole = lines.join('\n');
-  if (whole.length <= maxChars) return whole;
+  if (whole.length <= RECORD_LIST_MAX_CHARS) return whole;
 
   const kept: string[] = [];
   let length = 0;
 
   for (const line of lines) {
-    if (length + line.length + 1 > maxChars) break;
+    if (length + line.length + 1 > RECORD_LIST_MAX_CHARS) break;
 
     kept.push(line);
     length += line.length + 1;
   }
 
   const left = lines.length - kept.length;
-  return `${kept.join('\n')}\n[cut: ${left} more lines are not shown, the answer is limited to ${maxChars} characters]`;
+  return `${kept.join('\n')}\n[cut: ${left} more lines are not shown, the answer is limited to ${RECORD_LIST_MAX_CHARS} characters]`;
 }
 
 /**

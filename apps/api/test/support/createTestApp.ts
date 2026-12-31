@@ -6,16 +6,16 @@ import { Test } from '@nestjs/testing';
 import type { App } from 'supertest/types.js';
 
 import {
-  AGENT_TURN_CLIENT,
-  AgentsEmbeddings,
   AgentsProviders,
-  EMBEDDING_CLIENT,
   McpRegistry,
   ViewOperations,
 } from '@overture-os/agents';
 import {
+  AGENT_TURN_CLIENT,
+  AgentsEmbeddings,
   createScriptedEmbeddings,
   createScriptedModel,
+  EMBEDDING_CLIENT,
   registerFixtureServers,
   type ScriptedEmbeddings,
   type ScriptedModel,
@@ -30,11 +30,9 @@ import {
   type FixtureProcess,
   type FixtureSource,
 } from '@overture-os/mcp-fixture';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
-import { GOOGLE_ISSUER_URL } from '../../src/identity/identity.tokens';
 import { PushSender } from '../../src/push/push-sender';
 
 import { runName } from './mcp-servers';
@@ -59,12 +57,8 @@ export interface TestAppOptions {
    * same latch through `fixtureLog.latch(name)`).
    */
   faults?: (files: FixtureFiles) => readonly FixtureFaultRule[];
-  /** Issuers of the provider types fixed in code: `google` points at this issuer (the test issuer). */
-  providerEndpoints?: { google: string };
   /** Keeps every console line the process writes while the app lives in `TestApp.log` (the secrets scan). */
   captureLog?: boolean;
-  /** Replaces the runtime's `CLOCK`, so the terms of tasks come when a test says. */
-  clock?: Clock;
   /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process. */
   pushSender?: PushSender;
 }
@@ -135,14 +129,6 @@ export async function createTestApp(
       .overrideProvider(EMBEDDING_CLIENT)
       .useValue(embeddings.client);
 
-    if (options.providerEndpoints !== undefined) {
-      builder = builder
-        .overrideProvider(GOOGLE_ISSUER_URL)
-        .useValue(options.providerEndpoints.google);
-    }
-    if (options.clock !== undefined) {
-      builder = builder.overrideProvider(CLOCK).useValue(options.clock);
-    }
     if (options.pushSender !== undefined) {
       builder = builder
         .overrideProvider(PushSender)

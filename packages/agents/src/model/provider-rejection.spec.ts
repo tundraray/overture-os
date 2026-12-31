@@ -1,10 +1,7 @@
 import { spyLogger } from '@overture-os/common/testing';
 import type { ModelProviderState } from '@overture-os/contracts';
-import {
-  type CallUsage,
-  type Clock,
-  type ModelCallRecord,
-} from '@overture-os/runtime';
+import { type CallUsage } from '@overture-os/runtime';
+import type { ModelCallRecord } from '@overture-os/runtime/testing';
 
 import type { AuditRecord } from '../shared/access-gate';
 import {
@@ -257,13 +254,6 @@ describe('a provider rejection is a named reason after one request, with its led
     const audits: AuditRecord[] = [];
     const logger = spyLogger();
 
-    const clock: Clock = {
-      now: () => new Date(0),
-      setTimer: () => {
-        throw new Error('ModelClient sets no timer');
-      },
-    };
-
     const client = createTestModelClient({
       turnClient: seamDouble(row.attempts, calls),
       ledger: {
@@ -281,7 +271,6 @@ describe('a provider rejection is a named reason after one request, with its led
       audit: async (entry) => {
         audits.push(entry);
       },
-      clock,
     });
 
     const result = await client.call({

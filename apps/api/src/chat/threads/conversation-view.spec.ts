@@ -1,8 +1,8 @@
 import type {
   AgentConfirmation,
   AgentView as AgentsAgentView,
-  RunOrigin,
 } from '@overture-os/agents';
+import type { RunOrigin } from '@overture-os/contracts';
 import type { StepMessage } from '@overture-os/runtime';
 
 import {
@@ -89,7 +89,6 @@ function message(seq: number, kind: string, payload: unknown): StepMessage {
     seq,
     kind,
     payload,
-    revive: false,
     createdAt: CREATED,
   };
 }

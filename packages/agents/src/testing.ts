@@ -27,43 +27,28 @@ import {
   agentVersions,
   Db,
   MessagesRepository,
-  type Database,
 } from '@overture-os/db';
+import type { Database } from '@overture-os/db/testing';
 import {
   FIXTURE_SHARED_TOKEN,
   type FixtureProcess,
   type FixtureSource,
 } from '@overture-os/mcp-fixture';
-import { systemClock, type CallUsage } from '@overture-os/runtime';
+import type { CallUsage } from '@overture-os/runtime';
 
-import {
-  CATALOGUE_HEADINGS,
-  serverToolsHeading,
-  UNAVAILABLE_HEADING,
-} from './agent/step/catalogue-sections';
-import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { MODE_HEADINGS } from './agent/step/mode-sections';
-import { McpError, type McpRegistry, type McpServerWrite } from './mcp';
+import { McpError, type McpRegistry } from './mcp';
+import type { McpServerWrite } from './mcp/mcp-registry';
 import { type ListedMcpTool } from './mcp/mcp-tool';
-import type {
-  AgentsProviders,
-  AgentToolCall,
-  AgentTurnMessage,
-  AgentTurnModelClient,
-  EmbeddingClient,
-  EmbeddingInputType,
-} from './model';
+import type { AgentsProviders, AgentToolCall, AgentTurnMessage } from './model';
+import type { EmbeddingClient } from './model/embeddings/embedding-client';
 import type {
   AgentTurnCall,
   AgentTurnGeneration,
+  AgentTurnModelClient,
   StreamTurnOptions,
 } from './model/mastra-turn';
 import { ModelClient } from './model/model-client';
-import {
-  OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
-} from './model/provider-messages';
-import { readyConnectionOf } from './model/providers/provider-registry';
+import type { EmbeddingInputType } from './model/providers/adapters';
 import { foldCalls, History } from './session';
 import { type HistoryEntry } from './session/history-entries';
 import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './shared';
@@ -76,6 +61,10 @@ import {
 import { LOAD_TOOLS_TOOL } from './tools';
 import type { VectorStore } from './tools/memory/vector-store';
 
+export { AgentsEmbeddings, type AgentTurnMessage } from './model';
+export { AGENT_TURN_CLIENT, EMBEDDING_CLIENT } from './shared';
+export { skillScriptToolName } from './tools/script-tool-name';
+
 /**
  * The scripted model of the integration tests (a test double of the package's contract,
  * `@overture-os/agents/testing`): an `AgentTurnModelClient` behind `AGENT_TURN_CLIENT`, so it stands
@@ -85,7 +74,7 @@ import type { VectorStore } from './tools/memory/vector-store';
  * assertion surface for "the next model call sees X". An answer may carry its text in parts, which
  * stream to `onText` in order; it may wait on a latch, so a step is held with its call in flight; a
  * reply may be computed from the call's input; a reply may be a provider error. A call of
- * `agents.completeText` (`purpose: 'complete_text'`) is answered by the separate text script.
+ * `agents.completeText` ({@link isTextCompletion}) is answered by the separate text script.
  */
 
 /** Usage of an answer that names none: below any compaction threshold of the tests. */
@@ -401,6 +390,11 @@ async function streamAnswer(
   };
 }
 
+/** A one-off `completeText` call: `ModelClient` names it `complete-text`, an agent's turn by its agent. */
+export const isTextCompletion = (
+  call: Pick<AgentTurnCall, 'agentName'>,
+): boolean => call.agentName === 'complete-text';
+
 export function createScriptedModel(): ScriptedModel {
   const scripts: ScriptState[] = [];
   const calls: RecordedModelCall[] = [];
@@ -460,7 +454,7 @@ export function createScriptedModel(): ScriptedModel {
 
   const turnClient: AgentTurnModelClient = {
     async streamTurn(call, options): Promise<AgentTurnGeneration> {
-      if (call.purpose === 'complete_text') return answerText(call, options);
+      if (isTextCompletion(call)) return answerText(call, options);
 
       const state = scriptOf(call);
 
@@ -740,6 +734,15 @@ function isPlatformMessage(message: AgentTurnMessage): boolean {
   );
 }
 
+/** The platform's line before a compaction summary. */
+export const SUMMARY_HEADING =
+  'This is your own summary of the earlier part of this conversation; it replaces that part for you. ' +
+  'The goal, constraints and agreements in it still apply.';
+
+/** The platform's line before the text of a result that itself went as references to tools. */
+export const OPENED_RESULT_HEADING =
+  'From the platform, not from the user: the text of the result of your tool call named below. The tools the call opened are in your tool list.';
+
 /** Whether the message is the text of a result that went as references to tools. */
 function isResultText(message: AgentTurnMessage): boolean {
   return (
@@ -787,9 +790,6 @@ export function typedText(
 
 export { LOAD_TOOLS_TOOL };
 
-/** The request a compaction call ends with and the platform's line before a summary. */
-export { COMPACTION_REQUEST, SUMMARY_HEADING };
-
 /**
  * A scripted compaction summary under the six headings, `done` under `Done` and `None.`
  * under the rest: the step takes it and stores it unchanged.
@@ -805,7 +805,20 @@ export function scriptedSummary(done: string): string {
   ].join('\n\n');
 }
 
-export { CATALOGUE_HEADINGS, MODE_HEADINGS };
+/** The first line of each list of what the agent may start, read, load and connect. */
+export const CATALOGUE_HEADINGS = {
+  agents: 'Agents you may start with start_agent, by name:',
+  deepAgents: 'Deep agents you may start with start_deep_agent, by name:',
+  skills: 'Skills you may read with read_skill, by name:',
+  platformTools: 'Tools of the platform you may load with load_tools, by name:',
+  servers:
+    'Servers you may ask the user to connect with connect_server, by name:',
+} as const;
+
+const UNAVAILABLE_HEADING = 'Tools you cannot call now, by name:';
+
+const SERVER_HEADING =
+  /^Tools of server [a-z0-9-]+ you may load with load_tools, by name:$/;
 
 /** The line a section that is no more goes as; it quotes the section's first line. */
 const GONE_LINE = /^No longer in effect: "(.+)"\. /;
@@ -839,7 +852,7 @@ function toldLists(
   return lists;
 }
 
-/** The lines of the list under its heading (`CATALOGUE_HEADINGS`, `UNAVAILABLE_HEADING`) as a call tells the model of it now; none without it. */
+/** The lines of the list under its heading (`CATALOGUE_HEADINGS`) as a call tells the model of it now; none without it. */
 export function listUnder(
   call: Pick<RecordedModelCall, 'instructions' | 'messages'>,
   heading: string,
@@ -858,8 +871,6 @@ export function sectionInForce(
     lines.findLastIndex((line) => GONE_LINE.exec(line)?.[1] === heading)
   );
 }
-
-const SERVER_HEADING = new RegExp(`^${serverToolsHeading('[a-z0-9-]+')}$`);
 
 /**
  * The names of the deferred tools a call tells the model it may load: the platform's, then each server's by its name,
@@ -1065,7 +1076,7 @@ export function createAccessGateDouble(
   };
 }
 
-/** The key every provider of the registry double has, unless it is `key_missing`. */
+/** The key of every ready provider of the registry double. */
 const DOUBLE_PROVIDER_KEY = 'test-provider-key';
 
 /**
@@ -1081,16 +1092,21 @@ export function createProviderRegistryDouble(
     async readyConnection(model) {
       const name = modelProvider(model);
       const state = states[name];
-      if (state === undefined) return readyConnectionOf(null);
+      if (state !== 'ready') {
+        return { kind: 'refused', reason: `provider_${state ?? 'missing'}` };
+      }
 
       const kind = ModelProviderKindSchema.safeParse(name);
-      return readyConnectionOf({
-        name,
-        kind: kind.success ? kind.data : 'anthropic',
-        baseUrl: `http://${name}.provider.test`,
-        apiKey: state === 'key_missing' ? null : DOUBLE_PROVIDER_KEY,
-        enabled: state !== 'disabled',
-      });
+      return {
+        kind: 'ready',
+        connection: {
+          name,
+          kind: kind.success ? kind.data : 'anthropic',
+          baseUrl: `http://${name}.provider.test`,
+          apiKey: DOUBLE_PROVIDER_KEY,
+          enabled: true,
+        },
+      };
     },
     async readiness(names) {
       return new Map(
@@ -1680,8 +1696,7 @@ export function createTestModelClient(deps: {
   access: ModelClientArgs[3];
   providers: ModelClientArgs[4];
   audit: ModelClientArgs[5];
-  clock?: ModelClientArgs[6];
-  onTextDelta?: ModelClientArgs[8];
+  onTextDelta?: ModelClientArgs[7];
 }): ModelClient {
   return new ModelClient(
     deps.turnClient,
@@ -1690,7 +1705,6 @@ export function createTestModelClient(deps: {
     deps.access,
     deps.providers,
     deps.audit,
-    deps.clock ?? systemClock,
     { bytesOf: async () => undefined },
     deps.onTextDelta ?? (() => {}),
   );

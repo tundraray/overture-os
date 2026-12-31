@@ -2,11 +2,9 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { Db } from '@overture-os/db';
-import type {
-  StepContext,
-  StepResult,
-  TaskHandler,
-} from '@overture-os/runtime';
+import type { StepContext, StepResult } from '@overture-os/runtime';
+
+import type { TaskHandler } from '../../src/steps/step-contract';
 
 import {
   boundToDb,

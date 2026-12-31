@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createLatch } from '@overture-os/agents/testing';
 import {
@@ -16,7 +16,6 @@ import {
 import { Db } from '@overture-os/db';
 import { waitFor } from '@overture-os/db/testing';
 import { fixtureCallsOf } from '@overture-os/mcp-fixture';
-import { settableClock } from '@overture-os/runtime/testing';
 
 import { ActivitiesService } from '../src/assistant/activities.service';
 import { TaskRunsService } from '../src/tracker/task-runs.service';
@@ -55,17 +54,11 @@ const TEST_TIMEOUT_MS = 180_000;
 const MODEL = runModel('tasks');
 const NOTE_TOOL = 'create_incident_note';
 
-/**
- * Every case lives on days of its own; the clock only moves forward. The days are in the past, because a run counts for
- * the state of its task only when the database wrote it after the time was set by this clock.
- */
-const clock = settableClock(new Date('2025-01-06T08:00:00Z'));
-
 let harness: TestApp;
 
 /** The pass the runtime runs on its timer, called directly at the given time. */
 function passAt(iso: string): Promise<boolean> {
-  clock.set(new Date(iso));
+  vi.setSystemTime(iso);
   return harness.app.get(TaskRunsService).pass();
 }
 
@@ -162,7 +155,11 @@ const notesWritten = (orderId: string): number =>
     args: noteFor(orderId),
   }).length;
 
-describe('tasks and their runs (real AppModule + real Postgres, settable clock)', () => {
+/**
+ * Every case lives on days of its own, and the system time only moves forward. The days are in the past, because a run
+ * counts for the state of its task only when the database wrote it after the time this suite set.
+ */
+describe('tasks and their runs (real AppModule + real Postgres, set system time)', () => {
   let admin: Session;
   let replies: ReturnType<typeof chatReplies>;
   let user: () => Promise<Session>;
@@ -172,9 +169,10 @@ describe('tasks and their runs (real AppModule + real Postgres, settable clock)'
   const roles: string[] = [];
 
   beforeAll(async () => {
+    vi.setSystemTime('2025-01-06T08:00:00Z');
+
     harness = await createTestApp({
       workers: true,
-      clock,
       mcpServers: ['backoffice'],
     });
 
@@ -204,6 +202,11 @@ describe('tasks and their runs (real AppModule + real Postgres, settable clock)'
       return session;
     };
   }, TEST_TIMEOUT_MS);
+
+  // Runs after the app is closed, so its workers never see the suite's rows at the real time.
+  afterAll(() => {
+    vi.useRealTimers();
+  });
 
   afterAll(async () => {
     if (harness === undefined) return;
@@ -347,7 +350,7 @@ describe('tasks and their runs (real AppModule + real Postgres, settable clock)'
         ],
       );
 
-      clock.set(new Date('2025-01-07T08:00:00Z'));
+      vi.setSystemTime('2025-01-07T08:00:00Z');
 
       const { id } = await tasks.create(
         dailyTask('[digest] Write the digest', {
@@ -436,7 +439,7 @@ describe('tasks and their runs (real AppModule + real Postgres, settable clock)'
       const boris = chatApi(harness.app, await user());
       replies.on('[anna]', { text: 'Secret of Anna.' });
       replies.on('[boris]', { text: 'Answer to Boris.' });
-      clock.set(new Date('2025-01-10T08:00:00Z'));
+      vi.setSystemTime('2025-01-10T08:00:00Z');
       const { id } = await tasksOf(anna).create(dailyTask('[anna] Report'));
       await passAt('2025-01-10T09:00:01Z');
       const task = await tasksOf(anna).answered(id, 'Secret of Anna.');
@@ -552,7 +555,7 @@ describe('tasks and their runs (real AppModule + real Postgres, settable clock)'
         { calls: [noteCall('ORD-7003')] },
       ]);
 
-      clock.set(new Date('2025-01-13T08:00:00Z'));
+      vi.setSystemTime('2025-01-13T08:00:00Z');
       const { id } = await tasks.create(dailyTask('[notes] Note the order'));
       await passAt('2025-01-13T09:00:01Z');
       const chat = chatOfLastRun(await tasks.answered(id, 'I may only read.'));

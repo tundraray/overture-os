@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { createLogger, type LogRecord } from '@overture-os/common';
+import { createLogger } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import {
   type AgentVersion,
   type ChipRecord,
@@ -51,7 +52,6 @@ function skill(
       description: `When ${name}`,
       ownerId: null,
       draft: false,
-      number: 1,
       kind: 'skill',
       content: { parts: [], scripts: [], ...content },
     },

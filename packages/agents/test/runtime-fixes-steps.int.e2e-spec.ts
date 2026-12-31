@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import type { AgentHistoryEntry, AgentTurnMessage } from '@overture-os/agents';
+import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   createLatch,
   createLibraryDouble,
@@ -16,6 +16,8 @@ import {
 import { parseSettingsValue } from '@overture-os/contracts';
 import { conversations, settings as settingsTable } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
+
+import type { AgentTurnMessage } from '../src/model/mastra-turn';
 
 import {
   closeAll,

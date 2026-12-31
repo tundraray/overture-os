@@ -3,7 +3,6 @@ export type {
   AgentConfirmation,
   AgentHistoryEntry,
   DeepAgentRun,
-  ForkResult,
   HistoryWindow,
 } from './agent-sessions';
 export { ControlOperations } from './control-operations';
@@ -14,10 +13,6 @@ export {
   ConversationOperations,
 } from './conversation-operations';
 export { agentTask, asAgent, QuestionInputSchema } from './operation-support';
-export {
-  ReviewOperations,
-  type ReviewStart,
-  type ReviewStartRequest,
-} from './review-operations';
+export { ReviewOperations } from './review-operations';
 export { StartOperations } from './start-operations';
 export { ViewOperations } from './view-operations';

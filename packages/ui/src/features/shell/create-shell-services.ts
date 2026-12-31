@@ -43,7 +43,6 @@ import {
   type ListIndex,
   type LiveStore,
   type NotificationCentreStore,
-  type OpenEventSource,
   type OperationNotifier,
   type PanelStore,
   type SearchStore,
@@ -90,10 +89,6 @@ function createHandoff(): Handoff {
 }
 
 export type CreateShellServicesOptions = {
-  /** Opens the live stream; a test passes its own source (jsdom has no `EventSource`). */
-  openEventSource?: OpenEventSource;
-  /** The page navigation `navigate` uses; a test passes its own (jsdom does not navigate). */
-  location?: Pick<Location, 'assign'>;
   /** Decides whether both live streams stay open while the page is hidden; by default the tab relay does for the main one. */
   relay?: TabRelay;
   logger: AppLogger;
@@ -292,8 +287,6 @@ function createThreadFeeds({
 
 /** Builds the shell's dependencies once per provider mount: wiring, no React state. */
 export function createShellServices({
-  openEventSource,
-  location,
   relay,
   logger,
   notifications,
@@ -310,7 +303,6 @@ export function createShellServices({
   const announcer = createAnnouncerStore();
 
   const live = createLiveStore({
-    openEventSource,
     announcer,
     logger,
     relay: relay ?? createTabRelay({ currentUser, logger }),
@@ -318,7 +310,6 @@ export function createShellServices({
   });
 
   const besideLive = createLiveStore({
-    openEventSource,
     announcer: createAnnouncerStore(),
     logger,
     relay,
@@ -485,7 +476,7 @@ export function createShellServices({
       tools: Tools({ toolkit: slots.feedTools, mcpApp: McpAppSlot() }),
     }),
     // `window` is read at the call: the services are also built during server rendering.
-    navigate: (url) => (location ?? window.location).assign(url),
+    navigate: (url) => window.location.assign(url),
     slots,
   };
 }

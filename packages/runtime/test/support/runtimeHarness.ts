@@ -1,26 +1,24 @@
 import { Test } from '@nestjs/testing';
 
-import { createLogger, type LogRecord } from '@overture-os/common';
-import { memorySink } from '@overture-os/common/testing';
+import { createLogger } from '@overture-os/common';
+import { memorySink, type LogRecord } from '@overture-os/common/testing';
 import type { ModelPrice } from '@overture-os/contracts';
-import { DATABASE, Db, type Database } from '@overture-os/db';
-import { databaseUrl } from '@overture-os/db/testing';
+import { Db } from '@overture-os/db';
+import { DATABASE, databaseUrl, type Database } from '@overture-os/db/testing';
 import {
-  CLOCK,
   HandlerRegistry,
   Inbox,
   parseRuntimeConfig,
-  RuntimeWorkers,
-  systemClock,
   TaskControl,
   TaskEndHooks,
   TaskInterruptHooks,
   TokenLedger,
-  type Clock,
   type RuntimeConfig,
-  type TaskHandler,
 } from '@overture-os/runtime';
 import { runtimeModules } from '@overture-os/runtime/testing';
+
+import type { TaskHandler } from '../../src/steps/step-contract';
+import { RuntimeWorkers } from '../../src/workers/runtime-workers';
 
 import { boundToDb, ensureHandlerRowsTable } from './testHandlers';
 
@@ -67,8 +65,6 @@ export interface RuntimeHarnessOptions {
   handlers: readonly TaskHandler[];
   /** Runtime settings over the test defaults (workers on, 2 slots, 50 ms poll, pool of 4). */
   config?: Partial<RuntimeConfig>;
-  /** The runtime's clock; the system clock by default. */
-  clock?: Clock;
   /** `false` holds the workers until {@link RuntimeHarness.start}; on by default. */
   startWorkers?: boolean;
 }
@@ -118,10 +114,7 @@ export async function createRuntimeHarness(
 
   const app = await Test.createTestingModule({
     imports: runtimeModules(logger, databaseUrl(), config),
-  })
-    .overrideProvider(CLOCK)
-    .useValue(options.clock ?? systemClock)
-    .compile();
+  }).compile();
 
   const db = app.get<Database>(DATABASE);
   const runtimeDb = app.get(Db);

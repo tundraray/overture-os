@@ -15,16 +15,6 @@ export type LiveTarget = `thread:${string}` | `agent:${string}`;
 
 export type LiveConnection = 'connecting' | 'open' | 'lost';
 
-/** The part of `EventSource` the store uses; a test passes its own source. */
-export type LiveEventSource = {
-  readonly readyState: number;
-  addEventListener: (type: string, listener: (event: Event) => void) => void;
-  close: () => void;
-};
-
-/** Opens the stream; jsdom has no `EventSource`, so the function is injected. */
-export type OpenEventSource = (url: string) => LiveEventSource;
-
 export type LiveDelta = Extract<LiveEvent, { type: 'delta' }>['data'];
 export type LiveChange = Extract<LiveEvent, { type: 'change' }>['data'];
 export type LiveAttention = Extract<LiveEvent, { type: 'attention' }>['data'];
@@ -85,7 +75,7 @@ const READY_STATE_CLOSED = 2;
 /** Reopen delay after the source closed itself — the server's `retry` hint. */
 const REOPEN_DELAY_MS = 2000;
 /** How long a hidden tab keeps its stream: an answer to a message just sent starts within it. */
-export const HIDDEN_CLOSE_DELAY_MS = 5000;
+const HIDDEN_CLOSE_DELAY_MS = 5000;
 /** The longest `watch` waits for `ready`. */
 const READY_WAIT_MS = 1000;
 
@@ -111,9 +101,6 @@ function matches(filter: LiveChangeFilter, change: LiveChange): boolean {
     filter.agentId === change.agentId
   );
 }
-
-const defaultOpenEventSource: OpenEventSource = (url) =>
-  new EventSource(url, { withCredentials: true });
 
 function eventsUrl(target: LiveTarget | null): string {
   const base = '/api/events';
@@ -161,13 +148,11 @@ function subscribe<T>(listeners: Set<T>, listener: T): () => void {
  * agent is answering, because the parts of an answer are not sent again.
  */
 export function createLiveStore({
-  openEventSource = defaultOpenEventSource,
   announcer,
   logger,
   relay,
   isAnswering,
 }: {
-  openEventSource?: OpenEventSource;
   announcer: ConnectionAnnouncer;
   logger: LiveLogger;
   /** Shares the main stream with the user's hidden tabs; the stream of a conversation beside has none. */
@@ -192,7 +177,7 @@ export function createLiveStore({
   const tasksListeners = new Set<() => void>();
   const deltaListeners = new Set<(delta: LiveDelta) => void>();
 
-  let source: LiveEventSource | null = null;
+  let source: EventSource | null = null;
   let reopenTimer: ReturnType<typeof setTimeout> | null = null;
   /** The session probe in flight after the source closed; a newer open or `dispose` drops its answer. */
   let probe: object | null = null;
@@ -313,7 +298,7 @@ export function createLiveStore({
     }
   }
 
-  function handleError(failed: LiveEventSource): void {
+  function handleError(failed: EventSource): void {
     if (state.getState().connection !== 'lost') {
       state.setState({ connection: 'lost' });
       announcer.getState().announce('announce.connectionLost');
@@ -349,7 +334,10 @@ export function createLiveStore({
       state.setState({ connection: 'connecting' });
     }
 
-    const opened = openEventSource(eventsUrl(state.getState().target));
+    const opened = new EventSource(eventsUrl(state.getState().target), {
+      withCredentials: true,
+    });
+
     source = opened;
 
     // Events of a source closed meanwhile are stale; only the current source speaks.

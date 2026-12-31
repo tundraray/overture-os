@@ -25,7 +25,6 @@ import {
   type RootConversationRow,
   type SessionPatch,
 } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 
 import { ACCESS_GATE, type AccessGate } from '../shared';
 
@@ -335,7 +334,6 @@ export class Sessions {
   constructor(
     @Inject(ConversationsRepository)
     private readonly rows: ConversationsRepository,
-    @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'model'>,
   ) {}
 
@@ -380,7 +378,7 @@ export class Sessions {
         ...(start.trackerTaskId === undefined
           ? {}
           : { trackerTaskId: start.trackerTaskId }),
-        sentAt: root ? (start.sentAt ?? this.clock.now().toISOString()) : null,
+        sentAt: root ? (start.sentAt ?? new Date().toISOString()) : null,
         files: [...(start.files ?? [])],
         mentions: [...(start.mentions ?? [])],
         context:

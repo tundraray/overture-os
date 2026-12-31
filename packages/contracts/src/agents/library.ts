@@ -33,11 +33,11 @@ import {
 
 export const RECORD_NAME_MAX_LENGTH = 80;
 export const RECORD_DESCRIPTION_MAX_LENGTH = 300;
-export const SUBAGENT_NAME_MAX_LENGTH = 80;
-export const SUBAGENT_DESCRIPTION_MAX_LENGTH = 300;
+const SUBAGENT_NAME_MAX_LENGTH = 80;
+const SUBAGENT_DESCRIPTION_MAX_LENGTH = 300;
 export const DEEP_AGENT_SUBAGENTS_MIN = 1;
 export const DEEP_AGENT_SUBAGENTS_MAX = 10;
-export const SUBAGENT_MAX_RUNS_MIN = 1;
+const SUBAGENT_MAX_RUNS_MIN = 1;
 export const SUBAGENT_MAX_RUNS_MAX = 20;
 /**
  * The subagent every deep agent has besides its record's: a record's subagent may not take this name.
@@ -832,8 +832,8 @@ function withContentByKind<
   ]);
 }
 
-export const PLUGIN_RECORDS_MAX = 50;
-export const PLUGIN_SERVERS_MAX = 20;
+const PLUGIN_RECORDS_MAX = 50;
+const PLUGIN_SERVERS_MAX = 20;
 
 /**
  * A plugin's version, its release: each record of the plugin with the id of the version the release names, and the
@@ -1352,5 +1352,4 @@ export type SkillVersion = {
   description: string;
   ownerId: string | null;
   draft: boolean;
-  number: number;
 } & Extract<RecordBody, { kind: 'skill' }>;

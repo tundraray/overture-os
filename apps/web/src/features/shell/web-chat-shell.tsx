@@ -3,11 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 
-import {
-  parseShellRoute,
-  projectSidebarOf,
-  type OpenEventSource,
-} from '@overture-os/client';
+import { parseShellRoute, projectSidebarOf } from '@overture-os/client';
 import {
   ChatShell,
   useAppPath,
@@ -38,10 +34,6 @@ type WebChatShellProps = {
   defaultSidebarWidth: number;
   /** The project of the address with its marked sidebar settings, from the `sidebar_project` cookie. */
   defaultSidebarProject?: SidebarProject | null;
-  /** Opens the live stream; the `(chat)` layout leaves it out, only the test harness passes one. */
-  openEventSource?: OpenEventSource;
-  /** Whole-tab navigation of the shell services; the `(chat)` layout leaves it out, only the test harness passes one. */
-  location?: Pick<Location, 'assign'>;
   children: ReactNode;
 };
 
@@ -50,13 +42,9 @@ export function WebChatShell({
   defaultSidebarOpen,
   defaultSidebarWidth,
   defaultSidebarProject = null,
-  openEventSource,
-  location,
   children,
 }: WebChatShellProps) {
-  const [services] = useState(() =>
-    createWebShellServices({ openEventSource, location }),
-  );
+  const [services] = useState(() => createWebShellServices());
 
   return (
     <SidebarProvider

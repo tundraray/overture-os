@@ -1,6 +1,10 @@
 import type { TrackerAccess, TrackerWhen } from '@overture-os/contracts';
 
-import { taskRow, trackerOver } from '../../test/support/tracker-store';
+import {
+  atTrackerTime,
+  taskRow,
+  trackerOver,
+} from '../../test/support/tracker-store';
 import { errorCodeOf } from '../common/api-error';
 
 import type { TrackerService } from './tracker.service';
@@ -13,6 +17,8 @@ const DAILY: TrackerWhen = {
 
 const codeOf = (work: Promise<unknown>): Promise<string> =>
   work.then(() => 'done', errorCodeOf);
+
+atTrackerTime();
 
 // Red if a user reads or changes by its id a task or an activity that is not theirs, or one as the other.
 describe('an id that names nothing of the user', () => {

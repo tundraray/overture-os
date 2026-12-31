@@ -8,7 +8,7 @@ import {
   inputLines,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
-import type { LogRecord } from '@overture-os/common';
+import type { LogRecord } from '@overture-os/common/testing';
 import { RecordToolSchema } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
 import {

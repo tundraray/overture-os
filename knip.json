@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "includeSubpathExports": true,
+  "includeEntryExports": true,
   "ignoreExportsUsedInFile": {
     "type": true,
     "interface": true
@@ -12,6 +13,7 @@
       "ignoreUnresolved": ["vitest/globals"]
     },
     "apps/api": {
+      "includeEntryExports": false,
       "entry": [
         "src/main.ts!",
         "src/cli/migrate-cli.ts!",
@@ -93,6 +95,9 @@
         "!{scripts,test}/**!",
         "!src/{testing,testing-plugin}.ts!"
       ]
+    },
+    "packages/mcp-fixture": {
+      "includeEntryExports": false
     },
     "packages/ui": {
       "project": [

@@ -131,15 +131,8 @@ export type SentTurnMessage =
     }
   | AnswerOrResults;
 
-/**
- * Why the package calls the model: a turn of an agent session, or a one-off `completeText` outside any
- * task (the conversation title) — the scripted double of the tests answers the two from separate scripts.
- */
-export type TurnPurpose = 'agent_turn' | 'complete_text';
-
 /** What one turn of an agent sends: one request with its tools, none of them executable. */
 export interface AgentTurnCall {
-  readonly purpose: TurnPurpose;
   readonly agentName: string;
   /** Catalog model id `<provider>/<model name>`; the name goes to the adapter of the connection's kind. */
   readonly model: string;

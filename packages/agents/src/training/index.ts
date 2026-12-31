@@ -20,11 +20,7 @@ export {
 } from './test-run-phase';
 export { TrainerTools } from './trainer-tool-set';
 export { Trainer } from './trainer';
-export {
-  TrainingOperations,
-  type TrainingStart,
-  type TrainingStartRequest,
-} from './training-operations';
+export { TrainingOperations } from './training-operations';
 export { pastTaskIds } from './training-reads';
 export {
   pinnedVersionIds,

@@ -13,8 +13,8 @@ import {
   Db,
   MessagesRepository,
   ToolResultsRepository,
-  type Database,
 } from '@overture-os/db';
+import type { Database } from '@overture-os/db/testing';
 import type { StepContext, Task } from '@overture-os/runtime';
 
 import type { BaseAgent } from '../../agent/base-agent';
@@ -26,7 +26,6 @@ import { History } from '../../session/history';
 import type { RunStart } from '../../session/run-start';
 import type { AgentTaskInput, Session } from '../../session/sessions';
 import {
-  OwnerDisabledError,
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
@@ -489,16 +488,12 @@ async function admission(
     },
   });
 
-  const end = await act(runners, audits).then(
-    (result) =>
-      typeof result === 'string'
-        ? result
-        : [result.kind, result.reason].filter(Boolean).join(' '),
-    (error: unknown) =>
-      error instanceof OwnerDisabledError
-        ? `rejects ${error.code}`
-        : Promise.reject(error),
-  );
+  const result = await act(runners, audits);
+
+  const end =
+    typeof result === 'string'
+      ? result
+      : [result.kind, result.reason].filter(Boolean).join(' ');
 
   return { end, audits, credentialsRead };
 }

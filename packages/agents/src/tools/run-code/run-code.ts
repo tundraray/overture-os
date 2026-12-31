@@ -117,9 +117,8 @@ type RanScript = DoneResult & Pick<Partial<FinishedScript>, 'value'>;
 /**
  * The run's end as the model gets it: its value by `valueResult`, `undefined` as `null`. A run the server had no place
  * for is refused; any other failed run is `tool_error` `reason; line N`; only a successful run keeps its output.
- * @internal
  */
-export function outcomeOfRun(
+function outcomeOfRun(
   outcome: RunOutcome,
   texts: RunTexts,
 ): RanScript | RefusedResult {
@@ -142,16 +141,15 @@ export function outcomeOfRun(
   return { kind: 'done', ...valueResult(value ?? null), output, value };
 }
 
-export type ConfirmedCalls =
+type ConfirmedCalls =
   | { readonly ok: true; readonly canCall: readonly CanCallEntry[] }
   | { readonly ok: false; readonly text: string };
 
 /**
  * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
  * request. A request without a readable list gives none, and the run does not start.
- * @internal
  */
-export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
+function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
   return parsed.success
     ? { ok: true, canCall: parsed.data.canCall }

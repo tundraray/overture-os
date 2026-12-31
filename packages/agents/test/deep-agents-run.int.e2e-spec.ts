@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  WAITING_RULE,
-  type AgentHistoryEntry,
-  type AgentView,
-} from '@overture-os/agents';
+import { type AgentHistoryEntry, type AgentView } from '@overture-os/agents';
 import {
   conversationMessages,
   createLatch,
@@ -22,6 +18,8 @@ import {
   holdCall,
   type FixtureFiles,
 } from '@overture-os/mcp-fixture';
+
+import { WAITING_RULE } from '../src/tools/agents/start-agent';
 
 import {
   childReportsOf,

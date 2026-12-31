@@ -52,22 +52,13 @@ describe('formatRecordModel', () => {
   });
 });
 
-// each provider reason reads its own words, naming the model when it is
-// known (event line) and without it (the report has no model).
+// each provider reason reads its own words.
 describe('failureReasonText of a provider reason', () => {
-  it.each<[ProviderFailureReason, string, string]>([
-    [
-      'provider_missing',
-      "the Haiku model's provider isn't set up",
-      "the model's provider isn't set up",
-    ],
-  ])('%s', (reason, withModel, withoutModel) => {
-    expect(
-      failureReasonText(testTranslator('errors'), reason, 'Haiku'),
-    ).toEqual({ text: withModel, hint: null });
-
+  it.each<[ProviderFailureReason, string]>([
+    ['provider_missing', "the model's provider isn't set up"],
+  ])('%s', (reason, text) => {
     expect(failureReasonText(testTranslator('errors'), reason)).toEqual({
-      text: withoutModel,
+      text,
       hint: null,
     });
   });

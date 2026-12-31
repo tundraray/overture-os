@@ -63,7 +63,6 @@ function PermissionCard({
   return (
     <WaitingCard
       label={tDecision('groupAction', { tool: action })}
-      confirmation={confirmation}
       state="open"
       narrow={session ? 'column' : 'row'}
       body={
@@ -163,7 +162,6 @@ export function CliPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   return (
     <WaitingCard
       label={title}
-      confirmation={confirmation}
       state="open"
       narrow="row"
       body={

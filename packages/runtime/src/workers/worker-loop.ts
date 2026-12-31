@@ -1,7 +1,5 @@
 import type { Logger } from '@overture-os/common';
 
-import type { CancelTimer, Clock } from '../clock';
-
 /** Backoff of a loop doubles from `RUNTIME_POLL_MS` up to 16 × `RUNTIME_POLL_MS`. */
 const MAX_BACKOFF_DOUBLINGS = 4;
 
@@ -16,7 +14,6 @@ export interface WorkerLoopOptions {
   periodMs: number;
   /** `RUNTIME_POLL_MS`: the first delay after a failed pass. */
   pollMs: number;
-  clock: Clock;
   logger: Logger;
   /** One pass; resolves `true` when work may remain, and the next pass runs at once. */
   pass: () => Promise<boolean>;
@@ -30,7 +27,7 @@ export interface WorkerLoopOptions {
 export class WorkerLoop {
   private running = false;
   private failures = 0;
-  private cancelTimer: CancelTimer | undefined;
+  private timer: NodeJS.Timeout | undefined;
   private inFlight: Promise<void> | undefined;
 
   constructor(private readonly options: WorkerLoopOptions) {}
@@ -45,19 +42,16 @@ export class WorkerLoop {
   /** Stops scheduling passes and waits for the pass in flight. */
   async stop(): Promise<void> {
     this.running = false;
-    this.cancelTimer?.();
-    this.cancelTimer = undefined;
+    clearTimeout(this.timer);
     await this.inFlight;
   }
 
   private schedule(delayMs: number): void {
-    this.cancelTimer = this.options.clock.setTimer(delayMs, () => {
-      this.cancelTimer = undefined;
-
+    this.timer = setTimeout(() => {
       this.inFlight = this.run().finally(() => {
         this.inFlight = undefined;
       });
-    });
+    }, delayMs);
   }
 
   private async run(): Promise<void> {

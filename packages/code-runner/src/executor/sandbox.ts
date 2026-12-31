@@ -29,7 +29,7 @@ const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/;
 
 export type ScriptRequest = CallMessage | ReadMessage | SearchMessage;
 
-/** How the sandbox talks to the API process: frames over stdin/stdout in the executor, a double in tests. */
+/** How the sandbox talks to the API process: the executor sends frames over stdin/stdout. */
 export interface SandboxBridge {
   /** Sends a request of the script; resolves with the API process's reply to it. */
   request(request: ScriptRequest): Promise<ReplyMessage>;
@@ -44,7 +44,7 @@ export interface RunScriptInput {
   /** The sandbox holds the script to these; the protocol's byte budgets are the API process's. */
   limits: Pick<RunLimits, 'timeoutMs' | 'memoryMb' | 'resultMaxBytes'>;
   bridge: SandboxBridge;
-  /** The loaded QuickJS module; the executor imports it by absolute path, tests by package name. */
+  /** The loaded QuickJS module. */
   quickJs: QuickJSWASMModule;
 }
 

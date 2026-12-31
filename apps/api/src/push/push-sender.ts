@@ -32,11 +32,8 @@ export interface SentPush {
 /**
  * The push service's answer or the library's error as an outcome: 404 and 410 — there is no such subscription any
  * more (RFC 8030); any other refusal, a network error or the socket timeout keep the subscription.
- * @internal
  */
-export function settledOutcome(
-  settled: PromiseSettledResult<PushResponse>,
-): SentPush {
+function settledOutcome(settled: PromiseSettledResult<PushResponse>): SentPush {
   if (settled.status === 'fulfilled') {
     return {
       outcome: 'sent',
@@ -68,7 +65,7 @@ export function settledOutcome(
 /**
  * The one place that calls `web-push`: it creates the VAPID pair and sends
  * one push with a 5-second timeout. It never throws and never logs the request — the endpoint and the keys are in
- * it; the caller logs the outcome. Tests replace this provider.
+ * it; the caller logs the outcome.
  */
 @Injectable()
 export class PushSender {

@@ -99,9 +99,8 @@ it('a fix goes by its number in the run in the summary, the tests, the changes a
     ),
   );
 
-  const services = createTestShellServices({
-    openEventSource: createTestLiveSource().open,
-  });
+  createTestLiveSource();
+  const services = createTestShellServices();
 
   const { container } = render(
     <ShellServicesContext.Provider value={services}>

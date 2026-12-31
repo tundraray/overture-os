@@ -77,13 +77,13 @@ import { RunButton } from './workspace/workspace-panel';
  * Title content: `hidden` on `/`, `loading` until the open thread's metadata is known, `empty` on a missing or deleted
  * chat (no title, no skeleton), `text` otherwise.
  */
-export type HeaderTitle =
+type HeaderTitle =
   | { kind: 'hidden' }
   | { kind: 'loading' }
   | { kind: 'empty' }
   | { kind: 'text'; text: string; pending: boolean };
 
-export type ChatHeaderViewProps = {
+type ChatHeaderViewProps = {
   title: HeaderTitle;
   /** Who answers in the conversation, before its title: a CLI; an agent on a model is not named. */
   agent?: ReactNode;
@@ -124,8 +124,8 @@ const ACTION = buttonVariants({
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
-/** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. @internal */
-export function ChatHeaderView({
+/** Presentational header; the sidebar state comes from `SidebarProvider`, the rest from props. */
+function ChatHeaderView({
   title,
   agent,
   workspaceOpen,
