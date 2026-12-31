@@ -10,6 +10,7 @@ Overture OS is a proof of concept, not a product in production.
 - Trust the model and do not do its work in code: what it can judge from its context (whether to repeat, wait, continue, remember, report or stay silent) is one prompt line, not a check, a comparison, a state or a reminder. Code holds only what the model cannot know or grant: rights, isolation between users, the user's consent, and honest facts about what happened.
 - An example given to explain an idea is an illustration, not scope. Check the design against it; do not build it as a requirement, built-in record, seed or test.
 - Delete unused code in the change that leaves it without a caller: a replaced module, a dead branch, an orphaned helper or export, its tests and config. Nothing is kept "just in case".
+- Production code holds nothing that exists only for tests: no injected clock, `fetch` or path, no parameter, method, field or export for a spec. Tests use the runner's own means (`vi.setSystemTime`, `vi.stubGlobal`, `vi.spyOn`); only the seams to paid or external services stay.
 
 ## Code rules
 
