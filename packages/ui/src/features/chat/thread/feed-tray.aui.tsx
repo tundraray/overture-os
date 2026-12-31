@@ -40,10 +40,12 @@ const NO_DELAYED: readonly DelayedMessage[] = [];
 const FeedTrayArea: FC = () => {
   const area = useRef<HTMLDivElement>(null);
   const view = useFeedSelector((state) => state.view, null);
+
   const optimistic = useFeedSelector(
     (state) => state.optimistic,
     NO_OPTIMISTIC,
   );
+
   const agents = useMemo(() => orderAgents(view?.children ?? []), [view]);
   const scripts = useMemo(() => runningScripts(view), [view]);
   const tray = useMemo(() => trayEntries(view, optimistic), [view, optimistic]);
@@ -88,17 +90,23 @@ function useDecisionTarget(
   reveal: (decisionId: string) => void,
 ): void {
   const { feedTargets } = useShellServices();
+
   const open = useEffectEvent((decisionId: string) => {
-    if (decisions.some((decision) => decision.decisionId === decisionId))
+    if (decisions.some((decision) => decision.decisionId === decisionId)) {
       reveal(decisionId);
+    }
   });
+
   useEffect(() => {
     if (source === null) return;
+
     const feedSource = sourceOfKey(source);
+
     const take = (): void => {
       const taken = feedTargets.take(feedSource, 'decision');
       if (taken !== null) open(taken.decisionId);
     };
+
     take();
     return feedTargets.subscribe(take);
   }, [feedTargets, source]);

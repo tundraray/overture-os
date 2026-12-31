@@ -39,6 +39,7 @@ const unavailable = (
   off: boolean,
 ): boolean => {
   if (off) event.preventDefault();
+
   return off;
 };
 
@@ -155,8 +156,10 @@ export function SaveBar({
 /** "Changes: {N}" politely, a second after the last change; "Saved" politely once the save passed. */
 function useAnnouncedCount(changedCount: number, status: DraftStatus): void {
   const { announcer } = useShellServices();
+
   useEffect(() => {
     if (changedCount === 0) return;
+
     const timer = setTimeout(
       () =>
         announcer
@@ -164,8 +167,10 @@ function useAnnouncedCount(changedCount: number, status: DraftStatus): void {
           .announce('admin.levels.bar.announce', { count: changedCount }),
       ANNOUNCE_DELAY_MS,
     );
+
     return () => clearTimeout(timer);
   }, [announcer, changedCount]);
+
   useEffect(() => {
     if (status === 'saved') announcer.getState().announce('common.saved');
   }, [announcer, status]);

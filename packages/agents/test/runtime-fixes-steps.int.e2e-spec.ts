@@ -39,7 +39,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const CONTEXT_LIMITS = {
   contextWindowTokens: 50_000,
-  maxOutputTokens: 1_000,
+  maxOutputTokens: 1000,
 } as const;
 
 const RECOVER_AGENT = 'int-3 a';
@@ -109,6 +109,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const textHeld = createLatch();
       const silentHeld = createLatch();
       const callHeld = createLatch();
+
       const rows = [
         {
           task: 'INT-1 A1: interrupted with text',
@@ -136,6 +137,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           partial: ['model_answer: Looking it up []'],
         },
       ];
+
       const scripts = rows.map((row) =>
         interruptModel.script({ task: row.task }, [
           { text: 'First answer.' },
@@ -143,26 +145,32 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           { text: 'Answer after the interrupt.' },
         ]),
       );
+
       const interrupting = await createAgentsHarness({
         model: interruptModel,
         library: createLibraryDouble(),
         access: {},
         root: testRecord('int-1 interrupt'),
       });
+
       try {
         for (const [index, row] of rows.entries()) {
           const script = scripts[index];
+
           const { agentId } = await interrupting.sessions.start({
             ownerId,
             prompt: row.task,
             description: `interrupted agent ${index + 1}`,
           });
+
           await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
+
           await interrupting.sessions.send({
             agentId,
             ownerId,
             text: question,
           });
+
           await row.held.reached();
 
           // When: the user interrupts the held answer
@@ -177,9 +185,11 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             questionLine,
             ...row.partial,
           ];
+
           const atOnce = historyLines(
             await historyOf(interrupting, agentId, ownerId),
           );
+
           expect(atOnce.slice(0, before.length)).toEqual(before);
           expect(atOnce.slice(before.length)).toEqual([]);
 
@@ -189,10 +199,13 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             (entries) => historyLines(entries).at(-1) === 'event: interrupted',
             `the interrupted event of row ${index + 1}`,
           );
+
           await waitForTaskStatus(interrupting, agentId, ownerId, 'waiting');
+
           expect(
             historyLines(await historyOf(interrupting, agentId, ownerId)),
           ).toEqual([...before, 'event: interrupted']);
+
           expect(script.calls).toHaveLength(2);
           // Then: the tool call the model never finished is neither in the history nor in the audit
           expect(await toolCallRowsOf(interrupting.db, agentId)).toEqual([]);
@@ -207,6 +220,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           const partialInput = row.partial.map((line) =>
             line.replace('model_answer: ', 'assistant: '),
           );
+
           expect(
             inputLines(script.calls[2]?.messages ?? []).slice(
               -(3 + partialInput.length),
@@ -217,6 +231,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             'user: [event] interrupted',
             'user: go on',
           ]);
+
           expect(
             historyLines(await historyOf(interrupting, agentId, ownerId)),
           ).toEqual([
@@ -225,6 +240,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             'user_message: go on',
             'model_answer: Answer after the interrupt. []',
           ]);
+
           // Then: the aborted call is one ledger row, as before: three calls, three rows
           expect(
             await ledgerRowsOf(interrupting.db, ownerId, agentId),
@@ -244,6 +260,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const stopModel = createScriptedModel();
       const rootTask = 'INT-1 B: root of the stopped tree';
       const childTask = 'INT-1 B: child of the stopped tree';
+
       const rootScript = stopModel.script({ task: rootTask }, [
         {
           calls: [
@@ -260,9 +277,11 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         { text: 'Child started.' },
         { text: ['Root ', 'partial'], latchAfterText: rootHeld },
       ]);
+
       stopModel.script({ task: childTask }, [
         { text: ['Child ', 'partial'], latchAfterText: childHeld },
       ]);
+
       const stopping = await createAgentsHarness({
         model: stopModel,
         library,
@@ -272,24 +291,30 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           agents: [childRecord],
         }),
       });
+
       try {
         const { agentId: rootId } = await stopping.sessions.start({
           ownerId,
           prompt: rootTask,
           description: 'stopped root',
         });
+
         await rootScript.called(2);
         await waitForTaskStatus(stopping, rootId, ownerId, 'waiting');
         await childHeld.reached();
+
         const [childId] = (await toolCallRowsOf(stopping.db, rootId)).flatMap(
           (call) => (call.childTaskId === null ? [] : [call.childTaskId]),
         );
+
         if (childId === undefined) throw new Error('the root started no child');
+
         await stopping.sessions.send({
           agentId: rootId,
           ownerId,
           text: question,
         });
+
         await rootHeld.reached();
 
         // When: the user stops R
@@ -300,6 +325,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
 
         // Then: R and C are stopped, and each history holds its text before its stop mark
         expect(stoppedIds.slice(0, 2)).toEqual([rootId, childId]);
+
         const expectedRoot = [
           `task: ${rootTask}`,
           'model_answer:  [start_agent]',
@@ -309,14 +335,17 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           'model_answer: Root partial []',
           'event: stopped',
         ];
+
         const expectedChild = [
           `task: ${childTask}`,
           'model_answer: Child partial []',
           'event: stopped_with_parent',
         ];
+
         expect(
           historyLines(await historyOf(stopping, rootId, ownerId)),
         ).toEqual(expectedRoot);
+
         expect(
           historyLines(await historyOf(stopping, childId, ownerId)),
         ).toEqual(expectedChild);
@@ -324,6 +353,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         // Then: after the cut-off calls end, a reload of the history shows the same order
         rootHeld.open();
         childHeld.open();
+
         await waitFor(
           async () =>
             stopping.logs.filter(
@@ -335,10 +365,13 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           (records) => records.length === 2,
           'the cut-off steps of R and C to be rejected',
         );
+
         expect(rootScript.calls).toHaveLength(3);
+
         expect(
           historyLines(await historyOf(stopping, rootId, ownerId)),
         ).toEqual(expectedRoot);
+
         expect(
           historyLines(await historyOf(stopping, childId, ownerId)),
         ).toEqual(expectedChild);
@@ -363,29 +396,36 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const restartTask = 'INT-2 A: answer, then lose the step';
       const restartHeld = createLatch();
       const restartModel = createScriptedModel();
+
       const restartScript = restartModel.script({ task: restartTask }, [
         { text: 'First answer.' },
         { text: ['Cut ', 'by the restart'], latchAfterText: restartHeld },
         { text: 'Answer after the restart.' },
       ]);
+
       const restartOptions = {
         model: restartModel,
         library: createLibraryDouble(),
         access: {},
         root: testRecord('int-2 restart'),
       };
+
       const harnesses: AgentsHarness[] = [];
+
       try {
         const zombie = await createAgentsHarness({
           ...restartOptions,
           runtimeConfig: ZOMBIE_RUNTIME,
         });
+
         harnesses.push(zombie);
+
         const { agentId } = await zombie.sessions.start({
           ownerId,
           prompt: restartTask,
           description: 'restarted agent',
         });
+
         await waitForTaskStatus(zombie, agentId, ownerId, 'waiting');
         await zombie.sessions.send({ agentId, ownerId, text: question });
         await restartHeld.reached();
@@ -403,22 +443,27 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           questionLine,
           'model_answer: Answer after the restart. []',
         ];
+
         expect(
           historyLines(await historyOf(restarted, agentId, ownerId)),
         ).toEqual(expectedHistory);
+
         const repeatedInput = inputLines(
           restartScript.calls[2]?.messages ?? [],
         );
+
         expect(repeatedInput.slice(-2)).toEqual([
           'assistant: First answer. []',
           `user: ${question}`,
         ]);
+
         expect(
           repeatedInput.filter((line) => line === `user: ${question}`),
         ).toHaveLength(1);
 
         // When: the zombie's held call answers; Then: its result is rejected and the history is the same
         restartHeld.open();
+
         await waitFor(
           async () =>
             zombie.logs.filter(
@@ -430,6 +475,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           (records) => records.length === 1,
           'the zombie step result to be rejected',
         );
+
         expect(
           historyLines(await historyOf(restarted, agentId, ownerId)),
         ).toEqual(expectedHistory);
@@ -443,27 +489,32 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       const limitTask = 'INT-2 B: answer, then run past the step limit';
       const limitHeld = createLatch();
       const limitModel = createScriptedModel();
+
       limitModel.script({ task: limitTask }, [
         { text: 'First answer.' },
         { text: ['Cut ', 'by the limit'], latchAfterText: limitHeld },
       ]);
+
       const limited = await createAgentsHarness({
         model: limitModel,
         library: createLibraryDouble(),
         access: {},
         root: testRecord('int-2 limit'),
-        runtimeConfig: { stepMs: 5_000 },
+        runtimeConfig: { stepMs: 5000 },
       });
+
       try {
         const { agentId } = await limited.sessions.start({
           ownerId,
           prompt: limitTask,
           description: 'limited agent',
         });
+
         await waitForTaskStatus(limited, agentId, ownerId, 'waiting');
 
         // When: the question's step runs past the limit
         await limited.sessions.send({ agentId, ownerId, text: question });
+
         const failed = await waitForTaskStatus(
           limited,
           agentId,
@@ -474,15 +525,19 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         // Then: the task failed by the limit; the question is in the history once, the cut text nowhere
         expect(failed.failure?.reason).toBe('step_timeout');
         const lines = historyLines(await historyOf(limited, agentId, ownerId));
+
         expect(lines.slice(0, 3)).toEqual([
           `task: ${limitTask}`,
           'model_answer: First answer. []',
           questionLine,
         ]);
+
         expect(lines.filter((line) => line === questionLine)).toHaveLength(1);
+
         expect(lines.filter((line) => line.includes('by the limit'))).toEqual(
           [],
         );
+
         expect(lines).not.toContain('event: interrupted');
       } finally {
         limitHeld.open();
@@ -497,6 +552,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
     async () => {
       const ownerId = await newUser();
       const overflow = () => modelError(400, undefined, OVERFLOW_BODY);
+
       // Three direct reads, each above `previewChars` and below `storeFromChars` (checked below): they come whole.
       const reads = {
         calls: [20, 25, 30].map((pageSize) => ({
@@ -504,6 +560,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           args: { ...WINDOW, pageSize },
         })),
       };
+
       const compactionHeld = createLatch();
       const model = createScriptedModel();
       const recoverTask = 'INT-3 A: overflow, then recover';
@@ -511,6 +568,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
       // The summaries are under the six headings: the step stores them as they are.
       const summaryA = scriptedSummary('A');
       const summaryA2 = scriptedSummary('A2');
+
       const recovering = model.script({ agent: RECOVER_AGENT }, [
         reads,
         overflow(),
@@ -520,6 +578,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         { text: summaryA2 },
         { text: 'answer after the second overflow' },
       ]);
+
       const rowB: readonly {
         readonly agent: string;
         readonly task: string;
@@ -547,20 +606,25 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           compactions: 0,
         },
       ];
+
       const failingScripts = rowB.map((row) =>
         model.script({ agent: row.agent }, row.replies),
       );
+
       const otherTask = 'INT-3 C: another 400';
+
       const other = model.script({ agent: OTHER_AGENT }, [
         reads,
         modelError(400, undefined, OTHER_400_BODY),
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
         contextLimits: { [TEST_MODEL_DEFAULT]: CONTEXT_LIMITS },
         root: testRecord(RECOVER_AGENT, { servers: [LOGS_SERVER] }),
       });
+
       const markOf = async (agentId: string) => {
         const [row] = await harness.db
           .select({
@@ -569,13 +633,16 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           })
           .from(conversations)
           .where(eq(conversations.id, agentId));
+
         return row;
       };
+
       const start = async (agent: string, task: string) => {
         await setRootRecord(
           harness.library,
           testRecord(agent, { servers: [LOGS_SERVER] }),
         );
+
         return (
           await harness.sessions.start({
             ownerId,
@@ -584,11 +651,13 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           })
         ).agentId;
       };
+
       try {
         const [settingsRow] = await harness.db
           .select({ value: settingsTable.value })
           .from(settingsTable)
           .where(eq(settingsTable.key, 'tool_result_settings'));
+
         const { previewChars, storeFromChars } = parseSettingsValue(
           'tool_result_settings',
           settingsRow?.value,
@@ -603,12 +672,15 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           overflowed: true,
           lastInputTokens: DEFAULT_USAGE.inputTokens,
         });
+
         const texts = resultTexts(await historyOf(harness, recoverId, ownerId));
         expect(texts).toHaveLength(3);
+
         for (const text of texts) {
           expect(text.length).toBeGreaterThan(previewChars);
           expect(text.length).toBeLessThanOrEqual(storeFromChars);
         }
+
         compactionHeld.open();
         await recovering.called(4);
         await waitForTaskStatus(harness, recoverId, ownerId, 'waiting');
@@ -616,10 +688,13 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         // Then: the overflowing call carried the results whole, the compaction call their starts with the cut
         // count, and the history keeps them whole for the user
         const [, overflowed, compacting, afterCompaction] = recovering.calls;
+
         expect(toolOutputs(overflowed?.messages ?? [])).toEqual(
           texts.map((text) => expect.stringContaining(escaped(text))),
         );
+
         const previews = toolOutputs(compacting?.messages ?? []);
+
         expect(previews).toEqual(
           texts.map((text) =>
             expect.stringContaining(
@@ -629,11 +704,15 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             ),
           ),
         );
-        for (const [index, preview] of previews.entries())
+
+        for (const [index, preview] of previews.entries()) {
           expect(preview).not.toContain(escaped(texts[index] ?? ''));
+        }
+
         expect(
           resultTexts(await historyOf(harness, recoverId, ownerId)),
         ).toEqual(texts);
+
         // Then: the next model call reads the summary, and the answer clears the mark
         expect(inputLines(afterCompaction?.messages ?? []).slice(0, 2)).toEqual(
           [
@@ -641,6 +720,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
             'user: [event] compacted',
           ],
         );
+
         expect(
           historyLines(await historyOf(harness, recoverId, ownerId)).slice(-3),
         ).toEqual([
@@ -648,6 +728,7 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           'event: compacted',
           'model_answer: answer after the overflow []',
         ]);
+
         expect((await markOf(recoverId))?.overflowed).toBe(false);
 
         // When: a later call overflows again; Then: it is a first overflow again, compacted, not a failure
@@ -656,8 +737,10 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           ownerId,
           text: 'one more question',
         });
+
         await recovering.called(7);
         await waitForTaskStatus(harness, recoverId, ownerId, 'waiting');
+
         expect(
           historyLines(await historyOf(harness, recoverId, ownerId)).slice(-4),
         ).toEqual([
@@ -666,11 +749,13 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           'event: compacted',
           'model_answer: answer after the second overflow []',
         ]);
+
         expect((await markOf(recoverId))?.overflowed).toBe(false);
 
         // Row B - When: the overflow comes back after the compaction, or the compaction itself overflows
         for (const [index, row] of rowB.entries()) {
           const agentId = await start(row.agent, row.task);
+
           const failed = await waitForTaskStatus(
             harness,
             agentId,
@@ -681,17 +766,21 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
           // Then: the agent fails with context_overflow after at most one compaction, with no call after the last overflow
           expect(failed.failure?.reason).toBe('context_overflow');
           expect(failingScripts[index]?.calls).toHaveLength(row.calls);
+
           const lines = historyLines(
             await historyOf(harness, agentId, ownerId),
           );
+
           expect(
             lines.filter((line) => line.startsWith('compaction: ')),
           ).toHaveLength(row.compactions);
+
           expect(lines.at(-1)).toBe('event: failed context_overflow');
         }
 
         // Row C - When: another 400 answers the call after the reads
         const otherId = await start(OTHER_AGENT, otherTask);
+
         const ended = await waitForTaskStatus(
           harness,
           otherId,
@@ -702,12 +791,15 @@ describe('runtime-fixes / steps - an interrupted answer stays in the history, an
         // Then: the agent fails as today: no compaction call, no mark
         expect(ended.failure?.reason).toBe('model_error');
         expect(other.calls).toHaveLength(2);
+
         const otherLines = historyLines(
           await historyOf(harness, otherId, ownerId),
         );
+
         expect(
           otherLines.filter((line) => line.startsWith('compaction: ')),
         ).toEqual([]);
+
         expect(otherLines.at(-1)).toBe('event: failed model_error');
         expect((await markOf(otherId))?.overflowed).toBe(false);
       } finally {

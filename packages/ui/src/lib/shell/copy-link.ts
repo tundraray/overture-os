@@ -12,11 +12,13 @@ export async function copyLink(
     await navigator.clipboard.writeText(
       new URL(path, window.location.origin).href,
     );
+
     return true;
   } catch (error) {
     logger.warn('copying a link failed', {
       error: error instanceof Error ? error.name : 'unknown',
     });
+
     return false;
   }
 }

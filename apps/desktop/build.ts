@@ -5,10 +5,13 @@ import { build as bundle, type BuildOptions } from 'esbuild';
 import { build as buildRenderer } from 'vite';
 
 const packaging = process.argv[2] === '--package';
+
 const address = packaging
   ? process.argv[3]
   : (process.argv[2] ?? 'http://localhost:3000');
+
 if (!address) throw new Error('Provide the Web origin after --package.');
+
 const server = new URL(address);
 const local = ['localhost', '127.0.0.1'].includes(server.hostname);
 if (
@@ -27,6 +30,7 @@ const bundled = {
   bundle: true,
   external: ['electron'],
 } satisfies BuildOptions;
+
 await bundle({
   ...bundled,
   entryPoints: ['src/main/index.ts'],
@@ -40,6 +44,7 @@ await bundle({
     'import.meta.url': 'moduleUrl',
   },
 });
+
 await bundle({
   ...bundled,
   entryPoints: ['src/preload/index.ts'],
@@ -67,18 +72,23 @@ await buildRenderer({
         if (
           log.code === 'MODULE_LEVEL_DIRECTIVE' &&
           log.message.includes('use client')
-        )
+        ) {
           return;
+        }
+
         forward(level, log);
       },
     },
   },
 });
+
 await copyFile(
   'src/renderer/visualization-frame.html',
   'dist/renderer/visualization-frame.html',
 );
+
 await copyFile('../web/public/icon-512.png', 'dist/renderer/assets/icon.png');
+
 for (const font of ['inter', 'geist-mono']) {
   await copyFile(
     `../../packages/ui/node_modules/@fontsource-variable/${font}/LICENSE`,

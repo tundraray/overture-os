@@ -69,12 +69,14 @@ const WidgetMessageSchema = z.object({
 
 function widgetMessageText(params: unknown): string | null {
   const blocks = WidgetMessageSchema.safeParse(params).data?.content ?? [];
+
   const text = blocks
     .flatMap((block) =>
       block.type === 'text' && block.text !== undefined ? [block.text] : [],
     )
     .join('\n')
     .trim();
+
   return text === '' ? null : text;
 }
 
@@ -127,18 +129,24 @@ function FailedBody({
 }) {
   const t = useTranslations('chat.mcpApp');
   const { announcer } = useShellServices();
+
   useEffect(() => {
-    if (noAccess)
+    if (noAccess) {
       announcer.getState().announce('chat.mcpApp.noAccess', { server });
-    else announcer.getState().announce('chat.mcpApp.failed', { name });
+    } else {
+      announcer.getState().announce('chat.mcpApp.failed', { name });
+    }
   }, [announcer, noAccess, name, server]);
-  if (noAccess)
+
+  if (noAccess) {
     return (
       <div className="text-muted-foreground flex h-30 items-center justify-center gap-2 px-3 text-ui">
         <LockIcon aria-hidden className="size-4 shrink-0" />
         <span>{t('noAccess', { server })}</span>
       </div>
     );
+  }
+
   return (
     <div className="flex h-30 flex-col items-center justify-center gap-2 px-3">
       <div className="flex items-center gap-2 text-ui">
@@ -160,10 +168,13 @@ function useFrameTitle(
   useEffect(() => {
     const element = body.current;
     if (element === null) return;
+
     const apply = () => {
-      for (const frame of element.querySelectorAll('iframe'))
+      for (const frame of element.querySelectorAll('iframe')) {
         frame.title = title;
+      }
     };
+
     apply();
     const observer = new MutationObserver(apply);
     observer.observe(element, { childList: true, subtree: true });
@@ -215,9 +226,11 @@ function useMcpAppWidget({
   // Every request of the page: a refused change puts the refusal line under the widget until the next call succeeds.
   const watchedFetch: typeof fetch = async (input, init) => {
     const method = RequestMethodSchema.safeParse(jsonBodyOf(init)).data?.method;
+
     try {
       const answer = await fetchThroughApi(input, init);
       if (method === 'tools/call') setRefused(false);
+
       return answer;
     } catch (error) {
       const reason = refusalOf(error);
@@ -233,11 +246,13 @@ function useMcpAppWidget({
           request: method,
           reason,
         });
+
         if (method === 'tools/call' && reason === 'not_read_only') {
           setRefused(true);
           announcer.getState().announce('chat.mcpApp.refused', { name });
         }
       }
+
       throw error;
     }
   };
@@ -245,10 +260,12 @@ function useMcpAppWidget({
   const handlers: McpAppBridgeHandlers = {
     openLink: ({ url }) => {
       const offered = offeredAddressOf(url);
-      if (offered === null)
+      if (offered === null) {
         throw new Error(
           'The widget asked to open an address a link may not open',
         );
+      }
+
       // One offered while the dialog is open is dropped.
       setAddress((current) => current ?? offered);
       return {};
@@ -256,8 +273,10 @@ function useMcpAppWidget({
     sendMessage: (params) => {
       const text = widgetMessageText(params);
       if (text === null) throw new Error('The widget message has no text');
-      if (placeText === null)
+      if (placeText === null) {
         throw new Error('This conversation takes no message now');
+      }
+
       placeText(text);
       announcer.getState().announce('chat.mcpApp.textInserted', { name });
       logger.info('mcp-app: text put in the message field', where);
@@ -271,6 +290,7 @@ function useMcpAppWidget({
         setFrameFailed(true);
         return;
       }
+
       // The page's own error text is its data: only that it happened is logged.
       logger.warn('mcp-app: widget reported an error', where);
     },
@@ -305,6 +325,7 @@ function useMcpAppWidget({
       ),
     }),
   );
+
   const Frame = renderer.render;
 
   return {
@@ -374,12 +395,14 @@ function McpAppCard({
   onOpen: ((name: string, button: HTMLElement) => void) | null;
 }) {
   const t = useTranslations('chat.mcpApp');
+
   const { name, label, rootRef, body, refusal, dialog } = useMcpAppWidget({
     part,
     serverId,
     agentId,
     fit: CARD_FIT,
   });
+
   return (
     <div className="my-3">
       <div
@@ -458,6 +481,7 @@ function McpAppTabWidget({
     agentId,
     fit: TAB_FIT,
   });
+
   return (
     <div
       ref={rootRef}
@@ -478,17 +502,22 @@ function McpAppTabWidget({
  */
 const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
   const serverId = getMcpAppFromToolPart(part)?.serverId;
+
   const agentId = useFeedSelector(
     (state) => (state.view === null ? null : feedAgentIdOf(state.view)),
     null,
   );
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const openTab = useOpenTab('mcp_app');
-  if (serverId === undefined || agentId === null)
+  if (serverId === undefined || agentId === null) {
     return <ToolFallback {...part} />;
+  }
+
   const onOpen =
     openTab === null || sourceKey === null
       ? null
@@ -503,6 +532,7 @@ const McpAppPart: FC<ToolCallMessagePartProps> = (part) => {
             },
             button,
           );
+
   return (
     <McpAppCard
       part={part}

@@ -39,6 +39,7 @@ export function useThreadComposerPlacement(): ComposerPlacement {
         aui.composer.setQuote(quote);
         document.getSelection()?.removeAllRanges();
       }
+
       focusShellTarget(target, logger);
       announcer.getState().announce('announce.quoteInComposer');
     },
@@ -46,10 +47,12 @@ export function useThreadComposerPlacement(): ComposerPlacement {
       const typed = aui.composer.getState().text;
       const next = typed === '' ? text : `${typed}\n${text}`;
       aui.composer.setText(next);
+
       // After the next paint the field holds the new text.
       requestAnimationFrame(() => {
         const field = shellTargetElement(target);
         if (!(field instanceof HTMLTextAreaElement)) return;
+
         field.focus();
         field.setSelectionRange(next.length, next.length);
       });

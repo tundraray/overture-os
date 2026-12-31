@@ -21,6 +21,7 @@ export type FileRoute = 'panel' | 'newTab' | 'download';
 function fileRouteOf(kind: FileKind, panelAvailable: boolean): FileRoute {
   if (kind === 'pdf') return 'newTab';
   if ((kind === 'image' || kind === 'text') && panelAvailable) return 'panel';
+
   return 'download';
 }
 
@@ -32,6 +33,7 @@ export function useFileDownload(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const t = useTranslations('chat.files');
+
   return (file) => {
     const fields = {
       fileId: file.id,
@@ -39,6 +41,7 @@ export function useFileDownload(): (file: FileSummary) => void {
       kind: file.kind,
       size: file.size,
     };
+
     apiClient.saveFile(file).then(
       () => logger.info('[web-files] file downloaded', fields),
       (error: unknown) => {
@@ -46,6 +49,7 @@ export function useFileDownload(): (file: FileSummary) => void {
           ...fields,
           ...describeApiError(error),
         });
+
         toast.error(t('downloadFailed', { name: file.name }));
       },
     );
@@ -61,29 +65,35 @@ export function useOpenPdf(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const t = useTranslations('chat.files');
+
   return (file) => {
     const fields = {
       fileId: file.id,
       kind: file.kind,
       size: file.size,
     };
+
     const fail = (error: unknown): void => {
       logger.warn('[web-files] pdf open failed', {
         ...fields,
         ...describeApiError(error),
       });
+
       toast.error(t('openFailed'));
     };
+
     const tab = window.open('', '_blank');
     if (tab === null) {
       fail(new Error('The browser did not open a tab'));
       return;
     }
+
     apiClient.readFile(file.id).then(
       (bytes) => {
         const url = URL.createObjectURL(
           new Blob([bytes], { type: file.mediaType }),
         );
+
         tab.opener = null;
         tab.location.href = url;
         // The tab keeps the document it navigated to: the page need not hold the bytes.
@@ -110,20 +120,25 @@ export function useOpenFile(): {
   const openTab = useOpenTab('file');
   const openPdf = useOpenPdf();
   const download = useFileDownload();
+
   const routeOf = (file: FileSummary): FileRoute =>
     fileRouteOf(file.kind, openTab !== null);
+
   return {
     routeOf,
     download,
     open: (threadId, file, button) => {
       const route = routeOf(file);
-      if (route === 'newTab') openPdf(file);
-      else if (route === 'panel' && openTab !== null)
+      if (route === 'newTab') {
+        openPdf(file);
+      } else if (route === 'panel' && openTab !== null) {
         openTab(
           { kind: 'file', fileId: file.id, threadId, name: file.name },
           button,
         );
-      else download(file);
+      } else {
+        download(file);
+      }
     },
   };
 }

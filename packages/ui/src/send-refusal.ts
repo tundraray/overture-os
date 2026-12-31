@@ -35,13 +35,17 @@ export function providerNotStarted(
   model: string | null,
   kind: RecordKind,
 ): string | null {
-  if (reason === 'model_not_configured')
+  if (reason === 'model_not_configured') {
     return t('library.providerNotStarted.model_not_configured', { kind });
+  }
+
   const known =
     reason === 'tools_not_supported'
       ? reason
       : ModelUnavailableReasonSchema.safeParse(reason).data;
+
   if (known === undefined) return null;
+
   return model === null
     ? t(`library.providerNotStarted.unnamed.${known}`, { kind })
     : t(`library.providerNotStarted.named.${known}`, {
@@ -57,11 +61,13 @@ export function modelNotStarted(
   kind: RecordKind,
   own: boolean,
 ): string {
-  if (model === null)
+  if (model === null) {
     return t(
       own ? 'library.notStarted.ownUnnamed' : 'library.notStarted.otherUnnamed',
       { kind },
     );
+  }
+
   return t(own ? 'library.notStarted.own' : 'library.notStarted.other', {
     kind,
     model: formatModel(model),
@@ -77,15 +83,19 @@ export function startRefusal(
   { kind, own }: { kind: RecordKind; own: boolean },
 ): { text: ReactNode; open: boolean } {
   const { reason, model = null } = error;
-  if (reason === 'record_unavailable')
+  if (reason === 'record_unavailable') {
     return { text: t('library.unavailable', { kind }), open: false };
+  }
+
   const byProvider = providerNotStarted(t, reason, model, kind);
   if (byProvider !== null) return { text: byProvider, open: true };
   if (
     model === null ||
     (reason !== 'model_not_allowed' && reason !== 'model_not_connected')
-  )
+  ) {
     return { text: failedText(t, 'save', error), open: false };
+  }
+
   return { text: modelNotStarted(t, model, kind, own), open: true };
 }
 
@@ -122,8 +132,10 @@ function modelRefusedReasonText(
   if (
     !isApiRequestError(error) ||
     error.code !== ThreadsErrorCodeSchema.enum.MODEL_REFUSED
-  )
+  ) {
     return null;
+  }
+
   const reason = ModelRefusedReasonSchema.safeParse(error.reason);
   return reason.success
     ? t(`modelChoice.reason.${modelRefusedKey(reason.data)}`)
@@ -144,8 +156,9 @@ export function modelChoiceFailureText(
 /** The text of a refused message that starts a test run: a running test run is named by a link to its conversation. */
 function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
   if (!isApiRequestError(error)) return failedText(t, 'test_run', error);
-  if (error.code === TrainingErrorCode.TRAINING_FORBIDDEN)
+  if (error.code === TrainingErrorCode.TRAINING_FORBIDDEN) {
     return t('library.testRun.forbidden');
+  }
   if (
     error.code === TrainingErrorCode.TEST_RUN_RUNNING &&
     error.testRun !== undefined
@@ -156,6 +169,7 @@ function testRunRefused(t: ErrorsTranslator, error: unknown): ReactNode {
       link: (children) => runningLink(running.id, children),
     });
   }
+
   return failedText(t, 'test_run', error);
 }
 
@@ -181,15 +195,19 @@ export function sendRefusalText(
   if (isMaterialClosed(error)) return t('materialClosed');
   if (where === 'test_run') return testRunRefused(t, error);
   if (!isApiRequestError(error) || error.code === undefined) return null;
+
   const { code, reason, testRun } = error;
   if (where === 'message') {
     const text = trainerRefusal(t, { code, reason, testRun }, 'send', name);
     if (text !== null) return text;
   }
+
   switch (code) {
     case LibraryErrorCode.RECORD_NOT_FOUND:
-      if (kind === 'skill' && name !== undefined)
+      if (kind === 'skill' && name !== undefined) {
         return t('library.skillGone', { name });
+      }
+
       // Without a kind the message carried several records, and the refusal does not say which is gone.
       return kind === undefined
         ? t('library.oneGone')

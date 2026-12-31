@@ -20,8 +20,10 @@ async function save({
   defaultMaxTurns: string;
 }): Promise<void> {
   const turns = parseDecimal(defaultMaxTurns);
-  if (turns === null)
+  if (turns === null) {
     throw new Error('Library settings: the limit was sent unchecked');
+  }
+
   await systemLibraryApi.saveSettings({ defaultMaxTurns: turns });
 }
 

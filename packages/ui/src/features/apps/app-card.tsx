@@ -52,8 +52,10 @@ export function appCardView(
   { appId, stage, saved }: AppBuildData,
   live: RecordSummary | null | undefined,
 ): AppCardView {
-  if (appId !== null && live === null)
+  if (appId !== null && live === null) {
     return { state: 'gone', line: { key: 'unavailable' } };
+  }
+
   switch (stage) {
     case 'building':
     case 'fixing':
@@ -68,13 +70,16 @@ export function appCardView(
       };
     case 'not_saved':
     case 'stopped': {
-      if (appId === null)
+      if (appId === null) {
         return {
           state: 'failed',
           line: { key: stage === 'stopped' ? 'buildStopped' : 'notBuilt' },
         };
+      }
+
       const openVersion = live?.version ?? saved?.version;
       if (openVersion === undefined) return { state: 'loading', line: null };
+
       return {
         state: 'failed',
         line: {
@@ -93,6 +98,7 @@ function useListCatchUp(
 ): void {
   const { libraryIndex } = useShellServices();
   const behind = saved !== undefined && listed !== undefined && listed < saved;
+
   useEffect(() => {
     if (behind) void libraryIndex.refresh();
   }, [behind, saved, libraryIndex]);

@@ -6,12 +6,15 @@ import { useEffect, useRef, type ReactNode } from 'react';
 export function FormError({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const focusedText = useRef<string | null>(null);
+
   useEffect(() => {
     const text = ref.current?.textContent ?? null;
     if (text === focusedText.current) return;
+
     focusedText.current = text;
     ref.current?.focus();
   });
+
   return (
     <div
       ref={ref}

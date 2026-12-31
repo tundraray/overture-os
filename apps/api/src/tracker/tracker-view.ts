@@ -43,6 +43,7 @@ export function whenOf({
 /** A conversation without a title is of a project closed to the user and names nothing. */
 function chatOf(id: string, title: string | null, open: boolean): TrackerChat {
   if (title === null) return { deleted: true, id: null, title: null };
+
   return open ? { deleted: false, id, title } : { deleted: true, id, title };
 }
 
@@ -117,6 +118,7 @@ export function toSummary(reading: TaskReading): TrackerTaskSummary {
     row: { task, ...joined },
     lastRun,
   } = reading;
+
   return {
     id: task.id,
     title: task.title,

@@ -25,14 +25,17 @@ export function ThemeSync({ currentUser }: { currentUser: CurrentUserStore }) {
 
   useEffect(() => {
     if (decided.current || user === null) return;
+
     decided.current = true;
     const theme = effectiveTheme(user);
     const page = readTheme();
     if (theme === page) return;
+
     logger.info('theme: profile theme differs from the page, applying', {
       page,
       theme,
     });
+
     chooseTheme(theme);
   }, [user]);
 

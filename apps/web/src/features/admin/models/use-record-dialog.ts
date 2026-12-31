@@ -6,6 +6,7 @@ export function useRecordDialog<Item>() {
     open: false,
     record: null,
   });
+
   return {
     ...state,
     /** `null` opens the dialog for a new record. */

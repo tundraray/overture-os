@@ -68,10 +68,12 @@ export const searchOrdersTool = defineTool({
           (args.paymentMethod === undefined ||
             order.paymentMethod === args.paymentMethod),
       );
+
     const page = pageOf(matched, args, dataset);
     if (typeof page === 'string') {
       return page;
     }
+
     return {
       snapshot: dataset.snapshot,
       orders: page.items,

@@ -66,6 +66,7 @@ export function useOwnerActions(
               id,
               ...describeApiError(cause),
             });
+
             return <FormError>{t('failed')}</FormError>;
           }}
         />
@@ -86,6 +87,7 @@ export function useDocumentDownload(): (
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const t = useTranslations('chat.files');
+
   return async (id, title) => {
     try {
       const { text } = await apiClient.getDocument(id);
@@ -95,6 +97,7 @@ export function useDocumentDownload(): (
         id,
         ...describeApiError(error),
       });
+
       toast.error(t('downloadFailed', { name: title }));
     }
   };

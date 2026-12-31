@@ -44,16 +44,19 @@ export async function writtenTurn(
   taskId: string,
 ): Promise<readonly HistoryEntry[]> {
   let entries: HistoryEntry[] = [];
+
   for (;;) {
     const page = await history.cardsPageBefore(
       taskId,
       entries[0]?.seq,
       PAGE_ENTRIES,
     );
+
     entries = [...page, ...entries];
     const previousEnd = Math.max(lastTurnEnd(entries), inheritedEnd(entries));
-    if (previousEnd > 0 || page.length < PAGE_ENTRIES)
+    if (previousEnd > 0 || page.length < PAGE_ENTRIES) {
       return entries.filter(({ seq }) => seq > previousEnd);
+    }
   }
 }
 
@@ -70,6 +73,7 @@ function isAtRest(entries: readonly NewHistoryEntry[]): boolean {
         : [],
     ),
   );
+
   return (
     !owesAnswer(entries) &&
     entries.every(
@@ -88,6 +92,7 @@ function fromMessageAtRest(
     (entry, index) =>
       entry.kind === 'user_message' && isAtRest(turn.slice(0, index)),
   );
+
   return start === -1 ? turn : turn.slice(start);
 }
 
@@ -96,6 +101,7 @@ const reportersOf = (entries: readonly NewHistoryEntry[]): string[] =>
   entries.flatMap((entry) => {
     if (entry.kind === 'child_report') return [entry.content.agentId];
     if (entry.kind === 'notice') return entry.content.scriptId ?? [];
+
     return [];
   });
 
@@ -112,6 +118,7 @@ async function carriedBy(
   taskIds: readonly string[],
 ): Promise<ReadonlyMap<string, TrackerWork>> {
   if (taskIds.length === 0) return new Map();
+
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
   return new Map(
     tree
@@ -131,6 +138,7 @@ const grantingOf = (
       (reporter) => carried.get(reporter)?.grantingTaskIds,
     ),
   ]);
+
   return [...new Set(taskIds.filter((taskId) => taskId !== undefined))];
 };
 
@@ -155,11 +163,14 @@ export async function tasksOfTurn(
     const { grantingTaskIds = [], trackerTaskIds = [] } = agent.input;
     return { granting: grantingTaskIds, workingFor: trackerTaskIds };
   }
+
   const written = [
     ...(await writtenTurn(agent.history, ctx.rootId)),
     ...delivered,
   ];
+
   const carried = await carriedBy(agent, ctx, reportersOf(written));
+
   const workingFor = [
     ...new Set([
       ...written.flatMap((entry) => senderOf(entry) ?? []),
@@ -171,8 +182,10 @@ export async function tasksOfTurn(
 
   const turn = fromMessageAtRest(written);
   const opener = turn.find(({ kind }) => OPENING_KINDS.has(kind));
+
   const openedByTask =
     opener !== undefined && grantingOf([opener], carried).length > 0;
+
   return {
     granting: openedByTask ? grantingOf(turn, carried) : [],
     workingFor,

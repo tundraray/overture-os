@@ -36,14 +36,19 @@ export function syncUrlWithThread({
   const openThreadId = route.kind === 'chat' ? route.threadId : undefined;
   if (remoteId !== undefined) {
     const newChat = newChatTargetOf(route);
+
     const startedHere =
       newChat !== undefined && startedFrom[remoteId] === newChat;
+
     const path = threadPath(remoteId);
-    if ((openThreadId !== undefined || startedHere) && current !== path)
+    if ((openThreadId !== undefined || startedHere) && current !== path) {
       platform.replaceAddress(path);
+    }
+
     return;
   }
   if (openThreadId === undefined) return;
+
   platform.navigate(
     newChatPath(
       failure?.threadId === openThreadId ? failure.target : NEW_THREAD_TARGET,

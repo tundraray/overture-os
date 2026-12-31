@@ -55,17 +55,20 @@ export function ConnectionsSection() {
   const { address, replaceAddress, useSearch } = useAppPlatform();
   const headingId = useId();
   const { mcpConnections } = useShellServices();
+
   const read = useResource(
     mcpConnections.read,
     'mcp-connections',
     'account: mcp connections',
   );
+
   // The read on open gives the loading and error states; the rows come from the store, which keeps them current.
   const rows = useStore(mcpConnections, (state) => state.rows);
   const signIns = useStore(mcpConnections, (state) => state.signIns);
   const [failedServers, setFailedServers] = useState<readonly string[]>([]);
   const [failedUnknown, setFailedUnknown] = useState(false);
   const [focusServer, setFocusServer] = useState<string | null>(null);
+
   /**
    * The row whose token form is open, one at a time, so opening another drops what was typed in the first; `failed` —
    * its last save was refused.
@@ -74,6 +77,7 @@ export function ConnectionsSection() {
     server: string;
     failed: boolean;
   } | null>(null);
+
   const returned = useRef<McpConnectReturn | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const rowElements = useRef(new Map<string, HTMLElement>());
@@ -84,14 +88,17 @@ export function ConnectionsSection() {
     const clean = withoutMcpReturn(current);
     if (clean !== current) replaceAddress(clean);
   });
+
   // Read before the first load; a second run of the effect finds the address already clean and keeps the outcome.
   const takeReturn = useEffectEvent((): void => {
     const { searchParams } = new URL(address(), window.location.origin);
     const outcome = mcpConnectReturnOf(searchParams);
     if (outcome === null) return;
+
     returned.current = outcome;
     cleanAddress();
   });
+
   useEffect(() => takeReturn(), []);
 
   // An effect event: a change of the interface language must not read the connections again.
@@ -108,38 +115,49 @@ export function ConnectionsSection() {
       logger.warn('account: mcp connect returned without a server', {
         kind: outcome.kind,
       });
+
       setFailedUnknown(true);
       return;
     }
+
     logger.info('account: mcp connect returned', {
       kind: outcome.kind,
       server: outcome.server,
     });
-    if (outcome.kind === 'connected') noticeConnected(outcome.server);
-    else {
+
+    if (outcome.kind === 'connected') {
+      noticeConnected(outcome.server);
+    } else {
       const { server } = outcome;
       setFailedServers((failed) => [...failed, server]);
     }
+
     setFocusServer(outcome.server);
   });
+
   /** An outcome from the address names a server of the list, or none. */
   const applyAddressReturn = useEffectEvent(
     (outcome: McpConnectReturn): void => {
       if (
         outcome.server === null ||
         rows.some((row) => row.server === outcome.server)
-      )
+      ) {
         applyReturn(outcome);
+      }
     },
   );
+
   // Each outcome applies once, when the list is read. A layout effect: it shows in the same paint as the list.
   useLayoutEffect(() => {
     if (read.status !== 'ready') return;
+
     const outcome = returned.current;
     returned.current = null;
     if (outcome !== null) applyAddressReturn(outcome);
-    for (const signIn of mcpConnections.takeSignInOutcomes())
+
+    for (const signIn of mcpConnections.takeSignInOutcomes()) {
       applyReturn(signIn);
+    }
   }, [read.status, signIns, mcpConnections]);
 
   const load: Load =
@@ -150,8 +168,10 @@ export function ConnectionsSection() {
   // The focus goes to the row's first button, or to the section's heading when the row or the list is not there. A frame
   // later than the page's own focus on its `h1` or this heading, which is also deferred by a frame, so the row wins.
   const focusTarget = focusServer ?? addressServer;
+
   useEffect(() => {
     if (focusTarget === null || load.status === 'loading') return;
+
     const frame = requestAnimationFrame(() => {
       const row = rowElements.current.get(focusTarget);
       const action = row === undefined ? null : firstAction(row);
@@ -159,6 +179,7 @@ export function ConnectionsSection() {
       setFocusServer(null);
       cleanAddress();
     });
+
     return () => cancelAnimationFrame(frame);
   }, [focusTarget, load.status]);
 
@@ -301,6 +322,7 @@ function ConnectionRow({
   const [disconnecting, setDisconnecting] = useState(false);
   const badge = BADGES[row.status];
   const connected = row.status === 'connected';
+
   // A connection that renews itself has nothing to sign in for again.
   const signIn =
     row.mode === 'oauth' &&
@@ -310,9 +332,11 @@ function ConnectionRow({
   const focused = useRef<{ element: HTMLElement; row: HTMLElement } | null>(
     null,
   );
+
   useLayoutEffect(() => {
     const held = focused.current;
     if (held === null || held.element.isConnected) return;
+
     focused.current = null;
     firstAction(held.row)?.focus();
   }, [row]);
@@ -320,15 +344,19 @@ function ConnectionRow({
   async function disconnect(): Promise<void> {
     const { server } = row;
     setDisconnecting(true);
+
     try {
       await mcpConnections.disconnect(server);
+
       logger.info('account: mcp account disconnected', {
         server,
         mode: row.mode,
       });
+
       onForgetFailure();
       // The focused "Disconnect" is replaced by "Connect": focus follows to it instead of falling to the body.
       onFocusRow();
+
       toast.success(
         // An ended connection has no token left to remove.
         t(
@@ -343,6 +371,7 @@ function ConnectionRow({
         server,
         ...describeApiError(error),
       });
+
       toast.error(t('disconnectFailed', { server }));
     } finally {
       setDisconnecting(false);
@@ -447,6 +476,7 @@ function SignInAction({
   /** The link was followed, and the page is about to leave. */
   const [connecting, setConnecting] = useState(false);
   const pending = 'begin' in signIn ? signIn.pending : connecting;
+
   const label = (
     <>
       {pending && <LoaderCircle className="animate-spin" aria-hidden />}
@@ -456,7 +486,7 @@ function SignInAction({
     </>
   );
 
-  if ('href' in signIn)
+  if ('href' in signIn) {
     return (
       <a
         href={signIn.href}
@@ -477,6 +507,8 @@ function SignInAction({
         {label}
       </a>
     );
+  }
+
   return (
     <>
       <Button
@@ -487,6 +519,7 @@ function SignInAction({
         aria-disabled={pending || undefined}
         onClick={() => {
           if (pending) return;
+
           onConnect();
           void signIn.begin();
         }}
@@ -521,6 +554,7 @@ function ConnectionTerm({
   const format = useFormatter();
   const at = row.status === 'ended' ? row.endedAt : row.expiresAt;
   if (at === null && row.tasks.length === 0) return null;
+
   const names = row.tasks.map((name) => t('taskName', { name })).join(', ');
   return (
     <div className="flex flex-col text-caption font-medium break-words text-muted-foreground">
@@ -572,10 +606,12 @@ function TokenForm({
   /** The token leaves the field at once; it lives only in this call. */
   async function save(): Promise<void> {
     if (saving || empty) return;
+
     const sent = token;
     setToken('');
     setSaving(true);
     onFailed(false);
+
     try {
       await mcpConnections.saveToken(server, sent);
       logger.info('account: mcp token saved', { server });
@@ -587,6 +623,7 @@ function TokenForm({
         server,
         ...describeApiError(error),
       });
+
       onFailed(true);
     } finally {
       setSaving(false);

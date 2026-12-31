@@ -23,12 +23,14 @@ export function ItemPage<T>({
   children: (data: T) => ReactNode;
 }) {
   if (isNotFound(error)) return <ThreadNotice variant="item-not-found" />;
-  if (data === undefined)
+  if (data === undefined) {
     return status === 'error' ? (
       <ThreadNotice variant="item-load-error" onRetry={reload} />
     ) : (
       <ItemPageLoading />
     );
+  }
+
   return <LoadedItem>{children(data)}</LoadedItem>;
 }
 

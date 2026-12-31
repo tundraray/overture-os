@@ -55,11 +55,13 @@ export function CommandPalette({ feed, chatTasks, placeShown }: PaletteProps) {
   const { closeShellDialog } = useShellActions();
   const { paletteSearch } = useShellServices();
   const [step, setStep] = useState<PaletteStep | null>(null);
+
   const close = () => {
     closeShellDialog();
     setStep(null);
     paletteSearch.clear();
   };
+
   return (
     <PaletteDialog
       open={open}
@@ -105,16 +107,20 @@ function PaletteBody({
   const { mainRemoteId } = useMainViewState();
   const itemId = useAuiState((s) => s.threadListItem.id);
   const title = useAuiState((s) => s.threadListItem.title);
+
   const archived = useFeedSelector(
     (state) =>
       state.view?.kind === 'thread' && state.view.thread.archivedAt !== null,
     false,
   );
+
   const runOfThread = useFeedSelector(selectRun, null);
+
   const compactable = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.chat.compactable,
     false,
   );
+
   const panelThreadId = useStore(services.panel, (state) => state.threadId);
   const panelOpen = useStore(services.panel, (state) => state.open);
   const documents = useThreadDocuments(panelThreadId);
@@ -130,17 +136,22 @@ function PaletteBody({
   const [nameError, setNameError] = useState(false);
 
   const inChat = placeShown && isChatRoute(route);
+
   const remoteId =
     placeShown && route.kind === 'chat' ? mainRemoteId : undefined;
+
   const assistant = useIsAssistant(remoteId);
+
   const sectionId =
     remoteId === undefined
       ? null
       : (sections.find((section) => section.threadIds.includes(remoteId))?.id ??
         null);
+
   const views: PanelTab[] = inChat
     ? menuViews({ chatTasks, documents, run: runOfThread, assistant })
     : [];
+
   const sidebarOpen = sidebar.isMobile ? sidebar.openMobile : sidebar.open;
 
   const groups = paletteGroups({
@@ -187,8 +198,10 @@ function PaletteBody({
         }
       case 'go': {
         const { target } = command;
-        if (typeof target !== 'string')
+        if (typeof target !== 'string') {
           return adminTitles.section(target.admin);
+        }
+
         return target === 'account'
           ? t('userMenu.myAccess')
           : t(`sidebar.${target}`);
@@ -205,12 +218,16 @@ function PaletteBody({
 
   // One announcement per query once its search answers (command-palette.md, Accessibility).
   const announced = useRef<string | null>(null);
+
   useEffect(() => {
     if (!searching || search.status !== 'ready') return;
+
     const q = search.query.trim();
     if (announced.current === q) return;
+
     announced.current = q;
     const count = search.matches.length;
+
     services.announcer
       .getState()
       .announce(
@@ -238,6 +255,7 @@ function PaletteBody({
       onRun(() => void services.places.createSectionWith(threadId, name));
       return;
     }
+
     // The same path as the list's rename field: the runtime renames and rolls back on a refusal.
     onRun(() => {
       if (name !== title) aui.threads.item({ id: itemId }).rename(name);
@@ -255,12 +273,14 @@ function PaletteBody({
   });
 
   const inputValue = step === null ? query : stepText;
+
   const onInputValue = (value: string): void => {
     if (step === null) {
       setQuery(value);
       services.paletteSearch.setQuery(value);
       return;
     }
+
     setStepText(value);
     if (value.trim() !== '') setNameError(false);
   };

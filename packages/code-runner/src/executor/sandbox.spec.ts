@@ -17,7 +17,7 @@ const LIMITS: RunLimits = { timeoutMs: 300, memoryMb: 8, resultMaxBytes: 1024 };
  * took longer than 0.3 s and ended as a timeout. Below the 5 s of the test itself, so a stalled run still
  * fails with the sandbox's own reason.
  */
-const ROOMY_TIMEOUT_MS = 4_000;
+const ROOMY_TIMEOUT_MS = 4000;
 
 let quickJs: QuickJSWASMModule;
 
@@ -34,6 +34,7 @@ interface Run {
 
 async function run(script: string, limits: RunLimits = LIMITS): Promise<Run> {
   const output: string[] = [];
+
   const end = await runScript({
     script,
     input: null,
@@ -46,6 +47,7 @@ async function run(script: string, limits: RunLimits = LIMITS): Promise<Run> {
       output: (line) => output.push(line),
     },
   });
+
   return { end, output };
 }
 
@@ -222,10 +224,12 @@ describe('a script stops at every limit with its reason', () => {
 
       expect(result.end).toEqual(end);
       expect(result.output.at(-1)).toBe(lastOutput);
+
       const outputBytes = result.output.reduce(
         (sum, line) => sum + Buffer.byteLength(line, 'utf8') + 1,
         0,
       );
+
       expect(outputBytes).toBeGreaterThanOrEqual(outputAtLeast);
       expect(outputBytes).toBeLessThanOrEqual(16 * 1024);
     },

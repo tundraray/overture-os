@@ -50,9 +50,11 @@ export async function orOnFailure<P>(
   } catch (error) {
     return function ScreenNotLoaded() {
       const logger = useLogger();
+
       useEffect(() => {
         logger.warn('web: code of a screen not loaded', { error });
       }, [logger]);
+
       return <Fallback />;
     };
   }
@@ -66,6 +68,7 @@ export function lazyScreen<P extends object>(
   const Screen = lazy(async () => ({
     default: await orOnFailure(load(), Fallback),
   }));
+
   return function LazyScreen(props) {
     return (
       <Suspense fallback={<Loading />}>

@@ -31,6 +31,7 @@ export const useCopyToClipboard = ({
     if (!value) return;
 
     const scopeGeneration = scopeGenerationRef.current;
+
     try {
       // No clipboard outside a secure context: the call throws and lands in the catch.
       await navigator.clipboard.writeText(value);
@@ -38,9 +39,11 @@ export const useCopyToClipboard = ({
       logger.warn('copying to the clipboard failed', {
         error: error instanceof Error ? error.name : 'unknown',
       });
+
       toast.error(t('copyFailed'));
       return;
     }
+
     if (scopeGeneration !== scopeGenerationRef.current) return;
 
     showCopied();

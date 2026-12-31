@@ -37,10 +37,12 @@ export function AppSendCard({
   const tAgents = useTranslations('agents.decision');
   const format = useFormatter();
   const { announcer } = useShellServices();
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'confirm',
     undefined
   >(onConfirm);
+
   const cardRef = useRef<HTMLDivElement>(null);
   const { message, context } = pending.message;
   const name = record.name;

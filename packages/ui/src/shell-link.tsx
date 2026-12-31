@@ -41,8 +41,10 @@ export function ShellLink({ href, onNavigate, ...props }: AppLinkProps) {
       leaveGuard === undefined ||
       actions === null ||
       !isHeld(leaveGuard.getState())
-    )
+    ) {
       return;
+    }
+
     event.preventDefault();
     actions.leaveTo(href);
   };

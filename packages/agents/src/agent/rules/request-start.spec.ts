@@ -48,6 +48,7 @@ function message(
 }
 
 const told = (from: StateSection): ToldSection => ({ ...from, gone: false });
+
 const MEMORY_GONE: ToldSection = {
   key: 'memory',
   text: 'No longer in effect: "Your memory index:". What it said before no longer applies.',
@@ -220,6 +221,7 @@ describe('the model reads only the platform messages newer than the start', () =
     createdAt: AT,
     content: { event: 'continued', reason: null, model: null },
   });
+
   const entries = [
     message(1, [told(TASKS)]),
     event(2),

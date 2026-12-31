@@ -29,7 +29,9 @@ export function subtrees(
     const isInside =
       inside.has(task.taskId) ||
       (task.parentId !== null && inside.has(task.parentId));
+
     if (isInside) inside.add(task.taskId);
+
     return isInside;
   });
 }
@@ -56,16 +58,22 @@ export function assignmentScope(
   taskId: string,
 ): (WorkScope & { readonly leads: readonly [TreeTaskRow] }) | undefined {
   const runs = tree.filter((task) => task.parentId === task.rootId);
+
   const top = runs.find((run) =>
     subtrees(tree, [run.taskId]).some((task) => task.taskId === taskId),
   );
+
   if (top === undefined) return undefined;
+
   const key = assignmentKey(top);
+
   const sameAssignment = runs.filter(
     (run) => key !== null && assignmentKey(run) === key,
   );
+
   const lead = sameAssignment.at(-1);
   if (lead === undefined) return undefined;
+
   return {
     leads: [lead],
     tasks: subtrees(tree, [lead.taskId]),
@@ -81,6 +89,7 @@ export function unitedScope(scopes: readonly WorkScope[]): WorkScope {
   const once = (tasks: readonly TreeTaskRow[]): TreeTaskRow[] => [
     ...new Map(tasks.map((task) => [task.taskId, task])).values(),
   ];
+
   return {
     leads: once(scopes.flatMap(({ leads }) => leads)),
     tasks: once(scopes.flatMap(({ tasks }) => tasks)),
@@ -96,10 +105,13 @@ export const agentsAmong = (leads: WorkScope['leads']): TreeTaskRow[] =>
 export function directionsOf({ leads, tasks }: WorkScope): TreeTaskRow[] {
   const leadIds = new Set(leads.map(({ taskId }) => taskId));
   const latest = new Map<string, TreeTaskRow>();
+
   for (const task of tasks) {
     const key = assignmentKey(task);
-    if (key !== null && task.parentId !== null && leadIds.has(task.parentId))
+    if (key !== null && task.parentId !== null && leadIds.has(task.parentId)) {
       latest.set(key, task);
+    }
   }
+
   return [...latest.values()];
 }

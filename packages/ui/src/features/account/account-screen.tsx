@@ -33,6 +33,7 @@ export function AccountScreen() {
   const focusOnOpen = useEffectEvent(() =>
     focusShellTarget(focusTargetOf(address()), logger),
   );
+
   useEffect(() => focusOnOpen(), []);
 
   return (

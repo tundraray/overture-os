@@ -51,6 +51,7 @@ export class TrainingsRepository {
       .select()
       .from(trainings)
       .where(eq(trainings.id, id));
+
     return row;
   }
 
@@ -66,6 +67,7 @@ export class TrainingsRepository {
           inArray(runtimeTasks.status, unfinished),
         ),
       );
+
     return rows.map((row) => row.training);
   }
 
@@ -97,6 +99,7 @@ export class TrainingsRepository {
           seesTree(runtimeTasks.rootId, viewerId),
         ),
       );
+
     return rows.map((row) => row.id);
   }
 
@@ -119,6 +122,7 @@ export class TrainingsRepository {
         ),
       )
       .limit(1);
+
     return row;
   }
 
@@ -138,6 +142,7 @@ export class TrainingsRepository {
       )
       .orderBy(desc(runtimeTasks.createdSeq))
       .limit(1);
+
     return row?.training;
   }
 
@@ -219,6 +224,7 @@ export class TrainingsRepository {
       .set(agent)
       .where(and(eq(trainings.id, id), isNull(trainings.agentId)))
       .returning({ id: trainings.id });
+
     return changed.length > 0;
   }
 
@@ -229,6 +235,7 @@ export class TrainingsRepository {
       .set({ cappedAt: new Date() })
       .where(and(eq(trainings.id, id), isNull(trainings.cappedAt)))
       .returning({ id: trainings.id });
+
     return changed.length > 0;
   }
 }

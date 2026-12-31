@@ -61,12 +61,14 @@ export function unseenEntries(
   const recent = recentEntries(entries);
   const seen = recent.findIndex((entry) => entry.id === user.newsSeenId);
   const created = new Date(user.createdAt);
+
   // The release day is a calendar day, so the creation day is the one on the user's own calendar.
   const createdDay = [
     created.getFullYear(),
     String(created.getMonth() + 1).padStart(2, '0'),
     String(created.getDate()).padStart(2, '0'),
   ].join('-');
+
   return (seen === -1 ? recent : recent.slice(0, seen)).filter(
     (entry) => entry.date >= createdDay,
   );

@@ -34,6 +34,7 @@ function holderQuery(
 ): GrantHolderQuery {
   if (roleId !== undefined && userId === undefined) return { roleId };
   if (userId !== undefined && roleId === undefined) return { userId };
+
   throw apiError(
     400,
     'VALIDATION_FAILED',

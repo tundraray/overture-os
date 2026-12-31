@@ -95,10 +95,13 @@ export class AccessService implements AccessGate {
         ownerActive: false,
         durationMs: Date.now() - startedAt,
       });
+
       return { kind: 'owner_disabled' };
     }
+
     const { grants, superAdmin } = await this.grantRowsOf(ownerId);
     const access = effectiveAccess(grants);
+
     // Not a verdict on any tool: the owner is active and this many grants were read; tools are refused one by one.
     this.logger.info('tool access checked', {
       ownerId,
@@ -107,6 +110,7 @@ export class AccessService implements AccessGate {
       grantsRead: grants.length,
       durationMs: Date.now() - startedAt,
     });
+
     return {
       kind: 'allowed',
       allows: (tool) => {
@@ -120,6 +124,7 @@ export class AccessService implements AccessGate {
             state,
           });
         }
+
         return state === 'available';
       },
     };
@@ -142,12 +147,15 @@ export class AccessService implements AccessGate {
     const catalogued = await this.findModel(model);
     const access = await this.accessOf(ownerId);
     const modelAccess = access.model(model);
+
     const quotaUsd =
       modelAccess.allowed && !platformSpend ? modelAccess.quotaUsd : null;
+
     const spentUsd =
       active && catalogued !== undefined && quotaUsd !== null
         ? await this.spentOn(ownerId, model, month)
         : 0;
+
     const verdict = modelVerdict({
       active,
       catalogued,
@@ -156,6 +164,7 @@ export class AccessService implements AccessGate {
       spentUsd,
       month,
     });
+
     this.logger.info('model access checked', {
       ownerId,
       model,
@@ -168,6 +177,7 @@ export class AccessService implements AccessGate {
         : [],
       durationMs: Date.now() - startedAt,
     });
+
     return verdict;
   }
 
@@ -183,19 +193,25 @@ export class AccessService implements AccessGate {
    */
   async embedding(ownerId: string | null): Promise<EmbeddingVerdict> {
     const startedAt = Date.now();
+
     const [active, model] = await Promise.all([
       ownerId === null ? true : this.identity.isActive(ownerId),
       this.defaultEmbeddingModel(),
     ]);
-    if (model !== undefined && model.purpose !== 'embedding')
+
+    if (model !== undefined && model.purpose !== 'embedding') {
       throw new Error(`default embedding model ${model.id} is a chat model`);
+    }
+
     const verdict = embeddingVerdict({ active, model });
+
     this.logger.info('embedding access checked', {
       ownerId,
       model: model?.id ?? null,
       verdict: verdict.kind === 'allowed' ? 'allowed' : verdict.reason,
       durationMs: Date.now() - startedAt,
     });
+
     return verdict;
   }
 
@@ -227,6 +243,7 @@ export class AccessService implements AccessGate {
     const startedAt = Date.now();
     const month = monthOf(this.clock.now());
     const { access, catalogue } = await this.allowedOf(ownerId);
+
     const [spend, readiness] =
       catalogue.length === 0
         ? [new Map<string, number>(), new Map<string, ProviderReadiness>()]
@@ -234,17 +251,21 @@ export class AccessService implements AccessGate {
             this.ledger.monthSpendByModel(ownerId, month),
             readinessOf([...new Set(catalogue.map((model) => model.provider))]),
           ]);
+
     // A model of a switched-off provider is not offered at all; a missing key still shows with its reason.
     const offered = catalogue.filter(
       (model) => readiness.get(model.provider) !== 'disabled',
     );
+
     const models = offered.map((model): MyModel => {
       const modelAccess = access.model(model.id);
       const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
       const spentUsd = spend.get(model.id) ?? 0;
       const providerReadiness = readiness.get(model.provider);
-      if (providerReadiness === undefined)
+      if (providerReadiness === undefined) {
         throw new Error(`no readiness of provider ${model.provider}`);
+      }
+
       return {
         model: model.id,
         name: model.name,
@@ -264,11 +285,13 @@ export class AccessService implements AccessGate {
         main: model.main,
       };
     });
+
     const startModel = await chainModel({
       versionModel: facts.chatModel,
       callerModel: null,
       defaultChatModel: () => this.defaultChatModel(),
     });
+
     this.logger.info('my access read', {
       ownerId,
       month,
@@ -281,6 +304,7 @@ export class AccessService implements AccessGate {
       startModel,
       durationMs: Date.now() - startedAt,
     });
+
     return { month, models, startModel };
   }
 
@@ -290,10 +314,12 @@ export class AccessService implements AccessGate {
     models: readonly string[],
   ): Promise<OverspentModel[]> {
     const month = monthOf(this.clock.now());
+
     const [access, spend] = await Promise.all([
       this.accessOf(ownerId),
       this.ledger.monthSpendByModel(ownerId, month),
     ]);
+
     return models.flatMap((model) => {
       const modelAccess = access.model(model);
       const quotaUsd = modelAccess.allowed ? modelAccess.quotaUsd : null;
@@ -317,19 +343,23 @@ export class AccessService implements AccessGate {
     const provider = modelProvider(choice.model);
     const verdict = await this.model(ownerId, choice.model, ownerId);
     const readiness = (await readinessOf([provider])).get(provider);
-    if (readiness === undefined)
+    if (readiness === undefined) {
       throw new Error(`no readiness of provider ${provider}`);
+    }
+
     const refusal = modelChoiceRefusal({
       verdict,
       readiness,
       reasoning: choice.reasoning,
     });
+
     this.logger.info('model choice checked', {
       ownerId,
       model: choice.model,
       reasoning: choice.reasoning,
       refusal,
     });
+
     return refusal;
   }
 
@@ -365,6 +395,7 @@ export class AccessService implements AccessGate {
       this.accessOf(ownerId),
       this.models.list(),
     ]);
+
     return {
       access,
       catalogue: allowedCatalogue(
@@ -382,11 +413,14 @@ export class AccessService implements AccessGate {
     ownerId: string,
   ): Promise<{ grants: GrantRow[]; superAdmin: boolean }> {
     if (!isUuid(ownerId)) return { grants: [], superAdmin: false };
+
     const held = await this.roles.ofUser(ownerId);
+
     const rows = await this.grants.ofUser(
       held.map((role) => role.id),
       ownerId,
     );
+
     return {
       grants: rows.map(toGrantRow),
       superAdmin: held.some((role) => role.builtinKind === 'super_admin'),

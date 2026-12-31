@@ -41,14 +41,17 @@ export function ScriptHead({
   inSkill?: boolean;
 }) {
   const t = useTranslations('library.scripts');
+
   const mono = (chunks: ReactNode) => (
     <span className="font-mono">{chunks}</span>
   );
+
   const caller = inSkill
     ? null
     : script.owner === null
       ? t('callerSelf')
       : t('callerSubagent', { name: script.owner });
+
   return (
     <>
       <div className="flex min-w-0 items-center gap-2">
@@ -96,14 +99,17 @@ export function AgentScriptChange({
   const t = useTranslations('library.scripts');
   const shown = after ?? before;
   if (shown === null) return null;
+
   const mark =
     before === null
       ? t('change.new')
       : after === null
         ? t('change.removed')
         : t('change.changed');
+
   const beforeParts = before === null ? null : scriptParts(before);
   const afterParts = after === null ? null : scriptParts(after);
+
   const block = (label: string, text: string | null) =>
     text !== null && (
       <div className="flex min-w-0 flex-col gap-1">
@@ -113,6 +119,7 @@ export function AgentScriptChange({
         </pre>
       </div>
     );
+
   return (
     <article aria-label={shown.name} className="flex flex-col gap-1 py-3">
       <ScriptHead script={shown} mark={mark} />
@@ -120,6 +127,7 @@ export function AgentScriptChange({
         const was = beforeParts?.[index].text ?? null;
         const now = afterParts?.[index].text ?? null;
         if (was === now) return null;
+
         return (
           <section
             key={part}

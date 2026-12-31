@@ -135,6 +135,7 @@ function useCallSources(callId: string) {
       s.message.parts.filter((part) => Reflect.get(part, 'callId') === callId),
     ),
   );
+
   return useMemo(
     () => parts.flatMap((part) => toolSourceOf(part) ?? []),
     [parts],
@@ -156,6 +157,7 @@ function useMarkedRoot(
         (step) => step.type === 'tool-call' && step.toolCallId === mark.callId,
       ),
   );
+
   return { ...useCallMarkProps(callId), open, onOpenChange: setOpen };
 }
 
@@ -178,22 +180,27 @@ export function ToolBlock({
   const createdAt = useAuiState((s) => s.message.createdAt.toISOString());
   const warn = useWarnUnknownToolValue();
   const { tools, common, chat } = useMessages();
+
   const { server, action, scriptName, toolTitle, labels, name } =
     toolCallNaming(tools, toolName, artifact);
+
   const plugin =
     action === null ? null : pluginName(common.builtinNames, action.plugin);
+
   const t = useTranslations('errors');
   const tChat = useTranslations('chat');
   const tAgents = useTranslations('agents');
   const tFormats = useTranslations('formats');
   const tDiff = useTranslations('common.textDiff');
   const isAction = action !== null;
+
   const edit = useMemo(() => {
     const change = isAction ? fileEditOf(toolName, args) : null;
     return change === null
       ? null
       : { path: change.path, diff: diffFileEdit(change.replace, change.text) };
   }, [isAction, toolName, args]);
+
   const command = isAction ? commandOf(toolName, args) : null;
 
   const outcome =
@@ -206,6 +213,7 @@ export function ToolBlock({
           : procedure.status === 'stopped'
             ? 'interrupted'
             : 'running';
+
   const look = OUTCOME_LOOK[view?.look ?? outcome];
 
   const outcomeText =
@@ -213,14 +221,17 @@ export function ToolBlock({
     (outcome === 'awaiting_confirmation' && QUESTION_TOOLS.has(toolName)
       ? tAgents('question.receipt.waiting')
       : tChat(`tool.outcome.${outcome}`));
+
   const connectServer = connectServerOf(toolName, server, args);
 
   const connectUrl =
     connectServer === null
       ? undefined
       : connections.find((row) => row.server === connectServer)?.url;
+
   const trial = server === null && toolName === TRY_SCRIPT_TOOL;
   const toolLabel = view?.title ?? title ?? name;
+
   const runCode = runCodeView(
     {
       tool: toolName,
@@ -230,14 +241,17 @@ export function ToolBlock({
     },
     tools,
   );
+
   const memoryDescription =
     server === null && MEMORY_TOOLS.some((name) => name === toolName)
       ? (MemoryArgsSchema.safeParse(args).data?.description ?? null)
       : null;
+
   const documentTitle =
     server === null && NOTEPAD_TOOLS.some((name) => name === toolName)
       ? notepadTitle(toolName, args, result)
       : null;
+
   /** The technical part of a titled MCP tool, or the bare server of an untitled one (tool-call.md, part 4). */
   const technicalName =
     server === null
@@ -247,6 +261,7 @@ export function ToolBlock({
         : server;
 
   const changes = view === undefined ? edit?.diff : view.changes;
+
   const detail =
     view?.subject?.text ??
     procedure?.description ??
@@ -260,13 +275,16 @@ export function ToolBlock({
     textField(artifact, 'fileName') ??
     connectServer ??
     technicalName;
+
   const format = useFormatter();
   const { at, time } = callTime(artifact, createdAt, format);
+
   // The library line reads the library list from the shell, so other blocks never mount it.
   const refusal =
     outcome === 'refused' && LIBRARY_TOOLS.has(toolName) ? (
       <LibraryRefusalLine toolName={toolName} args={args} artifact={artifact} />
     ) : null;
+
   const reason =
     refusal === null
       ? reasonLine(t, tChat, tAgents, {
@@ -289,10 +307,12 @@ export function ToolBlock({
     isAction && (look.showsResult || outcome === 'tool_error')
       ? folderResultOf(toolName, look.showsResult, result)
       : null;
+
   const shownResult =
     runCode !== null && (result === undefined || result === '')
       ? NO_RUN_VALUE
       : result;
+
   const resultText =
     view === undefined &&
     look.showsResult &&
@@ -305,16 +325,21 @@ export function ToolBlock({
 
   const output =
     runCode !== null && look.showsResult ? textField(artifact, 'output') : null;
+
   /** A training trial lists the tools it recorded. */
   const recorded =
     RecordedSchema.safeParse(field(artifact, 'recorded')).data ?? null;
+
   /** What the user answered to the card of a CLI's permission. */
   const decision = textField(artifact, 'decision');
+
   const savedRecord =
     ChipRecordSchema.safeParse(field(artifact, 'savedRecord')).data ?? null;
+
   /** A saved file has its own row. Other returned files open in the call details. */
   const file =
     FileSummarySchema.safeParse(field(artifact, 'file')).data ?? null;
+
   const sourceCount =
     sources.length > 0
       ? tFormats('sourceCount', { count: sources.length })

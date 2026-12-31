@@ -46,13 +46,17 @@ function targetOf(
   row: Pick<AccessGrantRow, 'targetKind' | 'server' | 'tool' | 'model'>,
 ): GrantRowTarget {
   const kind = row.targetKind as GrantTargetKind;
-  if (kind === 'server' && row.server !== null)
+  if (kind === 'server' && row.server !== null) {
     return { kind, server: row.server };
-  if (kind === 'server_read' && row.server !== null)
+  }
+  if (kind === 'server_read' && row.server !== null) {
     return { kind, server: row.server };
-  if (kind === 'tool' && row.server !== null && row.tool !== null)
+  }
+  if (kind === 'tool' && row.server !== null && row.tool !== null) {
     return { kind, server: row.server, tool: row.tool };
+  }
   if (kind === 'model' && row.model !== null) return { kind, model: row.model };
+
   throw new Error(`access_grants row has a broken ${row.targetKind} target`);
 }
 
@@ -60,6 +64,7 @@ function targetOf(
 function holderOf(row: Pick<AccessGrantRow, 'roleId' | 'userId'>): GrantHolder {
   if (row.roleId !== null) return { kind: 'role', id: row.roleId };
   if (row.userId !== null) return { kind: 'user', id: row.userId };
+
   throw new Error('access_grants row has a broken holder');
 }
 
@@ -83,8 +88,10 @@ export function toStoredGrant({
   modelName,
 }: AccessGrantWithModelName): StoredGrant {
   const target = targetOf(grant);
-  if (target.kind !== 'model')
+  if (target.kind !== 'model') {
     throw new Error(`grant ${grant.id} is a ${target.kind} level row`);
+  }
+
   return {
     id: grant.id,
     holder: holderOf(grant),

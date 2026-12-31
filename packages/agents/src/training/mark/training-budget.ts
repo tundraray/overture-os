@@ -52,12 +52,14 @@ export class TrainingBudget {
     readonly logger: Logger;
   }): Promise<void> {
     if ((await this.check(request)) === 'allowed') return;
+
     request.logger.warn('model call refused: training cap reached', {
       trainingId: request.trainingId,
       rootId: request.rootId,
       taskId: request.taskId,
       model: request.model,
     });
+
     throw new Error(`Training ${request.trainingId} reached its spending cap`);
   }
 
@@ -76,12 +78,16 @@ export class TrainingBudget {
     readonly ownerId: string;
   }): Promise<'allowed' | 'capped'> {
     const training = await this.trainings.find(trainingId);
-    if (training === undefined)
+    if (training === undefined) {
       throw new Error(`Training ${trainingId} has no training row`);
+    }
+
     const spentUsd = await this.modelCalls.sumTasks(
       runTasks(await this.tasks.listTree(rootId, ownerId), trainingId),
     );
+
     if (Number(spentUsd) < Number(training.capUsd)) return 'allowed';
+
     // The stop writes the trainer first and goes down the tree (runtime CLAUDE.md, row order); a child's end writes
     // up to the root, so the two can deadlock — `withTxRetry` repeats this transaction after `40P01`.
     const stoppedIds = await withTxRetry(
@@ -94,11 +100,14 @@ export class TrainingBudget {
       async () => {
         const stopped = await this.tasks.stop(trainingId, ownerId);
         // `stop` lists the trainer first only when this transaction stopped it.
-        if (stopped[0] === trainingId)
+        if (stopped[0] === trainingId) {
           await this.trainings.markCapped(trainingId);
+        }
+
         return stopped;
       },
     );
+
     this.logger.info('training cap reached', {
       trainingId,
       rootId,
@@ -108,6 +117,7 @@ export class TrainingBudget {
       stoppedIds,
       marked: stoppedIds[0] === trainingId,
     });
+
     return 'capped';
   }
 }

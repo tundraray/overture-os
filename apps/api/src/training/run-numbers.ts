@@ -28,6 +28,7 @@ export async function viewNumbers(
     tree,
     runId,
   );
+
   return {
     errors: Object.values(errors).reduce((total, count) => total + count, 0),
     toolCalls,

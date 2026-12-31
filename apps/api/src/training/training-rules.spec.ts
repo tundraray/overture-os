@@ -97,6 +97,7 @@ const side = {
   solved: 3,
   costPerSolved: 0.0033,
 };
+
 const outcome: AttemptOutcome = {
   assessed: 3,
   tasks: 3,
@@ -110,8 +111,10 @@ const outcome: AttemptOutcome = {
   threshold: 3,
   drop: 0.25,
 };
+
 const VERSION = '00000000-0000-4000-8000-000000000001';
 const OTHER = '00000000-0000-4000-8000-000000000002';
+
 const attempt = (
   round: number,
   versionId: string,
@@ -179,6 +182,7 @@ describe('activatableAttempt', () => {
       attempts,
       versionId: VERSION,
     });
+
     expect(found?.versionId === VERSION).toBe(allowed);
   });
 });

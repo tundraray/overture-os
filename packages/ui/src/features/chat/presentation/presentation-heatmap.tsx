@@ -13,11 +13,14 @@ type Heatmap = Extract<PresentBlock, { kind: 'heatmap' }>;
 export function PresentationHeatmap({ heatmap }: { heatmap: Heatmap }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
+
   const values = heatmap.matrix.flatMap(({ values }) =>
     values.filter((value): value is number => value !== null),
   );
+
   const min = Math.min(...values);
   const span = Math.max(...values) - min;
+
   const tint = (value: number) =>
     `color-mix(in oklab, var(--chart-1) ${Math.round(
       10 + (span === 0 ? 1 : (value - min) / span) * 70,

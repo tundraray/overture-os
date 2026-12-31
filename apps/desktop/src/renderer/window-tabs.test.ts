@@ -23,6 +23,7 @@ const PROJECT = projectPath('p');
 const keyOf = (tabs: WindowTabs, address: string): string => {
   const tab = tabs.getState().tabs.find((each) => each.address === address);
   if (tab === undefined) throw new Error(`No tab at ${address}`);
+
   return tab.key;
 };
 
@@ -102,6 +103,7 @@ it.each<{
       tabs.open(A);
       status.getState().setHistory('a', 'ready');
       tabs.open(B);
+
       status.getState().setNewThreadSendFailure({
         target: projectTarget('p'),
         threadId: 'a',
@@ -112,6 +114,7 @@ it.each<{
         cause: null,
         context: { where: 'first_message' },
       });
+
       status.getState().forgetThread('a');
     },
     opened: ['/', PROJECT, B],
@@ -145,6 +148,7 @@ it.each<{
       status.getState().setHistory('a', 'ready');
       tabs.open(B);
       tabs.open(A);
+
       status.getState().setNewThreadSendFailure({
         target: NEW_THREAD_TARGET,
         threadId: 'a',

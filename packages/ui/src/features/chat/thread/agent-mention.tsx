@@ -47,17 +47,21 @@ export function useAgentMention(
   const text = useAuiState((s) => s.composer.text);
   const { apiClient, composerSeed, announcer } = useShellServices();
   const feed = useFeed();
+
   const compactable = useFeedSelector(
     (s) => s.view?.kind === 'thread' && s.view.chat.compactable,
     false,
   );
+
   const { agents, skills } = useChatRecords(target);
   const compactName = useCompactCommand().name;
+
   // Any other text after `/` is the program's own command.
   const cliCommand =
     compactable &&
     /^\/\S*$/.test(text) &&
     compactName.toLocaleLowerCase().includes(text.slice(1).toLocaleLowerCase());
+
   const triggers = useComposerTriggers({
     enabled: !cli || cliCommand,
     text,
@@ -76,11 +80,13 @@ export function useAgentMention(
     chooseRecord: (row) => composerSeed.put(target, seedOfRow(row, target)),
     addPill: (pill) => {
       composerSeed.addPills(target, [pill]);
+
       announcer
         .getState()
         .announce('announce.mentionAdded', { name: pill.title });
     },
   });
+
   return {
     fieldProps: triggers.fieldProps,
     onKeyDown: (event) => {
@@ -89,8 +95,9 @@ export function useAgentMention(
       if (
         (event.key === 'Enter' || event.key === 'Tab') &&
         activeOption(event.currentTarget)?.ariaDisabled === 'true'
-      )
+      ) {
         event.preventDefault();
+      }
     },
     lists: (
       <>
@@ -155,8 +162,10 @@ function useStableItems(
     label: row.name,
     description: row.hint,
   }));
+
   const [stable, setStable] = useState<readonly TriggerItem[]>(items);
   if (sameItems(stable, items)) return stable;
+
   setStable(items);
   return items;
 }
@@ -251,9 +260,12 @@ function Option({
 /** The option's button: ↑ ↓ past the visible rows keep the active one, which the library marks selected, in view. */
 function OptionButton(props: ComponentProps<'button'>) {
   const { id, 'aria-selected': selected } = props;
+
   useLayoutEffect(() => {
     if (selected !== true || id === undefined) return;
+
     document.getElementById(id)?.scrollIntoView?.({ block: 'nearest' });
   }, [id, selected]);
+
   return <button {...props} />;
 }

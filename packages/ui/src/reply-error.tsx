@@ -51,6 +51,7 @@ export function trainerRefusal(
     case TrainingErrorCode.TEST_RUN_RUNNING: {
       const running = error.testRun;
       if (running === undefined) return null;
+
       return t.rich('library.trainer.testRunRunning', {
         action,
         title: running.title,
@@ -120,6 +121,7 @@ export function ReplyError({
   }, [state]);
 
   const offered = isLast && retryable;
+
   const showButton =
     state === 'retrying' ||
     (offered &&
@@ -127,7 +129,9 @@ export function ReplyError({
 
   const retry = async (): Promise<void> => {
     if (state === 'retrying') return;
+
     setState('retrying');
+
     try {
       // The store logs a refusal and shows a deleted conversation on THREAD_NOT_FOUND.
       await onRetry();
@@ -144,9 +148,11 @@ export function ReplyError({
         setState('movedOn');
         return;
       }
+
       const refused = failure
         ? trainerRefusal(t, failure, 'retry', agentName ?? undefined)
         : null;
+
       setRefusal(refused);
       setState(refused === null ? 'failed' : 'refused');
     }

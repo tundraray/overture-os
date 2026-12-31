@@ -24,7 +24,8 @@ export function formOf(questions: readonly Question[]): Form | undefined {
         id: stepId(index),
         header: clipped(header || question, 16),
       };
-      if (options.length > 0)
+
+      if (options.length > 0) {
         return {
           kind: 'choice',
           ...head,
@@ -34,6 +35,8 @@ export function formOf(questions: readonly Question[]): Form | undefined {
             ...(description && { description: clipped(description, 300) }),
           })),
         };
+      }
+
       const isLong = question.length > FORM_FIELDS_TITLE_MAX_LENGTH;
       return {
         kind: 'fields',

@@ -93,11 +93,15 @@ function registerBodyOf(
     url: url.trim(),
     ...(note.trim() === '' ? {} : { note }),
   };
-  if (mode === 'shared')
+
+  if (mode === 'shared') {
     return { ...server, mode, sharedToken: sharedToken ?? '' };
+  }
   if (mode === 'token') return { ...server, mode, token };
+
   const clientId = oauthClientId.trim();
   if (clientId === '') return { ...server, mode };
+
   return {
     ...server,
     mode,
@@ -122,16 +126,20 @@ export function RegisterServerForm() {
   const register = async (values: RegisterValues): Promise<void> => {
     const sent = token;
     setToken('');
+
     const server = await adminApi.servers.register(
       registerBodyOf(values, sent),
     );
+
     if (server.status === 'awaiting_admin_account') {
       logger.info('admin: server register: connecting the admin account', {
         server: server.name,
       });
+
       navigate(adminApi.servers.connectUrl(server.name));
       return;
     }
+
     router.push(adminRecordPath('servers', server.name));
   };
 
@@ -292,17 +300,22 @@ function OAuthClientFields({
  */
 function RedirectUri({ name }: { name: string }) {
   const settled = useDebouncedValue(name, REDIRECT_URI_DELAY_MS);
-  if (settled !== name || !McpServerNameSchema.safeParse(name).success)
+  if (settled !== name || !McpServerNameSchema.safeParse(name).success) {
     return null;
+  }
+
   return <RedirectUriValue name={name} />;
 }
 
 function RedirectUriValue({ name }: { name: string }) {
   const t = useTranslations('admin.servers');
+
   const url = useResource(
     () => adminApi.servers.callbackUrl(name),
     `mcp-callback-url:${name}`,
   );
+
   if (url.data === undefined) return null;
+
   return <CopyValue label={t('oauthRedirectUri')} value={url.data.url} />;
 }

@@ -61,10 +61,12 @@ function Harness({ services }: { services: ShellServices }) {
 /** The `RootLayout` theme configuration (DD «Theme, font, tokens»); `assign` stands in for the page navigation. */
 function renderUserMenu(assign: (url: string) => void = vi.fn()) {
   const liveSource = createTestLiveSource();
+
   const services = createWebShellServices({
     location: { assign },
     openEventSource: liveSource.open,
   });
+
   render(
     <ThemeProvider
       attribute="class"
@@ -80,6 +82,7 @@ function renderUserMenu(assign: (url: string) => void = vi.fn()) {
       </TooltipProvider>
     </ThemeProvider>,
   );
+
   // The shell opens the live stream; the connections are read once it is open.
   void services.live.watch(null);
   liveSource.emit('ready', {});
@@ -94,6 +97,7 @@ const SENTRY: McpConnection = {
   mode: 'oauth',
   status: 'needs_auth',
 };
+
 const JIRA: McpConnection = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
@@ -102,6 +106,7 @@ const JIRA: McpConnection = {
   expiresAt: null,
   tasks: [],
 };
+
 const LINEAR: McpConnection = {
   server: 'linear',
   url: 'https://mcp.linear.app/mcp',
@@ -120,12 +125,14 @@ afterEach(() => {
 describe('UserMenu — the signed-in user', () => {
   it("menu shows the user's name and email, «My access» and «Sign out», no dev-mode caption; «Sign out» signs out and opens the login page", async () => {
     const steps: string[] = [];
+
     server.use(
       http.post('/api/auth/sign-out', () => {
         steps.push('sign-out');
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     const user = userEvent.setup();
     renderUserMenu((url) => steps.push(`assign ${url}`));
 
@@ -136,15 +143,19 @@ describe('UserMenu — the signed-in user', () => {
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByText('Anna Smith')).toBeInTheDocument();
     expect(within(menu).getByText('anya@corp.example')).toBeInTheDocument();
+
     expect(
       within(menu).getByRole('menuitem', { name: 'My access' }),
     ).toHaveAttribute('href', '/account');
+
     expect(
       within(menu).getByRole('menuitem', { name: 'Theme: Graphite' }),
     ).toHaveAttribute('href', '/account#theme');
+
     expect(within(menu).queryByText(/development/)).toBeNull();
 
     await user.click(within(menu).getByRole('menuitem', { name: 'Sign out' }));
+
     await waitFor(() =>
       expect(steps).toEqual(['sign-out', 'assign /login?reason=signed_out']),
     );
@@ -173,12 +184,14 @@ describe('UserMenu — the signed-in user', () => {
     },
   ] as const)('$name', async ({ list, label, count }) => {
     let served = false;
+
     server.use(
       http.get('/api/mcp/connections', () => {
         served = true;
         return HttpResponse.json([...list]);
       }),
     );
+
     const user = userEvent.setup();
     renderUserMenu();
 
@@ -186,10 +199,12 @@ describe('UserMenu — the signed-in user', () => {
     await waitFor(() => expect(served).toBe(true));
     const trigger = await screen.findByRole('button', { name: label });
     await user.click(trigger);
+
     const access = within(await screen.findByRole('menu')).getByRole(
       'menuitem',
       { name: 'My access' },
     );
+
     if (count === null) expect(access).toHaveTextContent(/^My access$/);
     else expect(access).toHaveTextContent(`My access${count}`);
   });
@@ -197,6 +212,7 @@ describe('UserMenu — the signed-in user', () => {
   // The menu lives in the shell, «Disconnect» on the page: the count must come back without a page reload.
   it('a disconnect brings the count back without a reload', async () => {
     let list: McpConnection[] = [JIRA];
+
     server.use(
       http.get('/api/mcp/connections', () => HttpResponse.json(list)),
       http.delete('/api/mcp/connections/jira', () => {
@@ -210,9 +226,11 @@ describe('UserMenu — the signed-in user', () => {
           // Known only to the server: the count of two proves that the list was read again.
           SENTRY,
         ];
+
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     const { services } = renderUserMenu();
     await screen.findByRole('button', { name: MENU_BUTTON });
 
@@ -231,6 +249,7 @@ describe('UserMenu — the signed-in user', () => {
         HttpResponse.json(currentUser({ name: '' })),
       ),
     );
+
     renderUserMenu();
 
     expect(

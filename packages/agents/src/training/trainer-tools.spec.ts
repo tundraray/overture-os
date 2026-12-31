@@ -107,7 +107,7 @@ const tools = createTrainerTools({
     read: async () => ({
       value: {
         storeFromChars: 50_000,
-        previewChars: 2_000,
+        previewChars: 2000,
         readMaxTokens: 25_000,
       },
     }),
@@ -120,6 +120,7 @@ function callTool(toolName: string, args: Record<string, unknown>) {
   const tool = tools.find(
     ({ name }) => name === toolName,
   ) as unknown as OutsideAgentTool<unknown>;
+
   return tool.execute({
     args: tool.argsSchema.parse(args),
     callId: 'call',

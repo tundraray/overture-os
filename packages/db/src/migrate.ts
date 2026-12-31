@@ -21,13 +21,16 @@ const MIGRATION_LOCK_KEY = 4_200_310_031;
 export async function applyMigrations(databaseUrl: string): Promise<void> {
   const client = new pg.Client({ connectionString: databaseUrl });
   await client.connect();
+
   try {
     await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+
     await migrate(drizzle({ client }), {
       migrationsFolder: MIGRATIONS_FOLDER,
       migrationsSchema: MIGRATIONS_SCHEMA,
       migrationsTable: MIGRATIONS_TABLE,
     });
+
     await assertNoPendingMigrations(client);
   } finally {
     await client.end();

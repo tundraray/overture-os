@@ -30,6 +30,7 @@ export function useForkThread(): (
   const { forkFailure } = useThreadTransferErrors();
   const logger = useLogger();
   const { apiClient } = useShellServices();
+
   return async (threadId, body, onMaterialClosed) => {
     try {
       return await apiClient.forkThread(threadId, body);
@@ -41,9 +42,13 @@ export function useForkThread(): (
         editSeq: body?.edit?.seq,
         ...describeApiError(error),
       });
-      if (onMaterialClosed !== undefined && isMaterialClosed(error))
+
+      if (onMaterialClosed !== undefined && isMaterialClosed(error)) {
         onMaterialClosed();
-      else toast.error(forkFailure(error));
+      } else {
+        toast.error(forkFailure(error));
+      }
+
       return null;
     }
   };
@@ -64,16 +69,21 @@ export function useOpenBranch(): (
   const tThread = useTranslations('shell.thread');
   const fork = useForkThread();
   const beside = useBesideTab();
+
   return async (threadId, body, onMaterialClosed) => {
     const thread = await fork(threadId, body, onMaterialClosed);
     if (thread === null) return false;
     if (beside === null) {
       navigate(threadPath(thread.id));
       focusShellTarget('composer', logger);
-    } else beside.open(thread.id);
+    } else {
+      beside.open(thread.id);
+    }
+
     announcer.getState().announce('announce.forkOpened', {
       title: thread.title ?? tThread('untitled'),
     });
+
     return true;
   };
 }

@@ -46,14 +46,17 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   const t = useTranslations('admin.grants');
   const tErrors = useTranslations('errors');
   const format = useFormatter();
+
   const grants = useResource(
     () => adminApi.grants.list(holderQuery(holder)),
     `grants:${holder.kind}:${holder.id}`,
   );
+
   const [rowState, setRowState] = useState<RowState>({
     pending: new Set(),
     errors: new Map(),
   });
+
   const [adding, setAdding] = useState(false);
   const [addEffect, setAddEffect] = useState<GrantEffect>('allow');
   const [quotaOpen, setQuotaOpen] = useState(false);
@@ -64,6 +67,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
       const errors = new Map(current.errors);
       if (text === null) errors.delete(id);
       else errors.set(id, text);
+
       return { ...current, errors };
     });
 
@@ -72,6 +76,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
       const pending = new Set(current.pending);
       if (running) pending.add(id);
       else pending.delete(id);
+
       return { ...current, pending };
     });
 
@@ -79,6 +84,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   async function remove(grant: Grant): Promise<void> {
     setRowError(grant.id, null);
     setRowPending(grant.id, true);
+
     try {
       await adminApi.grants.remove(grant.id);
       grants.reload();
@@ -87,13 +93,16 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
         logEvent: 'admin: grant remove',
         logger,
       });
+
       // Error handling: a grant already gone is not an error of the row — the screen reads its rights again.
       if (
         isApiRequestError(error) &&
         error.code === AccessErrorCode.GRANT_NOT_FOUND
-      )
+      ) {
         grants.reload();
-      else if (refusal !== null) setRowError(grant.id, refusal.text);
+      } else if (refusal !== null) {
+        setRowError(grant.id, refusal.text);
+      }
     } finally {
       setRowPending(grant.id, false);
     }
@@ -124,6 +133,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   };
 
   const ready = grants.status === 'ready';
+
   const columns: readonly DataTableColumn[] = [
     { header: t('dialog.model') },
     { header: t('kind') },
@@ -132,11 +142,13 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
 
   const toRow = (grant: Grant): DataTableRow => {
     const target = grant.target.modelName;
+
     const removeAction = {
       label: t('remove'),
       onSelect: () => void remove(grant),
       pending: rowState.pending.has(grant.id),
     };
+
     return {
       key: grant.id,
       name: target,

@@ -46,7 +46,9 @@ export class SettingsRepository {
       .select(rowColumns)
       .from(settings)
       .where(eq(settings.key, key));
+
     if (row === undefined) throw new Error(`settings row ${key} is missing`);
+
     return { ...row, key };
   }
 
@@ -60,7 +62,9 @@ export class SettingsRepository {
       .set({ key: sql`${settings.key}` })
       .where(eq(settings.key, key))
       .returning(rowColumns);
+
     if (row === undefined) throw new Error(`settings row ${key} is missing`);
+
     return { ...row, key };
   }
 
@@ -71,7 +75,9 @@ export class SettingsRepository {
       .set({ value, updatedAt: sql`now()`, updatedBy: actorId })
       .where(eq(settings.key, key))
       .returning(rowColumns);
+
     if (row === undefined) throw new Error(`settings row ${key} is missing`);
+
     return { ...row, key };
   }
 
@@ -90,6 +96,7 @@ export class SettingsRepository {
         ),
       )
       .returning({ key: settings.key });
+
     return written.length > 0;
   }
 }

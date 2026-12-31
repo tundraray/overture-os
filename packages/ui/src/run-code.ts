@@ -42,17 +42,22 @@ export function runCodeView(
   tools: Readonly<Record<string, ToolLabels>>,
 ): RunCodeView | null {
   if (!isCodeRunCall(call.tool, call.server)) return null;
+
   const savedScript = scriptNameOf(call.tool, call.server) !== null;
+
   const labels =
     builtinToolLabels(tools, savedScript ? TRY_SCRIPT_TOOL : call.tool)?.args ??
     {};
+
   const rowsOf = (values: Record<string, unknown>): ValueRow[] =>
     valueRows(values, labels) ?? [];
+
   const classRow = (runClass: RunCodeArgs['class']): ValueRow => ({
     key: 'class',
     label: labels.class ?? 'class',
     value: { kind: 'message', key: `runCode.class.${runClass}` },
   });
+
   const code = (key: string, text: string) => ({
     label: labels[key] ?? key,
     text,
@@ -61,6 +66,7 @@ export function runCodeView(
   if (call.tool === RUN_CODE_TOOL) {
     const parsed = RunCodeArgsSchema.safeParse(call.args);
     if (!parsed.success) return null;
+
     const { description, class: runClass, script } = parsed.data;
     return {
       description,
@@ -71,6 +77,7 @@ export function runCodeView(
   if (call.tool === TRY_SCRIPT_TOOL) {
     const parsed = TryScriptArgsSchema.safeParse(call.args);
     if (!parsed.success) return null;
+
     const { name, class: runClass, owner, input } = parsed.data;
     return {
       description: name,
@@ -82,8 +89,10 @@ export function runCodeView(
       script: code('code', parsed.data.code),
     };
   }
+
   const parsed = ScriptToolArgsSchema.safeParse(call.args);
   if (!parsed.success) return null;
+
   const { input } = parsed.data;
   return {
     description: null,

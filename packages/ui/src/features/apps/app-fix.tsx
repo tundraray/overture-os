@@ -50,10 +50,12 @@ export function failureMessage(
     failure.kind === 'refused'
       ? t('block.readOnlyNote', { tool: failure.tool })
       : failureReason(t, failure);
+
   const error =
     reason.length > MAX_ERROR_LENGTH
       ? `${reason.slice(0, MAX_ERROR_LENGTH)}…`
       : reason;
+
   return t('fix.failure', {
     name: appName,
     statement: failure.statement,
@@ -77,6 +79,7 @@ export function FixFailureButton({ failure }: { failure: PlacedFailure }) {
   const t = useTranslations('apps');
   const { fix } = useAppScreen();
   if (fix === null || !isFixable(failure)) return null;
+
   return (
     <FixButton
       onClick={() => fix.toField(failureMessage(t, fix.appName, failure))}
@@ -89,6 +92,7 @@ export function FixNotDrawnButton({ names }: { names: readonly string[] }) {
   const t = useTranslations('apps');
   const { fix } = useAppScreen();
   if (fix === null) return null;
+
   return (
     <FixButton
       onClick={() =>

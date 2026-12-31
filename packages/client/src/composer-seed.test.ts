@@ -15,11 +15,13 @@ const quiet = { warn: () => {} };
 
 /** The page's storage; Node has none. */
 const saved = new Map<string, string>();
+
 const storage = {
   getItem: (key: string) => saved.get(key) ?? null,
   setItem: (key: string, value: string) => void saved.set(key, value),
   removeItem: (key: string) => void saved.delete(key),
 };
+
 beforeEach(() => {
   saved.clear();
   vi.stubGlobal('window', { localStorage: storage });
@@ -39,11 +41,13 @@ const LOGS: ChipRecord = {
   kind: 'agent',
   name: 'Log review',
 };
+
 const REVIEW: ChipRecord = {
   id: '2a9d6e14-8c3b-4f70-b5d1-6e0c9a4f7b23',
   kind: 'agent',
   name: 'Review',
 };
+
 const RESEARCH: ChipRecord = {
   id: '0b9a4b8e-6c1e-4f43-9a52-3f0d1c2e5a71',
   kind: 'deep_agent',
@@ -54,6 +58,7 @@ const OUTAGE: Pill = {
   ref: { kind: 'conversation', id: '9c1e7b40-2f5a-4d8e-a3b6-1e0f4c7d2a95' },
   title: 'Payment outage',
 };
+
 const REPORT: Pill = {
   ref: { kind: 'task', id: '4e8b2d71-6a0c-4f39-b5e2-7d1c9a3f0b68' },
   title: 'Q4 report',
@@ -161,6 +166,7 @@ describe('composerSeed', () => {
         put.map((chip) => ('name' in chip ? chip.name : chip.action)),
       ]),
     );
+
     expect(chips).toEqual(expected);
   });
 });
@@ -216,12 +222,14 @@ describe('composerSeed saves the field', () => {
         before.type('t1', 'Find the errors');
         before.put('t1', { record: LOGS });
         before.put('t1', { record: REVIEW });
+
         before.addFiles('t1', [
           tileOf('notes.txt', {
             status: 'uploaded',
             summary: summaryOf('notes.txt'),
           }),
         ]);
+
         return seedAs('u-a');
       },
       {
@@ -316,6 +324,7 @@ describe('composerSeed saves the field', () => {
       () => {
         const before = seedAs('u-a');
         before.open('t1');
+
         before.addFiles('t1', [
           tileOf('draft.txt', { status: 'uploading', progress: 40 }),
           tileOf('broken.txt', { status: 'failed', error: new Error('500') }),
@@ -324,6 +333,7 @@ describe('composerSeed saves the field', () => {
             summary: summaryOf('notes.txt'),
           }),
         ]);
+
         return seedAs('u-a');
       },
       { ...EMPTY_FIELD, files: ['notes.txt'] },

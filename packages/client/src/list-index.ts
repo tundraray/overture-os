@@ -48,8 +48,10 @@ export function createListIndex<T extends { id: string }>({
 
   async function readList(): Promise<void> {
     store.setState({ status: 'loading' });
+
     try {
       const rows = await read();
+
       store.setState({
         status: 'ready',
         records: new Map(rows.map((row) => [row.id, row])),
@@ -69,7 +71,9 @@ export function createListIndex<T extends { id: string }>({
     refresh: (): Promise<void> => reads.request(),
     refreshMissing: (recordId: string): void => {
       if (missingAsked.has(recordId)) return;
+
       missingAsked.add(recordId);
+
       void reads.request().then(() =>
         store.setState((state) => ({
           missingChecked: new Set(state.missingChecked).add(recordId),

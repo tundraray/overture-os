@@ -85,9 +85,12 @@ async function startedDeepAgent(
     (rows) => rows.some((row) => row.childTaskId !== null),
     `the deep agent of root ${rootId}`,
   );
+
   const childId = calls.find((row) => row.childTaskId !== null)?.childTaskId;
-  if (childId === undefined || childId === null)
+  if (childId === undefined || childId === null) {
     throw new Error(`root ${rootId} started no deep agent`);
+  }
+
   return childId;
 }
 
@@ -99,6 +102,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
       // first read call is held on the fixture, and its second model call is held by a latch
       const ownerId = await newUser();
       const library = createLibraryDouble();
+
       const deepAgentRecordId = library.add(
         testDeepAgent('planning deep agent', {
           prompt: 'You plan the work and do it.',
@@ -112,11 +116,13 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           scripts: [],
         }),
       );
+
       const fixture = createFixtureFiles();
       const traceHeld = fixture.latch('trace-held');
       fixture.setFaults([holdCall('get_trace', TRACE_A, traceHeld)]);
       const secondCallHeld = createLatch();
       const model = createScriptedModel();
+
       model.script(
         { task: 'Start the planner' },
         [
@@ -135,6 +141,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const deepAgent = model.script({ agent: 'planning deep agent' }, [
         {
           calls: [
@@ -162,6 +169,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         { calls: [taskUpdate(4, 'completed')] },
         { text: 'done again' },
       ]);
+
       const options = {
         model,
         fixture,
@@ -176,18 +184,23 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           },
         },
       };
+
       const harnesses: AgentsHarness[] = [];
+
       try {
         const zombie = await createAgentsHarness({
           ...options,
           runtimeConfig: ZOMBIE_RUNTIME,
         });
+
         harnesses.push(zombie);
+
         const { agentId: rootId } = await zombie.sessions.start({
           ownerId,
           prompt: 'Start the planner',
           description: 'root',
         });
+
         const deepAgentId = await startedDeepAgent(zombie, rootId);
 
         // When: the zombie's tool step holds the read call, before its commit
@@ -215,6 +228,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           '2 pending Match with orders',
           '3 pending Write the finding',
         ]);
+
         const firstAnswer = [
           'task: Plan the work',
           `model_answer:  [task_create, task_create, task_create, ${LOGS_SERVER}/get_trace]`,
@@ -223,6 +237,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           'tool_result: task_create success',
           'tool_result: get_trace success',
         ];
+
         expect(
           historyLines(await historyOf(restarted, deepAgentId, ownerId)),
         ).toEqual(firstAnswer);
@@ -239,6 +254,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           (notice) =>
             `${notice.payload.status} ${notice.payload.result?.report ?? ''}`,
         );
+
         expect(reports).toEqual(['completed all done']);
 
         // Then (row B): the summary holds no list; the first call after it starts
@@ -248,24 +264,31 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           '2. [pending] Match with orders',
           '3. [pending] Write the finding',
         ].join('\n');
+
         const completedList = [
           '1. [completed] Collect logs',
           '2. [completed] Match with orders',
           '3. [completed] Write the finding',
         ].join('\n');
+
         expect(deepAgent.calls[2]?.temporaryMessage).toBe(COMPACTION_REQUEST);
+
         const afterCompaction = inputLines(
           deepAgent.calls[3]?.messages ?? [],
         ).join('\n');
+
         expect(afterCompaction).toContain(TASK_WORK_SUMMARY);
         expect(afterCompaction).not.toContain('Your task list');
         expect(deepAgent.calls[3]?.instructions).toContain(taskList);
+
         expect(platformMessages(deepAgent.calls[3]?.messages ?? [])).toEqual(
           [],
         );
+
         expect(deepAgent.calls[4]?.instructions).toBe(
           deepAgent.calls[3]?.instructions,
         );
+
         expect(platformMessages(deepAgent.calls[4]?.messages ?? [])).toEqual([
           expect.stringContaining(completedList),
         ]);
@@ -276,6 +299,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
           ownerId,
           text: 'Add one more check',
         });
+
         await deepAgent.called(8);
         await waitForTaskStatus(restarted, deepAgentId, ownerId, 'completed');
 
@@ -291,6 +315,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         const history = historyLines(
           await historyOf(restarted, deepAgentId, ownerId),
         );
+
         expect(history).toEqual([
           ...firstAnswer,
           'model_answer:  [task_update]',
@@ -313,6 +338,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
 
         // When: the zombie's held read call answers
         traceHeld.release();
+
         await waitFor(
           () =>
             zombie.logs.filter(
@@ -328,6 +354,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         expect(await sessionTaskRowsOf(restarted.db, deepAgentId)).toHaveLength(
           4,
         );
+
         expect(
           historyLines(await historyOf(restarted, deepAgentId, ownerId)),
         ).toEqual(history);

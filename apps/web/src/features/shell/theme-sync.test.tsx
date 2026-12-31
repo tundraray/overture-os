@@ -40,6 +40,7 @@ describe('ThemeSync', () => {
         expected,
       ),
     );
+
     expect(document.cookie).toContain(`aos_theme=${expected}`);
   });
 });

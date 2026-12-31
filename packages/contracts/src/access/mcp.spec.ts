@@ -18,6 +18,7 @@ const shared = {
   mode: 'shared',
   sharedToken: 't',
 };
+
 const oauth = { name: 'github', url: 'https://mcp.example/mcp', mode: 'oauth' };
 
 describe('admin bodies: kebab name, http(s) url, a token only and always for shared, an update of status, token or note only', () => {

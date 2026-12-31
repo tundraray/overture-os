@@ -10,6 +10,7 @@ export function canonicalJson(value: unknown): string {
   if (serialized === undefined) {
     throw new TypeError('canonicalJson: value has no JSON representation');
   }
+
   return serialized;
 }
 
@@ -35,11 +36,14 @@ function sortKeys(value: unknown): unknown {
   if (plain === null || typeof plain !== 'object') {
     return plain;
   }
+
   const source = plain as Record<string, unknown>;
   const sorted: Record<string, unknown> = {};
+
   for (const key of Object.keys(source).sort()) {
     sorted[key] = sortKeys(source[key]);
   }
+
   return sorted;
 }
 

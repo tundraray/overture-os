@@ -20,7 +20,7 @@ import {
  */
 
 /** An MCP result longer than this many characters reaches the model as a wrapper with a preview. */
-export const TOOL_RESULT_STORE_FROM_CHARS_MIN = 1_000;
+export const TOOL_RESULT_STORE_FROM_CHARS_MIN = 1000;
 export const TOOL_RESULT_STORE_FROM_CHARS_MAX = 1_000_000;
 
 /** Characters of the preview in the wrapper. */
@@ -28,7 +28,7 @@ export const TOOL_RESULT_PREVIEW_CHARS_MIN = 200;
 export const TOOL_RESULT_PREVIEW_CHARS_MAX = 20_000;
 
 /** Tokens of one page or one search answer; the minimum holds one line of 2 000 characters. */
-export const TOOL_RESULT_READ_MAX_TOKENS_MIN = 2_000;
+export const TOOL_RESULT_READ_MAX_TOKENS_MIN = 2000;
 export const TOOL_RESULT_READ_MAX_TOKENS_MAX = 100_000;
 
 const toolResultSettingsFields = {
@@ -213,9 +213,11 @@ export function parseSettingsValue<K extends SettingsKey>(
   value: unknown,
 ): SettingsValue<K> {
   const parsed = SETTINGS_VALUE_SCHEMAS[key].safeParse(value);
-  if (!parsed.success)
+  if (!parsed.success) {
     throw new Error(
       `settings value of ${key} fails its schema: ${parsed.error.message}`,
     );
+  }
+
   return parsed.data as SettingsValue<K>;
 }

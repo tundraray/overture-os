@@ -56,9 +56,11 @@ const COLLEAGUES_APP: AppRecord = {
 describe('AppView', () => {
   it("shows the consent screen for a colleague's app without a request to the app routes", async () => {
     const requested: string[] = [];
+
     const record = ({ request }: { request: Request }) => {
       requested.push(new URL(request.url).pathname);
     };
+
     server.events.on('request:start', record);
 
     render(
@@ -76,9 +78,11 @@ describe('AppView', () => {
     expect(
       await screen.findByRole('heading', { name: 'Task board' }),
     ).toBeInTheDocument();
+
     await new Promise((resolve) => setTimeout(resolve, 50));
     server.events.removeListener('request:start', record);
     expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+
     expect(requested.filter((path) => path.startsWith('/api/apps'))).toEqual(
       [],
     );
@@ -124,15 +128,18 @@ describe("AppView: a button's function fails while a block's query to it succeed
     const recounted = Promise.withResolvers<void>();
     // In the order the calls arrive: the block's first read, the button's function, the block's second read.
     let calls = 0;
+
     server.use(
       http.post('/api/apps/app-1/code/errorsByService', async () => {
         calls += 1;
         if (calls === 1) return HttpResponse.json({ value: { total: '5' } });
         if (calls === 3) return HttpResponse.json({ value: { total: '7' } });
+
         await recounted.promise;
         return functionFailed();
       }),
     );
+
     render(
       <ShellServicesProvider>
         <AppView
@@ -149,6 +156,7 @@ describe("AppView: a button's function fails while a block's query to it succeed
         />
       </ShellServicesProvider>,
     );
+
     expect(await screen.findByText('5')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Recount' }));
@@ -160,6 +168,7 @@ describe("AppView: a button's function fails while a block's query to it succeed
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Not done: x is undefined',
     );
+
     expect(screen.getByText('7')).toBeInTheDocument();
     expect(toChat).not.toHaveBeenCalled();
     expect(screen.queryByRole('group', { name: /Decision needed/ })).toBeNull();
@@ -182,6 +191,7 @@ const SAVE_THEN_RECOUNT_PROGRAM = [
 describe('AppView: a form saves a record and the function after it fails', () => {
   it('clears the field and keeps the error', async () => {
     const user = userEvent.setup();
+
     server.use(
       http.post('/api/apps/app-1/collections/tasks', () =>
         HttpResponse.json({
@@ -193,6 +203,7 @@ describe('AppView: a form saves a record and the function after it fails', () =>
       ),
       http.post('/api/apps/app-1/code/errorsByService', functionFailed),
     );
+
     render(
       <ShellServicesProvider>
         <AppView
@@ -213,6 +224,7 @@ describe('AppView: a form saves a record and the function after it fails', () =>
         />
       </ShellServicesProvider>,
     );
+
     const title = await screen.findByRole('textbox', { name: /Title/ });
     await user.type(title, 'Buy milk');
     expect(title).toHaveValue('Buy milk');
@@ -222,6 +234,7 @@ describe('AppView: a form saves a record and the function after it fails', () =>
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Not done: x is undefined',
     );
+
     await waitFor(() => expect(title).toHaveValue(''));
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });
@@ -255,12 +268,14 @@ const NOTES_PLUGIN: PluginActions = {
 
 const renderPlugin = (threadId: string | null): { reads: unknown[] } => {
   const reads: unknown[] = [];
+
   server.use(
     http.post('/api/apps/app-1/code/notes', async ({ request }) => {
       reads.push(await request.json());
       return HttpResponse.json({ value: { total: String(reads.length) } });
     }),
   );
+
   render(
     <ShellServicesProvider>
       <AppView
@@ -285,6 +300,7 @@ const renderPlugin = (threadId: string | null): { reads: unknown[] } => {
       />
     </ShellServicesProvider>,
   );
+
   return { reads };
 };
 
@@ -311,21 +327,26 @@ describe("AppView: a button of a shipped plugin's app", () => {
   ])('runs the action: $name', async ({ answer, shown, readsAfter }) => {
     const user = userEvent.setup();
     const presses: ActionCallBody[] = [];
+
     server.use(
       http.post('/api/threads/t1/actions', async ({ request }) => {
         presses.push(ActionCallBodySchema.parse(await request.json()));
         return answer();
       }),
     );
+
     const { reads } = renderPlugin('t1');
     expect(await screen.findByText('1')).toBeInTheDocument();
     expect(reads).toEqual([{ args: {}, threadId: 't1' }]);
 
     await user.click(screen.getByRole('button', { name: 'Add' }));
 
-    if (shown !== null)
+    if (shown !== null) {
       expect(await screen.findByText(shown)).toBeInTheDocument();
+    }
+
     await waitFor(() => expect(reads).toHaveLength(readsAfter));
+
     expect(presses).toEqual([
       {
         plugin: 'project_folder',
@@ -333,10 +354,13 @@ describe("AppView: a button of a shipped plugin's app", () => {
         args: { text: 'Buy milk' },
       },
     ]);
+
     const button = screen.getByRole('button', { name: 'Add' });
+
     await waitFor(() =>
       expect(button).toHaveAttribute('aria-disabled', 'false'),
     );
+
     expect(button).toHaveFocus();
   });
 
@@ -344,6 +368,7 @@ describe("AppView: a button of a shipped plugin's app", () => {
     const user = userEvent.setup();
     const { reads } = renderPlugin(null);
     const button = await screen.findByRole('button', { name: 'Add' });
+
     await waitFor(() =>
       expect(button).toHaveAccessibleDescription('Start a chat first'),
     );

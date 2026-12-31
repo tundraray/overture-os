@@ -73,12 +73,15 @@ export class TaskStepContext implements StepContext {
     this.attempt = task.attempt;
     // Only the recovery sweeper counts a loss; an interrupt and a shutdown requeue reset it.
     this.resumedAfterLoss = task.recoveries > 0;
+
     this.taken = [...claimed.messages]
       .sort((left, right) => left.seq - right.seq)
       .map(toStepMessage);
+
     this.signal = claimed.signal;
     this.deadline = claimed.deadline;
     this.yieldSlot = claimed.freeSlot;
+
     this.logger = deps.logger.child({
       taskId: task.taskId,
       rootId: task.rootId,
@@ -125,11 +128,13 @@ export class TaskStepContext implements StepContext {
         return value;
       },
     );
+
     if (result.outcome === 'committed') {
       this.logger.info('step messages delivered by guard', {
         messageIds: this.messageIds,
       });
     }
+
     return result;
   }
 
@@ -138,6 +143,7 @@ export class TaskStepContext implements StepContext {
     work: (task: RuntimeTaskRow) => Promise<T>,
   ): Promise<GuardResult<T>> {
     const startedAt = Date.now();
+
     try {
       const result = await withTxRetry(
         {
@@ -152,10 +158,13 @@ export class TaskStepContext implements StepContext {
             from: [running],
             attempt: this.attempt,
           });
+
           if (!own) return { outcome: 'fenced' };
+
           return { outcome: 'committed', value: await work(own) };
         },
       );
+
       const durationMs = Date.now() - startedAt;
       if (result.outcome === 'fenced') {
         this.logger.warn('guard fenced: the attempt is no longer current', {
@@ -163,13 +172,16 @@ export class TaskStepContext implements StepContext {
           outcome: 'fenced',
           durationMs,
         });
+
         return result;
       }
+
       this.logger.debug('guard committed', {
         operation,
         outcome: 'committed',
         durationMs,
       });
+
       this.deps.crashPoints.hit('step.after-guard');
       return result;
     } catch (error) {
@@ -179,6 +191,7 @@ export class TaskStepContext implements StepContext {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }

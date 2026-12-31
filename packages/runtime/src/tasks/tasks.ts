@@ -85,8 +85,10 @@ export class Tasks {
       if (task.exclusiveKey == null || (await this.rows.exists(task.taskId))) {
         throw new RuntimeError('TASK_EXISTS', `Task ${task.taskId} exists`);
       }
+
       return null;
     }
+
     // Created in `queued` or `waiting`: the signal carries no status.
     await this.signal(row);
     return row;
@@ -113,14 +115,18 @@ export class Tasks {
       input: question,
       awaitedStep,
     });
+
     const row = await this.transition(
       { taskId: inserted.taskId, from: [queued], attempt: inserted.attempt },
       { kind: 'wait', reason: WaitReasonSchema.enum.human },
     );
-    if (!row)
+
+    if (!row) {
       throw new Error(
         `Write of new question ${inserted.taskId} matched no row`,
       );
+    }
+
     return row;
   }
 
@@ -137,6 +143,7 @@ export class Tasks {
       taskId: task.taskId,
       ...(status === undefined ? {} : { status }),
     };
+
     return this.rows.notify(RUNTIME_TREE_CHANNEL, signal);
   }
 
@@ -156,6 +163,7 @@ export class Tasks {
     if (row !== undefined && write.status !== undefined) {
       await this.signal(row, write.status);
     }
+
     return row;
   }
 

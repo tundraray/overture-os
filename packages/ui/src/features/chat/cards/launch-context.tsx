@@ -51,6 +51,7 @@ export function ChangedAfterRun({
 }) {
   const t = useTranslations('agents.run');
   if (live == null || !changedAfterRun(origin, live)) return null;
+
   return (
     <div
       data-slot="changed-after-run"
@@ -70,6 +71,7 @@ export function useCardThread(): SeedTarget {
       state.view?.kind === 'agent' ? state.view.agent.threadId : null,
     null,
   );
+
   const place = useChatPlace();
   return agentThread ?? place;
 }

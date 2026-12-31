@@ -423,6 +423,7 @@ const ReplayNumbersSchema = z.object({
   toolCalls: z.number().int().nonnegative(),
   costUsd: z.number(),
 });
+
 const ReplaySchema = ReplayNumbersSchema.extend({
   conversationId: z.uuid().nullable(),
 });
@@ -638,6 +639,7 @@ const ATTEMPT_TASK_SUBJECTS = {
   propose: 'propose a version',
   replay: 'replay and assess',
 } as const;
+
 export type AttemptTaskKind = keyof typeof ATTEMPT_TASK_SUBJECTS;
 
 /** The subject of the task `kind` attempt `attempt` adds to a training's pool. */
@@ -655,10 +657,13 @@ export function attemptTaskOf(
   subject: string,
 ): { readonly attempt: number; readonly kind: AttemptTaskKind } | null {
   const [, attempt, end] = ATTEMPT_TASK_SUBJECT.exec(subject) ?? [];
-  if (end === ATTEMPT_TASK_SUBJECTS.propose)
+  if (end === ATTEMPT_TASK_SUBJECTS.propose) {
     return { attempt: Number(attempt), kind: 'propose' };
-  if (end === ATTEMPT_TASK_SUBJECTS.replay)
+  }
+  if (end === ATTEMPT_TASK_SUBJECTS.replay) {
     return { attempt: Number(attempt), kind: 'replay' };
+  }
+
   return null;
 }
 
@@ -691,12 +696,16 @@ const TEST_JUDGE_DESCRIPTION = /^Judge of test (\d+)$/;
 /** The run of the trainer a description names; `null` for any other description. */
 export function trainerRunOf(description: string): TrainerRun | null {
   const [, pair, attempt] = PAIR_JUDGE_DESCRIPTION.exec(description) ?? [];
-  if (pair !== undefined && attempt !== undefined)
+  if (pair !== undefined && attempt !== undefined) {
     return { kind: 'pairJudge', pair: Number(pair), attempt: Number(attempt) };
+  }
+
   const test = TEST_DESCRIPTION.exec(description)?.[1];
   if (test !== undefined) return { kind: 'test', test: Number(test) };
+
   const judged = TEST_JUDGE_DESCRIPTION.exec(description)?.[1];
   if (judged !== undefined) return { kind: 'testJudge', test: Number(judged) };
+
   return null;
 }
 

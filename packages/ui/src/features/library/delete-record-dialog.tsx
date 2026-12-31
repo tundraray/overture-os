@@ -44,6 +44,7 @@ export type DeleteRecordDialogProps = {
 /** The list a deleted record's page leaves to. */
 function listPathOf(kind: RecordKind, mode: EditorMode): string {
   if (mode === 'system') return adminLibraryTabPath('system');
+
   return kind === 'app' ? spacePath() : LIBRARY_PATH;
 }
 
@@ -77,16 +78,21 @@ export function DeleteRecordDialog({
       },
       () => libraryClientOf(mode).remove(record.id),
     );
+
     void libraryIndex.refresh();
+
     toast.success(
       tLibrary('delete.deleted', { kind: record.kind, name: record.name }),
     );
+
     onDeleted?.();
-    if (leaveToList)
+
+    if (leaveToList) {
       followUp(() => {
         leaveGuard.release(SCREEN_EDIT);
         navigate(listPathOf(record.kind, mode), { replace: true });
       });
+    }
   }
 
   return (

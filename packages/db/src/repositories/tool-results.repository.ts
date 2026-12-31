@@ -32,6 +32,7 @@ export class ToolResultsRepository {
 
   async insert(result: NewToolResult): Promise<void> {
     const { taskId, ...row } = result;
+
     await this.db.client
       .insert(toolResults)
       .values({ ...row, conversationId: taskId });
@@ -56,6 +57,7 @@ export class ToolResultsRepository {
           lte(messages.seq, throughSeq),
         ),
       );
+
     const copied = await this.db.client.insert(toolResults).select(
       this.db.client
         .select({
@@ -70,6 +72,7 @@ export class ToolResultsRepository {
           ),
         ),
     );
+
     return copied.rowCount ?? 0;
   }
 
@@ -107,6 +110,7 @@ export class ToolResultsRepository {
           eq(conversations.ownerId, lookup.ownerId),
         ),
       );
+
     return row;
   }
 }

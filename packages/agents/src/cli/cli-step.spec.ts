@@ -31,11 +31,13 @@ import type { CliAttachment, CliAttachmentEnd, CliBatchEnd } from './cli-turns';
 
 const CONVERSATION = '00000000-0000-4000-8000-000000000001';
 const STEP_MS = 120_000;
+
 const OPEN_COMMAND = {
   callId: 'call-1',
   name: 'cli_command',
   args: { command: 'npm test' },
 } as const;
+
 const RUNNING = { id: 'turn-1', accepted: 1, fromSeq: 1 };
 
 const PERMISSION: CliRequest = {
@@ -46,6 +48,7 @@ const PERMISSION: CliRequest = {
   target: 'npm test',
   session: true,
 };
+
 const MESSAGE = {
   messageId: 'message-1',
   seq: 1,
@@ -60,6 +63,7 @@ const MESSAGE = {
   },
   createdAt: new Date(0),
 } as unknown as StepMessage;
+
 const INTERRUPT = {
   ...MESSAGE,
   messageId: 'message-2',
@@ -67,6 +71,7 @@ const INTERRUPT = {
   kind: 'interrupt',
   payload: {},
 } as StepMessage;
+
 /** The question of the open card about `PERMISSION`. */
 const CARD = {
   taskId: 'question-1',
@@ -87,6 +92,7 @@ const ACTION: PluginAction = {
   executor: 'local',
   timeoutSeconds: 10,
 };
+
 const ACTION_CALL: ActionCall = {
   callId: 'action-1',
   tool: 'plugin__project_folder__run_program',
@@ -98,6 +104,7 @@ const ACTION_CALL: ActionCall = {
   },
   installationId: 'computer-1',
 };
+
 const ACTION_REQUEST: CliRequest = {
   requestId: 'request-2',
   callId: ACTION_CALL.callId,
@@ -105,10 +112,12 @@ const ACTION_REQUEST: CliRequest = {
   action: ACTION_CALL.tool,
   args: {},
 };
+
 /** What an earlier step wrote of the call when it opened, and up to its sending. */
 const OPENED: readonly NewHistoryEntry[] = [
   { kind: 'action_call', content: { call: ACTION_CALL } },
 ];
+
 const SENT: readonly NewHistoryEntry[] = [
   ...OPENED,
   {
@@ -164,6 +173,7 @@ function conversation(
   } = {},
 ) {
   const entries: HistoryEntry[] = [];
+
   const append = (added: readonly NewHistoryEntry[]) => {
     const written = added.map(
       (entry, index) =>
@@ -173,9 +183,11 @@ function conversation(
           createdAt: new Date(0),
         }) as HistoryEntry,
     );
+
     entries.push(...written);
     return written;
   };
+
   append([
     {
       kind: 'task',
@@ -189,6 +201,7 @@ function conversation(
       },
     },
   ]);
+
   let cli: ConversationCli = {
     installationId: 'computer-1',
     placeId: CONVERSATION,
@@ -197,7 +210,8 @@ function conversation(
     turn,
     lastTurnAfterSeq,
   };
-  if (turn !== null)
+
+  if (turn !== null) {
     append([
       {
         kind: 'model_answer',
@@ -216,6 +230,8 @@ function conversation(
         },
       },
     ]);
+  }
+
   append(written);
   const session = () => ({ taskId: CONVERSATION, model: 'codex', cli });
   const sent: CliTurn[] = [];
@@ -228,6 +244,7 @@ function conversation(
   let taken = messages;
   let delivered: string[] = [];
   let heard: (notice: { taskId: string; status?: string }) => void = () => {};
+
   const history = {
     append: async (_: string, added: readonly NewHistoryEntry[]) =>
       append(added),
@@ -240,7 +257,9 @@ function conversation(
         ({ content }) => 'callId' in content && content.callId === callId,
       ),
   };
+
   const audits: PluginActionCallEntry[] = [];
+
   const callRecords = new CallRecords(
     history as never,
     {} as never,
@@ -252,10 +271,12 @@ function conversation(
     },
     (text) => text,
   );
+
   /** Where the actions ran. */
   const ran: unknown[] = [];
   /** What the actions wait for before they end. */
   let running: Promise<void> = Promise.resolve();
+
   const agent = {
     run: { name: 'Codex', model: 'codex' },
     caller: {
@@ -320,8 +341,10 @@ function conversation(
         const at = questions.findIndex(
           (question) => question.taskId === taskId,
         );
-        if (questions[at].status === 'waiting')
+
+        if (questions[at].status === 'waiting') {
           questions[at] = { ...questions[at], status: 'stopped' };
+        }
       },
     },
     questions: {
@@ -334,6 +357,7 @@ function conversation(
           ...CARD,
           input: { kind, payload: { ...payload, callId } },
         });
+
         return CARD.taskId;
       },
     },
@@ -351,7 +375,7 @@ function conversation(
       read: async () => ({
         value: {
           storeFromChars: 50_000,
-          previewChars: 2_000,
+          previewChars: 2000,
           readMaxTokens: 25_000,
         },
       }),
@@ -378,10 +402,12 @@ function conversation(
       untilConnected: async () => {},
     },
   } as unknown as CliAgent;
+
   const guard = async <T>(work: () => Promise<T>) => ({
     outcome: 'committed',
     value: await work(),
   });
+
   const ctx = {
     taskId: CONVERSATION,
     rootId: CONVERSATION,
@@ -407,6 +433,7 @@ function conversation(
     },
     yieldSlot: () => {},
   } as unknown as StepContext;
+
   const step = () =>
     runCliStep(agent, ctx, {
       state: {
@@ -425,6 +452,7 @@ function conversation(
       prelude: undefined,
       startedAt: Date.now(),
     } as unknown as TurnWork);
+
   return {
     step,
     sent,
@@ -449,9 +477,11 @@ function conversation(
     /** Holds the next actions until the returned function is called. */
     hold: () => {
       let release = (): void => {};
+
       running = new Promise((resolve) => {
         release = resolve;
       });
+
       return () => release();
     },
     /** The user sends a message while the step runs. */
@@ -486,6 +516,7 @@ describe('a turn of a CLI', () => {
   // Catches: a turn started twice after a broken connection, or a repeated batch written twice.
   it('is started by one command and only attached to after a broken connection', async () => {
     const accepted: CliBatchEnd[] = [];
+
     const chat = conversation(null, [
       async (attachment) => {
         accepted.push(await attachment.accept(batch([answer(1, 'Looking')])));
@@ -501,6 +532,7 @@ describe('a turn of a CLI', () => {
             ]),
           ),
         );
+
         return { status: 'ended' };
       },
     ]);
@@ -508,13 +540,16 @@ describe('a turn of a CLI', () => {
     expect(await chat.step()).toMatchObject({ outcome: 'wait' });
 
     expect(accepted).toEqual([{ accepted: 1 }, { accepted: 3 }]);
+
     expect(chat.sent.map(({ start }) => start !== undefined)).toEqual([
       true,
       false,
     ]);
+
     expect(chat.sent[1]).toMatchObject({
       turnId: chat.sent[0].turnId,
     });
+
     expect(chat.kinds()).toEqual(['task', 'model_answer', 'model_answer']);
     expect(chat.turn()).toBeNull();
     expect(chat.attentions).toEqual(['answer']);
@@ -530,10 +565,12 @@ describe('a turn of a CLI', () => {
 
     expect(chat.sent).toHaveLength(1);
     expect(chat.sent[0].start).toBeUndefined();
+
     expect(chat.entries.slice(-2)).toMatchObject([
       { content: { callId: OPEN_COMMAND.callId, outcome: 'unknown' } },
       { content: { event: 'interrupted', reason: 'turn_lost' } },
     ]);
+
     expect(chat.turn()).toBeNull();
   });
 
@@ -557,6 +594,7 @@ describe('a turn of a CLI', () => {
               },
             ]),
           );
+
           return { status: 'ended' };
         },
       ]);
@@ -573,6 +611,7 @@ describe('a turn of a CLI', () => {
   // Catches: a hole in the events reads as a whole answer.
   it('with a missing event fails', async () => {
     let taken: CliBatchEnd | undefined;
+
     const chat = conversation(RUNNING, [
       async (attachment) => {
         taken = await attachment.accept(batch([answer(3, 'Done')]));
@@ -584,6 +623,7 @@ describe('a turn of a CLI', () => {
     await chat.step();
 
     expect(taken).toBe('invalid');
+
     expect(chat.last()).toMatchObject({
       content: { event: 'failed', reason: 'cli_failed' },
     });
@@ -608,6 +648,7 @@ describe('a turn of a CLI', () => {
     expect(chat.sent[1].turnId).not.toBe(RUNNING.id);
     expect(chat.sent[1].start).toBeDefined();
     expect(chat.sent[1].messages.map(({ id }) => id)).toEqual(['3']);
+
     expect(chat.last()).toMatchObject({
       content: { event: 'failed', reason: 'cli_sign_in' },
     });
@@ -662,12 +703,14 @@ describe('a turn of a CLI', () => {
                 },
               ]),
             );
+
             return { status: 'ended' };
           },
           async (attachment) => {
             await attachment.accept(
               batch([...events, end(events.length + 1, 'completed', ['3'])]),
             );
+
             return { status: 'ended' };
           },
         ],
@@ -701,6 +744,7 @@ describe('a turn of a CLI', () => {
         kind: 'question',
         questions: { title: 'Which?', fields: [] } as never,
       };
+
       const chat = conversation(
         { ...RUNNING, fromSeq },
         [
@@ -753,10 +797,12 @@ describe('a turn of a CLI', () => {
         },
       },
     ]);
+
     expect(chat.decided).toEqual([
       { approved: true, forSession: true },
       { kind: 'allow_session' },
     ]);
+
     expect(chat.turn()).not.toBeNull();
   });
 
@@ -814,14 +860,18 @@ describe('a turn of a CLI', () => {
       expect(await chat.step()).toEqual({ outcome: 'wait' });
 
       expect(chat.sent).toMatchObject([{ stop: true, messages: [] }]);
+
       expect(chat.entries.slice(-2)).toMatchObject([
         { content: { callId: OPEN_COMMAND.callId, outcome: call } },
         { content: { event: 'interrupted', reason } },
       ]);
+
       expect(chat.questions).toMatchObject([{ status: 'stopped' }]);
+
       expect(chat.delayed).toMatchObject([
         { refusal: 'interrupted', message: { text: 'And the lint' } },
       ]);
+
       expect(chat.delivered()).toEqual(['message-1', 'message-2']);
       expect(chat.turn()).toBeNull();
     },
@@ -865,6 +915,7 @@ describe('a turn of a CLI', () => {
     expect(chat.sent).toMatchObject([
       { start: { compact: true }, messages: [] },
     ]);
+
     expect(chat.delivered()).toEqual([]);
     expect(chat.attentions).toEqual([]);
   });
@@ -926,14 +977,19 @@ describe('a turn of a CLI', () => {
     expect(chat.sent[0].start?.actions).toMatchObject([
       { name: ACTION_CALL.tool, argsSchema: { type: 'object' } },
     ]);
+
     expect(chat.questions).toEqual([]);
+
     expect(chat.ran).toEqual([
       { installationId: 'computer-1', placeId: CONVERSATION },
     ]);
+
     expect(chat.outcomes(ACTION_CALL.callId)).toEqual(['success']);
+
     expect(chat.decided).toEqual([
       { kind: 'action', outcome: 'success', text: 'Built' },
     ]);
+
     expect(chat.audits).toMatchObject([
       { outcome: 'success', after: { place: { source: 'cli' } } },
     ]);
@@ -991,13 +1047,16 @@ describe('a turn of a CLI', () => {
         [
           async (attachment) => {
             if (says === 'unknown') return { status: 'turn_unknown' };
+
             await attachment.accept(
               says === 'ended' ? batch([end(2, 'completed')]) : batch([], says),
             );
+
             await vi.waitFor(() => {
               expect(chat.outcomes(ACTION_CALL.callId)).toHaveLength(1);
               expect(chat.decided).toHaveLength(told === undefined ? 0 : 1);
             });
+
             chat.abort();
             return { status: 'detached' };
           },
@@ -1009,9 +1068,11 @@ describe('a turn of a CLI', () => {
 
       expect(chat.outcomes(ACTION_CALL.callId)).toEqual([outcome]);
       expect(chat.ran).toHaveLength(runs);
+
       expect(chat.decided).toMatchObject(
         told === undefined ? [] : [{ kind: 'action', outcome: told }],
       );
+
       expect(chat.audits).toMatchObject([
         { outcome, after: { place: { source: 'cli' } } },
       ]);

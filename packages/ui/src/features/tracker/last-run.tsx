@@ -81,12 +81,14 @@ function ChatLink({ run }: { run: TrackerRun }): ReactNode {
   const t = useTranslations('tracker.run');
   const { conversation, answer } = run;
   if (conversation === null) return null;
-  if (conversation.deleted)
+  if (conversation.deleted) {
     return (
       <span className="ml-auto text-caption text-muted-foreground">
         {t('chatDeleted')}
       </span>
     );
+  }
+
   return (
     <ShellLink
       href={
@@ -106,11 +108,15 @@ function ChatLink({ run }: { run: TrackerRun }): ReactNode {
 function useMarkSeen({ conversation, answer, unread }: TrackerRun): void {
   const { apiClient } = useShellServices();
   const logger = useLogger();
+
   const threadId =
     unread && conversation?.deleted === false ? conversation.id : null;
+
   const seq = answer?.seq ?? null;
+
   useEffect(() => {
     if (threadId === null || seq === null) return;
+
     apiClient.markSeen(threadId, seq).catch((cause: unknown) =>
       logger.warn('tracker: answer not marked as read', {
         threadId,

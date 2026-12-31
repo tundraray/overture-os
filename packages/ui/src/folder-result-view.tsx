@@ -15,6 +15,7 @@ export function CutLine() {
 /** What an action of the project folder returned: found files, the text of a file, or a program's end and output. */
 export function FolderResultView({ result }: { result: FolderResult }) {
   const t = useTranslations('chat.tool');
+
   const text = (label: string, raw: string) => (
     <ValueRows
       label={label}
@@ -24,6 +25,7 @@ export function FolderResultView({ result }: { result: FolderResult }) {
       density="data"
     />
   );
+
   switch (result.kind) {
     case 'edit':
       return null;

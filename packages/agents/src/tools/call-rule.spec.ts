@@ -143,6 +143,7 @@ describe('the call rule of a call that needs a card', () => {
 // refused once it is over, or `propose_steps` opens a card outside it.
 describe('the call rule of plan mode', () => {
   type Facts = Parameters<typeof planRefusal>[0];
+
   /** The call of a tool that changes something without a card, as `start_agent` does, in plan mode. */
   const CHANGING: Facts = {
     readOnly: false,
@@ -151,6 +152,7 @@ describe('the call rule of plan mode', () => {
     needsCard: false,
     planMode: true,
   };
+
   const RUN_CODE = { ...CHANGING, cardByArgs: true };
   const PROPOSE_STEPS = { ...CHANGING, proposesSteps: true, needsCard: true };
 

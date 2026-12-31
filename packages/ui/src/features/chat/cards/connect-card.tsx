@@ -23,10 +23,13 @@ export function ConnectCard(props: WaitingCardProps) {
     logger.error('[web-feed] connect card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
-  if (threadId === null)
+  if (threadId === null) {
     throw new Error('A connect card must stand in a conversation.');
+  }
+
   return (
     <ConnectCardOf
       {...props}
@@ -46,12 +49,14 @@ function ConnectCardOf({
   const t = useTranslations('agents.connect');
   const { mcpConnections } = useShellServices();
   const { useMcpSignIn } = useAppPlatform();
+
   const signIn = useMcpSignIn({
     from: 'card',
     threadId,
     server,
     decisionId: confirmation.decisionId,
   });
+
   return (
     <ConnectCardView
       {...props}
@@ -61,6 +66,7 @@ function ConnectCardOf({
           server,
           action: decision.approve ? 'connect' : 'notNow',
         });
+
         return props.onDecide(decision);
       }}
       origin={<OriginLabel confirmation={confirmation} byChat={byChat} />}

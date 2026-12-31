@@ -105,21 +105,26 @@ export type SaveDecision =
  */
 export function decideSave(input: SaveInput): SaveDecision {
   const nameTaken = takenNameReason(input);
-  if (nameTaken)
+  if (nameTaken) {
     return {
       kind: 'name_taken',
       reason: nameTaken,
       path: 'name',
       values: [input.name],
     };
+  }
+
   const refused = contentRefusal(input);
   if (refused) return { kind: 'refused', ...refused };
+
   const { body } = input;
   if (body.kind !== 'app') return { kind: 'allowed' };
+
   const problems = appProgramProblems({
     program: body.content.program,
     functionNames: body.content.functions.map((fn) => fn.name),
   });
+
   return problems.length === 0
     ? { kind: 'allowed' }
     : { kind: 'program_invalid', problems };
@@ -137,15 +142,19 @@ function takenNameReason({
 }: SaveInput): RecordNameTakenReason | null {
   // `fork` names the fork of `start_agent`, never a record:
   // it is taken as a system name is, whatever the record was named before.
-  if (isNameTaken(name, [FORK_AGENT]))
+  if (isNameTaken(name, [FORK_AGENT])) {
     return choices.scope === 'system' ? 'own' : 'system';
+  }
   // An admin's own names are the system records' (RECORD_NAME_TAKEN).
-  if (choices.scope === 'system')
+  if (choices.scope === 'system') {
     return isNameTaken(name, takenNames.system) ? 'own' : null;
+  }
   if (isNameTaken(name, takenNames.own)) return 'own';
+
   // A system record may take a user's name later; the user keeps it until they rename.
   const renamed =
     previous === null || previous.name.toLowerCase() !== name.toLowerCase();
+
   return renamed && isNameTaken(name, takenNames.system) ? 'system' : null;
 }
 
@@ -161,8 +170,10 @@ function contentRefusal({
     previous.builtinKey !== null &&
     body.kind === 'deep_agent' &&
     body.content.selfLearning
-  )
+  ) {
     return { reason: 'builtin', path: 'selfLearning', values: [] };
+  }
+
   const parts = contentParts(body);
   const previousParts = previous ? contentParts(previous.body) : [];
   const keptServers = new Set(previousParts.flatMap((part) => part.servers));
@@ -189,6 +200,7 @@ function contentRefusal({
           'server_not_allowed',
           outside(keptServers, [...choices.registryServers, ALL_SERVERS]),
         );
+
   if (serverRefusal) return serverRefusal;
 
   const modelRefusal = refusedIn(
@@ -197,36 +209,45 @@ function contentRefusal({
     'model_not_allowed',
     modelBreaks(choices, keptModels),
   );
+
   if (modelRefusal) return modelRefusal;
+
   // A model already in the record stays: its agent's step is refused by the verdict instead.
   const toolLess = new Set(toolLessModels);
+
   const toolsRefusal = refusedIn(
     parts,
     'model',
     'tools_not_supported',
     (model) => !keptModels.has(model) && toolLess.has(model),
   );
+
   if (toolsRefusal) return toolsRefusal;
 
   const keptAgents = new Set(previous ? contentAgents(previous.body) : []);
+
   const hiddenAgents = contentAgents(body).filter(
     outside(keptAgents, choices.visibleAgentIds),
   );
-  if (hiddenAgents.length > 0)
+
+  if (hiddenAgents.length > 0) {
     return {
       reason: 'agent_not_visible',
       path: 'agents',
       values: hiddenAgents,
     };
+  }
 
   // Only an added skill must be visible to the author: one already in the list stays.
   const keptSkills = new Set(previous ? contentSkills(previous.body) : []);
+
   const hiddenSkills = bodySkills(body).filter(
     outside(
       keptSkills,
       choices.attachableSkills.map((skill) => skill.recordId),
     ),
   );
+
   return hiddenSkills.length > 0
     ? { reason: 'skill_not_visible', path: 'skills', values: hiddenSkills }
     : null;
@@ -240,9 +261,11 @@ function modelBreaks(
   choices: SaveChoices,
   keptModels: ReadonlySet<string>,
 ): (model: string) => boolean {
-  if (choices.scope === 'system')
+  if (choices.scope === 'system') {
     return outside(keptModels, choices.catalogueModels);
+  }
   if (choices.allowedModels.length === 0) return () => false;
+
   return outside(new Set(), choices.allowedModels);
 }
 
@@ -265,9 +288,11 @@ function refusedIn(
   for (const part of parts) {
     const values = field === 'servers' ? part.servers : chosenModels([part]);
     const broken = values.filter(breaks);
-    if (broken.length > 0)
+    if (broken.length > 0) {
       return { reason, path: fieldPath(part, field), values: broken };
+    }
   }
+
   return null;
 }
 

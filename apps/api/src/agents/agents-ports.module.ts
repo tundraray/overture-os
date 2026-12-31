@@ -45,9 +45,11 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
         entry.kind === 'conversation_grant' ||
         entry.kind === 'plugin_action_call' ||
         entry.kind === 'training_start'
-      )
+      ) {
         await auditLog.record(entry);
-      else await db.outsideTransaction(() => auditLog.record(entry));
+      } else {
+        await db.outsideTransaction(() => auditLog.record(entry));
+      }
     } catch (error) {
       logger.error('audit record not written', {
         kind: entry.kind,
@@ -62,6 +64,7 @@ function accessAudit(db: Db, auditLog: AuditLog, logger: Logger): AccessAudit {
         }),
         error,
       });
+
       throw error;
     }
   };

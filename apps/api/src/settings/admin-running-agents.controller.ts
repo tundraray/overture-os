@@ -42,11 +42,13 @@ export class AdminRunningAgentsController {
     @Req() req: AuthedRequest,
   ): Promise<RunningAgentsSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       RUNNING_AGENTS_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

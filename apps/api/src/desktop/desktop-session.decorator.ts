@@ -9,8 +9,10 @@ import type { AuthedRequest } from '../identity/auth-user';
 export const DesktopSession = createParamDecorator(
   (_: unknown, context: ExecutionContext): DesktopAddress => {
     const { user } = context.switchToHttp().getRequest<AuthedRequest>();
-    if (user.installationId === null)
+    if (user.installationId === null) {
       throw httpError('DESKTOP_SESSION_REQUIRED');
+    }
+
     return { ownerId: user.id, installationId: user.installationId };
   },
 );

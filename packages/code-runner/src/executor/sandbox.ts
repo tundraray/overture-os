@@ -84,12 +84,16 @@ export async function runScript(input: RunScriptInput): Promise<ScriptEnd> {
   const runtime = quickJs.newRuntime();
   runtime.setMemoryLimit(limits.memoryMb * 1024 * 1024);
   runtime.setMaxStackSize(MAX_STACK_BYTES);
+
   runtime.setInterruptHandler(() => {
     if (Date.now() <= deadline) return false;
+
     interrupted = true;
     return true;
   });
+
   const context = runtime.newContext();
+
   const run = createRun({
     context,
     runtime,
@@ -97,6 +101,7 @@ export async function runScript(input: RunScriptInput): Promise<ScriptEnd> {
     deadline,
     isInterrupted: () => interrupted,
   });
+
   try {
     return await run.execute();
   } finally {
@@ -146,6 +151,7 @@ function createRun({
 
   const timeoutEnd = (line: number | null = null): ErrorMessage =>
     fail('timeout', line);
+
   const notJsonEnd = (): ErrorMessage => fail('result_not_json');
 
   /** Turns a QuickJS exception into the run's end; the handle stays the caller's. */
@@ -157,6 +163,7 @@ function createRun({
     const line = lineOf(dumped, scriptLines);
     if (isInterrupted()) return timeoutEnd(line);
     if (isOutOfMemory(dumped)) return fail('memory', line);
+
     return fail(reason, line, describe(dumped));
   };
 
@@ -167,11 +174,13 @@ function createRun({
   ): void => {
     const text = JSON.stringify(value);
     if (text === undefined) return deferred.resolve();
+
     const parsed = context
       .newString(text)
       .consume((handle) =>
         context.callFunction(jsonParse, context.undefined, handle),
       );
+
     if (parsed.error === undefined) {
       parsed.value.consume((handle) => deferred.resolve(handle));
     } else {
@@ -182,17 +191,23 @@ function createRun({
   /** A rejected `callTool` / `searchTools` / `readResult` gets an Error that carries the outcome, reason and text. */
   const toolErrorOf = (error: ScriptError): QuickJSHandle => {
     const handle = context.newError({ name: 'ToolError', message: error.text });
+
     context
       .newString(error.outcome)
       .consume((value) => context.setProp(handle, 'outcome', value));
-    if (error.reason === null) context.setProp(handle, 'reason', context.null);
-    else
+
+    if (error.reason === null) {
+      context.setProp(handle, 'reason', context.null);
+    } else {
       context
         .newString(error.reason)
         .consume((value) => context.setProp(handle, 'reason', value));
+    }
+
     context
       .newString(error.text)
       .consume((value) => context.setProp(handle, 'text', value));
+
     return handle;
   };
 
@@ -204,6 +219,7 @@ function createRun({
     if (!deferred.alive) return;
     if (reply.ok) resolveWith(deferred, reply.value);
     else toolErrorOf(reply.error).consume((error) => deferred.reject(error));
+
     wake?.();
   };
 
@@ -211,22 +227,27 @@ function createRun({
     lastRequestId += 1;
     const deferred = context.newPromise();
     open.add(deferred);
+
     void bridge
       .request(build(lastRequestId))
       .then((reply) => settle(deferred, reply));
+
     return deferred.handle;
   };
 
   const installApi = (): void => {
     const host = context.newObject();
+
     context
       .newString(JSON.stringify(input.input ?? null))
       .consume((text) => context.setProp(host, 'input', text));
+
     context
       .newFunction('output', (line) => {
         output.add(context.getString(line));
       })
       .consume((fn) => context.setProp(host, 'output', fn));
+
     context
       .newFunction('call', (name, args) =>
         send((id) => ({
@@ -237,6 +258,7 @@ function createRun({
         })),
       )
       .consume((fn) => context.setProp(host, 'call', fn));
+
     context
       .newFunction('search', (query) =>
         send((id) => ({
@@ -246,6 +268,7 @@ function createRun({
         })),
       )
       .consume((fn) => context.setProp(host, 'search', fn));
+
     context
       .newFunction('read', (resultId) =>
         send((id) => ({
@@ -255,12 +278,15 @@ function createRun({
         })),
       )
       .consume((fn) => context.setProp(host, 'read', fn));
+
     const factory = context.unwrapResult(
       context.evalCode(`(${SCRIPT_API_SOURCE})`, 'api.js', { type: 'global' }),
     );
+
     context
       .unwrapResult(context.callFunction(factory, context.undefined, host))
       .dispose();
+
     factory.dispose();
     host.dispose();
   };
@@ -270,25 +296,31 @@ function createRun({
     const type = context.typeof(value);
     if (type === 'undefined') return { op: 'done', value: null };
     if (type === 'function' || type === 'symbol') return notJsonEnd();
+
     // BigInt and cycles make JSON.stringify throw; a deadline or memory end inside it keeps its own reason.
     const stringified = context.callFunction(
       jsonStringify,
       context.undefined,
       value,
     );
+
     if (stringified.error !== undefined) {
       const end = stringified.error.consume((error) =>
         failWith(error, 'exception'),
       );
+
       return end.reason === 'exception' ? notJsonEnd() : end;
     }
+
     const text: unknown = stringified.value.consume((handle) =>
       context.dump(handle),
     );
+
     if (typeof text !== 'string') return notJsonEnd();
     if (Buffer.byteLength(text, 'utf8') > limits.resultMaxBytes) {
       return fail('result_too_large');
     }
+
     return { op: 'done', value: text };
   };
 
@@ -299,6 +331,7 @@ function createRun({
         () => resolve(false),
         Math.max(0, deadline - Date.now()),
       );
+
       wake = () => {
         clearTimeout(timer);
         resolve(true);
@@ -310,23 +343,29 @@ function createRun({
   return {
     async execute(): Promise<ScriptEnd> {
       installApi();
+
       // The script is the body of an async function; it starts on line 1 so error lines match the script's.
       const evaluated = context.evalCode(
         `(async () => {${script}\n})()`,
         SCRIPT_FILE,
         { type: 'global' },
       );
+
       // Only compiling can fail here: the function body runs into the promise.
-      if (evaluated.error !== undefined)
+      if (evaluated.error !== undefined) {
         return evaluated.error.consume((error) => failWith(error, 'syntax'));
+      }
+
       const promise = evaluated.value;
+
       try {
         for (;;) {
           runtime.executePendingJobs();
           const state = context.getPromiseState(promise);
           if (state.type === 'fulfilled') return state.value.consume(resultOf);
-          if (state.type === 'rejected')
+          if (state.type === 'rejected') {
             return state.error.consume((error) => failWith(error, 'exception'));
+          }
           // With no request open nothing can settle the script any more, so the wait runs to the deadline.
           if (!(await waitForReply())) return timeoutEnd();
         }
@@ -369,6 +408,7 @@ function describe(dumped: unknown): string {
       ? `${error.name}: ${error.message}`
       : error.message;
   }
+
   return typeof dumped === 'string' ? dumped : String(JSON.stringify(dumped));
 }
 
@@ -376,16 +416,19 @@ function describe(dumped: unknown): string {
 function lineOf(dumped: unknown, scriptLines: number): number | null {
   const error = asError(dumped);
   if (error === null) return null;
+
   const fromStack =
     typeof error.stack === 'string'
       ? new RegExp(`${SCRIPT_FILE.replace('.', '\\.')}:(\\d+)`).exec(
           error.stack,
         )
       : null;
+
   const line =
     typeof error.lineNumber === 'number'
       ? error.lineNumber
       : Number(fromStack?.[1] ?? Number.NaN);
+
   return Number.isSafeInteger(line) && line >= 1 && line <= scriptLines
     ? line
     : null;

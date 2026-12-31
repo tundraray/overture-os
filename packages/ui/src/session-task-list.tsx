@@ -47,6 +47,7 @@ export function useAgentTasks(
   threadId: string | null,
 ): Resource<AgentTasksView> {
   const { apiClient } = useShellServices();
+
   const tasks = useResource(
     () =>
       agentId === null
@@ -55,6 +56,7 @@ export function useAgentTasks(
     agentId ?? '',
     'agents',
   );
+
   useReloadOnThreadChange(agentId === null ? null : threadId, tasks.reload);
   return tasks;
 }
@@ -142,6 +144,7 @@ function DelegationSection({
   onOpenAgent,
 }: DelegationSectionProps) {
   const t = useTranslations('agents.delegations');
+
   const summary = SUMMARY_ORDER.map((status) => ({
     status,
     count: delegations.filter((delegation) => delegation.status === status)
@@ -150,10 +153,12 @@ function DelegationSection({
     .filter(({ count }) => count > 0)
     .map(({ status, count }) => t(`summary.${status}`, { count }))
     .join(' · ');
+
   // The subagent column is as wide as the longest name, up to 160 px.
   const longestName = Math.max(
     ...delegations.map((delegation) => delegation.subagent.length),
   );
+
   const subagentWidth = `min(${SUBAGENT_COLUMN_MAX}, ${longestName + 1}ch)`;
 
   return (
@@ -203,9 +208,11 @@ function DelegationRow({
 }) {
   const t = useTranslations('agents.delegations');
   const tAgents = useTranslations('agents');
+
   const status = awaiting
     ? tAgents('status.awaiting_confirmation')
     : tAgents(`delegationStatus.${delegation.status}`);
+
   const outcome =
     delegation.status === 'completed'
       ? delegation.answer

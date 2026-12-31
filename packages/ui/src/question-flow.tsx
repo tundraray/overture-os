@@ -77,17 +77,22 @@ export function QuestionFlow({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+
     event.preventDefault();
+
     const from = chips.current.indexOf(
       document.activeElement as HTMLButtonElement,
     );
+
     const step = event.key === 'ArrowRight' ? 1 : -1;
+
     for (
       let index = from + step;
       index >= 0 && index < steps.length;
       index += step
     ) {
       if (!open(index)) continue;
+
       chips.current[index]?.focus();
       return;
     }

@@ -64,10 +64,12 @@ function applyCallPart(
   const index = current.calls.findIndex((call) => call.callId === part.callId);
   const call = current.calls[index];
   if (part.offset !== 0 && part.offset !== call?.args.length) return draft;
+
   const next: DraftCall =
     part.offset === 0
       ? { callId: part.callId, tool: part.tool, args: part.text, at: part.at }
       : { ...call, args: call.args + part.text };
+
   return {
     ...current,
     calls:
@@ -88,16 +90,21 @@ export function applyDraftPart(
   part: DraftPart,
 ): Draft | null {
   if (part.kind === 'tool_args') return applyCallPart(draft, part);
+
   const current = draftOf(draft, part);
   if (part.kind === 'text') {
-    if (part.offset === 0)
+    if (part.offset === 0) {
       return { ...current, text: part.text, textAt: part.at };
+    }
+
     return part.offset === current.text.length
       ? { ...current, text: current.text + part.text }
       : draft;
   }
-  if (part.offset === 0)
+  if (part.offset === 0) {
     return { ...current, reasoning: part.text, reasoningAt: part.at };
+  }
+
   return part.offset === current.reasoning.length
     ? { ...current, reasoning: current.reasoning + part.text }
     : draft;
@@ -124,15 +131,19 @@ export function reasoningTimesAfterRead({
 }): ReadonlyMap<number, ReasoningTime> {
   const startedAt = draft?.reasoningAt ?? null;
   if (draft === null || startedAt === null) return times;
+
   const answer = added.find(
     (entry) =>
       entry.kind === 'model_answer' &&
       entry.content.generationId === draft.generationId &&
       entry.content.reasoning !== null,
   );
+
   if (answer === undefined) return times;
+
   const completedAt =
     draft.textAt !== null && draft.textAt >= startedAt ? draft.textAt : now;
+
   return new Map(times).set(answer.seq, { startedAt, completedAt });
 }
 
@@ -171,11 +182,14 @@ export function draftAfterRead({
   status: ChatStatus | AgentStatus | null;
 }): Draft | null {
   if (draft === null) return null;
+
   const stored = added.some(
     (entry) =>
       entry.kind === 'model_answer' &&
       entry.content.generationId === draft.generationId,
   );
+
   if (stored) return null;
+
   return status !== 'working' && sameDraft(draft, draftAtStart) ? null : draft;
 }

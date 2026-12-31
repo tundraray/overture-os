@@ -277,6 +277,7 @@ describe('draftAfterRead', () => {
     },
   ])('a read with new entries: $name', ({ storedGeneration, kept }) => {
     const draft = answerDraft('Next answer');
+
     const stored = historyEntry({
       kind: 'model_answer',
       seq: 2,
@@ -303,22 +304,24 @@ describe('reasoningTimesAfterRead', () => {
     reasoning: 'Check',
     generationId: 'generation-1',
     textAt: null,
-    reasoningAt: 1_000,
+    reasoningAt: 1000,
     calls: [],
     ...over,
   });
+
   const answer = (seq: number, reasoning: string | null): HistoryEntry =>
     historyEntry({ kind: 'model_answer', seq, content: { reasoning } });
+
   const kept = new Map([[2, { startedAt: 10, completedAt: 20 }]]);
 
   it.each([
     {
       name: 'reasoning then text: until the text, under the first new answer with reasoning',
-      draft: draft({ text: 'Found', textAt: 7_000 }),
+      draft: draft({ text: 'Found', textAt: 7000 }),
       added: [answer(5, null), answer(6, 'Check'), answer(7, 'Again')],
       expected: [
         [2, { startedAt: 10, completedAt: 20 }],
-        [6, { startedAt: 1_000, completedAt: 7_000 }],
+        [6, { startedAt: 1000, completedAt: 7000 }],
       ],
     },
     {
@@ -327,7 +330,7 @@ describe('reasoningTimesAfterRead', () => {
       added: [answer(5, 'Check')],
       expected: [
         [2, { startedAt: 10, completedAt: 20 }],
-        [5, { startedAt: 1_000, completedAt: 9_000 }],
+        [5, { startedAt: 1000, completedAt: 9000 }],
       ],
     },
     {
@@ -348,7 +351,7 @@ describe('reasoningTimesAfterRead', () => {
         times: kept,
         draft: live,
         added,
-        now: 9_000,
+        now: 9000,
       }),
     ]).toEqual(expected);
   });

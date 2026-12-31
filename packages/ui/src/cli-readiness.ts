@@ -29,12 +29,14 @@ export function useCliReadiness(executor: CliExecutor): {
       asked.current += 1;
       const mine = asked.current;
       let answer: CliState;
+
       try {
         answer = await question();
       } catch (error) {
         logger.error('CLI not checked', { executor, error: String(error) });
         answer = { status: 'failed' };
       }
+
       if (mine === asked.current) setState(answer);
     },
     [executor, logger],
@@ -42,18 +44,21 @@ export function useCliReadiness(executor: CliExecutor): {
 
   const check = useCallback(() => {
     if (cliOnComputer === undefined) return;
+
     setState(CHECKING);
     void ask(() => cliOnComputer.check(executor));
   }, [ask, cliOnComputer, executor]);
 
   useEffect(() => {
     if (cliOnComputer === undefined) return undefined;
+
     void ask(async () => {
       const known = await cliOnComputer.state(executor);
       return known.status === 'checking'
         ? cliOnComputer.check(executor)
         : known;
     });
+
     return () => {
       asked.current += 1;
     };
@@ -78,13 +83,17 @@ export function useCliUnavailable(): (
   const t = useTranslations('chat.cli.reason');
   const tUnavailable = useTranslations('errors.actionUnavailable');
   const { cliOnComputer } = useAppPlatform();
+
   const states = {
     codex: useCliReadiness('codex').state,
     claude_code: useCliReadiness('claude_code').state,
   } satisfies Record<CliExecutor, CliState>;
+
   return (executor) => {
-    if (cliOnComputer === undefined)
+    if (cliOnComputer === undefined) {
       return { reason: tUnavailable('desktop_required'), fixable: false };
+    }
+
     const { status } = states[executor];
     return status === 'ready'
       ? null

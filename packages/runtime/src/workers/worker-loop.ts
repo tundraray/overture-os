@@ -37,6 +37,7 @@ export class WorkerLoop {
 
   start(): void {
     if (this.running) return;
+
     this.running = true;
     this.schedule(0);
   }
@@ -52,6 +53,7 @@ export class WorkerLoop {
   private schedule(delayMs: number): void {
     this.cancelTimer = this.options.clock.setTimer(delayMs, () => {
       this.cancelTimer = undefined;
+
       this.inFlight = this.run().finally(() => {
         this.inFlight = undefined;
       });
@@ -61,6 +63,7 @@ export class WorkerLoop {
   private async run(): Promise<void> {
     const { name, periodMs, pollMs, logger, pass } = this.options;
     let delay = periodMs;
+
     try {
       const more = await pass();
       this.failures = 0;
@@ -68,12 +71,14 @@ export class WorkerLoop {
     } catch (error) {
       this.failures += 1;
       delay = backoffDelay(pollMs, this.failures);
+
       logger.error('worker pass failed', {
         worker: name,
         error,
         retryInMs: delay,
       });
     }
+
     if (this.running) this.schedule(delay);
   }
 }

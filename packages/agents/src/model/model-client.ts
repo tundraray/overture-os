@@ -292,10 +292,13 @@ export function refusalFields(refusal: ModelRefusal): Record<string, unknown> {
  * request or the provider's body, which only the log carries.
  */
 export function modelErrorMessage(model: string, error: ModelError): string {
-  if (error.reason === 'model_refused')
+  if (error.reason === 'model_refused') {
     return `Model ${model} declined to answer what it was asked: ask it in other words`;
+  }
+
   const status =
     error.statusCode === null ? '' : `, status ${error.statusCode}`;
+
   return `Model ${model} of provider ${error.provider} failed: ${error.reason}${status}`;
 }
 
@@ -372,12 +375,15 @@ type Generated =
  */
 function requestBytes(call: AgentTurnCall): number {
   const tools = call.tools.map(({ name, description }) => [name, description]);
+
   const schemaBytes = call.tools.reduce(
     (sum, { schema }) => sum + utf8Bytes(schema),
     0,
   );
+
   // A file's bytes count as the base64 the request carries; they are never serialized here.
   let fileBytes = 0;
+
   const messages = call.messages.map((message) =>
     message.role !== 'user' || typeof message.content === 'string'
       ? message
@@ -385,11 +391,13 @@ function requestBytes(call: AgentTurnCall): number {
           ...message,
           content: message.content.map((part) => {
             if (part.type !== 'file') return part;
+
             fileBytes += base64Size(part.data.byteLength);
             return { ...part, data: null };
           }),
         },
   );
+
   return (
     utf8Bytes(call.instructions) +
     utf8Bytes(JSON.stringify([messages, tools])) +
@@ -432,9 +440,11 @@ async function resolveFiles(
   return Promise.all(
     files.map(async (file, index): Promise<ResolvedFile> => {
       const delivery = deliveries[index];
-      if (delivery === undefined)
+      if (delivery === undefined) {
         throw new Error(`no delivery of file ${file.id}`);
+      }
       if (delivery.kind !== 'bytes') return { file, delivery };
+
       const read = reads.get(file.id) ?? rule.read(file.id);
       reads.set(file.id, read);
       const data = await read;
@@ -451,14 +461,18 @@ function withResolvedFiles(
   resolved: readonly ResolvedFile[],
 ): SentTurnMessage[] {
   const queue = [...resolved];
+
   const partsOf = (): UserContentPart[] => {
     const one = queue.shift();
     if (one === undefined) throw new Error('a file reference has no delivery');
+
     const { file, delivery, data } = one;
+
     const line: UserContentPart = {
       type: 'text',
       text: fileLine(file, delivery),
     };
+
     return data === undefined
       ? [line]
       : [
@@ -466,10 +480,13 @@ function withResolvedFiles(
           { type: 'file', data, mediaType: file.mediaType, name: file.name },
         ];
   };
+
   return messages.map((message): SentTurnMessage => {
     if (message.role !== 'user') return message;
+
     const { content } = message;
     if (typeof content === 'string') return { role: 'user', content };
+
     return {
       role: 'user',
       content: content.flatMap((part) =>
@@ -505,11 +522,13 @@ function answerBytes(generation: AgentTurnGeneration): number {
     (sum, part) => sum + utf8Bytes(part.text),
     0,
   );
+
   const args = generation.toolCalls.reduce(
     (sum, call) =>
       sum + utf8Bytes(call.unparsedArgs ?? JSON.stringify(call.args)),
     0,
   );
+
   return utf8Bytes(generation.text) + reasoning + args;
 }
 
@@ -526,15 +545,18 @@ function withEstimatedCounts(
   readonly estimated: readonly ('inputTokens' | 'outputTokens')[];
 } {
   const reported = generation.usage;
+
   const usage = {
     ...reported,
     inputTokens: reported.inputTokens || tokensOfBytes(sentBytes),
     outputTokens:
       reported.outputTokens || tokensOfBytes(answerBytes(generation)),
   };
+
   const estimated = (['inputTokens', 'outputTokens'] as const).filter(
     (count) => usage[count] !== reported[count],
   );
+
   return {
     generation: estimated.length === 0 ? generation : { ...generation, usage },
     estimated,
@@ -619,19 +641,25 @@ export class ModelClient {
         payerId: request.payerId,
         ...refusalFields(verdict),
       });
+
       return { kind: 'not_started', verdict };
     }
+
     const connected = await this.connectionOf(request.model, request.logger);
     if (connected.kind === 'model_error') return connected;
+
     // The stored level stays; the call goes on a level of the model.
     const reasoning = sentReasoningLevel(
       request.reasoning,
       verdict.reasoningLevels,
     );
+
     const maxOutputTokens = outputLimitOf(verdict);
+
     const { reasoningBoundToStart, toolReferences } = providerAdapter(
       connected.connection.kind,
     );
+
     const messages = await this.withFiles(
       withToolReferences(
         withReasoningOf(request.messages, {
@@ -648,7 +676,9 @@ export class ModelClient {
         connection: connected.connection,
       },
     );
+
     const sentAt = this.clock.now().getTime();
+
     const {
       sent: result,
       firstTokenAt,
@@ -683,10 +713,13 @@ export class ModelClient {
           }),
       }),
     );
+
     if (result.kind === 'model_error') return result;
+
     const { generation, callId, durationMs } = result;
     const { usage } = generation;
     const cutOff = CUT_OFF_REASONS.has(generation.finishReason);
+
     // The level and the number of reasoning parts; never their text.
     request.logger.info('model call answered', {
       model: request.model,
@@ -708,6 +741,7 @@ export class ModelClient {
       cutOff,
       durationMs,
     });
+
     return {
       kind: 'answer',
       text: generation.text,
@@ -738,34 +772,45 @@ export class ModelClient {
       logger.warn('completeText refused: no default chat model', {
         reason: 'model_not_configured',
       });
+
       throw new ModelNotConfiguredError();
     }
+
     const verdict = await this.access.model(
       request.ownerId,
       model,
       request.ownerId,
     );
+
     if (verdict.kind === 'refused') {
       logger.warn('access gate refused a model call', {
         model,
         ...refusalFields(verdict),
       });
-      if (verdict.reason === 'owner_disabled')
+
+      if (verdict.reason === 'owner_disabled') {
         throw new OwnerDisabledError(request.ownerId);
+      }
+
       await this.audit(modelDeniedEntry(request.ownerId, model, verdict));
       throw new ModelRefusedError(
         verdict.reason,
         modelRefusalMessage(request.ownerId, model, verdict),
       );
     }
+
     const connected = await this.connectionOf(model, logger);
-    if (connected.kind === 'model_error')
+    if (connected.kind === 'model_error') {
       throw new Error(modelErrorMessage(model, connected));
+    }
+
     // A text completion asks for no reasoning; the rule lifts it to the model's lowest level.
     const reasoning = sentReasoningLevel('off', verdict.reasoningLevels);
+
     // Reasoning shares the limit with the answer, so a call that reasons takes the model's limit.
     const maxOutputTokens =
       reasoning === 'off' ? request.maxOutputTokens : outputLimitOf(verdict);
+
     const result = await this.generate({
       call: {
         purpose: 'complete_text',
@@ -790,10 +835,14 @@ export class ModelClient {
           purpose: 'turn',
         }),
     });
-    if (result.kind === 'model_error')
+
+    if (result.kind === 'model_error') {
       throw new Error(modelErrorMessage(model, result));
-    if (result.generation.finishReason === STREAM_CLOSED)
+    }
+    if (result.generation.finishReason === STREAM_CLOSED) {
       throw new Error(`${model} closed its stream before the end of the text`);
+    }
+
     logger.info('model text completed', {
       model,
       provider: connected.connection.name,
@@ -804,6 +853,7 @@ export class ModelClient {
       ...result.generation.usage,
       durationMs: result.durationMs,
     });
+
     return result.generation.text;
   }
 
@@ -821,13 +871,15 @@ export class ModelClient {
     },
   ): Promise<SentTurnMessage[]> {
     const { request, vision, pdf, connection } = call;
+
     const resolved = await resolveFiles(fileRefsOf(messages), {
       vision,
       pdf,
       limits: providerAdapter(connection.kind).files,
       read: (fileId) => this.files.bytesOf(fileId, request.ownerId),
     });
-    if (resolved.length > 0)
+
+    if (resolved.length > 0) {
       request.logger.info('model call files resolved', {
         taskId: request.taskId,
         model: request.model,
@@ -843,6 +895,8 @@ export class ModelClient {
             delivery.kind === 'withheld' ? delivery.reason : delivery.kind,
         })),
       });
+    }
+
     return withResolvedFiles(messages, resolved);
   }
 
@@ -855,8 +909,10 @@ export class ModelClient {
     logger: Logger,
   ): Promise<Connected | ModelError> {
     const ready = await this.providers.readyConnection(model);
-    if (ready.kind === 'ready')
+    if (ready.kind === 'ready') {
       return { kind: 'connected', connection: ready.connection };
+    }
+
     const provider = modelProvider(model);
     const { reason } = ready;
     logger.warn('model provider not ready', { model, provider, reason });
@@ -877,6 +933,7 @@ export class ModelClient {
     let answerBegan = false;
     let streamedBytes = 0;
     let generation: AgentTurnGeneration;
+
     try {
       generation = await this.turnClient.streamTurn(sent.call, {
         signal: sent.signal,
@@ -898,6 +955,7 @@ export class ModelClient {
     } catch (thrown) {
       const streamed = thrown instanceof ProviderStreamError ? thrown : null;
       const error = streamed === null ? thrown : streamed.cause;
+
       // An error the provider sent in its stream with no HTTP status of its own is the provider's error too.
       const providerError =
         classifyRejection(error, providerAdapter(connection.kind)) ??
@@ -909,15 +967,19 @@ export class ModelClient {
               responseBody:
                 error instanceof Error ? error.message : String(error),
             });
+
       const reported = streamed?.usage ?? null;
       const { aborted } = sent.signal;
+
       const usage =
         reported ??
         (isBilled({ answerBegan, aborted, providerError })
           ? estimatedUsage(sentBytes, streamedBytes)
           : null);
+
       if (usage !== null) {
         const { callId } = await sent.record(usage);
+
         sent.logger.warn(
           reported === null
             ? 'unfinished model request recorded with estimated usage'
@@ -932,11 +994,14 @@ export class ModelClient {
           },
         );
       }
+
       sent.signal.throwIfAborted();
       if (providerError === null) throw error;
+
       const reason = isAnswerLimitError(error)
         ? 'answer_limit'
         : providerError.reason;
+
       // The logger's mask hides any remembered key the provider might echo in its body.
       sent.logger.warn('model call failed', {
         model: sent.call.model,
@@ -946,6 +1011,7 @@ export class ModelClient {
         responseBody: providerError.responseBody,
         durationMs: this.clock.now().getTime() - startedAt,
       });
+
       return {
         kind: 'model_error',
         reason: chatReason(reason),
@@ -953,10 +1019,12 @@ export class ModelClient {
         statusCode: providerError.statusCode,
       };
     }
+
     const { generation: answered, estimated } = withEstimatedCounts(
       generation,
       sentBytes,
     );
+
     const { callId } = await sent.record(answered.usage);
     // Whatever was streamed before a refusal is no answer.
     if (answered.finishReason === 'content-filter') {
@@ -967,6 +1035,7 @@ export class ModelClient {
         ...answered.usage,
         durationMs: this.clock.now().getTime() - startedAt,
       });
+
       return {
         kind: 'model_error',
         reason: 'model_refused',
@@ -974,8 +1043,10 @@ export class ModelClient {
         statusCode: null,
       };
     }
+
     for (const call of answered.toolCalls) {
       if (call.unparsedArgs === undefined) continue;
+
       // The tool step refuses such a call. Its text, or a parser error that quotes it, may hold what a tool keeps out of
       // the log.
       sent.logger.warn('model tool call arguments are not JSON', {
@@ -986,6 +1057,7 @@ export class ModelClient {
         chars: call.unparsedArgs.length,
       });
     }
+
     if (answered.streamError !== undefined) {
       // The provider's error cut the answer, and the agent goes on from it, so this is its one record.
       sent.logger.warn('model answer cut by a provider error', {
@@ -1005,6 +1077,7 @@ export class ModelClient {
         estimated,
       });
     }
+
     return {
       kind: 'generated',
       generation: answered,
@@ -1025,8 +1098,10 @@ export class ModelClient {
       held.signal.aborted ||
       held.text === '' ||
       held.firstTokenAt === null
-    )
+    ) {
       return null;
+    }
+
     return {
       generationId: held.generationId,
       text: held.text,
@@ -1051,15 +1126,18 @@ export class ModelClient {
   }> {
     const generationId = randomUUID();
     const feed = this.deltaReceivers(request, generationId);
+
     const held: HeldCall = {
       generationId,
       text: '',
       firstTokenAt: null,
       signal: request.signal,
     };
+
     const arrived = (): void => {
       held.firstTokenAt ??= this.clock.now();
     };
+
     const receivers: PartReceivers = {
       onText: (text) => {
         arrived();
@@ -1075,7 +1153,9 @@ export class ModelClient {
         feed.onToolArgs?.(part);
       },
     };
+
     if (request.streamsText) this.heldCalls.set(request.taskId, held);
+
     try {
       return {
         sent: await send(receivers),
@@ -1083,8 +1163,9 @@ export class ModelClient {
         generationId,
       };
     } finally {
-      if (this.heldCalls.get(request.taskId) === held)
+      if (this.heldCalls.get(request.taskId) === held) {
         this.heldCalls.delete(request.taskId);
+      }
     }
   }
 
@@ -1097,21 +1178,27 @@ export class ModelClient {
     request: ModelCallRequest,
     generationId: string,
   ): PartReceivers {
-    if (!request.streamsText)
+    if (!request.streamsText) {
       return { onText: () => {}, onReasoning: () => {}, onToolArgs: () => {} };
+    }
+
     const { onTextDelta } = this;
     const { ownerId, rootId, taskId: agentId, logger } = request;
+
     const receiver = (kind: 'text' | 'reasoning') => {
       let offset = 0;
+
       return (text: string) => {
         deliver(
           onTextDelta,
           { ownerId, rootId, agentId, generationId, kind, offset, text },
           logger,
         );
+
         offset += text.length;
       };
     };
+
     const argsOffsets = new Map<string, number>();
     return {
       onText: receiver('text'),
@@ -1119,6 +1206,7 @@ export class ModelClient {
       onToolArgs: ({ callId, tool, text }) => {
         const offset = argsOffsets.get(callId) ?? 0;
         argsOffsets.set(callId, offset + text.length);
+
         deliver(
           onTextDelta,
           {

@@ -20,5 +20,6 @@ export async function panelServerFacts(
     serverFacts(accounts, ownerId),
     registry.list(),
   ]);
+
   return { ...facts, registryServers: servers.map((server) => server.name) };
 }

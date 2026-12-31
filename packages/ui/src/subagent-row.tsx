@@ -51,6 +51,7 @@ export type ListedAgent = {
 /** `value` as a share of `total`, as a percentage in `0…100`. */
 function pct(value: number, total: number) {
   if (!(total > 0)) return 0;
+
   return Math.min(100, Math.max(0, (value / total) * 100));
 }
 

@@ -74,11 +74,14 @@ describe('the trainer cards of the waiting stack', () => {
       .fn<(answer: DecisionRequest) => Promise<void>>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(undefined);
+
     const user = userEvent.setup();
     show(TrainerPlanCard, plan, send);
+
     expect(
       screen.getByText('A short summary.', { exact: false }),
     ).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Change the plan' }));
     const input = screen.getByRole('textbox', { name: 'What to change' });
     await user.type(input, '  Use names  ');
@@ -87,6 +90,7 @@ describe('the trainer cards of the waiting stack', () => {
     await screen.findByText("Couldn't send the decision. Try again.");
     expect(input).toHaveValue('  Use names  ');
     await user.click(submit);
+
     expect(send.mock.calls).toEqual([
       [{ approve: false, comment: 'Use names' }],
       [{ approve: false, comment: 'Use names' }],

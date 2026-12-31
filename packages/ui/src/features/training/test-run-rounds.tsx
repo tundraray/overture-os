@@ -42,11 +42,14 @@ export function TestRunRounds({
   const tTraining = useTranslations('library.training');
   const tChat = useTranslations('chat.testRun.plan');
   const usd = useUsdAmount();
+
   // A round shows once any test has started in it; fix n is position n of each test's results.
   const rounds = view.rounds.filter(({ fix }) =>
     view.tests.some((test) => test.rounds[fix] !== undefined),
   );
+
   const roundName = ({ fix }: { fix: number }) => t('round', { fix });
+
   const row = (
     key: string,
     name: string,
@@ -98,15 +101,19 @@ export function TestRunRounds({
                   {rounds.map((round) => {
                     const result = test.rounds[round.fix];
                     // A round not started yet is not shown while the run goes on.
-                    if (result === undefined && view.phase !== 'ended')
+                    if (result === undefined && view.phase !== 'ended') {
                       return null;
+                    }
+
                     // A verdict still to come while the round runs waits for its assessment.
                     const verdict =
                       result?.verdict ??
                       (view.phase === 'working' ? null : 'unchecked');
+
                     const runId = agent.deleted
                       ? null
                       : (result?.conversationId ?? null);
+
                     const name = roundName(round);
                     return (
                       <OneAnswerScores

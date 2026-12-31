@@ -174,6 +174,7 @@ export function createStartAgentTool(
           { ownerId, source: { kind: 'fork', run: caller.run }, callerModel },
           deps,
         );
+
         return {
           startedAt,
           resolution,
@@ -182,11 +183,14 @@ export function createStartAgentTool(
           cliRefusal: null,
         };
       }
+
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
+
       const resolution = await resolveNamedStart(
         namedRequest(args, caller, chosen),
         deps,
       );
+
       return {
         startedAt,
         resolution,
@@ -207,6 +211,7 @@ export function createStartAgentTool(
     async execute({ callId, args, caller, effects, prepared, installationId }) {
       const { resolution, chosen, files, cliRefusal, startedAt } = prepared;
       const forked = args.agent === FORK_AGENT;
+
       const entry = {
         ownerId: caller.ownerId,
         rootId: caller.rootId,
@@ -217,17 +222,21 @@ export function createStartAgentTool(
         resolution,
         startedAt,
       };
+
       // One id the caller does not see, and no child starts.
       if (files === undefined) return refuseMissingFile(logger, entry);
-      if (resolution.kind === 'other_kind')
+      if (resolution.kind === 'other_kind') {
         return refuseStart(logger, entry, {
           reason: 'not_allowed',
           text: DEEP_AGENT_NAME_TEXT,
         });
-      if (resolution.kind === 'plugin_off')
+      }
+      if (resolution.kind === 'plugin_off') {
         return refuseStart(logger, entry, cliRefusalOf('plugin_off'));
-      if (cliRefusal !== null)
+      }
+      if (cliRefusal !== null) {
         return refuseStart(logger, entry, cliRefusalOf(cliRefusal));
+      }
       if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
         return refuseStart(logger, entry, resolution);
@@ -259,10 +268,12 @@ export function createStartAgentTool(
             : {}),
         },
       );
+
       logger.info(
         'agents start done',
         startLogFields({ ...entry, agentId, refusal: null }),
       );
+
       return {
         kind: 'done',
         outcome: 'success',
@@ -294,5 +305,6 @@ async function seqBeforeAnswer(
       `No answer of agent ${caller.agentId} requested call ${callId}`,
     );
   }
+
   return answerSeq - 1;
 }

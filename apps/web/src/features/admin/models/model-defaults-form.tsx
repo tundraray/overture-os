@@ -48,13 +48,16 @@ function warningOf(
   value: string | null,
 ): string | undefined {
   if (value === null) return t(`defaults.${purpose}.notChosen`);
-  if (chosen === undefined || chosen.unavailableReason === null)
+  if (chosen === undefined || chosen.unavailableReason === null) {
     return undefined;
+  }
+
   const notWorking = t('defaults.notWorking', {
     model: chosen.name,
     reason: chosen.unavailableReason,
     provider: chosen.provider,
   });
+
   return `${notWorking} ${t(`defaults.${purpose}.consequence`)}`;
 }
 
@@ -71,6 +74,7 @@ function loadState(
       onRetry: () => failed.forEach((resource) => resource.reload()),
     };
   }
+
   return { status: 'loading' };
 }
 
@@ -94,6 +98,7 @@ export function ModelDefaultsForm({
   const saved = defaults.data;
   const providerList = providers.data;
   const models = catalog.data;
+
   const ready =
     saved !== undefined && providerList !== undefined && models !== undefined;
 
@@ -156,9 +161,11 @@ export function ModelDefaultsForm({
               const value = form.values[purpose];
               const options = optionsOf(purpose, value);
               const chosen = options.find((option) => option.value === value);
+
               const nothingToChoose = options.every(
                 (option) => option.unavailableReason !== null,
               );
+
               return (
                 <DefaultModelField
                   key={purpose}
@@ -216,6 +223,7 @@ function DefaultModelField({
   const hintId = `${id}-hint`;
   const warningId = `${id}-warning`;
   const errorId = `${id}-error`;
+
   const describedBy = [
     hintId,
     warning !== undefined ? warningId : null,
@@ -223,6 +231,7 @@ function DefaultModelField({
   ]
     .filter((part) => part !== null)
     .join(' ');
+
   return (
     <Field data-invalid={error !== undefined} className="gap-2">
       <FieldLabel htmlFor={id} className="font-medium text-foreground">

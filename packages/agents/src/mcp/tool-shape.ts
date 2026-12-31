@@ -6,7 +6,7 @@ import type { McpTool } from './mcp-tool';
  * The longest shape block in characters — header, text and truncation mark — appended to an MCP tool's
  * description for the model. A code constant: no setting, no environment variable.
  */
-export const TOOL_SHAPE_LIMIT = 1_500;
+export const TOOL_SHAPE_LIMIT = 1500;
 
 const SHAPE_HEADER = 'Result structure (structuredContent):';
 const SHAPE_TRUNCATED = '(result structure truncated)';
@@ -20,6 +20,7 @@ const TRUNCATED_TEXT_LIMIT = TEXT_LIMIT - 1 - SHAPE_TRUNCATED.length;
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const LOCAL_DEFINITION = /^#\/(?:\$defs|definitions)\/([^/]+)$/;
+
 const TYPE_NAMES: ReadonlySet<string> = new Set([
   'string',
   'number',
@@ -27,6 +28,7 @@ const TYPE_NAMES: ReadonlySet<string> = new Set([
   'boolean',
   'null',
 ]);
+
 const COMBINATIONS = [
   ['anyOf', ' | '],
   ['oneOf', ' | '],
@@ -51,6 +53,7 @@ class ShapeWriter {
 
   write(part: string): void {
     if (this.text.length + part.length > TEXT_LIMIT) throw OVERFLOW;
+
     this.text += part;
   }
 
@@ -79,17 +82,24 @@ function compoundOf(schema: unknown): 'union' | 'intersection' | null {
     !isJsonObject(schema) ||
     typeof schema['$ref'] === 'string' ||
     'const' in schema
-  )
+  ) {
     return null;
+  }
+
   const several = (key: string) => (membersOf(schema, key)?.length ?? 0) > 1;
-  if (membersOf(schema, 'enum') !== undefined)
+  if (membersOf(schema, 'enum') !== undefined) {
     return several('enum') ? 'union' : null;
-  if (membersOf(schema, 'anyOf') !== undefined)
+  }
+  if (membersOf(schema, 'anyOf') !== undefined) {
     return several('anyOf') ? 'union' : null;
-  if (membersOf(schema, 'oneOf') !== undefined)
+  }
+  if (membersOf(schema, 'oneOf') !== undefined) {
     return several('oneOf') ? 'union' : null;
-  if (membersOf(schema, 'allOf') !== undefined)
+  }
+  if (membersOf(schema, 'allOf') !== undefined) {
     return several('allOf') ? 'intersection' : null;
+  }
+
   return several('type') ? 'union' : null;
 }
 
@@ -101,24 +111,32 @@ class ShapeText {
   ) {}
 
   schema(node: unknown, depth: number): void {
-    if (!isJsonObject(node) || depth > MAX_SCHEMA_DEPTH)
+    if (!isJsonObject(node) || depth > MAX_SCHEMA_DEPTH) {
       return this.writer.write('unknown');
+    }
     if (typeof node['$ref'] === 'string') return this.ref(node['$ref']);
-    if ('const' in node)
+    if ('const' in node) {
       return this.writer.write(JSON.stringify(node['const']) ?? 'unknown');
+    }
+
     const values = membersOf(node, 'enum');
-    if (values !== undefined)
+    if (values !== undefined) {
       return this.writer.write(
         values.map((value) => JSON.stringify(value)).join(' | '),
       );
+    }
+
     for (const [key, separator] of COMBINATIONS) {
       const members = membersOf(node, key);
       if (members !== undefined) return this.joined(members, separator, depth);
     }
+
     const types = membersOf(node, 'type');
     if (types === undefined) return this.typed(node, node['type'], depth);
+
     for (const [index, type] of types.entries()) {
       if (index > 0) this.writer.write(' | ');
+
       this.typed(node, type, depth);
     }
   }
@@ -126,6 +144,7 @@ class ShapeText {
   /** Definitions referenced from the root, then from those definitions, each written once after the root. */
   definitionsAfterRoot(): void {
     const { referenced } = this.definitions;
+
     for (const name of referenced) {
       this.writer.write(`; ${name} = `);
       this.schema(this.definitionOf(name), 1);
@@ -140,8 +159,10 @@ class ShapeText {
     ) {
       return this.object(schema, depth);
     }
-    if (type === 'array' || (type === undefined && 'items' in schema))
+    if (type === 'array' || (type === undefined && 'items' in schema)) {
       return this.array(schema, depth);
+    }
+
     this.writer.write(
       typeof type === 'string' && TYPE_NAMES.has(type) ? type : 'unknown',
     );
@@ -151,34 +172,43 @@ class ShapeText {
     const properties = isJsonObject(schema['properties'])
       ? Object.entries(schema['properties'])
       : [];
+
     if (properties.length === 0) {
       const additional = schema['additionalProperties'];
       if (!isJsonObject(additional)) return this.writer.write('object');
+
       this.writer.write('Record<string, ');
       this.schema(additional, depth + 1);
       return this.writer.write('>');
     }
+
     const required = new Set(
       (membersOf(schema, 'required') ?? []).filter(
         (key) => typeof key === 'string',
       ),
     );
+
     this.writer.write('{ ');
+
     for (const [index, [name, property]] of properties.entries()) {
       if (index > 0) this.writer.write(', ');
+
       const key = IDENTIFIER.test(name) ? name : JSON.stringify(name);
       this.writer.write(`${key}${required.has(name) ? '' : '?'}: `);
       this.schema(property, depth + 1);
       this.writer.fieldEnd();
     }
+
     this.writer.write(' }');
   }
 
   private array(schema: Schema, depth: number): void {
     if (!('items' in schema)) return this.writer.write('unknown[]');
+
     const items = schema['items'];
     const parenthesized = compoundOf(items) !== null;
     if (parenthesized) this.writer.write('(');
+
     this.schema(items, depth + 1);
     this.writer.write(parenthesized ? ')[]' : '[]');
   }
@@ -190,9 +220,12 @@ class ShapeText {
   ): void {
     for (const [index, member] of members.entries()) {
       if (index > 0) this.writer.write(separator);
+
       const parenthesized =
         separator === ' & ' && compoundOf(member) === 'union';
+
       if (parenthesized) this.writer.write('(');
+
       this.schema(member, depth + 1);
       if (parenthesized) this.writer.write(')');
     }
@@ -209,8 +242,10 @@ class ShapeText {
       ) {
         this.definitions.referenced.push(name);
       }
+
       return this.writer.write(name);
     }
+
     const name = address.slice(address.lastIndexOf('/') + 1);
     this.writer.write(name === '' || name === '#' ? 'unknown' : name);
   }
@@ -226,11 +261,13 @@ function definitionsOf(root: Schema): Definitions {
     const definitions = root[container];
     return isJsonObject(definitions) ? Object.entries(definitions) : [];
   });
+
   const byName = Object.fromEntries(
     entries.filter((entry): entry is [string, Schema] =>
       isJsonObject(entry[1]),
     ),
   );
+
   return { byName, referenced: [] };
 }
 
@@ -243,6 +280,7 @@ export function shapeBlockOf(
 ): ShapeBlock {
   const writer = new ShapeWriter();
   const text = new ShapeText(writer, definitionsOf(outputSchema));
+
   try {
     text.schema(outputSchema, 0);
     writer.fieldEnd();
@@ -250,8 +288,10 @@ export function shapeBlockOf(
     return { block: `${SHAPE_HEADER}\n${writer.text}`, truncated: false };
   } catch (error) {
     if (error !== OVERFLOW) throw error;
+
     const cut =
       writer.fieldEnds.findLast((end) => end <= TRUNCATED_TEXT_LIMIT) ?? 0;
+
     return {
       block: `${SHAPE_HEADER}\n${writer.text.slice(0, cut)}\n${SHAPE_TRUNCATED}`,
       truncated: true,
@@ -265,6 +305,7 @@ export function shapeBlockOf(
  */
 export function mcpToolDescription(tool: McpTool): string {
   if (tool.outputSchema === undefined) return tool.description;
+
   const { block } = shapeBlockOf(tool.outputSchema);
   return tool.description === '' ? block : `${tool.description}\n\n${block}`;
 }

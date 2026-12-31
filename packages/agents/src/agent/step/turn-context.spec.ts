@@ -7,6 +7,7 @@ import { turnContextOf } from './turn-context';
 // the start of the date.
 describe('the turn context block', () => {
   const SERVER = 'Europe/Moscow';
+
   it.each<{
     name: string;
     now: string;
@@ -95,6 +96,7 @@ describe('the turn context block', () => {
       systemZone: SERVER,
       name: row.user,
     });
+
     expect(context.timeZone).toBe(row.timeZone);
     expect(context.block).toBe(row.block);
   });

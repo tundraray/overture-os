@@ -36,6 +36,7 @@ export function SelfLearningField({
   async function save(next: boolean): Promise<void> {
     setFailed(false);
     setTarget(next);
+
     try {
       await onSave(next);
       setTurnedOff(!next);

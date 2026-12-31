@@ -93,28 +93,38 @@ export function decideRelease(input: {
   readonly previous: PluginContent;
 }): ReleaseDecision {
   const registry = new Set(input.registryServers);
-  if (input.servers.some((server) => !registry.has(server)))
+  if (input.servers.some((server) => !registry.has(server))) {
     return { kind: 'refused', reason: 'server_not_allowed' };
+  }
+
   const records = input.members
     .filter((member) => member.deletedAt === null)
     .map((member) => {
-      if (member.pluginId !== input.pluginId)
+      if (member.pluginId !== input.pluginId) {
         throw new Error(
           `record ${member.id} is not of plugin ${input.pluginId}`,
         );
+      }
+
       const version = input.versions.find(
         (candidate) => candidate.id === member.versionId,
       );
-      if (version?.agentId !== member.id)
+
+      if (version?.agentId !== member.id) {
         throw new Error(
           `version ${member.versionId} is not of record ${member.id}`,
         );
+      }
+
       return { recordId: member.id, versionId: member.versionId };
     });
+
   const content = { records, servers: [...input.servers] };
+
   const released = new Set(
     input.previous.records.map((pair) => pair.versionId),
   );
+
   return {
     kind: 'release',
     content,

@@ -126,11 +126,13 @@ function HistoryBody({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const logger = useLogger();
+
   const resource = useResource(
     () => history(memoryId),
     `memory-history:${memoryId}`,
     'library',
   );
+
   const [reverted, setReverted] = useState<Reverted | null>(null);
   const [reverting, setReverting] = useState<number | null>(null);
   const [failure, setFailure] = useState<RevertFailure | null>(null);
@@ -149,14 +151,17 @@ function HistoryBody({
   useEffect(() => {
     const from = focusAfter.current;
     if (from === null || shown === undefined || shown === from) return;
+
     focusAfter.current = null;
     listRef.current?.querySelector<HTMLElement>('h3')?.focus();
   }, [shown]);
 
   const at = (version: MemoryVersionView): string =>
     format.dateTime(new Date(version.changedAt), 'dayTime');
+
   const who = (version: MemoryVersionView): string => {
     if (version.changedBy === null) return t('byAgent');
+
     return author === 'you' ? t('byYou') : version.changedBy;
   };
 
@@ -166,21 +171,26 @@ function HistoryBody({
   ): Promise<void> {
     const expectedVersion = current.versions[0]?.version;
     if (expectedVersion === undefined) return;
+
     const durationMs = startTimer();
+
     const fields = () => ({
       memoryId,
       version: source.version,
       expectedVersion,
       durationMs: durationMs(),
     });
+
     setReverting(source.version);
     setFailure(null);
     setConflict(false);
+
     try {
       const view = await revert(memoryId, {
         version: source.version,
         expectedVersion,
       });
+
       logger.info(REVERT_EVENT, { ...fields(), outcome: 'ok' });
       const text = t('reverted', { at: at(source) });
       setReverted({ over: resource.data, view });
@@ -195,7 +205,9 @@ function HistoryBody({
           ...fields(),
           ...describeApiError(error),
         });
-      } else logger.error(`${REVERT_EVENT}: failed`, { ...fields(), error });
+      } else {
+        logger.error(`${REVERT_EVENT}: failed`, { ...fields(), error });
+      }
       if (
         isApiRequestError(error) &&
         error.code === LibraryErrorCode.RECORD_VERSION_CONFLICT

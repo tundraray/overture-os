@@ -43,6 +43,7 @@ export function LanguageSection({
   // language.
   useEffect(() => {
     if (refreshing || !savedRef.current) return;
+
     savedRef.current = false;
     announcer.getState().announce('account.language.announced');
   }, [refreshing, announcer]);

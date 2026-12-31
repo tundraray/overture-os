@@ -89,6 +89,7 @@ export class WorkOverviewService {
       this.read(ownerId),
       this.timeZone(ownerId, trackerTaskId),
     ]);
+
     return {
       readAt,
       timeZone,
@@ -106,6 +107,7 @@ export class WorkOverviewService {
       trackerTaskId === null
         ? undefined
         : await this.trackerTasks.findWork(trackerTaskId, ownerId);
+
     return task?.timeZone ?? this.tracker.timeZoneOf(ownerId);
   }
 
@@ -116,20 +118,25 @@ export class WorkOverviewService {
     readonly roots: readonly RootConversationRow[];
   }> {
     const readAt = this.clock.now();
+
     const [roots, delayed, taskRows, activities] = await Promise.all([
       this.conversations.roots(ownerId),
       this.delayedMessages.nextTerms(ownerId),
       this.trackerTasks.list(ownerId),
       this.activities.listOwned(ownerId),
     ]);
+
     const assistantRoot = roots.find(
       ({ type }) => type === ASSISTANT_TASK_TYPE,
     );
+
     const conversations = await this.withStates(
       roots.filter((root) => root !== assistantRoot),
       new Map(delayed.map((row) => [row.conversationId, row.sendAt])),
     );
+
     const ids = conversations.map(({ root }) => root.rootId);
+
     const [assistant, activityWork, unfinished, taskLinks, tasks] =
       await Promise.all([
         assistantRoot === undefined
@@ -145,6 +152,7 @@ export class WorkOverviewService {
         this.trackerTasks.openedBy(ids, ownerId),
         this.taskReader.read(taskRows, ownerId),
       ]);
+
     const records = {
       conversations,
       assistant,
@@ -160,6 +168,7 @@ export class WorkOverviewService {
       tasks: tasks.filter((task) => stateOf(task) !== 'done'),
       taskLinks,
     };
+
     return { readAt, records, roots };
   }
 
@@ -176,6 +185,7 @@ export class WorkOverviewService {
         )
       ).map((row) => [row.rootId, row]),
     );
+
     return roots.flatMap((root) => {
       const rootFacts = facts.get(root.rootId);
       const sendAt = delayedUntil.get(root.rootId) ?? null;
@@ -193,28 +203,34 @@ export class WorkOverviewService {
     ownerId: string,
   ): Promise<ActivityWork[]> {
     const open = rows.filter(({ status }) => isOpen(status));
+
     const lastRuns = await this.taskReader.lastRuns(
       open.map(({ id }) => id),
       ownerId,
     );
+
     const refusedRunOf = (id: string): ActivityWork['refusedRun'] => {
       const run = lastRuns.get(id)?.run;
       return run?.refusal ? { reason: run.refusal, at: run.createdAt } : null;
     };
+
     const tree = open.some(({ links }) =>
       targetsOf(links).some(({ kind }) => kind === 'agent'),
     )
       ? await this.tasks.listTrees([assistantId], ownerId)
       : [];
+
     const itemPathOf = (link: string): string => {
       const target = parsePath(link);
       if (target?.kind !== 'agent') return link;
       if (target.rootId !== assistantId) return threadPath(target.rootId);
+
       const [latest] = assignmentScope(tree, target.agentId)?.leads ?? [];
       return latest === undefined
         ? link
         : subAgentPath(assistantId, latest.taskId);
     };
+
     return open.map((row) => ({
       row,
       path: activityPath(assistantId, row.id),
@@ -231,6 +247,7 @@ export class WorkOverviewService {
       this.conversations.latestRuns(rootId, ownerId),
       this.messages.lastSuccessAt(rootId, LIST_WORK_TOOL),
     ]);
+
     return { rootId, runs, lastOverviewAt };
   }
 }

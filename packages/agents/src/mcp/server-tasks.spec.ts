@@ -139,6 +139,7 @@ describe('the tasks with a run ahead that may use a server', () => {
     addBuiltin(library, 'chat', ['*']);
     addBuiltin(library, 'assistant', ['wiki']);
     const rows = tasks(library);
+
     const serverTasks = new ServerTasks(
       { listAhead: async () => rows },
       library,

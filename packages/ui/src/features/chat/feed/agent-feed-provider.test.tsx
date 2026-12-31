@@ -23,14 +23,17 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
       HttpResponse.json(agentPageView({ agent: { status: 'working' } })),
     ),
   );
+
   const source = createTestLiveSource();
   const services = createTestShellServices({ openEventSource: source.open });
   void services.live.watch('thread:t1');
+
   function Answer() {
     return (
       <p>{useFeedSelector((state) => JSON.stringify(state.draft), null)}</p>
     );
   }
+
   const { unmount } = render(
     <ShellServicesContext.Provider value={services}>
       <AgentFeedProvider agentId="a1">
@@ -38,6 +41,7 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
       </AgentFeedProvider>
     </ShellServicesContext.Provider>,
   );
+
   const agentStream = {
     url: new URL('/api/events?watch=agent%3Aa1', location.href).href,
   };
@@ -53,6 +57,7 @@ it('the tab of an agent shows its answer as the second stream brings it, and let
     },
     agentStream,
   );
+
   expect(await screen.findByText(/Reading the logs/)).toBeInTheDocument();
 
   unmount();

@@ -72,8 +72,10 @@ function NewProjectForm({
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (creating || trimmed === '') return;
+
     setCreating(true);
     setFailed(false);
+
     try {
       const project = await projectsApi.create(trimmed);
       void projects.refresh();

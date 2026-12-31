@@ -170,18 +170,23 @@ export class WorkDetailsService {
   }): Promise<WorkReading | null> {
     const link = parsePath(address);
     if (link === null) return null;
+
     const { records, roots, readAt } = await this.overviews.read(ownerId);
     const assistantId = records.assistant?.rootId;
-    if (link.kind === 'chat' && link.rootId === assistantId)
+    if (link.kind === 'chat' && link.rootId === assistantId) {
       return { kind: 'assistant', spend: await this.ownSpend(link.rootId) };
+    }
 
     const found = await this.find(link, ownerId, roots);
     if (found === null) return null;
+
     const { scope, kind, place, rest, destination, time, activity } = found;
+
     const directions = [
       ...(kind === 'activity' ? agentsAmong(scope.leads) : []),
       ...directionsOf(scope),
     ];
+
     const [timeZone, question, details, unread, spend, assistantSpend] =
       await Promise.all([
         this.overviews.timeZone(ownerId, trackerTaskId),
@@ -191,6 +196,7 @@ export class WorkDetailsService {
         this.spendOf(ownerId, scope),
         assistantId === undefined ? null : this.ownSpend(assistantId),
       ]);
+
     return {
       kind: 'item',
       details: {
@@ -239,6 +245,7 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const root = roots.find((row) => row.rootId === rootId);
     if (root === undefined) return null;
+
     return chatItem(root, await this.tasks.listTrees([rootId], ownerId));
   }
 
@@ -250,13 +257,17 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const root = roots.find((row) => row.rootId === rootId);
     if (root === undefined) return null;
+
     const tree = await this.tasks.listTrees([rootId], ownerId);
-    if (root.type !== ASSISTANT_TASK_TYPE)
+    if (root.type !== ASSISTANT_TASK_TYPE) {
       return tree.some(({ taskId }) => taskId === agentId)
         ? chatItem(root, tree)
         : null;
+    }
+
     const scope = assignmentScope(tree, agentId);
     if (scope === undefined) return null;
+
     const [run] = scope.leads;
     return {
       link: { kind: 'agent', rootId, agentId: run.taskId },
@@ -278,6 +289,7 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const task = await this.trackerTasks.findOwned(id, ownerId);
     if (task === undefined) return null;
+
     const written = new Set(await this.trackerTasks.conversationIds([id]));
     const conversations = roots.filter(({ rootId }) => written.has(rootId));
     return {
@@ -301,6 +313,7 @@ export class WorkDetailsService {
   ): Promise<FoundItem | null> {
     const row = await this.activities.findOwned(id, ownerId);
     if (row === undefined) return null;
+
     const [work, entries, shown, linked] = await Promise.all([
       this.trackerTasks.findWork(id, ownerId),
       this.activities.entries(id, ownerId),
@@ -309,6 +322,7 @@ export class WorkDetailsService {
         targetsOf(row.links).map((target) => this.find(target, ownerId, roots)),
       ),
     ]);
+
     const { failed, cancelled } = ActivityStatusSchema.enum;
     return {
       link: { kind: 'activity', rootId, id },
@@ -370,9 +384,11 @@ export class WorkDetailsService {
     roots: Roots,
   ): Promise<Pick<WorkDetails, 'steps' | 'answers' | 'reports' | 'sources'>> {
     const reporters = [...scope.leads, ...directionsOf(scope)];
+
     const conversations = scope.leads.filter(
       ({ taskId, rootId }) => taskId === rootId,
     );
+
     const [steps, answers, reports, sources] = await Promise.all([
       this.steps.listOf(scope.leads.map(({ taskId }) => taskId)),
       this.messages.lastAnswerStarts(
@@ -388,6 +404,7 @@ export class WorkDetailsService {
         SOURCES,
       ),
     ]);
+
     const texts = new Map(reports.map(({ taskId, text }) => [taskId, text]));
     return {
       steps,
@@ -414,10 +431,12 @@ export class WorkDetailsService {
     roots: Roots,
   ): Promise<WorkPlace[]> {
     const taskIds = tasks.map(({ taskId }) => taskId);
+
     const [fromUser, fromAgents] = await Promise.all([
       this.inbox.withPending(taskIds, userMessage),
       this.inbox.withPending(taskIds, agentMessage),
     ]);
+
     return tasks
       .filter(({ taskId }) => fromUser.has(taskId) || fromAgents.has(taskId))
       .map((task) => placeOf(task, roots));
@@ -458,8 +477,10 @@ function destinationOf(
   { conversationId, newChatPerRun }: TrackerTaskRow,
   roots: Roots,
 ): WorkDestination {
-  if (newChatPerRun || conversationId === null)
+  if (newChatPerRun || conversationId === null) {
     return { kind: 'new_conversation' };
+  }
+
   const root = roots.find(({ rootId }) => rootId === conversationId);
   return root === undefined
     ? { kind: 'none' }

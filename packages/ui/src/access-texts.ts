@@ -11,6 +11,7 @@ export type QuotaWarning = 'low' | 'usedUp';
 export function quotaWarningOf(row: MyModel): QuotaWarning | null {
   if (row.quotaUsd === null) return null;
   if (row.exhausted) return 'usedUp';
+
   return row.remainingUsd !== null &&
     row.remainingUsd <= row.quotaUsd * QUOTA_LOW_SHARE
     ? 'low'

@@ -47,16 +47,19 @@ const SCRIPT = [
   '}',
   'return "notes created: 3";',
 ].join('\n');
+
 const READ_ARGS = {
   description: 'Counting 5xx errors by service',
   class: 'read',
   script: SCRIPT,
 };
+
 const WRITE_ARGS = {
   description: 'Creating incident notes',
   class: 'write',
   script: SCRIPT,
 };
+
 /** The platform's order: an alphabetical sort would move `count` above `search_logs`. */
 const CAN_CALL = [
   { name: 'mcp__backoffice__create_incident_note', changes: true },
@@ -119,6 +122,7 @@ function feed(): ThreadMessageLike[] {
       }),
     ],
   });
+
   return feedMessages(feedViewOf(view));
 }
 
@@ -147,8 +151,11 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
     (candidate): candidate is ToolCallLikePart =>
       candidate.type === 'tool-call' && candidate.toolCallId === callId,
   );
-  if (part === undefined)
+
+  if (part === undefined) {
     throw new Error(`no tool-call part ${callId} in the feed`);
+  }
+
   const props: ComponentProps<typeof ToolFallback> = {
     type: 'tool-call',
     toolCallId: callId,
@@ -163,6 +170,7 @@ function renderBlock(messages: ThreadMessageLike[], callId: string) {
     resume: vi.fn(),
     respondToApproval: vi.fn<() => Promise<void>>(),
   };
+
   return within(
     render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider })
       .container,
@@ -212,71 +220,91 @@ describe('run_code in the web', () => {
     const messages = feed();
 
     const ok = renderBlock(messages, 'ok');
+
     const okTrigger = ok.getByRole('button', {
       name: /^Run code: Counting 5xx errors by service, done/,
     });
+
     expect(okTrigger).toHaveTextContent('Counting 5xx errors by service');
     await user.click(okTrigger);
     const okArgs = ok.getByRole('region', { name: 'Arguments' });
+
     expect(
       within(okArgs)
         .getAllByRole('term')
         .map((term) => term.textContent),
     ).toEqual(['Description', 'Run type', 'Script']);
+
     expect(within(okArgs).getByText('read-only')).toBeInTheDocument();
+
     expect(
       within(okArgs).getByRole('button', { name: 'Show script' }),
     ).toHaveAttribute('aria-expanded', 'false');
+
     expect(ok.queryByRole('region', { name: 'Script' })).toBeNull();
+
     expect(ok.getByRole('region', { name: 'Result' })).toHaveTextContent(
       'notes created: 3',
     );
+
     expect(ok.getByRole('region', { name: 'Script output' }).textContent).toBe(
       'api: 12\nbilling: 7',
     );
 
     // Failed run: only the outcome, neither result nor output.
     const bad = renderBlock(messages, 'bad');
+
     await user.click(
       bad.getByRole('button', {
         name: /^Run code: Counting 5xx errors by service, tool error/,
       }),
     );
+
     expect(bad.getByRole('region', { name: 'Arguments' })).toBeInTheDocument();
     expect(bad.queryByRole('region', { name: 'Result' })).toBeNull();
     expect(bad.queryByRole('region', { name: 'Script output' })).toBeNull();
 
     const card = renderCard(writeRequest({ content: { canCall: CAN_CALL } }));
+
     const group = card.getByRole('group', {
       name: 'Decision needed: Run code',
     });
+
     expect(within(group).queryByText(/run_code/)).toBeNull();
+
     expect(
       within(group).getByText('writing: can change data in external systems'),
     ).toBeInTheDocument();
+
     const toggle = within(group).getByRole('button', {
       name: 'Show script',
     });
+
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(within(group).queryByRole('region', { name: 'Script' })).toBeNull();
     await user.click(toggle);
+
     expect(
       scriptLines(within(group).getByRole('region', { name: 'Script' })),
     ).toEqual(SCRIPT.split('\n'));
 
     expect(within(group).getByText('Can call')).toBeInTheDocument();
+
     expect(canCallItems(within(group))).toEqual([
       'mcp__backoffice__create_incident_note — changes',
       'mcp__logs__search_logs — reads',
       'mcp__logs__count — reads',
     ]);
+
     expect(
       within(group).getByText(
         "Listed by the platform from the script: the run won't call any other tools",
       ),
     ).toBeInTheDocument();
+
     const list = within(group).getByRole('list', { name: 'Can call' });
     const approve = within(group).getByRole('button', { name: 'Approve' });
+
     expect(
       list.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -285,6 +313,7 @@ describe('run_code in the web', () => {
   // A skill's script may be another user's: its code is in the request's content, not in the call's arguments.
   it("a saved script's card shows its description and its code", async () => {
     const user = userEvent.setup();
+
     const card = renderCard(
       writeRequest({
         tool: 'script__a1b2c3_note',
@@ -298,6 +327,7 @@ describe('run_code in the web', () => {
 
     expect(card.getByText('Creates incident notes')).toBeInTheDocument();
     await user.click(card.getByRole('button', { name: 'Show script' }));
+
     expect(scriptLines(card.getByRole('region', { name: 'Script' }))).toEqual(
       SCRIPT.split('\n'),
     );
@@ -318,10 +348,12 @@ describe('run_code in the web', () => {
     const card = renderCard(writeRequest(overrides));
 
     expect(card.queryByRole('list', { name: 'Can call' })).toBeNull();
+
     expect(
       card.queryByText("No tools: the run won't reach any external systems") !==
         null,
     ).toBe(none);
+
     expect(card.queryByText('Can call') !== null).toBe(none);
   });
 });

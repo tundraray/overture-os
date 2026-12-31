@@ -135,6 +135,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
     const keys = paletteGroups(context).flatMap((group) =>
       group.commands.map(commandKey),
     );
+
     expect(keys).toEqual(expect.arrayContaining(present));
     expect(keys.filter((key) => absent.includes(key))).toEqual([]);
   });
@@ -145,9 +146,10 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
 describe('filterGroups — the commands whose name holds the typed text', () => {
   const groups = paletteGroups(IN_CONVERSATION);
   const ruRename = uiMessages.ru.shell.palette.commands.rename;
+
   // The Russian name with its first ie (U+0435) typed as yo (U+0451), built from the catalogue rather than written here.
   const withYo = ruRename
-    .replace(String.fromCodePoint(0x435), String.fromCodePoint(0x451))
+    .replace(String.fromCodePoint(0x4_35), String.fromCodePoint(0x4_51))
     .slice(0, 6);
 
   it.each<{

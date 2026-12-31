@@ -42,10 +42,12 @@ export function MaterialPill({
   const t = useTranslations('chat.material');
   const { panel } = useShellServices();
   if (material === null) return null;
+
   const remove = () => {
     panel.dismissMaterial();
     onRemove();
   };
+
   const size = { nameClassName: 'max-w-50 max-[480px]:max-w-40' };
   if (material.kind === 'file') {
     const { name } = material;
@@ -61,8 +63,10 @@ export function MaterialPill({
       />
     );
   }
+
   const { title, version } = material;
   if (version === null) return null;
+
   return (
     <Chip
       {...size}
@@ -85,6 +89,7 @@ export function useMaterialNote(material: OpenMaterial | null): string | null {
   const t = useTranslations('chat.material');
   const { leaveGuard } = useShellServices();
   const document = material?.kind === 'document' ? material : null;
+
   const unsaved = useStore(
     leaveGuard,
     (state) =>
@@ -98,7 +103,9 @@ export function useMaterialNote(material: OpenMaterial | null): string | null {
         }),
       ),
   );
+
   if (document === null) return null;
   if (document.version === null) return t('notSeen', { name: document.title });
+
   return unsaved ? t('unsaved', { version: document.version }) : null;
 }

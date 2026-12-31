@@ -54,6 +54,7 @@ describe('an agent reads its history without the platform messages its start is 
     timeZone: 'UTC',
     seq: 2,
   };
+
   it.each<
     [
       string,

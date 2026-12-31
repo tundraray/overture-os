@@ -48,12 +48,15 @@ export function ProposalBlock({
   const t = useTranslations('agents.documents.proposal');
   const format = useFormatter();
   const { text, proposal, proposalText } = document;
+
   const diff = useMemo(
     () =>
       proposalText === null ? undefined : diffTextLines(text, proposalText),
     [text, proposalText],
   );
+
   if (proposal === null || proposalText === null) return null;
+
   return (
     <section
       aria-label={t('label')}
@@ -150,7 +153,9 @@ export function ProposalView({
     setOpened(openedOf(document));
     setChoosing(false);
   }
+
   const replaced = refusedAt !== null && refusedAt !== opened.at;
+
   const diff = useMemo(
     () =>
       proposalText === null
@@ -159,7 +164,7 @@ export function ProposalView({
     [opened.text, proposalText],
   );
 
-  if (proposal === null || proposalText === null || notFound)
+  if (proposal === null || proposalText === null || notFound) {
     return (
       <section className="flex flex-col gap-2">
         <div>
@@ -177,15 +182,19 @@ export function ProposalView({
         </p>
       </section>
     );
+  }
 
   const dayTime = (iso: string): string =>
     format.dateTime(new Date(iso), 'dayTime');
+
   const places = diff?.places ?? 0;
+
   const kept = new Set(
     Array.from({ length: places }, (_, place) => place).filter(
       (place) => !opened.dropped.has(place),
     ),
   );
+
   const partial = diff !== undefined && places >= 2 && kept.size < places;
   const fields = { documentId: document.id };
   const expectedProposalAt = proposal.at;
@@ -203,22 +212,27 @@ export function ProposalView({
     setDeciding(decision);
     setFailed(null);
     setRefusedAt(null);
+
     try {
       const answer = await request();
       logger.info(DECIDE_EVENT, { ...sent, version: answer.version });
       onDecided(answer, decision);
     } catch (cause) {
-      if (isApiRequestError(cause))
+      if (isApiRequestError(cause)) {
         logger.warn(`${DECIDE_EVENT}: refused`, {
           ...sent,
           ...describeApiError(cause),
         });
-      else logger.error(`${DECIDE_EVENT}: failed`, { ...sent, error: cause });
+      } else {
+        logger.error(`${DECIDE_EVENT}: failed`, { ...sent, error: cause });
+      }
+
       setDeciding(null);
       const codes = ThreadsErrorCodeSchema.enum;
       const code = isApiRequestError(cause) ? cause.code : null;
-      if (code === codes.PROPOSAL_NOT_FOUND) setNotFound(true);
-      else if (code === codes.PROPOSAL_CHANGED) {
+      if (code === codes.PROPOSAL_NOT_FOUND) {
+        setNotFound(true);
+      } else if (code === codes.PROPOSAL_CHANGED) {
         setRefusedAt(expectedProposalAt);
         onRefused();
       } else if (
@@ -237,6 +251,7 @@ export function ProposalView({
 
   const accept = (): void => {
     const expectedVersion = document.version;
+
     void submit('accept', { expectedVersion }, () =>
       apiClient.acceptDocumentProposal(document.id, {
         expectedVersion,
@@ -244,14 +259,18 @@ export function ProposalView({
       }),
     );
   };
+
   const reject = (): void =>
     void submit('reject', {}, () =>
       apiClient.rejectDocumentProposal(document.id, { expectedProposalAt }),
     );
+
   /** The kept places as the user's edit over `expectedVersion`; the proposal goes with the same save. */
   const acceptSelected = (expectedVersion: number): void => {
     if (diff === undefined) return;
+
     const text = keptText(diff, kept);
+
     void submit('accept', { expectedVersion, kept: kept.size, places }, () =>
       apiClient.saveDocument(document.id, {
         text,
@@ -264,6 +283,7 @@ export function ProposalView({
   const toggle = (place: number): void => {
     const dropped = new Set(opened.dropped);
     if (!dropped.delete(place)) dropped.add(place);
+
     setExtended(false);
     setRefusedAt(null);
     setOpened({ ...opened, dropped });

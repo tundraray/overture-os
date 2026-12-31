@@ -34,6 +34,7 @@ const SKELETON_ROWS = 8;
 function rowText(row: OutlineRow): string | null {
   const text = plainLine(row.text);
   if (text !== '') return text;
+
   return row.author === 'user' ? row.files.join(', ') : null;
 }
 
@@ -44,6 +45,7 @@ function rowText(row: OutlineRow): string | null {
  */
 export function OutlineTab({ threadId }: { threadId: string | null }) {
   const { apiClient, feedTargets, panel } = useShellServices();
+
   const outline = useResource(
     () =>
       threadId === null
@@ -52,6 +54,7 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
     threadId ?? '',
     'outline',
   );
+
   useReloadOnThreadChange(threadId, outline.reload);
   const t = useTranslations('shell.panel.outline');
   const [filter, setFilter] = useState<Filter>('all');
@@ -60,6 +63,7 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
   const showMessage = (seq: number): void => {
     if (threadId === null) return;
     if (isMobileViewport() && panel.getState().open) panel.toggle();
+
     feedTargets.open({
       kind: 'place',
       source: { kind: 'thread', threadId },
@@ -70,15 +74,16 @@ export function OutlineTab({ threadId }: { threadId: string | null }) {
   };
 
   let body;
-  if (outline.status === 'loading' && read === undefined)
+  if (outline.status === 'loading' && read === undefined) {
     body = <OutlineLoading />;
-  else if (read === undefined)
+  } else if (read === undefined) {
     body = <TabError text={t('loadError')} onRetry={outline.reload} />;
-  else {
+  } else {
     const rows =
       filter === 'all'
         ? read.rows
         : read.rows.filter((row) => row.author === AUTHOR_OF[filter]);
+
     body =
       rows.length === 0 ? (
         <p className="text-muted-foreground flex flex-1 items-center justify-center p-6 text-center text-body">
@@ -152,8 +157,10 @@ function OutlineList({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list === null) return;
+
     list.scrollTop = list.scrollHeight;
     atEnd.current = true;
+
     list
       .querySelector('[aria-current="true"]')
       ?.scrollIntoView({ block: 'nearest' });
@@ -172,9 +179,11 @@ function OutlineList({
   const moveFocus = (event: KeyboardEvent<HTMLUListElement>): void => {
     const step = ROW_KEYS[event.key];
     if (step === undefined || listRef.current === null) return;
+
     const buttons = Array.from(listRef.current.querySelectorAll('button'));
     const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
     if (at === -1) return;
+
     event.preventDefault();
     buttons[step(at, buttons.length - 1)]?.focus();
   };
@@ -192,6 +201,7 @@ function OutlineList({
       onKeyDown={moveFocus}
       onScroll={(event) => {
         const list = event.currentTarget;
+
         atEnd.current =
           list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
       }}

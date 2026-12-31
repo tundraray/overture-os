@@ -61,12 +61,15 @@ function RowsSection({
   const headingId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const [shown, setShown] = useState(ROWS_STEP);
+
   const showMore = (): void => {
     flushSync(() => setShown(shown + ROWS_STEP));
+
     listRef.current?.children[shown]
       ?.querySelector<HTMLElement>('a, button')
       ?.focus();
   };
+
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2

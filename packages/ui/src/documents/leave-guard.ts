@@ -52,6 +52,7 @@ export function createLeaveGuard(): LeaveGuard {
     held: [],
     question: null,
   }));
+
   let pending: {
     /** The key asked about; null — every held change. */
     key: string | null;
@@ -59,13 +60,16 @@ export function createLeaveGuard(): LeaveGuard {
   } | null = null;
 
   let questionAnswer: Promise<boolean> = Promise.resolve(true);
+
   const without = (key: string): HeldEdit[] =>
     store.getState().held.filter((edit) => edit.key !== key);
 
   function settle(leave: boolean): void {
     const open = pending;
     if (open === null) return;
+
     pending = null;
+
     if (leave) {
       store.setState({
         held: open.key === null ? [] : without(open.key),
@@ -74,12 +78,14 @@ export function createLeaveGuard(): LeaveGuard {
     } else {
       store.setState({ question: null });
     }
+
     open.resolve(leave);
   }
 
   return Object.assign(store, {
     hold: (key: string, subject: LeaveSubject): void => {
       const { held } = store.getState();
+
       store.setState({
         held: isHeld(store.getState(), key)
           ? held.map((edit) => (edit.key === key ? { key, subject } : edit))
@@ -88,6 +94,7 @@ export function createLeaveGuard(): LeaveGuard {
     },
     release: (key: string): void => {
       if (!isHeld(store.getState(), key)) return;
+
       const rest = without(key);
       if (
         pending !== null &&
@@ -96,6 +103,7 @@ export function createLeaveGuard(): LeaveGuard {
         settle(true);
         return;
       }
+
       store.setState({
         held: rest,
         // An open question about every change names the first one still held.
@@ -109,13 +117,17 @@ export function createLeaveGuard(): LeaveGuard {
         const promise = new Promise<boolean>((resolve) => {
           pending = { key: key ?? null, resolve };
         });
+
         questionAnswer = promise;
+
         const asked =
           key === undefined
             ? state.held[0]
             : state.held.find((edit) => edit.key === key);
+
         store.setState({ question: asked?.subject ?? null });
       }
+
       return questionAnswer;
     },
     answer: (leave: boolean): void => settle(leave),
@@ -131,6 +143,7 @@ export function leaveThenGo(leaveGuard: LeaveGuard, go: () => void): void {
     go();
     return;
   }
+
   void leaveGuard.confirmLeave().then((leave) => {
     if (leave) go();
   });

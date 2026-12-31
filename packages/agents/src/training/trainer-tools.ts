@@ -75,6 +75,7 @@ const [
   AGENT_MEMORY_TOOL,
   AGENT_DEFINITION_TOOL,
 ] = TRAINER_TOOLS;
+
 const LIST_MODELS_TOOL = TRAINER_TOOLS[7];
 const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[4];
 
@@ -183,11 +184,14 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       async execute({ args, caller, callId }) {
         const base = await trainingBase(deps, caller);
         if ('kind' in base) return base;
+
         const { training } = base;
+
         const { result, counts } = await tool.run(args, base, {
           caller,
           callId,
         });
+
         logger.info('trainer read', {
           ...counts,
           tool: tool.name,
@@ -201,6 +205,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
               ? (result.stored?.text ?? result.text).length
               : 0,
         });
+
         return result;
       },
     };
@@ -216,9 +221,11 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     conversation: string,
   ): Promise<'replay' | 'past_task' | null> {
     if (replaysOf(training).has(conversation)) return 'replay';
+
     const found = await pastTaskIds(deps, caller.ownerId, training.agentId, {
       conversationId: conversation,
     });
+
     return found.length > 0 ? 'past_task' : null;
   }
 
@@ -237,16 +244,20 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     argsSchema: NoArgsSchema,
     async run(_args, { training }, { caller, callId }) {
       const all = await pastTaskIds(deps, caller.ownerId, training.agentId);
+
       const inRound = new Set(
         training.baseReplays.map((replay) => replay.pastConversationId),
       );
+
       const ids = [
         ...all.slice(0, PAST_TASKS_MAX),
         ...all.slice(PAST_TASKS_MAX).filter((id) => inRound.has(id)),
       ];
+
       const listed = await Promise.all(
         ids.map(async (id) => {
           const past = await pastRunTree(deps, id);
+
           const [profile, text, reAsks] = await Promise.all([
             profileOf(past),
             history.taskText(id),
@@ -254,6 +265,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
               ? []
               : reAsksOf(history, past.row.parentId, id),
           ]);
+
           return {
             past,
             profile,
@@ -271,10 +283,13 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           };
         }),
       );
+
       const round = listed.filter(({ entry }) => entry.inRound);
+
       const calls = await Promise.all(
         round.map(({ past }) => profiledCalls(history, past)),
       );
+
       const behaviour = behaviourProfile(
         calls.flat(),
         round.map(({ past, profile }) => ({
@@ -282,6 +297,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           profile,
         })),
       );
+
       return {
         result: await storedAnswer(callId, {
           tasks: listed.map(({ entry }) => entry),
@@ -300,11 +316,14 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     async run({ conversation }, { training }, { caller, callId }) {
       const run = await readableRun(caller, training, conversation);
       if (run === null) return { result: NO_SUCH_PAST_TASK };
+
       const past = await pastRunTree(deps, conversation);
+
       const [value, profile] = await Promise.all([
         readPastRun(deps, past),
         profileOf(past),
       ]);
+
       // A past task's re-asks are the user's messages in its chat after its report; a replay has none.
       return {
         result: await storedAnswer(callId, {
@@ -323,6 +342,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     argsSchema: DocumentArgsSchema,
     async run(args, { training }, { caller }) {
       const run = await readableRun(caller, training, args.conversation);
+
       const document =
         run === null
           ? undefined
@@ -330,17 +350,21 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
               { runId: args.conversation },
               args.document,
             );
-      if (document === undefined)
+
+      if (document === undefined) {
         return {
           result: refused(
             'There is no such document of a past task or of a replay of this training.',
           ),
         };
+      }
+
       const page = await readPage(
         deps.settingsRows,
         maskSecrets(document.text),
         args,
       );
+
       return {
         result: pageAnswer(page, args.offset, [
           `Document ${document.id}: ${maskSecrets(document.title)}`,
@@ -360,7 +384,8 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
       const records = await deps.memoryRows.listLive({
         agentId: training.agentId,
       });
-      if (records.length === 0)
+
+      if (records.length === 0) {
         return {
           result: {
             kind: 'done',
@@ -368,6 +393,8 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
             text: 'The agent has no memory records.',
           },
         };
+      }
+
       return {
         result: await storedAnswer(
           callId,
@@ -392,6 +419,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     headers: readonly RecordHeader[],
   ) {
     const trainings = await deps.trainingRows.ofAgent(agentId, ownerId);
+
     // The bases come in the same read: an attempt's skills are told against its training's base.
     const versions = await deps.agentRows.findVersions(
       trainings.flatMap(({ training }) =>
@@ -401,18 +429,22 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
         ].flatMap((id) => id ?? []),
       ),
     );
+
     const contents = new Map(
       versions.map((version) => [
         version.id,
         DeepAgentContentSchema.parse(version.content),
       ]),
     );
+
     const skillRows = await deps.agentRows.findVersions(
       pinnedVersionIds([...contents.values()]),
     );
+
     // A test run that made its agent has no base: every skill of its attempts is attached.
     const contentOf = (versionId: string | null) =>
       versionId === null ? undefined : contents.get(versionId);
+
     const skillsOf = (
       versionId: string | null,
       training: { id: string; baseVersionId: string | null },
@@ -427,11 +459,14 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
             { trainingId: training.id, ownerId, headers },
           );
     };
+
     return trainings.flatMap(({ training, status }) => {
       const baseSkills = skillsOf(training.baseVersionId, training);
+
       const rounds = [
         ...new Set(training.attempts.map((attempt) => attempt.round)),
       ];
+
       return rounds.flatMap((round) => {
         // The standings only: the payback the spend gives is not part of the history.
         const { attempts, standings } = roundStandings({
@@ -441,6 +476,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           status: trainingStatus(TaskStatusSchema.parse(status)),
           spentUsd: 0,
         });
+
         return attempts.map(({ attempt, version }, index) => ({
           training: training.id,
           round,
@@ -469,23 +505,27 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           ...content.subagents.flatMap((subagent) => subagent.servers),
         ]),
       ];
+
       // The version's skills at the versions it pins, as a run of the one who trains loads them.
       const [tools, visible, agent] = await Promise.all([
         deps.registry.declaredMcpTools(servers),
         deps.library.listVisible(caller.ownerId),
         deps.agentRows.findAny(training.agentId),
       ]);
+
       const attempts = await attemptHistory(
         training.agentId,
         caller.ownerId,
         visible,
       );
+
       const { kept: skills } = await pinnedSkills(
         deps.library,
         visible,
         content.skills,
         caller.ownerId,
       );
+
       return {
         result: await storedAnswer(callId, {
           platformRule: `${REPORT_PLATFORM_RULE} No version of the agent changes this: neither the presence nor the absence of the document is a reason to change the agent.`,
@@ -519,7 +559,9 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
         0,
         ...training.tests.map((test) => test.rounds.length),
       );
+
       while (round > 0 && !roundJudged(training.tests, round)) round -= 1;
+
       const tests = await Promise.all(
         training.tests.map(async ({ task, expected, rounds }, index) => {
           const slot = rounds[round - 1];
@@ -541,6 +583,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           };
         }),
       );
+
       return { result: await storedAnswer(callId, tests) };
     },
   });
@@ -552,6 +595,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
     argsSchema: NoArgsSchema,
     async run(_args, _base, { caller, callId }) {
       const models = await deps.access.chatModels(caller.ownerId);
+
       const result = await storedAnswer(
         callId,
         models.map((model) => ({
@@ -568,6 +612,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           description: model.description,
         })),
       );
+
       return { result };
     },
   });

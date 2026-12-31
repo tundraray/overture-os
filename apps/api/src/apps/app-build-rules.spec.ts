@@ -12,6 +12,7 @@ import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
 const ANYA = 'user-anya';
 const BORIS = 'user-boris';
+
 const CONTENT: AppBodyContent = {
   program: 'root = App("Errors", [])',
   functions: [],
@@ -30,6 +31,7 @@ function record(ownerId: string, body: RecordBody) {
 }
 
 const APP: RecordBody = { kind: 'app', content: CONTENT };
+
 const AGENT = {
   kind: 'agent',
   content: { prompt: 'Sort the incidents' },
@@ -101,6 +103,7 @@ describe('mergeAppEdit: an edit keeps every block it does not name', () => {
       current: CURRENT,
       edit: { functions: [], removeFunctions: [], ...edit },
     });
+
     expect(merged.program).toBe(program);
     expect(merged.functions).toEqual(CURRENT.functions);
   });
@@ -117,7 +120,9 @@ describe('mergeAppEdit: an edit keeps every block it does not name', () => {
         removeFunctions: ['listOwners'],
       },
     });
+
     expect(merged.program).toBe(CURRENT.program);
+
     expect(merged.functions).toEqual([
       fn('countErrors', 'return 2'),
       fn('topServices', 'return []'),

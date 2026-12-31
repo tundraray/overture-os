@@ -88,13 +88,17 @@ export type DocumentView = {
 /** Whether an element is wide enough for the text and the column of comments; the element is measured once drawn. */
 function useWide(): [boolean, (element: HTMLElement | null) => () => void] {
   const [wide, setWide] = useState(false);
+
   const [attach] = useState(() => (element: HTMLElement | null) => {
     const observer = new ResizeObserver(([entry]) =>
       setWide(entry.contentRect.width >= COLUMN_FROM_PX),
     );
+
     if (element !== null) observer.observe(element);
+
     return () => observer.disconnect();
   });
+
   return [wide, attach];
 }
 
@@ -119,27 +123,35 @@ export function useDocumentView({
 
   const { apiClient, editDrafts, leaveGuard, announcer, slots } =
     useShellServices();
+
   const { useCommentsUI } = slots.document;
+
   const read = useResource(
     () => apiClient.getDocument(documentId),
     String(documentId),
     'agents',
   );
+
   const [answered, setAnswered] = useState<Answered | null>(null);
   const [chosenView, setView] = useState<View>({ name: 'document' });
   // «Changes · Text» of a version holds while the document is open.
   const [versionMode, setVersionMode] = useState<VersionMode>('changes');
   const [wide, attach] = useWide();
   const draft = useStore(editDrafts, (state) => state.drafts[draftKey]);
+
   const current =
     answered !== null && answered.over === read.data
       ? answered.document
       : read.data;
+
   // The last document the viewer could change: an unsaved edit of it stays on the page when that right is gone.
   const [edited, setEdited] = useState<EditableDocument | null>(null);
-  if (current !== undefined && current !== edited && isEditable(current))
+  if (current !== undefined && current !== edited && isEditable(current)) {
     setEdited(current);
+  }
+
   const unsaved = useStore(leaveGuard, (state) => isHeld(state, draftKey));
+
   const lost: LostAccess | null = unsaved
     ? isNotFound(read.error)
       ? 'gone'
@@ -147,11 +159,13 @@ export function useDocumentView({
         ? 'forbidden'
         : null
     : null;
+
   const data = lost !== null && edited !== null ? edited : current;
   const view: View = lost === null ? chosenView : { name: 'document' };
   const threadId = data?.access === 'owner' ? data.threadId : null;
   useReloadDocument(threadId, read);
   const commented = lost === null && data !== undefined && takesComments(data);
+
   const comments = useCommentsUI({
     documentId,
     updatedAt: data?.updatedAt,
@@ -165,18 +179,23 @@ export function useDocumentView({
   const commentsRef = useRef<HTMLButtonElement>(null);
   /** Where focus goes once the view it lands in is drawn. */
   const focusNext = useRef<FocusTarget | null>(null);
+
   useEffect(() => {
     if (focusNext.current === null) return;
+
     const target = {
       return: returnRef.current,
       comments: commentsRef.current,
       review: reviewRef.current,
       text: draft?.editor.view,
     }[focusNext.current];
+
     if (!target) return;
+
     focusNext.current = null;
     target.focus();
   });
+
   const toText = (focus: FocusTarget): void => {
     focusNext.current = focus;
     setView({ name: 'document' });
@@ -184,18 +203,23 @@ export function useDocumentView({
 
   /** Whether the last read had a proposal; undefined before the first read, which announces nothing. */
   const hadProposal = useRef<boolean | undefined>(undefined);
+
   const proposal =
     read.data !== undefined && isEditable(read.data)
       ? read.data.proposal
       : undefined;
+
   const title = read.data?.title;
+
   useEffect(() => {
     if (proposal === undefined) return;
-    if (hadProposal.current === false && proposal !== null)
+    if (hadProposal.current === false && proposal !== null) {
       announcer.getState().announce('announce.proposalArrived', {
         agent: proposal.writer,
         title: title ?? '',
       });
+    }
+
     hadProposal.current = proposal !== null;
   }, [proposal, title, announcer]);
 
@@ -203,6 +227,7 @@ export function useDocumentView({
     setAnswered({ over: read.data, document: answer });
     read.reload();
   };
+
   /** A decision's or a restore's answer: the text with it. */
   const showAnswer = (answer: Document): void => {
     show(answer);
@@ -223,6 +248,7 @@ export function useDocumentView({
       focusNext.current = 'text';
     },
   });
+
   // The saved text stands at once, and an editor of it takes the place of the cancelled one.
   const cancelEdit = (): void => {
     // «Cancel» goes with its row, and a shelf left without focus takes it back from the text: focus waits here.
@@ -230,34 +256,41 @@ export function useDocumentView({
     focusNext.current = 'text';
     editDrafts.cancel(draftKey);
   };
+
   const followUp = useFollowUp();
   const leaving = useRef(false);
+
   useEffect(
     () => () => {
       if (leaving.current) editDrafts.discard(draftKey);
     },
     [editDrafts, draftKey],
   );
+
   // The edit is dropped only with the page: until the new one opens, its text stays on screen.
   const leave = (): void =>
     followUp(() => {
       leaving.current = true;
       onLeave();
     });
+
   const giveUp = (to: 'saved' | 'space'): void => {
     if (to === 'space') {
       leave();
       return;
     }
+
     editDrafts.discard(draftKey);
     read.reload();
   };
 
   const listShown = view.name === 'comments' && !wide && commented;
+
   const textComments: DocumentTextComments = {
     comments,
     openList: wide ? null : () => setView({ name: 'comments' }),
   };
+
   const list = comments.list(
     threadId,
     () => setView({ name: 'document' }),
@@ -265,7 +298,7 @@ export function useDocumentView({
   );
 
   const textOf = (document: Document): ReactNode => {
-    if (isEditable(document) && draft !== undefined)
+    if (isEditable(document) && draft !== undefined) {
       return (
         <DocumentEditor
           document={document}
@@ -275,6 +308,7 @@ export function useDocumentView({
           lost={lost}
           onSaved={(answer, focusText) => {
             if (focusText) focusNext.current = 'text';
+
             show(answer);
             announcer.getState().announce('announce.saved');
           }}
@@ -284,7 +318,8 @@ export function useDocumentView({
           onGiveUp={giveUp}
         />
       );
-    if (document.access === 'comment')
+    }
+    if (document.access === 'comment') {
       return (
         <CommentOnlyText
           key={document.updatedAt}
@@ -292,8 +327,11 @@ export function useDocumentView({
           {...textComments}
         />
       );
-    if (!isEditable(document) || isReadOnly(document))
+    }
+    if (!isEditable(document) || isReadOnly(document)) {
       return <DocumentText text={document.text} />;
+    }
+
     return (
       <>
         {failed && <PanelReadError text={t('loadError')} onRetry={retry} />}
@@ -307,13 +345,14 @@ export function useDocumentView({
 
   const historyOf = (document: Document): ReactNode => {
     if (!isEditable(document)) return null;
-    if (view.name === 'proposal')
+    if (view.name === 'proposal') {
       return (
         <ProposalView
           document={document}
           onBack={() => toText('review')}
           onDecided={(answer, decision) => {
             showAnswer(answer);
+
             announcer
               .getState()
               .announce(
@@ -325,7 +364,8 @@ export function useDocumentView({
           onRefused={read.reload}
         />
       );
-    if (view.name === 'versions' || view.name === 'version')
+    }
+    if (view.name === 'versions' || view.name === 'version') {
       return (
         <DocumentHistory
           liveThreadId={threadId}
@@ -343,6 +383,8 @@ export function useDocumentView({
           renderText={(text) => <DocumentText text={text} />}
         />
       );
+    }
+
     return null;
   };
 
@@ -401,6 +443,7 @@ export function useDocumentView({
   const shown = ((): DocumentView['shown'] => {
     if (isNotFound(read.error)) return null;
     if (current === undefined) return undefined;
+
     return {
       title: current.title,
       version: isEditable(current)
@@ -457,6 +500,7 @@ function useCreateEditor(): (
   const t = useTranslations('agents.documents');
   const { announcer } = useShellServices();
   const logger = useLogger();
+
   return async (markdown, editable) => {
     const { createBlockEditor } = await import('./block-editor/block-editor');
     return createBlockEditor({
@@ -472,14 +516,15 @@ function useCreateEditor(): (
       onPictureLeftOut: () => void toast(t('editor.picturesLeftOut')),
       onBlockChange: (change) => {
         const { announce } = announcer.getState();
-        if (change.type === 'deleted')
+        if (change.type === 'deleted') {
           announce('agents.documents.editor.blocks.deleted');
-        else
+        } else {
           announce('agents.documents.editor.blocks.moved', {
             kind: { message: BLOCK_KIND_NAMES[change.kind] },
             at: change.at,
             total: change.total,
           });
+        }
       },
     });
   };
@@ -500,18 +545,22 @@ function useDraftEditor({
   const { editDrafts } = useShellServices();
   const logger = useLogger();
   const createEditor = useCreateEditor();
+
   const hasDraft = useStore(
     editDrafts,
     (state) => state.drafts[draftKey] !== undefined,
   );
+
   const [failed, setFailed] = useState(false);
   /** An editor is on its way: one is enough. */
   const starting = useRef(false);
   /** Whether the document is on the page: an editor that arrives later has nobody to show it. */
   const onPage = useRef(false);
+
   useEffect(() => {
     onPage.current = true;
     const hide = editDrafts.show(draftKey);
+
     return () => {
       onPage.current = false;
       hide();
@@ -524,26 +573,33 @@ function useDraftEditor({
    */
   const put = async (from: EditableDocument): Promise<boolean> => {
     if (starting.current) return false;
+
     starting.current = true;
+
     const draftOnPage = (): EditDraft | undefined =>
       editDrafts.getState().drafts[draftKey];
+
     const replaced = draftOnPage()?.editor;
+
     try {
       const editor = await createEditor(from.text, true);
       if (!onPage.current) {
         editor.destroy();
         return false;
       }
+
       const current = draftOnPage();
       if (current !== undefined && current.editor !== replaced) {
         editor.destroy();
         return true;
       }
+
       editDrafts.start(draftKey, {
         editor,
         baseVersion: from.version,
         title: from.title,
       });
+
       return true;
     } catch (error) {
       logNotLoaded(logger, from.id, error);
@@ -552,20 +608,26 @@ function useDraftEditor({
       starting.current = false;
     }
   };
+
   const toEdit = hasDraft || failed ? null : document;
+
   const open = useEffectEvent(async (from: EditableDocument): Promise<void> => {
     if (starting.current) return;
+
     const started = await put(from);
     if (!started && onPage.current) setFailed(true);
   });
+
   useEffect(() => {
     if (toEdit !== null) void open(toEdit);
   }, [toEdit]);
+
   return {
     /** Starts anew from the document's text, with focus in it. */
     start: async (from: EditableDocument): Promise<boolean> => {
       const started = await put(from);
       if (started) onStarted();
+
       return started;
     },
     failed,
@@ -581,25 +643,31 @@ function CommentOnlyText({
   const logger = useLogger();
   const [editor, setEditor] = useState<BlockEditor | null>(null);
   const create = useEffectEvent(useCreateEditor());
+
   useEffect(() => {
     let created: BlockEditor | null = null;
     let left = false;
+
     create(text, false).then(
       (next) => {
-        if (left) next.destroy();
-        else {
+        if (left) {
+          next.destroy();
+        } else {
           created = next;
           setEditor(next);
         }
       },
       (error: unknown) => logNotLoaded(logger, id, error),
     );
+
     return () => {
       left = true;
       created?.destroy();
     };
   }, [id, text, logger]);
+
   if (editor === null) return <DocumentText text={text} />;
+
   return (
     <DocumentCommentedText
       {...comments}
@@ -641,8 +709,10 @@ export function Writing() {
 export function useCopyText(): (text: string) => void {
   const { announcer } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
+
   useEffect(() => {
     if (isCopied) announcer.getState().announce('announce.copied');
   }, [isCopied, announcer]);
+
   return (text) => void copyToClipboard(text);
 }

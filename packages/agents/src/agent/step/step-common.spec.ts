@@ -20,6 +20,7 @@ const sentAtTen = (seq: number, text: string): HistoryEntry => ({
     installationId: null,
   },
 });
+
 const platformMessage = (
   seq: number,
   timeZone: string | null,

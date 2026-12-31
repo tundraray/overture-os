@@ -16,11 +16,13 @@ export function connectInBrowser(
     callbackUrl: (port) => desktopMcpCallback(port).href,
     startUrl: (listener) => {
       const start = new URL('/desktop/connect', origin);
+
       start.hash = new URLSearchParams({
         ...target,
         userId,
         ...listener,
       }).toString();
+
       return start;
     },
     read: (query) => {

@@ -45,7 +45,9 @@ export function failureReasonText(
 ): { text: string; hint: string | null } {
   const named = AgentFailureReasonSchema.safeParse(reason);
   if (!named.success) return { text: t('platformFailure'), hint: reason };
-  if (isProviderFailureReason(named.data))
+  if (isProviderFailureReason(named.data)) {
     return { text: providerFailureText(t, named.data, model), hint: null };
+  }
+
   return { text: t(`failureReason.${named.data}`), hint: null };
 }

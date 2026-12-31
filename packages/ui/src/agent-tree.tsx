@@ -112,6 +112,7 @@ function AgentTree({
 
 export const withNested = (nodes: readonly AgentNode[]): AgentNode[] =>
   nodes.flatMap((node) => [node, ...withNested(node.children)]);
+
 export function AgentTreeSection({
   agents,
   openAgent,
@@ -131,7 +132,9 @@ export function AgentTreeSection({
 
   const holds =
     scriptCount === 0 ? 'agents' : all.length === 0 ? 'scripts' : 'both';
+
   const statuses = all.map(shownStatus);
+
   const summary = (
     [
       [
@@ -198,6 +201,7 @@ export function AgentTreeSection({
 export function orderAgents(nodes: readonly AgentNode[]): AgentNode[] {
   const group = (node: AgentNode): number =>
     subtreeWaits(node) ? 0 : isActive(node.status) ? 1 : 2;
+
   return nodes
     .map((node) => ({ ...node, children: orderAgents(node.children) }))
     .sort(

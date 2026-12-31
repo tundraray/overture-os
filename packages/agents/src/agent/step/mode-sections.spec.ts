@@ -66,6 +66,7 @@ it('the approval of the steps ends plan mode and leaves the trainer section word
     awaitsTrainer: true,
     attendance: USER,
   });
+
   const after = modeSections({
     planMode: false,
     awaitsTrainer: true,

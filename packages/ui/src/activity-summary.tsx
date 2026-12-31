@@ -25,6 +25,7 @@ import {
 import { cn } from './utils';
 
 type TurnPart = { readonly type: string };
+
 const ApprovalStateSchema = z.object({
   id: z.string(),
   approved: z.boolean().optional(),
@@ -47,8 +48,10 @@ export const awaits = (part: TurnPart): boolean =>
 
 /** The event an event line carries; null for any other part. */
 export function eventOf(part: TurnPart): HistoryEvent | null {
-  if (part.type !== 'data' || Reflect.get(part, 'name') !== FEED_PART.event)
+  if (part.type !== 'data' || Reflect.get(part, 'name') !== FEED_PART.event) {
     return null;
+  }
+
   const data: unknown = Reflect.get(part, 'data');
   return (
     HistoryEventSchema.safeParse(
@@ -103,20 +106,27 @@ export function chainCountsOf(parts: readonly TurnPart[]): ChainCounts {
     steps: 0,
     thoughtOnly: true,
   };
+
   let previous: string | null = null;
+
   for (const part of parts) {
     if (!isStep(part)) continue;
-    if (part.type !== 'reasoning' || previous !== 'reasoning')
+    if (part.type !== 'reasoning' || previous !== 'reasoning') {
       counts.steps += 1;
+    }
     if (part.type !== 'reasoning') counts.thoughtOnly = false;
+
     previous = part.type;
     if (part.type !== 'tool-call') continue;
     // A line about the program itself, not a call it made.
-    if (Reflect.get(part, 'toolName') === CliToolSchema.enum.cli_notice)
+    if (Reflect.get(part, 'toolName') === CliToolSchema.enum.cli_notice) {
       continue;
+    }
+
     counts.calls += 1;
     if (FAILED_OUTCOMES.has(partOutcomeOf(part))) counts.failed += 1;
   }
+
   return counts;
 }
 
@@ -129,9 +139,11 @@ function timingOf(
 ): { startedAt: number; completedAt?: number } | null {
   const timing: unknown = Reflect.get(part, 'timing');
   if (typeof timing !== 'object' || timing === null) return null;
+
   const startedAt: unknown = Reflect.get(timing, 'startedAt');
   const completedAt: unknown = Reflect.get(timing, 'completedAt');
   if (typeof startedAt !== 'number') return null;
+
   return typeof completedAt === 'number'
     ? { startedAt, completedAt }
     : { startedAt };
@@ -148,21 +160,29 @@ export function chainDurationOf(
 ): number | null {
   let firstStart: number | null = null;
   let lastEnd: number | null = null;
+
   for (const part of parts) {
     if (part.type !== 'tool-call') continue;
+
     const timing = timingOf(part);
     if (timing === null) continue;
+
     firstStart = Math.min(firstStart ?? timing.startedAt, timing.startedAt);
-    if (timing.completedAt !== undefined)
+
+    if (timing.completedAt !== undefined) {
       lastEnd = Math.max(lastEnd ?? timing.completedAt, timing.completedAt);
+    }
   }
+
   const turnStart = turn?.streamStartTime;
   const start = turnStart ?? firstStart;
+
   const end =
     lastEnd ??
     (turnStart === undefined || turn?.totalStreamTime === undefined
       ? null
       : turnStart + turn.totalStreamTime);
+
   return start === null || end === null || end < start ? null : end - start;
 }
 
@@ -184,9 +204,11 @@ export function turnEndOf({
   if (parts.some(awaits)) return parts.some(runs) ? 'running' : 'waiting';
   if (status?.type === 'running') return 'running';
   if (status?.type === 'incomplete') return 'failed';
+
   const last = parts.at(-1);
   const event = last === undefined ? null : eventOf(last);
   if (event === 'failed') return 'failed';
+
   return event !== null && STOP_EVENTS.has(event) ? 'stopped' : 'done';
 }
 
@@ -200,6 +222,7 @@ type GoingStep = { toolName: string; artifact: unknown } | null;
 export function goingStepOf(chainParts: readonly TurnPart[]): GoingStep {
   const step = chainParts.findLast(runs);
   if (step === undefined) return null;
+
   const toolName: unknown = Reflect.get(step, 'toolName');
   return {
     toolName: typeof toolName === 'string' ? toolName : '',
@@ -236,6 +259,7 @@ export function ActivitySummary({
   // The turn is not over yet: it works or waits for the user.
   const unfinished = running || end === 'waiting';
   const thinking = running && going === null && thought !== null;
+
   const lead = thinking
     ? thought
     : end === 'waiting'
@@ -259,7 +283,9 @@ export function ActivitySummary({
                     : 'worked',
               { duration },
             );
+
   const look = OUTCOME_LOOK[running ? 'running' : 'awaiting_confirmation'];
+
   const label = [
     lead,
     unfinished || counts.calls === 0
@@ -268,6 +294,7 @@ export function ActivitySummary({
   ]
     .filter((part) => part !== null)
     .join(' · ');
+
   const failed =
     counts.failed > 0 ? t('failed', { count: counts.failed }) : null;
 

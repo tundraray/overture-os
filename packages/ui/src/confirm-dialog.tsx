@@ -71,15 +71,18 @@ export function ConfirmDialog({
   const changeOpen = (next: boolean): void => {
     if (!next && running.current) return;
     if (!next) setError(null);
+
     onOpenChange(next);
   };
 
   async function confirm(): Promise<void> {
     if (running.current) return;
+
     setError(null);
     running.current = true;
     setPending(true);
     titleFocus.current = null;
+
     try {
       await onConfirm();
       titleFocus.current = focusAfterConfirm?.() ?? null;

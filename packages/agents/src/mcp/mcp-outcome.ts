@@ -81,6 +81,7 @@ export function answerText(result: CallToolResult): string {
       ? ''
       : JSON.stringify(result.structuredContent);
   }
+
   return result.content
     .map((block) =>
       block.type === 'text' ? block.text : JSON.stringify(block),
@@ -207,6 +208,7 @@ function failureOutcome(
       reason,
     };
   }
+
   return {
     outcome: 'transport_failure',
     text: `The call to ${target.server} failed: ${why}.`,
@@ -233,10 +235,12 @@ export function toOutcome(
   if (response.kind === 'failure') {
     return failureOutcome(response.reason, target);
   }
+
   const { result } = response;
   if (isEmpty(result) && result.isError !== true) {
     return { outcome: 'empty', text: '' };
   }
+
   return {
     outcome: result.isError === true ? 'tool_error' : 'success',
     text: answerText(shown ?? result),
@@ -251,7 +255,9 @@ export function scriptValueOf(result: CallToolResult): unknown {
   if (result.structuredContent !== undefined) {
     return result.structuredContent;
   }
+
   const text = answerText(result);
+
   try {
     return JSON.parse(text) as unknown;
   } catch {

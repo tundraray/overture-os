@@ -162,6 +162,7 @@ function renderView(
       selection={row.selection}
     />
   );
+
   render(
     <ThreadHistoryListView
       state={props.state}
@@ -195,6 +196,7 @@ function DeletableList({
       openThreadId={undefined}
       onDelete={(deleted) => {
         onDelete(deleted);
+
         setGroups((current) =>
           current
             .map((group) => ({
@@ -215,8 +217,10 @@ afterEach(() => {
 describe('ThreadHistoryListView — next page', () => {
   it(`Error: «Couldn't load more chats» in role="alert", «Retry» calls onLoadMore, loaded threads stay`, async () => {
     const user = userEvent.setup();
+
     const onLoadMore =
       vi.fn<ThreadHistoryListViewProps['pagination']['onLoadMore']>();
+
     renderView({
       state: { kind: 'ready', groups: GROUPS },
       pagination: {
@@ -226,22 +230,27 @@ describe('ThreadHistoryListView — next page', () => {
         onLoadMore,
       },
     });
+
     const loadedTitles = ['Release plan', 'Report', 'Notes', 'Archive'];
+
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
       loadedTitles,
     );
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent("Couldn't load more chats");
+
     expect(
       screen.queryByRole('button', { name: 'Show more chats' }),
     ).toBeNull();
+
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(alert).not.toContainElement(retry);
 
     await user.click(retry);
 
     expect(onLoadMore).toHaveBeenCalledExactlyOnceWith('pointer');
+
     expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
       loadedTitles,
     );
@@ -298,20 +307,25 @@ describe('ThreadHistoryListView — deleting a thread that is not open', () => {
       await user.click(
         screen.getByRole('button', { name: `Actions for chat “${title}”` }),
       );
+
       await user.click(
         within(await screen.findByRole('menu')).getByRole('menuitem', {
           name: 'Delete',
         }),
       );
+
       const dialog = await screen.findByRole('alertdialog', {
         name: 'Delete chat?',
       });
+
       await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
       expect(onDelete).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ id, title }),
       );
+
       expect(screen.queryByRole('link', { name: title })).toBeNull();
+
       await waitFor(() =>
         expect(screen.getByRole('link', { name: focused })).toHaveFocus(),
       );
@@ -324,9 +338,11 @@ it('selects across groups and restores only the conversations that were archived
   const first = entry('a', 'Release plan');
   const refused = entry('b', 'Report');
   const last = entry('c', 'Notes');
+
   const restore = vi.fn(async (entries: readonly ThreadListEntry[]) => [
     ...entries,
   ]);
+
   const archive = vi.fn(async (entries: readonly ThreadListEntry[]) =>
     entries.filter((item) => item.id !== refused.id),
   );
@@ -348,6 +364,7 @@ it('selects across groups and restores only the conversations that were archived
       </>
     );
   }
+
   const { rerender } = render(
     view([
       { kind: 'pinned', entries: [first, refused] },
@@ -355,6 +372,7 @@ it('selects across groups and restores only the conversations that were archived
     ]),
     { wrapper: Wrapper },
   );
+
   await user.keyboard('{Control>}');
   await user.click(screen.getByRole('link', { name: 'Release plan' }));
   await user.keyboard('{/Control}{Shift>}');
@@ -364,13 +382,17 @@ it('selects across groups and restores only the conversations that were archived
 
   await user.click(screen.getByRole('button', { name: 'Archive' }));
   expect(archive).toHaveBeenCalledExactlyOnceWith([first, refused, last]);
+
   expect(
     await screen.findByText('2 conversations archived'),
   ).toBeInTheDocument();
+
   expect(
     screen.getByText("Couldn't change 1 conversation"),
   ).toBeInTheDocument();
+
   rerender(view([{ kind: 'pinned', entries: [refused] }]));
+
   await waitFor(() =>
     expect(screen.getByRole('link', { name: 'Report' })).toHaveFocus(),
   );
@@ -381,6 +403,7 @@ it('selects across groups and restores only the conversations that were archived
 
 it('keeps the message, recipients and selection when the sidebar changes layout', async () => {
   const user = userEvent.setup();
+
   const view = (layout: string) => (
     <ThreadHistoryListView
       key={layout}
@@ -394,6 +417,7 @@ it('keeps the message, recipients and selection when the sidebar changes layout'
       onDelete={vi.fn()}
     />
   );
+
   const { rerender } = render(view('drawer'), { wrapper: Wrapper });
   await user.keyboard('{Control>}');
   await user.click(screen.getByRole('link', { name: 'Release plan' }));

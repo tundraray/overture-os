@@ -160,15 +160,17 @@ describe('the compaction threshold is 90% of the model window', () => {
 describe('the request estimate counts the last call, the new entries and the answer room', () => {
   const bytes = (entry: HistoryEntry): number =>
     JSON.stringify(entry.content).length;
+
   // `message(n, 400)` is 100 tokens; the answer entry's own bytes are counted too.
   const answerTokens = Math.ceil(bytes(answer(2)) / 4);
+
   it.each<[string, number | null, HistoryEntry[], number, number]>([
     [
       'the count, the answer of the last call and an entry after it',
-      5_000,
+      5000,
       [message(1, 400), answer(2), message(3, 400)],
-      1_000,
-      5_000 + answerTokens + 100 + 1_000,
+      1000,
+      5000 + answerTokens + 100 + 1000,
     ],
     [
       'no count after a compaction: every entry the model reads',
@@ -180,7 +182,7 @@ describe('the request estimate counts the last call, the new entries and the ans
     [
       'a tail tool result of the last compaction counts by its preview, as the call shows it',
       null,
-      [toolResult(1, 'a'.repeat(4_000)), compaction(2, 100)],
+      [toolResult(1, 'a'.repeat(4000)), compaction(2, 100)],
       0,
       Math.ceil(
         (bytes(
@@ -217,11 +219,13 @@ describe('the request estimate counts the last call, the new entries and the ans
         },
       },
     };
+
     const input = {
       lastInputTokens: null,
       start: startOf(''),
       outputRoom: 1000,
     };
+
     expect(
       requestEstimate({
         ...input,
@@ -238,7 +242,7 @@ describe('the request estimate counts the last call, the new entries and the ans
       null,
       200,
     ],
-    ['a count holds the start already', 5_000, 5_000],
+    ['a count holds the start already', 5000, 5000],
   ])('%s', (_, lastInputTokens, expected) => {
     expect(
       requestEstimate({
@@ -253,14 +257,15 @@ describe('the request estimate counts the last call, the new entries and the ans
             loaded: true,
           },
         ]),
-        outputRoom: 1_000,
+        outputRoom: 1000,
       }),
-    ).toBe(expected + answerTokens + 1_000);
+    ).toBe(expected + answerTokens + 1000);
   });
 });
 
 describe('the step chooses a model call, a compaction or a failure', () => {
   const COMPACTED = [answer(1), compaction(2), compacted(3)];
+
   it.each<[string, number, boolean, HistoryEntry[], StepWork]>([
     [
       'nothing new after the compaction, the request at the threshold: fails',
@@ -350,9 +355,9 @@ describe('the step chooses a model call, a compaction or a failure', () => {
 // for a history the provider has in its cache.
 describe('the summary is asked by the ordinary request while it fits the window', () => {
   it.each<[string, number, number | null, boolean, SummaryRequest]>([
-    ['exactly the window with the ask', 940, 1_000, false, 'ordinary'],
-    ['one token over the window', 941, 1_000, false, 'separate'],
-    ['the overflow mark, far below the window', 100, 1_000, true, 'separate'],
+    ['exactly the window with the ask', 940, 1000, false, 'ordinary'],
+    ['one token over the window', 941, 1000, false, 'separate'],
+    ['the overflow mark, far below the window', 100, 1000, true, 'separate'],
     ['a model without a window', 1_000_000, null, false, 'ordinary'],
     [
       'a model without a window, the overflow mark',

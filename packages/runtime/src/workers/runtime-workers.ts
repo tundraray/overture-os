@@ -55,8 +55,10 @@ export class RuntimeWorkers
       return;
     }
     if (this.started) return;
+
     this.dispatcher.start();
     this.sweeper.start();
+
     this.passLoops = this.passes.list().map(
       ({ name, periodMs, pass }) =>
         new WorkerLoop({
@@ -68,8 +70,10 @@ export class RuntimeWorkers
           pass,
         }),
     );
+
     for (const loop of this.passLoops) loop.start();
     this.started = true;
+
     this.logger.info('runtime workers started', {
       concurrency: this.config.concurrency,
       handlerTypes: this.handlers.types(),
@@ -83,15 +87,18 @@ export class RuntimeWorkers
    */
   async stop(): Promise<void> {
     if (!this.started) return;
+
     this.started = false;
     const startedAt = Date.now();
     const passLoops = this.passLoops;
     this.passLoops = [];
+
     await Promise.all([
       this.dispatcher.shutdown(),
       this.sweeper.shutdown(),
       ...passLoops.map((loop) => loop.stop()),
     ]);
+
     this.logger.info('runtime workers stopped', {
       durationMs: Date.now() - startedAt,
     });

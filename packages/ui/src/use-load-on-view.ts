@@ -19,6 +19,7 @@ export function useLoadOnView<T extends Element>(
   useEffect(() => {
     const element = ref.current;
     if (element === null) return;
+
     const observer = new IntersectionObserver(
       (records) => {
         if (records.some((record) => record.isIntersecting)) loadOnView();
@@ -30,6 +31,7 @@ export function useLoadOnView<T extends Element>(
             rootMargin: AUTO_LOAD_ROOT_MARGIN,
           },
     );
+
     observer.observe(element);
     return () => observer.disconnect();
   }, [scroller]);

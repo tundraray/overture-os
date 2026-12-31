@@ -82,6 +82,7 @@ describe('live-store - subscription by kind', () => {
     '$row reaches only the subscribers of its kind and thread; an unknown one reaches all as ready',
     ({ type, body, called }) => {
       let source: RawSource | undefined;
+
       const live = createLiveStore({
         openEventSource: () => {
           source = new RawSource();
@@ -90,13 +91,16 @@ describe('live-store - subscription by kind', () => {
         announcer: silentAnnouncer,
         logger: { warn: vi.fn() },
       });
+
       void live.watch(null);
+
       const seen = {
         feedX: [] as string[],
         list: [] as string[],
         attention: [] as string[],
         notice: [] as string[],
       };
+
       // The feed of thread X and the conversation list, as design-web subscribes them; each also listens to `ready`.
       live.onChange(
         {
@@ -106,10 +110,13 @@ describe('live-store - subscription by kind', () => {
         },
         () => seen.feedX.push('change'),
       );
+
       live.onReady(() => seen.feedX.push('ready'));
+
       live.onChange({ kinds: ['state', 'summary', 'deleted'] }, () =>
         seen.list.push('change'),
       );
+
       live.onReady(() => seen.list.push('ready'));
       live.onAttention(() => seen.attention.push('attention'));
       live.onNotice(() => seen.notice.push('notice'));

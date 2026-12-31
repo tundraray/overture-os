@@ -32,6 +32,7 @@ export class RunningTaskRegistry {
   register(step: { taskId: string; attempt: number }): RunningStepHandle {
     const controller = new AbortController();
     let markReleased: () => void = () => undefined;
+
     const entry: RunningStep = {
       ...step,
       controller,
@@ -39,6 +40,7 @@ export class RunningTaskRegistry {
         markReleased = resolve;
       }),
     };
+
     const steps = this.running.get(step.taskId) ?? new Set<RunningStep>();
     steps.add(entry);
     this.running.set(step.taskId, steps);
@@ -48,11 +50,14 @@ export class RunningTaskRegistry {
       abort: (reason) => abortWith(controller, reason),
       release: () => {
         if (isReleased) return;
+
         isReleased = true;
         steps.delete(entry);
+
         if (steps.size === 0 && this.running.get(step.taskId) === steps) {
           this.running.delete(step.taskId);
         }
+
         markReleased();
       },
     };
@@ -77,6 +82,7 @@ export class RunningTaskRegistry {
     const steps = [...(this.running.get(taskId) ?? [])].filter(
       (step) => currentAttempt === undefined || step.attempt < currentAttempt,
     );
+
     return abortAndWait(steps, reason);
   }
 
@@ -100,5 +106,6 @@ function abortWith(
   reason: StepSignalReason,
 ): void {
   if (controller.signal.aborted) return;
+
   controller.abort(reason);
 }

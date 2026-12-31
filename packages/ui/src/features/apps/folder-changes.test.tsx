@@ -134,11 +134,14 @@ function renderTab({
 } & Partial<Pick<OpenPlugin, 'place' | 'projectId'>> = {}) {
   const reads: unknown[] = [];
   const fields: ComposerSeed[] = [];
+
   const Fields = () => {
     fields.push(useShellServices().composerSeed);
     return null;
   };
+
   const presses: ActionCallBody[] = [];
+
   server.use(
     http.post('/api/apps/app-1/code/list_changes', async ({ request }) => {
       reads.push(await request.json());
@@ -152,12 +155,14 @@ function renderTab({
         : failed(addError);
     }),
   );
+
   const projectsOnComputer: ProjectsOnComputer = {
     read: () => Promise.resolve({ folder, sidebar: {} }),
     chooseFolder: () => Promise.resolve(null),
     chooseFile: () => Promise.resolve(picked),
     saveSidebar: () => Promise.resolve(),
   };
+
   render(
     <TestAppPlatform overrides={desktop ? { projectsOnComputer } : {}}>
       <ShellServicesProvider>
@@ -174,6 +179,7 @@ function renderTab({
       </ShellServicesProvider>
     </TestAppPlatform>,
   );
+
   /** The files attached to the message being written in `t1`. */
   const attached = () =>
     fields[0]
@@ -182,6 +188,7 @@ function renderTab({
       ?.map((tile) =>
         tile.status === 'uploaded' ? tile.summary : tile.status,
       );
+
   return { reads, presses, attached };
 }
 
@@ -189,7 +196,9 @@ const rowOf = async (file: string): Promise<HTMLElement> => {
   const row = (await screen.findAllByRole('listitem')).find((item) =>
     item.textContent.startsWith(file),
   );
+
   if (row === undefined) throw new Error(`No row of ${file}`);
+
   return row;
 };
 
@@ -200,6 +209,7 @@ describe("the project folder's tab", () => {
     const user = userEvent.setup();
     const { reads, presses, attached } = renderTab();
     const row = within(await rowOf('totals.csv'));
+
     expect(
       within(await rowOf('old.csv')).queryByRole('button'),
     ).not.toBeInTheDocument();
@@ -207,18 +217,23 @@ describe("the project folder's tab", () => {
     await user.click(
       row.getByRole('button', { name: 'Add to chat: totals.csv' }),
     );
+
     const added = await row.findByText('In your message');
     expect(added).toHaveFocus();
     expect(attached()).toEqual([UPLOADED]);
+
     expect(presses).toMatchObject([
       { action: 'add_file', args: { path: 'totals.csv' } },
     ]);
+
     expect(reads).toHaveLength(1);
 
     await user.click(screen.getByRole('button', { name: 'Refresh' }));
+
     expect(
       await row.findByRole('button', { name: 'Add to chat: totals.csv' }),
     ).toBeEnabled();
+
     expect(reads).toEqual([
       { args: {}, threadId: 't1' },
       { args: {}, threadId: 't1' },
@@ -232,12 +247,15 @@ describe("the project folder's tab", () => {
     const row = within(await rowOf('totals.csv'));
     await user.click(row.getByRole('button'));
     const alert = await row.findByRole('alert');
+
     expect(alert).toHaveTextContent(
       "Couldn't do it: The file is larger than 20 MB",
     );
+
     expect(
       within(alert).getByText('The file is larger than 20 MB'),
     ).toHaveAttribute('lang', 'en');
+
     expect(row.getByRole('button')).toHaveAttribute('aria-disabled', 'false');
   });
 
@@ -258,9 +276,11 @@ describe("the project folder's tab", () => {
     async ({ picked, paths, shown }) => {
       const user = userEvent.setup();
       const { presses } = renderTab({ picked });
+
       await user.click(
         await screen.findByRole('button', { name: 'Add another file…' }),
       );
+
       expect(await screen.findByText(shown)).toBeInTheDocument();
       expect(presses.map(({ args }) => args.path)).toEqual(paths);
     },
@@ -271,6 +291,7 @@ describe("the project folder's tab", () => {
     const { reads } = renderTab({ place: { projectId: 'p1' } });
     const row = within(await rowOf('totals.csv'));
     expect(reads).toEqual([{ args: {}, projectId: 'p1' }]);
+
     for (const button of [
       row.getByRole('button'),
       screen.getByRole('button', { name: 'Add another file…' }),
@@ -348,7 +369,9 @@ describe("the project folder's tab", () => {
           text: null,
         },
       });
+
     let entries = [written(1)];
+
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: 't1' },
       // The store's only call here is the read of the view.
@@ -358,6 +381,7 @@ describe("the project folder's tab", () => {
       announcer: silentAnnouncer,
       logger: silentLogger,
     });
+
     const { reads } = renderTab({ feed });
     await rowOf('totals.csv');
     await act(() => feed.load());

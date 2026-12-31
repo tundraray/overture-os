@@ -34,6 +34,7 @@ export function DocumentPage({ documentId }: { documentId: number }) {
   const filter = useSpaceFilter();
   const { navigate } = useAppPlatform();
   const draftKey = documentPath(documentId);
+
   const {
     resource,
     lost,
@@ -49,6 +50,7 @@ export function DocumentPage({ documentId }: { documentId: number }) {
     // The page of a deleted document gives its place to the list.
     onLeave: () => navigate(spacePath(), { replace: true }),
   });
+
   return (
     <ItemPage resource={resource}>
       {(data) => (
@@ -91,6 +93,7 @@ function RecipientLines({
 }) {
   const t = useTranslations('space.page');
   const format = useFormatter();
+
   const lines = (
     <div className="text-muted-foreground text-caption">
       <p>
@@ -103,6 +106,7 @@ function RecipientLines({
       {writing && <p>{t('stillWriting')}</p>}
     </div>
   );
+
   // The text of an editor has its blocks' field at the side: the lines start where it does.
   return access === 'edit' ? <BlockFieldRoom>{lines}</BlockFieldRoom> : lines;
 }
@@ -122,12 +126,14 @@ function Actions({
   const tChat = useTranslations('chat');
   const copyText = useCopyText();
   const { title, text } = document;
+
   const menu = [
     ...(isEditable(document)
       ? [{ label: t('versions.open'), run: openVersions }]
       : []),
     { label: tChat('copy'), run: () => copyText(text) },
   ];
+
   const download = (): void => saveDocumentText(title, text);
   return (
     <div className="flex items-center gap-2">

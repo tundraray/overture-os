@@ -20,14 +20,17 @@ export function keepSourceLines(
   const sourceLines = source.split('\n');
   const old = before.split('\n');
   if (sourceLines.length !== old.length) return null;
+
   const changes = diffArrays(old, after.split('\n'), {
     maxEditLength: MAX_CHANGED_LINES,
   });
+
   if (changes === undefined) return null;
 
   const lines: string[] = [];
   let at = 0;
   let kept = 0;
+
   for (const { added, removed, count, value } of changes) {
     if (added) {
       lines.push(...value);
@@ -37,7 +40,9 @@ export function keepSourceLines(
       lines.push(...sourceLines.slice(at, at + count));
       kept += count;
     }
+
     at += count;
   }
+
   return { text: lines.join('\n'), kept };
 }

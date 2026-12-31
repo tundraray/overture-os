@@ -24,12 +24,14 @@ describe('the widget of the tools allowed to a conversation', () => {
       retrying,
       retry: () => {},
     });
+
     const shown =
       widget.status === 'ready'
         ? widgetHidden(widget)
           ? 'hidden'
           : 'rows'
         : widget.status;
+
     expect(shown).toBe(expected);
   });
 });

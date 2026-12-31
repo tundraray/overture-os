@@ -46,8 +46,10 @@ function chatRefused(
 
 /** A refusal of the save rules, with the servers the request could choose from. */
 function chatRefusedBy(refused: Refused, request: SaveRequest): ChatRefusal {
-  if (refused.refusal === 'program_invalid')
+  if (refused.refusal === 'program_invalid') {
     throw new Error('a chat change saved an app, which the chat never does');
+  }
+
   return {
     ...chatRefused(refused.refusal, refused.field),
     allowedServers: request.servers,
@@ -85,12 +87,14 @@ export function chatScope<
   },
 ): ChatRefusal | { readonly outcome: 'allowed'; readonly record: Target } {
   if (record === undefined) return chatRefused('not_found');
-  if (isSystem(record))
+  if (isSystem(record)) {
     return context.isAdmin
       ? { outcome: 'allowed', record }
       : chatRefused('admin_only');
+  }
   if (!isPersonalOf(record, context.viewer.id)) return chatRefused('read_only');
   if (hasHolders(record)) return chatRefused('shared');
+
   return { outcome: 'allowed', record };
 }
 
@@ -108,17 +112,22 @@ function withKeptFields(
   previous: RecordBody | null,
 ): ChatRecordInput {
   const { body } = record;
+
   const skills =
     previous !== null && isStartable(previous) ? previous.content.skills : [];
-  if (body.kind === 'agent')
+
+  if (body.kind === 'agent') {
     return {
       ...record,
       body: { kind: 'agent', content: { ...body.content, skills } },
     };
+  }
+
   const { selfLearning, scripts, procedures } =
     previous?.kind === 'deep_agent'
       ? previous.content
       : { selfLearning: false, scripts: [], procedures: [] };
+
   return {
     ...record,
     body: {
@@ -132,17 +141,22 @@ function withKeptFields(
 function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   const { body } = record;
   if (body.kind !== 'deep_agent') return undefined;
+
   const issues =
     DeepAgentContentSchema.safeParse(body.content).error?.issues ?? [];
+
   // The tool's schema checked the rest of the content: any other issue here is a defect.
   const other = issues.find(({ path }) => {
     const keptScript = path[0] === 'scripts' && path[2] === 'owner';
     return path[0] !== 'procedures' && !keptScript;
   });
-  if (other !== undefined)
+
+  if (other !== undefined) {
     throw new Error(
       `Unexpected deep agent content issue at ${other.path.join('.')}`,
     );
+  }
+
   const [issue] = issues;
   if (issue === undefined) return undefined;
   if (issue.path[0] === 'procedures') {
@@ -151,6 +165,7 @@ function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
       values: [issue.message],
     });
   }
+
   const owner = body.content.scripts[Number(issue.path[1])]?.owner;
   return chatRefused('script_owner', {
     path: issue.path.join('.'),
@@ -200,6 +215,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
       }
     );
   }
+
   const { next } = card;
   return (
     next && {
@@ -238,9 +254,11 @@ export class LibraryChatService {
       this.records.allowedModelIds(userId),
       this.identity.rightsOf(userId),
     ]);
+
     const catalogueModels = isAdmin
       ? (await this.records.chatModels()).map((model) => model.id)
       : [];
+
     return { viewer, servers, allowedModels, isAdmin, catalogueModels };
   }
 
@@ -273,15 +291,19 @@ export class LibraryChatService {
     if (change.action === 'create') {
       const { system } = change;
       if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
+
       const next = withKeptFields(change.record, null);
+
       const request = this.chatSaveRequest(
         context,
         null,
         next,
         system ? 'system' : 'user',
       );
+
       const check = await this.saving.checkSave(request);
       if (check.outcome === 'refused') return chatRefusedBy(check, request);
+
       return {
         outcome: 'card',
         card: libraryRecordCard({
@@ -293,13 +315,16 @@ export class LibraryChatService {
         }),
       };
     }
+
     const target = await this.chatTarget(context, change.recordId);
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;
+
     const { record: previous } = scope;
     if (change.action === 'delete') {
       const deletion = decideDelete(previous);
       if (deletion.kind === 'refused') return chatRefused(deletion.reason);
+
       return {
         outcome: 'card',
         card: libraryRecordCard({
@@ -311,17 +336,21 @@ export class LibraryChatService {
         }),
       };
     }
+
     const next = withKeptFields(change.record, previous.body);
     const ownerless = keptContentRefusal(next);
     if (ownerless !== undefined) return ownerless;
+
     const request = this.chatSaveRequest(
       context,
       previous,
       next,
       saveScopeOf(previous),
     );
+
     const check = await this.saving.checkSave(request);
     if (check.outcome === 'refused') return chatRefusedBy(check, request);
+
     return {
       outcome: 'card',
       card: libraryRecordCard({
@@ -346,46 +375,58 @@ export class LibraryChatService {
   ): Promise<ChatSaveResult> {
     const next = cardRecordOf(card);
     if (card.action === 'create') {
-      if (next === null)
+      if (next === null) {
         throw new Error(`create card of record ${card.recordId} has no record`);
+      }
+
       const { system } = card;
       if (system && !context.isAdmin) return SYSTEM_CREATE_REFUSAL;
+
       const request = this.chatSaveRequest(
         context,
         null,
         withKeptFields(next, null),
         system ? 'system' : 'user',
       );
+
       return chatSaved(
         await this.saving.save({ ...request, newId: card.recordId }),
         request,
       );
     }
-    if (card.previous === null)
+    if (card.previous === null) {
       throw new Error(
         `${card.action} card of record ${card.recordId} has no previous version`,
       );
+    }
+
     const target = await this.chatTarget(context, card.recordId);
     const scope = chatScope(target, context);
     if (scope.outcome === 'refused') return scope;
+
     const { record: current } = scope;
-    if (current.version !== card.previous.version)
+    if (current.version !== card.previous.version) {
       return chatRefused('version_conflict');
+    }
     if (card.action === 'delete') {
       await this.records.deleteChecked(context.viewer.id, current);
       return { outcome: 'saved', recordId: current.id, version: null };
     }
-    if (next === null)
+    if (next === null) {
       throw new Error(`edit card of record ${card.recordId} has no record`);
+    }
+
     const kept = withKeptFields(next, current.body);
     const ownerless = keptContentRefusal(kept);
     if (ownerless !== undefined) return ownerless;
+
     const request = this.chatSaveRequest(
       context,
       current,
       kept,
       saveScopeOf(current),
     );
+
     return chatSaved(await this.saving.save(request), request);
   }
 
@@ -419,12 +460,14 @@ export class LibraryChatService {
     const { kind, content } = record.body;
     const text = { name: record.name, description: record.description };
     const skills = pinnedRecordIds(content.skills);
+
     const body: SaveBody =
       kind === 'agent'
         ? { ...text, kind, content: { ...content, skills } }
         : { ...text, kind, content: { ...content, skills } };
+
     const target = previous && { id: previous.id, version: previous.version };
-    if (scope === 'system')
+    if (scope === 'system') {
       return {
         scope: 'system',
         author,
@@ -433,6 +476,8 @@ export class LibraryChatService {
         servers: context.servers.registryServers,
         models: context.catalogueModels,
       };
+    }
+
     return {
       scope: 'user',
       author,

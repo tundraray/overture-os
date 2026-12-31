@@ -45,13 +45,16 @@ export function FeedImage({
   const download = useFileDownload();
   const [failed, setFailed] = useState(false);
   const files = useThreadFiles(failed ? threadId : null);
+
   const deleted =
     failed && files.data?.files.every((one) => one.id !== file.id);
+
   const src = fileContentUrl(file.id);
   const t = useTranslations('chat.files');
   const tFormats = useTranslations('formats');
   const [enlarged, setEnlarged] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
+
   const name = (
     <ImageFilename aria-hidden className="w-full">
       <FileName
@@ -60,7 +63,8 @@ export function FeedImage({
       />
     </ImageFilename>
   );
-  if (deleted)
+
+  if (deleted) {
     return (
       <div
         role="group"
@@ -73,6 +77,8 @@ export function FeedImage({
         {name}
       </div>
     );
+  }
+
   return (
     <>
       <TooltipProvider>

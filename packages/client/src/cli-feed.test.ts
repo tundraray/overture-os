@@ -75,6 +75,7 @@ const startsSubagent = historyEntry({
     toolCalls: [call('s1', 'cli_agent', { task: 'Check the tests' })],
   },
 });
+
 const subagentWorks = historyEntry({
   kind: 'model_answer',
   seq: 3,
@@ -84,11 +85,13 @@ const subagentWorks = historyEntry({
     toolCalls: [call('n1', 'cli_command', { command: 'npm test' })],
   },
 });
+
 const mainAnswer = historyEntry({
   kind: 'model_answer',
   seq: 4,
   content: { text: 'The answer', toolCalls: [] },
 });
+
 const subagentAnswers = historyEntry({
   kind: 'model_answer',
   seq: 5,
@@ -103,6 +106,7 @@ describe('the feed of a CLI', () => {
       entries: [task, startsSubagent, subagentWorks, mainAnswer],
       status: 'working',
     }).at(-1);
+
     expect(working?.status).toEqual({ type: 'running' });
 
     const messages = cliFeed({
@@ -122,14 +126,19 @@ describe('the feed of a CLI', () => {
         }),
       ],
     });
+
     const turn = messages.at(-1);
     if (turn === undefined) throw new Error('no turn in the feed');
+
     expect(turn.metadata.custom).toMatchObject({ answerSeq: 4 });
     expect(textsOf(partsOf(turn))).toEqual(['The answer']);
+
     const steps = partsOf(turn).flatMap((part) =>
       part.type === 'tool-call' ? cliStepsOf(part) : [],
     );
+
     expect(textsOf(steps)).toEqual(['Looking at the tests']);
+
     expect(steps).toContainEqual(
       expect.objectContaining({ type: 'tool-call', toolName: 'cli_command' }),
     );
@@ -153,6 +162,7 @@ describe('the feed of a CLI', () => {
         }),
       ],
     }).at(-1);
+
     expect(turn?.status).toEqual({ type: 'running' });
   });
 
@@ -163,6 +173,7 @@ describe('the feed of a CLI', () => {
       status: 'working',
       offline: true,
     }).at(-1);
+
     expect(last && partsOf(last)).toMatchObject([{ type: 'data-cli-offline' }]);
   });
 
@@ -179,16 +190,21 @@ describe('the feed of a CLI', () => {
           }),
         ],
       }).at(-1);
+
     const resetAt = '2026-12-30T18:00:00.000Z';
+
     expect(failed({ reason: 'cli_limit', resetAt })?.status).toMatchObject({
       type: 'incomplete',
       error: { reason: 'cli_limit', resetAt },
     });
+
     const blocked = failed({
       reason: 'cli_hook_blocked',
       detail: 'No secrets',
     });
+
     expect(blocked?.status?.type).not.toBe('incomplete');
+
     expect(blocked === undefined ? [] : partsOf(blocked)).toContainEqual(
       expect.objectContaining({
         type: 'data-event',

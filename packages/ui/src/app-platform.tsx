@@ -153,8 +153,10 @@ export const AppPlatformContext = createContext<AppPlatform | null>(null);
 
 export function useAppPlatform(): AppPlatform {
   const platform = useContext(AppPlatformContext);
-  if (platform === null)
+  if (platform === null) {
     throw new Error('The shared shell needs its app platform.');
+  }
+
   return platform;
 }
 

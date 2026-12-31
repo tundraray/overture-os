@@ -51,11 +51,14 @@ const BORIS = currentUser({
   email: 'boris@corp.example',
   name: 'Bob Peters',
 });
+
 const ANYA = { id: fixtureId(1), name: 'Anna Smith', disabled: false };
 /** The plugin Anna leads: a colleague's record reaches Bob only through it. */
 const SRE_TOOLS = { id: fixtureId(100), name: 'sre-tools', key: null };
+
 const RECIPIENT_NOTE =
   'The “sre-tools” plugin is led by Anna Smith. Its agents and skills work with your permissions and connected accounts. Changes in systems happen only after you confirm them. New versions arrive by themselves when the lead releases them.';
+
 const HAIKU = 'anthropic/claude-haiku-4-5';
 const SONNET = 'anthropic/claude-sonnet-4-5';
 /** «Maximum steps» of a new record as the administrator set it; not the platform's 40. */
@@ -138,10 +141,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       canShare: false,
       canDelete: false,
     } satisfies Partial<RecordSummary> & Pick<RecordSummary, 'id'>;
+
     const shared = recordDetail({
       ...sharedFields,
       content: agentContent({ servers: ['logs', 'jira'], model: SONNET }),
     });
+
     const company = recordSummary({
       id: fixtureId(12),
       name: 'general-purpose',
@@ -153,12 +158,14 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       canShare: false,
       canDelete: false,
     });
+
     const adminMade = recordSummary({
       ...company,
       id: fixtureId(13),
       name: 'Deep research',
       builtinKey: null,
     });
+
     const sreToolsPlugin = recordSummary({
       id: SRE_TOOLS.id,
       kind: 'plugin',
@@ -169,11 +176,14 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       canEdit: false,
       canDelete: false,
     });
+
     serveLibrary({
       list: [recordSummary(sharedFields), company, adminMade, sreToolsPlugin],
       records: [shared],
     });
+
     const copyId = fixtureId(201);
+
     server.use(
       http.post(`${API}/api/library/:id/copy`, () =>
         HttpResponse.json(
@@ -189,6 +199,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       ),
     );
+
     const view = renderWithRuntime({ pathname: '/library' });
 
     // Assert (row 1, library): the card sits in the group of Anna's turned-on plugin and notes Jira; its menu has neither
@@ -196,19 +207,23 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const pluginGroup = await screen.findByRole('region', {
       name: 'sre-tools · 1',
     });
+
     expect(
       within(pluginGroup).getByText(
         "jira isn't available to you — the agent will run without it",
       ),
     ).toBeInTheDocument();
+
     const system = screen.getByRole('region', { name: 'System · 2' });
     expect(within(system).getByText('built-in')).toBeInTheDocument();
     expect(within(system).getByText('system')).toBeInTheDocument();
+
     await user.click(
       within(pluginGroup).getByRole('button', {
         name: 'Actions: Incident review',
       }),
     );
+
     expect(
       (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
     ).toEqual(['Open', 'Copy to yourself']);
@@ -225,12 +240,15 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         name: 'Incident review',
       }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('button', { name: 'Copy to yourself' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('button', { name: 'Use in chat' })).toBeNull();
     expect(screen.getByRole('note')).toHaveTextContent(RECIPIENT_NOTE);
     expect(screen.queryByRole('textbox')).toBeNull();
+
     // The page reads `choices` on open (model names); let that read start so it is not counted against the dialog below
     await waitFor(() =>
       expect(libraryRequestsSince(tracked.requests, 0)).toContain(
@@ -241,12 +259,15 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     // Act (row 2): «Copy to yourself» opens the dialog naming Jira; nothing is sent before «Copy»
     const beforeCopy = tracked.requests.length;
     await user.click(screen.getByRole('button', { name: 'Copy to yourself' }));
+
     const dialog = await screen.findByRole('dialog', {
       name: 'Copy “Incident review” to yourself?',
     });
+
     expect(dialog).toHaveTextContent(
       "Systems you have no access to won't be included: jira",
     );
+
     expect(libraryRequestsSince(tracked.requests, beforeCopy)).toEqual([]);
     await user.click(within(dialog).getByRole('button', { name: 'Copy' }));
 
@@ -256,16 +277,19 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         selector: '[data-title]',
       }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByText(
         "Systems you have no access to weren't included: jira. The Sonnet model isn't available to you — Haiku is set instead.",
       ),
     ).toBeInTheDocument();
+
     expect(
       libraryRequestsSince(tracked.requests, beforeCopy).filter((request) =>
         request.startsWith('POST'),
       ),
     ).toEqual([`POST /api/library/${shared.id}/copy`]);
+
     await user.click(screen.getByRole('button', { name: 'Open' }));
     expect(view.router.push).toHaveBeenLastCalledWith(`/library/${copyId}`);
     view.unmount();
@@ -274,44 +298,55 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     //   `GET /api/library/:id` answers the same 404
     resetRow();
     const hidden = [fixtureId(33), fixtureId(34)];
+
     const deletedRow = recordSummary({
       id: hidden[0] ?? '',
       name: 'Releases report',
       mine: false,
       author: ANYA,
     });
+
     serveLibrary({ list: [deletedRow] });
     const beforeHidden = tracked.requests.length;
+
     const hiddenView = renderWithRuntime({
       pathname: `/library/${hidden[0] ?? ''}`,
     });
 
     const screens: string[] = [];
+
     for (const [index, id] of hidden.entries()) {
       if (index > 0) hiddenView.setPathname(`/library/${id}`);
+
       const heading = await screen.findByRole('heading', {
         level: 1,
         name: 'Not found',
       });
+
       await waitFor(() => expect(heading).toHaveFocus());
+
       expect(
         screen.getByRole('link', { name: 'Go to library' }),
       ).toHaveAttribute('href', '/library');
+
       expect(document.title).toBe('Not found — Overture OS');
       expect(document.body.textContent).not.toContain('Releases report');
       screens.push(heading.closest('section')?.textContent ?? '');
     }
+
     expect(screens).toEqual(
       hidden.map(
         () =>
           "Not foundThis agent or deep agent doesn't exist: it was deleted, closed to you, or the link is wrong.Go to library",
       ),
     );
+
     expect(
       libraryRequestsSince(tracked.requests, beforeHidden).filter((request) =>
         request.startsWith('GET /api/library/'),
       ),
     ).toEqual(hidden.map((id) => `GET /api/library/${id}`));
+
     hiddenView.unmount();
   });
 
@@ -320,11 +355,13 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const tracked = trackRequests(server);
     const ANYA_VIEWER = currentUser();
     const TYPED = 'Find the causes of the errors and suggest a fix.';
+
     const VERSION_CONFLICT = {
       statusCode: 409,
       message: 'Record version conflict',
       errorCode: 'RECORD_VERSION_CONFLICT',
     };
+
     const CONFLICT_HEAD =
       'You already saved changes in another window or in a chat.';
 
@@ -338,6 +375,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         .slice(from)
         .filter((request) => request.method === method && request.path === path)
         .map((request) => request.body);
+
     /** What `GET /api/library/<id>` answers from now on; any other path of that pattern (`choices`) falls through. */
     const answerRecord = (id: string, answer: () => Response): void => {
       server.use(
@@ -346,9 +384,11 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       );
     };
+
     /** The answer of every `PUT /api/library/:id`, switched per step. */
     let putAnswer: () => Response = () =>
       HttpResponse.json(VERSION_CONFLICT, { status: 409 });
+
     const servePut = (): void => {
       server.use(http.put(`${API}/api/library/:id`, () => putAnswer()));
     };
@@ -359,30 +399,38 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       name: 'Log review',
       version: 3,
     } satisfies Partial<RecordSummary> & Pick<RecordSummary, 'id'>;
+
     const agentPath = `/api/library/${agentFields.id}`;
+
     const agentV3 = recordDetail({
       ...agentFields,
       content: agentContent({ servers: ['logs', 'jira'] }),
     });
+
     const agentV4 = recordDetail({
       ...agentFields,
       version: 4,
       description: 'Looks for the causes of errors in logs and metrics',
       content: agentContent({ servers: ['logs', 'jira'] }),
     });
+
     const openAgentEditor = async () => {
       serveLibrary({
         viewer: ANYA_VIEWER,
         list: [recordSummary(agentFields)],
         records: [agentV3],
       });
+
       servePut();
+
       const view = renderWithRuntime({
         pathname: `/library/${agentFields.id}`,
       });
+
       const prompt = await screen.findByRole('textbox', {
         name: 'Instructions',
       });
+
       return {
         view,
         prompt,
@@ -399,15 +447,19 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
           content: agentContent({ servers: ['logs', 'jira'], prompt: TYPED }),
         }),
       );
+
     const first = await openAgentEditor();
+
     expect(
       screen.getByText('not available to you').closest('div'),
     ).toHaveTextContent('jira');
+
     await user.clear(first.prompt);
     await user.type(first.prompt, TYPED);
     const beforeSave = tracked.requests.length;
     await user.click(within(first.panel).getByRole('button', { name: 'Save' }));
     expect(await within(first.panel).findByText('Saved')).toBeInTheDocument();
+
     await waitFor(() =>
       expect(bodiesSince(beforeSave, 'PUT', agentPath)).toEqual([
         expect.objectContaining({
@@ -419,11 +471,13 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         }),
       ]),
     );
+
     await waitFor(() =>
       expect(libraryRequestsSince(tracked.requests, beforeSave)).toContain(
         'GET /api/library',
       ),
     );
+
     first.view.unmount();
 
     // Row 2: the save answers 409 and the record reads as version 4 with another description
@@ -434,6 +488,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.clear(conflicted.prompt);
     await user.type(conflicted.prompt, TYPED);
     const beforeConflict = tracked.requests.length;
+
     await user.click(
       within(conflicted.panel).getByRole('button', { name: 'Save' }),
     );
@@ -441,12 +496,15 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(
       await screen.findByText(`${CONFLICT_HEAD} Changed there: Description.`),
     ).toBeInTheDocument();
+
     expect(conflicted.prompt).toHaveValue(TYPED);
+
     await waitFor(() =>
       expect(bodiesSince(beforeConflict, 'PUT', agentPath)).toEqual([
         expect.objectContaining({ version: 3 }),
       ]),
     );
+
     expect(
       libraryRequestsSince(tracked.requests, beforeConflict).filter(
         (request) => request === `GET ${agentPath}`,
@@ -456,23 +514,28 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     // Act (row 2): «Save my changes» carries the saved version 4
     const beforeMine = tracked.requests.length;
     await user.click(screen.getByRole('button', { name: 'Save my changes' }));
+
     await waitFor(() =>
       expect(bodiesSince(beforeMine, 'PUT', agentPath)).toEqual([
         expect.objectContaining({ version: 4 }),
       ]),
     );
+
     await screen.findByRole('button', { name: 'Take the saved version' });
 
     // Act (row 2): «Take the saved version» makes form and saved version 4; «Undo» puts the typed instruction back over it
     await user.click(
       screen.getByRole('button', { name: 'Take the saved version' }),
     );
+
     expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
       'Looks for the causes of errors in logs and metrics',
     );
+
     expect(conflicted.prompt).toHaveValue(
       'Find the causes of the errors in the logs and list them.',
     );
+
     expect(screen.queryByText(CONFLICT_HEAD)).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(conflicted.prompt).toHaveValue(TYPED);
@@ -482,52 +545,67 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     resetRow();
     putAnswer = () => HttpResponse.json(VERSION_CONFLICT, { status: 409 });
     const unread = await openAgentEditor();
+
     answerRecord(agentFields.id, () =>
       HttpResponse.json(
         { statusCode: 500, message: 'Internal server error' },
         { status: 500 },
       ),
     );
+
     await user.clear(unread.prompt);
     await user.type(unread.prompt, TYPED);
+
     await user.click(
       within(unread.panel).getByRole('button', { name: 'Save' }),
     );
+
     expect(await screen.findByText(CONFLICT_HEAD)).toBeInTheDocument();
+
     expect(
       screen.getByRole('button', { name: 'Save my changes' }),
     ).toBeInTheDocument();
+
     expect(
       screen.queryByRole('button', { name: 'Take the saved version' }),
     ).toBeNull();
+
     unread.view.unmount();
 
     resetRow();
+
     const sidebar = (): HTMLElement => {
       const element = document.querySelector<HTMLElement>(
         '[data-slot="sidebar"]',
       );
+
       if (element === null) throw new Error('the sidebar is not rendered');
+
       return element;
     };
+
     const askedThenStay = async (): Promise<void> => {
       const dialog = await screen.findByRole('alertdialog', {
         name: 'Leave without saving?',
       });
+
       const stay = within(dialog).getByRole('button', { name: 'Stay' });
       await waitFor(() => expect(stay).toHaveFocus());
       await user.click(stay);
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     };
+
     const guarded = await openAgentEditor();
     await user.clear(guarded.prompt);
     await user.type(guarded.prompt, TYPED);
 
     await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
     await askedThenStay();
+
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
     );
+
     await askedThenStay();
 
     // Assert (row 3): «Stay» keeps the route and the typed instruction
@@ -539,27 +617,34 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
     );
+
     const leave = await screen.findByRole('alertdialog', {
       name: 'Leave without saving?',
     });
+
     await user.click(
       within(leave).getByRole('button', { name: 'Leave without saving' }),
     );
+
     await waitFor(() =>
       expect(guarded.view.router.replace.mock.calls).toEqual([['/']]),
     );
+
     guarded.view.unmount();
 
     // Row 3, a clean form: the same two go at once, without a question
     const clean = await openAgentEditor();
     await user.click(within(sidebar()).getByRole('link', { name: 'Space' }));
+
     await user.click(
       within(sidebar()).getByRole('button', { name: 'New chat' }),
     );
+
     expect(clean.view.router.push.mock.calls.map(([href]) => href)).toEqual([
       '/space',
       '/',
     ]);
+
     expect(screen.queryByRole('alertdialog')).toBeNull();
     clean.view.unmount();
   });
@@ -569,6 +654,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const tracked = trackRequests(server);
     const THREAD = threadSummary({ id: 'a', title: 'Export' });
     const anyaAuthor = { id: ANYA.id, name: ANYA.name };
+
     const colleagues = {
       mine: false,
       author: ANYA,
@@ -580,6 +666,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
 
     // Anna's agent: the runs started on version 1 «Incident review»; the live row is version 2, renamed, in her plugin «sre-tools»
     const agentId = fixtureId(71);
+
     const agentOrigin = {
       recordId: agentId,
       kind: 'agent',
@@ -589,12 +676,14 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
       builtinKey: null,
       subagent: null,
     } satisfies RunOrigin;
+
     const liveAgent = recordSummary({
       id: agentId,
       name: 'Incident and outage review',
       version: 2,
       ...colleagues,
     });
+
     /** Conversation `a` as the server holds it; the history of `a3`, Anna's agent run again later. */
     const held: ConversationView = conversationView({
       thread: THREAD,
@@ -630,6 +719,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         }),
       ],
     });
+
     const historyOfA3 = agentPageView({
       agent: {
         agentId: 'a3',
@@ -646,8 +736,10 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         }),
       ],
     });
+
     const serveRuns = (list: RecordSummary[]): void => {
       serveLibrary({ list });
+
       server.use(
         threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
         http.get(`${API}/api/threads/a`, () => HttpResponse.json(THREAD)),
@@ -655,6 +747,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
           const afterSeq = Number(
             new URL(request.url).searchParams.get('afterSeq'),
           );
+
           return HttpResponse.json({
             ...held,
             entries: held.entries.filter((entry) => entry.seq > afterSeq),
@@ -665,17 +758,22 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       );
     };
+
     /** The record label a card shows: the element around the record's name link. */
     const labelOf = (scope: HTMLElement, name: string): HTMLElement => {
       const label = within(scope).getByRole('link', { name }).parentElement;
-      if (label === null)
+      if (label === null) {
         throw new Error(`the label of «${name}» is not rendered`);
+      }
+
       return label;
     };
+
     serveRuns([liveAgent]);
     const live = createTestLiveSource();
     const view = renderWithRuntime({ pathname: '/chat/a', liveSource: live });
     await screen.findByText('Starting the review.');
+
     await waitFor(() =>
       expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
     );
@@ -684,12 +782,17 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     const decision = view.container.querySelector<HTMLElement>(
       '[data-decision-id="d1"]',
     );
-    if (decision === null)
+
+    if (decision === null) {
       throw new Error('the decision card d1 is not rendered');
+    }
+
     const decisionLabel = labelOf(decision, 'Incident review');
+
     expect(
       within(decision).getByRole('link', { name: 'Incident review' }),
     ).toHaveAttribute('href', `/library/${agentId}`);
+
     expect(decisionLabel).toHaveTextContent(', plugin sre-tools');
     expect(decisionLabel).toHaveTextContent('· plugin sre-tools');
     expect(decision).not.toHaveTextContent('Incident and outage review');
@@ -699,13 +802,16 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     // Arrange (row 3, the tab): `a3` ran Anna's agent on version 1; the live record is at version 2
     resetRow();
     serveRuns([liveAgent]);
+
     saveAgentTab(
       'a',
       { agentId: 'a3', name: 'Check of incident 41' },
       BORIS.id,
     );
+
     const tabView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
     const tab = await screen.findByRole('complementary', { name: 'Panel' });
+
     const restart = await within(tab).findByRole('button', {
       name: 'Start over',
     });
@@ -713,13 +819,16 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     await waitFor(() =>
       expect(restart).toHaveAccessibleDescription('Will run on version 2'),
     );
+
     expect(restart).toBeEnabled();
     const tabLabel = labelOf(tab, 'Incident review');
     expect(tabLabel).toHaveTextContent('version 1');
     expect(tabLabel).not.toHaveTextContent('version 2');
+
     expect(
       within(tab).getByText('The agent changed after the run: now version 2'),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
 
     // Act (row 3, the tab): «Start over» while the restart answers 409 `START_REFUSED` `model_not_allowed`
@@ -737,6 +846,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       ),
     );
+
     await user.click(restart);
 
     // Assert (row 3, the tab): the notice says why and offers the record; no new agent is opened, the address stays
@@ -745,6 +855,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         "The Sonnet model isn't available to you — the agent didn't start. Copy it to yourself — the copy gets your model",
       ),
     ).toBeInTheDocument();
+
     expect(
       tracked.requests.filter(
         (request) =>
@@ -752,6 +863,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
           request.path === '/api/agents/a3/restart',
       ),
     ).toHaveLength(1);
+
     expect(tabView.router.push).not.toHaveBeenCalled();
     expect(tabView.router.replace).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Open' }));
@@ -762,13 +874,17 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     serveRuns([]);
     const goneView = renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
     const goneTab = await screen.findByRole('complementary', { name: 'Panel' });
+
     const blocked = await within(goneTab).findByRole('button', {
       name: 'Start over',
     });
+
     await waitFor(() => expect(blocked).toBeDisabled());
+
     expect(blocked).toHaveAccessibleDescription(
       "The agent isn't available — can't start over",
     );
+
     expect(screen.queryByRole('link', { name: 'Incident review' })).toBeNull();
     expect(document.body).not.toHaveTextContent('changed after the run');
     goneView.unmount();
@@ -777,6 +893,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     // Row 4: `GET /api/library` fails - the labels render without the plugin and without the «changed» line, logged once
     resetRow();
     serveRuns([liveAgent]);
+
     server.use(
       http.get(`${API}/api/library`, () =>
         HttpResponse.json(
@@ -789,10 +906,12 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         ),
       ),
     );
+
     const listFailures = (): unknown[] =>
       logRecords.filter(
         (record) => record.message === 'library: list read failed',
       );
+
     const failedView = renderWithRuntime({ pathname: '/chat/a' });
     await screen.findByText('Starting the review.');
     await waitFor(() => expect(listFailures()).toHaveLength(1));
@@ -802,11 +921,14 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
     expect(document.body).not.toHaveTextContent('unavailable');
     expect(document.body).not.toHaveTextContent('work with your permissions');
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+
     // ...and nothing else breaks: the conversation and the decision card are on screen
     expect(
       failedView.container.querySelector('[data-decision-id="d1"]'),
     ).toHaveTextContent('wants to run:');
+
     expect(screen.getByText('Look into incident 42')).toBeInTheDocument();
+
     expect(listFailures()).toEqual([
       {
         level: 'warn',
@@ -819,6 +941,7 @@ describe('custom-agents / web - integration (jsdom + MSW)', () => {
         }),
       },
     ]);
+
     failedView.unmount();
   });
 });

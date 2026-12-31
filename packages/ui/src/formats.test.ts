@@ -22,6 +22,7 @@ const NOW = new Date('2026-11-21T15:00:00Z');
 const TODAY = '2026-11-21T13:32:00Z';
 const THIS_YEAR = '2026-11-12T13:32:00Z';
 const LAST_YEAR = '2025-11-12T13:32:00Z';
+
 const westOfUtc = createFormatter({
   locale: 'en',
   timeZone: 'America/New_York',

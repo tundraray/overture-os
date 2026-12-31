@@ -139,6 +139,7 @@ const START_AGENT_ARGS = z.object({
   agent: z.string(),
   prompt: z.string(),
 });
+
 const START_AGENT_TOOL: SessionTool = {
   kind: 'runtime',
   name: 'start_agent',
@@ -216,6 +217,7 @@ interface Runners {
 
 function runnersOf(doubles: RunnerDoubles = {}): Runners {
   const listings = [...(doubles.listings ?? [])];
+
   const callRecords = new CallRecords(
     new History(new MessagesRepository(DB)),
     new CodeCallsRepository(DB),
@@ -225,7 +227,9 @@ function runnersOf(doubles: RunnerDoubles = {}): Runners {
     () => Promise.resolve(),
     (text) => text,
   );
+
   const unread = { holdChangeOf: async () => false };
+
   const mcpCalls = new McpCalls(
     { callTool: NO_SERVER_CALLS },
     { credentialsFor: doubles.credentialsFor ?? NO_SERVER_CALLS },
@@ -235,7 +239,7 @@ function runnersOf(doubles: RunnerDoubles = {}): Runners {
         key: 'tool_result_settings',
         value: {
           storeFromChars: 50_000,
-          previewChars: 2_000,
+          previewChars: 2000,
           readMaxTokens: 25_000,
         },
         updatedAt: null,
@@ -246,6 +250,7 @@ function runnersOf(doubles: RunnerDoubles = {}): Runners {
     { request: NO_SERVER_CALLS },
     unread,
   );
+
   const codeCalls = new CodeCalls(
     gateOf(doubles.pairs ?? []),
     async (entry) => {
@@ -258,6 +263,7 @@ function runnersOf(doubles: RunnerDoubles = {}): Runners {
       ],
     },
   );
+
   return { runner: new ToolRunner(callRecords, mcpCalls, unread), codeCalls };
 }
 
@@ -287,6 +293,7 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
     listDelegation: false,
     scripts: [],
   });
+
   return kindOf(
     checkOf({
       toolName: RUN_CODE_TOOL,
@@ -297,13 +304,15 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
 }
 
 // direction-override and zero-width characters hide what a script does.
-const HIDDEN_CODE_POINTS = [0x202e, 0x2067, 0x200b, 0x2060, 0xfeff];
+const HIDDEN_CODE_POINTS = [0x20_2e, 0x20_67, 0x20_0b, 0x20_60, 0xfe_ff];
+
 // a line terminator the card draws inside a line lets code after a `//` comment run unseen.
 const INLINE_LINE_BREAKS = [
   ['a lone CR', String.fromCodePoint(0x0d)],
-  ['U+2028', String.fromCodePoint(0x2028)],
-  ['U+2029', String.fromCodePoint(0x2029)],
+  ['U+2028', String.fromCodePoint(0x20_28)],
+  ['U+2029', String.fromCodePoint(0x20_29)],
 ] as const;
+
 const RUN_CLASSES = ['read', 'write'] as const;
 
 type Gate = { kind: 'allowed' } | { kind: 'refused'; reason: string };
@@ -482,6 +491,7 @@ async function admission(
 ): Promise<Admission> {
   const audits: AuditRecord[] = [];
   let credentialsRead = 0;
+
   const runners = runnersOf({
     pairs,
     audits,
@@ -491,6 +501,7 @@ async function admission(
       return { kind: 'server_gone' };
     },
   });
+
   const end = await act(runners, audits).then(
     (result) =>
       typeof result === 'string'
@@ -501,6 +512,7 @@ async function admission(
         ? `rejects ${error.code}`
         : Promise.reject(error),
   );
+
   return { end, audits, credentialsRead };
 }
 
@@ -510,8 +522,11 @@ function resolvedSearch() {
     { callId: 'call-1', toolName: MCP_TOOL.name, args: { query: 'error' } },
     { sessionTools: [MCP_TOOL], caller: CALLER },
   );
-  if (checked.kind !== 'allowed')
+
+  if (checked.kind !== 'allowed') {
     throw new Error('the call must pass the check');
+  }
+
   return checked.call;
 }
 
@@ -581,11 +596,15 @@ describe("a call from code is admitted only when the gate allows its server–to
               audits.push(entry);
             },
           };
+
           const ctx = stepContext();
+
           const agent = Object.assign(new ChatAgent(), deps, {
             logger: SILENT,
           } as object);
+
           await agent.start(ctx);
+
           // The turn's tools hold the server's read tool only.
           const result = await agent.toolStep(
             ctx,
@@ -602,6 +621,7 @@ describe("a call from code is admitted only when the gate allows its server–to
               connectable: [],
             },
           );
+
           return result.outcome;
         }),
       { end: 'continue', audits: [], credentialsRead: 0 },
@@ -684,6 +704,7 @@ function argumentCheckOf(tool: SessionTool, args: unknown): ArgumentCheck {
     sessionTools: [tool],
     args,
   });
+
   if (checked.kind === 'allowed') {
     return {
       kind: 'allowed',
@@ -692,6 +713,7 @@ function argumentCheckOf(tool: SessionTool, args: unknown): ArgumentCheck {
         : { unchecked: checked.unchecked }),
     };
   }
+
   return {
     kind: 'refused',
     reason: checked.reason,
@@ -800,6 +822,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
   it('a call from code refused for its arguments carries the same error and one tool_call_refused record, and reaches no server', async () => {
     const audits: AuditRecord[] = [];
     const tool = searchWith(SEARCH_SCHEMA);
+
     const { codeCalls } = runnersOf({
       pairs: ['logs/search'],
       audits,
@@ -822,6 +845,7 @@ describe('the arguments of a call are held against the tool schema: a refusal na
       reason: 'invalid_arguments',
       text: "mcp__logs__search: refused, invalid_arguments (read run): arguments must have required property 'query'",
     });
+
     expect(audits).toEqual([
       {
         kind: 'tool_call_refused',
@@ -848,6 +872,7 @@ describe('every call of a script is checked against the tools as they are at tha
       readOnly: false,
     },
   };
+
   const scopeOf = (runClass: 'read' | 'write') => ({
     caller: CALLER,
     runClass,
@@ -861,6 +886,7 @@ describe('every call of a script is checked against the tools as they are at tha
 
   it('a tool switched off between two calls of one run', async () => {
     let credentialsRead = 0;
+
     const { codeCalls } = runnersOf({
       pairs: ['logs/search'],
       listings: [
@@ -872,6 +898,7 @@ describe('every call of a script is checked against the tools as they are at tha
         return { kind: 'server_gone' };
       },
     });
+
     const call = () =>
       codeCalls.call({ name: MCP_TOOL.name, args: {} }, scopeOf('read'));
 
@@ -882,6 +909,7 @@ describe('every call of a script is checked against the tools as they are at tha
       kind: 'refused',
       reason: 'tool_disabled',
     });
+
     expect(credentialsRead).toBe(1);
   });
 
@@ -927,13 +955,16 @@ describe('an agent stops and messages only what it may in its tree', () => {
       status: 'running',
       input: {},
     }) as Task;
+
   const TREE = [
     inTree(CALLER.agentId, 'chat', null),
     inTree('script-1', CODE_RUN_TASK_TYPE, CALLER.agentId),
     inTree('agent-2', 'agent', CALLER.agentId),
     inTree('script-2', CODE_RUN_TASK_TYPE, 'agent-2'),
   ];
+
   const stopped: string[] = [];
+
   const tasks = {
     listTree: async () => TREE,
     stop: async (taskId: string) => {
@@ -941,6 +972,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
       return [taskId];
     },
   } as unknown as Parameters<typeof createStopAgentTool>[0]['tasks'];
+
   const inputOf = <Args>(args: Args) => ({
     args,
     caller: CALLER,
@@ -963,9 +995,11 @@ describe('an agent stops and messages only what it may in its tree', () => {
     ],
   ])('stop_agent of %s', async (_, agentId, result, expected) => {
     stopped.length = 0;
+
     expect(
       await createStopAgentTool({ tasks }).execute(inputOf({ agentId })),
     ).toMatchObject(result);
+
     expect(stopped).toEqual(expected);
   });
 
@@ -977,6 +1011,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
       revival: {} as Parameters<typeof createMessageAgentTool>[0]['revival'],
       cliAccess: { refusal: NO_SERVER_CALLS, startRefusal: NO_SERVER_CALLS },
     });
+
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'script-1', message: 'hurry' }),
@@ -1000,6 +1035,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
   ] as const)('message_agent to a CLI %s', async (_, closed, result, sent) => {
     const asked: unknown[] = [];
     const messages: unknown[] = [];
+
     const tool = createMessageAgentTool({
       tasks: {
         get: async () => inTree(CALLER.agentId, 'chat', null),
@@ -1017,6 +1053,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
         startRefusal: NO_SERVER_CALLS,
       },
     });
+
     expect(
       await tool.execute({
         ...inputOf({ agentId: 'cli-1', message: 'go on' }),
@@ -1029,6 +1066,7 @@ describe('an agent stops and messages only what it may in its tree', () => {
         } as unknown as Parameters<typeof tool.execute>[0]['effects'],
       }),
     ).toMatchObject(result);
+
     expect(asked).toEqual([['cli-1', 'computer-1']]);
     expect(messages).toHaveLength(sent);
   });

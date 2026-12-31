@@ -48,6 +48,7 @@ export function skipBeforeRead({
 }): AttentionSkip | null {
   if (permission !== 'granted') return 'no_permission';
   if (onView) return 'on_view';
+
   return null;
 }
 
@@ -58,6 +59,7 @@ function noticeSkip(
 ): string | null {
   if (permission !== 'granted') return 'no_permission';
   if (user === null) return 'user_not_read';
+
   return levelAllowsNotice(user.notificationLevel) ? null : 'level';
 }
 
@@ -65,6 +67,7 @@ function noticeSkip(
 function useNoticeTexts() {
   const shell = useTranslations('shell.notifications.notice');
   const refusals = useTranslations('tracker.refusals');
+
   return (notice: Notice): { title: string; body: string } => {
     switch (notice.kind) {
       case 'task_refused':
@@ -77,9 +80,11 @@ function useNoticeTexts() {
       case 'mcp_connection': {
         const { server, event, tasks, moreTasks: more } = notice;
         const body = shell(`mcp_connection.${event}.body`);
+
         const names = tasks
           .map((name) => shell('mcp_connection.taskName', { name }))
           .join(', ');
+
         return {
           title: shell(`mcp_connection.${event}.title`, { server }),
           body:
@@ -113,6 +118,7 @@ export function useAttentionNotifications(
   // The listeners are subscribed once; this ref gives them the current screen, person, language and app.
   const current = { ...input, platform, t, tBuiltin, noticeTexts };
   const latest = useRef(current);
+
   useEffect(() => {
     latest.current = current;
   });
@@ -139,18 +145,22 @@ export function useAttentionNotifications(
       event,
     }: LiveAttention): Promise<void> => {
       const { logger, user, getThread, ...screen } = latest.current;
+
       const skip = skipBeforeRead({
         permission: notifications.permission(),
         onView: screen.openThreadId === threadId && screen.platform.isInView(),
       });
+
       if (skip !== null || user === null) {
         logger.info('attention: not shown', {
           threadId,
           event,
           reason: skip ?? 'user_not_read',
         });
+
         return;
       }
+
       try {
         const thread = await getThread(threadId);
         if (released) {
@@ -159,12 +169,15 @@ export function useAttentionNotifications(
             event,
             reason: 'shell_released',
           });
+
           return;
         }
+
         const levels = {
           threadLevel: thread.notificationLevel,
           userLevel: user.notificationLevel,
         };
+
         if (!levelAllows({ ...levels, event })) {
           logger.info('attention: not shown', {
             threadId,
@@ -172,9 +185,12 @@ export function useAttentionNotifications(
             reason: 'level',
             ...levels,
           });
+
           return;
         }
+
         const { t: translate, tBuiltin: builtinName } = latest.current;
+
         await notifications.show({
           key: threadId,
           title: conversationName(
@@ -184,6 +200,7 @@ export function useAttentionNotifications(
           ),
           body: translate(`notifications.event.${event}`),
         });
+
         logger.info('attention: shown', { threadId, event });
       } catch (error) {
         logger.error('attention: notification failed', {
@@ -202,6 +219,7 @@ export function useAttentionNotifications(
         logger.info('notice: not shown', { kind, path, reason });
         return;
       }
+
       try {
         await notifications.show({ key: path, ...textsOf(notice) });
         logger.info('notice: shown', { kind, path });
@@ -214,6 +232,7 @@ export function useAttentionNotifications(
       live.onAttention((attention) => void handleAttention(attention)),
       live.onNotice((notice) => void handleNotice(notice)),
     ];
+
     return () => {
       released = true;
       for (const unsubscribe of unsubscribers) unsubscribe();

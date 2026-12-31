@@ -5,6 +5,7 @@ const file = (tag: string, hash: string, folderMillis: number) => ({
   hash,
   folderMillis,
 });
+
 const applied = (hash: string, createdAt: number) => ({ hash, createdAt });
 
 describe('findPendingMigrations', () => {

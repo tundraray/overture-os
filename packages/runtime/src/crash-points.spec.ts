@@ -8,6 +8,7 @@ const PASSES = 5;
 function exitingPasses(crashAt: string, nodeEnv: string): number[] {
   const exits: number[] = [];
   let pass = 0;
+
   const crashPoints = new CrashPoints({
     crashAt,
     nodeEnv,
@@ -16,10 +17,12 @@ function exitingPasses(crashAt: string, nodeEnv: string): number[] {
       exits.push(pass);
     },
   });
+
   for (pass = 1; pass <= PASSES; pass++) {
     crashPoints.hit(OTHER_POINT);
     crashPoints.hit(POINT);
   }
+
   return exits;
 }
 

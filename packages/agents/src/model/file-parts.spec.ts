@@ -20,16 +20,20 @@ const PNG_4MB = file('image', 'image/png', 4 * MEGABYTE);
 /** 20 MEGABYTE in base64: were it counted, a 13 MEGABYTE PDF would no longer fit Anthropic's 32 MEGABYTE call. */
 const PNG_15MB = file('image', 'image/png', 15 * MEGABYTE);
 const PDF_1MB = file('pdf', 'application/pdf', MEGABYTE);
+
 /** Each is 17.3 MEGABYTE in base64: one fits Anthropic's 32 MEGABYTE call, both do not. */
 const PDF_13MB_OLD = {
   ...file('pdf', 'application/pdf', 13 * MEGABYTE),
   id: 'old',
 };
+
 const PDF_13MB_NEW = {
   ...file('pdf', 'application/pdf', 13 * MEGABYTE),
   id: 'new',
 };
+
 const CSV = file('text', 'text/csv', 8 * MEGABYTE);
+
 const DOCX = file(
   'other',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -37,6 +41,7 @@ const DOCX = file(
 );
 
 const BYTES: FileDelivery = { kind: 'bytes' };
+
 const withheld = (
   reason: Extract<FileDelivery, { kind: 'withheld' }>['reason'],
 ): FileDelivery => ({ kind: 'withheld', reason });

@@ -174,6 +174,7 @@ export class MessagesRepository {
       .select({ seq: max(messages.seq) })
       .from(messages)
       .where(eq(messages.conversationId, taskId));
+
     return last?.seq ?? 0;
   }
 
@@ -203,6 +204,7 @@ export class MessagesRepository {
           ),
         ),
     );
+
     return copied.rowCount ?? 0;
   }
 
@@ -223,6 +225,7 @@ export class MessagesRepository {
       select (m.content ->> 'throughSeq')::integer from ${messages} m
        where m.conversation_id = ${taskId} and m.kind = 'compaction'
        order by m.seq desc limit 1), 0)`;
+
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
@@ -307,14 +310,17 @@ export class MessagesRepository {
     tools: readonly string[],
   ): Promise<MessageRow[]> {
     if (tools.length === 0) return Promise.resolve([]);
+
     const isSuccessOf = (table: { kind: AnyPgColumn; content: AnyPgColumn }) =>
       and(
         eq(table.kind, 'tool_result'),
         inArray(sql`${table.content} ->> 'tool'`, [...tools]),
         sql`${table.content} ->> 'outcome' = ${ToolOutcomeSchema.enum.success}`,
       );
+
     const result = alias(messages, 'result');
     const answer = alias(messages, 'answer');
+
     const answers = this.db.client
       .select({ seq: min(answer.seq) })
       .from(result)
@@ -328,6 +334,7 @@ export class MessagesRepository {
       )
       .where(and(eq(result.conversationId, taskId), isSuccessOf(result)))
       .groupBy(result.seq);
+
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
@@ -377,6 +384,7 @@ export class MessagesRepository {
         select above.id, above.parent_id
           from ${conversations} above join chain on above.id = chain.parent_id
       ) select id from chain)`;
+
     return this.db.client
       .selectDistinctOn([messages.conversationId], {
         createdAt: messages.createdAt,
@@ -425,6 +433,7 @@ export class MessagesRepository {
       )
       .orderBy(desc(messages.seq))
       .limit(1);
+
     return row?.text;
   }
 
@@ -434,7 +443,9 @@ export class MessagesRepository {
     limit: number,
   ): Promise<Pick<ToolSource, 'title' | 'url'>[]> {
     if (taskIds.length === 0) return [];
+
     const url = sql<string>`source.value ->> 'url'`;
+
     const found = this.db.client
       .selectDistinctOn([url], {
         url: url.as('url'),
@@ -450,6 +461,7 @@ export class MessagesRepository {
       .where(and(inArray(messages.conversationId, [...taskIds]), isResult))
       .orderBy(url, desc(messages.createdAt), desc(messages.seq))
       .as('found');
+
     return this.db.client
       .select({ title: found.title, url: found.url })
       .from(found)
@@ -463,6 +475,7 @@ export class MessagesRepository {
     maxChars: number,
   ): Promise<{ taskId: string; text: string; createdAt: Date }[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
+
     const text = messageText(messages.content);
     return this.db.client
       .selectDistinctOn([messages.conversationId], {
@@ -490,6 +503,7 @@ export class MessagesRepository {
    */
   outline(taskId: string): Promise<OutlineEntryRow[]> {
     const text = messageText(messages.content);
+
     const attached = this.db.client
       .select({
         names: sql<
@@ -515,6 +529,7 @@ export class MessagesRepository {
         ),
       )
       .as('attached');
+
     return this.db.client
       .select({
         seq: messages.seq,
@@ -550,6 +565,7 @@ export class MessagesRepository {
           inArray(messages.kind, USER_MESSAGE_KINDS),
         ),
       );
+
     return row?.text;
   }
 
@@ -570,7 +586,9 @@ export class MessagesRepository {
           inArray(messages.kind, USER_MESSAGE_KINDS),
         ),
       );
+
     const card = alias(messages, 'card');
+
     const cardSeq = this.db.client
       .select({ seq: min(card.seq) })
       .from(card)
@@ -581,6 +599,7 @@ export class MessagesRepository {
           eq(card.kind, 'tool_confirmation'),
         ),
       );
+
     const [row] = await this.db.client
       .select({ seq: messages.seq })
       .from(messages)
@@ -592,6 +611,7 @@ export class MessagesRepository {
         ),
       )
       .limit(1);
+
     return row !== undefined;
   }
 
@@ -608,6 +628,7 @@ export class MessagesRepository {
       )
       .orderBy(desc(messages.seq))
       .limit(1);
+
     return row?.createdAt ?? null;
   }
 
@@ -631,6 +652,7 @@ export class MessagesRepository {
           ),
         ),
       );
+
     const [row] = await this.db.client
       .select({ seq: messages.seq })
       .from(messages)
@@ -643,6 +665,7 @@ export class MessagesRepository {
         ),
       )
       .limit(1);
+
     return row !== undefined;
   }
 
@@ -652,6 +675,7 @@ export class MessagesRepository {
       .selectDistinct({ callId: messages.callId })
       .from(messages)
       .where(eq(messages.conversationId, taskId));
+
     return rows.flatMap(({ callId }) => (callId === null ? [] : [callId]));
   }
 
@@ -661,6 +685,7 @@ export class MessagesRepository {
     callIds: readonly string[],
   ): Promise<MessageRow[]> {
     if (callIds.length === 0) return [];
+
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
@@ -688,10 +713,12 @@ export class MessagesRepository {
     const result = alias(messages, 'result');
     const entry = alias(messages, 'entry');
     const root = alias(runtimeTasks, 'root_task');
+
     const start =
       after === undefined
         ? sql`true`
         : sql`(${sent.createdAt}, ${sent.conversationId}, ${sent.seq}) < (timestamptz 'epoch' + ${after.sentMicros}::float8 * interval '1 microsecond', ${after.conversationId}::uuid, ${after.seq}::int)`;
+
     // The page is cut before the names and the outcomes are joined: they are read for its rows alone.
     const { rows } = await this.db.client.execute<SentChangeRow>(sql`
       with page as (
@@ -737,6 +764,7 @@ export class MessagesRepository {
         join ${runtimeTasks} on ${runtimeTasks.taskId} = page.conversation_id
         join ${runtimeTasks} ${root} on ${root.taskId} = ${runtimeTasks.rootId}
         order by page.sent_at desc, page.conversation_id desc, page.seq desc`);
+
     return rows;
   }
 
@@ -747,6 +775,7 @@ export class MessagesRepository {
   unansweredCards(taskId: string): Promise<MessageRow[]> {
     const card = alias(messages, 'card');
     const result = alias(messages, 'result');
+
     const callIds = this.db.client
       .select({ callId: card.callId })
       .from(card)
@@ -768,6 +797,7 @@ export class MessagesRepository {
           ),
         ),
       );
+
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
@@ -786,7 +816,9 @@ export class MessagesRepository {
     parentIds: readonly string[],
   ): Promise<MessageRow[]> {
     if (parentIds.length === 0) return Promise.resolve([]);
+
     const operation = alias(messages, 'operation');
+
     const ids = this.db.client
       .select({ callId: operation.callId })
       .from(operation)
@@ -799,6 +831,7 @@ export class MessagesRepository {
           ]),
         ),
       );
+
     return this.db.client
       .select(ENTRY_COLUMNS)
       .from(messages)
@@ -833,6 +866,7 @@ export class MessagesRepository {
       )
       .orderBy(desc(messages.seq))
       .limit(1);
+
     return answer?.seq;
   }
 
@@ -849,6 +883,7 @@ export class MessagesRepository {
           inArray(messages.kind, ['model_answer', 'procedure_operation']),
         ),
       );
+
     return row?.calls ?? 0;
   }
 
@@ -858,9 +893,11 @@ export class MessagesRepository {
    */
   runEntryCounts(taskIds: readonly string[]): Promise<RunEntryCount[]> {
     const outcome = sql<string | null>`${messages.content} ->> 'outcome'`;
+
     const refusalReason = sql<
       string | null
     >`${messages.content} ->> 'refusalReason'`;
+
     const mcp = sql<boolean>`(${messages.content} ->> 'server') is not null`;
     return this.db.client
       .select({
@@ -879,6 +916,7 @@ export class MessagesRepository {
     taskIds: readonly string[],
   ): Promise<{ conversationId: string; text: string }[]> {
     if (taskIds.length === 0) return Promise.resolve([]);
+
     return this.db.client
       .selectDistinctOn([messages.conversationId], {
         conversationId: messages.conversationId,
@@ -934,6 +972,7 @@ export class MessagesRepository {
       )
       .orderBy(desc(messages.seq))
       .limit(1);
+
     return row?.childTaskId ?? undefined;
   }
 }

@@ -62,6 +62,7 @@ export function loginPath({
   const query = new URLSearchParams();
   if (reason !== undefined) query.set('reason', reason);
   if (next !== undefined) query.set('next', next);
+
   return `/login?${query.toString()}`;
 }
 
@@ -110,7 +111,9 @@ export function loginReasonOf({
       ? providerReasonView(errorReason, providerName)
       : { key: errorReason, tone: 'error' };
   }
-  if (reason !== undefined && isLoginReason(reason))
+  if (reason !== undefined && isLoginReason(reason)) {
     return QUERY_REASON_VIEW[reason];
+  }
+
   return null;
 }

@@ -43,36 +43,44 @@ export function watchNotFound({
 }: NotFoundWatchDeps): () => void {
   const closeThread = async (threadId: string): Promise<void> => {
     if (await isAssistant(threadId)) return;
+
     const state = status.getState();
     const view = feedOf(threadId)?.getState().view ?? null;
     // A conversation created here is `ready` and unknown to the server until its first message.
     if (view === null && state.history[threadId] === 'ready') return;
     if (!isConversationShown(state, threadId)) return;
+
     state.setHistory(threadId, 'not_found');
     // A closed project takes its conversations with it.
     if (view?.kind === 'thread' && view.projectId !== null) refreshProjects();
   };
+
   const listener: NotFoundListener = ({ path, code }) => {
     if (code === 'THREAD_NOT_FOUND') {
       const threadId = THREAD_API_PATH.exec(path)?.[1];
       if (threadId !== undefined) void closeThread(threadId);
+
       return;
     }
     if (code === 'PROJECT_NOT_FOUND') {
       const projectId = PROJECT_API_PATH.exec(path)?.[1];
       if (projectId === undefined) return;
+
       const state = status.getState();
       if (!isProjectShown(state, projectId)) return;
+
       state.setProjectClosed(projectId, true);
       refreshProjects();
       return;
     }
     if (!PART_NOT_FOUND.has(code)) return;
+
     for (const threadId of openThreadIds()) {
       const feed = feedOf(threadId);
       if (feed?.getState().view != null) void feed.load();
     }
   };
+
   return onNotFound(listener);
 }
 
@@ -89,6 +97,7 @@ export function followProjects({
 }): void {
   projects.subscribe(({ records }, before) => {
     if (records === null || records === before.records) return;
+
     const {
       setProjectClosed,
       closedProjects,
@@ -96,17 +105,25 @@ export function followProjects({
       history,
       forgetThread,
     } = status.getState();
-    for (const id of before.records?.keys() ?? [])
+
+    for (const id of before.records?.keys() ?? []) {
       if (!records.has(id)) setProjectClosed(id, true);
-    for (const id of Object.keys(closedProjects))
+    }
+
+    for (const id of Object.keys(closedProjects)) {
       if (records.has(id)) setProjectClosed(id, false);
+    }
+
     for (const [threadId, state] of Object.entries(history)) {
       const projectId = projectOf[threadId] ?? null;
+
       const reopened =
         projectId !== null &&
         projectId in closedProjects &&
         records.has(projectId);
+
       if (state !== 'not_found' && !reopened) continue;
+
       const feed = feedOf(threadId);
       if (feed === undefined) forgetThread(threadId);
       else void feed.load();

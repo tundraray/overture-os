@@ -62,9 +62,12 @@ export function describeRefusal(
     logger,
   }: { logEvent: string; context?: AdminErrorContext; logger: AppLogger },
 ): AdminErrorText | null {
-  if (isApiRequestError(error))
+  if (isApiRequestError(error)) {
     logger.warn(`${logEvent}: refused`, describeApiError(error));
-  else logger.error(`${logEvent}: failed`, { error });
+  } else {
+    logger.error(`${logEvent}: failed`, { error });
+  }
+
   return describeAdminError(t, error, context);
 }
 
@@ -128,12 +131,14 @@ export function AdminTextField({
 }: AdminTextFieldProps) {
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+
   const describedBy = [
     hint === undefined ? null : hintId,
     error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
     .join(' ');
+
   const shared = {
     id,
     name: id,
@@ -143,6 +148,7 @@ export function AdminTextField({
     'aria-invalid': error !== undefined,
     'aria-describedby': describedBy === '' ? undefined : describedBy,
   };
+
   const input = multiline ? (
     <Textarea
       {...shared}
@@ -159,6 +165,7 @@ export function AdminTextField({
       onChange={(event) => onChange(event.target.value)}
     />
   );
+
   return (
     <Field data-invalid={error !== undefined} className="gap-2">
       <FieldLabel htmlFor={id} className="font-medium text-foreground">
@@ -223,8 +230,10 @@ export function AdminRadioField<Value extends string>({
 }: AdminRadioFieldProps<Value>) {
   const id = useId();
   const warningId = `${id}-warning`;
+
   const hintId = (option: AdminRadioOption<Value>): string =>
     `${id}-${option.value}`;
+
   return (
     <FieldSet className="gap-2">
       <FieldLegend
@@ -317,6 +326,7 @@ export function AdminSelectField({
   const hintId = `${id}-hint`;
   const warningId = `${id}-warning`;
   const errorId = `${id}-error`;
+
   const describedBy = [
     hint === undefined ? null : hintId,
     warning === undefined ? null : warningId,
@@ -324,6 +334,7 @@ export function AdminSelectField({
   ]
     .filter((part) => part !== null)
     .join(' ');
+
   return (
     <Field data-invalid={error !== undefined} className="gap-2">
       <FieldLabel htmlFor={id} className="font-medium text-foreground">
@@ -459,16 +470,20 @@ export function AdminForm<Values extends Record<string, unknown>>({
   const logger = useLogger();
   const idPrefix = useId();
   const [values, setValues] = useState(initialValues);
+
   const [errors, setErrors] = useState<
     Partial<Record<string, ShownFieldError>>
   >({});
+
   const [formError, setFormError] = useState<ReactNode>(null);
+
   const toastText =
     savedText === undefined
       ? variant === 'page'
         ? t('saved')
         : null
       : savedText;
+
   const [saving, setSaving] = useState(false);
   /** Grows with every set of field errors shown, so focus moves to the first of them again. */
   const [fieldErrorsShown, setFieldErrorsShown] = useState(0);
@@ -478,6 +493,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
   // Runs after the commit that enables the fields again, so the field can take focus.
   useEffect(() => {
     if (fieldErrorsShown === 0) return;
+
     formRef.current
       ?.querySelector<HTMLElement>('[aria-invalid="true"]')
       ?.focus();
@@ -495,21 +511,27 @@ export function AdminForm<Values extends Record<string, unknown>>({
   ): Promise<void> {
     event.preventDefault();
     if (savingRef.current || hasChange?.(values) === false) return;
+
     setFormError(null);
     const checked = validate(values);
+
     const shown = Object.entries(checked).flatMap(([field, rule]) =>
       rule === undefined ? [] : [[field, { rule }]],
     );
+
     if (shown.length > 0) {
       showFieldErrors(Object.fromEntries(shown));
       return;
     }
+
     setErrors({});
     savingRef.current = true;
     setSaving(true);
+
     try {
       await onSubmit(values);
       logger.info(`${logEvent}: saved`);
+
       if (secretFields.length > 0) {
         setValues((current) =>
           secretFields.reduce(
@@ -520,6 +542,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
       }
       if (toastText !== null) toast.success(toastText);
       if (variant === 'page') focusShellTarget('page-title', logger);
+
       onSaved?.();
     } catch (cause) {
       const refusal = describeRefusal(tErrors, cause, {
@@ -530,10 +553,13 @@ export function AdminForm<Values extends Record<string, unknown>>({
             : errorContext,
         logger,
       });
+
       if (refusal === null) return;
-      if (refusal.target !== 'form' && refusal.target in values)
+      if (refusal.target !== 'form' && refusal.target in values) {
         showFieldErrors({ [refusal.target]: { text: refusal.text } });
-      else setFormError(refusal.text);
+      } else {
+        setFormError(refusal.text);
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -564,6 +590,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
         : submitLabel}
     </Button>
   );
+
   const cancel =
     variant === 'dialog' ? (
       <DialogClose

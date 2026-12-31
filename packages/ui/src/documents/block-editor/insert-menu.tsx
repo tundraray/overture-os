@@ -67,6 +67,7 @@ export function InsertMenu({
     : ITEMS.filter(({ kind }) =>
         t(kind).toLocaleLowerCase().includes(query.toLocaleLowerCase()),
       );
+
   const shown = items.length > 0 || !/\s/.test(query);
   const index = picked.query === query ? picked.index : 0;
   const optionId = (kind: InsertKind): string => `${listId}-${kind}`;
@@ -85,19 +86,25 @@ export function InsertMenu({
       menus.insert(current.kind);
       return true;
     }
+
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step === undefined) return false;
+
     setPicked({
       query,
       index: (index + step + items.length) % items.length,
     });
+
     return true;
   };
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!takeKey(event)) return;
+
     event.preventDefault();
     event.stopPropagation();
   });
+
   useEffect(() => {
     const { element } = editor;
     const listen = (event: KeyboardEvent): void => onKeyDown(event);
@@ -108,9 +115,11 @@ export function InsertMenu({
   // The text keeps focus, and a screen reader hears the picked row through it.
   useLayoutEffect(() => {
     if (currentId === null) return;
+
     view.dom.setAttribute('aria-controls', listId);
     view.dom.setAttribute('aria-activedescendant', currentId);
     document.getElementById(currentId)?.scrollIntoView({ block: 'nearest' });
+
     return () => {
       view.dom.removeAttribute('aria-controls');
       view.dom.removeAttribute('aria-activedescendant');
@@ -118,6 +127,7 @@ export function InsertMenu({
   }, [view, listId, currentId]);
 
   if (!shown) return null;
+
   return (
     <TextPopover
       anchor={anchor}

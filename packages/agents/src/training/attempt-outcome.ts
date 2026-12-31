@@ -39,8 +39,10 @@ function sideNumbers(
 ): SideNumbers {
   const sum = (value: (numbers: RunNumbers) => number): number =>
     sides.reduce((total, side) => total + value(side.numbers), 0);
+
   const errors = (kind: keyof RunNumbers['errors']) =>
     sum((numbers) => numbers.errors[kind]);
+
   const solved = sides.filter((side) => solves(side.answer, threshold)).length;
   const costUsd = sum((numbers) => numbers.costUsd);
   return {
@@ -77,6 +79,7 @@ function countedPair(
   attempt: Assessment,
 ): { base: Counted; attempt: Counted } | null {
   if (base.kind === 'no_result' && attempt.kind === 'no_result') return null;
+
   const counted = { base: countedOf(base), attempt: countedOf(attempt) };
   return counted.base === null || counted.attempt === null
     ? null
@@ -87,8 +90,10 @@ function countedPair(
 function assessedPair(pair: AttemptPair) {
   const counted = countedPair(pair.base.assessment, pair.attempt.assessment);
   if (counted === null) return null;
-  if (pair.base.numbers === null || pair.attempt.numbers === null)
+  if (pair.base.numbers === null || pair.attempt.numbers === null) {
     throw new Error('An assessed answer has no replay numbers');
+  }
+
   return {
     base: { answer: counted.base, numbers: pair.base.numbers },
     attempt: { answer: counted.attempt, numbers: pair.attempt.numbers },
@@ -107,24 +112,31 @@ export function attemptOutcome(input: {
   readonly costUsd: number;
 }): AttemptOutcome {
   const { threshold, drop } = input;
+
   const assessed = input.pairs
     .map(assessedPair)
     .filter((pair) => pair !== null);
+
   const quality = mean(assessed.map((pair) => pair.attempt.answer.quality));
   const baseQuality = mean(assessed.map((pair) => pair.base.answer.quality));
+
   const failure = ((): AttemptOutcome['failure'] => {
-    if (assessed.some((pair) => pair.attempt.answer.critical.length > 0))
+    if (assessed.some((pair) => pair.attempt.answer.critical.length > 0)) {
       return 'critical_error';
+    }
     if (
       quality === null ||
       baseQuality === null ||
       assessed.length < ASSESSED_TASKS_MIN
-    )
+    ) {
       return 'low_coverage';
+    }
     if (quality + EPSILON < threshold) return 'below_threshold';
     if (quality + EPSILON < baseQuality - drop) return 'below_base';
+
     return null;
   })();
+
   return {
     assessed: assessed.length,
     tasks: input.pairs.length,
@@ -157,10 +169,13 @@ export function pairSolved(
   },
   outcome: AttemptOutcome | null,
 ): { base: boolean; attempt: boolean } | null {
-  if (outcome === null || pair.base === null || pair.attempt === null)
+  if (outcome === null || pair.base === null || pair.attempt === null) {
     return null;
+  }
+
   const counted = countedPair(pair.base, pair.attempt);
   if (counted === null) return null;
+
   return {
     base: solves(counted.base, outcome.threshold),
     attempt: solves(counted.attempt, outcome.threshold),

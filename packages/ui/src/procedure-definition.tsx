@@ -10,8 +10,10 @@ type Binding = ProcedureDefinition['completion']['outputs'][number];
 
 function bindingText(binding: Binding): string {
   const { from } = binding;
+
   const source =
     from.kind === 'input' ? from.field : `${from.operationId}.${from.field}`;
+
   return `${binding.name} ← ${source}`;
 }
 

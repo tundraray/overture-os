@@ -26,6 +26,7 @@ export function AdminGate({ route }: AdminGateProps) {
   const right = useAdminRight();
   const t = useTranslations('shell.notice.noAccess');
   const titles = useAdminTitles();
+
   // An administrator's screen titles the tab itself (`PageHeader`); until the right is known the tab names the panel
   // only, so a refused user never sees a section's title. the tab title of the panel names neither a section of the
   // panel nor a record.
@@ -38,6 +39,7 @@ export function AdminGate({ route }: AdminGateProps) {
   );
 
   if (right === 'denied') return <ThreadNotice variant="no-access" />;
+
   return (
     // The whole panel stands in the wide column; a wide table scrolls inside it.
     <PageContainer variant="wide">

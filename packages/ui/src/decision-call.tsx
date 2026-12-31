@@ -28,12 +28,15 @@ export function runCodeContentOf(
   confirmation: Confirmation,
 ): RunCodeConfirmationContent | null {
   if (!isCodeRunCall(confirmation.tool, confirmation.server)) return null;
+
   const content = RunCodeConfirmationContentSchema.safeParse(
     confirmation.content,
   );
+
   if (!content.success) {
     return null;
   }
+
   return content.data;
 }
 
@@ -55,9 +58,12 @@ export function deletionRowsOf(
 ): ValueRow[] | null {
   const deletion =
     confirmation.server === null ? DELETIONS[confirmation.tool] : undefined;
+
   if (deletion === undefined) return null;
+
   const content = TrackerDeletionContentSchema.safeParse(confirmation.content);
   if (!content.success) return null;
+
   return [
     {
       key: 'action',
@@ -125,10 +131,12 @@ export function CanCallList({ items }: { items: CanCall }) {
  */
 export function stepsOf(confirmation: Confirmation): string[] | null {
   if (confirmation.kind !== AGENTS_ACTION_PLAN_CONFIRMATION) return null;
+
   const content = ProposeStepsArgsSchema.safeParse(confirmation.content);
   if (!content.success) {
     return null;
   }
+
   return content.data.steps;
 }
 

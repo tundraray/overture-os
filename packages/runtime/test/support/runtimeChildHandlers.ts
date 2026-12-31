@@ -66,17 +66,21 @@ function parentHandler(type: string, db: Db): TaskHandler {
     inputSchema: ParentInputSchema,
     async step(ctx): Promise<StepResult> {
       const { children } = ParentInputSchema.parse(ctx.input);
+
       const notices = ctx.messages.filter(
         (message) => message.kind === 'child_finished',
       ).length;
+
       // Notices of earlier steps: only committed steps left a row.
       const { rows } = await db.client.execute<{ note: string }>(sql`
         SELECT note FROM ${sql.raw(HANDLER_ROWS_TABLE)}
          WHERE task_id = ${ctx.taskId} AND note LIKE ${`${CHILDREN_NOTE_PREFIX}%`}`);
+
       const earlier = rows.reduce(
         (sum, row) => sum + Number(row.note.slice(CHILDREN_NOTE_PREFIX.length)),
         0,
       );
+
       const commit = writeHandlerRow(ctx, `${CHILDREN_NOTE_PREFIX}${notices}`);
       return earlier + notices >= children
         ? { outcome: 'complete', result: { children }, commit }
@@ -98,24 +102,30 @@ function writerHandler(type: string, db: Db): TaskHandler {
     inputSchema: WriterInputSchema,
     async step(ctx): Promise<StepResult> {
       const { steps } = WriterInputSchema.parse(ctx.input);
+
       const guarded = await ctx.guard(async () => {
         const { rows } = await db.client.execute(sql`
           SELECT 1 FROM ${sql.raw(HANDLER_ROWS_TABLE)}
            WHERE task_id = ${ctx.taskId} AND step_no = ${ctx.stepNo} AND note = ${INTENT_NOTE}`);
+
         if (rows.length > 0) return 'found' as const;
+
         await writeHandlerRow(ctx, INTENT_NOTE)();
         return 'written' as const;
       });
+
       if (guarded.outcome === 'fenced') {
         throw new Error(
           `Step ${ctx.stepNo} of ${ctx.taskId} was fenced at its intent`,
         );
       }
       if (guarded.value === 'written') await callExternalAction(db, ctx);
+
       const commit = writeHandlerRow(
         ctx,
         guarded.value === 'found' ? STEP_UNKNOWN : STEP_DONE,
       );
+
       return ctx.stepNo >= steps - 1
         ? { outcome: 'complete', result: { steps }, commit }
         : { outcome: 'continue', commit };
@@ -142,6 +152,7 @@ function aborted(signal: AbortSignal): Promise<void> {
       resolve();
       return;
     }
+
     signal.addEventListener('abort', () => resolve(), { once: true });
   });
 }
@@ -165,5 +176,6 @@ export function handlersFor(types: ChildTypes, db: Db): TaskHandler[] {
   if (types.writer) handlers.push(writerHandler(types.writer, db));
   if (types.reader) handlers.push(readerHandler(types.reader));
   if (types.hold) handlers.push(holdHandler(types.hold));
+
   return handlers.map((handler) => boundToDb(handler, db));
 }

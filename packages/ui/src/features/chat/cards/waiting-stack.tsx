@@ -19,6 +19,7 @@ export function WaitingStack({
   const feed = useFeed();
   const { feedWidgets } = useShellServices().slots;
   if (!view || !feed) return null;
+
   return (
     <WaitingStackView
       stack={stack}

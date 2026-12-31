@@ -36,32 +36,44 @@ export function versionSkills(
   reader: TrainingReader,
 ): VersionSkill[] {
   const reads = ownerReads(reader.headers, reader.ownerId);
+
   const rowOf = (versionId: string) =>
     skillRows.find((candidate) => candidate.id === versionId);
+
   return content.skills.flatMap((pin): VersionSkill[] => {
     const row = rowOf(pin.versionId);
     if (row === undefined) return [];
+
     const readable = reads({
       recordId: row.agentId,
       draft: row.activeVersionId === null,
       ownerId: row.ownerId,
     });
+
     if (!readable) return [];
+
     const fields = {
       recordId: pin.recordId,
       name: row.name,
       version: row.number,
     };
-    if (row.trainingId !== reader.trainingId)
+
+    if (row.trainingId !== reader.trainingId) {
       return [{ ...fields, draft: null }];
+    }
+
     const skillContent = SkillContentSchema.parse(row.content);
-    if (row.recordTrainingId === reader.trainingId)
+    if (row.recordTrainingId === reader.trainingId) {
       return [{ ...fields, draft: 'new', content: skillContent }];
+    }
+
     const basePin = base?.skills.find(
       (candidate) => candidate.recordId === pin.recordId,
     );
+
     const baseRow =
       basePin === undefined ? undefined : rowOf(basePin.versionId);
+
     return [
       {
         ...fields,

@@ -104,9 +104,11 @@ export class TrainingService {
   /** GET /api/library/:id/training. 404 RECORD_NOT_FOUND. */
   async state(actor: AuthUser, recordId: string): Promise<TrainingState> {
     const target = await this.library.trainingTarget(actor, recordId);
+
     const { trainingCapUsd: capUsd, trainingAttempts: attemptLimit } =
       await this.selfLearningSettings();
-    if (!canTrain(actor, target))
+
+    if (!canTrain(actor, target)) {
       return {
         canTrain: false,
         selfLearning: target.selfLearning,
@@ -115,10 +117,13 @@ export class TrainingService {
         running: null,
         lastFinished: null,
       };
+    }
+
     const [unfinished, last] = await Promise.all([
       this.trainings.unfinishedOf(target.agentId),
       this.trainings.latestFinished(target.agentId),
     ]);
+
     const running = unfinished.find((row) => row.description === null);
     return {
       canTrain: true,
@@ -139,10 +144,13 @@ export class TrainingService {
     body: StartTrainingBody,
   ): Promise<TrainingStarted> {
     const { target } = await this.startableTarget(actor, recordId);
+
     const { trainingCapUsd, trainingPastTasks } =
       await this.selfLearningSettings();
+
     const goal = body.goal ?? null;
     const texts = TEXTS[body.language].training;
+
     const result = await this.operations.start({
       ownerId: actor.id,
       agentId: target.agentId,
@@ -157,6 +165,7 @@ export class TrainingService {
       capUsd: trainingCapUsd,
       pastTasks: trainingPastTasks,
     });
+
     switch (result.kind) {
       case 'started':
         return { trainingId: result.trainingId };
@@ -176,6 +185,7 @@ export class TrainingService {
     trainingId: string,
   ): Promise<TrainingView> {
     const target = await this.allowedTarget(actor, recordId);
+
     // The tree and the training row from one snapshot: a trainer step commits the runs it starts with the row
     // that names them, and the cap's stop with its mark, so every run the row names is in the tree and a root
     // stopped by the cap comes with its mark.
@@ -185,15 +195,20 @@ export class TrainingService {
         : [],
       ...(await this.trainingOf(target, trainingId)),
     }));
+
     if (ownerId !== actor.id) throw httpError('TRAINING_NOT_FOUND');
+
     const root = tree.find((task) => task.taskId === training.id);
     if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
+
     const status = trainingStatus(root.status);
+
     // A past task's text never comes from a deleted one or one of a project the starter does not see.
     const availablePast = await this.trainings.availablePastTasks(
       training.baseReplays.map((task) => task.pastConversationId),
       actor.id,
     );
+
     const [base, versions, pool, spent, texts, settings] = await Promise.all([
       this.agents.findVersion(training.baseVersionId),
       this.agents.trainingVersions(training.id),
@@ -202,16 +217,21 @@ export class TrainingService {
       this.messages.taskTexts(availablePast),
       this.selfLearningSettings(),
     ]);
-    if (base === undefined)
+
+    if (base === undefined) {
       throw new Error(`Base version of training ${training.id} is missing`);
+    }
+
     const [skillRows, headers] = await Promise.all([
       this.agents.findVersions(
         pinnedVersionIds([base, ...versions].map(contentOf)),
       ),
       this.library.listVisible(actor.id),
     ]);
+
     const reader = { trainingId: training.id, ownerId: actor.id, headers };
     const spentUsd = Number(spent);
+
     const replay = async (replayId: string | null) =>
       replayId === null
         ? null
@@ -227,6 +247,7 @@ export class TrainingService {
               reAsks: 0,
             }),
           };
+
     const {
       attempts: round,
       standings,
@@ -238,6 +259,7 @@ export class TrainingService {
       status,
       spentUsd,
     });
+
     const roundEnd = training.roundEnds[training.round - 1] ?? null;
     const baseActive = target.activeVersion.id === training.baseVersionId;
     return {
@@ -319,20 +341,28 @@ export class TrainingService {
     number: number,
   ): Promise<TrainingActivated> {
     const target = await this.allowedTarget(actor, recordId);
+
     const { training, root, ownerId } = await this.trainingOf(
       target,
       trainingId,
     );
+
     // Only the starter has read the attempts.
     if (ownerId !== actor.id) throw httpError('TRAINING_FORBIDDEN');
+
     const fields = { trainingId, round: training.round, version: number };
+
     const [versions, base] = await Promise.all([
       this.agents.trainingVersions(training.id),
       this.agents.findVersion(training.baseVersionId),
     ]);
-    if (base === undefined)
+
+    if (base === undefined) {
       throw new Error(`Base version of training ${training.id} is missing`);
+    }
+
     const version = versions.find((candidate) => candidate.number === number);
+
     const attempt =
       version &&
       activatableAttempt({
@@ -341,10 +371,13 @@ export class TrainingService {
         attempts: training.attempts,
         versionId: version.id,
       });
+
     try {
       // 409 TRAINING_NOT_ACTIVATABLE while it runs, for no assessed attempt of the round or once one is on.
-      if (version === undefined || attempt === undefined)
+      if (version === undefined || attempt === undefined) {
         throw httpError('TRAINING_NOT_ACTIVATABLE');
+      }
+
       const activated = await this.activateFor(actor, target, {
         trainingId: training.id,
         version,
@@ -358,19 +391,23 @@ export class TrainingService {
             ),
           }),
       });
+
       this.logger.info('training attempt activated', {
         ...fields,
         attempt: attempt.number,
         outcome: 'ok',
       });
+
       return activated;
     } catch (error) {
-      if (error instanceof HttpException)
+      if (error instanceof HttpException) {
         this.logger.info('training activation refused', {
           ...fields,
           outcome: 'refused',
           reason: errorCodeOf(error),
         });
+      }
+
       throw error;
     }
   }
@@ -394,6 +431,7 @@ export class TrainingService {
     const { trainingId, version, expectedNumber } = change;
     return this.db.transaction(async () => {
       await this.activateSkills(actor, target, trainingId, version);
+
       const outcome = await this.agents.activateVersion({
         agentId: target.agentId,
         versionId: version.id,
@@ -401,13 +439,17 @@ export class TrainingService {
         name: target.name,
         description: target.description,
       });
+
       if (outcome === 'stale') throw httpError('TRAINING_BASE_CHANGED');
-      if (outcome === 'name_taken')
+      if (outcome === 'name_taken') {
         throw new Error(
           `Activation of training ${trainingId} found the agent's own name taken`,
         );
+      }
+
       const activatedAt = new Date();
       await change.mark(activatedAt);
+
       await this.auditLog.record({
         kind: 'training_activate',
         actor: actor.id,
@@ -417,6 +459,7 @@ export class TrainingService {
         after: { version: version.number, trainingId },
         outcome: 'ok',
       });
+
       return {
         version: version.number,
         activatedAt: activatedAt.toISOString(),
@@ -437,19 +480,24 @@ export class TrainingService {
   ): Promise<void> {
     const pins = contentOf(version).skills;
     if (pins.length === 0) return;
+
     const rows = await this.agents.findVersions(
       pins.map((pin) => pin.versionId),
     );
+
     const attachable = await this.library.attachableSkills(
       actor.id,
       target.agentId,
     );
+
     for (const pin of pins) {
       const row = rows.find((candidate) => candidate.id === pin.versionId);
-      if (row === undefined)
+      if (row === undefined) {
         throw new Error(
           `Skill version ${pin.versionId} of version ${version.id} is missing`,
         );
+      }
+
       const decision = pinActivation({
         trainingId,
         skill: {
@@ -458,6 +506,7 @@ export class TrainingService {
         },
         attachable: attachable.some((skill) => skill.recordId === pin.recordId),
       });
+
       if (decision === 'keep') continue;
       if (
         decision === 'activate' &&
@@ -465,15 +514,19 @@ export class TrainingService {
           agentId: pin.recordId,
           versionId: pin.versionId,
         })) === 'activated'
-      )
+      ) {
         continue;
+      }
+
       const reason = decision === 'activate' ? 'name_taken' : 'unavailable';
+
       this.logger.info('training activation skill refused', {
         trainingId,
         recordId: pin.recordId,
         outcome: 'refused',
         reason,
       });
+
       throw httpErrorWith('TRAINING_SKILL_UNAVAILABLE', {
         skill: row.name,
         reason,
@@ -490,6 +543,7 @@ export class TrainingService {
       this.tasks,
       await this.tasks.get(agentId, ownerId),
     );
+
     return trainingId === null ? undefined : this.trainings.find(trainingId);
   }
 
@@ -532,6 +586,7 @@ export class TrainingService {
         ? undefined
         : this.agents.findAny(row.takenAgentId),
     ]);
+
     return testRunSummary({
       row,
       status,
@@ -566,17 +621,20 @@ export class TrainingService {
     delivery: TrainerDelivery,
   ): Promise<void> {
     const rootStatus = await this.rootStatus(row.id);
+
     const fields = {
       trainingId: row.id,
       agentId: row.agentId,
       ownerId,
       delivery,
     };
+
     const reason = await this.closedReasonAt(row, rootStatus);
     if (reason !== null) {
       this.logger.info('trainer delivery refused', { ...fields, reason });
       throw httpError('TRAINER_NOT_ACCEPTING', reason);
     }
+
     const unfinished = trainingStatus(rootStatus) === 'running';
     if (!unfinished) {
       try {
@@ -586,16 +644,21 @@ export class TrainingService {
           ...fields,
           reason: errorCodeOf(error),
         });
+
         throw error;
       }
     }
     if (delivery === 'retry') return;
+
     const spentUsd = Number(await this.modelCalls.sumTree(row.id));
     // The call that crossed the cap may have finished and left the root waiting: without a new window the message
     // would be refused at its model call and get no answer.
-    if (unfinished && !(rootStatus === 'waiting' && spentUsd >= row.capUsd))
+    if (unfinished && !(rootStatus === 'waiting' && spentUsd >= row.capUsd)) {
       return;
+    }
+
     const { trainingCapUsd } = await this.selfLearningSettings();
+
     await openSpendWindow(
       { trainingRows: this.trainings, logger: this.logger },
       { trainingId: row.id, ownerId, spentUsd, trainingCapUsd },
@@ -613,8 +676,10 @@ export class TrainingService {
     ownerId: string,
   ): Promise<void> {
     const actor = await this.actorOf(ownerId);
-    if (row.agentId === null)
+    if (row.agentId === null) {
       throw new Error(`Training ${row.id} has no agent`);
+    }
+
     const { running } = await this.startableTarget(actor, row.agentId);
     if (running !== undefined) throw httpError('TRAINING_RUNNING');
   }
@@ -624,11 +689,14 @@ export class TrainingService {
    * without `trainOwn`, 409 TEST_RUN_RUNNING while the sender has an unfinished test run.
    */
   async checkTestRunStart(ownerId: string): Promise<void> {
-    if (!(await this.identity.rightsOf(ownerId)).trainOwn)
+    if (!(await this.identity.rightsOf(ownerId)).trainOwn) {
       throw httpError('TRAINING_FORBIDDEN');
+    }
+
     const running = await this.trainings.runningTestRun(ownerId);
-    if (running !== undefined)
+    if (running !== undefined) {
       throw testRunRunning(running.threadId, running.title ?? '');
+    }
   }
 
   /**
@@ -640,16 +708,21 @@ export class TrainingService {
     recordId: string,
   ): Promise<{ target: TrainingTarget; running: TrainingRow | undefined }> {
     const target = await this.allowedTarget(actor, recordId);
+
     // Before the flag: the agent of a running test run has it off.
     const testRun = await this.trainings.runningTestRunOf(
       target.agentId,
       actor.id,
     );
-    if (testRun !== undefined)
+
+    if (testRun !== undefined) {
       throw testRunRunning(testRun.threadId, testRun.title ?? '');
+    }
     // A default agent never learns; its flag is off by the library's rules.
-    if (target.builtinKey !== null || !target.selfLearning)
+    if (target.builtinKey !== null || !target.selfLearning) {
       throw httpError('SELF_LEARNING_OFF');
+    }
+
     const unfinished = await this.trainings.unfinishedOf(target.agentId);
     return {
       target,
@@ -664,6 +737,7 @@ export class TrainingService {
   ): Promise<TrainerClosedReason | null> {
     const agent =
       row.agentId === null ? undefined : await this.agents.findAny(row.agentId);
+
     return trainerClosedReason({
       testRun: row.description !== null,
       rootStatus,
@@ -682,6 +756,7 @@ export class TrainingService {
   ): Promise<TrainingTarget> {
     const target = await this.library.trainingTarget(actor, recordId);
     if (!canTrain(actor, target)) throw httpError('TRAINING_FORBIDDEN');
+
     return target;
   }
 
@@ -703,6 +778,7 @@ export class TrainingService {
           this.taskRows.find(trainingId),
         ])
       : [];
+
     if (
       training === undefined ||
       training.description !== null ||
@@ -711,8 +787,10 @@ export class TrainingService {
       root === undefined ||
       root.deletedAt !== null ||
       root.ownerId === null
-    )
+    ) {
       throw httpError('TRAINING_NOT_FOUND');
+    }
+
     return {
       training: {
         ...training,
@@ -748,10 +826,14 @@ export class TrainingService {
       this.agents.trainingVersions(training.id),
       this.modelCalls.sumTree(training.id),
     ]);
+
     if (root.ownerId !== actorId) return null;
+
     const status = trainingStatus(TaskStatusSchema.parse(root.status));
-    if (root.finishedAt === null)
+    if (root.finishedAt === null) {
       throw new Error(`Finished training ${training.id} has no end time`);
+    }
+
     const { trainingRound } = roundStandings({
       training,
       round: training.round,
@@ -759,6 +841,7 @@ export class TrainingService {
       status,
       spentUsd: Number(spent),
     });
+
     return {
       id: training.id,
       finishedAt: root.finishedAt.toISOString(),
@@ -770,8 +853,10 @@ export class TrainingService {
   /** The `trainer` task of a training the repository found through it. */
   private async rootRow(trainingId: string): Promise<RuntimeTaskRow> {
     const root = await this.taskRows.find(trainingId);
-    if (root === undefined)
+    if (root === undefined) {
       throw new Error(`Training ${trainingId} has no trainer task`);
+    }
+
     return root;
   }
 
@@ -780,8 +865,10 @@ export class TrainingService {
     conversationId: string,
   ): string {
     const found = texts.find((text) => text.conversationId === conversationId);
-    if (found === undefined)
+    if (found === undefined) {
       throw new Error(`Past task ${conversationId} has no task entry`);
+    }
+
     return taskQuestion(found.text);
   }
 

@@ -35,13 +35,18 @@ export function TabState<T>({
   const t = useTranslations('shell.panel');
   const { status, data, error, reload } = resource;
   if (status === 'loading' && data === undefined) return <TabLoading />;
+
   const missing =
     (status === 'ready' && data === null) ||
     (status === 'error' && isNotFound(error));
-  if (missing)
+
+  if (missing) {
     return <TabClosed text={t('gone', { item: gone })} onClose={onClose} />;
-  if (data === undefined || data === null)
+  }
+  if (data === undefined || data === null) {
     return <TabError text={t('loadError')} onRetry={reload} />;
+  }
+
   return children(data);
 }
 

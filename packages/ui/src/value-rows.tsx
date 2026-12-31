@@ -9,6 +9,7 @@ import { cn } from './utils';
 import { EMPTY, type ValueRow } from './value-row-format';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
+
 /** Value text: Data in the tool-call block, UI in the decision card (tool-call.md, argument rows). */
 const VALUE_TEXT = {
   data: 'text-caption',

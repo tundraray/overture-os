@@ -1,10 +1,12 @@
 import { holdsExternalChange } from './unread-messages';
 
 const typed = { kind: 'user_message', payload: { text: 'only the first one' } };
+
 const passedOn = {
   kind: 'user_message',
   payload: { text: 'only the first one', fromAssistant: true },
 };
+
 const sentByTask = {
   kind: 'user_message',
   payload: {
@@ -12,6 +14,7 @@ const sentByTask = {
     trackerTaskId: 'night',
   },
 };
+
 const fromParent = { kind: 'agent_message', payload: { text: 'stop at one' } };
 const report = { kind: 'child_finished', payload: {} };
 
@@ -54,6 +57,7 @@ describe('holdsExternalChange', () => {
       expect(holdsExternalChange({ inAssistant: true, waiting })).toBe(
         assistant,
       );
+
       expect(holdsExternalChange({ inAssistant: false, waiting })).toBe(chat);
     },
   );

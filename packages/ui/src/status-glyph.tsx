@@ -7,12 +7,14 @@ import { cn } from './utils';
 
 /** One turn of a working icon (foundations, Motion: one turn per second). */
 const SPIN_PERIOD_MS = 1000;
+
 /**
  * Starts every spinner at the phase the page clock is in, so all working icons on screen turn together
  * whenever each of them mounted. A ref callback, not a style prop: the server has another clock.
  */
 function alignSpinPhase(element: SVGSVGElement | null): void {
   if (element === null) return;
+
   element.style.animationDelay = `-${Math.round(performance.now() % SPIN_PERIOD_MS)}ms`;
 }
 
@@ -28,6 +30,7 @@ export function StatusGlyph({
   spinning: boolean;
 }) {
   if (!spinning) return <Icon aria-hidden className="size-3.5" />;
+
   return (
     <>
       <Icon
@@ -58,6 +61,7 @@ export function FadeSlot({
 }) {
   const [shown, setShown] = useState({ key: swapKey, changed: false });
   if (shown.key !== swapKey) setShown({ key: swapKey, changed: true });
+
   return (
     <span
       key={swapKey}

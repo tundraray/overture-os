@@ -36,11 +36,13 @@ function breakProtocol(mode: BrokenMode, frameMaxBytes: number): void {
           JSON.stringify({ op: 'output', line: 'x'.repeat(frameMaxBytes) }),
         ),
       );
+
       return;
     case 'unknown_operation':
       process.stdout.write(
         rawFrame(JSON.stringify({ op: 'shell', command: 'whoami' })),
       );
+
       return;
     case 'answer':
       process.stdout.write(
@@ -54,13 +56,16 @@ const decoder = createFrameDecoder({
   frameMaxBytes: Number.MAX_SAFE_INTEGER,
   totalMaxBytes: Number.MAX_SAFE_INTEGER,
 });
+
 let started = false;
 
 process.stdin.on('data', (chunk: Buffer) => {
   for (const frame of decoder.push(chunk).frames) {
     const message: unknown = frame;
     if (started || Reflect.get(Object(message), 'op') !== 'start') continue;
+
     started = true;
+
     breakProtocol(
       Reflect.get(Object(message), 'script') as BrokenMode,
       Reflect.get(Object(message), 'limits').frameMaxBytes as number,

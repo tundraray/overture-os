@@ -32,6 +32,7 @@ const format = testFormatter();
 const shown = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(shown);
   if (value === null || typeof value !== 'object') return value;
+
   return Object.fromEntries(
     Object.entries(value).map(([field, key]) => [
       field,
@@ -41,11 +42,13 @@ const shown = (value: unknown): unknown => {
 };
 
 const account = { login: 'anna', name: 'Anna', email: 'anna@example.com' };
+
 const settings = {
   publicUrl: 'https://overture-os.example',
   idleHours: '8',
   absoluteHours: '24',
 };
+
 const oauthServer = {
   name: 'sentry-prod',
   url: 'https://mcp.sentry.dev/mcp',
@@ -56,12 +59,14 @@ const oauthServer = {
   oauthClientSecret: '',
   note: '',
 } as const;
+
 const prices = {
   inputUsdPerMTok: '1',
   outputUsdPerMTok: '5',
   cacheWriteUsdPerMTok: '1,25',
   cacheReadUsdPerMTok: '0,1',
 };
+
 const model: ModelValues = {
   provider: 'anthropic',
   purpose: 'chat',
@@ -78,6 +83,7 @@ const model: ModelValues = {
   contextWindowTokens: '',
   maxOutputTokens: '',
 };
+
 const embedding: ModelValues = {
   ...model,
   provider: 'google',
@@ -91,15 +97,18 @@ const embedding: ModelValues = {
   },
   dimensions: '768',
 };
+
 const withThreshold = (aboveInputTokens: string): ModelValues => ({
   ...model,
   longContext: { aboveInputTokens, prices },
 });
+
 /** The window's rule and the number the dialog sends for it. */
 const contextWindow = (contextWindowTokens: string): unknown => [
   modelRules({ ...model, contextWindowTokens }),
   parseGroupedInteger(contextWindowTokens),
 ];
+
 const modelProvider = {
   name: 'local-2',
   baseUrl: 'http://vllm.corp:8000/v1',
@@ -109,20 +118,26 @@ const modelProvider = {
 const PASSWORD = 'Password — 12 to 256 characters';
 const IDLE = 'Enter 0.25 to 24 hours in steps of 0.25';
 const QUOTA = 'Quota — $0.01 to $1,000,000, at most two decimal places';
+
 const SERVER_NAME =
   'Name — 1 to 32 characters: lowercase Latin letters, digits and hyphens, e.g. sentry-prod';
+
 const SERVER_URL = 'Enter an address that starts with https://';
 const WINDOW = 'Window — a whole number greater than zero';
 const THRESHOLD = 'Threshold — a whole number greater than zero';
+
 const PROVIDER_NAME =
   'Name — up to 32 characters: lowercase Latin letters, digits and hyphens, not starting with a hyphen, e.g. local-2';
+
 const API_KEY = 'Key — 8 to 512 characters';
 const DIMENSIONS = 'Dimensions — a whole number greater than zero';
+
 const tools = {
   storeFromChars: '50000',
   previewChars: '2000',
   readMaxTokens: '25000',
 };
+
 const STORE_FROM = 'Enter a whole number from 1000 to 1000000';
 const PER_USER = 'Enter a whole number: 0 or more';
 const MAX_FILE_MB = 'Enter a whole number from 1 to 25';
@@ -132,7 +147,9 @@ const fileLimit = (maxFileMb: string): unknown => {
   const result = fileSettingsRules({ maxFileMb });
   return result.ok ? result.maxFileMb : result.errors;
 };
+
 const PREVIEW = 'Enter a whole number from 200 to 20000';
+
 const selfLearningWith = (
   change: Partial<SelfLearningSettingsValues>,
 ): unknown =>
@@ -149,8 +166,10 @@ const selfLearningWith = (
     qdrantApiKey: undefined,
     ...change,
   });
+
 const ATTEMPTS = 'Enter a whole number from 1 to 5';
 const QUALITY = 'Enter a number from 0 to 4';
+
 const PREVIEW_BELOW =
   'The preview must be shorter than the length at which a result is replaced with a link';
 
@@ -342,7 +361,7 @@ describe('panel form rules', () => {
     ...['200 000', '200.000'].map((text): [string, () => unknown, unknown] => [
       `context window «${text}»`,
       () => contextWindow(text),
-      [{}, 200000],
+      [{}, 200_000],
     ]),
     ...['1.5', '200,00', '2,000,0'].map(
       (text): [string, () => unknown, unknown] => [

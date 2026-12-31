@@ -119,8 +119,10 @@ export class ToolRunner {
    */
   needsConfirmation(call: ResolvedCall): boolean {
     if (isMcp(call.tool)) return !call.tool.mcp.readOnly;
+
     const { confirmation } = call.tool.tool;
     if (confirmation === undefined) return false;
+
     return (
       confirmation.required === undefined || confirmation.required(call.args)
     );
@@ -139,6 +141,7 @@ export class ToolRunner {
     const confirmation = isMcp(call.tool)
       ? undefined
       : call.tool.tool.confirmation;
+
     const review: ToolReview =
       confirmation?.review === undefined
         ? {
@@ -149,7 +152,9 @@ export class ToolRunner {
                 : confirmation.content(call.args, tools),
           }
         : await confirmation.review(call.args, call.caller);
+
     if (review.kind !== 'card') return review;
+
     return {
       kind: 'request',
       request: {
@@ -173,11 +178,13 @@ export class ToolRunner {
   ): Promise<ToolExecution | BackgroundExecution | AbortedExecution> {
     const startedAt = Date.now();
     const execution = await this.execute(call, ctx);
+
     const { level, message, fields } = callLog(
       loggedCall(call),
       execution,
       startedAt,
     );
+
     ctx.logger[level](message, fields);
     return execution;
   }
@@ -195,19 +202,23 @@ export class ToolRunner {
       logger,
       installationId,
     });
+
     return async (effects) => {
       const startedAt = Date.now();
+
       const execution =
         prepared.kind === 'prepared'
           ? await this.runInCommit(call, prepared.value, effects, {
               installationId,
             })
           : prepared;
+
       const { level, message, fields } = callLog(
         loggedCall(call),
         execution,
         startedAt,
       );
+
       logger[level](message, fields);
       return execution;
     };
@@ -223,6 +234,7 @@ export class ToolRunner {
       ...loggedCall(call),
       error,
     });
+
     return {
       kind: 'done',
       outcome: 'tool_error',
@@ -283,14 +295,17 @@ export class ToolRunner {
   ): Promise<ConfirmedSend> {
     const sent: ResolvedCall =
       editedArgs === undefined ? call : { ...call, args: editedArgs };
+
     const key = {
       taskId: ctx.taskId,
       callId: call.callId,
       ...(editedArgs === undefined ? {} : { args: editedArgs }),
     };
+
     if (isInCommit(call)) {
       const inCommit = { ...call, args: sent.args };
       const prepared = await this.prepareInCommit(inCommit, ctx);
+
       const run = async (effects: StepEffects): Promise<ToolExecution> =>
         prepared.kind === 'prepared'
           ? this.runInCommit(inCommit, prepared.value, effects, {
@@ -298,55 +313,69 @@ export class ToolRunner {
               installationId: ctx.installationId,
             })
           : prepared;
+
       return {
         kind: 'in_commit',
         commit: async (effects) => {
           const startedAt = Date.now();
+
           const execution: ToolExecution | NotSent = (await mark(key))
             ? await run(effects)
             : { kind: 'not_sent', reason: 'not_awaiting' };
+
           const { level, message, fields } = callLog(
             loggedCall(sent),
             execution,
             startedAt,
           );
+
           ctx.logger[level](message, fields);
           return execution;
         },
       };
     }
+
     const startedAt = Date.now();
+
     // Committed before the request leaves: a step lost from here on finds the intent and never resends.
     const intent = await ctx.guard(async () => {
       if (
         (isMcp(sent.tool) || isAction(sent.tool)) &&
         (await this.unread.holdChangeOf(sent.caller))
-      )
+      ) {
         return 'unread';
+      }
+
       return (await mark(key)) ? 'sent' : 'not_awaiting';
     });
+
     if (intent.outcome === 'fenced' || intent.value === 'not_awaiting') {
       const notSent: NotSent = {
         kind: 'not_sent',
         reason: intent.outcome === 'fenced' ? 'fenced' : 'not_awaiting',
       };
+
       const { level, message, fields } = callLog(
         loggedCall(sent),
         notSent,
         startedAt,
       );
+
       ctx.logger[level](message, fields);
       return notSent;
     }
+
     const execution =
       intent.value === 'unread'
         ? UNREAD_MESSAGE_REFUSAL
         : await this.execute(sent, ctx, confirmed, answers);
+
     const { level, message, fields } = callLog(
       loggedCall(sent),
       execution,
       startedAt,
     );
+
     ctx.logger[level](message, fields);
     return { kind: 'sent', execution };
   }
@@ -369,7 +398,9 @@ export class ToolRunner {
       );
     }
     if (ctx.signal.aborted) return { kind: 'aborted' };
+
     const outside = tool.tool;
+
     const result = await this.caught(call, ctx.logger, () =>
       outside.execute({
         args: call.args,
@@ -389,6 +420,7 @@ export class ToolRunner {
         ...(answers === undefined ? {} : { answers }),
       }),
     );
+
     return ctx.signal.aborted ? { kind: 'aborted' } : result;
   }
 
@@ -405,6 +437,7 @@ export class ToolRunner {
       return await work();
     } catch (error) {
       if (error instanceof OwnerDisabledError) throw error;
+
       return this.toolError(call, error, logger);
     }
   }
@@ -424,6 +457,7 @@ export class ToolRunner {
         caller: call.caller,
         ...(installationId === undefined ? {} : { installationId }),
       });
+
       return { kind: 'prepared', value };
     });
   }
@@ -450,7 +484,7 @@ export class ToolRunner {
 }
 
 /** The longest failure text the model reads; the log keeps it whole. */
-const FAILURE_TEXT_MAX_CHARS = 1_000;
+const FAILURE_TEXT_MAX_CHARS = 1000;
 
 /**
  * A failure's text as the model reads it — a subagent's failure, a tool that threw: masked, then cut to

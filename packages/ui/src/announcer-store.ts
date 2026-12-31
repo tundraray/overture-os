@@ -76,10 +76,13 @@ export function createAnnouncerStore(): AnnouncerStore {
         set((state) => ({ queue: [...state.queue, next] }));
         return;
       }
+
       batching = true;
+
       queueMicrotask(() => {
         batching = false;
       });
+
       set({ queue: [next] });
     },
   }));

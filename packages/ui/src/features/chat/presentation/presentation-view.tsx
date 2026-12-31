@@ -50,6 +50,7 @@ export function Card({
 export function LeafView({ block }: { block: Leaf }) {
   const t = useTranslations('chat.presentation');
   const format = useFormatter();
+
   switch (block.kind) {
     case 'text':
       return <p className="break-words whitespace-pre-wrap">{block.text}</p>;

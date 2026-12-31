@@ -383,6 +383,7 @@ export const ScriptCodeSchema = z
         message: `script is ${bytes} bytes in UTF-8; the limit is ${MAX_SCRIPT_BYTES}`,
       });
     }
+
     const hidden = HIDDEN_CHARACTER.exec(script);
     if (hidden) {
       ctx.addIssue({

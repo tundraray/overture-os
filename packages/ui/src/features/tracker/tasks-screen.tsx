@@ -54,7 +54,9 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
   const shown = list.data?.filter(
     (task) => filter === 'all' || task.state === filter,
   );
+
   useAnnounceFound(shown?.length, `${filter} ${q}`);
+
   // Rows a search brings in are not new refusals: only the whole list is watched.
   useAnnounceRefusals(
     q === ''
@@ -73,6 +75,7 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
   const search = (
     <SearchField label={t('search')} value={query} onChange={setQuery} />
   );
+
   return (
     <ListWithRecord
       list={
@@ -161,6 +164,7 @@ function useFocusAfterClose(taskId: string | null) {
   const openId = useRef(taskId);
   // The deleted task's row stays until the list is read again.
   const deletedId = useRef<string | null>(null);
+
   useEffect(() => {
     const closed = openId.current;
     openId.current = taskId;
@@ -169,9 +173,11 @@ function useFocusAfterClose(taskId: string | null) {
       closed === deletedId.current ||
       listRef.current === null ||
       !focusTableRow(listRef.current, closed)
-    )
+    ) {
       focusShellTarget('page-title', logger);
+    }
   }, [taskId, logger]);
+
   return { listRef, deletedId };
 }
 
@@ -179,13 +185,18 @@ function useFocusAfterClose(taskId: string | null) {
 function useAnnounceFound(count: number | undefined, choice: string): void {
   const { announcer } = useShellServices();
   const announced = useRef(choice);
+
   const announce = useEffectEvent(() => {
-    if (count !== undefined)
+    if (count !== undefined) {
       announcer.getState().announce('tracker.list.found', { count });
+    }
   });
+
   const read = count !== undefined;
+
   useEffect(() => {
     if (!read || announced.current === choice) return;
+
     announced.current = choice;
     announce();
   }, [read, choice]);
@@ -207,6 +218,7 @@ function OpenTask({
 }) {
   const t = useTranslations('tracker.task');
   const task = useLiveTask(id);
+
   const back = (
     <Button
       variant="ghost"
@@ -220,20 +232,23 @@ function OpenTask({
   );
 
   if (isNotFound(task.error)) return <ThreadNotice variant="task-not-found" />;
-  if (task.status === 'error')
+  if (task.status === 'error') {
     return (
       <>
         {back}
         <ThreadNotice variant="task-load-error" onRetry={task.reload} />
       </>
     );
-  if (task.data === undefined)
+  }
+  if (task.data === undefined) {
     return (
       <>
         {back}
         <TaskSkeleton />
       </>
     );
+  }
+
   return (
     <TaskPane
       task={task.data}

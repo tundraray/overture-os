@@ -73,14 +73,18 @@ async function readInherited(
 ): Promise<InheritedMessage[]> {
   const messages: InheritedMessage[] = [];
   let afterSeq: number | null = 0;
+
   while (afterSeq !== null) {
     const page = await api.getInherited(agentId, afterSeq);
+
     for (const entry of page.entries) {
       const message = toMessage(entry);
       if (message !== null) messages.push(message);
     }
+
     afterSeq = page.nextAfterSeq;
   }
+
   return messages;
 }
 
@@ -102,7 +106,9 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
 
   useEffect(() => {
     if (requested.current === agentId) return;
+
     requested.current = agentId;
+
     readInherited(apiClient, agentId).then(
       (messages) => setRead({ status: 'ready', messages }),
       (error: unknown) => {
@@ -110,6 +116,7 @@ export function InheritedHistory({ agentId }: { agentId: string }) {
           ...describeApiError(error),
           agentId,
         });
+
         setRead({ status: 'failed' });
       },
     );

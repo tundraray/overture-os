@@ -140,6 +140,7 @@ describe('storedMcpTools', () => {
         toolSettings: settings,
         newTools,
       }) ?? [];
+
     expect(tool).toMatchObject(expected);
   });
 });
@@ -171,6 +172,7 @@ describe('toMcpTool', () => {
         },
       },
     });
+
     expect(display.argLabels).toEqual({
       note: 'Note',
       message: 'Message',
@@ -242,6 +244,7 @@ describe('newToolsAfterRefresh', () => {
         toolSettings: settings,
         newTools: marked,
       }) ?? [];
+
     expect(newToolsAfterRefresh(before, refreshed)).toEqual(expected);
   });
 });
@@ -268,6 +271,7 @@ describe('mcpAppCallVerdict', () => {
       updatedAt: new Date(0),
     };
   }
+
   const allowed: ToolAccess = { kind: 'allowed', allows: () => true };
 
   it.each<[string, McpServerRow | undefined, ToolAccess, string]>([

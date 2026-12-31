@@ -72,6 +72,7 @@ export class IdentityUsersRepository {
       .select()
       .from(identityUsers)
       .where(eq(identityUsers.login, login));
+
     return row;
   }
 
@@ -80,8 +81,11 @@ export class IdentityUsersRepository {
       .insert(identityUsers)
       .values(user)
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_users insert returned no row');
+    }
+
     return row;
   }
 
@@ -103,8 +107,11 @@ export class IdentityUsersRepository {
           user.name === undefined ? { email: user.email } : { name: user.name },
       })
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_users upsert returned no row');
+    }
+
     return row;
   }
 
@@ -113,6 +120,7 @@ export class IdentityUsersRepository {
       .select()
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
+
     return row;
   }
 
@@ -122,6 +130,7 @@ export class IdentityUsersRepository {
       .select({ id: identityUsers.id })
       .from(identityUsers)
       .where(eq(identityUsers.assistantThreadId, threadId));
+
     return row?.id;
   }
 
@@ -131,6 +140,7 @@ export class IdentityUsersRepository {
       .select({ instructions: identityUsers.instructions })
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
+
     return row?.instructions;
   }
 
@@ -145,6 +155,7 @@ export class IdentityUsersRepository {
       })
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
+
     return row;
   }
 
@@ -156,6 +167,7 @@ export class IdentityUsersRepository {
       .select({ name: identityUsers.name, timeZone: identityUsers.timeZone })
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
+
     return row;
   }
 
@@ -181,6 +193,7 @@ export class IdentityUsersRepository {
       })
       .from(identityUsers)
       .where(eq(identityUsers.id, userId));
+
     return row;
   }
 
@@ -189,6 +202,7 @@ export class IdentityUsersRepository {
     userIds: string[],
   ): Promise<Pick<IdentityUserRow, 'id' | 'name' | 'email' | 'status'>[]> {
     if (userIds.length === 0) return [];
+
     return this.db.client
       .select({
         id: identityUsers.id,

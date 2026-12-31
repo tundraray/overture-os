@@ -21,24 +21,30 @@ import { logger } from '@/lib/logger';
 export default function DesktopConnectPage() {
   const t = useTranslations();
   const [failed, setFailed] = useState(false);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.hash.slice(1));
     let active = true;
+
     async function start() {
       const parsed = DesktopMcpReturnSchema.safeParse(
         params.size
           ? { ...Object.fromEntries(params), port: Number(params.get('port')) }
           : readDesktopConnect(),
       );
+
       if (!parsed.success) {
         logger.warn('desktop connect: refused', {
           reason: 'invalid_request',
           fields: parsed.error.issues.map(({ path }) => path.join('.')),
         });
+
         setFailed(true);
         return;
       }
+
       const request = parsed.data;
+
       try {
         rememberDesktopConnect(request);
         const address = await desktopConnectAddress(request);
@@ -59,15 +65,19 @@ export default function DesktopConnectPage() {
             ...describeApiError(error),
             errorName: error instanceof Error ? error.name : typeof error,
           });
+
           window.location.replace(desktopConnectResult(request, 'failed'));
         }
       }
     }
+
     void start();
+
     return () => {
       active = false;
     };
   }, []);
+
   return (
     <main className="grid min-h-svh place-items-center">
       <p role="status">

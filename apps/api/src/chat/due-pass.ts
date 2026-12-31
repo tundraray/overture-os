@@ -4,6 +4,6 @@
  */
 
 /** The delay between passes that left no work: under a minute, so a term comes in time. */
-export const DUE_PASS_PERIOD_MS = 5_000;
+export const DUE_PASS_PERIOD_MS = 5000;
 /** Due rows one pass claims; a full batch means work remains and the next pass runs at once. */
 export const DUE_PASS_BATCH = 20;

@@ -31,6 +31,7 @@ it('a cancelled edit comes back from its own notice, and leaving the conversatio
   const user = userEvent.setup();
   const services = createTestShellServices();
   const { editDrafts } = services;
+
   const tree = () => (
     <TestAppPlatform overrides={{ usePath }}>
       <ShellServicesContext.Provider value={services}>
@@ -39,14 +40,18 @@ it('a cancelled edit comes back from its own notice, and leaving the conversatio
       </ShellServicesContext.Provider>
     </TestAppPlatform>
   );
+
   const editAndCancel = async (typed: string): Promise<void> => {
     const editor = await openEditor('Saved text\n');
+
     act(() => {
       editDrafts.start(PLAN, { editor, baseVersion: 1, title: 'Plan' });
       typeAfter(editor.view, 'Saved text', typed);
     });
+
     act(() => editDrafts.cancel(PLAN));
   };
+
   const notices = () => screen.queryAllByText('Changes discarded');
   const { rerender } = render(tree());
 
@@ -57,9 +62,11 @@ it('a cancelled edit comes back from its own notice, and leaving the conversatio
   await waitFor(() => expect(notices()).toHaveLength(1));
 
   await user.click(screen.getByRole('button', { name: 'Bring them back' }));
+
   expect(editDrafts.getState().drafts[PLAN].editor.markdown()).toBe(
     'Saved text, second\n',
   );
+
   await waitFor(() => expect(notices()).toHaveLength(0));
 
   act(() => editDrafts.cancel(PLAN));

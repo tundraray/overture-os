@@ -30,10 +30,12 @@ export function mcpToolOf(
 }
 
 const path = z.object({ file_path: z.string() });
+
 const command = z.object({
   command: z.string(),
   description: z.string().optional(),
 });
+
 const search = z.object({ pattern: z.string(), path: z.string().optional() });
 
 /** The input of each known tool, only the fields a row shows. */
@@ -109,12 +111,14 @@ export function answersOf(
     questions.flatMap(({ question, options }, index) => {
       const id = questionId(index);
       const chosen = [values[id] ?? []].flat();
+
       const answer = [
         ...options.flatMap(({ label }) =>
           chosen.includes(optionLabel(label)) ? [label] : [],
         ),
         ...(other[id] === undefined ? [] : [other[id]]),
       ].join(', ');
+
       return answer === '' ? [] : [[question, answer]];
     }),
   );
@@ -151,47 +155,58 @@ const TASK_STATUS = {
 } as const;
 
 const TaskCreateSchema = z.object({ subject: z.string() });
+
 const TaskUpdateSchema = z.object({
   taskId: z.string(),
   subject: z.string().optional(),
   status: z.enum(['pending', 'in_progress', 'completed', 'deleted']).optional(),
 });
+
 const TaskCreatedSchema = z.object({ task: z.object({ id: z.string() }) });
 
 /** The program's task list, which its calls change one task at a time. */
 export function openTaskList() {
   /** By the call that creates a task until its result names the task. */
   const tasks = new Map<string, Task>();
+
   const call = (): CallBody => ({
     name: 'cli_tasks',
     args: { items: [...tasks.values()] },
   });
+
   return {
     /** The whole list after the call; `undefined` — the call does not change it. */
     change(tool: string, callId: string, input: unknown): CallBody | undefined {
       if (tool === 'TaskCreate') {
         const { data } = TaskCreateSchema.safeParse(input);
         if (!data) return undefined;
+
         tasks.set(callId, { text: data.subject, status: 'pending' });
         return call();
       }
       if (tool !== 'TaskUpdate') return undefined;
+
       const { data } = TaskUpdateSchema.safeParse(input);
       if (!data) return undefined;
+
       const { taskId, subject, status } = data;
       const known = tasks.get(taskId);
-      if (status === 'deleted') tasks.delete(taskId);
-      else
+      if (status === 'deleted') {
+        tasks.delete(taskId);
+      } else {
         tasks.set(taskId, {
           text: subject ?? known?.text ?? `#${taskId}`,
           status: status ? TASK_STATUS[status] : (known?.status ?? 'pending'),
         });
+      }
+
       return call();
     },
     created(callId: string, output: unknown): void {
       const task = tasks.get(callId);
       const { data } = TaskCreatedSchema.safeParse(output);
       if (!task || !data) return;
+
       tasks.delete(callId);
       tasks.set(data.task.id, task);
     },
@@ -206,6 +221,7 @@ function known(
   const read = <Name extends keyof typeof INPUTS>(name: Name) =>
     INPUTS[name].safeParse(input).data as
       z.infer<(typeof INPUTS)[Name]> | undefined;
+
   switch (tool) {
     case 'Bash':
     case 'PowerShell':
@@ -268,6 +284,7 @@ function known(
     case 'Write': {
       const args = read(tool);
       if (!args) return undefined;
+
       const file = shownPath(folder, args.file_path);
       return isOldFile(args.file_path)
         ? edit(file, 'update', signed('+', args.content).join('\n'))
@@ -336,11 +353,13 @@ function known(
 /** A call of a tool as a row of the feed; one Overture does not know, or with an unknown input, stays as it came. */
 export function callOf(tool: string, input: unknown, folder: string): CallBody {
   const mcp = mcpToolOf(tool);
-  if (mcp)
+  if (mcp) {
     return {
       name: 'cli_mcp',
       args: { ...mcp, args: shown(JSON.stringify(input)) },
     };
+  }
+
   return (
     known(tool, input, folder) ?? {
       name: 'cli_other',

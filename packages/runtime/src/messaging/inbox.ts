@@ -45,6 +45,7 @@ export function payloadTooLarge(
 ): RuntimeError | undefined {
   const bytes = jsonByteLength(payload);
   if (bytes <= maxBytes) return undefined;
+
   return new RuntimeError(
     'PAYLOAD_TOO_LARGE',
     `message payload is ${bytes} bytes, over ${maxBytes}`,
@@ -143,13 +144,16 @@ async function wakeChange(
         recipient.stepNo,
         QUESTION_TASK_TYPE,
       );
+
       return asksHuman ? undefined : wake;
     }
+
     const child = message.finishedChild;
     if (child === undefined || child.awaitedStep !== recipient.stepNo) {
       return undefined;
     }
     if (child.status !== completed) return wake;
+
     // Relies on READ COMMITTED: this statement takes a fresh snapshot after the parent's row was
     // written here (waiting for any other writer of it), so a sibling that ended in a transaction
     // that held the parent's row first is already counted finished.
@@ -157,6 +161,7 @@ async function wakeChange(
       recipient.taskId,
       recipient.stepNo,
     );
+
     return unfinished === 0 ? wake : undefined;
   }
   if (isFinished(recipient.status) && message.revive) {
@@ -166,6 +171,7 @@ async function wakeChange(
       fields: { result: null, failure: null, input: message.revivedInput },
     };
   }
+
   return undefined;
 }
 
@@ -202,20 +208,25 @@ export class Inbox {
     message: Omit<NewMessage, 'finishedChild'>,
   ): Promise<EnqueuedMessage> {
     const startedAt = Date.now();
+
     const fields = {
       taskId: message.recipientId,
       ownerId: message.ownerId,
       kind: message.kind,
       revive: message.revive ?? false,
     };
+
     try {
       const reserved = reservedKindProblem(message.kind);
       if (reserved !== undefined) throw new Error(reserved);
+
       const tooLarge = payloadTooLarge(
         message.payload,
         this.inboxPayloadMaxBytes,
       );
+
       if (tooLarge) throw tooLarge;
+
       const inserted = await withTxRetry(
         {
           db: this.db,
@@ -225,6 +236,7 @@ export class Inbox {
         },
         () => this.insertMessage(message),
       );
+
       this.logger.info('message enqueued', {
         ...fields,
         ...taskLogFields(inserted.recipient),
@@ -234,6 +246,7 @@ export class Inbox {
         woken: inserted.woken,
         durationMs: Date.now() - startedAt,
       });
+
       return { messageId: inserted.messageId, seq: inserted.seq };
     } catch (error) {
       this.logger.warn('message not enqueued', {
@@ -241,6 +254,7 @@ export class Inbox {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -269,19 +283,25 @@ export class Inbox {
         'TASK_NOT_FOUND',
         `Task ${message.recipientId} not found`,
       );
+
     const found = await this.taskRows.findOwned(
       message.recipientId,
       message.ownerId,
     );
+
     if (!found || found.type === QUESTION_TASK_TYPE) throw notFound();
+
     const recipient = await this.tasks.hold({
       taskId: found.taskId,
       from: TaskStatusSchema.options,
     });
+
     // Deleted while this message waited for the deletion: it must not revive the root.
     if (recipient?.deletedAt !== null) throw notFound();
+
     const messageId = randomUUID();
     const revive = message.revive ?? false;
+
     const seq = await this.repository.insert({
       messageId,
       recipientId: recipient.taskId,
@@ -289,6 +309,7 @@ export class Inbox {
       payload: message.payload,
       revive,
     });
+
     await this.tasks.signal(recipient);
 
     const wake = await wakeChange(this.taskRows, recipient, {
@@ -297,8 +318,11 @@ export class Inbox {
       wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });
-    if (wake === undefined)
+
+    if (wake === undefined) {
       return { messageId, seq, held: recipient, recipient, woken: false };
+    }
+
     const woken = await writeHeld(this.tasks, recipient, wake);
     return { messageId, seq, held: recipient, recipient: woken, woken: true };
   }
@@ -312,11 +336,14 @@ export class Inbox {
     messages: readonly StepMessage[],
   ): Promise<readonly StepMessage[]> {
     if (messages.length === 0) return [];
+
     const rows = await this.repository.markDelivered(
       task.taskId,
       messages.map((message) => message.messageId),
     );
+
     if (rows.length === 0) return [];
+
     await this.tasks.signal(task);
     const marked = new Set(rows.map((row) => row.messageId));
     return messages.filter((message) => marked.has(message.messageId));

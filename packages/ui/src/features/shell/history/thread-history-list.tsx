@@ -174,10 +174,12 @@ export function ThreadHistoryListView({
   const showArchivedNotice = useArchivedNotice();
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
+
   // The entry outlives `deleteOpen` so the dialog keeps its text through the exit animation.
   const [pendingDelete, setPendingDelete] = useState<ThreadListEntry | null>(
     null,
   );
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const deleteFinalFocus = useRef<HTMLElement | null>(null);
   // "Retry" unmounts while the list reloads: focus follows to the result.
@@ -188,6 +190,7 @@ export function ThreadHistoryListView({
   // "Restore" in the notice: the returned row's link takes focus once page 1 is drawn again, else the first link.
   const [restoredEntry, setRestoredEntry] = useState<string | null>(null);
   const groups = state.kind === 'ready' ? state.groups : undefined;
+
   const focusAfterRemoval = useFocusAfterRemoval({
     rootRef,
     groups,
@@ -196,17 +199,22 @@ export function ThreadHistoryListView({
 
   useEffect(() => {
     const root = rootRef.current;
-    if (restoredEntry === null || state.kind !== 'ready' || root === null)
+    if (restoredEntry === null || state.kind !== 'ready' || root === null) {
       return;
+    }
+
     setRestoredEntry(null);
     focusTargetAmong(root, [restoredEntry])?.focus();
   }, [restoredEntry, state]);
 
   useEffect(() => {
     if (!retryHadFocus.current || state.kind === 'loading') return;
+
     retryHadFocus.current = false;
+
     const selector =
       state.kind === 'ready' ? THREAD_LINK_SELECTOR : '[data-list-retry]';
+
     rootRef.current?.querySelector<HTMLElement>(selector)?.focus();
   }, [state.kind]);
 
@@ -215,7 +223,9 @@ export function ThreadHistoryListView({
     const idsBefore = idsBeforeKeyboardLoad.current;
     const root = rootRef.current;
     if (idsBefore === null || isLoadingMore || root === null) return;
+
     idsBeforeKeyboardLoad.current = null;
+
     const target = loadMoreFailed
       ? root.querySelector<HTMLElement>('[data-load-more-retry]')
       : rowsOf(root)
@@ -224,31 +234,38 @@ export function ThreadHistoryListView({
               !idsBefore.has(row.getAttribute(THREAD_ROW_ATTRIBUTE) ?? ''),
           )
           ?.querySelector<HTMLElement>(THREAD_LINK_SELECTOR);
+
     target?.focus();
   }, [isLoadingMore, loadMoreFailed]);
 
   const loadMore = (source: LoadMoreSource): void => {
     idsBeforeKeyboardLoad.current =
       source === 'keyboard' ? entryIdsOf(state) : null;
+
     pagination.onLoadMore(source);
   };
 
   const requestDelete = (entry: ThreadListEntry): void => {
     const root = rootRef.current;
+
     deleteFinalFocus.current =
       root === null ? null : actionsButtonOf(root, entry.id);
+
     setPendingDelete(entry);
     setDeleteOpen(true);
   };
 
   const confirmDelete = (): void => {
     if (pendingDelete === null) return;
+
     const root = rootRef.current;
+
     // The open thread hands focus to the route change; any other moves it to a neighbour picked before its row leaves.
     deleteFinalFocus.current =
       pendingDelete.id === openThreadId || root === null
         ? null
         : focusTargetAfterRemoval(root, [pendingDelete.id]);
+
     onDelete(pendingDelete);
   };
 
@@ -259,6 +276,7 @@ export function ThreadHistoryListView({
           .flatMap((group) => group.entries)
           .find((entry) => entry.id === pendingDelete.id) ?? pendingDelete)
       : pendingDelete;
+
   const restore = async (entry: ThreadListEntry): Promise<void> => {
     if (entry.remoteId === undefined) return;
     if (await archiving.restore(entry.remoteId)) setRestoredEntry(entry.id);
@@ -268,6 +286,7 @@ export function ThreadHistoryListView({
     // The library hides the row at once, before the server answers.
     focusAfterRemoval([entry])(1);
     if (!(await archiving.archive(entry))) return;
+
     showArchivedNotice(entry.title, () => void restore(entry));
   };
 
@@ -289,6 +308,7 @@ export function ThreadHistoryListView({
                 onRetry={(event) => {
                   retryHadFocus.current =
                     document.activeElement === event.currentTarget;
+
                   state.onRetry();
                 }}
               />
@@ -378,6 +398,7 @@ function NextPage({
       </div>
     );
   }
+
   return <ShowMoreButton onLoadMore={onLoadMore} />;
 }
 
@@ -386,6 +407,7 @@ function ShowMoreButton({
   onLoadMore,
 }: Pick<ThreadListPagination, 'onLoadMore'>) {
   const t = useTranslations('shell.list');
+
   const buttonRef = useLoadOnView<HTMLButtonElement>(
     () => onLoadMore('viewport'),
     SIDEBAR_SCROLL_SELECTOR,
@@ -451,25 +473,31 @@ export function ThreadHistoryList() {
   const loadMoreFailed = useShellStatus((s) => s.loadMoreFailed);
   const activityAt = useShellStatus((s) => s.activityAt);
   const titleWaiting = useShellStatus((s) => s.titleWaiting);
+
   // The beside conversation while its tab is selected and the panel shown: on screen as the main one is.
   const besideThreadId = useStore(services.panel, (s) => {
     const tab = selectedTabOf(s);
     return s.open && tab?.kind === 'beside' ? tab.threadId : null;
   });
+
   const besideInPanel = useStore(
     services.panel,
     (s) => besideTabOf(s)?.threadId ?? null,
   );
+
   const savedLevels = useShellStatus((s) => s.savedLevels);
   const access = useAccess();
+
   const defaultLevel = useStore(
     services.currentUser,
     (s) => s.user?.notificationLevel ?? null,
   );
+
   const assistantThreadId = useStore(
     services.currentUser,
     (s) => s.user?.assistant.threadId ?? null,
   );
+
   const permission = useStore(services.notifications, (s) => s.permission);
   const t = useTranslations('shell.thread');
   const enableNotifications = useEnableNotifications();
@@ -496,12 +524,15 @@ export function ThreadHistoryList() {
       assistantThreadId,
     ],
   );
+
   const pinned = useStore(services.places, (s) => s.pinned);
   const placedSections = useStore(services.places, (s) => s.sections);
+
   const groups = useMemo(
     () => groupThreads(entries, { pinned, sections: placedSections }, now),
     [entries, pinned, placedSections, now],
   );
+
   // The skeleton covers the first load and a retry after an error; a later reload keeps the list on screen.
   const hasError = loadError !== undefined && loadError !== null;
   const [listShown, setListShown] = useState(false);
@@ -510,15 +541,19 @@ export function ThreadHistoryList() {
 
   // Page 1 is re-read only while no later page was loaded after it: reload() drops pages 2+.
   const onePageLoaded = !useStore(services.places, (s) => s.nextPageLoaded);
+
   useEffect(() => {
     if (!onePageLoaded) return;
+
     const onVisibilityChange = () => {
       if (
         document.visibilityState === 'visible' &&
         !aui.threads.getState().isLoading
-      )
+      ) {
         void aui.threads.reload();
+      }
     };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () =>
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -534,51 +569,65 @@ export function ThreadHistoryList() {
       }),
     [aui],
   );
+
   useEffect(() => () => reads.cancel(), [reads]);
+
   useEffect(() => {
     if (!onePageLoaded) return;
+
     return services.live.onChange(
       { kinds: ['state', 'summary', 'deleted'] },
       () => void reads.request(),
     );
   }, [services, reads, onePageLoaded]);
+
   const requestRead = useEffectEvent(() => {
     if (onePageLoaded) void reads.request();
   });
+
   // Leaving a conversation takes its "new answer" off the row only once page 1 is read again.
   const previousMainThread = useRef(mainThreadId);
+
   useEffect(() => {
     if (previousMainThread.current === mainThreadId) return;
+
     previousMainThread.current = mainThreadId;
     requestRead();
   }, [mainThreadId]);
+
   // A branch from "Ask aside" has no message yet, so no live change announces it. The list may be off screen
   // while the panel folds the sidebar, so the check also runs when it mounts again.
   const isUnlisted = useEffectEvent(
     (threadId: string) => !entries.some((entry) => entry.remoteId === threadId),
   );
+
   useEffect(() => {
     if (besideInPanel !== null && isUnlisted(besideInPanel)) requestRead();
   }, [besideInPanel]);
 
   useEffect(() => {
     if (!focusOnRoot.current || pathname !== '/') return;
+
     focusOnRoot.current = false;
     focusAfterNewChat(logger);
   }, [pathname, logger]);
 
   // The fork opens like any conversation by its address, and its row joins the list there.
   const openBranch = useOpenBranch();
+
   const fork = (entry: ThreadListEntry): void => {
     if (entry.remoteId !== undefined) void openBranch(entry.remoteId);
   };
+
   // The panel of the conversation on screen takes it beside; nothing else in the list changes.
   const openBeside = (
     entry: ThreadListEntry,
     opener: HTMLElement | null,
   ): void => {
     if (entry.remoteId === undefined) return;
+
     const { panel } = services;
+
     panel.open(
       panel.getState().threadId,
       { kind: 'beside', threadId: entry.remoteId },
@@ -593,12 +642,15 @@ export function ThreadHistoryList() {
   ): Promise<void> => {
     const remoteId = entry.remoteId;
     if (remoteId === undefined) return;
+
     try {
       await services.apiClient.setNotificationLevel(remoteId, level);
+
       logger.info('thread notification level saved', {
         threadId: remoteId,
         level,
       });
+
       services.status.getState().saveLevel(remoteId, {
         level,
         listed: listedLevels.get(entry.id) ?? null,
@@ -609,6 +661,7 @@ export function ThreadHistoryList() {
         level,
         ...describeApiError(error),
       });
+
       toast.error(t('notificationsFailed'));
     }
   };
@@ -621,10 +674,12 @@ export function ThreadHistoryList() {
       deleteSection: services.places.deleteSection,
       moveSection: async (section, to) => {
         const moved = await services.places.moveSection(section.id, to);
-        if (moved)
+        if (moved) {
           services.announcer
             .getState()
             .announce('announce.sectionMoved', { name: section.name });
+        }
+
         return moved;
       },
     }),
@@ -634,6 +689,7 @@ export function ThreadHistoryList() {
   const restoreFromArchive = useRestoreFromArchive();
   const unarchiveThread = useUnarchiveThread();
   const archiveThread = useArchiveThread();
+
   const archiving = useMemo(
     (): ListArchiving => ({
       archive: archiveThread,
@@ -646,6 +702,7 @@ export function ThreadHistoryList() {
   const isOnScreen = (entry: ThreadListEntry): boolean =>
     entry.id === mainThreadId ||
     (entry.remoteId !== undefined && entry.remoteId === besideThreadId);
+
   const marksOf = (entry: ThreadListEntry) =>
     markItemsOf({
       state: entry.state,
@@ -660,13 +717,16 @@ export function ThreadHistoryList() {
   ): Promise<boolean> => {
     const remoteId = entry.remoteId;
     if (remoteId === undefined) return false;
+
     try {
       if (mark === 'read') await services.apiClient.markSeen(remoteId);
       else await services.apiClient.markUnread(remoteId);
+
       logger.info('[web-shell] thread mark saved', {
         threadId: remoteId,
         mark,
       });
+
       return true;
     } catch (error) {
       logger.error('[web-shell] thread mark failed', {
@@ -674,6 +734,7 @@ export function ThreadHistoryList() {
         mark,
         ...describeApiError(error),
       });
+
       return false;
     }
   };
@@ -690,10 +751,13 @@ export function ThreadHistoryList() {
   const updateTitle = async (entry: ThreadListEntry): Promise<void> => {
     const remoteId = entry.remoteId;
     if (remoteId === undefined) return;
+
     const notice = toast.loading(t('titleUpdating'));
+
     try {
       await services.apiClient.regenerateTitle(remoteId);
       toast.dismiss(notice);
+
       logger.info('[web-shell] thread title updated', {
         threadId: remoteId,
       });
@@ -702,9 +766,12 @@ export function ThreadHistoryList() {
         threadId: remoteId,
         ...describeApiError(error),
       });
+
       toast.error(t('titleFailed'), { id: notice });
+
       const setByHand =
         isApiRequestError(error) && error.code === 'TITLE_SET_BY_HAND';
+
       if (setByHand && onePageLoaded) void reads.request();
     }
   };
@@ -713,6 +780,7 @@ export function ThreadHistoryList() {
   // has answered; a refusal shows the row again.
   const deleteEntry = async (entry: ThreadListEntry): Promise<boolean> => {
     if (entry.id === mainThreadId) focusOnRoot.current = true;
+
     try {
       // oxlint-disable-next-line typescript/await-thenable
       await aui.threads.item({ id: entry.id }).delete();
@@ -725,15 +793,18 @@ export function ThreadHistoryList() {
           ...describeApiError(error),
         });
       }
+
       return false;
     }
   };
 
   // Each row goes the way of its menu's action; the adapter keeps quiet and the panel reports once.
   const quietly = (entry: ThreadListEntry): void => {
-    if (entry.remoteId !== undefined)
+    if (entry.remoteId !== undefined) {
       services.listAdapter.quiet(entry.remoteId);
+    }
   };
+
   const selectionActions: SelectionActions = {
     marksOf,
     archive: (entries) =>
@@ -745,8 +816,10 @@ export function ThreadHistoryList() {
       const restored = await eachOf(entries, async (entry) =>
         entry.remoteId === undefined ? false : unarchiveThread(entry.remoteId),
       );
+
       // Only the server knows where the conversations return; a failed read shows the list's own error.
       if (restored.length > 0) await aui.threads.reload();
+
       return restored;
     },
     delete: async (entries) =>

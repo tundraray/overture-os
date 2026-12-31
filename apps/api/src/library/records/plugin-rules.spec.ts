@@ -15,10 +15,12 @@ const members = [
   { id: B, pluginId: PLUGIN, deletedAt: null, versionId: B_V1 },
   { id: GONE, pluginId: PLUGIN, deletedAt: new Date(), versionId: GONE_V1 },
 ];
+
 const versions = [
   { id: A_V2, agentId: A },
   { id: B_V1, agentId: B },
 ];
+
 const previous: PluginContent = {
   records: [{ recordId: B, versionId: B_V1 }],
   servers: [],

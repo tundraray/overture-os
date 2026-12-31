@@ -25,6 +25,7 @@ const NEWEST_ENTRY = 'beside-conversation';
 function useShell(user: Partial<CurrentUser>) {
   const newsSeen: unknown[] = [];
   const tourDone: string[] = [];
+
   server.use(
     http.get(`${API}/api/auth/me`, () => HttpResponse.json(currentUser(user))),
     threadListHandler(() => HttpResponse.json(threadList([]))),
@@ -37,6 +38,7 @@ function useShell(user: Partial<CurrentUser>) {
       return new HttpResponse(null, { status: 204 });
     }),
   );
+
   return { newsSeen, tourDone };
 }
 
@@ -71,11 +73,13 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     const button = await screen.findByRole('button', {
       name: newsSeenId === null ? "What's new, new updates" : "What's new",
     });
+
     await user.click(button);
 
     expect(
       await screen.findByRole('dialog', { name: "What's new" }),
     ).toBeInTheDocument();
+
     await waitFor(() => expect(newsSeen).toEqual(saved));
     expect(button).toHaveAccessibleName("What's new");
   });
@@ -105,6 +109,7 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
       expect(tourDone).toEqual([]);
       return;
     }
+
     const tour = await screen.findByRole('dialog', { name: 'New chat' });
     await user.click(within(tour).getByRole('button', { name: 'Skip' }));
 
@@ -116,29 +121,36 @@ describe('chat-shell / news-and-tour - the "What\'s new" dot and the first-run t
     layOutTourAnchors();
     // Created before the release: no tour by itself, and no mark either.
     const { tourDone } = useShell({ createdAt: LONG_AGO, tourDone: false });
+
     server.use(
       http.get(`${API}/api/search`, () =>
         HttpResponse.json(searchResponse([])),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
     await screen.findByText('No chats yet');
 
     await user.keyboard('{Control>}k{/Control}');
+
     const palette = await screen.findByRole('dialog', {
       name: 'Command palette',
     });
+
     await user.type(within(palette).getByRole('combobox'), 'tour');
+
     await user.click(
       await screen.findByRole('option', { name: /Take the tour again/ }),
     );
+
     const tour = await screen.findByRole('dialog', { name: 'New chat' });
     await user.click(within(tour).getByRole('button', { name: 'Skip' }));
 
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'New chat' })).toBeNull(),
     );
+
     expect(tourDone).toEqual([]);
   });
 });

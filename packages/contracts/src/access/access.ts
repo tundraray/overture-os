@@ -201,9 +201,11 @@ export function sentReasoningLevel(
   const sorted = ascendingLevels(levels);
   const lowest = sorted[0];
   if (lowest === undefined) return 'off';
+
   const below = sorted.filter(
     (level) => levelRank(level) <= levelRank(requested),
   );
+
   return below.at(-1) ?? lowest;
 }
 
@@ -215,6 +217,7 @@ export function recommendedReasoningLevel(
   levels: readonly ModelReasoningLevel[],
 ): ReasoningLevel {
   if (levels.includes('medium')) return 'medium';
+
   return ascendingLevels(levels)[0] ?? 'off';
 }
 

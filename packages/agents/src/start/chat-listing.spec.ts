@@ -16,6 +16,7 @@ const PETYA = {
   name: 'Pete',
   disabled: false,
 };
+
 const LONG = 'x'.repeat(100);
 
 function header(

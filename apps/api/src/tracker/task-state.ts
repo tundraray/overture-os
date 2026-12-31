@@ -34,11 +34,14 @@ export function taskState({
     lastRun !== null && (ruleSetAt === null || lastRun.at > ruleSetAt)
       ? lastRun
       : null;
+
   if (run !== null && !run.answered && run.conversationOpen) {
     if (run.waitsForUser) return 'waiting_for_you';
+
     return run.failed && !run.working ? 'failed' : 'in_progress';
   }
   if (paused) return 'paused';
   if (nextRunAt !== null) return 'scheduled';
+
   return run?.answered === true ? 'done' : 'not_scheduled';
 }

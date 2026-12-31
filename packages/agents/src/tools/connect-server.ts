@@ -73,9 +73,11 @@ export function createConnectServerTool(deps: {
         const listed = caller.connectable.some(
           ({ server }) => server === args.server,
         );
+
         const card = listed
           ? await deps.accounts.connectCard(caller.ownerId, args.server)
           : undefined;
+
         logger.info('connection card reviewed', {
           agentId: caller.agentId,
           rootId: caller.rootId,
@@ -85,6 +87,7 @@ export function createConnectServerTool(deps: {
           outcome: card === undefined ? 'no_access' : 'card',
           mode: card?.mode,
         });
+
         return card === undefined
           ? refused(
               noAccessText(args.server),
@@ -122,10 +125,13 @@ export function connectMismatch(
   card: { readonly kind: string; readonly mode: McpPersonalMode | null },
   decision: ConnectDecision,
 ): string | null {
-  if (card.kind !== AGENTS_CONNECT_CONFIRMATION)
+  if (card.kind !== AGENTS_CONNECT_CONFIRMATION) {
     return decision.withToken ? `token on a ${card.kind} card` : null;
-  if (decision.withToken && card.mode !== McpServerModeSchema.enum.token)
+  }
+  if (decision.withToken && card.mode !== McpServerModeSchema.enum.token) {
     return 'token on a card of an oauth server';
+  }
   if (decision.approve && !decision.withToken) return 'approve without a token';
+
   return null;
 }

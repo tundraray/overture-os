@@ -102,5 +102,6 @@ export function ListWithRecord({
 export function PageFooter({ children }: { children: ReactNode }) {
   const slot = useContext(FooterSlotContext);
   if (slot === null) return null;
+
   return createPortal(children, slot);
 }

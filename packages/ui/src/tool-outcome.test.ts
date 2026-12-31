@@ -62,10 +62,13 @@ function rowOf({
           ]),
     ],
   });
+
   const part = feedMessages(feedViewOf(view))
     .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
     .find((candidate) => candidate.type === 'tool-call');
+
   if (part === undefined) throw new Error('no tool call in the feed');
+
   const artifact = part.artifact as ToolCallArtifact;
   return {
     outcome: outcomeOf({ artifact, toolName: part.toolName }),

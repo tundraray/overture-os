@@ -21,6 +21,7 @@ import { StateBadge } from '../../state-badge';
 import { useResource } from '../../use-resource';
 
 const EMPTY_VALUE = '—';
+
 const SKELETON_WIDTHS = [
   'w-full',
   'w-5/6',
@@ -66,6 +67,7 @@ export function ModelsSection() {
   const tErrors = useTranslations('errors');
   const read = useResource(models, 'my-models', 'account: access models');
   useReloadOnReconnect(read);
+
   const load: Load =
     read.status === 'ready' && read.data !== undefined
       ? { status: 'ready', data: read.data }
@@ -157,6 +159,7 @@ function ModelName({ row }: { row: MyModel }) {
 
 const headClass =
   'border-b border-border px-3 py-2 text-caption font-medium text-muted-foreground';
+
 const cellClass = 'border-b border-border px-3 py-2.5';
 const numberClass = 'text-right tabular-nums';
 
@@ -229,11 +232,13 @@ function ModelsTwoLines({ models }: { models: MyModel[] }) {
     <ul className="flex flex-col divide-y divide-border">
       {models.map((row) => {
         const values = valuesOf(row);
+
         const cells = [
           { label: t('spent'), value: values.spent },
           { label: t('quota'), value: values.quota },
           { label: t('remaining'), value: values.remaining },
         ];
+
         return (
           <li key={row.model} className="flex flex-col gap-0.5 py-3">
             <span className="text-ui font-medium break-words text-foreground">

@@ -33,11 +33,13 @@ function filesOf(entry: NewHistoryEntry): readonly FileSummary[] {
  */
 export function agentFiles({ own, inherited }: AgentFilesInput): FileSummary[] {
   const byId = new Map<string, FileSummary>();
+
   for (const entry of [...inherited, ...own]) {
     for (const file of filesOf(entry)) {
       if (!byId.has(file.id)) byId.set(file.id, file);
     }
   }
+
   return [...byId.values()];
 }
 
@@ -51,17 +53,21 @@ export function givenFiles(
 ): FileSummary[] | undefined {
   const byId = new Map(visible.map((file) => [file.id, file]));
   const given = new Map<string, FileSummary>();
+
   for (const id of ids) {
     const file = byId.get(id);
     if (file === undefined) return undefined;
+
     given.set(id, file);
   }
+
   return [...given.values()];
 }
 
 /** Who added a file, as the model reads it. */
 function addedByText(addedBy: ThreadFile['addedBy']): string {
   if (addedBy === null) return 'the user';
+
   return addedBy.chat ? 'the chat' : `agent "${addedBy.name}"`;
 }
 

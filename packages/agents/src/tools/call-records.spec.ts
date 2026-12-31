@@ -38,6 +38,7 @@ function sent(
 
 const PARTLY =
   'Some calls of the script may have been carried out: check before repeating them.';
+
 const LOST =
   'The run stopped while this call was in flight, so its answer was lost. Nobody rejected the call. ' +
   'The action may have been carried out. Do not repeat it before checking whether it was.';
@@ -60,7 +61,9 @@ describe('a sent call without a result closes by its kind and by what cut it off
           }
         : { outcome: 'unknown', resultText: LOST },
     );
+
     const [stopped] = interruptedResults([call], new Date(SENT_AT));
+
     expect(stopped?.content).toMatchObject(
       isRun
         ? {
@@ -70,16 +73,19 @@ describe('a sent call without a result closes by its kind and by what cut it off
           }
         : { outcome: 'unknown', text: LOST },
     );
+
     expect(stopped?.content.interruption).toBe(isRun ? 'stopped' : undefined);
   });
 
   // Red if a lost change of the user's folder reads as one that may simply be repeated.
   it("a sent action on the user's computer is unknown and sends the agent to its folder", () => {
     const call = sent('plugin__project_folder__write_file', null);
+
     const lost = lostEnding(
       { ...call, installationId: 'computer-1' },
       'restarted',
     );
+
     expect(lost.outcome).toBe('unknown');
     expect(lost.resultText).toContain('Check the project folder');
   });
@@ -89,10 +95,12 @@ describe('a sent call without a result closes by its kind and by what cut it off
       [{ ...sent('run_code', null), sentAt: null }],
       new Date(SENT_AT),
     );
+
     expect(closed?.content).toMatchObject({
       outcome: 'interrupted',
       text: null,
     });
+
     expect(closed?.content.interruption).toBeUndefined();
   });
 });
@@ -101,6 +109,7 @@ describe('a sent call without a result closes by its kind and by what cut it off
 // background gets it before its end.
 describe('the end of a code run tells the changes it made', () => {
   const run = sent('run_code', null, { class: 'write' });
+
   it.each<[string, CallState, CallEnding, string | null]>([
     [
       'a failed run',
@@ -132,6 +141,7 @@ describe('the end of a code run tells the changes it made', () => {
       append: async (_taskId: string, entries: readonly NewHistoryEntry[]) =>
         entries,
     } as unknown as History;
+
     const records = new CallRecords(
       history,
       { closeOpenOfRun: async () => {} } as unknown as CodeCallsRepository,

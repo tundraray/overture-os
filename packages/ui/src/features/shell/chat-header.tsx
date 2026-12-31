@@ -114,6 +114,7 @@ const ACTION = buttonVariants({
   size: 'sm',
   className: 'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:touch:size-10',
 });
+
 const ACTION_TEXT = 'max-sm:sr-only';
 const ACTION_ICON = 'sm:hidden';
 
@@ -245,7 +246,9 @@ export function ChatHeaderView({
       )}
     </ShellHeader>
   );
+
   if (!twoRows) return chrome;
+
   return (
     <>
       {chrome}
@@ -338,22 +341,26 @@ export function ChatHeader({
   const route = parseShellRoute(useAppPath());
   const threadTitle = useHeaderTitle();
   const routeTitle = ROUTE_TITLES[route.kind];
+
   const title: HeaderTitle =
     route.kind === 'notifications'
       ? { kind: 'text', text: tCentre('title'), pending: false }
       : routeTitle === undefined
         ? threadTitle
         : { kind: 'text', text: t(routeTitle), pending: false };
+
   const training = useFeedStoreSelector(
     useConversationFeed(),
     (state) => state.view?.training ?? null,
     null,
   );
+
   const cli = useFeedStoreSelector(
     useConversationFeed(),
     (state) => cliOf(state.view)?.executor ?? state.startingCli,
     null,
   );
+
   // "Progress and outcome" in place of the panel button: in a training's own conversation, whose view needs its
   // agent, and in a chat whose test run has its first round.
   const run =
@@ -449,6 +456,7 @@ function ProjectButton() {
   const projectId = useConversationProject() ?? null;
   const name = useProjectName(projectId);
   if (projectId === null || name === null) return null;
+
   const label = t('ofChat', { name });
   return (
     <WithTooltip label={label}>
@@ -476,12 +484,15 @@ function ProjectButton() {
  */
 function TrackerTaskCaption() {
   const t = useTranslations('tracker');
+
   const task = useFeedStoreSelector(
     useConversationFeed(),
     (state) => (state.view?.kind === 'thread' ? state.view.trackerTask : null),
     null,
   );
+
   if (task === null) return null;
+
   const caption = t('caption', { title: task.title });
   return (
     <WithTooltip label={caption}>
@@ -513,7 +524,9 @@ function ForksButton() {
     (state) => (state.view?.kind === 'thread' ? state.view.thread : null),
     null,
   );
+
   if (thread === null || thread.forkCount === 0) return null;
+
   return (
     <ForksMenu count={thread.forkCount}>
       <ForksList threadId={thread.id} forkCount={thread.forkCount} />
@@ -571,19 +584,23 @@ function useHeaderTitle(): HeaderTitle {
   const { view, routeThreadId } = useMainViewState();
   const mainItem = useAuiState(selectMainItem);
   const remoteId = mainItem?.remoteId;
+
   const titleWaiting = useShellStatus(
     (s) => remoteId !== undefined && Boolean(s.titleWaiting[remoteId]),
   );
 
   if (routeThreadId === undefined) return { kind: 'hidden' };
-  if (view.kind === 'not-found' || view.kind === 'load-error')
+  if (view.kind === 'not-found' || view.kind === 'load-error') {
     return { kind: 'empty' };
+  }
   if (
     view.kind === 'switching' ||
     mainItem === undefined ||
     remoteId !== routeThreadId
-  )
+  ) {
     return { kind: 'loading' };
+  }
+
   const title = mainItem.title?.trim() ?? '';
   return {
     kind: 'text',

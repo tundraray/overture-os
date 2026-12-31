@@ -164,8 +164,10 @@ async function isNew(start: Promise<unknown>): Promise<boolean> {
     await start;
     return true;
   } catch (error) {
-    if (error instanceof RuntimeError && error.code === 'TASK_EXISTS')
+    if (error instanceof RuntimeError && error.code === 'TASK_EXISTS') {
       return false;
+    }
+
     throw error;
   }
 }
@@ -188,14 +190,17 @@ function pageRequest(cursor: string | undefined): {
 } {
   const limit = THREAD_PAGE_SIZE + 1;
   if (cursor === undefined) return { limit };
+
   const position = decodeThreadCursor(cursor);
   return { limit, after: { at: new Date(position.u), rootId: position.i } };
 }
 
 /** The archive time of a root of the archive page: the page reads only archived roots. */
 function archivedAtOf(root: RootSession): Date {
-  if (root.archivedAt === null)
+  if (root.archivedAt === null) {
     throw new Error(`Root ${root.rootId} on the archive page is not archived`);
+  }
+
   return root.archivedAt;
 }
 
@@ -282,6 +287,7 @@ export class ConversationsService {
     { cursor, filter }: ThreadListQuery,
   ): Promise<ThreadListResponse> {
     if (filter === 'attention') return this.attention(ownerId, cursor);
+
     const { page, nextCursor } = pageOf(
       (await this.conversations.datePage(ownerId, pageRequest(cursor))).map(
         toRootSession,
@@ -289,6 +295,7 @@ export class ConversationsService {
       THREAD_PAGE_SIZE,
       (root) => threadPosition(root.updatedAt, root.rootId),
     );
+
     if (cursor !== undefined) {
       const item = await this.listItems(page);
       return {
@@ -300,9 +307,11 @@ export class ConversationsService {
         assistant: null,
       };
     }
+
     const placed = (await this.conversations.placedRoots(ownerId)).map(
       toRootSession,
     );
+
     const sections = await this.sectionRows.list(ownerId);
     const item = await this.listItems([...page, ...placed]);
     return {
@@ -332,6 +341,7 @@ export class ConversationsService {
   ): Promise<ThreadListResponse> {
     const after =
       cursor === undefined ? undefined : decodeAttentionCursor(cursor);
+
     const roots = (await this.conversations.roots(ownerId)).map(toRootSession);
     const item = await this.listItems(roots);
     const page = attentionPage(roots.map(item), after, ATTENTION_PAGE_SIZE);
@@ -356,6 +366,7 @@ export class ConversationsService {
       THREAD_PAGE_SIZE,
       (root) => threadPosition(archivedAtOf(root), root.rootId),
     );
+
     return { threads: page.map(toThreadSummary), nextCursor };
   }
 
@@ -367,6 +378,7 @@ export class ConversationsService {
     const roots = (
       await this.conversations.projectRoots(projectId, ownerId)
     ).map(toRootSession);
+
     return roots.map(await this.listItems(roots));
   }
 
@@ -385,6 +397,7 @@ export class ConversationsService {
         )
       ).map((row) => [row.rootId, row]),
     );
+
     return (root) => {
       const rootFacts = facts.get(root.rootId);
       return {
@@ -435,11 +448,13 @@ export class ConversationsService {
     await this.ownedOrdinary(threadId, ownerId);
     const tools = await this.resolvedTools(ownerId, edit?.tools);
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
+
     // The edit's snapshots are made anew, in new files; a refused fork leaves those files unsent.
     const edited =
       edit === undefined
         ? undefined
         : { ...edit, ...(await this.snapshots(ownerId, edit)) };
+
     const forked = await this.copies.fork({
       threadId,
       ownerId,
@@ -461,10 +476,14 @@ export class ConversationsService {
         ? {}
         : { boundary: { kind: 'through', throughSeq } }),
     });
-    if (forked.kind === 'not_a_message' || forked.kind === 'empty_edit')
+
+    if (forked.kind === 'not_a_message' || forked.kind === 'empty_edit') {
       throw httpError('VALIDATION_FAILED');
-    if (forked.kind === 'refused')
+    }
+    if (forked.kind === 'refused') {
       throw httpError('FORK_REFUSED', forked.reason);
+    }
+
     return this.get(forked.threadId, ownerId);
   }
 
@@ -507,7 +526,9 @@ export class ConversationsService {
     const exported = await this.conversationOps.exportFile(
       await this.owned(threadId, ownerId),
     );
+
     if (exported.kind === 'too_large') throw exportTooLarge(exported.limitMb);
+
     return exported;
   }
 
@@ -527,9 +548,12 @@ export class ConversationsService {
       text: file.toString('utf8'),
       titleSuffix,
     });
+
     if (imported.kind === 'invalid') throw httpError('IMPORT_INVALID');
-    if (imported.kind === 'file_too_large')
+    if (imported.kind === 'file_too_large') {
       throw importFileTooLarge(imported.fileName, imported.limitMb);
+    }
+
     return this.get(imported.threadId, ownerId);
   }
 
@@ -543,12 +567,15 @@ export class ConversationsService {
     title: string,
   ): Promise<ThreadSummary> {
     await this.ownedOrdinary(threadId, ownerId);
+
     const root = await this.conversationOps.renameRoot(
       threadId,
       ownerId,
       title,
     );
+
     if (root === undefined) throw httpError('THREAD_NOT_FOUND');
+
     return toThreadSummary(root);
   }
 
@@ -582,6 +609,7 @@ export class ConversationsService {
             reasoning:
               reasoning ?? (await this.recommendedLevel(ownerId, model)),
           };
+
     const sent = await this.db.transaction(async () =>
       (await this.sendKeys.claim(ownerId, sendKey))
         ? this.sendWithoutKey(
@@ -597,6 +625,7 @@ export class ConversationsService {
           )
         : undefined,
     );
+
     this.logger.info('conversation send', {
       sendKey,
       ownerId,
@@ -606,8 +635,9 @@ export class ConversationsService {
       mentions: message.mentions ?? [],
       screen: message.screen ?? null,
     });
+
     if (sent === undefined) return { messageId: null };
-    if (sent.untitled)
+    if (sent.untitled) {
       this.titles.ensure({
         threadId,
         ownerId,
@@ -615,6 +645,8 @@ export class ConversationsService {
           ? { first: { text: message.text, files: sent.files } }
           : {}),
       });
+    }
+
     return { messageId: sent.messageId };
   }
 
@@ -653,14 +685,18 @@ export class ConversationsService {
     } = {},
   ): Promise<SentMessage> {
     const target = await this.sendTarget(threadId, ownerId);
+
     const { files, tools } = await this.checkedParts(ownerId, {
       files: fileIds,
       tools: choices,
     });
+
     if (choosesTrainer(tools)) await this.training.checkTestRunStart(ownerId);
+
     const snapshots = await this.snapshots(ownerId, referred);
     const messageFiles = [...files, ...snapshots.files];
     const { trackerTaskId, fromAssistant, ...opening } = options;
+
     const delivered = await this.deliver(
       target,
       ownerId,
@@ -677,6 +713,7 @@ export class ConversationsService {
       },
       opening,
     );
+
     return { ...delivered, files };
   }
 
@@ -708,14 +745,17 @@ export class ConversationsService {
     if (!isUuid(threadId)) throw httpError('THREAD_NOT_FOUND');
     if ((await this.conversations.find(threadId)) === undefined) {
       const assistantOwner = await this.users.assistantOwner(threadId);
-      if (assistantOwner !== undefined && assistantOwner !== ownerId)
+      if (assistantOwner !== undefined && assistantOwner !== ownerId) {
         throw httpError('THREAD_NOT_FOUND');
+      }
+
       return {
         threadId,
         existing: undefined,
         assistant: assistantOwner === ownerId,
       };
     }
+
     const existing = await this.owned(threadId, ownerId);
     return {
       threadId,
@@ -738,6 +778,7 @@ export class ConversationsService {
   }> {
     const files = await this.files.ownSummaries(ownerId, fileIds);
     if (files === undefined) throw httpError('FILE_NOT_FOUND');
+
     return { files, tools: await this.resolvedTools(ownerId, tools) };
   }
 
@@ -784,26 +825,32 @@ export class ConversationsService {
     if (
       cliAgentId !== undefined &&
       (existing !== undefined || assistant || opening.choice !== undefined)
-    )
+    ) {
       throw httpError('VALIDATION_FAILED');
-    if (existing !== undefined && opening.choice !== undefined && !assistant)
+    }
+    if (existing !== undefined && opening.choice !== undefined && !assistant) {
       throw httpError('VALIDATION_FAILED');
+    }
     if (existing === undefined) {
-      if (opening.choice !== undefined)
+      if (opening.choice !== undefined) {
         await this.checkChoice(ownerId, opening.choice);
-      if (assistant && opening.projectId !== undefined)
+      }
+      if (assistant && opening.projectId !== undefined) {
         throw httpError('ASSISTANT_CONVERSATION');
+      }
       if (
         opening.projectId !== undefined &&
         (await this.projects.find(opening.projectId, ownerId)) === undefined
-      )
+      ) {
         throw httpError('PROJECT_NOT_FOUND');
+      }
       if (cliAgentId !== undefined) {
         const cli = await this.cliAccess.start(
           ownerId,
           cliAgentId,
           parts.installationId,
         );
+
         const start = this.starts.startCli({
           ...parts,
           ...cli,
@@ -816,10 +863,13 @@ export class ConversationsService {
           choice: cliChoice ?? { model: null, effort: null },
           projectId: opening.projectId,
         });
-        if (await isNew(start))
+
+        if (await isNew(start)) {
           return { messageId: null, created: true, untitled: false };
-      } else if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
-      else if (
+        }
+      } else if (cliChoice !== undefined) {
+        throw httpError('VALIDATION_FAILED');
+      } else if (
         await isNew(
           this.starts.start({
             agentId: threadId,
@@ -831,26 +881,40 @@ export class ConversationsService {
             ...(assistant ? { assistant } : {}),
           }),
         )
-      )
+      ) {
         return { messageId: null, created: true, untitled: !assistant };
+      }
     }
+
     // The id is taken: by the user's root (`start` lost to a simultaneous first send), or by a
     // task that is not their conversation, another user's included.
     const root = existing ?? (await this.owned(threadId, ownerId));
-    if (opening.projectId !== undefined && opening.projectId !== root.projectId)
+    if (
+      opening.projectId !== undefined &&
+      opening.projectId !== root.projectId
+    ) {
       throw httpError('VALIDATION_FAILED');
+    }
     if (root.executor === null) {
       if (cliChoice !== undefined) throw httpError('VALIDATION_FAILED');
-    } else await this.cliAccess.check(threadId, parts.installationId);
+    } else {
+      await this.cliAccess.check(threadId, parts.installationId);
+    }
+
     // A trainer's conversation: the check and the spend window commit with the message.
     const trainingRow = await this.trainings.find(threadId);
+
     const { messageId } = await this.db.transaction(async () => {
-      if (trainingRow !== undefined)
+      if (trainingRow !== undefined) {
         await this.training.admit(trainingRow, ownerId, 'message');
-      if (parts.fromAssistant)
+      }
+      if (parts.fromAssistant) {
         await this.conversations.setFollowedByAssistant(threadId, true);
-      if (cliChoice !== undefined)
+      }
+      if (cliChoice !== undefined) {
         await this.conversations.update(threadId, { cli: cliChoice });
+      }
+
       const { screen, ...rest } = parts;
       return this.control.send({
         agentId: threadId,
@@ -860,9 +924,11 @@ export class ConversationsService {
         context: { projectId: root.projectId, threadId, screen },
       });
     });
+
     await this.conversations.updateRoot(threadId, ownerId, {
       updatedAt: NOW_MS,
     });
+
     return {
       messageId,
       created: false,
@@ -883,12 +949,16 @@ export class ConversationsService {
     const { executor } = await this.owned(threadId, ownerId);
     // A CLI's model comes with a message, by the CLI's own name.
     if (executor !== null) throw httpError('VALIDATION_FAILED');
+
     await this.checkChoice(ownerId, choice);
+
     const saved = await this.conversations.updateRoot(threadId, ownerId, {
       nextModel: choice.model,
       nextReasoning: choice.reasoning,
     });
+
     if (!saved) throw httpError('THREAD_NOT_FOUND');
+
     return choice;
   }
 
@@ -914,6 +984,7 @@ export class ConversationsService {
     const refusal = await this.access.modelChoice(ownerId, choice, (names) =>
       this.providers.readiness(names),
     );
+
     if (refusal !== null) throw httpError('MODEL_REFUSED', refusal);
   }
 
@@ -951,24 +1022,30 @@ export class ConversationsService {
   async markAllSeen(ownerId: string): Promise<void> {
     const marked = await this.db.transaction(async () => {
       const roots = await this.conversations.roots(ownerId);
+
       const facts = await this.conversations.stateFacts(
         roots.map((root) => root.rootId),
         QUESTION_TASK_TYPE,
       );
+
       const unseen = facts.filter((rootFacts) => {
         const state = conversationState(rootFacts);
         return state === 'new_answer' || state === 'failed';
       });
+
       for (const { rootId } of unseen) {
         await this.conversations.markSeen(rootId, ownerId, undefined);
+
         await signalChange(this.signals, {
           ownerId,
           threadId: rootId,
           kind: 'summary',
         });
       }
+
       return unseen.length;
     });
+
     this.logger.info('conversations marked seen', { ownerId, marked });
   }
 
@@ -982,13 +1059,16 @@ export class ConversationsService {
       isUuid(threadId) &&
       (await this.db.transaction(async () => {
         if (!(await update())) return false;
+
         await signalChange(this.signals, {
           ownerId,
           threadId,
           kind: 'summary',
         });
+
         return true;
       }));
+
     if (!updated) throw httpError('THREAD_NOT_FOUND');
   }
 
@@ -1021,13 +1101,16 @@ export class ConversationsService {
   ): Promise<void> {
     await this.ownedOrdinary(threadId, ownerId);
     const sectionId = place.place === 'section' ? place.sectionId : null;
+
     await this.updateWithSummary(threadId, ownerId, async () => {
       if (
         sectionId !== null &&
         (!isUuid(sectionId) ||
           (await this.sectionRows.find(sectionId, ownerId)) === undefined)
-      )
+      ) {
         throw httpError('SECTION_NOT_FOUND');
+      }
+
       return this.conversations.updateRoot(threadId, ownerId, {
         pinnedAt: place.place === 'pinned' ? NOW_MS : null,
         sectionId,
@@ -1045,6 +1128,7 @@ export class ConversationsService {
     archived: boolean,
   ): Promise<void> {
     await this.ownedOrdinary(threadId, ownerId);
+
     await this.updateWithSummary(threadId, ownerId, () =>
       this.conversations.updateRoot(threadId, ownerId, {
         archivedAt: archived ? NOW_MS : null,
@@ -1062,14 +1146,18 @@ export class ConversationsService {
     pair: ToolPair,
   ): Promise<void> {
     await this.owned(threadId, ownerId);
+
     const changed = await this.db.transaction(async () => {
       if (!(await this.conversations.revokeTool(threadId, pair))) return false;
+
       await this.auditLog.record(
         conversationGrantEntry('revoked', { ownerId, rootId: threadId, pair }),
       );
+
       await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
       return true;
     });
+
     this.logger.info('conversation tool revoked', {
       threadId,
       ownerId,
@@ -1098,8 +1186,10 @@ export class ConversationsService {
   async retry(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
     const trainingRow = await this.trainings.find(threadId);
-    if (trainingRow !== undefined)
+    if (trainingRow !== undefined) {
       await this.training.admit(trainingRow, ownerId, 'retry');
+    }
+
     await this.control.retry({ agentId: threadId, ownerId });
   }
 
@@ -1116,8 +1206,11 @@ export class ConversationsService {
     installationId: string | null,
   ): Promise<void> {
     await this.owned(threadId, ownerId);
-    if ((await this.trainings.find(threadId)) !== undefined)
+
+    if ((await this.trainings.find(threadId)) !== undefined) {
       throw httpError('COMPACT_NOT_AVAILABLE');
+    }
+
     await this.cliAccess.check(threadId, installationId);
     await this.control.compact({ agentId: threadId, ownerId });
   }
@@ -1147,6 +1240,7 @@ export class ConversationsService {
     const owned = await this.owned(requestedThreadId, ownerId);
     const threadId = owned.rootId;
     const thread = toThreadSummary(owned);
+
     const [
       task,
       { agents: views, confirmations, scripts },
@@ -1178,17 +1272,23 @@ export class ConversationsService {
       this.delayedRows.listOfConversation(threadId, ownerId),
       this.modelCalls.sumTree(threadId),
     ]);
+
     const root = views.find((view) => view.agentId === threadId);
-    if (root === undefined || conversation === undefined)
+    if (root === undefined || conversation === undefined) {
       throw new Error(`Conversation ${threadId} has no view of its root`);
+    }
+
     const nextTurn = nextTurnOf(conversation);
     const opener = tracked.find(({ opened }) => opened);
+
     const decisions = confirmations.map((confirmation) =>
       toConfirmation(confirmation, views),
     );
+
     const rootDecisions = decisions.filter(
       (decision) => decision.agentId === threadId,
     );
+
     const [
       focusEntries,
       unavailableMentions,
@@ -1208,6 +1308,7 @@ export class ConversationsService {
       this.titledTools(conversation.grantedTools),
       this.cliAccess.view(conversation, installationId),
     ]);
+
     return {
       thread,
       projectId: owned.projectId,
@@ -1300,16 +1401,20 @@ export class ConversationsService {
         view.parentId === threadId &&
         view.origin?.builtinKey === TRAINER_BUILTIN_KEY,
     );
+
     const testRun =
       own.training === undefined && trainer !== undefined
         ? await this.trainings.find(trainer.agentId)
         : undefined;
-    if (testRun?.description == null)
+
+    if (testRun?.description == null) {
       return this.training.conversationTraining(own.training, {
         agentId: threadId,
         run: null,
         closedReason: own.closedReason,
       });
+    }
+
     return this.training.conversationTraining(testRun, {
       agentId: threadId,
       run: await testRunSummaryOf(this.views, this.training, testRun, ownerId),
@@ -1331,8 +1436,11 @@ export class ConversationsService {
       this.messageRows.answeredSinceCompaction(threadId),
       this.conversationOps.openDelegation(threadId),
     ]);
-    if (facts === undefined)
+
+    if (facts === undefined) {
       throw new Error(`Conversation ${threadId} has no state facts`);
+    }
+
     return isCompactable({
       working: isWorking(facts),
       rootStatus: root.status,
@@ -1365,9 +1473,12 @@ export class ConversationsService {
     choices: readonly ToolChoice[] = [],
   ): Promise<MessageTool[]> {
     const tools: MessageTool[] = [];
+
     // One after another: a send inside the caller's transaction shares its one client.
-    for (const choice of choices)
+    for (const choice of choices) {
       tools.push('id' in choice ? await this.chipOf(ownerId, choice) : choice);
+    }
+
     return tools;
   }
 
@@ -1386,8 +1497,10 @@ export class ConversationsService {
       resolved === null ||
       (resolved.kind === 'skill') !== (kind === 'skill') ||
       (resolved.kind !== 'skill' && !inRootLaunchSet(resolved))
-    )
+    ) {
       throw httpError('RECORD_NOT_FOUND');
+    }
+
     return { id: resolved.id, kind: resolved.kind, name: resolved.name };
   }
 

@@ -60,6 +60,7 @@ export class TokenLedger {
   async record(call: ModelCallRecord): Promise<RecordedCall> {
     const costUsd = callCostUsd(call.price, call.usage);
     const callId = randomUUID();
+
     await this.rows.insert({
       callId,
       ownerId: call.ownerId,
@@ -73,6 +74,7 @@ export class TokenLedger {
       purpose: call.purpose,
       calledAt: this.clock.now(),
     });
+
     this.logger.info('model call recorded', {
       callId,
       ownerId: call.ownerId,
@@ -82,6 +84,7 @@ export class TokenLedger {
       ...call.usage,
       costUsd,
     });
+
     return { callId, costUsd };
   }
 
@@ -106,6 +109,7 @@ export class TokenLedger {
       ownerId,
       monthWindowUtc(month),
     );
+
     return new Map(spent.map((row) => [row.model, Number(row.costUsd)]));
   }
 }

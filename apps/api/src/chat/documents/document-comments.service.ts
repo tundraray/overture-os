@@ -67,13 +67,16 @@ export class DocumentCommentsService {
   ): Promise<DocumentComment> {
     const commented = await this.writable(viewerId, documentId);
     const { item } = commented;
-    if (item.updatedAt.getTime() !== Date.parse(documentUpdatedAt))
+    if (item.updatedAt.getTime() !== Date.parse(documentUpdatedAt)) {
       throw httpError('DOCUMENT_VERSION_CONFLICT');
+    }
+
     const id = await this.rows.insert({
       ...comment,
       documentId: item.id,
       authorId: viewerId,
     });
+
     return this.shown(commented, id);
   }
 
@@ -87,12 +90,14 @@ export class DocumentCommentsService {
     const commented = await this.writable(viewerId, documentId);
     const comment = await this.comment(commented.item, commentId);
     if (comment.resolvedAt !== null) throw httpError('COMMENT_CLOSED');
+
     await this.rows.insert({
       documentId: commented.item.id,
       parentId: comment.id,
       authorId: viewerId,
       text,
     });
+
     return this.shown(commented, comment.id);
   }
 
@@ -105,9 +110,11 @@ export class DocumentCommentsService {
   ): Promise<DocumentComment> {
     const commented = await this.writable(viewerId, documentId);
     const comment = await this.comment(commented.item, commentId);
+
     await this.rows.update(comment.id, {
       resolvedAt: resolved ? new Date() : null,
     });
+
     return this.shown(commented, comment.id);
   }
 
@@ -125,15 +132,20 @@ export class DocumentCommentsService {
     const row = found(rows, id);
     if (row.text === null) throw httpError('COMMENT_CLOSED');
     if (!mayDelete(row, viewer)) throw httpError('ITEM_FORBIDDEN');
+
     const replies = (commentId: string) =>
       rows.filter((other) => other.parentId === commentId);
+
     if (replies(row.id).length > 0) {
       await this.rows.update(row.id, { text: null });
       return;
     }
+
     const parent = rows.find((other) => other.id === row.parentId);
+
     const lastOfDeleted =
       parent?.text === null && replies(parent.id).length === 1;
+
     await this.rows.delete(lastOfDeleted ? parent.id : row.id);
   }
 
@@ -153,12 +165,16 @@ export class DocumentCommentsService {
     const { item } = commented;
     const threadId = liveThreadId(item);
     if (threadId === null) throw httpError('THREAD_NOT_FOUND');
+
     const comment = await this.comment(item, commentId);
     const { text } = comment;
     if (text === null) throw httpError('COMMENT_CLOSED');
+
     return this.db.transaction(async () => {
-      if (!(await this.rows.markHanded(comment.id)))
+      if (!(await this.rows.markHanded(comment.id))) {
         throw httpError('COMMENT_CLOSED');
+      }
+
       await this.conversations.sendWithoutKey(threadId, item.ownerId, {
         text: commentMessage(language, {
           title: item.title,
@@ -171,6 +187,7 @@ export class DocumentCommentsService {
         }),
         installationId,
       });
+
       return this.shown(commented, comment.id);
     });
   }
@@ -185,6 +202,7 @@ export class DocumentCommentsService {
       documentId,
       needed,
     );
+
     return {
       item,
       viewer: { id: viewerId, isDocumentOwner: access === 'owner' },
@@ -198,8 +216,10 @@ export class DocumentCommentsService {
     needed: ItemAccessLevel = 'comment',
   ): Promise<Commented> {
     const commented = await this.opened(viewerId, documentId, needed);
-    if (await this.documents.readOnly(commented.item.rootId))
+    if (await this.documents.readOnly(commented.item.rootId)) {
       throw httpError('DOCUMENT_READ_ONLY');
+    }
+
     return commented;
   }
 
@@ -210,6 +230,7 @@ export class DocumentCommentsService {
   ): Promise<CommentRow> {
     const row = found(await this.rows.list(item.id), commentId);
     if (!isComment(row)) throw httpError('COMMENT_NOT_FOUND');
+
     return row;
   }
 
@@ -230,6 +251,7 @@ export class DocumentCommentsService {
     const { comments } = await this.view(commented);
     const comment = comments.find(({ id }) => id === commentId);
     if (comment === undefined) throw httpError('COMMENT_NOT_FOUND');
+
     return comment;
   }
 }
@@ -241,5 +263,6 @@ function found(
 ): DocumentCommentRow {
   const row = rows.find((candidate) => candidate.id === id);
   if (row === undefined) throw httpError('COMMENT_NOT_FOUND');
+
   return row;
 }

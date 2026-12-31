@@ -17,6 +17,7 @@ describe('Shell: opening a thread by URL', () => {
     server.use(threadListHandler(() => HttpResponse.json(threadList([]))));
     const fetchGate = deferred();
     const fetchStarted = deferred();
+
     server.use(
       http.get(`${API}/api/threads/x`, async () => {
         fetchStarted.resolve();
@@ -31,15 +32,20 @@ describe('Shell: opening a thread by URL', () => {
         );
       }),
     );
+
     // No handler for GET /api/threads/x/history or any POST: such a request fails the test (onUnhandledRequest: 'error').
     const requests: string[] = [];
+
     const recordRequest = ({ request }: { request: Request }) => {
       requests.push(`${request.method} ${new URL(request.url).pathname}`);
     };
+
     server.events.on('request:start', recordRequest);
+
     onTestFinished(() => {
       server.events.removeListener('request:start', recordRequest);
     });
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/x' });
 
@@ -50,6 +56,7 @@ describe('Shell: opening a thread by URL', () => {
     expect(
       await screen.findByRole('status', { name: 'Loading chat…' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByText('How can I help?')).toBeNull();
 
     const composer = screen.getByRole('textbox', { name: 'Message' });
@@ -57,14 +64,17 @@ describe('Shell: opening a thread by URL', () => {
     expect(composer).toHaveValue('Hello');
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
     await user.keyboard('{Enter}');
+
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
+
     expect(composer).toHaveValue('Hello');
     expect(requests.filter((entry) => entry.startsWith('POST '))).toEqual([]);
 
     // Act: release the 404
     fetchGate.resolve();
+
     const heading = await screen.findByRole('heading', {
       level: 1,
       name: 'Chat not found',
@@ -74,18 +84,23 @@ describe('Shell: opening a thread by URL', () => {
     expect(
       screen.getByText('It may have been deleted, or the link is wrong.'),
     ).toBeInTheDocument();
+
     const notice = screen.getByRole('region', { name: 'Chat not found' });
+
     expect(
       within(notice).getByRole('button', { name: 'New chat' }),
     ).toBeInTheDocument();
+
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
     expect(screen.queryByText('Thread not found')).toBeNull();
     expect(screen.queryByText('How can I help?')).toBeNull();
     expect(screen.queryByRole('status', { name: 'Loading chat…' })).toBeNull();
+
     const pageTitle = screen
       .getAllByRole('heading', { level: 1 })
       .find((h) => h !== heading);
+
     expect(pageTitle).toHaveTextContent('');
     expect(pageTitle).not.toHaveAttribute('aria-busy');
     expect(requests.filter((entry) => entry.startsWith('POST '))).toEqual([]);
@@ -96,6 +111,7 @@ describe('Shell: opening a thread by URL', () => {
     const listGate = deferred();
     const messagesStarted = deferred();
     const messagesGate = deferred();
+
     server.use(
       threadListHandler(async () => {
         await listGate.promise;
@@ -117,29 +133,37 @@ describe('Shell: opening a thread by URL', () => {
         );
       }),
     );
+
     const seenWelcome: string[] = [];
     const skeletonGoneEarly: string[] = [];
     const { container } = renderWithRuntime({ pathname: '/chat/x' });
+
     const record = () => {
       const text = container.textContent ?? '';
       if (text.includes('How can I help?')) seenWelcome.push(text);
-      if (!text.includes('Reply') && !text.includes('Loading chat…'))
+      if (!text.includes('Reply') && !text.includes('Loading chat…')) {
         skeletonGoneEarly.push(text);
+      }
     };
+
     record();
     const observer = new MutationObserver(record);
+
     observer.observe(container, {
       subtree: true,
       childList: true,
       characterData: true,
     });
+
     onTestFinished(() => observer.disconnect());
 
     // Act: the history load is in flight while the list is held; the history answers first, then the list
     await messagesStarted.promise;
+
     expect(
       await screen.findByRole('status', { name: 'Loading chat…' }),
     ).toBeInTheDocument();
+
     messagesGate.resolve();
     await screen.findByText('Reply');
     listGate.resolve();
@@ -158,6 +182,7 @@ describe('Shell: opening a thread by URL', () => {
   it("invalid history shows «Couldn't load the chat»; «Retry» loads the messages", async () => {
     // Arrange
     let messageCalls = 0;
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -170,11 +195,14 @@ describe('Shell: opening a thread by URL', () => {
       ),
       http.get(`${API}/api/threads/x/history`, () => {
         messageCalls += 1;
-        if (messageCalls === 1)
+
+        if (messageCalls === 1) {
           return HttpResponse.json({
             thread: { id: 'x' },
             entries: [{ seq: 1, kind: 'robot' }],
           });
+        }
+
         return HttpResponse.json(
           conversationWithTurns(threadSummary({ id: 'x', title: 'Report' }), [
             'Question',
@@ -183,6 +211,7 @@ describe('Shell: opening a thread by URL', () => {
         );
       }),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/x' });
 
@@ -195,15 +224,19 @@ describe('Shell: opening a thread by URL', () => {
     expect(
       screen.getByText('Check your connection and try again.'),
     ).toBeInTheDocument();
+
     const notice = screen.getByRole('region', {
       name: "Couldn't load the chat",
     });
+
     expect(
       within(notice).getByRole('button', { name: 'New chat' }),
     ).toBeInTheDocument();
+
     const retry = within(notice).getByRole('button', { name: 'Retry' });
     expect(screen.queryByText('How can I help?')).toBeNull();
     const history = screen.getByRole('navigation', { name: 'Chat history' });
+
     expect(
       within(history).getByRole('link', { name: 'Report' }),
     ).toHaveAttribute('href', '/chat/x');
@@ -216,9 +249,11 @@ describe('Shell: opening a thread by URL', () => {
     expect(messageCalls).toBe(2);
     expect(screen.getByText('Question')).toBeInTheDocument();
     expect(heading).not.toBeInTheDocument();
+
     expect(
       screen.queryByRole('heading', { name: "Couldn't load the chat" }),
     ).toBeNull();
+
     expect(
       within(history).getByRole('link', { name: 'Report' }),
     ).toBeInTheDocument();
@@ -231,6 +266,7 @@ describe('Shell: opening a thread by URL', () => {
     // Arrange: seq 1 «Question», 2 «Reply», 3 «One more question» (own), 4 «New reply»; seen through 2
     const thread = threadSummary({ id: 'x', title: 'Report' });
     const marks: unknown[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/x`, () => HttpResponse.json(thread)),
@@ -250,6 +286,7 @@ describe('Shell: opening a thread by URL', () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     renderWithRuntime({ pathname: '/chat/x' });
 
     // Act
@@ -259,6 +296,7 @@ describe('Shell: opening a thread by URL', () => {
     const follows = (text: string) =>
       divider.compareDocumentPosition(screen.getByText(text)) &
       Node.DOCUMENT_POSITION_FOLLOWING;
+
     expect(follows('New answer')).toBeTruthy();
     expect(follows('One more question')).toBeFalsy();
     await waitFor(() => expect(marks).toEqual([{ throughSeq: 4 }]));

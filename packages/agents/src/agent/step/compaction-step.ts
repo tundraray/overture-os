@@ -99,6 +99,7 @@ export async function overflowAfterCompaction(
   prelude?: StepPrelude,
 ): Promise<StepResult> {
   const startedAt = Date.now();
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, STEP_KIND, startedAt, 'fail', {
@@ -107,6 +108,7 @@ export async function overflowAfterCompaction(
       overflowed: session.overflowed,
     }),
   );
+
   return failResult({
     agent,
     ctx,
@@ -177,24 +179,29 @@ export async function runCompactionStep(
   // messages follow the compaction entry.
   const shown = previewEntries(view.lastSeq, prelude?.entries ?? []);
   const { threshold, outputRoom, estimate, window } = agent.compaction;
+
   const tail = tailBoundary({
     entries: [...view.entries, ...shown],
     threshold,
     outputRoom,
   });
+
   const summaryRequest = summaryRequestOf({
     estimate,
     askTokens: REQUEST_TOKENS,
     window,
     overflowed: session.overflowed,
   });
+
   // The setting is read when a long tool result is to be shown by its start; the history itself stays whole. A tail
   // whose last step passes its room is shown so in every call until the next compaction.
   const previewChars =
     summaryRequest === 'separate' || tail.oversized
       ? (await agent.promptBlocks.toolResultSettings()).previewChars
       : undefined;
+
   const tailPreviewChars = tail.oversized ? (previewChars ?? null) : null;
+
   ctx.logger.info('compaction asks for a summary', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -207,7 +214,9 @@ export async function runCompactionStep(
     reasoning: session.reasoning,
     previewChars: summaryRequest === 'separate' ? previewChars : null,
   });
+
   const reportPathOf = (agentId: string) => agent.reportPath(agentId);
+
   const messages =
     summaryRequest === 'ordinary'
       ? providerMessagesOf(view, shown, {
@@ -248,7 +257,9 @@ export async function runCompactionStep(
     purpose: callPurposeOf(STEP_KIND, request.attendance),
     verdict: agent.compaction.verdict,
   });
+
   const { manual } = agent.compaction;
+
   // A manual compaction ends in a wait unless the step delivers something else.
   const outcome =
     manual && ctx.messages.every((message) => message.kind === compact)
@@ -260,12 +271,15 @@ export async function runCompactionStep(
     prelude?.patch.turns ?? session.turns,
     ctx.messages,
   );
+
   const writePrelude = async (): Promise<readonly NewHistoryEntry[]> =>
     prelude === undefined ? [] : prelude.write();
 
   if (manual && result.kind !== 'answer') {
-    if (result.kind === 'not_started')
+    if (result.kind === 'not_started') {
       await auditRefusal(audit, ctx, session.model, result.verdict);
+    }
+
     return manualFailure({
       agent,
       ctx,
@@ -362,6 +376,7 @@ export async function runCompactionStep(
       tailPreviewChars,
     }),
   );
+
   return {
     outcome,
     commit: async () => {
@@ -387,6 +402,7 @@ export async function runCompactionStep(
         },
         ...delivered,
       ]);
+
       // No input size until the next call, and the next model step builds its start from the state then.
       await agent.conversationRows.update(ctx.taskId, {
         ...prelude?.patch,
@@ -420,6 +436,7 @@ function failedCompaction(input: {
   const { failuresSinceCompaction } = agent.compaction.facts;
   const forced = session.overflowed;
   const outcome = compactionFailureOutcome({ failuresSinceCompaction, forced });
+
   ctx.logger.warn('compaction failed: the summary was not taken', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -431,11 +448,13 @@ function failedCompaction(input: {
     forced,
     endsAgent: outcome === 'fail',
   });
+
   const writeEntries = async (): Promise<NewHistoryEntry[]> => [
     ...(await input.writePrelude()),
     failureEvent(reason),
     ...input.delivered,
   ];
+
   if (outcome === 'fail') {
     ctx.logger.info(
       'agent step finished',
@@ -443,6 +462,7 @@ function failedCompaction(input: {
         reason: FAILURE_REASONS.compaction_failed,
       }),
     );
+
     return failResult({
       agent,
       ctx,
@@ -453,6 +473,7 @@ function failedCompaction(input: {
       patch: input.patch,
     });
   }
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, STEP_KIND, input.startedAt, 'continue', {
@@ -460,10 +481,12 @@ function failedCompaction(input: {
       turns: input.patch.turns,
     }),
   );
+
   return {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await writeEntries());
+
       await agent.conversationRows.update(ctx.taskId, {
         ...input.patch,
         overflowed: false,
@@ -492,6 +515,7 @@ function manualFailure(input: {
   readonly patch: SessionPatch;
 }): StepResult {
   const { agent, ctx, reason } = input;
+
   ctx.logger.warn('manual compaction failed', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -500,6 +524,7 @@ function manualFailure(input: {
     reason,
     ...input.detail,
   });
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, STEP_KIND, input.startedAt, input.outcome, {
@@ -507,16 +532,19 @@ function manualFailure(input: {
       manual: true,
     }),
   );
+
   return {
     outcome: input.outcome,
     commit: async () => {
       const event = failureEvent(reason);
+
       await agent.history.append(ctx.taskId, [
         ...(await input.writePrelude()),
         // A manual compaction's failure carries `manual`.
         { ...event, content: { ...event.content, manual: true } },
         ...input.delivered,
       ]);
+
       await agent.conversationRows.update(ctx.taskId, input.patch);
     },
   };

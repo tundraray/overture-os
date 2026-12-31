@@ -40,17 +40,20 @@ export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 export function MemoryPage({ id, variant }: MemoryPageProps) {
   const t = useTranslations('library');
   const locale = LanguageSchema.parse(useLocale());
+
   const record = useResource(
     () =>
       variant === 'library' ? libraryApi.get(id) : systemLibraryApi.get(id),
     `${variant}:record:${id}`,
     'library',
   );
+
   const memory = useResource(
     () => libraryApi.memory(id),
     `memory:${id}`,
     'library',
   );
+
   useReloadOnReconnect(record);
   useReloadOnReconnect(memory);
   // The memory's first answer, kept so that a retry of a failed read keeps the header on screen.
@@ -94,6 +97,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   }
 
   const title = t('memory.title', { name: builtinName(record.data, locale) });
+
   const content = (
     <>
       {memory.data?.selfLearning === false && (
@@ -116,14 +120,17 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
       />
     </>
   );
+
   const page = (
     <>
       <MemoryHeader record={record.data} title={title} variant={variant} />
       <div className="flex min-w-0 flex-col gap-4">{content}</div>
     </>
   );
+
   // The panel's container holds its screens; the library page has its own narrow one.
   if (variant === 'panel') return page;
+
   return <PageContainer variant="narrow">{page}</PageContainer>;
 }
 

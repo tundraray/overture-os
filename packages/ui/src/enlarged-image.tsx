@@ -20,6 +20,7 @@ type Natural = { width: number; height: number };
  */
 function fitStyle(natural: Natural | null): CSSProperties | undefined {
   if (natural === null) return undefined;
+
   return {
     width: `min(100%, ${natural.width * MAX_UPSCALE}px)`,
     height: `min(100%, ${natural.height * MAX_UPSCALE}px)`,

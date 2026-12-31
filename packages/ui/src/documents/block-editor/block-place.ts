@@ -18,14 +18,19 @@ export function firstLineCentre(
 ): number | null {
   const rect = blockRect(view, pos);
   if (rect === null) return null;
+
   let first = node;
   let place = pos + 1;
+
   while (!first.isTextblock && first.firstChild !== null) {
     first = first.firstChild;
     place += 1;
   }
-  if (!first.isTextblock || first.type.spec.code)
+
+  if (!first.isTextblock || first.type.spec.code) {
     return rect.top + Math.min(rect.height / 2, NO_LINE_CENTRE_PX);
+  }
+
   const line = view.coordsAtPos(place);
   return (line.top + line.bottom) / 2;
 }
@@ -37,17 +42,23 @@ export function blockUnder(
   y: number,
 ): number | null {
   const text = view.dom.getBoundingClientRect();
+
   let dom = document.elementFromPoint(
     Math.min(Math.max(x, text.left + 1), text.right - 1),
     y,
   );
+
   if (dom === null || dom === view.dom || !view.dom.contains(dom)) return null;
-  while (dom.parentElement !== null && dom.parentElement !== view.dom)
+
+  while (dom.parentElement !== null && dom.parentElement !== view.dom) {
     dom = dom.parentElement;
+  }
+
   const pos = view.posAtDOM(
     view.dom,
     Array.prototype.indexOf.call(view.dom.childNodes, dom),
   );
+
   return view.state.doc.resolve(pos).nodeAfter === null ? null : pos;
 }
 
@@ -58,10 +69,13 @@ export function gapAt(
   y: number,
 ): { index: number; y: number } | null {
   const $pos = view.state.doc.resolve(pos);
+
   const rectOf = (index: number): DOMRect | null =>
     blockRect(view, $pos.posAtIndex(index));
+
   let low = 0;
   let high = $pos.parent.childCount;
+
   while (low < high) {
     const middle = (low + high) >> 1;
     const rect = rectOf(middle);
@@ -69,13 +83,16 @@ export function gapAt(
     if (y < rect.top + rect.height / 2) high = middle;
     else low = middle + 1;
   }
+
   const above = low === 0 ? null : rectOf(low - 1);
   const below = low === $pos.parent.childCount ? null : rectOf(low);
+
   const line =
     above === null
       ? below?.top
       : below === null
         ? above.bottom
         : (above.bottom + below.top) / 2;
+
   return line === undefined ? null : { index: low, y: line };
 }

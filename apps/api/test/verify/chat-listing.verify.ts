@@ -45,6 +45,7 @@ const ListingRecordSchema = z.object({
     durationMs: z.number(),
   }),
 });
+
 type ListingRecord = z.infer<typeof ListingRecordSchema>['fields'];
 
 /** The nearest-rank percentile `fraction` (0.5, 0.95). */
@@ -60,11 +61,13 @@ function listingsOf(
 ): ListingRecord[] {
   return lines.flatMap((line) => {
     let record: unknown;
+
     try {
       record = JSON.parse(line);
     } catch {
       return [];
     }
+
     const parsed = ListingRecordSchema.safeParse(record);
     return parsed.success && parsed.data.fields.ownerId === ownerId
       ? [parsed.data.fields]
@@ -86,31 +89,40 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
         workers: true,
         captureLog: true,
       });
+
       let roleId: string | undefined;
       /** The administrator and the user; his records go with him. */
       const users: string[] = [];
       let restoreBuiltins: (() => Promise<void>) | undefined;
       let restoreModels: (() => Promise<void>) | undefined;
+
       try {
         const task = 'UC-N1: hello';
         harness.model.completeText({ text: 'UC-N1' });
+
         harness.model.script({ task }, [], {
           thereafter: { text: 'Accepted.' },
         });
+
         const admin = await seedSuperAdmin(
           harness.app,
           `verify-admin-${randomUUID()}`,
         );
+
         users.push(admin.id);
+
         restoreModels = await useRunModels(harness.app, admin, {
           chat: { id: MODEL, ...HAIKU_TEST_PRICES },
         });
+
         restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
+
         const role = await allowRole(harness.app, admin, {
           name: 'chat-listing',
           models: [MODEL],
           servers: [],
         });
+
         roleId = role.id;
         const owner = await createUser(harness.app, admin);
         users.push(owner.id);
@@ -119,13 +131,16 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
         // Given: the user's hundred records, each with the longest description
         for (let index = 1; index <= AGENTS; index += 1) {
           const name = recordName(`UC-N1 agent ${index}`);
+
           await createRecord(harness.app, owner, {
             ...agentBody(name, { model: MODEL }),
             description: longDescription(name),
           });
         }
+
         for (let index = 1; index <= DEEP_AGENTS; index += 1) {
           const name = recordName(`UC-N1 deep agent ${index}`);
+
           await createRecord(harness.app, owner, {
             ...deepAgentBody(name, MODEL),
             description: longDescription(name),
@@ -135,12 +150,14 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
         // When: he writes to his chat round after round; every root step builds the listing once
         const api = chatApi(harness.app, owner);
         const thread = await api.createThread();
+
         for (
           let round = 1;
           round <= WARM_UP_ROUNDS + TIMED_ROUNDS;
           round += 1
         ) {
           await api.send(thread.id, round === 1 ? task : `UC-N1: ${round}`);
+
           await waitFor(
             () => api.history(thread.id),
             (view) =>
@@ -151,6 +168,7 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
             `the answer of round ${round}`,
           );
         }
+
         const builds = listingsOf(harness.log, owner.id);
         expect(builds).toHaveLength(WARM_UP_ROUNDS + TIMED_ROUNDS);
         const timed = builds.slice(WARM_UP_ROUNDS);
@@ -159,6 +177,7 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
         // Then: the listing saw the hundred records and ran past its budget; p95 is within the budget
         const [first] = timed;
         const p95Ms = percentile(durationsMs, 0.95);
+
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
           `UC-N1: the chat listing of a user with a hundred records ${JSON.stringify(
@@ -175,10 +194,13 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
           )}
 `,
         );
+
         expect(first?.visible ?? 0).toBeGreaterThanOrEqual(
           AGENTS + DEEP_AGENTS,
         );
+
         expect(first?.described ?? 0).toBeLessThan(AGENTS + DEEP_AGENTS);
+
         expect(p95Ms, 'listing p95, ms').toBeLessThanOrEqual(
           LISTING_P95_BUDGET_MS,
         );

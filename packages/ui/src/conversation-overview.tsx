@@ -80,16 +80,20 @@ function WaitingRow({
   const t = useTranslations();
   const format = useFormatter();
   const title = useWaitingTitle(decision, view);
+
   const source = waitingSource(
     useWaitingAsker(decision, askedByChat(decision, view)),
     decision,
     view,
   );
+
   const at = formatListTime(format, decision.createdAt);
+
   const asks =
     source === null
       ? undefined
       : t.markup(source.key, { ...source.values, link: (chunks) => chunks });
+
   return (
     <button
       type="button"
@@ -151,6 +155,7 @@ export function DocumentsWidget({
         >
           {(document) => {
             const at = formatListTime(format, document.updatedAt);
+
             const row = (
               <RowLine
                 icon={
@@ -163,7 +168,9 @@ export function DocumentsWidget({
                 aside={at}
               />
             );
+
             if (openDocument === null) return row;
+
             return (
               <button
                 type="button"
@@ -296,6 +303,7 @@ export function AgentsWidget({
         const running = agents.filter(
           (node) => shownStatus(node) === 'working',
         ).length;
+
         return running > 0 ? t('running', { count: running }) : null;
       }}
     >

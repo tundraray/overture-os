@@ -8,6 +8,7 @@ export function saveAgentTab(
   userId: string = currentUser().id,
 ): void {
   const tab: PanelTab = { kind: 'agent', ...agent };
+
   window.localStorage.setItem(
     panelStorageKey(userId, threadId),
     JSON.stringify({ tabs: [tab], selected: tabKey(tab), open: true }),

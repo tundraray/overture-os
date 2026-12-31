@@ -84,12 +84,14 @@ const SESSION_TOOLS = [
   'save_file',
   'run_code',
 ];
+
 /** The run's tools as the model names them; the registry keeps a server's tools sorted by name. */
 const LOGS_TOOLS = [
   `mcp__${LOGS_SERVER}__aggregate_logs`,
   `mcp__${LOGS_SERVER}__get_trace`,
   `mcp__${LOGS_SERVER}__search_logs`,
 ];
+
 const BACKOFFICE_TOOLS = [
   `mcp__${BACKOFFICE_SERVER}__create_incident_note`,
   `mcp__${BACKOFFICE_SERVER}__get_order`,
@@ -97,14 +99,17 @@ const BACKOFFICE_TOOLS = [
   `mcp__${BACKOFFICE_SERVER}__search_sent_mail`,
   `mcp__${BACKOFFICE_SERVER}__send_mail`,
 ];
+
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 const SEARCH_ORDERS = `mcp__${BACKOFFICE_SERVER}__search_orders`;
 const SEARCH_TICKETS = `mcp__${TRACKER_SERVER}__search_tickets`;
+
 const TRACKER_TOOLS = [
   SEARCH_TICKETS,
   `mcp__${TRACKER_SERVER}__show_ticket_card`,
   `mcp__${TRACKER_SERVER}__suggest_meeting_slots`,
 ];
+
 /** The tool the fixture gains in step 7 (`control.addTool`), and its name in the model's set. */
 const ADDED_TOOL = 'count_errors';
 const ADDED_TOOL_NAME = `mcp__${LOGS_SERVER}__${ADDED_TOOL}`;
@@ -114,10 +119,12 @@ const TRACE_ANYA = { traceId: 'a'.repeat(32) };
 const TRACE_BORIS = { traceId: 'b'.repeat(32) };
 const TRACE_GLEB = { traceId: 'c'.repeat(32) };
 const TRACE_AFTER_DISABLE = { traceId: 'd'.repeat(32) };
+
 const ORDERS_WINDOW = {
   from: '2026-09-15T10:00:00.000Z',
   to: '2026-09-15T10:15:00.000Z',
 } as const;
+
 const ORDERS_ANYA = { ...ORDERS_WINDOW, pageSize: 1 };
 const ORDERS_BORIS = { ...ORDERS_WINDOW, pageSize: 2 };
 const ORDERS_GLEB = { ...ORDERS_WINDOW, pageSize: 3 };
@@ -156,10 +163,13 @@ function byMessage(turns: Turns): ReplyFromInput {
   return (messages) => {
     const last = conversationMessages(messages).at(-1);
     if (last?.role !== 'user') return TURN_DONE;
+
     const text = typedText(last.content);
     const answer = turns[text];
-    if (answer === undefined)
+    if (answer === undefined) {
       throw new Error(`No scripted answer to the message "${text}"`);
+    }
+
     return answer;
   };
 }
@@ -184,15 +194,19 @@ async function startUser(
   },
 ): Promise<User> {
   const turns = { [input.task]: TURN_DONE, ...input.turns };
+
   const script = model.script({ task: input.task }, [], {
     thereafter: byMessage(turns),
   });
+
   await setRootRecord(harness.library, input.root);
+
   const { agentId } = await harness.sessions.start({
     ownerId: input.ownerId,
     prompt: input.task,
     description: input.task,
   });
+
   const user = { ownerId: input.ownerId, agentId, script, turns };
   await turnEnded(harness, user, modelCallsOf(turns[input.task]));
   return user;
@@ -223,15 +237,19 @@ async function turn(
   text: string,
 ): Promise<RecordedModelCall> {
   const before = user.script.calls.length;
+
   await harness.sessions.send({
     agentId: user.agentId,
     ownerId: user.ownerId,
     text,
   });
+
   await turnEnded(harness, user, before + modelCallsOf(user.turns[text]));
   const first = user.script.calls[before];
-  if (first === undefined)
+  if (first === undefined) {
     throw new Error(`The turn "${text}" made no model call`);
+  }
+
   return first;
 }
 
@@ -249,12 +267,14 @@ async function turnWithoutSignIn(
       (card) =>
         card.kind === AGENTS_CONNECT_CONFIRMATION && card.status === 'open',
     );
+
   const decline = async () => {
     const [card] = await waitFor(
       openCards,
       (cards) => cards.length > 0,
       `the connection card of the turn "${text}"`,
     );
+
     expect(
       await harness.sessions.resolveConfirmation({
         decisionId: card?.decisionId ?? '',
@@ -263,6 +283,7 @@ async function turnWithoutSignIn(
       }),
     ).toEqual({ outcome: 'resolved' });
   };
+
   await Promise.all([turn(harness, user, text), decline()]);
 }
 
@@ -276,6 +297,7 @@ async function auditOf(
     .select({ ownerId: conversations.ownerId })
     .from(conversations)
     .where(eq(conversations.id, agentId));
+
   const rows = await toolCallRowsOf(harness.db, agentId);
   return rows.map((row) =>
     [
@@ -304,8 +326,11 @@ function returnedBy(
       candidate.kind === 'tool_result' &&
       candidate.content.callId === runCallId,
   );
-  if (entry?.kind !== 'tool_result')
+
+  if (entry?.kind !== 'tool_result') {
     throw new Error(`The history holds no result of call ${runCallId}`);
+  }
+
   return JSON.parse(entry.content.text ?? '') as unknown;
 }
 
@@ -333,11 +358,14 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
       const gleb = await newUser();
       const admin = await newUser();
       const everyServer = testRecord('every-server', { servers: ['*'] });
+
       const namedServers = testRecord('named-servers', {
         servers: [LOGS_SERVER, BACKOFFICE_SERVER, GHOST_SERVER],
       });
+
       const fixture = createFixtureFiles('mcp-connect');
       const model = createScriptedModel();
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -347,7 +375,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           [boris]: [LOGS_SERVER, BACKOFFICE_SERVER, GHOST_SERVER],
         },
       });
+
       const { control } = harness.fixtureProcess;
+
       try {
         const anyaAgent = await startUser(harness, model, {
           ownerId: anya,
@@ -368,6 +398,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
+
         const borisAgent = await startUser(harness, model, {
           ownerId: boris,
           root: namedServers,
@@ -380,11 +411,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             [AFTER_DISCONNECT]: TURN_DONE,
           },
         });
+
         // An agent that declares servers has `connect_server` whether or not there is one to connect
         expect(availableTools(anyaAgent.script.calls[0])).toEqual([
           ...SESSION_TOOLS,
           CONNECT_SERVER_TOOL,
         ]);
+
         expect(availableTools(borisAgent.script.calls[0])).toEqual([
           ...SESSION_TOOLS,
           CONNECT_SERVER_TOOL,
@@ -396,31 +429,38 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           mode: 'shared',
           sharedToken: FIXTURE_SHARED_TOKEN,
         });
+
         expect(
           availableTools(await turn(harness, anyaAgent, READ_LOGS)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
+
         expect(
           availableTools(await turn(harness, borisAgent, READ_LOGS)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
+
         expect(journalLines(fixture.callLog)).toEqual([
           'logs shared get_trace',
           'logs shared get_trace',
         ]);
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'get_trace',
             args: TRACE_ANYA,
           }),
         ).toHaveLength(1);
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'get_trace',
             args: TRACE_BORIS,
           }),
         ).toHaveLength(1);
+
         expect(await auditOf(harness, anyaAgent.agentId)).toEqual([
           `${anya} ${LOGS_SERVER}/get_trace success`,
         ]);
+
         expect(await auditOf(harness, borisAgent.agentId)).toEqual([
           `${boris} ${LOGS_SERVER}/get_trace success`,
         ]);
@@ -430,17 +470,20 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           url: harness.fixtureProcess.oauthUrl('backoffice'),
           mode: 'oauth',
         });
+
         const adminConnected = await connectAccount(
           harness,
           admin,
           BACKOFFICE_SERVER,
           { account: 'admin', isAdmin: true },
         );
+
         expect([
           adminConnected.outcome,
           adminConnected.server,
           adminConnected.target,
         ]).toEqual(['connected', BACKOFFICE_SERVER, 'admin']);
+
         expect(adminConnected.change?.added).toEqual([
           'create_incident_note',
           'get_order',
@@ -448,22 +491,27 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           'search_sent_mail',
           'send_mail',
         ]);
+
         expect(
           availableTools(await turn(harness, anyaAgent, LOOK_AT_BACKOFFICE)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
+
         expect(
           (await harness.sessions.get(anyaAgent.agentId, anya)).status,
         ).not.toBe('failed');
+
         expect(
           (await harness.agents.mcpAccounts.connections(anya)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} needs_auth`]);
+
         // the servers Anna may use are of any mode, not only `oauth`
         expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
           BACKOFFICE_SERVER,
           LOGS_SERVER,
         ]);
+
         for (const [ownerId, account] of [
           [anya, 'anya'],
           [boris, 'boris'],
@@ -480,11 +528,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         const anyaHeld = fixture.latch('anya-backoffice-call');
         fixture.setFaults([holdCall('search_orders', ORDERS_ANYA, anyaHeld)]);
         const anyaCallsBefore = anyaAgent.script.calls.length;
+
         await harness.sessions.send({
           agentId: anyaAgent.agentId,
           ownerId: anya,
           text: READ_BACKOFFICE,
         });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -494,6 +544,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           (calls) => calls.length === 1,
           "Anna's back-office call to reach the fixture",
         );
+
         expect(
           availableTools(await turn(harness, borisAgent, READ_BACKOFFICE)),
         ).toEqual([
@@ -502,12 +553,15 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ...LOGS_TOOLS,
           CONNECT_SERVER_TOOL,
         ]);
+
         expect(
           (await harness.runtime.tasks.get(anyaAgent.agentId, anya)).status,
         ).toBe('running');
+
         anyaHeld.release();
         await turnEnded(harness, anyaAgent, anyaCallsBefore + 2);
         fixture.setFaults([]);
+
         expect(availableTools(anyaAgent.script.calls[anyaCallsBefore])).toEqual(
           [
             ...SESSION_TOOLS,
@@ -516,25 +570,31 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             CONNECT_SERVER_TOOL,
           ],
         );
+
         const anyaOrders = fixtureCallsOf(fixture.callLog, {
           tool: 'search_orders',
           args: ORDERS_ANYA,
         });
+
         const borisOrders = fixtureCallsOf(fixture.callLog, {
           tool: 'search_orders',
           args: ORDERS_BORIS,
         });
+
         expect(
           anyaOrders.map(
             (entry) => `${entry.source} ${entry.account} ${entry.mode}`,
           ),
         ).toEqual(['backoffice anya wait_for_file']);
+
         expect(
           borisOrders.map(
             (entry) => `${entry.source} ${entry.account} ${entry.mode}`,
           ),
         ).toEqual(['backoffice boris null']);
+
         expect(anyaOrders[0]?.tokenId).not.toBe(borisOrders[0]?.tokenId);
+
         expect(
           journalLines(fixture.callLog).filter((line) =>
             line.startsWith('backoffice'),
@@ -543,29 +603,35 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           'backoffice anya search_orders',
           'backoffice boris search_orders',
         ]);
+
         expect(await auditOf(harness, anyaAgent.agentId)).toEqual([
           `${anya} ${LOGS_SERVER}/get_trace success`,
           `${anya} ${BACKOFFICE_SERVER}/search_orders success`,
         ]);
+
         expect(await auditOf(harness, borisAgent.agentId)).toEqual([
           `${boris} ${LOGS_SERVER}/get_trace success`,
           `${boris} ${BACKOFFICE_SERVER}/search_orders success`,
         ]);
 
         await harness.agents.mcpAccounts.disconnect(anya, BACKOFFICE_SERVER);
+
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISCONNECT)),
         ).toEqual([...SESSION_TOOLS, ...LOGS_TOOLS, CONNECT_SERVER_TOOL]);
+
         expect(
           (await harness.agents.mcpAccounts.connections(anya)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} needs_auth`]);
+
         expect(
           (await harness.agents.mcpAccounts.connections(boris)).map(
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} connected`]);
+
         expect(
           availableTools(await turn(harness, borisAgent, AFTER_DISCONNECT)),
         ).toEqual([
@@ -576,15 +642,19 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         ]);
 
         const journalBeforeGleb = readFixtureLog(fixture.callLog).length;
+
         const statsBeforeGleb = [
           await control.stats('anya'),
           await control.stats('boris'),
         ];
+
         const glebRequests: ScriptedToolCall[] = [
           { tool: GET_TRACE, args: TRACE_GLEB },
           { tool: SEARCH_ORDERS, args: ORDERS_GLEB },
         ];
+
         const glebTask = 'Gleb reads what he may not';
+
         const glebScript = model.script({ task: glebTask }, [
           {
             calls: [
@@ -601,27 +671,35 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           },
           { text: 'nothing was read' },
         ]);
+
         await setRootRecord(harness.library, everyServer);
+
         const { agentId: glebAgentId } = await harness.sessions.start({
           ownerId: gleb,
           prompt: glebTask,
           description: glebTask,
         });
+
         await glebScript.called(2);
         await waitForTaskStatus(harness, glebAgentId, gleb, 'waiting');
+
         expect(availableTools(glebScript.calls[0])).toEqual([
           ...SESSION_TOOLS,
           CONNECT_SERVER_TOOL,
         ]);
+
         const glebRunId = glebScript.calls[0]?.toolCallIds[2] ?? '';
+
         expect(await auditOf(harness, glebAgentId)).toEqual([
           `${gleb} ${GET_TRACE} refused tool_not_in_definition`,
           `${gleb} ${SEARCH_ORDERS} refused tool_not_in_definition`,
           `${gleb} run_code success`,
         ]);
+
         expect(
           returnedBy(await historyOf(harness, glebAgentId, gleb), glebRunId),
         ).toEqual(['refused no_access', 'refused no_access']);
+
         expect(
           (await codeCallRowsOf(harness.db, glebAgentId, glebRunId)).map(
             (row) =>
@@ -631,7 +709,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           `1 ${LOGS_SERVER}/get_trace refused no_access`,
           `2 ${BACKOFFICE_SERVER}/search_orders refused no_access`,
         ]);
+
         expect(readFixtureLog(fixture.callLog)).toHaveLength(journalBeforeGleb);
+
         expect(
           harness.logs.filter(
             (record) =>
@@ -639,20 +719,24 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
               record.fields.ownerId === gleb,
           ),
         ).toEqual([]);
+
         expect([
           await control.stats('anya'),
           await control.stats('boris'),
         ]).toEqual(statsBeforeGleb);
 
         await control.addTool({ source: 'logs', name: ADDED_TOOL });
+
         const refreshed = await harness.agents.mcp.refreshTools(
           LOGS_SERVER,
           admin,
         );
+
         expect([refreshed.added, refreshed.removed]).toEqual([
           [ADDED_TOOL],
           [],
         ]);
+
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_REFRESH)),
         ).toEqual([
@@ -663,23 +747,30 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           `mcp__${LOGS_SERVER}__search_logs`,
           CONNECT_SERVER_TOOL,
         ]);
+
         await harness.agents.mcp.update(LOGS_SERVER, { enabled: false });
+
         expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
           BACKOFFICE_SERVER,
         ]);
+
         const journalBeforeDisabled = readFixtureLog(fixture.callLog).length;
+
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISABLE)),
         ).toEqual([...SESSION_TOOLS, CONNECT_SERVER_TOOL]);
+
         expect((await auditOf(harness, anyaAgent.agentId)).at(-1)).toBe(
           `${anya} ${GET_TRACE} refused tool_not_in_definition`,
         );
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'get_trace',
             args: TRACE_AFTER_DISABLE,
           }),
         ).toEqual([]);
+
         expect(readFixtureLog(fixture.callLog)).toHaveLength(
           journalBeforeDisabled,
         );
@@ -708,6 +799,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
       const fixture = createFixtureFiles('mcp-connect');
       const model = createScriptedModel();
       const refusedOwners: string[] = [];
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -718,7 +810,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         },
         refusedOwners,
       });
+
       const { control } = harness.fixtureProcess;
+
       try {
         for (const source of ['logs', 'tracker'] as const) {
           await registerServer(harness.agents, {
@@ -728,11 +822,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             sharedToken: FIXTURE_SHARED_TOKEN,
           });
         }
+
         await registerServer(harness.agents, {
           name: BACKOFFICE_SERVER,
           url: harness.fixtureProcess.oauthUrl('backoffice'),
           mode: 'oauth',
         });
+
         // The authorization server numbers its access tokens in issue order: admin 1, Anna 2, Boris 3
         for (const [ownerId, account, isAdmin] of [
           [admin, 'admin', true],
@@ -748,7 +844,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             ).outcome,
           ).toBe('connected');
         }
+
         const writeScript = twoTraceReadsScript();
+
         const anyaFirst = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
@@ -779,6 +877,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
+
         const anyaSecond = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
@@ -789,6 +888,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             },
           },
         });
+
         const borisAgent = await startUser(harness, model, {
           ownerId: boris,
           root: everyServer,
@@ -808,6 +908,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         const firstBefore = anyaFirst.script.calls.length;
         const secondBefore = anyaSecond.script.calls.length;
         const borisBefore = borisAgent.script.calls.length;
+
         await Promise.all(
           [anyaFirst, anyaSecond, borisAgent].map((user) =>
             harness.sessions.send({
@@ -817,6 +918,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             }),
           ),
         );
+
         await waitFor(
           async () => ({
             joined: harness.logs.some(
@@ -829,23 +931,30 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           (seen) => seen.joined || seen.refreshes >= 2,
           "both of Anna's calls to reach her token",
         );
+
         await turnEnded(harness, borisAgent, borisBefore + 2);
         refreshHeld.release();
+
         await Promise.all([
           turnEnded(harness, anyaFirst, firstBefore + 2),
           turnEnded(harness, anyaSecond, secondBefore + 2),
         ]);
+
         await control.holdRefresh({ account: 'anya' });
+
         expect([
           (await control.stats('anya')).refreshes,
           (await control.stats('boris')).refreshes,
         ]).toEqual([1, 1]);
+
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders success`,
         );
+
         expect((await auditOf(harness, anyaSecond.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders success`,
         );
+
         expect(
           [ORDERS_BORIS, ORDERS_ANYA, ORDERS_SECOND_AGENT].flatMap((args) =>
             fixtureCallsOf(fixture.callLog, {
@@ -854,11 +963,14 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             }).map((entry) => `${entry.account} ${entry.tokenId}`),
           ),
         ).toEqual(['boris 4', 'anya 5', 'anya 5']);
+
         const afterRefresh = await accountRowOf(harness, anya);
         expect(afterRefresh?.accessToken).not.toBe(beforeRefresh?.accessToken);
+
         expect(afterRefresh?.refreshToken).not.toBe(
           beforeRefresh?.refreshToken,
         );
+
         expect(afterRefresh?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
 
         await control.revoke({ account: 'anya', which: 'refresh' });
@@ -866,34 +978,43 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         const lostAt = anyaFirst.script.calls.length;
         const beforeLoss = Date.now();
         await turnWithoutSignIn(harness, anyaFirst, READ_AFTER_REVOKE);
+
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
         );
+
         const lostCallId = anyaFirst.script.calls[lostAt]?.toolCallIds[0];
+
         expect(
           toolOutputOf(
             anyaFirst.script.calls[lostAt + 1]?.messages ?? [],
             lostCallId,
           ),
         ).toContain('The user refused to sign in.');
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'search_orders',
             args: ORDERS_REFRESH_REVOKED,
           }),
         ).toEqual([]);
+
         const endedRow = await accountRowOf(harness, anya);
+
         expect(endedRow).toMatchObject({
           accessToken: null,
           refreshToken: null,
           expiryWarning: null,
         });
+
         expect(endedRow?.expiresAt?.getTime()).toBeGreaterThanOrEqual(
           beforeLoss,
         );
+
         expect(await connectionLines(harness, anya)).toEqual([
           `${BACKOFFICE_SERVER} ended`,
         ]);
+
         expect(
           availableTools(await turn(harness, anyaFirst, AFTER_LOSS)),
         ).toEqual([
@@ -902,9 +1023,11 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ...TRACKER_TOOLS,
           CONNECT_SERVER_TOOL,
         ]);
+
         expect(await connectionLines(harness, boris)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
         ]);
+
         expect((await control.stats('boris')).refreshes).toBe(1);
 
         // 3. the same loss through the other door: Anna connects again, then her live access token and her
@@ -917,22 +1040,27 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             })
           ).outcome,
         ).toBe('connected');
+
         await control.revoke({ account: 'anya', which: 'access' });
         await control.revoke({ account: 'anya', which: 'refresh' });
         const refreshesBefore401 = (await control.stats('anya')).refreshes;
         await turnWithoutSignIn(harness, anyaFirst, READ_AFTER_401);
+
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${BACKOFFICE_SERVER}/search_orders auth_required`,
         );
+
         expect((await control.stats('anya')).refreshes).toBe(
           refreshesBefore401 + 1,
         );
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'search_orders',
             args: ORDERS_ACCESS_REVOKED,
           }),
         ).toEqual([]);
+
         expect(await accountRowOf(harness, anya)).toMatchObject({
           accessToken: null,
           refreshToken: null,
@@ -945,11 +1073,14 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             })
           ).outcome,
         ).toBe('connected');
+
         await control.revokeShared('tracker');
         await turn(harness, anyaFirst, READ_TICKETS);
+
         expect((await auditOf(harness, anyaFirst.agentId)).at(-1)).toBe(
           `${anya} ${TRACKER_SERVER}/search_tickets transport_failure`,
         );
+
         expect(
           harness.logs
             .filter(
@@ -962,7 +1093,9 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
                 `${String(record.fields.outcome)} ${String(record.fields.reason)}`,
             ),
         ).toEqual(['transport_failure unauthorized']);
+
         expect(await accountRowOf(harness, anya)).toBeDefined();
+
         expect(await connectionLines(harness, anya)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
         ]);
@@ -971,24 +1104,30 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         //    fixture, the gate starts refusing Anna, the first is released -> seq 1 `success`, seq 2 `interrupted`
         //    without a reason and never at the server, and her agent fails with `owner_disabled`
         const firstTraceHeld = fixture.latch('anya-first-trace');
+
         fixture.setFaults([
           holdCall('get_trace', TRACE_BEFORE_GATE, firstTraceHeld),
         ]);
+
         const runAt = anyaFirst.script.calls.length;
+
         await harness.sessions.send({
           agentId: anyaFirst.agentId,
           ownerId: anya,
           text: RUN_WRITE,
         });
+
         await waitFor(
           () => harness.sessions.get(anyaFirst.agentId, anya),
           (view) => view.status === 'awaiting_confirmation',
           'the request of the write run',
         );
+
         // The connection cards she refused above are in the list too, closed
         const request = (
           await harness.sessions.confirmations(anyaFirst.agentId, anya)
         ).find((card) => card.status === 'open');
+
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request?.decisionId ?? '',
@@ -996,6 +1135,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -1005,11 +1145,13 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           (calls) => calls.length === 1,
           "the run's first trace at the server",
         );
+
         refusedOwners.push(anya);
         firstTraceHeld.release();
         await waitForTaskStatus(harness, anyaFirst.agentId, anya, 'failed');
         fixture.setFaults([]);
         const runCallId = anyaFirst.script.calls[runAt]?.toolCallIds[0] ?? '';
+
         expect(
           (await codeCallRowsOf(harness.db, anyaFirst.agentId, runCallId)).map(
             (row) =>
@@ -1019,21 +1161,29 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           `1 ${LOGS_SERVER}/get_trace success null`,
           `2 ${LOGS_SERVER}/get_trace interrupted null`,
         ]);
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'get_trace',
             args: TRACE_AFTER_GATE,
           }),
         ).toEqual([]);
+
         const failed = await harness.sessions.get(anyaFirst.agentId, anya);
+
         expect([failed.status, failed.failureReason]).toEqual([
           'failed',
           'owner_disabled',
         ]);
       } finally {
         try {
-          for (const server of [LOGS_SERVER, BACKOFFICE_SERVER, TRACKER_SERVER])
+          for (const server of [
+            LOGS_SERVER,
+            BACKOFFICE_SERVER,
+            TRACKER_SERVER,
+          ]) {
             await removeServer(harness.agents, server);
+          }
         } finally {
           await harness.close();
         }
@@ -1066,8 +1216,10 @@ async function expireAccount(
       ),
     )
     .returning({ ownerId: mcpAccounts.ownerId });
-  if (moved.length !== 1)
+
+  if (moved.length !== 1) {
     throw new Error(`${ownerId} has no ${BACKOFFICE_SERVER} account to expire`);
+  }
 }
 
 /** The owner's stored `backoffice` account, if any. */
@@ -1081,6 +1233,7 @@ async function accountRowOf(harness: AgentsHarness, ownerId: string) {
         eq(mcpAccounts.server, BACKOFFICE_SERVER),
       ),
     );
+
   return row;
 }
 

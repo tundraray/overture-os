@@ -72,10 +72,13 @@ export class ScreensService {
       String(screen.documentId),
       'edit',
     );
+
     const version = await this.documents.version(item.id, screen.version);
     if (version === undefined) throw itemNotFound('document');
+
     const { title } = item;
     const { text } = version;
+
     const file = await storedSnapshot(this.files, {
       ownerId,
       kind: 'document',
@@ -84,6 +87,7 @@ export class ScreensService {
       maxFileBytes: (await this.files.maxFileMb()) * MEGABYTE,
       snapshotOf: { openDocument: true },
     });
+
     // The snapshot's text never goes to the log.
     this.logger.info('open document snapshot', {
       ownerId,
@@ -92,6 +96,7 @@ export class ScreensService {
       length: text.length,
       fileId: file?.id ?? null,
     });
+
     return {
       screen: {
         ...screen,

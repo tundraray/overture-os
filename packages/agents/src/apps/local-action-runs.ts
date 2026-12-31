@@ -108,24 +108,32 @@ export class LocalActionRuns {
   }: LocalLaunch): Promise<ToolRunResult> {
     const { action, callId } = request;
     const conversation = await this.conversationRows.find(rootId);
-    if (conversation === undefined)
+    if (conversation === undefined) {
       throw new Error(`Conversation ${rootId} of a local action is missing`);
+    }
+
     const timeoutMs = Math.min(
       action.timeoutSeconds * 1000,
       step.deadline - Date.now() - STEP_RESERVE_MS,
     );
-    if (timeoutMs <= 0)
+
+    if (timeoutMs <= 0) {
       return failed(
         'The step had no time left for this action, so it did not run. Call it again.',
       );
+    }
+
     step.yieldSlot();
+
     const end = await this.run({
       ...request,
       projectId: conversation.projectId,
       threadId: rootId,
       timeoutMs,
     });
+
     const settings = await readToolResultSettings(this.settingsRows);
+
     switch (end.outcome) {
       case 'connection_lost':
         return {
@@ -151,11 +159,14 @@ export class LocalActionRuns {
   async runInTab(request: LocalTabCall): Promise<AppFunctionRunAnswer> {
     const { action, signal } = request;
     const { timeoutSeconds } = action;
+
     const end = await this.run({
       ...request,
       timeoutMs: timeoutSeconds * 1000,
     });
+
     if (signal.aborted) return { kind: 'aborted' };
+
     switch (end.outcome) {
       case 'connection_lost':
         return {
@@ -191,21 +202,28 @@ export class LocalActionRuns {
     Pick<LocalActionRun, 'threadId' | 'timeoutMs'> &
     Pick<LocalTabCall, 'projectId'>): Promise<StartedAnswer> {
     if (installationId === null) return notStarted('no_computer');
+
     const folder =
       placeId === undefined
         ? projectId !== null && { projectId }
         : { projectId, placeId };
+
     if (folder === false) return notStarted('folder_not_chosen');
+
     const answer = await this.local.run({
       ...request,
       ...folder,
       address: { ownerId, installationId },
       action: action.name,
     });
-    if (answer.outcome === 'refused')
+
+    if (answer.outcome === 'refused') {
       return notStarted(answer.reason, answer.detail);
-    if (answer.outcome === 'connection_lost' && !action.changes)
+    }
+    if (answer.outcome === 'connection_lost' && !action.changes) {
       return notStarted('desktop_offline');
+    }
+
     return answer;
   }
 

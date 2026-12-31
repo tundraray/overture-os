@@ -38,12 +38,15 @@ export function paintTheme(id: ThemeId): void {
  */
 export function subscribeThemeChange(listener: () => void): () => void {
   const observer = new MutationObserver(listener);
+
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: [THEME_ATTRIBUTE, 'class'],
   });
+
   const contrast = window.matchMedia('(prefers-contrast: more)');
   contrast.addEventListener('change', listener);
+
   return () => {
     observer.disconnect();
     contrast.removeEventListener('change', listener);

@@ -18,6 +18,7 @@ import { useShellServices } from '../../lib/shell/shell-services';
  */
 export function CancelledEdits() {
   const route = parseShellRoute(useAppPath());
+
   const place =
     route.kind === 'chat'
       ? route.threadId
@@ -26,15 +27,19 @@ export function CancelledEdits() {
         : route.kind === 'document'
           ? route.documentId
           : undefined;
+
   const { editDrafts } = useShellServices();
   const cancelled = useStore(editDrafts, (state) => state.cancelled);
+
   useEffect(
     () => () => {
-      for (const key of Object.keys(editDrafts.getState().cancelled))
+      for (const key of Object.keys(editDrafts.getState().cancelled)) {
         editDrafts.dropCancelled(key);
+      }
     },
     [place, editDrafts],
   );
+
   return Object.keys(cancelled).map((key) => (
     <CancelledEdit key={key} draftKey={key} editDrafts={editDrafts} />
   ));
@@ -49,12 +54,15 @@ function CancelledEdit({
   editDrafts: EditDrafts;
 }) {
   const t = useTranslations('agents.documents.editor');
+
   useEffect(() => {
     // A notice taken off here says so a moment later, when another edit may already stand under the key.
     let current = true;
+
     const drop = (): void => {
       if (current) editDrafts.dropCancelled(draftKey);
     };
+
     const notice = toast(t('cancelled'), {
       action: {
         label: t('bringBack'),
@@ -67,10 +75,12 @@ function CancelledEdit({
       onAutoClose: drop,
       onDismiss: drop,
     });
+
     return () => {
       current = false;
       toast.dismiss(notice);
     };
   }, [editDrafts, draftKey, t]);
+
   return null;
 }

@@ -45,6 +45,7 @@ const system = vi.hoisted(() => ({
   /** What an MCP App took from other sites. */
   external: [] as { url: string; credentials: unknown; origin: unknown }[],
 }));
+
 vi.mock('node:fs/promises', () => {
   const files = {
     mkdir: async () => undefined,
@@ -56,12 +57,15 @@ vi.mock('node:fs/promises', () => {
     writeFile: async () => undefined,
     rename: async () => undefined,
   };
+
   return { ...files, default: files };
 });
+
 // The CLIs of the developer's own computer are not started.
 vi.mock('./cli/readiness', () => ({
   createReadiness: () => ({ checkAll: () => {} }),
 }));
+
 vi.mock('electron', () => ({
   app: {
     getPath: () => 'user-data',
@@ -87,10 +91,12 @@ vi.mock('electron', () => ({
     constructor({ title }: { title: string }) {
       this.#title = title;
     }
+
     on() {}
     show() {
       system.shown.add(this.#title);
     }
+
     close() {
       system.shown.delete(this.#title);
     }
@@ -99,19 +105,23 @@ vi.mock('electron', () => ({
   session: {
     /** The app's own session: adds its cookie, applies the header rule and obeys the redirect policy. */
     fromPartition: (partition: string) => {
-      if (partition === 'mcp-apps')
+      if (partition === 'mcp-apps') {
         return {
           webRequest: { onBeforeRequest() {} },
           fetch: async ({ url }: Request, init: RequestInit) => {
             const origin = new Headers(init.headers).get('origin');
+
             system.external.push({
               url,
               credentials: init.credentials,
               origin,
             });
+
             return new Response(null, { status: 204 });
           },
         };
+      }
+
       let prepare: Prepare;
       return {
         cookies: {
@@ -130,25 +140,32 @@ vi.mock('electron', () => ({
         fetch: async (target: string | Request, init: RequestInit) => {
           const { url, method, headers } = new Request(target, init);
           const requestHeaders = Object.fromEntries(headers);
-          if (init.credentials === 'include')
+          if (init.credentials === 'include') {
             requestHeaders.cookie = 'desktop=1';
+          }
+
           prepare({ url, method, requestHeaders }, () => {});
           const path = new URL(url).pathname;
           if (path === '/api/desktop/commands' && init.signal) {
             system.channels.push(init.signal);
             return new Response(new ReadableStream());
           }
+
           init.signal?.addEventListener('abort', () =>
             system.dropped.push(path),
           );
+
           system.received.push({
             path,
             cookie: requestHeaders.cookie,
             origin: requestHeaders.Origin ?? requestHeaders.origin,
           });
+
           const answer = system.answer(path);
-          if (answer.status === 302 && init.redirect === 'error')
+          if (answer.status === 302 && init.redirect === 'error') {
             throw new Error('Attempted to redirect');
+          }
+
           return answer;
         },
       };
@@ -160,6 +177,7 @@ vi.mock('electron', () => ({
     },
   },
 }));
+
 const SERVER = 'https://company.test';
 vi.stubGlobal('__SERVER_ORIGIN__', SERVER);
 const { createDesktop } = await import('./desktop');
@@ -182,6 +200,7 @@ const appFrame = { parent: mainFrame, origin: APP };
 function openDesktop() {
   let destroyed = () => {};
   const states: string[] = [];
+
   const window = {
     on() {},
     once: (_event: 'destroyed', listener: () => void) => {
@@ -191,6 +210,7 @@ function openDesktop() {
       if (channel === 'session') states.push(state.status);
     },
   } as unknown as WebContents;
+
   return {
     ...createDesktop(window, logger),
     states,
@@ -204,16 +224,19 @@ async function openWindow() {
   const desktop = openDesktop();
   await desktop.actions.currentUser();
   system.received.length = 0;
+
   let filter: (
     details: Partial<OnBeforeRequestListenerDetails>,
     reply: (answer: { cancel: boolean }) => void,
   ) => void;
+
   let giveUp: (details: { id: number }) => void;
   let sentRequests = 0;
   let respond: (request: Request) => Promise<Response>;
   type OpenLink = (details: { url: string }) => { action: string };
   let openLink: OpenLink;
   let viewerCreated: (viewer: { webContents: WebContents }) => void;
+
   const window = {
     id: 1,
     mainFrame,
@@ -235,6 +258,7 @@ async function openWindow() {
       if (event === 'did-create-window') viewerCreated = listener;
     },
   } as unknown as WebContents;
+
   await openWindowAccess({
     window,
     build: 'build',
@@ -242,6 +266,7 @@ async function openWindow() {
     openInBrowser: desktop.actions.openInBrowser,
     logger,
   });
+
   return {
     ...desktop,
     openLink: (url: string) => openLink({ url }),
@@ -249,6 +274,7 @@ async function openWindow() {
     openViewer: () => {
       let openFromViewer: OpenLink;
       let leave: (event: { url: string; preventDefault: () => void }) => void;
+
       viewerCreated({
         webContents: {
           id: 2,
@@ -259,6 +285,7 @@ async function openWindow() {
             (openFromViewer = handler),
         } as unknown as WebContents,
       });
+
       return {
         openLink: (url: string) => openFromViewer({ url }),
         staysOnPage: (url: string) => {
@@ -276,6 +303,7 @@ async function openWindow() {
       sender: Partial<OnBeforeRequestListenerDetails> = {},
     ): Promise<Response | 'cancelled'> => {
       let cancelled = true;
+
       filter(
         {
           id: ++sentRequests,
@@ -289,6 +317,7 @@ async function openWindow() {
         },
         ({ cancel }) => (cancelled = cancel),
       );
+
       return cancelled ? 'cancelled' : respond(new Request(url, init));
     },
   };
@@ -321,6 +350,7 @@ it.each([
 
   if (opened === null) await expect(attempt).rejects.toThrow('Invalid link.');
   else await attempt;
+
   expect(system.opened).toEqual(opened === null ? [] : [opened]);
 });
 
@@ -348,14 +378,17 @@ it.each([
     action: 'allow',
     overrideBrowserWindowOptions: { webPreferences: { preload: undefined } },
   });
+
   const viewer = openViewer();
 
   expect(viewer.staysOnPage(url)).toBe(!opens);
+
   const answer = await request(url, undefined, {
     resourceType: 'mainFrame',
     webContentsId: 2,
     initiatorOrigin: undefined,
   });
+
   expect(answer !== 'cancelled').toBe(opens);
   expect(viewer.openLink('about:blank')).toEqual({ action: 'deny' });
 });
@@ -393,11 +426,13 @@ it.each([
 it('signs in only with the answer to its own request and keeps the session', async () => {
   system.answer = (path) =>
     path === '/api/auth/me' ? signedIn(ANNA)() : empty(204)();
+
   const { actions } = openDesktop();
   const signingIn = actions.signIn();
   await vi.waitFor(() => expect(system.opened).toHaveLength(1));
   const page = new URL(system.opened[0]!).searchParams;
   const code = 'c'.repeat(43);
+
   const answerWith = (state: string) =>
     fetch(
       `http://127.0.0.1:${page.get('port')}/callback?${new URLSearchParams({ code, state })}`,
@@ -415,6 +450,7 @@ it('signs in only with the answer to its own request and keeps the session', asy
 // Catches: the window's request loses the employee's session, or the page can read that session.
 it('sends an API request with the session of the app and keeps the session from the page', async () => {
   const { request } = await openWindow();
+
   system.answer = () =>
     new Response('quota', {
       status: 409,
@@ -429,7 +465,9 @@ it('sends an API request with the session of the app and keeps the session from 
   expect(system.received).toEqual([
     { path: '/api/threads', cookie: 'desktop=1', origin: SERVER },
   ]);
+
   if (answer === 'cancelled') throw new Error('The request was cancelled.');
+
   expect(answer.status).toBe(409);
   expect(await answer.text()).toBe('quota');
   expect(answer.headers.get('content-type')).toBe('text/plain');
@@ -491,6 +529,7 @@ it.each([
       details as Partial<OnBeforeRequestListenerDetails>,
     ),
   ).toBe('cancelled');
+
   expect(system.received).toEqual([]);
 });
 
@@ -504,6 +543,7 @@ it('loads what an MCP App asks for outside the session, on behalf of the app', a
   });
 
   expect(system.received).toEqual([]);
+
   expect(system.external).toEqual([
     { url: 'https://example.org/data', credentials: 'omit', origin: APP },
   ]);
@@ -533,6 +573,7 @@ it.each([
 // Catches: the server's redirect takes the session elsewhere, or one redirected request puts the app offline.
 it('answers a redirect with an error and stays connected', async () => {
   const { request, states } = await openWindow();
+
   system.answer = () =>
     new Response(null, { status: 302, headers: { Location: '/api/other' } });
 
@@ -563,13 +604,16 @@ it('an ended session answers what it was asked before and nothing after', async 
   const { request, states } = await openWindow();
   let reply = (_answer: Response) => {};
   const sending = new Promise<Response>((resolve) => (reply = resolve));
+
   system.answer = (path) =>
     path === '/api/events'
       ? new Response(new ReadableStream())
       : path === '/api/threads/t1/messages'
         ? (sending as unknown as Response)
         : new Response(null, { status: 401 });
+
   await request(`${SERVER}/api/events`);
+
   const message = request(`${SERVER}/api/threads/t1/messages`, {
     method: 'POST',
   });
@@ -589,6 +633,7 @@ it('an ended session answers what it was asked before and nothing after', async 
 // Catches: one failed request of the window stops the programs that agents run on this computer.
 it('keeps the command channel when a request of the window fails', async () => {
   const { actions, request, states } = await openWindow();
+
   system.answer = () => {
     throw new Error('net::ERR_CONNECTION_RESET');
   };
@@ -658,5 +703,6 @@ it('shows no notification without a session', async () => {
   await expect(actions.showNotification(BUDGET)).rejects.toThrow(
     'The chat is unavailable.',
   );
+
   expect([...system.shown]).toEqual([]);
 });

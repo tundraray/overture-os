@@ -32,12 +32,15 @@ describe('inline visualization — messages of the frame', () => {
   it('requires confirmation to open a link from the sandboxed visualization', async () => {
     // Where the browser would go: the links the host clicks, as it built them.
     const followed: { href: string; target: string; rel: string }[] = [];
+
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
       followed.push({ href: this.href, target: this.target, rel: this.rel });
     });
+
     const user = userEvent.setup();
+
     render(
       <ShellServicesContext.Provider value={createTestShellServices()}>
         <TextMessagePartProvider
@@ -48,9 +51,11 @@ describe('inline visualization — messages of the frame', () => {
         <iframe title="another frame" />
       </ShellServicesContext.Provider>,
     );
+
     const frame = await screen.findByTitle<HTMLIFrameElement>(
       'Visualization: Errors by day',
     );
+
     expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
     const other = screen.getByTitle<HTMLIFrameElement>('another frame');
     // The block starts to listen in the effect that follows the frame's first render.
@@ -60,19 +65,24 @@ describe('inline visualization — messages of the frame', () => {
     // Another window's message, then unsafe addresses of the block's own frame: no dialog
     post(other.contentWindow, { type: 'link', href: ADDRESS });
     post(window, { type: 'link', href: ADDRESS });
+
     for (const href of [
       'javascript:alert(1)',
       'data:text/html,<script>alert(1)</script>',
       'file:///etc/passwd',
-    ])
+    ]) {
       post(frame.contentWindow, { type: 'link', href });
+    }
+
     expect(dialog()).toBeNull();
 
     // The frame's own http(s) address: the dialog shows it whole as text and opens nothing yet
     post(frame.contentWindow, { type: 'link', href: ADDRESS });
+
     const shown = await screen.findByRole('alertdialog', {
       name: 'Open an address from the visualization?',
     });
+
     expect(within(shown).getByText(ADDRESS)).toBeInTheDocument();
     expect(within(shown).queryByRole('link')).toBeNull();
     expect(followed).toEqual([]);
@@ -80,6 +90,7 @@ describe('inline visualization — messages of the frame', () => {
     // «Open»: a new tab without `opener`, once
     await user.click(within(shown).getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(dialog()).toBeNull());
+
     expect(followed).toEqual([
       { href: ADDRESS, target: '_blank', rel: 'noopener noreferrer' },
     ]);
@@ -105,10 +116,12 @@ describe('inline visualization — the answer’s status', () => {
           </TextMessagePartProvider>
         </ShellServicesContext.Provider>,
       );
+
       // The smooth reveal shows the fence after its first frame.
       await screen.findByText(
         statusLine ? 'Drawing a visualization…' : '<svg>',
       );
+
       expect(screen.queryByRole('status') !== null).toBe(statusLine);
     },
   );

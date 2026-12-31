@@ -97,6 +97,7 @@ export function deepAgentBody(
     procedures: [],
     skills: [],
   };
+
   return {
     kind: 'deep_agent',
     name,
@@ -178,10 +179,12 @@ export async function setRoleRights(
     `/admin/roles/${roleId}`,
     rights,
   );
-  if (response.status !== 200)
+
+  if (response.status !== 200) {
     throw new Error(
       `PATCH /admin/roles/${roleId} answered ${response.status}: ${JSON.stringify(response.body)}`,
     );
+  }
 }
 
 /** `POST /api/library` with a plugin's body, 201: an empty plugin of `lead` (an administrator or one with the right). */
@@ -216,6 +219,7 @@ export async function copyIntoPlugin(
     201,
     CopyResultSchema,
   );
+
   return record;
 }
 
@@ -309,12 +313,18 @@ export async function shareThroughPlugin(
 ): Promise<SharedPlugin> {
   const created = await createPlugin(app, lead, pluginName('plugin'));
   const records: RecordDetail[] = [];
-  for (const recordId of recordIds)
+
+  for (const recordId of recordIds) {
     records.push(await copyIntoPlugin(app, lead, recordId, created.id));
+  }
+
   await releasePlugin(app, lead, created.id);
   await setPluginAudience(app, give.sharer ?? lead, created.id, give);
-  for (const viewer of give.enabledBy)
+
+  for (const viewer of give.enabledBy) {
     await setPluginEnabled(app, viewer, created.id);
+  }
+
   return { plugin: await getRecord(app, lead, created.id), records };
 }
 
@@ -393,8 +403,10 @@ function modelsOf(record: RecordDetail): (string | null)[] {
     record.kind === 'skill' ||
     record.kind === 'plugin' ||
     record.kind === 'app'
-  )
+  ) {
     return [];
+  }
+
   return record.kind === 'agent'
     ? [record.content.model]
     : [
@@ -413,14 +425,16 @@ function withModels(
     description: record.description,
     version: record.version,
   };
+
   if (
     record.kind === 'skill' ||
     record.kind === 'plugin' ||
     record.kind === 'app'
-  )
+  ) {
     throw new Error(
       `Record ${record.id} is a ${record.kind}, which has no model`,
     );
+  }
   if (record.kind === 'agent') {
     return {
       ...fields,
@@ -432,6 +446,7 @@ function withModels(
       },
     };
   }
+
   return {
     ...fields,
     kind: 'deep_agent',
@@ -476,9 +491,11 @@ export async function pointBuiltinsAt(
   model: string,
 ): Promise<() => Promise<void>> {
   const before: RecordDetail[] = [];
+
   for (const { id } of Object.values(BUILTIN)) {
     const record = await panelRecord(app, admin, id);
     before.push(record);
+
     await putSystemRecord(
       app,
       admin,
@@ -486,11 +503,14 @@ export async function pointBuiltinsAt(
       withModels(record, () => model),
     );
   }
+
   return async () => {
     const catalogue = await catalogueModelIds(app, admin);
+
     for (const previous of before) {
       const previousModels = modelsOf(previous);
       const current = await panelRecord(app, admin, previous.id);
+
       await putSystemRecord(
         app,
         admin,
@@ -525,15 +545,19 @@ export async function conversationsSetup(
   admin: Session,
 ): Promise<ConversationsSetup> {
   const model = runModel('claude-haiku-5-5');
+
   const restoreModels = await useRunModels(app, admin, {
     chat: { id: model, ...HAIKU_TEST_PRICES },
   });
+
   const restoreBuiltins = await pointBuiltinsAt(app, admin, model);
+
   const role = await allowRole(app, admin, {
     name: 'conversations',
     models: [model],
     servers: [],
   });
+
   return {
     model,
     roleId: role.id,
@@ -582,5 +606,6 @@ export async function auditOfRecord(
       WHERE object_type = 'library_record' AND object_id = $1 ORDER BY at, id`,
     [recordId],
   );
+
   return rows;
 }

@@ -33,8 +33,10 @@ const toneOf = (state: ConversationState): string =>
 
 /** The state's sign: an 8 px dot of a new answer, a 14 px icon of any other state. */
 function StateSign({ state }: { state: ConversationState }) {
-  if (state === 'new_answer')
+  if (state === 'new_answer') {
     return <span className="size-2 rounded-full bg-current" />;
+  }
+
   const { Icon } = CONVERSATION_STATE_LOOK[state];
   return <Icon aria-hidden className="size-3.5" />;
 }

@@ -35,6 +35,7 @@ const MEASUREMENT_MS = 300_000;
 
 /** Runs until the run's time limit, longer than the whole measurement, stops it. */
 const ENDLESS_LOOP_SCRIPT = 'while (true) {}';
+
 /** Grows the heap until the run's memory limit stops it. */
 const GROWING_HEAP_SCRIPT = [
   'const chunks = [];',
@@ -65,6 +66,7 @@ async function timed(
       `Expected ${status}, got ${response.status}: ${JSON.stringify(response.body)}`,
     );
   }
+
   return durationMs;
 }
 
@@ -128,21 +130,25 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
       let adminId: string | undefined;
       let restoreBuiltins: (() => Promise<void>) | undefined;
       let restoreModels: (() => Promise<void>) | undefined;
+
       try {
         const loopTask = 'UC-N3: run the endless loop';
         const heapTask = 'UC-N3: grow the heap';
         const chatTask = 'UC-N3: hello';
         harness.model.completeText({ text: 'UC-N3' });
+
         harness.model.script(
           { task: loopTask },
           [{ calls: [runCodeCall('Endless loop', ENDLESS_LOOP_SCRIPT)] }],
           { thereafter: { text: 'Waiting for the script.' } },
         );
+
         harness.model.script({ task: heapTask }, [], {
           thereafter: {
             calls: [runCodeCall('Growing memory', GROWING_HEAP_SCRIPT)],
           },
         });
+
         harness.model.script({ task: chatTask }, [], {
           thereafter: { text: 'Accepted.' },
         });
@@ -151,30 +157,40 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
           harness.app,
           `verify-admin-${randomUUID()}`,
         );
+
         adminId = admin.id;
+
         restoreModels = await useRunModels(harness.app, admin, {
           chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
         });
+
         restoreBuiltins = await pointBuiltinsAt(
           harness.app,
           admin,
           DEFAULT_MODEL,
         );
+
         const role = await allowRole(harness.app, admin, {
           name: 'code-run-load',
           models: [DEFAULT_MODEL],
           servers: [],
         });
+
         roleId = role.id;
+
         const user = async () => {
           const session = await createUser(harness.app, admin);
           await role.add(session);
           return chatApi(harness.app, session);
         };
+
         const userA = await user();
         const userB = await user();
-        for (let index = 1; index < CONVERSATIONS; index += 1)
+
+        for (let index = 1; index < CONVERSATIONS; index += 1) {
           await userB.createThread();
+        }
+
         const chat = await userB.createThread();
         await userB.send(chat.id, chatTask);
 
@@ -189,12 +205,14 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         // When: B reads the list and writes to the chat, round after round (the first rounds are not timed)
         const listMs: number[] = [];
         const messageMs: number[] = [];
+
         for (
           let round = 1;
           round <= WARM_UP_ROUNDS + TIMED_ROUNDS;
           round += 1
         ) {
           const list = await timed(() => userB.raw('get', '/threads'), 200);
+
           const message = await timed(
             () =>
               userB.raw('post', `/threads/${chat.id}/messages`, {
@@ -203,7 +221,9 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
               }),
             202,
           );
+
           if (round <= WARM_UP_ROUNDS) continue;
+
           listMs.push(list);
           messageMs.push(message);
         }
@@ -213,6 +233,7 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         const heapAfter = await userA.history(heap.id);
         // A's chat stops asking for runs before the app closes; the close ends the loop
         await userA.interrupt(heap.id);
+
         logger.info("UC-N3: user B under user A's runs at their limits", {
           rounds: TIMED_ROUNDS,
           listP95Ms: Math.round(p95(listMs)),
@@ -223,12 +244,14 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
           messageBudgetMs: MESSAGE_P95_BUDGET_MS,
           heapRunsFinished: finishedRuns(heapAfter),
         });
+
         expect(hasScriptEnded(loopAfter)).toBe(false);
 
         // Then: B's p95 is within the budgets
         expect(p95(listMs), 'list p95, ms').toBeLessThanOrEqual(
           LIST_P95_BUDGET_MS,
         );
+
         expect(p95(messageMs), 'message p95, ms').toBeLessThanOrEqual(
           MESSAGE_P95_BUDGET_MS,
         );

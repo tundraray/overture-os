@@ -67,11 +67,13 @@ async function callUnlessAborted<T>(
     return await call();
   } catch (error) {
     if (!ctx.signal.aborted) throw error;
+
     ctx.logger.info('model step abandoned without writes', {
       agentId: ctx.taskId,
       stepNo: ctx.stepNo,
       signalReason: String(ctx.signal.reason),
     });
+
     return undefined;
   }
 }
@@ -92,9 +94,11 @@ function answerFields(
   },
 ): Record<string, unknown> {
   const toolsChosen = answer.toolCalls.map((call) => call.toolName);
+
   const runCodeCalls = toolsChosen.filter((name) =>
     isCodeRunCall(name, null),
   ).length;
+
   return {
     toolsShown: tools.length,
     toolNamesShown: tools.map((tool) => tool.name),
@@ -140,19 +144,24 @@ export async function childrenInFlight(
   ctx: StepContext,
 ): Promise<ChildrenInFlight> {
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
+
   const unfinished = [
     ...agentTasksOf(tree).filter((task) => task.parentId === ctx.taskId),
     ...scriptTasksOf(tree, ctx.taskId),
   ].filter((task) => !isFinished(task.status)).length;
+
   const delivered = new Set(ctx.messages.map((message) => message.messageId));
+
   const pendingMessages = await agent.inbox.listPending(
     ctx.taskId,
     agentOwner(ctx),
   );
+
   const pending = pendingMessages.filter(
     (message) =>
       message.kind === CHILD_FINISHED_KIND && !delivered.has(message.messageId),
   ).length;
+
   return { unfinished, pending };
 }
 
@@ -191,13 +200,17 @@ export async function runModelStep(
   // The run's definition comes from its version only, never from the library now.
   const { answerFields: askedFields } = agent.input;
   const { definition } = agent;
+
   const turns = agent.turnsAfterDelivery(
     prelude?.patch.turns ?? session.turns,
     ctx.messages,
   );
+
   const { delivered, state } = request;
+
   const writePrelude = async (): Promise<readonly NewHistoryEntry[]> =>
     prelude === undefined ? [] : prelude.write();
+
   const basePatch: SessionPatch = { ...prelude?.patch };
 
   // The version's `maxTurns` is spent: the step fails instead of calling the model.
@@ -209,6 +222,7 @@ export async function runModelStep(
         turns,
       }),
     );
+
     return failResult({
       agent,
       ctx,
@@ -224,6 +238,7 @@ export async function runModelStep(
     view.lastSeq,
     stepEntries(prelude?.entries ?? [], request),
   );
+
   // the step's debt and its session fields lie in history before the
   // call, with the messages marked delivered; an interrupt or a stop during the call then finds the question
   // written, and a step repeated after a restart gets no message again. The start and the change lie there too, so what
@@ -233,12 +248,14 @@ export async function runModelStep(
       ctx.taskId,
       stepEntries(await writePrelude(), request),
     );
+
     await agent.conversationRows.update(ctx.taskId, {
       ...basePatch,
       ...(state.kind === 'built' ? { requestStart: state.start } : {}),
       turns,
     });
   });
+
   if (debt.outcome === 'fenced') {
     ctx.logger.info(
       'agent step finished',
@@ -247,9 +264,12 @@ export async function runModelStep(
         deliveredMessages: ctx.messages.length,
       }),
     );
+
     return { outcome: 'continue' };
   }
+
   const takenCallIds = await agent.messageRows.callIds(ctx.taskId);
+
   const result = await callUnlessAborted(ctx, () =>
     agent.callModel({
       ownerId: agentOwner(ctx),
@@ -275,6 +295,7 @@ export async function runModelStep(
       verdict: agent.compaction.verdict,
     }),
   );
+
   if (result === undefined) return { outcome: 'continue' };
 
   if (result.kind !== 'answer') {
@@ -291,20 +312,24 @@ export async function runModelStep(
   }
 
   const counted = turns + 1;
+
   // A model answer ends an overflow: the mark is cleared, and the log shows the recovery.
   const answered = {
     ...answerFields(request.list, result),
     overflowCleared: session.overflowed,
   };
+
   const onComputer = new Set([
     ...REACHES_AGENT,
     ...request.tools.tools.filter(isLocalAction).map((tool) => tool.name),
   ]);
+
   const installationId = result.toolCalls.some((call) =>
     onComputer.has(call.toolName),
   )
     ? await addressOf(agent, ctx, delivered)
     : null;
+
   const answerEntry: NewHistoryEntry = {
     kind: 'model_answer',
     content: {
@@ -328,11 +353,13 @@ export async function runModelStep(
       firstTokenAt: result.firstTokenAt,
     },
   };
+
   const callPatch: SessionPatch = {
     turns: counted,
     lastInputTokens: result.usage.inputTokens,
     overflowed: false,
   };
+
   const writeAnswer = async (
     after: readonly NewHistoryEntry[],
     patch: SessionPatch,
@@ -341,14 +368,18 @@ export async function runModelStep(
       answerEntry,
       ...after,
     ]);
+
     await agent.conversationRows.update(ctx.taskId, patch);
     return written;
   };
+
   // An answer that ends the root's turn calls the user; a subagent's answer does not.
   const writeTurnEnd = async (patch: SessionPatch): Promise<void> => {
     const [answer] = await writeAnswer([], patch);
     if (ctx.parentId !== null || answer === undefined) return;
+
     await agent.attention(ctx, 'answer');
+
     await agent.news.answered({
       rootId: ctx.rootId,
       ownerId: agentOwner(ctx),
@@ -365,6 +396,7 @@ export async function runModelStep(
         ...answered,
       }),
     );
+
     return {
       outcome: 'continue',
       commit: async () => {
@@ -374,6 +406,7 @@ export async function runModelStep(
   }
 
   const entries = [...view.entries, ...shown];
+
   const { ending, inFlight } = await agent.endOfTurn(ctx, {
     answerFields: (askedFields ?? []).map((field) => field.name),
     text: result.text,
@@ -395,6 +428,7 @@ export async function runModelStep(
           ...answerFields(request.list, result),
         }),
       );
+
       return failResult({
         agent,
         ctx,
@@ -414,6 +448,7 @@ export async function runModelStep(
           ...answered,
         }),
       );
+
       return {
         outcome: 'wait',
         commit: () => writeTurnEnd(callPatch),
@@ -429,6 +464,7 @@ export async function runModelStep(
           finalSubagent: ending.missingReport,
         });
       }
+
       ctx.logger.info(
         'agent step finished',
         stepLogFields(ctx, STEP_KIND, startedAt, 'continue', {
@@ -437,6 +473,7 @@ export async function runModelStep(
           ...answered,
         }),
       );
+
       return {
         outcome: 'continue',
         commit: async () => {
@@ -454,6 +491,7 @@ export async function runModelStep(
           ...answered,
         }),
       );
+
       return {
         outcome: 'complete',
         result: { report: ending.report, document: ending.document },

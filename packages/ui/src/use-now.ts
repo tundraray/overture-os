@@ -8,6 +8,7 @@ function msUntilNextMidnight(from: Date): number {
     from.getMonth(),
     from.getDate() + 1,
   );
+
   return midnight.getTime() - from.getTime();
 }
 
@@ -22,6 +23,7 @@ export function useNow(): Date {
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') setNow(new Date());
     };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () =>
       document.removeEventListener('visibilitychange', onVisibilityChange);
@@ -32,6 +34,7 @@ export function useNow(): Date {
       () => setNow(new Date()),
       msUntilNextMidnight(now),
     );
+
     return () => window.clearTimeout(timer);
   }, [now]);
 

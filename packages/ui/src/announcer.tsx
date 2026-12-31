@@ -17,15 +17,19 @@ type ValueText = (
 function useValueText(): ValueText {
   const t = useTranslations();
   const { tools } = useMessages();
+
   return (value) => {
-    if (typeof value !== 'object' || value === null || value instanceof Date)
+    if (typeof value !== 'object' || value === null || value instanceof Date) {
       return value;
-    if ('builtinTool' in value)
+    }
+    if ('builtinTool' in value) {
       return toolCallLabels(tools, {
         tool: value.builtinTool,
         server: null,
         actionTitle: value.title,
       }).title;
+    }
+
     return t(value.message, value.values);
   };
 }
@@ -35,6 +39,7 @@ function resolveValues(
   values: AnnouncementValues | undefined,
 ): TranslationValues | undefined {
   if (values === undefined) return undefined;
+
   return Object.fromEntries(
     Object.entries(values).map(([name, value]) => [name, text(value)]),
   );

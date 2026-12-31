@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PushSubscriptionBodySchema } from './push';
 
 const KEYS = { p256dh: 'p256dh-key', auth: 'auth-secret' };
+
 describe('PushSubscriptionBodySchema takes only an https endpoint of a push service', () => {
   it.each<{ endpoint: string; accepted: boolean }>([
     { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', accepted: true },
@@ -26,6 +27,7 @@ describe('PushSubscriptionBodySchema takes only an https endpoint of a push serv
       keys: KEYS,
       language: 'en',
     });
+
     expect(parsed.success).toBe(accepted);
   });
 });

@@ -105,6 +105,7 @@ describe('the end of a turn of the chat', () => {
         },
         inbox: { listPending: async () => [] },
       }) as ChatAgent;
+
       const ctx = {
         taskId: TASK_ID,
         rootId: TASK_ID,

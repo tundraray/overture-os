@@ -28,6 +28,7 @@ export function FolderRow({
 
   const choose = async (): Promise<void> => {
     setChoosing(true);
+
     try {
       const next = await openWindow();
       if (next !== null) onChosen(next);

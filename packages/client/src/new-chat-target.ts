@@ -27,6 +27,7 @@ export function newChatPath(target: SeedTarget): string {
 /** The new chat a page starts; `undefined` for a conversation and for a page without a message field. */
 export function newChatTargetOf(route: ShellRoute): SeedTarget | undefined {
   if (route.kind === 'project') return projectTarget(route.projectId);
+
   return route.kind === 'chat' && route.threadId === undefined
     ? NEW_THREAD_TARGET
     : undefined;

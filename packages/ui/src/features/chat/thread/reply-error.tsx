@@ -15,28 +15,34 @@ function errorField(error: unknown, name: string): string | null {
     typeof error === 'object' && error !== null
       ? Reflect.get(error, name)
       : null;
+
   return typeof value === 'string' ? value : null;
 }
 
 export function ReplyErrorBlock() {
   const feed = useFeed();
   const { announcer } = useShellServices();
+
   const error = useAuiState((s) =>
     s.message.status?.type === 'incomplete'
       ? s.message.status.error
       : undefined,
   );
+
   const isLast = useAuiState((s) => s.message.isLast);
+
   const retryable = useFeedSelector(
     (s) => s.view?.kind === 'thread' && s.view.chat.retryable,
     false,
   );
+
   const agentName = useFeedSelector(
     (s) => s.view?.training?.agentName ?? null,
     null,
   );
+
   const reason = errorField(error, 'reason');
-  if (isCliReplyFailure(reason))
+  if (isCliReplyFailure(reason)) {
     return (
       <CliReplyError
         reason={reason}
@@ -44,6 +50,8 @@ export function ReplyErrorBlock() {
         resetAt={errorField(error, 'resetAt')}
       />
     );
+  }
+
   return (
     <ReplyError
       reason={reason}

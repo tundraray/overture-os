@@ -46,7 +46,7 @@ import { LOGS_SERVER } from './support/mcp-servers';
 const TEST_TIMEOUT_MS = 120_000;
 
 /** A line of a stored text ends at this many characters when it has no line break (the plan's line rule). */
-const LINE_CHARS = 2_000;
+const LINE_CHARS = 2000;
 
 /** What the masker writes in place of a secret. */
 const REDACTED = '[redacted]';
@@ -101,14 +101,20 @@ async function fixtureAnswer(
     timeoutMs: 30_000,
     request: { name: 'search_logs', arguments: args },
   });
-  if (response.kind !== 'result')
+
+  if (response.kind !== 'result') {
     throw new Error(`The fixture did not answer search_logs: ${response.kind}`);
+  }
+
   const [block] = response.result.content;
-  if (block?.type !== 'text')
+  if (block?.type !== 'text') {
     throw new Error('The fixture answered search_logs without a text block');
+  }
+
   const value = response.result.structuredContent as {
     records: { traceId: string }[];
   };
+
   return { text: block.text, value };
 }
 
@@ -118,29 +124,38 @@ async function prepare(): Promise<Expected> {
     connectionString: databaseUrl(),
     poolMax: 1,
   });
+
   let settings: Settings | undefined;
+
   try {
     const [row] = await database.db
       .select({ value: settingsTable.value })
       .from(settingsTable)
       .where(eq(settingsTable.key, 'tool_result_settings'));
-    if (row !== undefined)
+
+    if (row !== undefined) {
       settings = parseSettingsValue('tool_result_settings', row.value);
+    }
   } finally {
     await database.close();
   }
-  if (settings === undefined)
+
+  if (settings === undefined) {
     throw new Error('settings has no tool_result_settings row');
+  }
 
   const fixture = await startFixtureProcess(
     createFixtureFiles('tool-result-reading'),
   );
+
   try {
     const big = await fixtureAnswer(fixture.sharedUrl('logs'), WINDOW);
     const small = await fixtureAnswer(fixture.sharedUrl('logs'), ONE_RECORD);
     const secret = big.value.records[0]?.traceId;
     if (secret === undefined) throw new Error('The window has no record');
+
     rememberSecret(secret);
+
     const expected: Expected = {
       settings,
       secret,
@@ -148,20 +163,25 @@ async function prepare(): Promise<Expected> {
       smallText: small.text.replaceAll(secret, REDACTED),
       bigRecords: big.value.records.length,
     };
+
     // Preconditions: the big answer goes by reference and needs more than one page, its secret falls inside
     // the start the preview shows; the small one comes whole and is one line; both are JSON on one line
     expect(expected.bigText.length).toBeGreaterThan(settings.storeFromChars);
     expect(tokensOf(expected.bigText)).toBeGreaterThan(settings.readMaxTokens);
+
     expect(
       expected.bigText.indexOf(REDACTED) + REDACTED.length,
     ).toBeLessThanOrEqual(settings.previewChars / 2);
+
     expect(expected.smallText.length).toBeLessThanOrEqual(
       Math.min(settings.storeFromChars, LINE_CHARS),
     );
+
     expect([
       expected.bigText.includes('\n'),
       expected.smallText.includes('\n'),
     ]).toEqual([false, false]);
+
     return expected;
   } finally {
     await fixture.stop();
@@ -178,6 +198,7 @@ async function storedRowsOf(harness: AgentsHarness, agentId: string) {
     })
     .from(toolResults)
     .where(eq(toolResults.conversationId, agentId));
+
   return new Map(rows.map((row) => [row.callId, row]));
 }
 
@@ -187,8 +208,11 @@ function resultOf(history: readonly AgentHistoryEntry[], callId: string) {
     (candidate) =>
       candidate.kind === 'tool_result' && candidate.content.callId === callId,
   );
-  if (entry?.kind !== 'tool_result')
+
+  if (entry?.kind !== 'tool_result') {
     throw new Error(`The history holds no result of call ${callId}`);
+  }
+
   return entry.content;
 }
 
@@ -214,6 +238,7 @@ async function untilAnswered(
     },
     `the last answer "${text}" of agent ${agentId}`,
   );
+
   await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 }
 
@@ -257,26 +282,33 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
       const prompt = 'Read the large payment log page';
       const done = 'Read in full';
       const model = createScriptedModel();
+
       const next = (messages: readonly AgentTurnMessage[]): ScriptedAnswer => {
         const answers = answersIn(messages);
         const [first] = answers;
-        if (first === undefined)
+        if (first === undefined) {
           return {
             calls: [
               { tool: SEARCH_LOGS, args: WINDOW },
               { tool: SEARCH_LOGS, args: ONE_RECORD },
             ],
           };
+        }
+
         const [big, small] = first.toolCalls.map((call) => call.toolCallId);
-        if (big === undefined || small === undefined)
+        if (big === undefined || small === undefined) {
           throw new Error('the first answer made no two calls');
-        if (answers.length === 1)
+        }
+        if (answers.length === 1) {
           return { calls: [readCall(small, 1), readCall(big, 1)] };
+        }
+
         const last = answers.at(-1)?.toolCalls.at(-1);
         if (last?.toolName === 'read_tool_result') {
           const nextPage = /next page at offset (\d+)\./.exec(
             toolOutputOf(messages, last.toolCallId),
           );
+
           return {
             calls: [
               nextPage === null
@@ -285,16 +317,21 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
             ],
           };
         }
-        if (last?.toolName === 'search_tool_result')
+        if (last?.toolName === 'search_tool_result') {
           return { calls: [runCode('The full result', valueScript(big))] };
+        }
+
         return { text: done };
       };
+
       const script = model.script({ task: prompt }, [], { thereafter: next });
+
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER], maxTurns: 60 }),
       });
+
       try {
         // When: the agent works to the end of its turn
         const { agentId } = await harness.sessions.start({
@@ -302,6 +339,7 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
           prompt,
           description: 'reader',
         });
+
         await untilAnswered(harness, agentId, ownerId, done);
         const bigId = toolCallIdOf(script, 0, 0);
         const smallId = toolCallIdOf(script, 0, 1);
@@ -319,6 +357,7 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
         const tailChars = Math.floor(settings.previewChars / 2);
         const seen = script.calls[1]?.messages ?? [];
         const wrapper = toolOutputOf(seen, bigId);
+
         expect(
           wrapper.startsWith(
             `<data source="tool search_logs" author="${LOGS_SERVER}">\n` +
@@ -327,15 +366,19 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
               `[${bigText.length - settings.previewChars} characters left out]\n${escaped(bigText.slice(-tailChars))}\n[end of preview]\n`,
           ),
         ).toBe(true);
+
         expect(wrapper).toContain(
           `read_tool_result (callId &quot;${bigId}&quot;`,
         );
+
         expect(wrapper).toContain(`readResult(&quot;${bigId}&quot;)`);
         expect(wrapper).toContain('read the whole content in sequential parts');
         const middle = Math.floor(bigText.length / 2);
+
         expect(wrapper).not.toContain(
           escaped(bigText.slice(middle, middle + 200)),
         );
+
         expect(toolOutputOf(seen, smallId)).toBe(
           `<data source="tool search_logs" author="${LOGS_SERVER}">\n${escaped(smallText)}\n</data>`,
         );
@@ -343,12 +386,14 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
         // Then: the short result reads as one last page (R-2, R-4)
         const history = await historyOf(harness, agentId, ownerId);
         const smallRead = toolCallIdOf(script, 1, 0);
+
         expect(resultOf(history, smallRead).text).toBe(
           `[lines 1-1 of 1: end of the text.]\n${smallText}`,
         );
 
         // Then: following the banners, the pages' bodies join into exactly the stored text, each within the token bound (R-2)
         const lastInput = script.calls.at(-1)?.messages ?? [];
+
         const bigReads = answersIn(lastInput)
           .flatMap((answer) => answer.toolCalls)
           .filter(
@@ -356,26 +401,32 @@ describe('a large result - the wrapper, the pages, the search, readResult, the m
               call.toolName === 'read_tool_result' &&
               (call.args as { callId?: string }).callId === bigId,
           );
+
         const pages = bigReads.map((call) => {
           const text = resultOf(history, call.toolCallId).text ?? '';
           return text.slice(text.indexOf('\n') + 1);
         });
+
         expect(pages.length).toBeGreaterThan(1);
         expect(pages.join('')).toBe(bigText);
-        for (const page of pages)
+
+        for (const page of pages) {
           expect(tokensOf(page)).toBeLessThanOrEqual(settings.readMaxTokens);
+        }
 
         const searchId = toolCallIdOf(script, pages.length + 1);
         expect(resultOf(history, searchId).outcome).toBe('success');
 
         // Then: a script reads the whole stored value by the callId: every record, the secret masked in it too (R-4)
         const runId = toolCallIdOf(script, pages.length + 2);
+
         expect(resultOf(history, runId).text).toBe(
           JSON.stringify({
             records: expected.bigRecords,
             firstTrace: REDACTED,
           }),
         );
+
         expect(historyLines(history).at(-1)).toBe(`model_answer: ${done} []`);
 
         // Then: the known secret reached no model input, no page, no search answer, no stored text or value and no log
@@ -409,10 +460,12 @@ describe("a callId that is not the caller's reads as a missing one", () => {
       const userA = await newUser();
       const userB = await newUser();
       const model = createScriptedModel();
+
       const storing = model.script({ task: 'A stores a large result' }, [
         { calls: [{ tool: SEARCH_LOGS, args: WINDOW }] },
         { text: 'A has read' },
       ]);
+
       const probe = () => {
         const foreign = toolCallIdOf(storing, 0);
         return {
@@ -424,6 +477,7 @@ describe("a callId that is not the caller's reads as a missing one", () => {
           ],
         };
       };
+
       const probes = {
         otherSession: model.script({ task: 'A reads from another session' }, [
           probe,
@@ -434,11 +488,13 @@ describe("a callId that is not the caller's reads as a missing one", () => {
           { text: 'another user' },
         ]),
       };
+
       const harness = await createAgentsHarness({
         model,
         access: { [userA]: [LOGS_SERVER], [userB]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
+
       const start = async (ownerId: string, prompt: string) =>
         (
           await harness.sessions.start({
@@ -447,10 +503,12 @@ describe("a callId that is not the caller's reads as a missing one", () => {
             description: 'reader',
           })
         ).agentId;
+
       try {
         const storingId = await start(userA, 'A stores a large result');
         await untilAnswered(harness, storingId, userA, 'A has read');
         const foreign = toolCallIdOf(storing, 0);
+
         expect([...(await storedRowsOf(harness, storingId)).keys()]).toEqual([
           foreign,
         ]);
@@ -470,24 +528,29 @@ describe("a callId that is not the caller's reads as a missing one", () => {
             done: 'another user',
           },
         ];
-        for (const reader of readers)
+
+        for (const reader of readers) {
           await untilAnswered(
             harness,
             reader.agentId,
             reader.ownerId,
             reader.done,
           );
+        }
 
         // Then: each agent's model got the same answer for the foreign callId as for the invented one: `tool_error`, "result not found"
         const missingRead = `<data source="tool read_tool_result" author="agents">\n[tool_error]\n${NOT_FOUND}\n</data>`;
         const missingSearch = `<data source="tool search_tool_result" author="agents">\n[tool_error]\n${NOT_FOUND}\n</data>`;
+
         for (const reader of readers) {
           const seen = reader.script.calls[1]?.messages ?? [];
+
           expect(
             [0, 1, 2, 3].map((position) =>
               toolOutputOf(seen, toolCallIdOf(reader.script, 0, position)),
             ),
           ).toEqual([missingRead, missingSearch, missingRead, missingSearch]);
+
           expect(
             historyLines(
               await historyOf(harness, reader.agentId, reader.ownerId),
@@ -506,11 +569,14 @@ describe("a callId that is not the caller's reads as a missing one", () => {
             record.message === 'stored result read' ||
             record.message === 'stored result searched',
         );
+
         expect(lookups.map((record) => record.fields.found)).toEqual(
           Array.from({ length: 8 }, () => false),
         );
-        for (const reader of readers)
+
+        for (const reader of readers) {
           expect((await storedRowsOf(harness, reader.agentId)).size).toBe(0);
+        }
       } finally {
         await harness.close();
       }

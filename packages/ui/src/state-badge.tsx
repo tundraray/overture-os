@@ -57,6 +57,7 @@ export function StateBadge(props: StateBadgeProps) {
       </span>
     );
   }
+
   const { icon: Icon, className } = STATES[props.state];
   return (
     <span

@@ -27,8 +27,10 @@ export function RoundResult({
   const usd = useUsdAmount();
   const version = view.baseVersion;
   const quality = useQuality();
+
   const cost = (value: number | null) =>
     value === null ? tAttempt('undefined') : usd(value);
+
   const percent = (saving: number | null) =>
     Math.round(Math.abs(saving ?? 0) * 100);
 
@@ -71,6 +73,7 @@ export function RoundResult({
           ?.number ??
         null)
       : null;
+
   const lines: string[] = [
     ...(running === null
       ? []
@@ -122,6 +125,7 @@ export function RoundResult({
               }),
         ]),
   ];
+
   return lines.map((line) => (
     <p key={line} className={TEXT}>
       {line}

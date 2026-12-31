@@ -33,7 +33,9 @@ export function parseSidebarOpen(value: string | undefined): boolean {
 export function parseSidebarWidth(value: string | undefined): number {
   const width =
     value === undefined || value.trim() === '' ? Number.NaN : Number(value);
+
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
+
   return clampSidebarWidth(width, Infinity);
 }
 

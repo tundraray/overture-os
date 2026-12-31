@@ -35,6 +35,7 @@ async function save(values: ToolResultSettingsValues): Promise<void> {
  */
 export function ToolResultSettingsForm() {
   const t = useTranslations('admin.servers.toolResults');
+
   const settings = useResource(
     adminApi.toolResults.get,
     'tool-results:settings',

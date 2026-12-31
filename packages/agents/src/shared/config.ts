@@ -101,6 +101,7 @@ export function parseAgentsConfig(
     variables,
     'Invalid agents settings',
   );
+
   return {
     maxDepth: env.AGENT_MAX_DEPTH,
     mcpCallTimeoutMs: env.MCP_CALL_TIMEOUT_MS,
@@ -124,8 +125,10 @@ function parseOrThrow<T>(
 ): T {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
+
   const problems = result.error.issues.map(
     (issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`,
   );
+
   throw new Error(`${prefix} — ${problems.join('; ')}`);
 }

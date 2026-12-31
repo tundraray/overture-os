@@ -11,6 +11,7 @@ function Dragged({ onMove }: { onMove: () => void }) {
     onMove,
     onEnd: () => {},
   });
+
   return (
     <div onPointerDown={onPointerDown}>
       <button data-source="">Handle</button>
@@ -41,6 +42,7 @@ it.each([
     ...mouse,
     clientX: 0,
   });
+
   fireEvent.pointerMove(window, { ...mouse, clientX: 10 });
 
   expect(onMove).toHaveBeenCalledTimes(moves);

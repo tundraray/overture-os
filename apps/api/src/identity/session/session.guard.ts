@@ -60,11 +60,13 @@ export class SessionGuard implements CanActivate {
         reason: 'origin_rejected',
         origin: req.headers.origin ?? null,
       });
+
       throw httpError('ORIGIN_REJECTED');
     }
     if (this.marked(context, IS_PUBLIC)) return true;
 
     req.user = await this.userOf(readSessionToken(req), route);
+
     if (!this.admitted(context, req.user)) {
       await this.auditLog.record({
         kind: 'access_denied',
@@ -74,13 +76,16 @@ export class SessionGuard implements CanActivate {
         outcome: 'rejected',
         reason: 'admin_required',
       });
+
       this.logger.info('admin route refused', {
         route,
         userId: req.user.id,
         sessionId: req.user.sessionId,
       });
+
       throw httpError('ADMIN_REQUIRED');
     }
+
     return true;
   }
 
@@ -91,6 +96,7 @@ export class SessionGuard implements CanActivate {
   ): Promise<AuthUser> {
     const session =
       token === undefined ? undefined : await this.sessions.find(token);
+
     const refusal = session === undefined ? 'no_session' : refusalOf(session);
     if (session === undefined || refusal !== undefined) {
       this.logger.debug('session check refused', {
@@ -99,10 +105,12 @@ export class SessionGuard implements CanActivate {
         sessionId: session?.sessionId ?? null,
         userId: session?.user.id ?? null,
       });
+
       throw httpError(
         refusal === ENDED_BY_BLOCK ? 'ACCOUNT_DISABLED' : 'AUTH_REQUIRED',
       );
     }
+
     await this.sessions.touch(session);
     return {
       ...session.user,
@@ -121,6 +129,7 @@ export class SessionGuard implements CanActivate {
       IS_ADMIN_ONLY,
       [context.getHandler(), context.getClass()],
     );
+
     return mark !== true || user.isAdmin;
   }
 
@@ -142,9 +151,11 @@ export class SessionGuard implements CanActivate {
  */
 function refusalOf(session: FoundSession): string | undefined {
   if (session.expired) return 'expired';
+
   const disabled = session.userStatus === UserStatusSchema.enum.disabled;
   if (disabled) return ENDED_BY_BLOCK;
   if (session.endedReason !== null) return 'ended';
+
   return undefined;
 }
 

@@ -50,10 +50,12 @@ export function ChatRuntimeProvider({
   const route = parseShellRoute(useAppPath());
   const threadId = route.kind === 'chat' ? route.threadId : undefined;
   const t = useTranslations('chat');
+
   const onAssistant = useStore(
     services.currentUser,
     ({ user }) => user !== null && user.assistant.threadId === threadId,
   );
+
   // Starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
   const config = useMemo(
     () =>
@@ -101,12 +103,15 @@ export function ChatRuntimeProvider({
 function useLiveWatch(live: LiveStore): void {
   const route = parseShellRoute(useAppPath());
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
+
   const target = ((): LiveTarget | null | undefined => {
     if (route.kind !== 'chat' || route.threadId === undefined) return null;
+
     return mainRemoteId === route.threadId
       ? `thread:${route.threadId}`
       : undefined;
   })();
+
   const started = useRef(false);
 
   // Declared before the watch effect: a remount (StrictMode) closes the stream, then opens it again.
@@ -120,6 +125,7 @@ function useLiveWatch(live: LiveStore): void {
 
   useEffect(() => {
     if (target === undefined && started.current) return;
+
     started.current = true;
     void live.watch(target ?? null);
   }, [live, target]);
@@ -143,18 +149,23 @@ function NewChatWatch() {
   const { listAdapter, status } = useShellServices();
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
   const leftThreadId = useRef(threadId);
+
   useEffect(() => {
     listAdapter.setNewChat(target ?? NEW_THREAD_TARGET);
   }, [listAdapter, target]);
+
   useEffect(() => {
     const fromThread = leftThreadId.current !== undefined;
     leftThreadId.current = threadId;
     if (fromThread || target === undefined) return;
+
     const main = mainItemOf(aui.threads.getState());
     // The switch cannot be taken back, so it waits for the conversation: the user may return to the page it opens on.
     if (main === undefined || mainRemoteId === undefined) return;
-    if (status.getState().creatingFrom[main.id] !== target)
+    if (status.getState().creatingFrom[main.id] !== target) {
       aui.threads.switchToNewThread();
+    }
   }, [aui, status, target, threadId, mainRemoteId]);
+
   return null;
 }

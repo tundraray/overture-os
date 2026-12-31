@@ -58,6 +58,7 @@ export function agentControlOf(
 ): Control | null {
   const control = CONTROL_BY_STATUS[status];
   if (training === null) return control;
+
   const runsTest = training.testRun && training.isRoot;
   return runsTest && control === STOP ? STOP : null;
 }
@@ -74,6 +75,7 @@ export function AgentControlButton({
   const hintId = useId();
   const tAgents = useTranslations('agents');
   if (control === null) return null;
+
   return (
     <>
       {hint !== null && (
@@ -171,12 +173,15 @@ export function restartRefusalKey({
 }: Pick<ApiRequestError, 'code' | 'reason'>) {
   if (code === 'PARENT_FINISHED') return 'header.restartParentFinished';
   if (code === 'NOT_FINISHED') return 'header.restartNotFinished';
-  if (code === AppsErrorCodeSchema.enum.PLUGIN_OFF)
+  if (code === AppsErrorCodeSchema.enum.PLUGIN_OFF) {
     return 'header.restartPluginOff';
+  }
   if (
     code === AppsErrorCodeSchema.enum.ACTION_UNAVAILABLE &&
     reason === 'desktop_offline'
-  )
+  ) {
     return 'header.restartDesktopOffline';
+  }
+
   return null;
 }

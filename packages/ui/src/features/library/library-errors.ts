@@ -107,6 +107,7 @@ function rejected(
   const fallback = failedText(t, 'save', error);
   const reason = LibraryRejectReasonSchema.safeParse(error.reason);
   if (!reason.success) return at(FORM_PLACE, fallback);
+
   switch (reason.data) {
     case 'server_not_allowed':
       return at(
@@ -149,12 +150,13 @@ function nameTaken(
 ): LibraryErrorText {
   // `own` names the group the name is taken in; the place says which: the plugins or one plugin's records.
   if (context.name !== undefined) {
-    if (context.where === 'new_plugin' || context.where === 'plugin_release')
+    if (context.where === 'new_plugin' || context.where === 'plugin_release') {
       return at(
         { at: 'field', field: 'name' },
         t('library.pluginNameTaken', { name: context.name }),
       );
-    if (context.where === 'add_to_plugin' && context.kind !== undefined)
+    }
+    if (context.where === 'add_to_plugin' && context.kind !== undefined) {
       return at(
         { at: 'field', field: 'choice' },
         t('library.nameTakenInPlugin', {
@@ -162,19 +164,23 @@ function nameTaken(
           name: context.name,
         }),
       );
+    }
   }
+
   const place: LibraryErrorPlace = { at: 'field', field: 'name' };
   const reason = RecordNameTakenReasonSchema.safeParse(error.reason);
-  if (reason.success && reason.data === 'system')
+  if (reason.success && reason.data === 'system') {
     return at(place, t('library.systemName'));
+  }
   // In the panel an administrator's own names are the system records'.
   if (
     reason.success &&
     reason.data === 'own' &&
     context.admin === true &&
     context.name !== undefined
-  )
+  ) {
     return at(place, t('library.systemNameTaken', { name: context.name }));
+  }
   if (
     reason.success &&
     context.kind !== undefined &&
@@ -185,6 +191,7 @@ function nameTaken(
       t('library.nameTaken', { kind: context.kind, name: context.name }),
     );
   }
+
   return at(place, failedText(t, 'save', error));
 }
 
@@ -192,16 +199,21 @@ function conflict(
   t: ErrorsTranslator,
   context: LibraryErrorContext,
 ): LibraryErrorText {
-  if (context.where === 'script')
+  if (context.where === 'script') {
     return at({ at: 'conflict' }, t('library.conflict.script'));
+  }
+
   const admin = context.admin === true;
   // The release block has no conflict block: the record's conflict text stands as the form's error, the page re-read.
-  if (context.where === 'plugin_release')
+  if (context.where === 'plugin_release') {
     return at(
       FORM_PLACE,
       t(admin ? 'library.conflict.admin' : 'library.conflict.own'),
     );
+  }
+
   const fields = context.changedFields ?? [];
+
   const text =
     fields.length === 0
       ? t(admin ? 'library.conflict.admin' : 'library.conflict.own')
@@ -209,6 +221,7 @@ function conflict(
           admin ? 'library.conflict.adminFields' : 'library.conflict.ownFields',
           { fields: fields.join(', ') },
         );
+
   return at({ at: 'conflict' }, text);
 }
 
@@ -238,6 +251,7 @@ export function describeLibraryError(
         : t(`library.skillUnavailable.${skill.reason}`, { name: skill.name }),
     );
   }
+
   const fallback = at(FORM_PLACE, failedText(t, 'save', error));
   if (!isApiRequestError(error) || error.kind === 'network') return fallback;
 
@@ -285,8 +299,10 @@ export function describeRefusal(
   context: RefusalContext,
 ): RefusalText | null {
   const { kind, model, recordId } = context;
+
   const open =
     recordId === null ? null : { label: t('library.open'), recordId };
+
   switch (reason) {
     case 'record_unavailable':
       return { text: t('library.unavailable', { kind }), action: null };

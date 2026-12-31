@@ -46,6 +46,7 @@ export function ThreadTitleField({
 
   const finish = (title: string | null): void => {
     if (finished.current) return;
+
     finished.current = true;
     if (title === null || (title === initialTitle && !creating)) onCancel();
     else onSave(title);
@@ -60,12 +61,14 @@ export function ThreadTitleField({
       return;
     }
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+
     event.preventDefault();
     const title = value.trim();
     if (title === '') {
       setInvalid(true);
       return;
     }
+
     finish(title);
   };
 

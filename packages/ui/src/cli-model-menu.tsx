@@ -27,6 +27,7 @@ const AS_SET = '';
 /** The level's name; a level the product does not know is shown as the program calls it. */
 function useLevelName(): (level: string) => string {
   const t = useTranslations('chat.composer.model.levels');
+
   return (level) => {
     const known = ModelReasoningLevelSchema.safeParse(level);
     return known.success ? t(known.data) : level;

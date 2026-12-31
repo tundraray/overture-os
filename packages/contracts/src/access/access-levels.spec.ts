@@ -13,6 +13,7 @@ const CHANGE_TOOL = { tool: 'create', readOnly: false, enabled: true };
 const OFF_TOOL = { tool: 'drop', readOnly: false, enabled: false };
 
 const NO_PERSONAL: PersonalCoverageLevel = { level: 'none', marks: [] };
+
 const role = (
   roleId: string,
   level: RoleCoverageLevel['level'],

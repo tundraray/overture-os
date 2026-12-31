@@ -101,23 +101,29 @@ export const SeededComposer: FC<{
 }> = ({ sendBlocked, placeholder, target }) => {
   const t = useTranslations('chat');
   const format = useFormatter();
+
   const { composerSeed, announcer, status, currentUser, panel } =
     useShellServices();
+
   const newThreadFailure = useStore(status, ({ newThreadSendFailure }) =>
     newThreadSendFailure?.target === target ? newThreadSendFailure : null,
   );
+
   const chips = useStore(
     composerSeed,
     (state) => state.chips.get(target) ?? NO_CHIPS,
   );
+
   const files = useStore(
     composerSeed,
     (state) => state.files.get(target) ?? NO_FILES,
   );
+
   const pills = useStore(
     composerSeed,
     (state) => state.pills.get(target) ?? NO_PILLS,
   );
+
   const cliChip = chips.find(isCliChip);
   const feedCli = useCli().executor;
   // The CLI the message goes to: the one a new chat starts with, or the conversation's own.
@@ -129,10 +135,12 @@ export const SeededComposer: FC<{
   const action = chips.find(isActionChip) ?? null;
   const records = chips.filter(isRecordChip);
   const onlyRecord = records.length === 1 ? records[0] : undefined;
+
   const capUsd = useStore(
     currentUser,
     (state) => state.user?.trainingCapUsd ?? null,
   );
+
   const attach = useAttachFiles(target);
   const mention = useAgentMention(target, executor !== null);
   const focusTarget = useComposerFocusTarget();
@@ -141,27 +149,36 @@ export const SeededComposer: FC<{
   // shown is the placeholder's or the previous conversation's. Only the target's own field is saved and restored. The
   // beside conversation's tab mounts its runtime and field anew for each conversation: its field is always its own.
   const beside = useBesideTab() !== null;
+
   const ownsField = useAuiState((s) => {
     const item = selectMainItem(s);
     if (item?.remoteId !== undefined) return item.remoteId === target;
+
     // While a page's first message creates its conversation, the runtime keeps that field for the new chat opened next.
     return isNewChatTarget(target);
   });
+
   const threadTaken = useThreadTaken(target);
   const model = useModelNodes(target);
   // the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
+
   useEffect(() => {
     const { announce } = announcer.getState();
+
     for (const chip of chips) {
       if (announcedChips.has(chip) || composerSeed.isSavedChip(chip)) continue;
+
       announcedChips.add(chip);
-      if (isActionChip(chip)) announce('announce.testRunInComposer');
-      else
+
+      if (isActionChip(chip)) {
+        announce('announce.testRunInComposer');
+      } else {
         announce('announce.chipInComposer', {
           kind: isCliChip(chip) ? 'agent' : chip.kind,
           name: chip.name,
         });
+      }
     }
   }, [announcer, chips, composerSeed]);
 
@@ -171,17 +188,21 @@ export const SeededComposer: FC<{
     announcer.setState({ queue: [] });
     focusShellTarget(focusTarget, logger);
   };
+
   const removePill = (pill: Pill): void => {
     composerSeed.removePill(target, pill.ref);
     focusShellTarget(focusTarget, logger);
   };
+
   const dismissMaterial = (): void => {
     panel.dismissMaterial();
     focusShellTarget(focusTarget, logger);
   };
+
   // Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
+
   const removeLast =
     lastPill === undefined
       ? isSent(material)
@@ -316,10 +337,12 @@ export const TrainerComposer: FC<{
   target: SeedTarget;
 }> = ({ sendBlocked, placeholder, target }) => {
   const { composerSeed } = useShellServices();
+
   const files = useStore(
     composerSeed,
     (state) => state.files.get(target) ?? NO_FILES,
   );
+
   const attach = useAttachFiles(target);
   const model = useModelNodes(target);
   return (

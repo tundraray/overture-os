@@ -52,11 +52,13 @@ export class AdminToolResultsController {
     @Req() req: AuthedRequest,
   ): Promise<ToolResultSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       TOOL_RESULT_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

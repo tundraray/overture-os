@@ -111,14 +111,17 @@ export const fileKindIcon = (name: string): LucideIcon =>
 /** An object URL of the file for its preview, released when the tile goes. */
 function useObjectUrl(file: Blob | undefined): string | undefined {
   const [entry, setEntry] = useState<{ file: Blob; url: string }>();
+
   useEffect(() => {
     if (!file) return;
+
     const url = URL.createObjectURL(file);
     // The URL's lifetime straddles commit: creating and revoking it both belong to the effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEntry({ file, url });
     return () => URL.revokeObjectURL(url);
   }, [file]);
+
   return entry && entry.file === file ? entry.url : undefined;
 }
 
@@ -188,12 +191,14 @@ export const ComposerFileTile: FC<{
   const thumbnail = kind === 'image' && !previewFailed;
   const preview = useObjectUrl(thumbnail ? tile.file : undefined);
   const failed = tile.status === 'failed';
+
   const info =
     tile.status === 'uploading'
       ? t('uploading', { progress: tile.progress })
       : failed
         ? t('failed')
         : formatFileSize(tFormats, size);
+
   const Icon = failed ? AlertCircleIcon : KIND_ICON[kind];
 
   const body = (
@@ -271,6 +276,7 @@ export const ComposerFileTile: FC<{
   );
 
   if (!failed) return body;
+
   return (
     <TooltipProvider>
       <Tooltip>
@@ -331,11 +337,14 @@ export function MessageAttachments({
 }) {
   const t = useTranslations('formats');
   if (files.length === 0) return null;
+
   return (
     <div className="flex max-w-full flex-wrap items-start justify-end gap-2">
       {files.map((file) => {
-        if (file.kind === 'image')
+        if (file.kind === 'image') {
           return <Fragment key={file.id}>{renderImage(file)}</Fragment>;
+        }
+
         const props = {
           className:
             'bg-surface-recessed hover:bg-state-hover relative flex h-14 max-w-60 min-w-40 shrink-0 items-center gap-2 overflow-hidden rounded-lg border px-3',
@@ -347,6 +356,7 @@ export function MessageAttachments({
             />
           ),
         };
+
         return <Fragment key={file.id}>{renderFile(file, props)}</Fragment>;
       })}
     </div>

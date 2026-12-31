@@ -66,11 +66,13 @@ function restartHint(
   live: RecordSummary | null | undefined,
 ): { text: string; blocked: boolean } | null {
   if (record === null || live === undefined) return null;
-  if (live === null)
+  if (live === null) {
     return {
       text: t('header.restartUnavailable', { kind: record.kind }),
       blocked: true,
     };
+  }
+
   return {
     text: t('header.restartVersion', { version: live.version }),
     blocked: false,
@@ -94,30 +96,37 @@ function AgentControl({
   onRestarted: (agentId: string) => void;
 }) {
   const feed = useFeed();
-  if (feed === null)
+  if (feed === null) {
     throw new Error('AgentControl must be used inside AgentFeedProvider');
+  }
 
   const platform = useAppPlatform();
   const t = useTranslations('errors');
   const tAgents = useTranslations('agents');
   // The plugin of a CLI has its name.
   const { cli } = useCli();
+
   const training = useFeedSelector(
     (state) => state.view?.training ?? null,
     null,
   );
+
   // One command at a time: a second press while the first is in flight does nothing.
   const busy = useRef(false);
 
   const control = agentControlOf(agent.status, training);
   const hadControl = useRef(false);
+
   useLayoutEffect(() => {
     const had = hadControl.current;
     hadControl.current = control !== null;
+
     // A stopped test run has no control left: focus that was on "Stop" goes to the title.
-    if (had && control === null && document.activeElement === document.body)
+    if (had && control === null && document.activeElement === document.body) {
       titleRef.current?.focus();
+    }
   }, [control, titleRef]);
+
   const record = runRecord(agent);
   const live = useLiveRecord(record?.recordId ?? null);
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
@@ -138,24 +147,29 @@ function AgentControl({
         kind: record.kind,
         own: live?.mine === true,
       });
+
       const open = () =>
         leaveTo({
           platform,
           leaveGuard,
           address: recordPath(record.recordId),
         });
+
       toast.error(
         refused.text,
         refused.open
           ? { action: { label: tAgents('header.open'), onClick: open } }
           : undefined,
       );
+
       return;
     }
+
     const refusal =
       control === RESTART && isApiRequestError(error)
         ? restartRefusalKey(error)
         : null;
+
     if (refusal) {
       toast.error(tAgents(refusal, { plugin: cli }));
       return;
@@ -165,13 +179,16 @@ function AgentControl({
 
   const onControl = (): void => {
     if (control === null || busy.current || hint?.blocked === true) return;
+
     busy.current = true;
+
     const run =
       control === STOP
         ? () => feed.stop()
         : async () => {
             onRestarted((await feed.restart()).agentId);
           };
+
     void runControl(feed, notifyFailure, run).finally(() => {
       busy.current = false;
     });

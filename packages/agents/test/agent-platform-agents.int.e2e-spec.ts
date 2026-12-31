@@ -87,9 +87,12 @@ async function startedChild(
     (started) => started.length >= count,
     `child ${count} of agent ${agentId}`,
   );
+
   const child = children[count - 1];
-  if (child === undefined)
+  if (child === undefined) {
     throw new Error(`agent ${agentId} started no child ${count}`);
+  }
+
   return child;
 }
 
@@ -129,15 +132,18 @@ function toolOutputOf(
 ): string {
   for (const message of messages) {
     if (message.role !== 'tool') continue;
+
     const result = message.results.find(
       (candidate) => candidate.toolCallId === toolCallId,
     );
+
     if (result !== undefined) {
       return typeof result.output === 'string'
         ? result.output
         : JSON.stringify(result.output);
     }
   }
+
   throw new Error(
     `The model input holds no result of call ${String(toolCallId)}`,
   );
@@ -171,16 +177,21 @@ async function startWriterUntilConfirmation(
     ...request,
     description: 'writer',
   });
+
   await waitFor(
     () => harness.sessions.get(agentId, request.ownerId),
     (view) => view.status === 'awaiting_confirmation',
     'the confirmation request of the writer',
   );
+
   const open = (
     await harness.sessions.confirmations(agentId, request.ownerId)
   ).find((c) => c.status === 'open');
-  if (open === undefined)
+
+  if (open === undefined) {
     throw new Error('the writer has no confirmation request');
+  }
+
   return { agentId, decisionId: open.decisionId };
 }
 
@@ -194,25 +205,30 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const ownerId = await newUser();
       const library = createLibraryDouble();
       const generalId = randomUUID();
+
       const general = {
         tools: ALL_RECORD_TOOLS,
         servers: [LOGS_SERVER],
         agents: [generalId],
         maxTurns: 40,
       };
+
       library.add(testRecord('general', { ...general, id: generalId }));
+
       library.add(
         testRecord('general-chosen', {
           ...general,
           model: TEST_MODEL_CHOSEN,
         }),
       );
+
       const fixture = createFixtureFiles();
       const rootRead = fixture.latch('root-read');
       fixture.setFaults([holdCall('get_trace', TRACE_A, rootRead)]);
       const bothChildren = createLatch();
       const grandchildHeld = createLatch();
       const model = createScriptedModel();
+
       const root = model.script({ task: 'Coordinate the two children' }, [
         {
           calls: [
@@ -232,10 +248,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         { text: 'waiting for child two' },
         { text: 'all done' },
       ]);
+
       const childOne = model.script({ task: 'Child one task' }, [
         { calls: [{ tool: GET_TRACE, args: TRACE_B }], latch: bothChildren },
         { text: 'report of child one' },
       ]);
+
       const childTwo = model.script({ task: 'Child two task' }, [
         {
           calls: [
@@ -250,9 +268,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         { text: 'child two waits for the grandchild' },
         { text: 'report of child two' },
       ]);
+
       const grandchild = model.script({ task: 'Grandchild task' }, [
         { text: 'report of grandchild', latch: grandchildHeld },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -263,6 +283,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           servers: [LOGS_SERVER],
         }),
       });
+
       try {
         // When: the root runs; its read is held while both children reach their first model call together
         const { agentId: rootId } = await harness.sessions.start({
@@ -270,6 +291,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           prompt: 'Coordinate the two children',
           description: 'root',
         });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -279,6 +301,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           (calls) => calls.length === 1,
           'the root read call on the fixture',
         );
+
         await bothChildren.reached(2);
         // Then: both children are inside their first model call at the same time
         expect([childOne.calls.length, childTwo.calls.length]).toEqual([1, 1]);
@@ -288,12 +311,16 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           harness,
           rootId,
         );
-        if (childOneId === undefined || childTwoId === undefined)
+
+        if (childOneId === undefined || childTwoId === undefined) {
           throw new Error('the root started no two children');
+        }
+
         await waitForTaskStatus(harness, childOneId, ownerId, 'completed');
         await grandchildHeld.reached();
         await childTwo.called(2);
         await waitForTaskStatus(harness, childTwoId, ownerId, 'waiting');
+
         // Then: child two answered text while its grandchild works, and still works
         expect((await harness.sessions.get(childTwoId, ownerId)).status).toBe(
           'working',
@@ -310,6 +337,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         // Then: both start_agent results came back in one step, with two distinct agent ids; the platform message that
         // names the new agents stands before the next answer
         const rootCalls = await toolCallRowsOf(harness.db, rootId);
+
         expect(
           rootCalls.map(
             (call) => `${call.answerSeq} ${call.tool} ${call.outcome}`,
@@ -319,7 +347,9 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           '2 start_agent success',
           '6 get_trace success',
         ]);
+
         expect(new Set([childOneId, childTwoId]).size).toBe(2);
+
         expect(inputLines(root.calls[1]?.messages ?? [])).toEqual([
           'user: Coordinate the two children',
           'assistant:  [start_agent, start_agent]',
@@ -335,6 +365,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: get_trace success',
           'model_answer: report of child one []',
         ]);
+
         expect(
           historyLines(await historyOf(harness, childTwoId, ownerId)),
         ).toEqual([
@@ -348,9 +379,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
 
         // Then: the grandchild reported to child two, not to the root
         const [grandchildId] = await startedChildrenOf(harness, childTwoId);
-        if (grandchildId === undefined)
+        if (grandchildId === undefined) {
           throw new Error('child two started no grandchild');
+        }
+
         const rootHistory = await historyOf(harness, rootId, ownerId);
+
         expect(
           rootHistory.flatMap((entry) =>
             entry.kind === 'child_report' ? [entry.content.agentId] : [],
@@ -371,7 +405,9 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'child_report: child two completed',
           'model_answer: all done []',
         ]);
+
         const thirdInput = inputLines(root.calls[2]?.messages ?? []);
+
         expect(thirdInput.slice(0, 5)).toEqual([
           'user: Coordinate the two children',
           'assistant:  [start_agent, start_agent]',
@@ -379,26 +415,34 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           `assistant:  [mcp__${LOGS_SERVER}__get_trace]`,
           `tool: mcp__${LOGS_SERVER}__get_trace`,
         ]);
+
         expect(thirdInput).toHaveLength(6);
+
         expect(thirdInput[5]).toContain(
           `<data source="child agent report" author="${childOneId}">`,
         );
+
         expect(thirdInput[5]).toContain('report of child one');
         const fourthInput = inputLines(root.calls[3]?.messages ?? []);
         expect(fourthInput.at(-2)).toBe('assistant: waiting for child two []');
+
         expect(fourthInput.at(-1)).toContain(
           `<data source="child agent report" author="${childTwoId}">`,
         );
+
         expect(fourthInput.at(-1)).toContain('report of child two');
+
         expect(
           root.calls.flatMap((call) => inputLines(call.messages)).join('\n'),
         ).not.toContain(grandchildId);
 
         // Then: one ledger row per model call, with the session's task and the session's model
         expect(model.calls).toHaveLength(10);
+
         const ledger = (await ledgerRowsOf(harness.db, ownerId)).map(
           (row) => `${row.taskId} ${row.model}`,
         );
+
         expect(ledger.sort()).toEqual(
           [
             ...Array<string>(4).fill(`${rootId} ${TEST_MODEL_DEFAULT}`),
@@ -407,10 +451,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             `${grandchildId} ${TEST_MODEL_DEFAULT}`,
           ].sort(),
         );
+
         expect(childOne.calls.map((call) => call.model)).toEqual([
           TEST_MODEL_CHOSEN,
           TEST_MODEL_CHOSEN,
         ]);
+
         expect(grandchild.calls.map((call) => call.model)).toEqual([
           TEST_MODEL_DEFAULT,
         ]);
@@ -418,6 +464,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         // Then: the view shows the chosen model and no token or cost field
         const view = await harness.sessions.get(childOneId, ownerId);
         expect(view.model).toBe(TEST_MODEL_CHOSEN);
+
         expect(Object.keys(view).sort()).toEqual([
           'agentId',
           'createdAt',
@@ -452,23 +499,27 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const held = fixture.latch('read');
       fixture.setFaults([holdCall('get_trace', TRACE_A, held)]);
       const model = createScriptedModel();
+
       const reader = model.script({ task: 'Read the trace' }, [
         { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
         { text: 'answer after the messages' },
         { text: 'answer to the fourth message' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
+
       try {
         const { agentId } = await harness.sessions.start({
           ownerId,
           prompt: 'Read the trace',
           description: 'reader',
         });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -485,16 +536,19 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ownerId,
           text: 'first message',
         });
+
         await harness.sessions.send({
           agentId,
           ownerId,
           text: 'second message',
         });
+
         await harness.sessions.send({
           agentId,
           ownerId,
           text: 'third message',
         });
+
         held.release();
         await reader.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
@@ -511,6 +565,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'user_message: third message',
           'model_answer: answer after the messages []',
         ]);
+
         expect(inputLines(reader.calls[1]?.messages ?? [])).toEqual([
           'user: Read the trace',
           `assistant:  [mcp__${LOGS_SERVER}__get_trace]`,
@@ -526,6 +581,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ownerId,
           text: 'fourth message',
         });
+
         await reader.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -534,6 +590,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'assistant: answer after the messages []',
           'user: fourth message',
         ]);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)).slice(-2),
         ).toEqual([
@@ -554,10 +611,13 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       // Given: under a parent, an agent with maxTurns 2 whose script always asks for a tool; the parent starts it
       const ownerId = await newUser();
       const library = createLibraryDouble();
+
       library.add(
         testRecord('limited', { tools: ['list_agents'], maxTurns: 2 }),
       );
+
       const model = createScriptedModel();
+
       model.script(
         { task: 'Parent of the limited agent' },
         [
@@ -573,6 +633,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const limited = model.script({ task: 'Limited task' }, [
         { calls: [LIST_AGENTS] },
         { calls: [LIST_AGENTS] },
@@ -580,18 +641,21 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         { text: 'report after the continue' },
         { text: 'report of the restarted agent' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: {},
         library,
         root: testRecord('parent', { tools: ['start_agent'] }),
       });
+
       try {
         const { agentId: parentId } = await harness.sessions.start({
           ownerId,
           prompt: 'Parent of the limited agent',
           description: 'parent',
         });
+
         const agentId = await startedChild(harness, parentId);
 
         // When: it runs out of turns
@@ -600,10 +664,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         // Then: exactly two model calls, `failed` with turn_limit, one notice with that reason to the parent
         expect(limited.calls).toHaveLength(2);
         const failed = await harness.sessions.get(agentId, ownerId);
+
         expect([failed.status, failed.failureReason]).toEqual([
           'failed',
           'turn_limit',
         ]);
+
         expect(
           noticeSummaries(await childNoticesOf(harness.db, parentId, agentId)),
         ).toEqual(['failed turn_limit']);
@@ -615,6 +681,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         // Then: the same session, the whole history without the `failed` and `continued` events
         // and the message last, a full limit again (two more calls), and a second notice to the parent
         expect(limited.calls).toHaveLength(4);
+
         expect(inputLines(limited.calls[2]?.messages ?? [])).toEqual([
           'user: Limited task',
           'assistant:  [list_agents]',
@@ -623,6 +690,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool: list_agents',
           'user: try again',
         ]);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -638,6 +706,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: list_agents empty',
           'model_answer: report after the continue []',
         ]);
+
         expect(
           noticeSummaries(await childNoticesOf(harness.db, parentId, agentId)),
         ).toEqual(['failed turn_limit', 'completed report after the continue']);
@@ -647,29 +716,35 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           agentId,
           ownerId,
         });
+
         await waitForTaskStatus(harness, restartedId, ownerId, 'completed');
 
         // Then: a new agent with the same definition, task, model and parent; its history starts anew; the old one stays listed
         expect(restartedId).not.toBe(agentId);
         const restarted = await harness.sessions.get(restartedId, ownerId);
+
         expect([
           restarted.name,
           restarted.description,
           restarted.model,
           restarted.parentId,
         ]).toEqual(['limited', 'limited', TEST_MODEL_DEFAULT, parentId]);
+
         expect(inputLines(limited.calls[4]?.messages ?? [])).toEqual([
           'user: Limited task',
         ]);
+
         expect(
           historyLines(await historyOf(harness, restartedId, ownerId)),
         ).toEqual([
           'task: Limited task',
           'model_answer: report of the restarted agent []',
         ]);
+
         const listed = (await harness.sessions.list(parentId, ownerId)).map(
           (view) => view.agentId,
         );
+
         expect(listed).toEqual(expect.arrayContaining([agentId, restartedId]));
 
         // Then: an agent that has not finished is not restarted
@@ -694,6 +769,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       library.add(testRecord('last-step'));
       const lastStep = createLatch();
       const model = createScriptedModel();
+
       model.script(
         { task: 'Root of the last step' },
         [
@@ -709,22 +785,26 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const child = model.script({ task: 'Last step task' }, [
         { text: 'first report', latch: lastStep },
         { text: 'second report' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: {},
         library,
         root: testRecord('root', { tools: ['start_agent'] }),
       });
+
       try {
         const { agentId: rootId } = await harness.sessions.start({
           ownerId,
           prompt: 'Root of the last step',
           description: 'root',
         });
+
         const agentId = await startedChild(harness, rootId);
 
         // When: a message reaches the child during that call, then the call answers
@@ -732,6 +812,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         await harness.sessions.send({ agentId, ownerId, text: 'late message' });
         lastStep.open();
         await child.called(2);
+
         await waitFor(
           () => childNoticesOf(harness.db, rootId, agentId),
           (notices) => notices.length === 2,
@@ -742,6 +823,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           noticeSummaries(await childNoticesOf(harness.db, rootId, agentId)),
         ).toEqual(['completed first report', 'completed second report']);
+
         // Then: the task was queued again by the message right after its first end, with the same id
         expect(
           stepLogsOf(harness, agentId, 'task ended').map(
@@ -749,12 +831,14 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
               `${String(fields.to)} revived=${String(fields.revived)}`,
           ),
         ).toEqual(['completed revived=true', 'completed revived=false']);
+
         // Then: the next step saw the message in the same session
         expect(inputLines(child.calls[1]?.messages ?? [])).toEqual([
           'user: Last step task',
           'assistant: first report []',
           'user: late message',
         ]);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -764,6 +848,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'user_message: late message',
           'model_answer: second report []',
         ]);
+
         expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
           'completed',
         );
@@ -783,25 +868,31 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const fixture = createFixtureFiles();
       const readHeld = fixture.latch('read-held');
       const noteSending = fixture.latch('note-sending');
+
       fixture.setFaults([
         holdCall('get_trace', TRACE_B, readHeld),
         holdCall('create_incident_note', INCIDENT_NOTE, noteSending),
       ]);
+
       const model = createScriptedModel();
+
       const reader = model.script({ task: 'Read, then be interrupted' }, [
         { calls: [{ tool: GET_TRACE, args: TRACE_B }] },
         { text: 'answer after the message' },
       ]);
+
       const writer = model.script(
         { task: 'Write the note, then be interrupted' },
         [{ calls: [{ tool: CREATE_INCIDENT_NOTE, args: INCIDENT_NOTE }] }],
       );
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
+
       try {
         // Case 1 - When: the agent is interrupted while its read call is held
         const { agentId: readerId } = await harness.sessions.start({
@@ -809,6 +900,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           prompt: 'Read, then be interrupted',
           description: 'interrupted reader',
         });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -818,6 +910,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           (calls) => calls.length === 1,
           'the read call of case 1 on the fixture',
         );
+
         expect(
           await harness.sessions.interrupt({ agentId: readerId, ownerId }),
         ).toBe('interrupted');
@@ -826,12 +919,15 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect((await harness.sessions.get(readerId, ownerId)).status).toBe(
           'interrupted',
         );
+
         await waitFor(
           () => historyOf(harness, readerId, ownerId),
           (entries) => historyLines(entries).at(-1) === 'event: interrupted',
           'the interrupted event of case 1',
         );
+
         await waitForTaskStatus(harness, readerId, ownerId, 'waiting');
+
         expect(
           historyLines(await historyOf(harness, readerId, ownerId)),
         ).toEqual([
@@ -840,6 +936,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: get_trace interrupted',
           'event: interrupted',
         ]);
+
         expect((await harness.sessions.get(readerId, ownerId)).status).toBe(
           'interrupted',
         );
@@ -854,16 +951,19 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ownerId,
           text: 'go on',
         });
+
         await reader.called(2);
         await waitForTaskStatus(harness, readerId, ownerId, 'waiting');
 
         // Then: the message cleared the mark and the agent continued with it
         expect(reader.calls).toHaveLength(2);
+
         expect(inputLines(reader.calls[1]?.messages ?? []).slice(-3)).toEqual([
           `tool: mcp__${LOGS_SERVER}__get_trace`,
           'user: [event] interrupted',
           'user: go on',
         ]);
+
         expect((await harness.sessions.get(readerId, ownerId)).status).toBe(
           'working',
         );
@@ -880,21 +980,27 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           harness.library,
           testRecord('writer', { servers: [BACKOFFICE_SERVER] }),
         );
+
         const { agentId: writerId } = await harness.sessions.start({
           ownerId,
           prompt: 'Write the note, then be interrupted',
           description: 'writer',
         });
+
         await waitFor(
           () => harness.sessions.get(writerId, ownerId),
           (view) => view.status === 'awaiting_confirmation',
           'the confirmation request of case 2',
         );
+
         const request = (
           await harness.sessions.confirmations(writerId, ownerId)
         ).find((c) => c.status === 'open');
-        if (request === undefined)
+
+        if (request === undefined) {
           throw new Error('the writer has no confirmation request');
+        }
+
         expect(
           await harness.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -902,6 +1008,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -911,14 +1018,17 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           (calls) => calls.length === 1,
           'the confirmed note call on the fixture',
         );
+
         expect(
           (await toolCallRowsOf(harness.db, writerId)).map(
             (call) => call.state,
           ),
         ).toEqual(['sending']);
+
         expect(
           await harness.sessions.interrupt({ agentId: writerId, ownerId }),
         ).toBe('interrupted');
+
         await waitFor(
           () => historyOf(harness, writerId, ownerId),
           (entries) => historyLines(entries).at(-1) === 'event: interrupted',
@@ -934,14 +1044,17 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: create_incident_note unknown',
           'event: interrupted',
         ]);
+
         expect(
           (await toolCallRowsOf(harness.db, writerId)).map(
             (call) => `${call.state} ${call.outcome}`,
           ),
         ).toEqual(['done unknown']);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
+
         expect(writer.calls).toHaveLength(1);
       } finally {
         readHeld.release();
@@ -960,9 +1073,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       // Each parent starts its child with its first answer
       const ownerId = await newUser();
       const library = createLibraryDouble();
+
       const grandchildRecord = library.add(
         testRecord('grandchild', { servers: [LOGS_SERVER] }),
       );
+
       const childRecord = library.add(
         testRecord('child', {
           tools: ['start_agent'],
@@ -970,17 +1085,20 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           agents: [grandchildRecord],
         }),
       );
+
       library.add(
         testRecord('stopped', {
           tools: ['start_agent'],
           agents: [childRecord],
         }),
       );
+
       const fixture = createFixtureFiles();
       const grandchildRead = fixture.latch('grandchild-read');
       fixture.setFaults([holdCall('get_trace', TRACE_A, grandchildRead)]);
       const stoppedHeld = createLatch();
       const model = createScriptedModel();
+
       const parent = model.script(
         { task: 'Parent of the stopped agent' },
         [
@@ -996,6 +1114,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         ],
         { thereafter: { text: 'noted' } },
       );
+
       const stoppedScript = model.script({ task: 'Agent to stop' }, [
         {
           calls: [
@@ -1008,6 +1127,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         },
         { text: 'never reported', latch: stoppedHeld },
       ]);
+
       const childScript = model.script({ task: 'Child of the stopped agent' }, [
         {
           calls: [
@@ -1025,10 +1145,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ],
         },
       ]);
+
       const grandchildScript = model.script(
         { task: 'Grandchild of the stopped agent' },
         [{ calls: [{ tool: GET_TRACE, args: TRACE_A }] }],
       );
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -1036,23 +1158,28 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         library,
         root: testRecord('parent', { tools: ['start_agent'] }),
       });
+
       try {
         const { agentId: parentId } = await harness.sessions.start({
           ownerId,
           prompt: 'Parent of the stopped agent',
           description: 'parent',
         });
+
         await parent.called(2);
         await waitForTaskStatus(harness, parentId, ownerId, 'waiting');
         const stoppedId = await startedChild(harness, parentId);
         await stoppedHeld.reached();
         const childId = await startedChild(harness, stoppedId);
+
         await waitFor(
           () => harness.sessions.get(childId, ownerId),
           (view) => view.status === 'awaiting_confirmation',
           'the confirmation request of the child',
         );
+
         const grandchildId = await startedChild(harness, childId);
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -1062,6 +1189,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           (calls) => calls.length === 1,
           'the grandchild read call on the fixture',
         );
+
         expect(
           (await harness.sessions.confirmations(parentId, ownerId))
             .filter((c) => c.status === 'open')
@@ -1083,12 +1211,15 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(stoppedIds.slice(0, 2)).toEqual([stoppedId, childId]);
         expect(stoppedIds).toHaveLength(4);
         expect(stoppedIds).toContain(grandchildId);
+
         const statuses = await Promise.all(
           [stoppedId, childId, grandchildId].map(
             async (id) => (await harness.sessions.get(id, ownerId)).status,
           ),
         );
+
         expect(statuses).toEqual(['stopped', 'stopped', 'stopped']);
+
         expect(
           (await harness.sessions.confirmations(parentId, ownerId)).filter(
             (c) => c.status === 'open',
@@ -1117,6 +1248,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: start_agent success',
           'event: stopped',
         ]);
+
         expect(
           historyLines(await historyOf(harness, childId, ownerId)),
         ).toEqual([
@@ -1128,6 +1260,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: get_trace interrupted',
           'event: stopped_with_parent',
         ]);
+
         expect(
           historyLines(await historyOf(harness, grandchildId, ownerId)),
         ).toEqual([
@@ -1136,6 +1269,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: get_trace interrupted',
           'event: stopped_with_parent',
         ]);
+
         // Then: the confirmed action never reached the server
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
@@ -1168,10 +1302,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
       const model = createScriptedModel();
+
       const writer = model.script({ task: 'Write the note across a restart' }, [
         { calls: READ_THEN_NOTE },
         { text: 'report after the note' },
       ]);
+
       const options = {
         model,
         fixture,
@@ -1181,9 +1317,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           servers: [LOGS_SERVER, BACKOFFICE_SERVER],
         }),
       };
+
       const first = await createAgentsHarness(options);
       let firstOpen = true;
       let second: AgentsHarness | undefined;
+
       try {
         const { agentId, decisionId } = await startWriterUntilConfirmation(
           first,
@@ -1198,6 +1336,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toEqual([]);
+
         expect(
           (await first.sessions.confirmations(agentId, ownerId)).filter(
             (c) => c.status === 'open',
@@ -1234,6 +1373,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             args: { ...INCIDENT_NOTE, text: 'edited' },
           }),
         ).rejects.toMatchObject({ code: 'INVALID_ARGUMENTS' });
+
         expect(
           (await second.sessions.confirmations(agentId, ownerId))
             .filter((c) => c.status === 'open')
@@ -1248,6 +1388,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await writer.called(2);
         await waitForTaskStatus(second, agentId, ownerId, 'waiting');
 
@@ -1255,12 +1396,14 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
+
         expect(
           fixtureCallsOf(fixture.callLog, {
             tool: 'create_incident_note',
             args: INCIDENT_NOTE,
           }),
         ).toHaveLength(1);
+
         expect(await auditLinesOf(second, agentId)).toEqual([
           `${LOGS_SERVER}/get_trace done success timed`,
           `${BACKOFFICE_SERVER}/create_incident_note done success timed`,
@@ -1276,6 +1419,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             'model_answer: report after the note []',
           ],
         );
+
         expect(inputLines(writer.calls[1]?.messages ?? [])).toEqual([
           'user: Write the note across a restart',
           `assistant:  [mcp__${LOGS_SERVER}__get_trace, mcp__${BACKOFFICE_SERVER}__create_incident_note]`,
@@ -1290,9 +1434,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: true,
           }),
         ).toEqual({ outcome: 'already_resolved' });
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
+
         expect(writer.calls).toHaveLength(2);
       } finally {
         await closeAll([
@@ -1311,10 +1457,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
       const model = createScriptedModel();
+
       const writer = model.script(
         { task: 'Write the note, then be rejected' },
         [{ calls: READ_THEN_NOTE }, { text: 'report after the rejection' }],
       );
+
       const harness = await createAgentsHarness({
         model,
         fixture,
@@ -1323,6 +1471,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           servers: [LOGS_SERVER, BACKOFFICE_SERVER],
         }),
       });
+
       try {
         const { agentId, decisionId } = await startWriterUntilConfirmation(
           harness,
@@ -1340,6 +1489,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: false,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await writer.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -1347,6 +1497,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toEqual([]);
+
         expect(await auditLinesOf(harness, agentId)).toEqual([
           `${LOGS_SERVER}/get_trace done success timed`,
           `${BACKOFFICE_SERVER}/create_incident_note done rejected timed`,
@@ -1354,9 +1505,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
 
         // Then: the next model call holds the rejection, and the agent went on to its report
         const noteCallId = writer.calls[0]?.toolCallIds[1];
+
         expect(
           toolOutputOf(writer.calls[1]?.messages ?? [], noteCallId),
         ).toContain('[rejected]');
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([
@@ -1366,6 +1519,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: create_incident_note rejected',
           'model_answer: report after the rejection []',
         ]);
+
         expect(
           (await harness.sessions.confirmations(agentId, ownerId)).filter(
             (c) => c.status === 'open',
@@ -1388,6 +1542,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       const noteHeld = fixture.latch('note-held');
       // The second note call - the interrupted writer's - is held on its own latch (the interruption)
       const interruptedNoteHeld = fixture.latch('interrupted-note-held');
+
       fixture.setFaults([
         holdCall('create_incident_note', INCIDENT_NOTE, noteHeld),
         holdCall(
@@ -1397,7 +1552,9 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           [2],
         ),
       ]);
+
       const model = createScriptedModel();
+
       const writer = model.script(
         { task: 'Write the note, then lose the step' },
         [
@@ -1410,6 +1567,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           { text: 'report after the lost step' },
         ],
       );
+
       const interruptedWriter = model.script(
         { task: 'Write the note, then be interrupted on the wire' },
         [
@@ -1417,6 +1575,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           { text: 'report after the interruption' },
         ],
       );
+
       const options = {
         model,
         fixture,
@@ -1426,13 +1585,17 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           servers: [LOGS_SERVER, BACKOFFICE_SERVER],
         }),
       };
+
       const harnesses: AgentsHarness[] = [];
+
       try {
         const zombie = await createAgentsHarness({
           ...options,
           runtimeConfig: ZOMBIE_RUNTIME,
         });
+
         harnesses.push(zombie);
+
         const { agentId, decisionId } = await startWriterUntilConfirmation(
           zombie,
           {
@@ -1448,6 +1611,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ownerId,
           text: 'message before the loss',
         });
+
         expect(
           await zombie.sessions.resolveConfirmation({
             decisionId,
@@ -1455,6 +1619,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, {
@@ -1464,6 +1629,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           (calls) => calls.length === 1,
           'the confirmed note call on the fixture',
         );
+
         expect(
           (await toolCallRowsOf(zombie.db, agentId)).map(
             (call) => `${call.tool} ${call.state}`,
@@ -1488,9 +1654,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE_A }),
         ).toHaveLength(1);
+
         expect(await auditLinesOf(restarted, agentId)).toEqual([
           `${BACKOFFICE_SERVER}/create_incident_note done unknown timed`,
           `${LOGS_SERVER}/get_trace done success timed`,
@@ -1505,16 +1673,20 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'user_message: message before the loss',
           'model_answer: report after the lost step []',
         ];
+
         expect(
           historyLines(await historyOf(restarted, agentId, ownerId)),
         ).toEqual(expectedHistory);
+
         const noteCallId = writer.calls[0]?.toolCallIds[0];
+
         expect(
           toolOutputOf(writer.calls[1]?.messages ?? [], noteCallId),
         ).toContain(`[unknown]\n${LOST_ANSWER}`);
 
         // When: the zombie's held call answers
         noteHeld.release();
+
         await waitFor(
           () =>
             stepLogsOf(
@@ -1531,12 +1703,15 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           `${BACKOFFICE_SERVER}/create_incident_note done unknown timed`,
           `${LOGS_SERVER}/get_trace done success timed`,
         ]);
+
         expect(
           historyLines(await historyOf(restarted, agentId, ownerId)),
         ).toEqual(expectedHistory);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(1);
+
         expect(writer.calls).toHaveLength(2);
 
         // Given: the zombie, whose slot is free now, runs no more steps - a step it claimed would be requeued as
@@ -1548,6 +1723,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           ownerId,
           prompt: 'Write the note, then be interrupted on the wire',
         });
+
         expect(
           await restarted.sessions.resolveConfirmation({
             decisionId: interrupted.decisionId,
@@ -1555,28 +1731,33 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             approve: true,
           }),
         ).toEqual({ outcome: 'resolved' });
+
         await waitFor(
           () =>
             fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
           (calls) => calls.length === 2,
           'the interrupted writer note call on the fixture',
         );
+
         expect(
           await restarted.sessions.interrupt({
             agentId: interrupted.agentId,
             ownerId,
           }),
         ).toBe('interrupted');
+
         await waitFor(
           () => historyOf(restarted, interrupted.agentId, ownerId),
           (entries) => historyLines(entries).at(-1) === 'event: interrupted',
           'the interrupted event of the second writer',
         );
+
         await restarted.sessions.send({
           agentId: interrupted.agentId,
           ownerId,
           text: 'go on',
         });
+
         await interruptedWriter.called(2);
 
         // Then: the note is unknown, was not sent again, and the model reads the same text of the lost answer
@@ -1590,9 +1771,11 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           'tool_result: create_incident_note unknown',
           'event: interrupted',
         ]);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'create_incident_note' }),
         ).toHaveLength(2);
+
         expect(
           toolOutputOf(
             interruptedWriter.calls[1]?.messages ?? [],
@@ -1614,6 +1797,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
       // Given: the `logs` server drops the connection on the agent's first read call; the agent reads again afterwards
       const ownerId = await newUser();
       const fixture = createFixtureFiles();
+
       fixture.setFaults([
         {
           tool: 'get_trace',
@@ -1622,18 +1806,22 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           mode: 'drop_connection',
         },
       ]);
+
       const model = createScriptedModel();
+
       const reader = model.script({ task: 'Read from a failing server' }, [
         { calls: [{ tool: GET_TRACE, args: TRACE_A }] },
         { calls: [{ tool: GET_TRACE, args: TRACE_B }] },
         { text: 'report after the failure' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
       });
+
       try {
         // When: the agent's read call takes its server down
         const { agentId } = await harness.sessions.start({
@@ -1641,6 +1829,7 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
           prompt: 'Read from a failing server',
           description: 'reader',
         });
+
         await reader.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -1651,10 +1840,12 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
             args: TRACE_A,
           }).map((entry) => entry.mode),
         ).toEqual(['drop_connection']);
+
         expect(await auditLinesOf(harness, agentId)).toEqual([
           `${LOGS_SERVER}/get_trace done transport_failure timed`,
           `${LOGS_SERVER}/get_trace done success timed`,
         ]);
+
         expect(
           harness.logs
             .filter(
@@ -1672,10 +1863,13 @@ describe('agents: integration (in-process runtime + agents, real Postgres, real 
         expect((await harness.sessions.get(agentId, ownerId)).status).toBe(
           'working',
         );
+
         const failedCallId = reader.calls[0]?.toolCallIds[0];
+
         expect(
           toolOutputOf(reader.calls[1]?.messages ?? [], failedCallId),
         ).toContain('[transport_failure]');
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([

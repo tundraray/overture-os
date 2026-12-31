@@ -46,16 +46,20 @@ function agentRecord(overrides: Partial<RecordSummary>): AgentRecord {
     connectedSkills: [],
     content: agentContent(),
   });
+
   if (record.kind !== 'agent') throw new Error('the fixture is not an agent');
+
   return record;
 }
 
 /** Version 3 — the edit starts from it; version 4 — saved elsewhere with another description. */
 const startV3 = agentRecord({ version: 3 });
+
 const theirsV4 = agentRecord({
   version: 4,
   description: 'Reviews logs and metrics',
 });
+
 const savedV4 = agentRecord({ version: 4, name: 'Log and metrics review' });
 
 const START = agent('Log review');
@@ -70,10 +74,12 @@ const NAME_TAKEN: LibraryErrorText = {
 const SHARED: RecordAudience = { everyone: true, roles: [], users: [] };
 
 const edited: RecordFormInit = { saved: startV3 };
+
 const input = (values: AgentDefinition): RecordFormAction => ({
   type: 'input',
   values,
 });
+
 const conflictWith = (saved: AgentRecord | null): RecordFormAction => ({
   type: 'conflict',
   saved,
@@ -292,6 +298,7 @@ describe('recordFormReducer', () => {
       expect(view.status).toBe(status);
       expect(state.values).toEqual(values);
       expect(view.version).toBe(version);
+
       if (conflict !== undefined) {
         const shown = view.conflict && {
           saved: view.conflict.saved?.version ?? null,
@@ -299,11 +306,13 @@ describe('recordFormReducer', () => {
             changedFieldLabel(t, field),
           ),
         };
+
         expect(shown).toEqual(conflict);
       }
       if (error !== undefined) expect(state.error).toEqual(error);
-      if (audience !== undefined)
+      if (audience !== undefined) {
         expect(state.saved?.audience).toEqual(audience);
+      }
     },
   );
 });

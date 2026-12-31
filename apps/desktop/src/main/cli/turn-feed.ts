@@ -53,10 +53,12 @@ export function openTurnFeed({
   let events: CliEvent[] = [];
   let lastNumber = 0;
   let live: { generationId: string; text: string; sent: number } | undefined;
+
   const requests = new Map<
     string,
     { request: CliRequest; reply: PromiseWithResolvers<CliReply> }
   >();
+
   const answered = new Set<string>();
   let ended = false;
 
@@ -78,25 +80,32 @@ export function openTurnFeed({
 
   function emit(event: CliOutput): void {
     if (ended) return;
-    if (event.kind === 'answer' && live?.generationId === event.generationId)
+    if (event.kind === 'answer' && live?.generationId === event.generationId) {
       live = undefined;
+    }
+
     add(event);
   }
 
   function nextEvents(): CliEvent[] {
     let size = 0;
+
     const end = events.findIndex((event, index) => {
       size += Buffer.byteLength(JSON.stringify(event));
       return index > 0 && size > BATCH_BYTES;
     });
+
     return end === -1 ? [...events] : events.slice(0, end);
   }
 
   let lastFailure: string | undefined;
+
   /** Attempts repeat every few seconds; only a new reason is worth a record. */
   function noteFailure(failure: string): void {
-    if (failure !== lastFailure)
+    if (failure !== lastFailure) {
       logger.info('cli turn events not taken', { failure });
+    }
+
     lastFailure = failure;
   }
 
@@ -105,6 +114,7 @@ export function openTurnFeed({
     const batch = nextEvents();
     const shown = batch.length === events.length ? live : undefined;
     const shownTo = shown?.text.length ?? 0;
+
     const body: CliTurnEvents = {
       conversationId,
       events: batch,
@@ -117,6 +127,7 @@ export function openTurnFeed({
         },
       }),
     };
+
     try {
       const response = await send(`/api/desktop/turns/${turnId}/events`, {
         method: 'POST',
@@ -126,26 +137,34 @@ export function openTurnFeed({
         ]),
         ...requestBody(body),
       });
+
       if (!response.ok) {
         noteFailure(String(response.status));
         return OVER.includes(response.status) ? 'over' : 'not_now';
       }
+
       const { accepted } = CliTurnEventsResponseSchema.parse(
         await response.json(),
       );
+
       events = events.filter(({ number }) => number > accepted);
       // A step that came meanwhile has seen nothing of the text.
       if (shown && poke === poked) shown.sent = shownTo;
+
       lastFailure = undefined;
-      if (batch.length > 0)
+
+      if (batch.length > 0) {
         logger.info('cli turn events accepted', {
           accepted,
           kinds: batch.map(({ kind }) => kind),
           requests: requests.size,
         });
+      }
+
       return 'accepted';
     } catch (error) {
       if (!givenUp.signal.aborted) noteFailure((error as Error).name);
+
       return 'not_now';
     }
   }
@@ -153,31 +172,38 @@ export function openTurnFeed({
   /** Until a step comes or goes, or the time is out. */
   async function pause(): Promise<void> {
     const timer = new AbortController();
+
     await Promise.race([
       poked.promise,
       delay(POLL_MS, undefined, { signal: timer.signal }).catch(() => {}),
     ]);
+
     timer.abort();
   }
 
   async function deliver(): Promise<FeedEnd> {
     await poked.promise;
+
     while (!givenUp.signal.aborted) {
       poked = Promise.withResolvers();
       changed = Promise.withResolvers();
       const sent = await sendState();
       if (sent === 'accepted') {
         if (ended && events.length === 0) return 'accepted';
-        if (attached === 0) await pause();
-        else if (events.length === 0) {
+        if (attached === 0) {
+          await pause();
+        } else if (events.length === 0) {
           await Promise.race([poked.promise, changed.promise]);
           await delay(GATHER_MS);
         }
       } else if (sent === 'over') {
         onLost();
         return 'lost';
-      } else await pause();
+      } else {
+        await pause();
+      }
     }
+
     return 'lost';
   }
 
@@ -191,7 +217,9 @@ export function openTurnFeed({
     attach(): () => void {
       attached += 1;
       if (live) live.sent = 0;
+
       poked.resolve();
+
       return () => {
         attached -= 1;
         poked.resolve();
@@ -201,26 +229,33 @@ export function openTurnFeed({
     poke: () => poked.resolve(),
     write: (generationId: string, delta: string): void => {
       if (ended) return;
-      if (live?.generationId !== generationId)
+      if (live?.generationId !== generationId) {
         live = { generationId, text: '', sent: 0 };
+      }
+
       live.text += delta;
       changed.resolve();
     },
     ask: (async (asked, withdrawn) => {
       withdrawn.throwIfAborted();
       if (ended) throw new Error('The turn has ended');
+
       const requestId = randomUUID();
       const reply = Promise.withResolvers<CliReply>();
       requests.set(requestId, { request: { ...asked, requestId }, reply });
       logger.info('cli request opened', { requestId, kind: asked.kind });
       changed.resolve();
+
       const withdraw = () => {
         if (!requests.delete(requestId)) return;
+
         logger.info('cli request withdrawn', { requestId });
         reply.reject(new Error('The program no longer waits'));
         changed.resolve();
       };
+
       withdrawn.addEventListener('abort', withdraw);
+
       try {
         return await reply.promise;
       } finally {
@@ -230,8 +265,10 @@ export function openTurnFeed({
     /** The program gets the first answer to a request alone. */
     answer: (requestId: string, answer: CliReply): 'accepted' | 'gone' => {
       if (answered.has(requestId)) return 'accepted';
+
       const waiting = requests.get(requestId);
       if (!waiting) return 'gone';
+
       answered.add(requestId);
       requests.delete(requestId);
       waiting.reply.resolve(answer);
@@ -241,8 +278,11 @@ export function openTurnFeed({
     end(end: CliEnd, messageIds: string[]): void {
       ended = true;
       live = undefined;
-      for (const { reply } of requests.values())
+
+      for (const { reply } of requests.values()) {
         reply.reject(new Error('The turn has ended'));
+      }
+
       requests.clear();
       add({ kind: 'end', ...end, messageIds });
     },

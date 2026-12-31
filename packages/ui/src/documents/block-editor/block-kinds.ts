@@ -75,12 +75,14 @@ export function readVerbatim(raw: string): {
 } {
   const [first = '', ...rest] = raw.split(/\r?\n/);
   const fence = /^(?:`{3,}|~{3,})\s*(\S*)(.*)$/.exec(first);
-  if (fence !== null)
+  if (fence !== null) {
     return {
       kind: FENCE_KINDS[fence[1]] ?? 'asIs',
       info: fence[2].trim(),
       code: rest.slice(0, -1).join('\n'),
     };
+  }
+
   return {
     kind: raw.startsWith('<') ? 'asIs' : 'formula',
     info: '',
@@ -103,8 +105,10 @@ export function blockKind(node: Node): BlockKind {
     }
     case 'bullet_list':
     case 'ordered_list':
-      if (typeof node.firstChild?.attrs.checked === 'boolean')
+      if (typeof node.firstChild?.attrs.checked === 'boolean') {
         return 'taskList';
+      }
+
       return node.type.name === 'ordered_list' ? 'numberedList' : 'bulletList';
     case 'blockquote':
       return 'quote';

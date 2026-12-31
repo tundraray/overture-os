@@ -30,7 +30,9 @@ const headerToggle = (): HTMLElement => {
   const button = screen
     .getAllByRole('button', { name: /^(Open|Hide) panel$/ })
     .find((candidate) => candidate.hasAttribute('aria-expanded'));
+
   if (button === undefined) throw new Error('no panel button in the header');
+
   return button;
 };
 
@@ -74,9 +76,11 @@ function serveThreads(
     ),
     http.get(`${API}/api/threads/:id/history`, ({ params, request }) => {
       const view = views()[String(params['id'])];
+
       const afterSeq = Number(
         new URL(request.url).searchParams.get('afterSeq'),
       );
+
       return HttpResponse.json(
         view === undefined
           ? undefined
@@ -139,7 +143,9 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         status,
         createdAt: fixtureTime(2),
       });
+
     let agents = [subagent('working')];
+
     // The block stands at the call that started the subagent.
     serveThreads(() => ({
       a: conversationView({
@@ -181,15 +187,19 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         agents,
       }),
     }));
+
     let stepsRead = 0;
+
     server.use(
       http.get(`${API}/api/agents/a1/history`, () => {
         stepsRead += 1;
         return HttpResponse.json(LOG_READER_PAGE);
       }),
     );
+
     const live = createTestLiveSource();
     const user = userEvent.setup();
+
     renderWithRuntime({
       pathname: '/chat/a',
       media: DESKTOP,
@@ -202,15 +212,18 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     // The agent's record changes: the item follows it without a reload
     agents = [subagent('completed')];
     live.emit('change', { threadId: 'a', kind: 'state' });
+
     expect(
       await within(block).findByRole('img', { name: 'Completed' }),
     ).toBeInTheDocument();
+
     expect(stepsRead).toBe(0);
     expect(panel()).toBeNull();
 
     await user.click(within(block).getByRole('button', { name: 'Log reader' }));
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
     expect(pills(shown)).toEqual(['Overview', 'Log reader (selected)']);
+
     expect(
       await within(shown).findByText('Read the night logs'),
     ).toBeInTheDocument();
@@ -229,23 +242,29 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         content: { text: 'Starting the research.' },
       }),
     ];
+
     let view = conversationView({ thread: THREAD, entries });
     serveThreads(() => ({ a: view }));
     const report = document();
+
     server.use(
       http.get(`${API}/api/threads/a/documents`, () =>
         HttpResponse.json({ documents: [report] }),
       ),
       http.get(`${API}/api/documents/7`, () => HttpResponse.json(report)),
     );
+
     const live = createTestLiveSource();
     const user = userEvent.setup();
+
     renderWithRuntime({
       pathname: '/chat/a',
       media: DESKTOP,
       liveSource: live,
     });
+
     await screen.findByText('Starting the research.');
+
     await waitFor(() =>
       expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
     );
@@ -280,14 +299,19 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         }),
       ],
     });
+
     live.emit('ready', {});
+
     const open = await screen.findByRole('button', {
       name: 'Open “Export failure report” in panel',
     });
+
     expect(
       await screen.findByRole('region', { name: 'Waiting for your answer' }),
     ).toBeInTheDocument();
+
     expect(panel()).toBeNull();
+
     expect(screen.getByRole('button', { name: 'Open panel' })).toHaveAttribute(
       'aria-expanded',
       'false',
@@ -296,31 +320,39 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     // The card opens: the panel opens on the document's new tab
     await user.click(open);
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
+
     expect(pills(shown)).toEqual([
       'Overview',
       'Export failure report (selected)',
     ]);
+
     const body = within(shown).getByRole('tabpanel');
+
     expect(
       await within(body).findByRole('heading', {
         name: 'Export failure report',
       }),
     ).toBeInTheDocument();
+
     expect(
       within(body).getByText('The cause is a database timeout.'),
     ).toBeInTheDocument();
 
     // «Documents» from «+», then the same document from its list: the document's tab is selected, no second one
     await chooseView(user, 'Documents');
+
     expect(pills(shown)).toEqual([
       'Overview',
       'Export failure report',
       'Documents (selected)',
     ]);
+
     const list = await within(shown).findByRole('list', { name: 'Documents' });
+
     await user.click(
       within(list).getByRole('button', { name: /Export failure report/ }),
     );
+
     expect(pills(shown)).toEqual([
       'Overview',
       'Export failure report (selected)',
@@ -330,6 +362,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     // The card again, after another tab was chosen
     await user.click(within(shown).getByRole('tab', { name: 'Documents' }));
     await user.click(open);
+
     expect(pills(shown)).toEqual([
       'Overview',
       'Export failure report (selected)',
@@ -342,6 +375,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
   //   gone on the way back to A.
   it('each conversation keeps its tabs, the selected one and a hidden panel through a reload and a visit elsewhere', async () => {
     const other: ThreadSummary = threadSummary({ id: 'b', title: 'Payments' });
+
     serveThreads(() => ({
       a: conversationWithTurns(THREAD, [
         'Why does the export fail?',
@@ -349,12 +383,15 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
       ]),
       b: conversationWithTurns(other, ['Sum up payments', 'Done.']),
     }));
+
     server.use(
       http.get(`${API}/api/threads/a/documents`, () =>
         HttpResponse.json({ documents: [document()] }),
       ),
     );
+
     const user = userEvent.setup();
+
     const reload = async (pathname: string, text: string) => {
       const view = renderWithRuntime({ pathname, media: DESKTOP });
       await screen.findByText(text);
@@ -368,9 +405,11 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await chooseView(user, 'Documents');
     view.unmount();
     view = await reload('/chat/a', 'Looking.');
+
     const restored = await screen.findByRole('complementary', {
       name: 'Panel',
     });
+
     expect(pills(restored)).toEqual([
       'Overview',
       'Diagram',
@@ -395,9 +434,11 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await reload('/chat/a', 'Looking.');
     expect(panel()).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Open panel' }));
+
     const reopened = await screen.findByRole('complementary', {
       name: 'Panel',
     });
+
     expect(pills(reopened)).toEqual([
       'Overview',
       'Diagram',
@@ -433,6 +474,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         ],
       }),
     }));
+
     server.use(
       http.get(`${API}/api/agents/a1/history`, () =>
         HttpResponse.json(LOG_READER_PAGE),
@@ -454,6 +496,7 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
         HttpResponse.json({ documents: [document()] }),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/chat/a', media: DESKTOP });
     await screen.findByText('Looking.');
@@ -461,22 +504,27 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await user.click(screen.getByRole('button', { name: 'Open panel' }));
     const shown = await screen.findByRole('complementary', { name: 'Panel' });
     expect(pills(shown)).toEqual(['Overview (selected)']);
+
     expect(
       within(shown).getByRole('tab', { name: 'Overview' }),
     ).not.toHaveAccessibleDescription();
 
     const body = within(shown).getByRole('tabpanel');
+
     expect(
       await within(body).findByRole('button', { name: AGENT_ROW }),
     ).toBeInTheDocument();
+
     expect(
       await within(body).findByRole('button', {
         name: /^Export failure report, /,
       }),
     ).toBeInTheDocument();
+
     const planHeading = await within(body).findByRole('button', {
       name: 'Plan, 1 of 2',
     });
+
     expect(within(body).getByText('Find the cause')).toBeInTheDocument();
 
     await user.click(planHeading);
@@ -492,7 +540,9 @@ describe('feed-widgets / web - integration (jsdom + MSW)', () => {
     await user.click(
       await within(shown).findByRole('button', { name: AGENT_ROW }),
     );
+
     expect(pills(shown)).toEqual(['Overview', 'Log reader (selected)']);
+
     expect(
       await within(shown).findByText('Read the night logs'),
     ).toBeInTheDocument();

@@ -30,17 +30,21 @@ export function parseHeadline(headline: string): MarkedText {
   let text = '';
   let start: number | null = null;
   const marks: MarkedText['marks'] = [];
+
   for (const char of headline) {
     if (char === MARK_START) {
       start = text.length;
     } else if (char === MARK_END) {
-      if (start !== null && text.length > start)
+      if (start !== null && text.length > start) {
         marks.push({ start, end: text.length });
+      }
+
       start = null;
     } else {
       text += char;
     }
   }
+
   return { text, marks };
 }
 
@@ -62,9 +66,11 @@ const hasWord = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
  */
 function startOf(text: string, firstMark: number): number {
   if (firstMark <= CONTEXT_BEFORE) return 0;
+
   for (let at = firstMark - CONTEXT_BEFORE; at <= firstMark; at += 1) {
     if (isSpace(text.charAt(at - 1)) && !isSpace(text.charAt(at))) return at;
   }
+
   return firstMark;
 }
 
@@ -75,9 +81,11 @@ function startOf(text: string, firstMark: number): number {
 function endOf(text: string, start: number, firstMarkEnd: number): number {
   const limit = start + SNIPPET_MAX_LENGTH;
   if (limit >= text.length) return text.length;
+
   for (let at = limit; at > firstMarkEnd; at -= 1) {
     if (isSpace(text.charAt(at))) return at;
   }
+
   return splitsPair(text, limit) ? limit - 1 : limit;
 }
 

@@ -51,11 +51,13 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
     harness = await createTestApp();
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     users.push(admin.id);
+
     const leads = await allowRole(harness.app, admin, {
       name: 'plugin-leads',
       models: [],
       servers: [],
     });
+
     roles.push(leads.id);
     await setRoleRights(harness.app, admin, leads.id, { managePlugins: true });
     lead = await createUser(harness.app, admin);
@@ -67,6 +69,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       await removeRunRows(harness.pool, { models: [], roles, users });
     } finally {
@@ -92,16 +95,20 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
   }> {
     const plugin = await createPlugin(harness.app, lead, pluginName('sre'));
     const source = await skill(lead, 'Instruction v1');
+
     const member = await copyIntoPlugin(
       harness.app,
       lead,
       source.id,
       plugin.id,
     );
+
     await releasePlugin(harness.app, lead, plugin.id);
+
     await setPluginAudience(harness.app, lead, plugin.id, {
       userIds: [recipient.id],
     });
+
     await setPluginEnabled(harness.app, recipient, plugin.id);
     return { plugin: await getRecord(harness.app, lead, plugin.id), member };
   }
@@ -113,7 +120,9 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
     const row = (await listLibrary(harness.app, recipient)).find(
       (record: RecordSummary) => record.id === memberId,
     );
+
     if (row === undefined) return null;
+
     const detail = await getRecord(harness.app, recipient, memberId);
     return {
       version: detail.version,
@@ -126,12 +135,14 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
     async () => {
       const plugin = await createPlugin(harness.app, lead, pluginName('big'));
       const source = await skill(lead, 'Instruction');
+
       const member = await copyIntoPlugin(
         harness.app,
         lead,
         source.id,
         plugin.id,
       );
+
       // 50 more live records of the plugin, cloned from the first in SQL: the bound is the release's, not the copy's.
       for (let n = 2; n <= 51; n += 1) {
         const { rows } = await harness.pool.query<{ id: string }>(
@@ -140,13 +151,16 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
            RETURNING id`,
           [member.id, n],
         );
+
         const clone = rows[0].id;
+
         const version = await harness.pool.query<{ id: string }>(
           `INSERT INTO app.agent_versions (agent_id, number, content, author_id)
            SELECT $2, 1, v.content, v.author_id FROM app.agent_versions v JOIN app.agents a ON a.active_version_id = v.id WHERE a.id = $1
            RETURNING id`,
           [member.id, clone],
         );
+
         await harness.pool.query(
           'UPDATE app.agents SET active_version_id = $2 WHERE id = $1',
           [clone, version.rows[0].id],
@@ -178,6 +192,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
       const { plugin, member } = await givenPlugin();
       expect(plugin.version).toBe(2);
       const memberNow = await getRecord(harness.app, lead, member.id);
+
       await putRecord(harness.app, lead, member.id, {
         kind: 'skill',
         name: memberNow.name,
@@ -192,8 +207,10 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         version: 1,
         text: 'Instruction v1',
       });
+
       const third = await releasePlugin(harness.app, lead, plugin.id);
       expect(third.version).toBe(3);
+
       expect(await seenByRecipient(member.id)).toEqual({
         version: 2,
         text: 'Instruction v2',
@@ -212,7 +229,9 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         200,
         RecordDetailSchema,
       );
+
       expect(rolledBack.version).toBe(2);
+
       expect(await seenByRecipient(member.id)).toEqual({
         version: 1,
         text: 'Instruction v1',
@@ -220,6 +239,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
 
       const fourth = await releasePlugin(harness.app, lead, plugin.id);
       expect(fourth.version).toBe(4);
+
       expect(await seenByRecipient(member.id)).toEqual({
         version: 2,
         text: 'Instruction v2',
@@ -241,12 +261,14 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
       const personal = await skill(lead, 'Personal instruction');
       const memberNow = await getRecord(harness.app, lead, member.id);
       const agentSource = agentBody(recordName('Agent'), { model: null });
+
       const memberAgent = await copyIntoPlugin(
         harness.app,
         lead,
         (await createRecord(harness.app, lead, agentSource)).id,
         plugin.id,
       );
+
       const agentEdit = {
         kind: 'agent',
         name: memberAgent.name,
@@ -254,6 +276,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         version: memberAgent.version,
         content: { ...agentSource.content, skills: [personal.id] },
       };
+
       const release = {
         kind: 'plugin',
         name: plugin.name,
@@ -261,6 +284,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         version: plugin.version,
         content: { servers: [] },
       };
+
       const memberEdit = {
         kind: 'skill',
         name: memberNow.name,
@@ -269,13 +293,16 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         offerInChat: true,
         content: { text: 'Forged', parts: [], scripts: [] },
       };
+
       const { id: roleId } = await allowRole(harness.app, admin, {
         name: 'plugin-holders',
         models: [],
         servers: [],
       });
+
       roles.push(roleId);
       const audience = { everyone: false, roleIds: [], userIds: [] };
+
       const cases: [
         string,
         Session,
@@ -371,6 +398,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
 
       /** `errorCode`, and `/reason` when the refusal names one. */
       const answers: [string, number, string][] = [];
+
       for (const [label, session, method, path, body] of cases) {
         const response = await apiRequest(
           harness.app,
@@ -379,6 +407,7 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
           path,
           body,
         );
+
         answers.push([
           label,
           response.status,
@@ -413,16 +442,20 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
         ['stranger reads it', 404, 'RECORD_NOT_FOUND'],
         ['stranger releases', 404, 'RECORD_NOT_FOUND'],
       ]);
+
       // Nothing changed: the release, the record's version and the holders are as before; the personal record has none.
       const after = await getRecord(harness.app, lead, plugin.id);
+
       expect([
         after.version,
         after.audience.users?.map((user) => user.id),
       ]).toEqual([plugin.version, [recipient.id]]);
+
       expect([
         (await getRecord(harness.app, lead, member.id)).version,
         (await getRecord(harness.app, lead, memberAgent.id)).version,
       ]).toEqual([memberNow.version, memberAgent.version]);
+
       expect(
         (await getRecord(harness.app, lead, personal.id)).audience,
       ).toEqual({ everyone: false, roles: [], users: [] });

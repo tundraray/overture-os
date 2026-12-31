@@ -25,17 +25,22 @@ export function focusTargetAfterRemoval(
   threadIds: readonly string[],
 ): HTMLElement | null {
   const rows = rowsOf(root);
+
   const removed = (row: HTMLElement): boolean =>
     threadIds.some((threadId) => isRowOf(threadId)(row));
+
   const index = rows.findLastIndex(removed);
+
   const neighbours =
     index === -1
       ? []
       : [...rows.slice(index + 1), ...rows.slice(0, index).reverse()];
+
   for (const row of neighbours.filter((row) => !removed(row))) {
     const link = row.querySelector<HTMLElement>(THREAD_LINK_SELECTOR);
     if (link !== null) return link;
   }
+
   return root.ownerDocument.querySelector<HTMLElement>(
     SIDEBAR_NEW_CHAT_SELECTOR,
   );
@@ -61,6 +66,7 @@ export function focusTargetAmong(
     const link = linkOfRow(root, entryId);
     if (link !== null) return link;
   }
+
   return (
     root.querySelector<HTMLElement>(THREAD_LINK_SELECTOR) ??
     root.ownerDocument.querySelector<HTMLElement>(SIDEBAR_NEW_CHAT_SELECTOR)

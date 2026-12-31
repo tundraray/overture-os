@@ -16,6 +16,7 @@ const RECORDED = join(import.meta.dirname, 'recorded');
 const message = (id: string) => ({ id, text: 'Go', files: [] });
 
 const children: ReturnType<typeof spawn>[] = [];
+
 afterEach(() => {
   for (const child of children.splice(0)) child.kill();
 });
@@ -42,6 +43,7 @@ function summaryOf(event: CliOutput): string {
 /** The events of a recorded stream, then its end. */
 async function replay(stream: string, late?: string): Promise<unknown[]> {
   const flow: unknown[] = [];
+
   const running: CliRunning = await startTurn({
     file: process.execPath,
     folder: tmpdir(),
@@ -51,6 +53,7 @@ async function replay(stream: string, late?: string): Promise<unknown[]> {
         join(RECORDED, 'program.mjs'),
         join(RECORDED, `${stream}.jsonl`),
       ]);
+
       children.push(child);
       return child;
     },
@@ -69,12 +72,16 @@ async function replay(stream: string, late?: string): Promise<unknown[]> {
     write: () => {},
     ask: () => new Promise(() => {}),
   });
+
   const taken = late === undefined ? undefined : running.send(message(late));
+
   const end = await running.end.catch((error: unknown) =>
     error instanceof CliError ? { failure: error.failure } : error,
   );
+
   flow.push(end);
   if (taken) flow.push(await taken);
+
   return flow;
 }
 

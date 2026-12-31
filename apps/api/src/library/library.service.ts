@@ -132,10 +132,12 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordSummary[]> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const [records, context] = await Promise.all([
       this.records.visible(viewer),
       this.records.contextOf(viewer, actor, 'user', facts),
     ]);
+
     return this.records.summaries(records, context);
   }
 
@@ -149,9 +151,11 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const record =
       (await this.ledRead(actor, viewer, id)) ??
       (await this.records.visibleOr404(viewer, id));
+
     return this.records.detail(record, viewer, actor, 'user', facts);
   }
 
@@ -165,7 +169,9 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     if (body.kind === 'plugin') return this.createPlugin(actor, body, facts);
+
     const author = await this.identity.viewerOf(actor.id);
+
     const result = await this.saving.save({
       scope: 'user',
       author,
@@ -173,6 +179,7 @@ export class LibraryService {
       body,
       servers: facts.usableServers,
     });
+
     return this.saving.savedDetail(result, author, actor, 'user', facts);
   }
 
@@ -190,7 +197,9 @@ export class LibraryService {
     // A disabled author sees no record, so whatever was written could not be read back.
     if (!author.active) throw notFound();
     if (!leadsPlugin(actor, { ownerId: author.id })) throw readOnly();
+
     const empty: PluginContent = { records: [], servers: [] };
+
     const plugin = await this.db.transaction(async () => {
       const inserted = await this.repository.insert({
         ownerId: author.id,
@@ -201,15 +210,20 @@ export class LibraryService {
         content: empty,
         authorId: author.id,
       });
-      if (inserted.outcome === 'name_taken')
+
+      if (inserted.outcome === 'name_taken') {
         throw httpError('RECORD_NAME_TAKEN', 'own');
+      }
+
       const created = present(
         await this.records.visibleOne(author, inserted.id),
         inserted.id,
       );
+
       await this.records.audit(author.id, 'library_create', null, created);
       return created;
     });
+
     return this.records.detail(plugin, author, actor, 'user', facts);
   }
 
@@ -227,8 +241,10 @@ export class LibraryService {
       record === undefined ||
       !inPlugin(record) ||
       !leadsPlugin(actor, record)
-    )
+    ) {
       return undefined;
+    }
+
     return this.leadView(viewer, record);
   }
 
@@ -241,6 +257,7 @@ export class LibraryService {
     record: LibraryRecord,
   ): Promise<LibraryRecord> {
     if (record.body.kind !== 'plugin') return record;
+
     return (await this.records.visibleOne(viewer, record.id)) ?? record;
   }
 
@@ -255,8 +272,10 @@ export class LibraryService {
     operation: string,
   ): Promise<PluginRecord> {
     if (!viewer.active) throw notFound();
+
     const record = await this.records.ledOne(actor, viewer, id, operation);
     if (record === undefined || !isPlugin(record)) throw notFound();
+
     return record;
   }
 
@@ -271,15 +290,18 @@ export class LibraryService {
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
     if (body.kind === 'plugin') return this.release(actor, id, body, facts);
+
     const author = await this.identity.viewerOf(actor.id);
     const target = { id, version: body.version };
     const panel = isUuid(id) ? await this.records.panelOne(id) : undefined;
     const fields = { author, body, servers: facts.usableServers };
+
     const result = await this.saving.save(
       panel !== undefined && inPlugin(panel)
         ? { ...fields, scope: 'plugin', target, lead: actor }
         : { ...fields, scope: 'user', target },
     );
+
     return this.saving.savedDetail(result, author, actor, 'user', facts);
   }
 
@@ -296,10 +318,12 @@ export class LibraryService {
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const { after, draftIncluded } = await this.db.transaction(async () => {
       const before = await this.releasedPlugin(actor, viewer, id);
       const members = await this.repository.findPluginRecords(before.id);
       const live = members.filter((member) => member.deletedAt === null);
+
       const decision = decideRelease({
         pluginId: before.id,
         members,
@@ -310,20 +334,27 @@ export class LibraryService {
         registryServers: facts.registryServers,
         previous: before.body.content,
       });
-      if (decision.kind === 'refused')
+
+      if (decision.kind === 'refused') {
         throw httpError('RECORD_REJECTED', decision.reason);
+      }
+
       // A plugin past 50 records is refused as a body past the schema's bounds; no version is made.
       const content = parseOrValidationFailed(
         PluginContentSchema,
         decision.content,
       );
+
       const created = await this.repository.createVersion({
         agentId: before.id,
         content,
         authorId: viewer.id,
       });
-      if (created.outcome === 'number_taken')
+
+      if (created.outcome === 'number_taken') {
         throw httpError('RECORD_VERSION_CONFLICT');
+      }
+
       activationRefusal(
         await this.repository.activateVersion({
           agentId: before.id,
@@ -333,10 +364,12 @@ export class LibraryService {
           description: body.description,
         }),
       );
+
       const record = present(await this.records.panelOne(id), id);
       await this.records.audit(viewer.id, 'library_update', before, record);
       return { after: record, draftIncluded: decision.draftIncluded };
     });
+
     // The route's record names the release; how much of the draft went in is in no answer.
     this.logger.info('library operation', {
       operation: 'release',
@@ -344,6 +377,7 @@ export class LibraryService {
       pluginId: id,
       draftIncluded,
     });
+
     const shown = await this.leadView(viewer, after);
     return this.records.detail(shown, viewer, actor, 'user', facts);
   }
@@ -355,13 +389,16 @@ export class LibraryService {
     id: string,
   ): Promise<PluginRecord> {
     if (!viewer.active) throw notFound();
+
     const record = await this.records.changeableOr403(
       actor,
       viewer,
       id,
       'release',
     );
+
     if (!isPlugin(record)) throw kindChangedError();
+
     return record;
   }
 
@@ -378,15 +415,20 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const after = await this.db.transaction(async () => {
       const before = await this.rollbackSubject(actor, viewer, id);
-      if (before.version !== version)
+      if (before.version !== version) {
         throw httpError('RECORD_VERSION_CONFLICT');
+      }
+
       const target = rollbackTarget(
         await this.repository.recordVersions(before.id),
         version,
       );
+
       if (target === undefined) throw notFound();
+
       activationRefusal(
         await this.repository.activateVersion({
           agentId: before.id,
@@ -396,10 +438,12 @@ export class LibraryService {
           description: before.description,
         }),
       );
+
       const record = await this.reread(viewer, before);
       await this.records.audit(viewer.id, 'library_rollback', before, record);
       return record;
     });
+
     const shown = await this.leadView(viewer, after);
     return this.records.detail(shown, viewer, actor, 'user', facts);
   }
@@ -411,13 +455,16 @@ export class LibraryService {
     id: string,
   ): Promise<LibraryRecord> {
     if (!viewer.active) throw notFound();
+
     const record = await this.records.changeableOr403(
       actor,
       viewer,
       id,
       'rollback',
     );
+
     if (!isPlugin(record) && record.body.kind !== 'app') throw notFound();
+
     return record;
   }
 
@@ -445,17 +492,22 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const record = await this.db.transaction(async () => {
       const row = isUuid(id) ? await this.repository.findAny(id) : undefined;
       if (row?.pluginId == null) throw notFound();
+
       await this.ledPlugin(actor, viewer, row.pluginId, 'restore');
       if (row.deletedAt === null) throw notFound();
-      if ((await this.repository.restore(id)) === 'name_taken')
+      if ((await this.repository.restore(id)) === 'name_taken') {
         throw httpError('RECORD_NAME_TAKEN', 'own');
+      }
+
       const restored = present(await this.records.panelOne(id), id);
       await this.records.audit(viewer.id, 'library_restore', null, restored);
       return restored;
     });
+
     return this.records.detail(record, viewer, actor, 'user', facts);
   }
 
@@ -470,16 +522,19 @@ export class LibraryService {
     { enabled }: PluginEnabled,
   ): Promise<PluginEnabled> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     await this.db.transaction(async () => {
       const plugin = await this.records.visibleOr404(viewer, id);
       if (!isPlugin(plugin)) throw notFound();
       if (plugin.enabled === enabled) return;
       if (enabled) await this.repository.enablePlugin(viewer.id, plugin.id);
       else await this.repository.disablePlugin(viewer.id, plugin.id);
+
       await this.records.audit(viewer.id, 'library_enable', plugin, plugin, {
         enabled,
       });
     });
+
     return { enabled };
   }
 
@@ -496,17 +551,21 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const after = await this.db.transaction(async () => {
       const target = await this.audienceTarget(actor, viewer, id);
+
       await this.audiences.replace({
         isAdmin: actor.isAdmin,
         subject: { agentId: target.id },
         body: viewersOnly(body),
       });
+
       const record = await this.reread(viewer, target);
       await this.records.audit(viewer.id, 'library_audience', target, record);
       return record;
     });
+
     const shown = await this.leadView(viewer, after);
     return this.records.detail(shown, viewer, actor, 'user', facts);
   }
@@ -521,13 +580,16 @@ export class LibraryService {
     id: string,
   ): Promise<LibraryRecord> {
     if (!viewer.active) throw notFound();
+
     const record = await this.records.changeableOr403(
       actor,
       viewer,
       id,
       'audience',
     );
+
     if (record.plugin !== null) throw readOnly();
+
     return record;
   }
 
@@ -548,14 +610,18 @@ export class LibraryService {
     const source = await this.records.visibleOr404(viewer, id);
     if (isShipped(source)) throw readOnly();
     // A plugin is no record to copy: a copy would be a plugin made without the right to lead plugins. Neither is an app.
-    if (source.body.kind === 'plugin' || source.body.kind === 'app')
+    if (source.body.kind === 'plugin' || source.body.kind === 'app') {
       throw notFound();
-    if (pluginId !== undefined && !isPersonalOf(source, viewer.id))
+    }
+    if (pluginId !== undefined && !isPersonalOf(source, viewer.id)) {
       throw notFound();
+    }
+
     const plugin =
       pluginId === undefined
         ? undefined
         : await this.ledPlugin(actor, viewer, pluginId, 'copy');
+
     const [
       allowedModels,
       defaultModel,
@@ -577,6 +643,7 @@ export class LibraryService {
       plugin === undefined ? this.repository.names({ ownerId: viewer.id }) : [],
       plugin === undefined ? this.repository.names('builtin') : [],
     ]);
+
     const plan = planCopy({
       name: source.name,
       body: source.body,
@@ -588,9 +655,11 @@ export class LibraryService {
       attachableSkills: skills,
       language,
     });
+
     const ownerId = plugin === undefined ? viewer.id : plugin.ownerId;
     // A plugin is always created with its owner: one without is broken data.
     if (ownerId === null) throw new Error(`plugin ${pluginId} has no owner`);
+
     const copied = await this.db.transaction(async () => {
       const inserted = await this.repository.insert({
         ownerId,
@@ -603,20 +672,26 @@ export class LibraryService {
         content: plan.body.content,
         authorId: viewer.id,
       });
-      if (inserted.outcome === 'name_taken')
+
+      if (inserted.outcome === 'name_taken') {
         throw httpError('RECORD_NAME_TAKEN', 'own');
+      }
+
       const record = present(
         plugin === undefined
           ? await this.records.visibleOne(viewer, inserted.id)
           : await this.records.panelOne(inserted.id),
         inserted.id,
       );
+
       await this.records.audit(viewer.id, 'library_copy', null, record, {
         copiedFrom: source.id,
         ...(plugin === undefined ? {} : { pluginId: plugin.id }),
       });
+
       return record;
     });
+
     const record = await this.records.detail(
       copied,
       viewer,
@@ -624,6 +699,7 @@ export class LibraryService {
       'user',
       facts,
     );
+
     return {
       record,
       removedServers: plan.removedServers,
@@ -640,6 +716,7 @@ export class LibraryService {
    */
   async delete(actor: LibraryActor, id: string): Promise<void> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     await this.db.transaction(async () => {
       const found = await this.records.changeableOr403(
         actor,
@@ -647,6 +724,7 @@ export class LibraryService {
         id,
         'delete',
       );
+
       await this.records.deleteChecked(actor.id, found);
     });
   }
@@ -665,6 +743,7 @@ export class LibraryService {
       this.access.defaultChatModel(),
       this.settings.read('library_settings'),
     ]);
+
     return {
       servers: [...facts.usableServers].sort(),
       defaultModel:
@@ -694,8 +773,11 @@ export class LibraryService {
           inPlugin(panel) ? leadsPlugin(actor, panel) : actor.isAdmin,
       },
     );
-    if (!openedByPanel && !isPersonalOf(record, actor.id))
+
+    if (!openedByPanel && !isPersonalOf(record, actor.id)) {
       throw httpError('MEMORY_FORBIDDEN');
+    }
+
     return { agentId: record.id, selfLearning };
   }
 
@@ -710,6 +792,7 @@ export class LibraryService {
     recordId: string,
   ): Promise<TrainingTarget> {
     const startedAt = Date.now();
+
     const { record, selfLearning, openedByPanel } = await this.deepAgentFor(
       actor.id,
       recordId,
@@ -719,6 +802,7 @@ export class LibraryService {
           actor.trainAny || (inPlugin(panel) && leadsPlugin(actor, panel)),
       },
     );
+
     this.logger.info('library operation', {
       operation: 'training_target',
       viewerId: actor.id,
@@ -726,6 +810,7 @@ export class LibraryService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       agentId: record.id,
       name: record.name,
@@ -759,14 +844,18 @@ export class LibraryService {
     readonly openedByPanel: boolean;
   }> {
     if (!isUuid(recordId)) throw notFound();
+
     const viewer = await this.identity.viewerOf(actorId);
+
     const [visible, panel] = await Promise.all([
       this.records.visibleOne(viewer, recordId),
       rights.readsPanel ? this.records.panelOne(recordId) : undefined,
     ]);
+
     const openedByPanel = panel !== undefined && rights.opens(panel);
     const record = openedByPanel ? panel : visible;
     if (record?.body.kind !== 'deep_agent') throw notFound();
+
     return {
       record,
       selfLearning: record.body.content.selfLearning,
@@ -781,6 +870,7 @@ export class LibraryService {
     const records = await this.records.visible(
       await this.identity.viewerOf(viewerId),
     );
+
     const plugins = await Promise.all(
       records
         .filter(isPlugin)
@@ -788,6 +878,7 @@ export class LibraryService {
         .map(async (record): Promise<ShippedPlugin[]> => {
           const app = await this.shippedApp(record.body.content);
           if (app === null) return [];
+
           return [
             {
               pluginId: record.id,
@@ -801,6 +892,7 @@ export class LibraryService {
           ];
         }),
     );
+
     return plugins.flat();
   }
 
@@ -811,10 +903,12 @@ export class LibraryService {
     const versions = await this.repository.findVersions(
       release.records.map(({ versionId }) => versionId),
     );
+
     for (const { agentId, kind, content } of versions) {
       const body = recordBody(kind, content);
       if (body.kind === 'app') return { id: agentId, content: body.content };
     }
+
     return null;
   }
 
@@ -822,10 +916,12 @@ export class LibraryService {
   async pluginOff(viewerId: string, recordId: string): Promise<boolean> {
     const record = await this.repository.findAny(recordId);
     if (record?.pluginId == null || record.pluginKey === null) return false;
+
     const plugin = await this.records.visibleOne(
       await this.identity.viewerOf(viewerId),
       record.pluginId,
     );
+
     return plugin?.enabled === false;
   }
 
@@ -837,12 +933,15 @@ export class LibraryService {
     recordId: string,
   ): Promise<ResolvedRecord | null> {
     const startedAt = Date.now();
+
     const record = await this.records.visibleOne(
       await this.identity.viewerOf(viewerId),
       recordId,
     );
+
     const resolved =
       record === undefined ? null : resolvedRecord(record, viewerId);
+
     this.logger.info('library operation', {
       operation: 'resolve',
       viewerId,
@@ -851,6 +950,7 @@ export class LibraryService {
       ...(resolved === null ? {} : recordFields(resolved)),
       durationMs: Date.now() - startedAt,
     });
+
     return resolved;
   }
 
@@ -861,12 +961,16 @@ export class LibraryService {
   async resolveBuiltin(builtinKey: BuiltinKey): Promise<ResolvedAgent> {
     const startedAt = Date.now();
     const record = await this.records.builtin(builtinKey);
-    if (record === undefined)
+    if (record === undefined) {
       throw new Error(`The default agent ${builtinKey} is missing`);
+    }
+
     // No viewer: a default agent is a system one, nobody's own.
     const resolved = resolvedRecord(record, null);
-    if (!isStartable(resolved))
+    if (!isStartable(resolved)) {
       throw new Error(`The default agent ${builtinKey} is a skill`);
+    }
+
     this.logger.info('library operation', {
       operation: 'resolve_builtin',
       builtinKey,
@@ -874,6 +978,7 @@ export class LibraryService {
       ...recordFields(resolved),
       durationMs: Date.now() - startedAt,
     });
+
     return resolved;
   }
 
@@ -883,28 +988,35 @@ export class LibraryService {
    */
   async cliAgentNames(): Promise<CliAgentNames[]> {
     const startedAt = Date.now();
+
     const plugins = await Promise.all(
       CliExecutorSchema.options.map((key) => this.repository.findBuiltin(key)),
     );
+
     const names = await Promise.all(
       plugins.map(async (plugin): Promise<CliAgentNames[]> => {
         if (plugin === undefined) return [];
+
         const release = PluginContentSchema.parse(plugin.content);
+
         const agents = await this.repository.findVersions(
           release.records.map(({ versionId }) => versionId),
         );
+
         return agents.map(({ name }) => ({
           plain: name,
           listed: listedName({ name, plugin }),
         }));
       }),
     );
+
     this.logger.info('library operation', {
       operation: 'cli_agent_names',
       outcome: 'ok',
       count: names.flat().length,
       durationMs: Date.now() - startedAt,
     });
+
     return names.flat();
   }
 
@@ -915,15 +1027,21 @@ export class LibraryService {
    */
   async version(versionId: string): Promise<AgentVersion> {
     const startedAt = Date.now();
+
     const row = isUuid(versionId)
       ? await this.repository.findVersion(versionId)
       : undefined;
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error(`Agent version ${versionId} is missing`);
+    }
+
     const body = recordBody(row.kind, row.content);
     // A skill never starts, so no run is on a skill's version.
-    if (!isStartable(body))
+    if (!isStartable(body)) {
       throw new Error(`Agent version ${versionId} is a skill's`);
+    }
+
     this.logger.info('library operation', {
       operation: 'version',
       versionId,
@@ -933,6 +1051,7 @@ export class LibraryService {
       number: row.number,
       durationMs: Date.now() - startedAt,
     });
+
     return {
       id: row.id,
       agentId: row.agentId,
@@ -950,9 +1069,11 @@ export class LibraryService {
   async skills(versionIds: readonly string[]): Promise<SkillVersion[]> {
     const startedAt = Date.now();
     const rows = await this.repository.findVersions(versionIds);
+
     const skills = versionIds.flatMap((id) => {
       const row = rows.find((candidate) => candidate.id === id);
       if (row === undefined) return [];
+
       const body = recordBody(row.kind, row.content);
       return body.kind === 'skill'
         ? [
@@ -969,6 +1090,7 @@ export class LibraryService {
           ]
         : [];
     });
+
     this.logger.info('library operation', {
       operation: 'skills',
       listed: versionIds.length,
@@ -976,6 +1098,7 @@ export class LibraryService {
       count: skills.length,
       durationMs: Date.now() - startedAt,
     });
+
     return skills;
   }
 
@@ -989,6 +1112,7 @@ export class LibraryService {
   ): Promise<AttachableSkill[]> {
     const startedAt = Date.now();
     const agent = await this.repository.findAny(agentId);
+
     const skills =
       agent === undefined
         ? []
@@ -996,6 +1120,7 @@ export class LibraryService {
             await this.identity.viewerOf(viewerId),
             placeOf(agent),
           );
+
     this.logger.info('library operation', {
       operation: 'attachable_skills',
       viewerId,
@@ -1004,6 +1129,7 @@ export class LibraryService {
       recordIds: skills.map((skill) => skill.recordId),
       durationMs: Date.now() - startedAt,
     });
+
     return skills;
   }
 
@@ -1012,10 +1138,12 @@ export class LibraryService {
     const startedAt = Date.now();
     const viewer = await this.identity.viewerOf(viewerId);
     const records = await this.records.visible(viewer);
+
     // An agent needs no plugin as a record: only its records, named `plugin:name`.
     const headers = records
       .filter((record) => record.body.kind !== 'plugin')
       .map((record) => recordHeader(record, viewerId));
+
     this.logger.info('library operation', {
       operation: 'list_visible',
       viewerId,
@@ -1023,6 +1151,7 @@ export class LibraryService {
       count: headers.length,
       durationMs: Date.now() - startedAt,
     });
+
     return headers;
   }
 }

@@ -17,6 +17,7 @@ import { silentLogger } from './testing/app-platform';
 
 it('keeps focus in the field at the earliest match and restores the opener on Escape', async () => {
   const threadId = 't-1';
+
   const store = createSearchStore({
     api: {
       searchConversations: vi
@@ -32,7 +33,9 @@ it('keeps focus in the field at the earliest match and restores the opener on Es
     panel: { open: vi.fn() },
     logger: silentLogger,
   });
+
   const user = userEvent.setup();
+
   render(
     <>
       <ConversationFindButton
@@ -46,6 +49,7 @@ it('keeps focus in the field at the earliest match and restores the opener on Es
       />
     </>,
   );
+
   const opener = screen.getByRole('button', { name: 'Find in conversation' });
   await user.click(opener);
   const field = screen.getByRole('searchbox');

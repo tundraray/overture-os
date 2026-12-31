@@ -37,6 +37,7 @@ const SENTRY: McpConnection = {
   mode: 'oauth',
   status: 'needs_auth',
 };
+
 const JIRA: McpConnection = {
   server: 'jira',
   url: 'https://jira.example.com/mcp',
@@ -75,9 +76,11 @@ describe('«Connections»: a row per server with its badge and action, and the O
   it('shows each server with its state and action; «Disconnect» sends DELETE and the row turns to «Sign-in needed»', async () => {
     serveConnections([SENTRY, JIRA]);
     let deleted: string | undefined;
+
     server.use(
       http.delete('/api/mcp/connections/:server', ({ params }) => {
         deleted = String(params.server);
+
         serveConnections([
           SENTRY,
           {
@@ -87,18 +90,22 @@ describe('«Connections»: a row per server with its badge and action, and the O
             status: 'needs_auth',
           },
         ]);
+
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     const user = userEvent.setup();
     renderSection();
 
     const sentry = await screen.findByRole('listitem', { name: 'sentry' });
     expect(within(sentry).getByText('mcp.sentry.dev')).toBeInTheDocument();
     expect(within(sentry).getByText('Sign-in needed')).toBeInTheDocument();
+
     expect(
       within(sentry).getByRole('link', { name: 'Connect' }),
     ).toHaveAttribute('href', '/api/mcp/connections/sentry/connect');
+
     const jira = rowOf('jira');
     expect(within(jira).getByText('Connected')).toBeInTheDocument();
 
@@ -107,11 +114,14 @@ describe('«Connections»: a row per server with its badge and action, and the O
     expect(await within(jira).findByText('Sign-in needed')).toBeInTheDocument();
     expect(deleted).toBe('jira');
     const connect = within(jira).getByRole('link', { name: 'Connect' });
+
     expect(connect).toHaveAttribute(
       'href',
       '/api/mcp/connections/jira/connect',
     );
+
     await waitFor(() => expect(connect).toHaveFocus());
+
     expect(
       await screen.findByText('jira account disconnected'),
     ).toBeInTheDocument();
@@ -151,20 +161,24 @@ describe('«Connections»: a row per server with its badge and action, and the O
     renderSection();
 
     await screen.findByRole('listitem', { name: 'sentry' });
+
     if (focus !== null) {
       const target = within(rowOf(focus.row)).getByRole(focus.role, {
         name: focus.name,
       });
+
       await waitFor(() => expect(target).toHaveFocus());
     }
-    if (notice !== null)
+    if (notice !== null) {
       expect(await screen.findByText(notice)).toBeInTheDocument();
-    if (alert === null)
+    }
+    if (alert === null) {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    else {
+    } else {
       const scope = alert.row === null ? screen : within(rowOf(alert.row));
       expect(scope.getByRole('alert')).toHaveTextContent(alert.text);
     }
+
     expect(window.location.pathname).toBe('/account');
     expect(window.location.search).toBe('');
   });

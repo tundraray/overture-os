@@ -11,14 +11,17 @@ const allowServer: LevelGrant = {
   effect: 'allow',
   target: { kind: 'server', server: S },
 };
+
 const denyServer: LevelGrant = {
   effect: 'deny',
   target: { kind: 'server', server: S },
 };
+
 const allowRead: LevelGrant = {
   effect: 'allow',
   target: { kind: 'server_read', server: S },
 };
+
 const toolRow = (tool: string, effect: 'allow' | 'deny'): LevelGrant => ({
   effect,
   target: { kind: 'tool', server: S, tool },

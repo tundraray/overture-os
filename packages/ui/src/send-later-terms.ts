@@ -27,12 +27,16 @@ const morningIn = (now: Date, days: number): Date =>
  */
 export function presetTerms(now: Date): PresetTerm[] {
   const toMonday = (MONDAY - now.getDay() + 7) % 7 || 7;
+
   const terms: PresetTerm[] = [
     { key: 'inHour', at: new Date(now.getTime() + HOUR_MS) },
     { key: 'tomorrowMorning', at: morningIn(now, 1) },
   ];
-  if (toMonday > 1)
+
+  if (toMonday > 1) {
     terms.push({ key: 'mondayMorning', at: morningIn(now, toMonday) });
+  }
+
   return terms;
 }
 
@@ -43,6 +47,7 @@ export function customTerm(
 ): { at: Date } | { error: 'time' | 'past' } {
   const time = parseTime(once.time);
   if (time === null) return { error: 'time' };
+
   const at = new Date(`${once.date}T${time}:00`);
   return at.getTime() <= now.getTime() ? { error: 'past' } : { at };
 }
@@ -62,6 +67,7 @@ const TYPED_TIME = /^(\d{1,2}):?(\d{2})$/;
 export function parseTime(typed: string): string | null {
   const match = TYPED_TIME.exec(typed.trim());
   if (match === null) return null;
+
   const hours = Number(match[1]);
   const minutes = Number(match[2]);
   return hours <= 23 && minutes <= 59 ? `${pad(hours)}:${pad(minutes)}` : null;
@@ -78,8 +84,10 @@ function offsetMinutes(timeZone: string, at: Date): number {
     hour: 'numeric',
     minute: 'numeric',
   }).formatToParts(at);
+
   const part = (type: Intl.DateTimeFormatPartTypes): number =>
     Number(parts.find((item) => item.type === type)?.value);
+
   const wall = Date.UTC(
     part('year'),
     part('month') - 1,
@@ -87,6 +95,7 @@ function offsetMinutes(timeZone: string, at: Date): number {
     part('hour'),
     part('minute'),
   );
+
   return Math.round(
     (wall - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000,
   );
@@ -107,11 +116,14 @@ export const utcOffset = (timeZone: string): string =>
 export function defaultOnce(now: Date) {
   const once = new Date(now);
   once.setDate(once.getDate() + 1);
+
   if (
     once.getMinutes() > 0 ||
     once.getSeconds() > 0 ||
     once.getMilliseconds() > 0
-  )
+  ) {
     once.setHours(once.getHours() + 1, 0, 0, 0);
+  }
+
   return { date: localDate(once), time: `${pad(once.getHours())}:00` };
 }

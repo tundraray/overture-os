@@ -52,13 +52,14 @@ export function TrainerFooter({
       />
     );
 
-  if (reason === null)
+  if (reason === null) {
     return (
       <>
         {ended}
         {composer}
       </>
     );
+  }
 
   const stop = (): void => {
     setFailure(null);
@@ -117,18 +118,24 @@ function TrainingEnd({
   const { announcer } = useShellServices();
   const view = useTrainingView(agentId, trainingId);
   const status = view?.status;
+
   const statusWord =
     view === undefined
       ? null
       : tStatus(trainingStatusKey(view.status, view.cappedAt !== null));
+
   const before = useRef(status);
+
   useEffect(() => {
     const previous = before.current;
     before.current = status;
-    if (previous === 'running' && status !== 'running' && statusWord !== null)
+
+    if (previous === 'running' && status !== 'running' && statusWord !== null) {
       announcer
         .getState()
         .announce('chat.training.endedAnnouncement', { status: statusWord });
+    }
   }, [status, statusWord, announcer]);
+
   return null;
 }

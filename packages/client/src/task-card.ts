@@ -22,11 +22,14 @@ const SHOWN_ACTIONS = ['create', 'change', 'pause', 'resume'] as const;
 /** The task card of a `manage_task` call; null for a deletion, a refusal and a call without a result, which stay rows. */
 export function taskCardOf({ result }: ToolCallOf): TaskCardData | null {
   if (typeof result !== 'string') return null;
+
   const [taskText = '', doneText, accessText] = result.split('\n');
   const [, taskId, title] = TASK_LINE.exec(taskText) ?? [];
   const action = SHOWN_ACTIONS.find((key) => TASK_DONE_LINE[key] === doneText);
-  if (taskId === undefined || title === undefined || action === undefined)
+  if (taskId === undefined || title === undefined || action === undefined) {
     return null;
+  }
+
   return {
     taskId,
     title,

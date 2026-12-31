@@ -82,6 +82,7 @@ export type ChildWaitingPayload = z.infer<
 export function waitsForOf(cardKind: string): ChildWaitingPayload['waitsFor'] {
   if (cardKind === AGENTS_QUESTION_CONFIRMATION) return 'answer';
   if (cardKind === IDENTITY_INSTRUCTIONS_CONFIRMATION) return 'instructions';
+
   return 'confirmation';
 }
 
@@ -190,6 +191,7 @@ async function childReport(
     notice.status === 'completed'
       ? AgentResultSchema.parse(notice.result)
       : null;
+
   return {
     kind: 'child_report',
     content: {
@@ -220,6 +222,7 @@ async function scriptNotice(
   notice: ChildFinishedPayload,
 ): Promise<NewHistoryEntry> {
   const { title, callId } = ScriptTaskInputSchema.parse(task.input);
+
   const {
     outcome,
     interruption,
@@ -229,12 +232,15 @@ async function scriptNotice(
     result: notice.result ?? null,
     failure: notice.failure ?? null,
   });
+
   const text = await agent.scriptChanges.after(ended, {
     taskId: agentId,
     callId,
   });
+
   const ending =
     interruption === undefined ? outcome : `${outcome} (${interruption})`;
+
   return {
     kind: 'notice',
     content: {
@@ -272,16 +278,20 @@ export async function entriesOf(
   const messages = ctx.messages.map((message) =>
     QueueMessageSchema.parse(message),
   );
+
   const reports = takesChildReports(ctx);
+
   const children = await agent.sessions.getMany(
     messages.flatMap((message) => {
       if (message.kind === CHILD_FINISHED_KIND) return [message.payload.taskId];
       if (message.kind === childWaiting) return [message.payload.agentId];
+
       return [];
     }),
   );
 
   const entries: NewHistoryEntry[] = [];
+
   for (const message of messages) {
     if (message.kind === userMessage) {
       const {
@@ -294,6 +304,7 @@ export async function entriesOf(
         context,
         installationId,
       } = message.payload;
+
       entries.push({
         kind: 'user_message',
         content: {
@@ -311,6 +322,7 @@ export async function entriesOf(
       });
     } else if (message.kind === agentMessage) {
       const { text, fromAgentId } = message.payload;
+
       entries.push({
         kind: 'agent_message',
         content: { text, agentId: fromAgentId },
@@ -318,35 +330,42 @@ export async function entriesOf(
     } else if (message.kind === CHILD_FINISHED_KIND) {
       const notice = message.payload;
       if (closedChildren.has(notice.taskId)) continue;
+
       const child = children.get(notice.taskId);
+
       const task =
         child === undefined
           ? await agent.tasks.get(notice.taskId, agentOwner(ctx))
           : null;
+
       if (task !== null && isQuestion(task)) continue;
       if (task !== null && isScript(task)) {
         entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
         continue;
       }
       if (!reports) continue;
+
       // An agent child has its session from its creation; a question and a script, which have none, were
       // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
     } else if (message.kind === childWaiting) {
       const notice = message.payload;
       const description = children.get(notice.agentId)?.description ?? '';
+
       entries.push({
         kind: 'notice',
         content: { text: childWaitingText(notice, description) },
       });
     } else if (message.kind === conversationNews) {
       const { news } = message.payload;
+
       entries.push({
         kind: 'notice',
         content: { text: newsText(news), news },
       });
     }
   }
+
   return entries;
 }
 
@@ -372,6 +391,7 @@ export async function writeDelivered(
   const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
   if (delivered.length > 0) {
     const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
+
     await agent.history.append(
       taskId,
       await entriesOf(agent, {
@@ -383,8 +403,9 @@ export async function writeDelivered(
       }),
     );
   }
-  if (failure.success)
+  if (failure.success) {
     await agent.history.append(taskId, [failedEvent(failure.data, null)]);
+  }
 }
 
 /**
@@ -399,10 +420,13 @@ export async function hasOtherMessages(
   for (const message of ctx.messages) {
     if (message.kind === interrupt || message.kind === compact) continue;
     if (message.kind !== CHILD_FINISHED_KIND) return true;
+
     const { taskId } = ChildFinishedPayloadSchema.parse(message.payload);
-    if (!isQuestion(await agent.tasks.get(taskId, agentOwner(ctx))))
+    if (!isQuestion(await agent.tasks.get(taskId, agentOwner(ctx)))) {
       return true;
+    }
   }
+
   return false;
 }
 

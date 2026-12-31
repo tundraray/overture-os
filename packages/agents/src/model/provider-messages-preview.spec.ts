@@ -24,6 +24,7 @@ const call = (
   server,
   args: {},
 });
+
 const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -35,6 +36,7 @@ const answer = (seq: number, calls: AnswerCall[]): HistoryEntry => ({
     firstTokenAt: null,
   },
 });
+
 const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
   seq,
   kind: 'tool_result',
@@ -54,10 +56,12 @@ const result = (seq: number, made: AnswerCall, text: string): HistoryEntry => ({
     file: null,
   },
 });
+
 /** The result with two numbered sources. */
 const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   const entry = result(seq, made, text);
   if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+
   return {
     ...entry,
     content: {
@@ -69,10 +73,12 @@ const sourced = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
     },
   };
 };
+
 /** The result of a call that opened a tool. */
 const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
   const entry = result(seq, made, text);
   if (entry.kind !== 'tool_result') throw new Error('not a tool result');
+
   return {
     ...entry,
     content: {
@@ -87,6 +93,7 @@ const opening = (seq: number, made: AnswerCall, text: string): HistoryEntry => {
     },
   };
 };
+
 const userMessage = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'user_message',
@@ -101,12 +108,14 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
     installationId: null,
   },
 });
+
 const agentMessage = (seq: number, text: string): HistoryEntry => ({
   seq,
   kind: 'agent_message',
   createdAt: AT,
   content: { text, agentId: 'parent-1' },
 });
+
 const compaction = (seq: number, summary: string): HistoryEntry => ({
   seq,
   kind: 'compaction',
@@ -117,12 +126,14 @@ const compaction = (seq: number, summary: string): HistoryEntry => ({
 const mcp = call('c1', 'search_logs', 'logs');
 const page = call('c2', 'read_tool_result', null);
 const mcpName = 'mcp__logs__search_logs';
+
 /** Two results of one answer; the model message they make, with the data each result shows. */
 const twoResults = (mcpText: string, pageText: string): HistoryEntry[] => [
   answer(1, [mcp, page]),
   result(2, mcp, mcpText),
   result(3, page, pageText),
 ];
+
 const toolMessages = (
   mcpData: string,
   pageData: string,
@@ -154,6 +165,7 @@ const toolMessages = (
 
 const long = 'abcdefghijklmno';
 const stored = 'x'.repeat(50);
+
 const wrapped = resultForModel(
   'c0',
   { value: stored, text: stored },

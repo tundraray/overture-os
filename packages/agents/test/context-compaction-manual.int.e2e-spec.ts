@@ -40,6 +40,7 @@ async function compactMessages(
         eq(runtimeInbox.kind, 'compact'),
       ),
     );
+
   return rows.map((row) => ({ delivered: row.deliveredAt !== null }));
 }
 
@@ -63,23 +64,27 @@ describe('context-compaction / manual compaction - agents integration', () => {
       const firstSummary = scriptedSummary('the first talk');
       const secondSummary = scriptedSummary('the second talk');
       const model = createScriptedModel();
+
       const script = model.script({ agent }, [
         { text: 'First answer.' },
         { text: firstSummary },
         { text: 'Second answer.' },
         { text: secondSummary },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         access: {},
         root: testRecord(agent),
       });
+
       try {
         const { agentId } = await harness.sessions.start({
           ownerId,
           prompt: 'INT-1: talk, then compact',
           description: 'manually compacted agent',
         });
+
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         const compact = () => harness.sessions.compact({ agentId, ownerId });
 
@@ -91,20 +96,26 @@ describe('context-compaction / manual compaction - agents integration', () => {
           'fulfilled',
           'rejected',
         ]);
+
         const refused = together.find(
           (outcome): outcome is PromiseRejectedResult =>
             outcome.status === 'rejected',
         );
+
         expect(refused?.reason).toMatchObject({
           code: 'COMPACT_NOT_AVAILABLE',
         });
+
         await script.called(2);
+
         await waitFor(
           () => compactionLines(harness, agentId, ownerId),
           (lines) => lines.length === 1,
           'the first manual compaction',
         );
+
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
+
         expect(await compactMessages(harness, agentId)).toEqual([
           { delivered: true },
         ]);
@@ -114,9 +125,11 @@ describe('context-compaction / manual compaction - agents integration', () => {
         await expect(compact()).rejects.toMatchObject({
           code: 'COMPACT_NOT_AVAILABLE',
         });
+
         expect(await compactMessages(harness, agentId)).toEqual([
           { delivered: true },
         ]);
+
         expect(script.calls).toHaveLength(2);
 
         // When: a new message gets its answer, and the command comes again
@@ -125,6 +138,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
           ownerId,
           text: 'INT-1: one more question',
         });
+
         await script.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         await compact();
@@ -135,10 +149,12 @@ describe('context-compaction / manual compaction - agents integration', () => {
           (lines) => lines.length === 2,
           'the second manual compaction',
         );
+
         expect(await compactionLines(harness, agentId, ownerId)).toEqual([
           `compaction: ${firstSummary}`,
           `compaction: ${secondSummary}`,
         ]);
+
         expect(script.calls).toHaveLength(4);
       } finally {
         await harness.close();
@@ -153,6 +169,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
       const ownerId = await newUser();
       const held = createLatch();
       const model = createScriptedModel();
+
       const rows = [
         {
           name: 'working',
@@ -174,30 +191,40 @@ describe('context-compaction / manual compaction - agents integration', () => {
           reached: async () => {},
         },
       ];
+
       const harness = await createAgentsHarness({
         model,
         library: createLibraryDouble(),
         access: {},
       });
+
       try {
         const outcomes = [];
+
         for (const row of rows) {
           // Given: the root answered its task, then a second message is working or has failed
           await setRootRecord(harness.library, testRecord(row.agent));
+
           const { agentId } = await harness.sessions.start({
             ownerId,
             prompt: `INT-2 ${row.name}: answer once`,
             description: `${row.name} root`,
           });
+
           await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
+
           await harness.sessions.send({
             agentId,
             ownerId,
             text: `INT-2 ${row.name}: second message`,
           });
+
           await row.reached();
-          if (row.name === 'failed')
+
+          if (row.name === 'failed') {
             await waitForTaskStatus(harness, agentId, ownerId, 'failed');
+          }
+
           const callsBefore = row.script.calls.length;
 
           // When: the command comes
@@ -207,6 +234,7 @@ describe('context-compaction / manual compaction - agents integration', () => {
               () => 'accepted',
               (error: { code?: string }) => error.code,
             );
+
           outcomes.push({
             row: row.name,
             refusal,
@@ -249,30 +277,37 @@ describe('context-compaction / manual compaction - agents integration', () => {
       const summary = scriptedSummary('the talk before the restart');
       const held = createLatch();
       const model = createScriptedModel();
+
       const script = model.script({ agent }, [
         { text: 'First answer.' },
         { text: summary, latch: held },
         { text: summary },
       ]);
+
       const options = {
         model,
         library: createLibraryDouble(),
         access: {},
         root: testRecord(agent),
       };
+
       const harnesses: AgentsHarness[] = [];
+
       try {
         // Given: on the zombie the root answered and waits; the command's compaction call is held
         const zombie = await createAgentsHarness({
           ...options,
           runtimeConfig: ZOMBIE_RUNTIME,
         });
+
         harnesses.push(zombie);
+
         const { agentId } = await zombie.sessions.start({
           ownerId,
           prompt: 'INT-3: answer, then compact across a restart',
           description: 'restarted compaction',
         });
+
         await waitForTaskStatus(zombie, agentId, ownerId, 'waiting');
         await zombie.sessions.compact({ agentId, ownerId });
         await held.reached();
@@ -281,15 +316,18 @@ describe('context-compaction / manual compaction - agents integration', () => {
         const restarted = await createAgentsHarness(options);
         harnesses.push(restarted);
         await script.called(3);
+
         await waitFor(
           () => compactionLines(restarted, agentId, ownerId),
           (lines) => lines.length === 1,
           'the repeated manual compaction',
         );
+
         await waitForTaskStatus(restarted, agentId, ownerId, 'waiting');
 
         // When: the zombie's held call answers; its result is rejected
         held.open();
+
         await waitFor(
           async () =>
             zombie.logs.filter(
@@ -306,9 +344,11 @@ describe('context-compaction / manual compaction - agents integration', () => {
         expect(await compactionLines(restarted, agentId, ownerId)).toEqual([
           `compaction: ${summary}`,
         ]);
+
         expect(await compactMessages(restarted, agentId)).toEqual([
           { delivered: true },
         ]);
+
         expect(script.calls).toHaveLength(3);
       } finally {
         held.open();

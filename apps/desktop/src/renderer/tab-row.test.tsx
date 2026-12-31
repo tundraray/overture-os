@@ -80,6 +80,7 @@ it.each([
   '$name asks about the unsaved change first',
   async ({ choose, opened, active }) => {
     let clickNotification = (_key: string): void => {};
+
     Object.assign(window, {
       desktop: {
         onNotificationClick: (listener: typeof clickNotification) => {
@@ -88,15 +89,18 @@ it.each([
         },
       },
     });
+
     const services = createShellServices({
       logger,
       notifications: createNotificationsStore(),
       sections: DESKTOP_SECTIONS,
     });
+
     const { leaveGuard } = services;
     const tabs = createWindowTabs();
     tabs.open(BUDGET);
     leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: 'Draft' });
+
     render(
       <IntlProvider locale="en" messages={uiMessages.en} formats={formats}>
         <TooltipProvider>
@@ -113,6 +117,7 @@ it.each([
         </TooltipProvider>
       </IntlProvider>,
     );
+
     const answer = (leave: boolean) =>
       act(async () => {
         choose(clickNotification);

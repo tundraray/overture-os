@@ -14,6 +14,7 @@ it('useReloadOnThreadChange reads again when the stream is ready', () => {
   const services = createTestShellServices({ openEventSource: source.open });
   const reload = vi.fn();
   void services.live.watch(null);
+
   const { unmount } = renderHook(
     () => useReloadOnThreadChange('thread-x', reload),
     {

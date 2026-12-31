@@ -27,7 +27,9 @@ export class TaskReader {
       rows.map(({ task }) => task.id),
       ownerId,
     );
+
     const lastRuns = [...runOf.values()];
+
     const facts = await this.conversations.stateFacts(
       lastRuns.flatMap(({ run, conversationOpen }) =>
         conversationOpen &&
@@ -38,6 +40,7 @@ export class TaskReader {
       ),
       QUESTION_TASK_TYPE,
     );
+
     const failures = await this.failuresOf(lastRuns);
     const factsOf = new Map(facts.map((row) => [row.rootId, row]));
     return rows.map((row) => {

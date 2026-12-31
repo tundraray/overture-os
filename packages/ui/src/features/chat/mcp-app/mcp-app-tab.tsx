@@ -45,16 +45,18 @@ async function readMcpAppCall(
 ): Promise<McpAppCall | null> {
   let entries: readonly HistoryEntry[] = [];
   let query: HistoryQuery = {};
+
   for (;;) {
     const page =
       source.kind === 'agent'
         ? await api.getAgentPage(source.agentId, query)
         : await api.getConversation(source.threadId, query);
+
     const view = feedViewOf(page);
     entries = [...page.entries, ...entries];
     const part = mcpAppCallOf(entries, callId);
     const serverId = part?.mcp?.app?.serverId;
-    if (part !== null && serverId !== undefined)
+    if (part !== null && serverId !== undefined) {
       return {
         part: {
           ...part,
@@ -69,8 +71,11 @@ async function readMcpAppCall(
         serverId,
         agentId: feedAgentIdOf(view),
       };
+    }
+
     const first = page.entries[0];
     if (!page.hasOlder || first === undefined) return null;
+
     query = { beforeSeq: first.seq };
   }
 }
@@ -87,11 +92,13 @@ export function McpAppTab({
   onClose: () => void;
 }) {
   const { apiClient } = useShellServices();
+
   const call = useResource(
     () => readMcpAppCall(apiClient, app),
     `${sourceKeyOf(app.source)}|${app.callId}`,
     'chat',
   );
+
   return (
     <TabState
       resource={call}

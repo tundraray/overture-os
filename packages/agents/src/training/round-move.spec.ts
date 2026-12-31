@@ -14,6 +14,7 @@ const attempt = (round: number, versionId: string | null): Attempt => {
     outcome: null,
     activatedAt: null,
   };
+
   return versionId === null ? { ...open, versionId } : { ...open, versionId };
 };
 

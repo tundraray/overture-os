@@ -24,11 +24,11 @@ import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
 import { runTexts } from './run-texts';
 
 const TEXTS = runTexts({
-  timeoutMs: 30000,
+  timeoutMs: 30_000,
   memoryMb: 512,
   maxToolCalls: 50,
   maxConcurrentPerUser: 2,
-  resultMaxBytes: 16384,
+  resultMaxBytes: 16_384,
 });
 
 function returned(value: string | null): RunOutcome {
@@ -183,6 +183,7 @@ function scriptRun(
   const runs: unknown[] = [];
   /** The numbers of the calls that got an audit row. */
   const calls: number[] = [];
+
   const codeRunner: CodeRunner = {
     run: async (request) => {
       runs.push(request.input);
@@ -191,6 +192,7 @@ function scriptRun(
         : { status: 'returned', value: end, output: '' };
     },
   };
+
   const tool = new RunCodeTool(
     codeRunner,
     { markIntent: async () => true } as unknown as CallRecords,
@@ -202,7 +204,7 @@ function scriptRun(
     {
       read: async () => ({
         value: {
-          storeFromChars: 1_000,
+          storeFromChars: 1000,
           previewChars: 200,
           readMaxTokens: 25_000,
         },
@@ -216,12 +218,12 @@ function scriptRun(
     } as unknown as CodeCalls,
     {
       codeRun: {
-        timeoutMs: 30000,
+        timeoutMs: 30_000,
         memoryMb: 512,
         maxToolCalls: 50,
         maxConcurrent: 2,
         maxConcurrentPerUser: 2,
-        resultMaxBytes: 16384,
+        resultMaxBytes: 16_384,
         budgets: {},
       },
     } as unknown as Pick<AgentsConfig, 'codeRun'>,
@@ -230,10 +232,12 @@ function scriptRun(
     new BackgroundRuns(),
     { holdChangeOf: async () => false },
   );
+
   const scriptTool = tool.scriptTool(
     script,
     'script__collect',
   ) as OutsideAgentTool<{ input?: unknown }>;
+
   return {
     runs,
     calls,
@@ -442,12 +446,13 @@ describe("a script's input and result are checked against its fields", () => {
 it('a result over the threshold reaches the model as the wrapper and is stored whole, its secrets masked', async () => {
   const run = scriptRun(
     { ...SCRIPT, outputFields: null },
-    JSON.stringify({ token: 's3cret', log: 'x'.repeat(2_000) }),
+    JSON.stringify({ token: 's3cret', log: 'x'.repeat(2000) }),
   );
 
   const result = await run.call(INPUT);
 
-  const value = { token: '[redacted]', log: 'x'.repeat(2_000) };
+  const value = { token: '[redacted]', log: 'x'.repeat(2000) };
+
   expect(result).toMatchObject({
     kind: 'done',
     outcome: 'success',
@@ -456,7 +461,7 @@ it('a result over the threshold reaches the model as the wrapper and is stored w
     ),
     stored: {
       value,
-      text: `{"token":"[redacted]","log":"${'x'.repeat(2_000)}"}`,
+      text: `{"token":"[redacted]","log":"${'x'.repeat(2000)}"}`,
     },
   });
 });
@@ -467,10 +472,12 @@ describe('a run without a free place is refused and the script does not run', ()
 
   it("the user's third run at once, until one of his runs ends", async () => {
     const ends: ((outcome: RunOutcome) => void)[] = [];
+
     const run = scriptRun(
       { ...SCRIPT, outputFields: null },
       () => new Promise<RunOutcome>((resolve) => ends.push(resolve)),
     );
+
     const first = run.call(INPUT);
     const second = run.call(INPUT);
     await vi.waitFor(() => expect(run.runs).toHaveLength(2));
@@ -479,6 +486,7 @@ describe('a run without a free place is refused and the script does not run', ()
       ...REFUSED,
       text: 'concurrent run limit exceeded (2)',
     });
+
     expect(run.runs).toHaveLength(2);
 
     ends[0]?.(failed('crashed', null, null));
@@ -505,19 +513,25 @@ describe('a run without a free place is refused and the script does not run', ()
 // leaves an audit row.
 it('a script finds only the tools its owner has now, and a search is not a call', async () => {
   const answers: unknown[] = [];
+
   const run = scriptRun({ ...SCRIPT, outputFields: null }, async (request) => {
     const { signal } = new AbortController();
+
     const search = (query: string) =>
       request.onRequest({ op: 'search', id: 1, query }, signal);
+
     answers.push(
       await search('mcp__backoffice__search_orders_secret'),
       await search(ALLOWED_TOOL.name),
     );
+
     expect(run.calls).toEqual([]);
+
     await request.onRequest(
       { op: 'call', id: 2, name: ALLOWED_TOOL.name, args: {} },
       signal,
     );
+
     return returned('1');
   });
 
@@ -537,6 +551,7 @@ it('a script finds only the tools its owner has now, and a search is not a call'
       ],
     },
   ]);
+
   expect(run.calls).toEqual([1]);
 });
 
@@ -564,14 +579,17 @@ describe('the searches of a script are bounded', () => {
     ],
   ])('%s', async (_, searches, query, expected) => {
     let last: unknown;
+
     const run = scriptRun(
       { ...SCRIPT, outputFields: null },
       async (request) => {
-        for (let id = 1; id <= searches; id += 1)
+        for (let id = 1; id <= searches; id += 1) {
           last = await request.onRequest(
             { op: 'search', id, query },
             new AbortController().signal,
           );
+        }
+
         return returned('1');
       },
     );

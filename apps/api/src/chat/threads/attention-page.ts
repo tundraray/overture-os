@@ -51,8 +51,10 @@ const isAttention = (
 
 /** The position of a conversation in an attention state; such a conversation always has its `stateAt`. */
 function positionOf(item: ThreadListItem): AttentionCursor {
-  if (!isAttention(item.state) || item.stateAt === null)
+  if (!isAttention(item.state) || item.stateAt === null) {
     throw new Error(`Conversation ${item.id} has no attention state time`);
+  }
+
   return {
     g: GROUPS.indexOf(item.state),
     u: Date.parse(item.stateAt),
@@ -79,13 +81,17 @@ export function attentionPage(
     .filter((item) => isAttention(item.state))
     .map((item) => ({ item, position: positionOf(item) }))
     .sort((a, b) => compare(a.position, b.position));
+
   const rest =
     cursor === undefined
       ? sorted
       : sorted.filter(({ position }) => compare(position, cursor) > 0);
+
   const { page, nextCursor } = pageOf(rest, size, ({ position }) => position);
+
   const count = (state: AttentionState) =>
     sorted.filter(({ item }) => item.state === state).length;
+
   return {
     threads: page.map(({ item }) => item),
     nextCursor,

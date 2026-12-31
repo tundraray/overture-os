@@ -57,18 +57,21 @@ export function ConversationFiles({
 
   useEffect(() => {
     if (!retried || read === undefined) return;
+
     (
       listRef.current?.querySelector<HTMLElement>('a, button') ??
       emptyRef.current
     )?.focus();
+
     // The focus moves once per "Try again".
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRetried(false);
   }, [retried, read]);
 
-  if (files.status === 'loading' && read === undefined)
+  if (files.status === 'loading' && read === undefined) {
     return <TabLoading label={t('loading')} />;
-  if (read === undefined)
+  }
+  if (read === undefined) {
     return (
       <TabError
         text={t('loadError')}
@@ -78,8 +81,9 @@ export function ConversationFiles({
         }}
       />
     );
+  }
   // Without a conversation there is nothing to read: the list is empty.
-  if (read.files.length === 0)
+  if (read.files.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 py-10 text-center">
         <FolderOpen aria-hidden className="text-muted-foreground size-6" />
@@ -91,6 +95,7 @@ export function ConversationFiles({
         </p>
       </div>
     );
+  }
 
   return (
     <ul
@@ -105,6 +110,7 @@ export function ConversationFiles({
     </ul>
   );
 }
+
 const ROW_CLASS =
   'group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14';
 
@@ -124,6 +130,7 @@ export const ConversationFileRow: FC<{
   const t = useTranslations('chat.files.card');
   const [previewFailed, setPreviewFailed] = useState(false);
   const preview = previewSrc !== undefined && !previewFailed;
+
   const text = (
     <FileTileText
       icon={file.kind === 'image' ? ImageIcon : fileKindIcon(file.name)}
@@ -141,7 +148,8 @@ export const ConversationFileRow: FC<{
       }
     />
   );
-  if (!separateDownload)
+
+  if (!separateDownload) {
     return renderTarget(
       ROW_CLASS,
       <>
@@ -152,6 +160,8 @@ export const ConversationFileRow: FC<{
         />
       </>,
     );
+  }
+
   return (
     <div className="flex items-center gap-1">
       {renderTarget(cn(ROW_CLASS, 'min-w-0 flex-1'), text)}

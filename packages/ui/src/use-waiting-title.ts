@@ -16,10 +16,12 @@ export function useWaitingTitle(decision: Confirmation, view: FeedView | null) {
   const t = useTranslations();
   const { tools } = useMessages();
   if (typeof title === 'string') return title;
-  if ('builtinTool' in title)
+  if ('builtinTool' in title) {
     return (
       builtinToolLabels(tools, title.builtinTool)?.title ?? title.builtinTool
     );
+  }
+
   return t(title.message, title.values);
 }
 

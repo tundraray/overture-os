@@ -38,8 +38,10 @@ function reasonOf(
     statusCode === TOO_MANY_REQUESTS ||
     statusCode === REQUEST_TIMEOUT ||
     statusCode >= SERVER_ERROR_MIN
-  )
+  ) {
     return 'provider_unavailable';
+  }
+
   return 'provider_error';
 }
 
@@ -54,11 +56,14 @@ export function classifyRejection(
   adapter: Pick<ProviderAdapter, 'contextOverflow' | 'toolsRejected'>,
 ): ProviderError | null {
   if (!(error instanceof Error) || error.name !== API_CALL_ERROR) return null;
+
   const statusCode = 'statusCode' in error ? error.statusCode : undefined;
+
   const body =
     'responseBody' in error && typeof error.responseBody === 'string'
       ? error.responseBody
       : null;
+
   if (typeof statusCode !== 'number') {
     return {
       statusCode: null,
@@ -66,6 +71,7 @@ export function classifyRejection(
       responseBody: body,
     };
   }
+
   return {
     statusCode,
     reason: reasonOf(statusCode, body ?? '', adapter),

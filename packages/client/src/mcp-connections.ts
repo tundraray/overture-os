@@ -61,19 +61,24 @@ export function createMcpConnectionsStore({
     rows: [],
     signIns: {},
   }));
+
   const reads = createCoalescedRunner(
     async () => store.setState({ rows: await mcpApi.connections() }),
     { minIntervalMs: 0 },
   );
+
   const changed = (): void => {
     reads.request().catch((error: unknown) => {
       logger.error('mcp connections: read failed', describeApiError(error));
     });
   };
+
   live.onReady(changed);
+
   live.onNotice((notice) => {
     if (notice.kind === 'mcp_connection') changed();
   });
+
   /** The DELETE and the PUT answer 204 with no body: the row becomes a whole new value, without the earlier status's fields. */
   const replaceRow = (
     server: string,
@@ -106,11 +111,13 @@ export function createMcpConnectionsStore({
     },
     saveToken: async (server: string, token: string): Promise<void> => {
       await mcpApi.saveToken(server, token);
+
       replaceRow(server, {
         status: 'connected',
         expiresAt: null,
         tasks: [],
       });
+
       changed();
     },
     changed,
@@ -123,16 +130,20 @@ export function createMcpConnectionsStore({
       if (outcome === 'connected') changed();
     },
     connectedByCard: (server: string): void => {
-      if (store.getState().signIns[server] === 'failed')
+      if (store.getState().signIns[server] === 'failed') {
         setSignIn(server, null);
+      }
     },
     takeSignInOutcomes: (): McpConnectReturn[] => {
       const outcomes: McpConnectReturn[] = [];
+
       for (const [server, kind] of Object.entries(store.getState().signIns)) {
         if (kind === 'pending') continue;
+
         outcomes.push({ kind, server });
         setSignIn(server, null);
       }
+
       return outcomes;
     },
   });

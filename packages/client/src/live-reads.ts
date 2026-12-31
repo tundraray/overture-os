@@ -19,6 +19,7 @@ export function createLiveReads({
   const { request, cancel } = createCoalescedRunner(read, {
     minIntervalMs: REREAD_INTERVAL_MS,
   });
+
   return {
     request,
     /** Reads now, on every `ready` of the stream and on each change of `kinds`; the returned function stops it. */
@@ -26,9 +27,11 @@ export function createLiveReads({
       const ask = (): void => {
         void request();
       };
+
       const stopChanges = live.onChange({ kinds }, ask);
       const stopReady = live.onReady(ask);
       ask();
+
       return () => {
         stopChanges();
         stopReady();

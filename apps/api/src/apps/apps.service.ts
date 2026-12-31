@@ -73,7 +73,9 @@ export class AppsService {
       await this.identity.viewerOf(viewerId),
       appId,
     );
+
     if (record?.body.kind !== 'app') return undefined;
+
     return {
       id: record.id,
       ownerId: record.ownerId,
@@ -98,6 +100,7 @@ export class AppsService {
       outcome: 'rejected',
       reason: 'not_found',
     });
+
     throw notFound();
   }
 
@@ -116,6 +119,7 @@ export class AppsService {
     app: VisibleApp,
   ): Promise<void> {
     if (await this.consented(viewerId, app)) return;
+
     await this.auditLog.record({
       kind: 'access_denied',
       actor: viewerId,
@@ -124,6 +128,7 @@ export class AppsService {
       outcome: 'rejected',
       reason: 'no_consent',
     });
+
     throw httpError('APP_CONSENT_REQUIRED');
   }
 
@@ -151,8 +156,10 @@ export class AppsService {
     const app = await this.visibleApp(viewerId, appId);
     if (app.ownerId !== viewerId) {
       if (version !== app.version) throw httpError('RECORD_VERSION_CONFLICT');
+
       await this.consents.insert({ viewerId, appId: app.id, version });
     }
+
     return { version: app.version, consented: true };
   }
 
@@ -178,14 +185,20 @@ export class AppsService {
       const plugin = (await this.library.shippedPlugins(viewerId)).find(
         (candidate) => candidate.appId === appId,
       );
+
       if (plugin === undefined) return this.missing(viewerId, appId);
+
       return this.pluginActions.read(plugin, call);
     }
+
     await this.requireConsent(viewerId, app);
+
     const fn = app.content.functions.find(
       (candidate) => candidate.name === call.functionName,
     );
+
     if (fn === undefined) throw httpError('APP_FUNCTION_NOT_FOUND');
+
     return appFunctionResult(
       await this.functions.run({
         scope: { appId: app.id, viewerId },
@@ -204,6 +217,7 @@ export class AppsService {
     await this.requireConsent(call.viewerId, app);
     const parts = mcpToolNameParts(call.tool);
     if (parts === null) throw httpError('VALIDATION_FAILED');
+
     const answer = await this.mcpApps.callTool(
       {
         ownerId: call.viewerId,
@@ -212,6 +226,7 @@ export class AppsService {
       },
       { tool: parts.tool, args: call.args },
     );
+
     return mcpAppToolResult(answer, call.tool);
   }
 }

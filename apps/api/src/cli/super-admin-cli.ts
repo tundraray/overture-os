@@ -27,14 +27,18 @@ function readArguments(): { login: string; name: string; email: string } {
     // Collected rather than rejected by parseArgs: its error message would echo a password typed here.
     allowPositionals: true,
   });
+
   if (positionals.length > 0) {
     throw new Error(
       'Positional arguments are not accepted; the password is read from standard input',
     );
   }
+
   const { login, name, email } = values;
-  if (!login || !name || !email)
+  if (!login || !name || !email) {
     throw new Error('--login, --name and --email are required');
+  }
+
   return { login, name, email };
 }
 
@@ -51,13 +55,17 @@ async function main(): Promise<void> {
   const startedAt = Date.now();
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL is not set');
+
   const { login, name, email } = readArguments();
   const password = await readPassword();
+
   const connection = createDatabase({
     connectionString: databaseUrl,
     poolMax: 1,
   });
+
   const db = new Db(connection.db);
+
   try {
     const { userId, created } = await seedSuperAdmin(
       db,
@@ -74,6 +82,7 @@ async function main(): Promise<void> {
         password,
       },
     );
+
     logger.info(
       created ? 'Super-administrator created' : 'Super-administrator repaired',
       {

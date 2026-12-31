@@ -38,7 +38,9 @@ describe('AppSidebar: search field', () => {
       ['payment', deferred<ConversationSearchResponse>()],
       ['payment failure', deferred<ConversationSearchResponse>()],
     ]);
+
     const asked: string[] = [];
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -49,16 +51,21 @@ describe('AppSidebar: search field', () => {
         const q = new URL(request.url).searchParams.get('q') ?? '';
         asked.push(q);
         const answer = answers.get(q);
-        if (answer === undefined)
+        if (answer === undefined) {
           return new HttpResponse(null, { status: 500 });
+        }
+
         return HttpResponse.json(await answer.promise);
       }),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
+
     expect(
       await screen.findByRole('link', { name: 'Quarterly report' }),
     ).toBeInTheDocument();
+
     const field = screen.getByRole('searchbox', { name: 'Search chats' });
 
     // Act: two texts in flight; the newer answer arrives first, the older one after it.
@@ -66,6 +73,7 @@ describe('AppSidebar: search field', () => {
     await waitFor(() => expect(asked).toEqual(['pay']));
     await user.type(field, 'ment');
     await waitFor(() => expect(asked).toEqual(['pay', 'payment']));
+
     answers.get('payment')?.resolve(
       searchResponse([
         conversationMatch({
@@ -75,7 +83,9 @@ describe('AppSidebar: search field', () => {
         }),
       ]),
     );
+
     const matches = await screen.findByRole('list', { name: 'Matches' });
+
     answers
       .get('pay')
       ?.resolve(
@@ -83,14 +93,17 @@ describe('AppSidebar: search field', () => {
           conversationMatch({ threadId: 't-3', title: 'Old answer', seq: 2 }),
         ]),
       );
+
     // Gives the late answer time to reach the store, so its absence below is not a race.
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     // Assert: only the last text's matches; the conversation list is hidden while they stand.
     expect(await screen.findByText('Matches found')).toBeInTheDocument();
+
     expect(
       screen.getByRole('link', { name: /^Payment failures, In a message, / }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('link', { name: /^Old answer/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Quarterly report' })).toBeNull();
     expect(matches).toBeInTheDocument();
@@ -98,14 +111,17 @@ describe('AppSidebar: search field', () => {
     // Act: a new text; the earlier matches stay until its (empty) answer arrives.
     await user.type(field, ' failure');
     await waitFor(() => expect(asked).toContain('payment failure'));
+
     expect(
       screen.getByRole('link', { name: /^Payment failures, / }),
     ).toBeInTheDocument();
+
     answers.get('payment failure')?.resolve(searchResponse([]));
 
     expect(
       await screen.findByText(/^Search looks in chat titles/),
     ).toBeInTheDocument();
+
     expect(
       screen.queryByRole('link', { name: /^Payment failures, / }),
     ).toBeNull();
@@ -115,9 +131,11 @@ describe('AppSidebar: search field', () => {
 
     // Assert: the conversation list is back in place of the matches.
     expect(field).toHaveValue('');
+
     expect(
       await screen.findByRole('link', { name: 'Quarterly report' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('list', { name: 'Matches' })).toBeNull();
     expect(screen.queryByText('Nothing found')).toBeNull();
   });

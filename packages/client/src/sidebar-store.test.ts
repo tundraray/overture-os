@@ -125,13 +125,16 @@ function setup({
     computer: [] as SidebarChange[],
     ordinary: [] as SidebarChange[],
   };
+
   const store = createSidebarStore({
     ordinary: { sidebarOpen: true, sidebarWidth: 320 },
     saveOrdinary: (change) => kept.ordinary.push(change),
   });
+
   store.keepWith({
     saveMarked: async (_projectId, marked) => {
       if (refuses) throw new Error('refused');
+
       kept.server.push(marked);
     },
     ...(keepsProjects && {
@@ -141,5 +144,6 @@ function setup({
       },
     }),
   });
+
   return { store, kept };
 }

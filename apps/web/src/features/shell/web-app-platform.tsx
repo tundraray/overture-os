@@ -45,6 +45,7 @@ async function signOutBody(
     logger.error('sign-out: reading the push endpoint failed', {
       error: error instanceof Error ? error.name : 'unknown',
     });
+
     return undefined;
   }
 }
@@ -97,11 +98,13 @@ export function WebAppPlatform({
   const router = useRouter();
   useDesktopConnectReturn(services.mcpConnections);
   const [notifications] = useState(createTabNotifications);
+
   const platform = useMemo<AppPlatform>(() => {
     const navigate: AppPlatform['navigate'] = (address, options) =>
       takeSpareEntry() || options?.replace
         ? router.replace(address)
         : router.push(address);
+
     return {
       ...BROWSER_TAB,
       navigate,
@@ -115,6 +118,7 @@ export function WebAppPlatform({
       },
     };
   }, [notifications, router, services]);
+
   return (
     <AppPlatformContext value={platform}>
       <LocaleSync currentUser={services.currentUser} />

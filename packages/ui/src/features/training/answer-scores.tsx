@@ -63,10 +63,12 @@ export function OneAnswerScores({
 }: OneAnswerScoresProps) {
   const t = useTranslations('library.answerScores');
   const { assessment } = answer;
+
   const reasonText =
     assessment?.kind === 'assessed' || assessment?.kind === 'not_assessed'
       ? assessmentReason(t, assessment, t('notAssessed.judge_ended'))
       : reason;
+
   return (
     <div className="flex flex-col gap-1">
       <AnswerLine {...answer} />
@@ -161,6 +163,7 @@ function assessmentReason(
   ended: string,
 ): string {
   if (assessment.kind === 'assessed') return assessment.reason;
+
   return assessment.cause === 'judge_ended'
     ? ended
     : t(`notAssessed.${assessment.cause}`, { reason: assessment.reason });
@@ -185,12 +188,14 @@ function OpenRun({ agentId, label, name }: AnswerRun) {
 function AnswerLine({ name, assessment, outcome, run }: ScoredAnswer) {
   const t = useTranslations('library.answerScores');
   const format = useFormatter();
+
   const quality =
     assessment?.kind === 'assessed'
       ? format.number(assessment.quality, 'quality')
       : assessment?.kind === 'no_result'
         ? format.number(0, 'quality')
         : '—';
+
   const outcomeText = outcome?.label ?? t('awaiting');
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -257,13 +262,17 @@ function ScoresDisclosure({
   const t = useTranslations('library.answerScores');
   const [open, setOpen] = useState(false);
   const tableId = useId();
+
   const scored = assessments.map((assessment) =>
     assessment?.kind === 'assessed' ? assessment.scores : {},
   );
+
   const dimensions = QualityDimensionSchema.options.filter((dimension) =>
     scored.some((scores) => scores[dimension] !== undefined),
   );
+
   if (dimensions.length === 0) return null;
+
   return (
     <>
       <span className="self-start">

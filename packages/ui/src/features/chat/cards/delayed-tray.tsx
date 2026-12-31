@@ -52,10 +52,12 @@ type DelayedTrayProps = {
 export function DelayedTray({ delayed, folded }: DelayedTrayProps) {
   const feed = useFeed();
   const t = useTranslations('chat');
+
   useAnnounceRefusals(delayed, (row, refusal) => ({
     key: 'announce.delayedRefused',
     values: { reason: delayedReasonText(t, refusal, row) },
   }));
+
   return feed && <DelayedRows feed={feed} delayed={delayed} folded={folded} />;
 }
 
@@ -83,6 +85,7 @@ function DelayedRows({
 
   const sendNow = async (row: DelayedMessage) => {
     setRow(row.id, { busy: 'send' });
+
     try {
       // A new refusal comes with the re-read and is announced there.
       await feed.sendDelayedNow(row.id);
@@ -98,6 +101,7 @@ function DelayedRows({
     const at = delayed.indexOf(row);
     const after = delayed[at + 1] ?? delayed[at - 1];
     setRow(row.id, { busy: 'delete' });
+
     try {
       await feed.deleteDelayed(row.id);
     } catch (error) {
@@ -105,14 +109,17 @@ function DelayedRows({
       setRow(row.id, text === null ? undefined : { error: text });
       return;
     }
+
     setRow(row.id, undefined);
     announcer.getState().announce('announce.delayedDeleted');
+
     const next =
       after === undefined
         ? null
         : document.querySelector<HTMLElement>(
             `[${SEND_NOW_ATTRIBUTE}="${CSS.escape(after.id)}"]`,
           );
+
     if (next === null) focusShellTarget(field, logger);
     else next.focus();
   };
@@ -134,14 +141,17 @@ function DelayedRows({
               const state = states[row.id];
               const busy = state !== undefined && 'busy' in state;
               const time = formatComingTime(format, tFormats, row.sendAt);
+
               const text = entryText(
                 { text: row.text, files: row.files.length },
                 tQueue('files', { count: row.files.length }),
               );
+
               const reason =
                 row.refusal === null
                   ? null
                   : delayedReasonText(tChat, row.refusal, row);
+
               return (
                 <li
                   key={row.id}

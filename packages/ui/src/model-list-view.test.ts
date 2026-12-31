@@ -20,8 +20,8 @@ const rows = (count: number): ModelListRow[] =>
   );
 
 // Cyrillic by code points: the name holds a capital ie (U+0415), the query starts with yo (U+0451).
-const IE_NAME = `Mini ${String.fromCodePoint(0x415, 0x43b, 0x43a, 0x430)}`;
-const YO_QUERY = String.fromCodePoint(0x451, 0x43b, 0x43a, 0x430);
+const IE_NAME = `Mini ${String.fromCodePoint(0x4_15, 0x4_3b, 0x4_3a, 0x4_30)}`;
+const YO_QUERY = String.fromCodePoint(0x4_51, 0x4_3b, 0x4_3a, 0x4_30);
 
 const PINNED = { label: 'Default model · Haiku 4.5' };
 
@@ -51,6 +51,7 @@ function shown(view: ReturnType<typeof modelListView>): Shown {
             ...group.rows.map((line) => line.name),
           ]),
         ];
+
   return { mode: view.mode, pinned: view.pinned !== null, lines };
 }
 

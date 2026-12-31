@@ -127,6 +127,7 @@ function InstructionsEditor({
     if (changed) leaveGuard.hold(SCREEN_EDIT, { kind: 'instructions', title });
     else leaveGuard.release(SCREEN_EDIT);
   }, [changed, title, leaveGuard]);
+
   useEffect(() => () => leaveGuard.release(SCREEN_EDIT), [leaveGuard]);
 
   const change = (next: string): void => {
@@ -137,14 +138,18 @@ function InstructionsEditor({
 
   async function save(): Promise<void> {
     if (savingRef.current || !changed) return;
+
     setFormError(null);
+
     if (textOverflow(text, INSTRUCTIONS_MAX_LENGTH) > 0) {
       setTooLong(true);
       fieldRef.current?.focus();
       return;
     }
+
     savingRef.current = true;
     setSaving(true);
+
     try {
       const answer = await adminApi.instructions.save({ text });
       // The log names the save and the length, never the text.
@@ -157,6 +162,7 @@ function InstructionsEditor({
         logEvent: LOG_EVENT,
         logger,
       });
+
       if (refusal !== null) setFormError(refusal.text);
     } finally {
       savingRef.current = false;
@@ -171,6 +177,7 @@ function InstructionsEditor({
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (!isSaveShortcut(event)) return;
+
     event.preventDefault();
     void save();
   };

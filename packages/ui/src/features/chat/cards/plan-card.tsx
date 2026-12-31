@@ -30,11 +30,13 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
   const planTodos = usePlanTodos();
   const taskSubject = useTaskSubject();
   const { tasks } = useChatTasksContext();
+
   // A test run's or a training's own conversation has no tab «Plan»: its card opens nothing.
   const runRoot = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,
   );
+
   const open = runRoot ? null : onOpen;
   const list = tasks.data?.tasks;
   const name = tViews('tasks');
@@ -52,10 +54,13 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
       </CompactCard>
     );
   }
+
   const done = list.filter((task) => task.status === 'completed').length;
+
   const current = [...list]
     .sort((a, b) => a.id - b.id)
     .find((task) => task.status === 'in_progress');
+
   const line =
     list.length === 0
       ? t('empty')
@@ -66,6 +71,7 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
             total: list.length,
             subject: taskSubject(current.subject),
           });
+
   return (
     <CompactCard Icon={ListTodo} name={name} line={line} onOpen={open}>
       {list.length > 0 && (

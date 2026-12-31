@@ -19,15 +19,19 @@ export function ProjectFolder({
   const t = useTranslations('projects');
   const tPanel = useTranslations('shell.panel');
   const labelId = useId();
+
   const read = useResource(
     () => computer.read(projectId),
     projectId,
     'projects',
   );
+
   const [chosen, setChosen] = useState<string | null>(null);
-  if (read.status === 'error')
+  if (read.status === 'error') {
     return <TabError text={tPanel('loadError')} onRetry={read.reload} />;
+  }
   if (read.data === undefined) return null;
+
   const folder = chosen ?? read.data.folder;
 
   return (

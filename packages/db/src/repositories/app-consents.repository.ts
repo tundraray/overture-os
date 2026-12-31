@@ -25,6 +25,7 @@ export class AppConsentsRepository {
           eq(appConsents.version, key.version),
         ),
       );
+
     return rows.length > 0;
   }
 

@@ -24,6 +24,7 @@ const unavailable = (
   off: boolean,
 ): boolean => {
   if (off) event.preventDefault();
+
   return off;
 };
 
@@ -205,9 +206,11 @@ export function ConflictBlock({
 }: ConflictBlockProps) {
   const t = useTranslations('library.editor.panel');
   const ref = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     ref.current?.focus();
   }, []);
+
   return (
     <div
       ref={ref}

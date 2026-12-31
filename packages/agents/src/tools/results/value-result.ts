@@ -6,6 +6,7 @@ import { resultForModel } from './large-result';
 
 function isEmptyContainer(value: unknown): boolean {
   if (Array.isArray(value)) return value.length === 0;
+
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -23,6 +24,7 @@ export function valueResult(value: unknown): {
 } {
   if (value === null || value === '') return { outcome: 'empty', text: '' };
   if (typeof value === 'string') return { outcome: 'success', text: value };
+
   return {
     outcome: isEmptyContainer(value) ? 'empty' : 'success',
     text: JSON.stringify(value),

@@ -23,6 +23,7 @@ export function createTurns(logger: Logger) {
     const { turnId, conversationId, executor } = command;
     // The server starts a turn only after it has closed the one before: that one learns it now.
     for (const turn of turns.values()) turn.poke();
+
     const turn = openTurn({
       command,
       adapter: CLI_ADAPTERS[executor],
@@ -30,12 +31,16 @@ export function createTurns(logger: Logger) {
       previous: released.get(conversationId) ?? Promise.resolve(),
       logger: logger.child({ turnId, conversationId, executor }),
     });
+
     turns.set(turnId, turn);
     released.set(conversationId, turn.released);
+
     void turn.released.then(() => {
-      if (released.get(conversationId) === turn.released)
+      if (released.get(conversationId) === turn.released) {
         released.delete(conversationId);
+      }
     });
+
     void turn.over.then(() => turns.delete(turnId));
     return turn;
   }
@@ -51,8 +56,10 @@ export function createTurns(logger: Logger) {
       if (!turn) {
         if (!isStarting(command)) return { status: 'turn_unknown' };
         if (closing) return { status: 'refused', reason: 'desktop_offline' };
+
         turn = start(command, employee);
       }
+
       return turn.attach(command, signal);
     },
     answer: ({ turnId, requestId, answer }: CliAnswer): CliAnswerResult =>
@@ -64,6 +71,7 @@ export function createTurns(logger: Logger) {
     /** Ends every program and gives the server a short time to take the last events. */
     close: async (): Promise<void> => {
       closing = true;
+
       try {
         await Promise.all([...turns.values()].map((turn) => turn.close()));
         // A turn the server has already let go may still be ending its processes.
@@ -79,4 +87,5 @@ export function createTurns(logger: Logger) {
     },
   };
 }
+
 export type Turns = ReturnType<typeof createTurns>;

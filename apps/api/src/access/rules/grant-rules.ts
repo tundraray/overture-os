@@ -34,6 +34,7 @@ export function grantRules(input: GrantRuleInput): GrantRuleResult {
   if (input.effect === 'deny' && input.roleId !== undefined) {
     return { kind: 'invalid', reason: 'deny_for_role' };
   }
+
   const quota = input.quotaUsd ?? null;
   if (quota === null) return { kind: 'ok' };
   if (input.effect !== 'allow') {
@@ -42,6 +43,7 @@ export function grantRules(input: GrantRuleInput): GrantRuleResult {
   if (quota < MIN_QUOTA_USD || quota > MAX_QUOTA_USD || !wholeCents(quota)) {
     return { kind: 'invalid', reason: 'quota_out_of_range' };
   }
+
   return { kind: 'ok' };
 }
 

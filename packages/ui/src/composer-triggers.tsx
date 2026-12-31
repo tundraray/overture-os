@@ -39,6 +39,7 @@ const COMMAND_MATCHER: TriggerMatcher = (text, _sign, caret) => {
 const MENTION_MATCHER: TriggerMatcher = (text, _sign, caret) => {
   const typed = /(?:^|\s)@(\S*)$/.exec(text.slice(0, caret));
   if (typed === null) return null;
+
   const query = typed[1] ?? '';
   return { query, offset: caret - query.length - 1, endOffset: caret };
 };
@@ -116,6 +117,7 @@ type TriggerProps = {
   compactOnly?: boolean;
   mentionOptions: ChatApi['mentionOptions'];
 };
+
 export function useComposerTriggers({
   enabled,
   text,
@@ -137,16 +139,20 @@ export function useComposerTriggers({
   const [dismissed, setDismissed] = useState(false);
   const at = Math.min(caret, text.length);
   const command = !enabled || dismissed ? null : COMMAND_MATCHER(text, '/', at);
+
   const mention =
     !enabled || dismissed || command !== null
       ? null
       : MENTION_MATCHER(text, '@', at);
+
   const open = command !== null || mention !== null;
+
   const options = useMentionOptions(
     threadId,
     mention?.query ?? null,
     mentionOptions,
   );
+
   const mentionRows = useMentionRows(options.data);
 
   // The compact command puts nothing in the field and compacts at once.
@@ -161,6 +167,7 @@ export function useComposerTriggers({
             run: compact,
           },
         ];
+
   const commandRows: ComposerOption[] = compactOnly
     ? compactRows
     : [
@@ -180,6 +187,7 @@ export function useComposerTriggers({
           run: () => chooseRecord(skill),
         })),
       ];
+
   const agentRows: ComposerOption[] = [
     ...agents.map((agent) => ({
       key: agent.chip.id,
@@ -211,7 +219,9 @@ export function useComposerTriggers({
     onChange: follow,
     onSelect: follow,
   };
+
   const dismiss = () => setDismissed(true);
+
   const slash = {
     sign: '/' as const,
     label: t('commands.label'),
@@ -220,6 +230,7 @@ export function useComposerTriggers({
     rows: commandRows,
     lineOf: (count: number) => (count === 0 ? t('commands.none') : null),
   };
+
   const atSign = {
     sign: '@' as const,
     label: t('agents'),
@@ -236,6 +247,7 @@ export function useComposerTriggers({
             ? tMention('nothingFound')
             : null,
   };
+
   return {
     fieldProps,
     dismiss,
@@ -257,15 +269,19 @@ function useMentionOptions(
   const query = typed?.slice(0, MENTION_QUERY_MAX) ?? null;
   const searched = useDebouncedValue(query, USER_SEARCH_DELAY_MS);
   const closed = query === null || searched === null;
+
   const resource = useResource<MentionOptionsResponse | null>(
     () => (closed ? Promise.resolve(null) : read({ q: searched, threadId })),
     closed ? 'closed' : `${threadId ?? ''}:${searched}`,
     'chat',
   );
+
   // Rows of an older text never show: the groups wait for the text as it stands.
-  if (searched !== query || resource.status === 'loading')
+  if (searched !== query || resource.status === 'loading') {
     return { data: null, status: 'searching' };
+  }
   if (resource.status === 'error') return { data: null, status: 'error' };
+
   return { data: resource.data ?? null, status: 'ready' };
 }
 
@@ -276,6 +292,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   const conversationName = useConversationName();
   const format = useFormatter();
   if (data === null) return [];
+
   const row = (
     group: MentionRow['group'],
     pill: Pill,
@@ -292,6 +309,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
     }),
     pill,
   });
+
   return [
     ...data.conversations.map((conversation) =>
       row(
@@ -365,12 +383,14 @@ export function ComposerOptionGroups({
 }) {
   const t = useTranslations('chat');
   const groupId = useId();
+
   const [first, ...rest] = groups.map((group) => ({
     group,
     entries: entries.flatMap((entry, index) =>
       entry.row.group === group ? [{ ...entry, index }] : [],
     ),
   }));
+
   const groupOf = ({
     group,
     entries: grouped,
@@ -392,6 +412,7 @@ export function ComposerOptionGroups({
         ))}
       </div>
     );
+
   return (
     <>
       {first !== undefined && groupOf(first)}

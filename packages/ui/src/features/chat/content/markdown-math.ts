@@ -27,10 +27,13 @@ const markLoneFormula = (node: MdNode) => {
       ...only.data,
       hProperties: { className: ['language-math', 'math-display'] },
     };
+
     return;
   }
+
   for (const child of node.children ?? []) markLoneFormula(child);
 };
+
 const remarkLoneFormulaAsDisplay = () => markLoneFormula;
 
 export const MATH_REMARK_PLUGINS = [remarkMath, remarkLoneFormulaAsDisplay];

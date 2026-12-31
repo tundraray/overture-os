@@ -44,9 +44,11 @@ export function usePointerDrag(
   options: PointerDragOptions,
 ): (event: PointerEvent<HTMLElement>) => void {
   const latest = useRef(options);
+
   useEffect(() => {
     latest.current = options;
   });
+
   // Ends the press in progress: its listeners go, and so does a pending click block.
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
@@ -56,8 +58,10 @@ export function usePointerDrag(
       event.pointerType !== 'mouse' ||
       event.button !== 0 ||
       !(event.target instanceof Element)
-    )
+    ) {
       return;
+    }
+
     // A press whose release never reached the page (let go outside the window before any drag) ends here.
     stop.current?.();
     const pressed = event.target;
@@ -66,8 +70,9 @@ export function usePointerDrag(
     if (
       source === null ||
       (control !== null && control !== source && source.contains(control))
-    )
+    ) {
       return;
+    }
 
     const { pointerId, clientX: startX, clientY: startY } = event;
     let dragging = false;
@@ -78,6 +83,7 @@ export function usePointerDrag(
       document
         .elementFromPoint(x, y)
         ?.closest<HTMLElement>(latest.current.targetSelector) ?? null;
+
     const report = (): void =>
       latest.current.onMove({ source, target: targetAt(), x, y });
 
@@ -86,8 +92,10 @@ export function usePointerDrag(
       window.removeEventListener('click', blockClick, true);
       window.removeEventListener('pointerup', releaseClick, true);
     };
+
     const releaseClick = (up: globalThis.PointerEvent): void => {
       if (up.pointerId !== pointerId) return;
+
       window.removeEventListener('pointerup', releaseClick, true);
       setTimeout(unblockClick, 0);
     };
@@ -101,39 +109,54 @@ export function usePointerDrag(
 
     const onPointerMove = (move: globalThis.PointerEvent): void => {
       if (move.pointerId !== pointerId) return;
+
       x = move.clientX;
       y = move.clientY;
+
       if (!dragging) {
-        if (Math.hypot(x - startX, y - startY) < latest.current.threshold)
+        if (Math.hypot(x - startX, y - startY) < latest.current.threshold) {
           return;
+        }
+
         dragging = true;
         source.setPointerCapture(pointerId);
         window.getSelection()?.removeAllRanges();
         window.addEventListener('click', blockClick, true);
         window.addEventListener('pointerup', releaseClick, true);
       }
+
       report();
     };
+
     const onPointerUp = (up: globalThis.PointerEvent): void => {
       if (up.pointerId === pointerId) end(dragging ? targetAt() : null);
     };
+
     const onPointerCancel = (cancel: globalThis.PointerEvent): void => {
       if (cancel.pointerId !== pointerId) return;
+
       // No click follows a cancelled pointer.
       unblockClick();
       end(null);
     };
+
     const onKeyDown = (key: KeyboardEvent): void => {
       if (key.key !== 'Escape' || !dragging) return;
+
       key.preventDefault();
       key.stopPropagation();
-      if (source.hasPointerCapture(pointerId))
+
+      if (source.hasPointerCapture(pointerId)) {
         source.releasePointerCapture(pointerId);
+      }
+
       end(null);
     };
+
     const onScroll = (): void => {
       if (dragging) report();
     };
+
     const preventDefault = (native: Event): void => native.preventDefault();
 
     // A link would start the browser's own drag of its address; a header would select its text.
@@ -146,6 +169,7 @@ export function usePointerDrag(
       window.removeEventListener('dragstart', preventDefault, true);
       window.removeEventListener('selectstart', preventDefault, true);
     };
+
     window.addEventListener('pointermove', onPointerMove, true);
     window.addEventListener('pointerup', onPointerUp, true);
     window.addEventListener('pointercancel', onPointerCancel, true);

@@ -36,6 +36,7 @@ export function SearchField({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || value === '') return;
+
           event.preventDefault();
           onChange('');
         }}

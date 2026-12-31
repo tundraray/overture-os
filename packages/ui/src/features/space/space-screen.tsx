@@ -37,6 +37,7 @@ function useSpaceGroup(group: SpaceGroup, filter: SpaceFilter) {
     filter,
     'space',
   );
+
   useReloadOnReconnect(resource);
   const { items, total, ...paged } = resource;
   const [deleted, setDeleted] = useState<ReadonlySet<string>>(new Set());
@@ -62,10 +63,12 @@ export function SpaceScreen() {
   const askInChat = () => inChat({ text: t('askTemplate') });
 
   useFocusPageTitle();
+
   useEffect(() => {
     // The cards of the viewer's apps take what may be done to them from the library's list.
     void libraryIndex.refresh();
   }, [libraryIndex]);
+
   useReloadOnReconnect({ reload: libraryIndex.refresh });
 
   return (
@@ -117,8 +120,10 @@ function Groups({
   const mine = useSpaceGroup('mine', filter);
   const shared = useSpaceGroup('shared', filter);
 
-  if (mine.status === 'loading' || shared.status === 'loading')
+  if (mine.status === 'loading' || shared.status === 'loading') {
     return <LoadingGroups label={t('loading')} titles={[t('mine')]} />;
+  }
+
   const sharedShown = shared.status === 'error' || shared.items.length > 0;
   const nothing = filter === 'all' ? null : t(`none.${filter}`);
   return (
@@ -175,11 +180,14 @@ function GroupSection({
 
   useEffect(() => {
     if (focusAt === null || group.loadingMore) return;
+
     const section = ref.current;
     const card = section?.querySelectorAll('ul > li')[focusAt];
+
     (
       card?.querySelector('a') ?? section?.querySelector<HTMLElement>('h2')
     )?.focus();
+
     // Focus moves once per press.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFocusAt(null);

@@ -80,17 +80,20 @@ export function usePaletteChoice({
               place: kind === 'pin' ? 'pinned' : 'dates',
             }),
         );
+
         return;
       case 'archive':
         onRun(
           () =>
             void archiveThread({ id: itemId, remoteId: threadId }).then(
               (done) => {
-                if (done)
+                if (done) {
                   showArchivedNotice(title, () => void restore(threadId));
+                }
               },
             ),
         );
+
         return;
       case 'restore':
         onRun(() => void restore(threadId));
@@ -142,6 +145,7 @@ export function usePaletteChoice({
       case 'view': {
         const tab = views.find((view) => view.kind === command.view);
         if (tab !== undefined) services.panel.open(panelThreadId, tab);
+
         return;
       }
       case 'reopen-tab':
@@ -154,12 +158,14 @@ export function usePaletteChoice({
         const entry = SETTINGS_INDEX.find(
           (candidate) => candidate.label === command.label,
         );
+
         if (entry === undefined) return;
         // Another page focuses the group from its address once it opens; on its own page the group is focused here.
         if (pathname !== entry.path) {
           actions.leaveTo(settingsHref(entry));
           return;
         }
+
         focusShellTarget(
           entry.anchor === null
             ? 'page-title'
@@ -167,6 +173,7 @@ export function usePaletteChoice({
           logger,
           { byCommand: true },
         );
+
         return;
       }
     }
@@ -178,14 +185,17 @@ export function usePaletteChoice({
         const { command } = option;
         if ('threadId' in command) runThreadCommand(command);
         else onRun(() => runGeneralCommand(command));
+
         return;
       }
       case 'match': {
         const { match, position } = option;
+
         onRun(() => {
           services.paletteSearch.open(match, position);
           actions.leaveTo(threadPath(match.threadId));
         });
+
         return;
       }
       case 'retry':
@@ -199,6 +209,7 @@ export function usePaletteChoice({
               sectionId: option.sectionId,
             }),
         );
+
         return;
       case 'new-section':
         goToStep({ kind: 'section-name', threadId: option.threadId });
@@ -207,6 +218,7 @@ export function usePaletteChoice({
         onRun(
           () => void services.places.place(option.threadId, { place: 'dates' }),
         );
+
         return;
       case 'save':
         saveName();

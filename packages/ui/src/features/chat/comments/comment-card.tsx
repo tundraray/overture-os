@@ -68,9 +68,11 @@ export function CommentCard({
   const [replying, setReplying] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [pending, setPending] = useState<'resolve' | 'hand' | null>(null);
+
   const [failed, setFailed] = useState<'actionFailed' | 'handFailed' | null>(
     null,
   );
+
   const replyRef = useRef<HTMLButtonElement>(null);
   const { id, quote, author, text, resolvedAt, handedAt } = comment;
   const selected = comments.selectedId === id;
@@ -89,16 +91,20 @@ export function CommentCard({
     run: () => Promise<void>,
   ): Promise<void> {
     if (pending !== null) return;
+
     setPending(kind);
     setFailed(null);
+
     try {
       await run();
     } catch {
       // The refusal is logged where it is sent.
       setFailed(kind === 'hand' ? 'handFailed' : 'actionFailed');
     }
+
     setPending(null);
   }
+
   const closeReply = (): void => {
     setReplying(false);
     setReplyText('');
@@ -141,6 +147,7 @@ export function CommentCard({
               className="w-full rounded-sm text-start"
               onClick={(event: MouseEvent) => {
                 if (open) comments.select(id);
+
                 onQuote(event.detail === 0);
               }}
             >
@@ -183,6 +190,7 @@ export function CommentCard({
                 setReplying(false);
                 setReplyText('');
               }
+
               return refusal;
             }}
             onCancel={closeReply}

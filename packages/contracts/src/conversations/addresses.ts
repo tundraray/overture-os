@@ -49,9 +49,10 @@ export function parsePath(path: string): PathTarget | null {
       ? { kind: 'document', id }
       : null;
   }
+
   const [id, innerId] = path.match(IDS) ?? [];
   if (id === undefined) return null;
-  if (innerId !== undefined)
+  if (innerId !== undefined) {
     switch (path) {
       case subAgentPath(id, innerId):
         return { kind: 'agent', rootId: id, agentId: innerId };
@@ -60,6 +61,8 @@ export function parsePath(path: string): PathTarget | null {
       default:
         return null;
     }
+  }
+
   switch (path) {
     case threadPath(id):
       return { kind: 'chat', rootId: id };

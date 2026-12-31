@@ -46,14 +46,16 @@ type Tracked = {
  * order; a new card stays folded while another is open.
  */
 function follow(state: Tracked, ids: readonly string[]): Tracked {
-  if (state.expanded !== null && ids.includes(state.expanded))
+  if (state.expanded !== null && ids.includes(state.expanded)) {
     return { ...state, ids };
+  }
   if (state.expanded !== null) {
     const after = state.ids.slice(state.ids.indexOf(state.expanded) + 1);
     const next = after.find((id) => ids.includes(id)) ?? ids[0] ?? null;
     return { ids, expanded: next, folded: false };
   }
   if (ids.length === 0) return { ids, expanded: null, folded: false };
+
   return { ids, expanded: state.folded ? null : ids[0], folded: state.folded };
 }
 
@@ -72,11 +74,13 @@ function settle(
   expandedBefore: string | null,
 ): StackItem[] {
   const reduced = prefersReducedMotion();
+
   const kept = items.flatMap((item): StackItem[] => {
     const id = item.decision.decisionId;
     const now = decisions.find((decision) => decision.decisionId === id);
     if (now !== undefined) return [{ decision: now, leaving: false }];
     if (reduced) return [];
+
     return [
       item.leaving
         ? item
@@ -87,6 +91,7 @@ function settle(
           },
     ];
   });
+
   const known = new Set(kept.map((item) => item.decision.decisionId));
   return [
     ...kept,
@@ -121,12 +126,15 @@ export function useWaitingStack(
 ): WaitingStackModel {
   const prefix = useId();
   const ids = decisions.map((decision) => decision.decisionId);
+
   const [tracked, setTracked] = useState<Tracked>(() =>
     follow({ ids: [], expanded: null, folded: false }, ids),
   );
+
   const [items, setItems] = useState<readonly StackItem[]>(() =>
     settle([], decisions, null),
   );
+
   /** The open card at the previous commit: an answer is that card gone from the stack. */
   const shown = useRef<string | null>(null);
   const revealed = useRef(false);
@@ -140,6 +148,7 @@ export function useWaitingStack(
     drawn = settle(items, decisions, tracked.expanded);
     setItems(drawn);
   }
+
   // A re-read brings the same open decisions in new objects: the cards draw the fresh ones.
   drawn = drawn.map((item) =>
     item.leaving
@@ -157,16 +166,20 @@ export function useWaitingStack(
     .filter((item) => item.leaving)
     .map((item) => item.decision.decisionId)
     .join();
+
   useEffect(() => {
     if (leavingIds === '') return;
+
     const timer = setTimeout(
       () => setItems((was) => was.filter((item) => !item.leaving)),
       COLLAPSE_MS,
     );
+
     return () => clearTimeout(timer);
   }, [leavingIds]);
 
   const { expanded } = current;
+
   useEffect(() => {
     const before = shown.current;
     shown.current = expanded;
@@ -174,6 +187,7 @@ export function useWaitingStack(
     revealed.current = false;
     const answered = before !== null && !ids.includes(before);
     if (!reveal && !answered) return;
+
     const root = area.current;
     const active = document.activeElement;
     // An answer given elsewhere (another copy, another browser tab) leaves the focus where the user is; the bottom
@@ -183,13 +197,16 @@ export function useWaitingStack(
       active !== document.body &&
       !(root?.contains(active) ?? false) &&
       active?.closest('[data-waiting-sheet]') == null
-    )
+    ) {
       return;
+    }
+
     const target =
       expanded === null
         ? (root?.parentElement?.querySelector<HTMLElement>(COMPOSER_FIELD) ??
           null)
         : document.getElementById(headId(expanded));
+
     target?.focus();
   });
 
@@ -206,6 +223,7 @@ export function useWaitingStack(
       ),
     reveal: (decisionId) => {
       revealed.current = true;
+
       setTracked((state) => ({
         ...state,
         expanded: decisionId,
@@ -218,6 +236,7 @@ export function useWaitingStack(
           ? { ...state, expanded: null, folded: true }
           : state,
       );
+
       area.current?.parentElement
         ?.querySelector<HTMLElement>(COMPOSER_FIELD)
         ?.focus();
@@ -247,14 +266,17 @@ function StackRow({
 }) {
   const row = useRef<HTMLDivElement>(null);
   useHeightFollow(row, leaving, leaving ? 0 : 'content');
+
   // A stack that scrolls shows an opened card from its head, so no button comes into view before what it decides.
   useLayoutEffect(() => {
     const card = row.current;
     const stack = card?.parentElement;
     if (!open || !card || !stack) return;
+
     stack.scrollTop +=
       card.getBoundingClientRect().top - stack.getBoundingClientRect().top;
   }, [open]);
+
   return (
     <div
       ref={row}
@@ -352,14 +374,17 @@ function WaitingItem({
   const locale = LanguageSchema.parse(useLocale());
   const { decision } = item;
   const byChat = askedByChat(decision, view);
+
   // A sub-agent's card names its task in its head; a server's request names the server there instead.
   const matter =
     inAssistant && (byChat || decision.kind === AGENTS_ELICITATION_CONFIRMATION)
       ? t('matter', { matter: agentDescription(decision, locale) })
       : null;
+
   const expanded = item.leaving
     ? item.expanded
     : stack.expanded === decision.decisionId;
+
   return (
     <WaitingFrameContext.Provider
       value={{
@@ -399,10 +424,13 @@ export function WaitingStackView({
   renderCard: (decision: Confirmation, byChat: boolean) => ReactNode;
 }) {
   const t = useTranslations('chat.waitingStack');
+
   const inAssistant = useIsAssistant(
     view?.kind === 'thread' ? view.chat.rootAgentId : null,
   );
+
   if (stack.items.length === 0) return null;
+
   return (
     <section
       aria-label={t('region')}

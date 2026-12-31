@@ -125,8 +125,10 @@ export function notepadTitle(
   args: unknown,
   result: unknown,
 ): string | null {
-  if (toolName === NOTEPAD_CREATE_TOOL)
+  if (toolName === NOTEPAD_CREATE_TOOL) {
     return NotepadCreateArgsSchema.safeParse(args).data?.title ?? null;
+  }
+
   return typeof result === 'string'
     ? (parseDocumentLine(result)?.title ?? null)
     : null;
@@ -135,6 +137,7 @@ export function notepadTitle(
 /** A field of the part's `artifact`, which assistant-ui types as `unknown`. */
 export function field(artifact: unknown, key: string): unknown {
   if (typeof artifact !== 'object' || artifact === null) return undefined;
+
   const value: unknown = Reflect.get(artifact, key);
   return value;
 }
@@ -156,15 +159,20 @@ export function toolCallNaming(
   const procedure = ProcedureCallViewSchema.safeParse(
     field(artifact, 'procedure'),
   ).data;
+
   const action =
     CalledActionSchema.safeParse(field(artifact, 'action')).data ?? null;
+
   const server = textField(artifact, 'server');
   const scriptName = scriptNameOf(toolName, server);
+
   const toolTitle =
     server !== null || scriptName !== null
       ? textField(artifact, 'toolTitle')
       : null;
+
   const sentLabels = ArgLabelsSchema.safeParse(field(artifact, 'argLabels'));
+
   const { title: catalogueTitle, args: labels } = toolCallLabels(tools, {
     tool: toolName,
     server,
@@ -172,6 +180,7 @@ export function toolCallNaming(
     actionTitle: action?.title,
     argLabels: sentLabels.success ? sentLabels.data : undefined,
   });
+
   return {
     server,
     action,
@@ -204,6 +213,7 @@ export function outcomeOf(
   } else if (approval !== undefined && approval.approved === undefined) {
     return 'awaiting_confirmation';
   }
+
   const state = ToolCallStateSchema.safeParse(field(artifact, 'state'));
   if (!state.success) {
     warn?.('state', field(artifact, 'state'));
@@ -211,18 +221,22 @@ export function outcomeOf(
   }
   if (state.data === 'requested' || state.data === 'sending') return 'running';
   // An answered request whose call the feed has not re-read yet runs on.
-  if (state.data === 'awaiting_confirmation')
+  if (state.data === 'awaiting_confirmation') {
     return approval === undefined ? 'awaiting_confirmation' : 'running';
+  }
   if (field(artifact, 'background') === true) return 'background';
+
   const outcome = ToolOutcomeSchema.safeParse(field(artifact, 'outcome'));
   if (!outcome.success) {
     warn?.('outcome', field(artifact, 'outcome'));
     return 'unknown';
   }
+
   const builtin = field(artifact, 'server') === null;
   if (outcome.data !== 'success' || !builtin) return outcome.data;
   if (toolName === PROPOSE_STEPS_TOOL) return 'approved';
   if (toolName === CONNECT_SERVER_TOOL) return 'connected';
+
   return outcome.data;
 }
 
@@ -235,6 +249,7 @@ export function connectServerOf(
   args: unknown,
 ): string | null {
   if (server !== null || toolName !== CONNECT_SERVER_TOOL) return null;
+
   return ConnectArgsSchema.safeParse(args).data?.server ?? null;
 }
 
@@ -247,5 +262,6 @@ export function callTime(
     textField(artifact, 'startedAt') ??
     textField(artifact, 'finishedAt') ??
     createdAt;
+
   return { at, time: formatListTime(format, at) };
 }

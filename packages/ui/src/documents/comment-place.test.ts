@@ -7,10 +7,14 @@ const TEXT = 'The queue grew.\nThe team slept.\nThe queue grew.\nThe end.';
 /** The place of the `nth` phrase of a text, as a comment keeps it. */
 function placeOf(text: string, phrase: string, nth = 0) {
   let start = text.indexOf(phrase);
-  for (let seen = 0; seen < nth; seen += 1)
+
+  for (let seen = 0; seen < nth; seen += 1) {
     start = text.indexOf(phrase, start + 1);
+  }
+
   const place = placeAt(text, { start, end: start + phrase.length });
   if (place === null) throw new Error('the phrase is empty');
+
   return place;
 }
 

@@ -26,6 +26,7 @@ function setBrowser({
     configurable: true,
     value: true,
   });
+
   const notification = {
     permission,
     requestPermission: vi.fn(async () => {
@@ -33,12 +34,15 @@ function setBrowser({
       return 'granted' as const;
     }),
   };
+
   vi.stubGlobal('Notification', notification);
   if (!push) return { worker: undefined, subscribed: () => false };
 
   let subscription: object | null = null;
+
   const subscribeUnder = (key: string) => {
     const bytes = Buffer.from(key, 'base64url');
+
     const own = {
       endpoint: ENDPOINT,
       options: {
@@ -56,9 +60,11 @@ function setBrowser({
         return true;
       },
     };
+
     subscription = own;
     return own;
   };
+
   const registration = {
     pushManager: {
       getSubscription: async () => subscription,
@@ -70,15 +76,18 @@ function setBrowser({
     },
     getNotifications: async () => [],
   };
+
   const worker = Object.assign(new EventTarget(), {
     register: async () => registration,
     ready: Promise.resolve(registration),
     getRegistration: async () => registration,
   });
+
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: worker,
   });
+
   vi.stubGlobal('PushManager', class {});
   return { worker, subscribed: () => subscription !== null };
 }
@@ -96,6 +105,7 @@ async function bodyOf(request: Request): Promise<unknown> {
 function useApi({ test = 'sent' }: { test?: PushOutcome | 'error' } = {}) {
   const written: unknown[] = [];
   const signOuts: unknown[] = [];
+
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([]))),
     http.get('/api/push/key', () =>
@@ -118,6 +128,7 @@ function useApi({ test = 'sent' }: { test?: PushOutcome | 'error' } = {}) {
       return new HttpResponse(null, { status: 204 });
     }),
   );
+
   return { written, signOuts };
 }
 
@@ -125,6 +136,7 @@ const section = () => screen.findByRole('region', { name: 'Notifications' });
 
 const CONNECTED =
   'This device gets notifications even when Overture OS tabs are closed.';
+
 const NOT_CONNECTED =
   'This device gets notifications only while an Overture OS tab is open.';
 
@@ -153,6 +165,7 @@ describe('attention-push web', () => {
 
     if (permission === 'default') {
       expect(written).toEqual([]);
+
       await user.click(
         within(notifications).getByRole('button', {
           name: 'Turn on notifications',
@@ -161,6 +174,7 @@ describe('attention-push web', () => {
     }
 
     expect(await within(notifications).findByText(CONNECTED)).toBeVisible();
+
     expect(written).toEqual([
       {
         endpoint: ENDPOINT,
@@ -168,10 +182,13 @@ describe('attention-push web', () => {
         language: 'en',
       },
     ]);
+
     expect(browser.subscribed()).toBe(true);
+
     const test = within(notifications).getByRole('button', {
       name: 'Send test notification',
     });
+
     expect(test).not.toHaveAttribute('aria-disabled', 'true');
     if (permission === 'default') expect(test).toHaveFocus();
   });
@@ -224,12 +241,15 @@ describe('attention-push web', () => {
       expect(await within(notifications).findByRole(role)).toHaveTextContent(
         result,
       );
+
       expect(within(notifications).getByText(device)).toBeVisible();
+
       expect(
         within(notifications).queryByRole('button', {
           name: 'Connect again',
         }) !== null,
       ).toBe(device === NOT_CONNECTED);
+
       expect(browser.subscribed()).toBe(device === CONNECTED);
     },
   );
@@ -279,9 +299,11 @@ describe('attention-push web', () => {
 
     await waitFor(() => expect(view.router.push).toHaveBeenCalledWith(path));
     if (message.kind !== 'test') return;
+
     // The navigation Next performs for that push: the address with its hash, then the route
     window.history.replaceState(null, '', path);
     view.setPathname('/account');
+
     await waitFor(() =>
       expect(
         screen.getByRole('heading', { name: 'Notifications' }),
@@ -293,26 +315,31 @@ describe('attention-push web', () => {
     let awaiting = 2;
     let reads = 0;
     useApi();
+
     server.use(
       http.get('/api/agents/awaiting', () => {
         reads += 1;
         return HttpResponse.json({ count: awaiting });
       }),
     );
+
     const iconWithDot = () =>
       document.head.querySelector(
         'link[rel="icon"][href="/icon-attention.svg"]',
       );
+
     const view = renderWithRuntime({ pathname: '/' });
 
     await waitFor(() =>
       expect(document.title).toBe('(2) New chat — Overture OS'),
     );
+
     expect(iconWithDot()).not.toBeNull();
     expect(reads).toBe(1);
 
     awaiting = 120;
     view.live.emit('change', { threadId: 'x', kind: 'state' });
+
     await waitFor(() =>
       expect(document.title).toBe('(99+) New chat — Overture OS'),
     );

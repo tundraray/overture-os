@@ -26,6 +26,7 @@ const prices = {
   cacheWriteUsdPerMTok: 1.25,
   cacheReadUsdPerMTok: 0.1,
 };
+
 const model = {
   id: 'anthropic/claude-haiku-5-5',
   name: 'Haiku',
@@ -115,6 +116,7 @@ describe('catalogue bodies: the new chat fields take only their values and only 
 describe('reasoning level rule: a call goes on a level the model has, `off` only to a model without levels', () => {
   const levels = (...list: ModelReasoningLevel[]): ModelReasoningLevel[] =>
     list;
+
   it.each<[string, ModelReasoningLevel[], ReasoningLevel, ReasoningLevel]>([
     ['no levels, any request: no setting', [], 'high', 'off'],
     [

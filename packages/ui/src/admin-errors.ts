@@ -58,6 +58,7 @@ export const rereadOnNotFound =
       return await request();
     } catch (error) {
       if (isNotFound(error) || also(error)) reload();
+
       throw error;
     }
   };
@@ -90,36 +91,46 @@ export function describeAdminError(
   error: unknown,
   context: AdminErrorContext = {},
 ): AdminErrorText | null {
-  if (!isApiRequestError(error) || error.kind === 'network')
+  if (!isApiRequestError(error) || error.kind === 'network') {
     return form(failedText(t, 'save', error));
+  }
+
   const { code, reason } = error;
 
   switch (code) {
     case IdentityErrorCode.ADMIN_REQUIRED:
       return null;
     case ModelProviderErrorCode.MODEL_PROVIDER_NOT_FOUND:
-      if (context.providerName !== undefined)
+      if (context.providerName !== undefined) {
         return form(
           t('admin.providerGone', { provider: context.providerName }),
         );
+      }
+
       break;
     case AccessErrorCode.MODEL_PROVIDER_INVALID: {
       const invalid = ModelProviderInvalidReasonSchema.safeParse(reason);
       if (!invalid.success) break;
-      if (invalid.data === 'embeddings_not_supported')
+      if (invalid.data === 'embeddings_not_supported') {
         return form(t('admin.embeddingsNotSupported'));
-      if (context.providerName !== undefined)
+      }
+      if (context.providerName !== undefined) {
         return form(
           t('admin.providerUnknown', { provider: context.providerName }),
         );
+      }
+
       break;
     }
     case AccessErrorCode.MODEL_DEFAULT_INVALID: {
       const invalid = ModelDefaultInvalidReasonSchema.safeParse(reason);
       if (!invalid.success || typeof error.model !== 'string') break;
+
       const model = formatModel(error.model);
-      if (invalid.data === 'tools_not_supported')
+      if (invalid.data === 'tools_not_supported') {
         return form(t('library.modelNoTools', { model }));
+      }
+
       return form(
         invalid.data === 'model_unknown'
           ? t('admin.defaultModel.model_unknown', { model })
@@ -134,21 +145,27 @@ export function describeAdminError(
         };
       }
       if (isListChanged(error)) return form(t('admin.listChanged'));
+
       break;
     case AccessErrorCode.GRANT_EXISTS:
-      if (context.grantEffect !== undefined)
+      if (context.grantEffect !== undefined) {
         return form(t('admin.grantExists', { effect: context.grantEffect }));
+      }
+
       break;
     case AccessErrorCode.GRANT_INVALID: {
       const invalid = GrantInvalidReasonSchema.safeParse(reason);
       if (!invalid.success) break;
+
       return invalid.data === 'quota_out_of_range'
         ? { target: 'quota', text: fieldErrorText(t, 'quotaRange') }
         : form(t('admin.grantInvalid'));
     }
     case IdentityErrorCode.PROVIDER_CHECK_FAILED:
-      if (hasMessage(errorMessages.admin.providerCheck, reason))
+      if (hasMessage(errorMessages.admin.providerCheck, reason)) {
         return form(t(`admin.providerCheck.${reason}`));
+      }
+
       break;
     case McpErrorCode.MCP_SERVER_CHECK_FAILED:
       if (hasMessage(errorMessages.admin.mcpCheck, reason)) {
@@ -161,6 +178,7 @@ export function describeAdminError(
               }),
         );
       }
+
       break;
     default:
       if (hasMessage(errorMessages.admin.code, code)) {
@@ -169,5 +187,6 @@ export function describeAdminError(
         return field === undefined ? form(text) : { target: field, text };
       }
   }
+
   return form(failedText(t, 'save', error));
 }

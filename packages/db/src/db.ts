@@ -66,6 +66,7 @@ export class Db {
   ): Promise<T> {
     return this.client.transaction(async (tx) => {
       const open: OpenTransaction = { tx, closed: false };
+
       try {
         return await this.current.run(open, fn);
       } finally {

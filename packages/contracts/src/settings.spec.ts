@@ -9,8 +9,8 @@ describe('a stored value that fails its key schema is a failure, not a default',
     {
       key: 'tool_result_settings',
       value: {
-        storeFromChars: 2_000,
-        previewChars: 2_000,
+        storeFromChars: 2000,
+        previewChars: 2000,
         readMaxTokens: 25_000,
       },
       valid: false,

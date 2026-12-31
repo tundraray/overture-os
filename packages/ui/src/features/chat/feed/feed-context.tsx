@@ -81,7 +81,9 @@ export function useFeedRetry(): { retrying: boolean; retry: () => void } {
     retrying: feed !== null && retried === feed,
     retry: () => {
       if (feed === null) return;
+
       setRetried(feed);
+
       void feed
         .load()
         .finally(() =>
@@ -137,6 +139,7 @@ export function useOpenTab(
   const route = parseShellRoute(useAppPath());
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (kind === null || !isChatRoute(route)) return null;
+
   return beside !== null &&
     threadId !== onScreen &&
     PANEL_CONVERSATION_TABS.has(kind)

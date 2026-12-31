@@ -39,6 +39,7 @@ describe('ChatHeaderView — title by HeaderTitle', () => {
     expect(heading).toHaveTextContent('');
     expect(heading).not.toHaveAttribute('aria-busy');
     expect(heading.querySelector('[data-slot="skeleton"]')).toBeNull();
+
     expect(
       screen.queryByRole('heading', { level: 1, name: 'New chat' }),
     ).toBeNull();

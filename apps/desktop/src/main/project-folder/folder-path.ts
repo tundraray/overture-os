@@ -41,14 +41,18 @@ async function realTarget(target: string): Promise<string | null> {
   } catch (error) {
     if (!missing(error)) throw error;
   }
+
   const isDeadLink = await lstat(target).then(
     () => true,
     (error: unknown) => {
       if (missing(error)) return false;
+
       throw error;
     },
   );
+
   if (isDeadLink) return null;
+
   const parent = await realTarget(dirname(target));
   return parent === null ? null : join(parent, basename(target));
 }
@@ -63,8 +67,10 @@ export async function placeInFolder(
   // Decided before the disk is touched: the path may name another computer.
   const root = [folder, realFolder].find((from) => contains(from, target));
   if (root === undefined) return null;
+
   const full = await realTarget(target);
   if (full === null || !contains(realFolder, full)) return null;
+
   return { full, path: toSlashes(relative(root, target)) };
 }
 
@@ -73,7 +79,9 @@ export async function requireInFolder(
   path: string,
 ): Promise<FolderPlace> {
   const place = await placeInFolder(folder, path);
-  if (place === null)
+  if (place === null) {
     throw new ActionError('The path leads out of the project folder.');
+  }
+
   return place;
 }

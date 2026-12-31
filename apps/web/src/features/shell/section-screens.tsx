@@ -30,5 +30,6 @@ export function WebSectionScreen({ path }: { path: string }) {
 
   if (hasSectionScreen(path)) return <SectionScreen path={path} />;
   if (route.kind === 'admin') return <AdminGate route={route} />;
+
   return null;
 }

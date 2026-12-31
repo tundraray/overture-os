@@ -80,12 +80,14 @@ export function OverviewTab({
   views: readonly PanelTab[];
 }) {
   const { threadId } = data;
-  if (threadId === null)
+  if (threadId === null) {
     return (
       <OverviewColumn>
         <OverviewEmpty />
       </OverviewColumn>
     );
+  }
+
   return <ThreadOverview threadId={threadId} data={data} views={views} />;
 }
 
@@ -110,9 +112,11 @@ function ThreadOverview({
   const view = useFeedSelector(selectThreadView, null);
   const failed = useFeedSelector(selectReadFailed, false);
   const read = { view, failed, ...useFeedRetry() };
+
   const fromView = <T,>(
     itemsOf: (view: ThreadView) => readonly T[],
   ): WidgetItems<T> => itemsOfView(read, itemsOf);
+
   const waiting = fromView(waitingDecisions);
   const { feedTargets } = useShellServices();
   const closeShelf = useCloseShelf();
@@ -123,11 +127,14 @@ function ThreadOverview({
   const delayed = fromView((thread) => thread.delayed);
   // The view names the tasks and counts the forks; their widgets read the rest while they stand.
   const trackerTasks = fromView(userTasksOf);
+
   const forkCount = fromView(({ thread }) =>
     thread.forkCount === 0 ? [] : [thread.forkCount],
   );
+
   const granted = grantedToolItems(read);
   const offered = new Set<PanelTabKind>(views.map((tab) => tab.kind));
+
   const empty = [
     waiting,
     agents,
@@ -139,6 +146,7 @@ function ThreadOverview({
     forkCount,
     granted,
   ].every(widgetHidden);
+
   return (
     <OverviewColumn>
       <WaitingWidget
@@ -146,6 +154,7 @@ function ThreadOverview({
         view={view}
         reveal={(decisionId) => {
           closeShelf();
+
           feedTargets.open({
             kind: 'decision',
             source: { kind: 'thread', threadId },
@@ -188,6 +197,7 @@ function useOpenView(
 ): ((button: HTMLElement) => void) | null {
   const openTab = useOpenTab(tab.kind);
   if (!offered || openTab === null) return null;
+
   return (button) => openTab(tab, button);
 }
 
@@ -196,9 +206,14 @@ function useOpenView(
  */
 function useCloseShelf(): () => void {
   const { panel } = useShellServices();
+
   return () => {
-    if (panel.getState().open && !window.matchMedia(PANEL_BESIDE_QUERY).matches)
+    if (
+      panel.getState().open &&
+      !window.matchMedia(PANEL_BESIDE_QUERY).matches
+    ) {
       panel.toggle();
+    }
   };
 }
 
@@ -247,8 +262,10 @@ function ForksWidget({
   threadId: string;
 }) {
   if (widget.status !== 'ready') return <ForksFrame widget={widget} />;
+
   const [forkCount] = widget.items;
   if (forkCount === undefined) return null;
+
   return <ForksRead threadId={threadId} forkCount={forkCount} />;
 }
 

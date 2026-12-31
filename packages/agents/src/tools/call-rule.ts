@@ -104,6 +104,7 @@ function cardRefusalText(
 ): string | null {
   if (UNASKED_IN_TASK_RUN.includes(cardKind)) return null;
   if (!CHANGING_CARDS.includes(cardKind)) return PERSON_ONLY_TEXT;
+
   return access === TrackerAccessSchema.enum.full ? null : READ_ONLY_TEXT;
 }
 
@@ -129,6 +130,7 @@ export function callRule(facts: CallRuleFacts): CallRuling {
   if (facts.pair !== null && hasPair(facts.conversationPairs, facts.pair)) {
     return { kind: 'send', grant: { kind: 'conversation' } };
   }
+
   return { kind: 'card' };
 }
 
@@ -180,6 +182,7 @@ export function planRefusal(
 ): { readonly reason: ToolRefusalReason; readonly text: string } | null {
   if (facts.proposesSteps) {
     if (facts.planMode) return null;
+
     return {
       reason: ToolRefusalReasonSchema.enum.not_allowed,
       text: NOT_IN_PLAN_MODE_TEXT,
@@ -187,6 +190,7 @@ export function planRefusal(
   }
   if (!facts.planMode || facts.readOnly) return null;
   if (facts.cardByArgs && !facts.needsCard) return null;
+
   return {
     reason: ToolRefusalReasonSchema.enum.plan_not_approved,
     text: PLAN_NOT_APPROVED_TEXT,

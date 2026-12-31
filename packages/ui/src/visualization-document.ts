@@ -133,6 +133,7 @@ async function scriptHash(text: string): Promise<string> {
     'SHA-256',
     new TextEncoder().encode(text),
   );
+
   return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
 }
 
@@ -140,6 +141,7 @@ function themeStyle({ variables, colorScheme }: ThemeTokens): string {
   const declarations = Object.entries(variables)
     .map(([name, value]) => `${name}:${value}`)
     .join(';');
+
   return `:root{${declarations};color-scheme:${colorScheme}}html,body{background:transparent}body{margin:0;font-family:system-ui,sans-serif}`;
 }
 
@@ -155,12 +157,15 @@ export async function buildFrameDocument(
 ): Promise<string> {
   const template = document.createElement('template');
   template.innerHTML = markup;
+
   const scripts = [...template.content.querySelectorAll('script')].filter(
     isExecutable,
   );
+
   for (const script of scripts) {
     script.textContent = WEBRTC_DELETE + (script.textContent ?? '');
   }
+
   const frameScript = WEBRTC_DELETE + FRAME_SCRIPT;
   const texts = [frameScript, ...scripts.map((s) => s.textContent ?? '')];
   const hashes = [...new Set(await Promise.all(texts.map(scriptHash)))];
@@ -185,25 +190,30 @@ export type FrameMessage =
 export const ERROR_TEXT_LIMIT = 300;
 
 export function readFrameMessage(data: unknown): FrameMessage | null {
-  if (typeof data !== 'object' || data === null || !('type' in data))
+  if (typeof data !== 'object' || data === null || !('type' in data)) {
     return null;
+  }
   if (
     data.type === 'height' &&
     'height' in data &&
     typeof data.height === 'number' &&
     Number.isFinite(data.height)
-  )
+  ) {
     return { type: 'height', height: data.height };
+  }
   if (
     data.type === 'error' &&
     'message' in data &&
     typeof data.message === 'string'
-  )
+  ) {
     return {
       type: 'error',
       message: data.message.slice(0, ERROR_TEXT_LIMIT),
     };
-  if (data.type === 'link' && 'href' in data && typeof data.href === 'string')
+  }
+  if (data.type === 'link' && 'href' in data && typeof data.href === 'string') {
     return { type: 'link', href: data.href };
+  }
+
   return null;
 }

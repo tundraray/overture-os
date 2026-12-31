@@ -13,6 +13,7 @@ class TestPage extends EventTarget {
     return 'visible';
   }
 }
+
 Object.assign(globalThis, {
   location: new URL('http://api.test'),
   document: new TestPage(),

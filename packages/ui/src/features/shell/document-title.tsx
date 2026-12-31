@@ -36,8 +36,10 @@ export function DocumentTitle() {
     if (routeThreadId === undefined) return pageTitle(t('sidebar.newChat'));
     if (view.kind === 'not-found') return pageTitle(t('notice.notFound.title'));
     if (view.kind === 'load-error') return APP_NAME;
-    if (view.kind === 'switching' || mainRemoteId !== routeThreadId)
+    if (view.kind === 'switching' || mainRemoteId !== routeThreadId) {
       return undefined;
+    }
+
     return pageTitle(conversationName({ id: routeThreadId, title: mainTitle }));
   })();
 

@@ -10,6 +10,7 @@ function openTab() {
   const currentUser = createStore<{ user: { id: string } | null }>(() => ({
     user: null,
   }));
+
   const onOtherUser = vi.fn();
   stops.push(watchOtherUser({ currentUser, onOtherUser }));
   return {

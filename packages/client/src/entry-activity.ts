@@ -18,5 +18,6 @@ export function entryActivityAt(
   const times = [lastMessageAt?.getTime(), activityAt].filter(
     (time) => time !== undefined,
   );
+
   return times.length > 0 ? Math.max(...times) : now.getTime();
 }

@@ -68,6 +68,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
   // Catches: a refused start that shows nothing (or navigates anyway); a started training that does not open its conversation.
   it('WEB-T1: the start window shows the refusal TRAINING_RUNNING as its text, and a started training opens its conversation', async () => {
     let answer: 'running' | 'started' = 'running';
+
     server.use(
       ...recordPageHandlers(),
       http.post(`${API}/api/library/${AGENT_ID}/training`, () =>
@@ -84,19 +85,23 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
           : HttpResponse.json({ trainingId: TRAINING_ID }, { status: 201 }),
       ),
     );
+
     const user = userEvent.setup();
     const { router } = renderWithRuntime({ pathname: `/library/${AGENT_ID}` });
 
     await user.click(await screen.findByRole('button', { name: 'Train' }));
     const start = await screen.findByRole('button', { name: 'Start training' });
     await user.click(start);
+
     expect(
       await screen.findByText(/A training is running/),
     ).toBeInTheDocument();
+
     expect(router.push).not.toHaveBeenCalled();
 
     answer = 'started';
     await user.click(start);
+
     await vi.waitFor(() =>
       expect(router.push).toHaveBeenCalledWith(`/chat/${TRAINING_ID}`),
     );
@@ -107,7 +112,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       id: TRAINING_ID,
       title: `Training "${AGENT_NAME}"`,
     });
+
     const stops: string[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${TRAINING_ID}`, () =>
@@ -155,6 +162,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
         } satisfies StopResponse);
       }),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
 
@@ -163,6 +171,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
         'The trainer is working — you can write after the result.',
       ),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('textbox')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Stop' }));
     await vi.waitFor(() => expect(stops).toEqual([TRAINING_ID]));
@@ -187,6 +196,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       title: `Training "${AGENT_NAME}"`,
       forkable: false,
     });
+
     const texts = (prompt: string) => ({
       model: null,
       servers: [],
@@ -196,6 +206,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       procedures: [],
       skills: [],
     });
+
     const side = (solved: number, costPerSolved: number | null) => ({
       durationMs: 1000,
       steps: 1,
@@ -219,7 +230,9 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
       solved,
       costPerSolved,
     });
+
     const activations: number[] = [];
+
     server.use(
       ...serveConversation(() =>
         conversationView({
@@ -327,6 +340,7 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
           activations.push(
             ((await request.json()) as { version: number }).version,
           );
+
           return HttpResponse.json({
             version: 2,
             activatedAt: fixtureTime(60),
@@ -334,41 +348,53 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
         },
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: `/chat/${TRAINING_ID}` });
 
     await user.click(
       await screen.findByRole('button', { name: 'Progress and outcome' }),
     );
+
     const panel = await screen.findByRole('complementary', {
       name: 'Panel',
     });
+
     expect(
       within(panel).getByRole('tab', { name: 'Training' }),
     ).toBeInTheDocument();
+
     expect(within(panel).queryByRole('tab', { name: /Diagram/ })).toBeNull();
     expect(within(panel).queryByRole('tab', { name: /Plan/ })).toBeNull();
+
     expect(
       await within(panel).findByRole('heading', { name: 'Attempts' }),
     ).toBeInTheDocument();
+
     const attempt = within(panel).getByRole('article', {
       name: 'Attempt 1 · version 2',
     });
+
     expect(attempt).toHaveTextContent('best on balance');
+
     expect(attempt).toHaveTextContent(
       'Passed the quality check: 3.6 against 3.4 for version 1.',
     );
+
     expect(
       within(attempt).getByRole('button', { name: 'Collapse attempt 1' }),
     ).toHaveAttribute('aria-expanded', 'true');
+
     expect(
       within(attempt).getByRole('heading', {
         name: 'What the attempt changes',
       }),
     ).toBeInTheDocument();
+
     const task = within(
       within(attempt).getByRole('list', { name: 'Tasks' }),
     ).getByRole('listitem');
+
     expect(task).toHaveTextContent("Yesterday's errors");
     expect(task).toHaveTextContent('Attempt 1: quality 4.0, solved');
     expect(task).toHaveTextContent('Version 1: quality 2.0, not solved');
@@ -377,12 +403,15 @@ describe('self-learning / training-web - integration (jsdom + MSW)', () => {
     await user.click(
       within(panel).getByRole('button', { name: 'Make attempt 1 active' }),
     );
+
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Make attempt 1 active?',
     });
+
     await user.click(
       within(dialog).getByRole('button', { name: 'Make active' }),
     );
+
     await vi.waitFor(() => expect(activations).toEqual([2]));
   });
 });

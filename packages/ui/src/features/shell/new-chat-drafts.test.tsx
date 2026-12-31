@@ -47,6 +47,7 @@ function openMainArea(
   created: Promise<void> = Promise.resolve(),
 ) {
   const sent = vi.fn();
+
   server.use(
     http.get('/api/threads', () =>
       HttpResponse.json({ threads: [], nextCursor: null }),
@@ -69,18 +70,23 @@ function openMainArea(
       );
     }),
   );
+
   const services = createTestShellServices({
     openEventSource: createTestLiveSource().open,
   });
+
   services.currentUser.load();
   let go: (path: string) => void = () => undefined;
   let path = start;
+
   function Page() {
     const [current, setPath] = useState(start);
+
     go = (next) => {
       path = next;
       setPath(next);
     };
+
     return (
       <TestAppPlatform
         overrides={{
@@ -102,6 +108,7 @@ function openMainArea(
       </TestAppPlatform>
     );
   }
+
   render(<Page />);
   return {
     services,
@@ -112,6 +119,7 @@ function openMainArea(
 }
 
 const field = () => screen.findByRole('textbox', { name: 'Message' });
+
 const holds = (text: string) =>
   waitFor(async () => expect(await field()).toHaveValue(text));
 
@@ -135,11 +143,13 @@ it('each project and "New chat" keep their own text, and a project page starts i
 
   await screen.findByText(/^No chats yet/);
   await user.type(await field(), '{Enter}');
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'for one', projectId: P1 }),
     ),
   );
+
   // The server took nothing: the text is back on the project's page, and nowhere else.
   await holds('for one');
   expect(path()).toBe(projectPath(P1));
@@ -149,6 +159,7 @@ it('each project and "New chat" keep their own text, and a project page starts i
 
 const REPORT = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c51';
 const NOTES = '3f0f7b1c-7d0b-4a55-9a55-0d6f1a2b3c52';
+
 const fileTab = (fileId: string): PanelTab => ({
   kind: 'file',
   fileId,
@@ -174,6 +185,7 @@ it('a page left while its conversation is created sends what stood in it and lea
   panel.open(null, fileTab(NOTES));
   await user.type(await field(), 'ordinary');
   created.resolve();
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -182,6 +194,7 @@ it('a page left while its conversation is created sends what stood in it and lea
       }),
     ),
   );
+
   await holds('ordinary');
   await at(projectPath(P1));
   await holds('for one');
@@ -199,17 +212,21 @@ it('while one project creates its conversation, a message written elsewhere wait
   await holds('');
 
   await at('/');
+
   await user.click(
     await screen.findByRole('button', { name: /^Draft a meeting plan/ }),
   );
+
   await user.type(await field(), 'ordinary{Enter}');
   await holds('ordinary');
   created.resolve();
+
   await waitFor(() =>
     expect(sent).toHaveBeenCalledWith(
       expect.objectContaining({ text: 'for one' }),
     ),
   );
+
   expect(sent).toHaveBeenCalledTimes(1);
   await holds('ordinary');
 });

@@ -34,10 +34,12 @@ export function HistoryMark({
   cli: string | null;
 }) {
   const t = useTranslations('agents');
+
   const text =
     cli === null || event === 'continued'
       ? t(`event.${event}`)
       : t(`cli.${event}`, { cli });
+
   return <MarkLine Icon={MARK_ICON[event]} text={text} at={at} />;
 }
 

@@ -24,6 +24,7 @@ const documentOpen = (version: number, text: string): MessageContext => ({
     fileId: null,
   },
 });
+
 const NOTHING_OPEN: MessageContext = {
   projectId: null,
   threadId: THREAD,
@@ -79,6 +80,7 @@ it('each message is read with the version of the document open when it was sent'
   const open = (version: number, text: string): string =>
     `[The user had the document "Plan" (id 12) open in version ${version} when sending this; the text of that version:]\n` +
     `<data source="open document &quot;Plan&quot;" author="agent model">\n${text}\n</data>`;
+
   expect(read).toEqual([
     {
       role: 'user',
@@ -109,6 +111,7 @@ describe('the open material of a message the summary covers is a section of the 
       installationId: null,
     },
   });
+
   const message = written(4, documentOpen(3, 'budget 100'));
 
   it.each<[string, UserMessageEntry, readonly UserMessageEntry[], unknown[]]>([

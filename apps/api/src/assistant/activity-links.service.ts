@@ -31,8 +31,10 @@ const linkTargetOf = (path: string): LinkTarget | null => {
 function candidatesOf(link: string): readonly LinkTarget[] {
   const target = linkTargetOf(link);
   if (target !== null) return [target];
+
   const number = documentNumber(link);
   if (number !== undefined) return [{ kind: 'document', id: number }];
+
   return isUuid(link)
     ? [
         { kind: 'chat', rootId: link },
@@ -62,9 +64,11 @@ export class ActivityLinksService {
     const found = await Promise.all(
       links.flatMap(candidatesOf).map((target) => this.linkTo(target, ownerId)),
     );
+
     const addresses = found.flatMap((link) =>
       link.state === 'open' ? [link.href] : [],
     );
+
     return [...new Set(addresses)].filter(
       (address) => address !== threadPath(assistantId),
     );
@@ -80,8 +84,10 @@ export class ActivityLinksService {
         [...new Set(addresses)].map(
           async (address): Promise<[string, ActivityLink]> => {
             const target = linkTargetOf(address);
-            if (target === null)
+            if (target === null) {
               throw new Error(`An activity links to no record: ${address}`);
+            }
+
             return [address, await this.linkTo(target, ownerId)];
           },
         ),
@@ -109,8 +115,10 @@ export class ActivityLinksService {
     ownerId: string,
   ): Promise<ActivityLink> {
     const row = await this.conversations.place(id, ownerId);
-    if (row === undefined || row.isDeleted)
+    if (row === undefined || row.isDeleted) {
       return { state: 'deleted', kind: named };
+    }
+
     const kind = row.rootId === id ? 'chat' : 'agent';
     return row.isSeen
       ? {
@@ -137,6 +145,7 @@ export class ActivityLinksService {
   private async document(id: number, viewerId: string): Promise<ActivityLink> {
     const row = await this.documents.find(id);
     if (row === undefined) return { state: 'deleted', kind: 'document' };
+
     const level = await this.access.accessTo(viewerId, row, { documentId: id });
     return level === null
       ? { state: 'unavailable', kind: 'document' }

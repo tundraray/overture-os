@@ -141,6 +141,7 @@ function FieldSeparator({
 
 function FieldError({ className, ...props }: React.ComponentProps<'div'>) {
   if (!props.children) return null;
+
   return (
     <div
       role="alert"

@@ -51,12 +51,16 @@ describe('ThemeSection', () => {
     server.use(
       http.put('/api/auth/me/theme', () => new HttpResponse(null, { status })),
     );
+
     const applyTheme = vi.fn();
     const services = createTestShellServices();
+
     services.currentUser.setState({
       user: currentUser({ theme: null, organizationTheme: 'petrol' }),
     });
+
     const user = userEvent.setup();
+
     render(
       <TestAppPlatform overrides={{ applyTheme }}>
         <ShellServicesContext.Provider value={services}>
@@ -80,6 +84,7 @@ describe('ThemeSection', () => {
         expect(services.currentUser.getState().user?.theme).toBe('nord'),
       );
     }
+
     expect(screen.getByRole('radio', { name: checked })).toBeChecked();
     expect(applyTheme.mock.calls.flat()).toEqual(painted);
     expect(services.currentUser.getState().user?.theme).toBe(stored);

@@ -23,6 +23,7 @@ it.each([
   const { container, rerender } = render(<Markdown text="Tea" />, {
     wrapper: Runtime,
   });
+
   for (const text of [
     'Tea came',
     'Tea came from China',

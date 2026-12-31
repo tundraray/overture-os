@@ -75,9 +75,12 @@ export async function openCard(
     ({ length }) => length > 0,
     'the open card of the call',
   );
+
   const [card, ...others] = cards;
-  if (card === undefined || others.length > 0)
+  if (card === undefined || others.length > 0) {
     throw new Error(`Expected one card, got ${cards.length}`);
+  }
+
   return card;
 }
 
@@ -88,9 +91,11 @@ function clockFrom(start: Promise<void>): Clock {
     setTimer: (ms, callback) => {
       let cancelled = false;
       let cancel: CancelTimer | undefined;
+
       void start.then(() => {
         if (!cancelled) cancel = systemClock.setTimer(ms, callback);
       });
+
       return () => {
         cancelled = true;
         cancel?.();
@@ -129,6 +134,7 @@ export function desktopSuite(plugins: readonly string[]) {
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await setup?.restore();
@@ -155,10 +161,14 @@ export function desktopSuite(plugins: readonly string[]) {
   /** A user with the plugins on: his web client and his computer. */
   async function newUser(): Promise<{ web: ChatApi; desktop: FakeDesktop }> {
     if (setup === undefined) throw new Error('The suite is not set up');
+
     const web = await setup.newUser();
     users.push(web.session.id);
-    for (const plugin of plugins)
+
+    for (const plugin of plugins) {
       await setPluginEnabled(app, web.session, plugin);
+    }
+
     return {
       web,
       desktop: await connect(await signInDesktop(app, web.session)),
@@ -190,15 +200,18 @@ export function desktopSuite(plugins: readonly string[]) {
     closeDesktops();
     await harness.close();
     let start = (): void => undefined;
+
     const started = new Promise<void>((resolve) => {
       start = resolve;
     });
+
     harness = await createTestApp({
       ...options,
       workers: true,
       model: harness.model,
       clock: clockFrom(started),
     });
+
     const connected = await reconnect();
     start();
     return connected;

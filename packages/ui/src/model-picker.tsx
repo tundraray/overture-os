@@ -70,6 +70,7 @@ export type ModelListResource = {
   data: MyModels | undefined;
   reload: () => void;
 };
+
 export function ChatModelMenu({
   list,
   fresh,
@@ -97,9 +98,11 @@ export function ChatModelMenu({
   const [ownOpen, setOwnOpen] = useState(false);
   const open = heldOpen ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
+
   const [submenu, setSubmenu] = useState<Exclude<MenuPart, 'menu'> | null>(
     null,
   );
+
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const runningId = useId();
@@ -109,33 +112,42 @@ export function ChatModelMenu({
   const models = list.data?.models;
   const known = models ?? [];
   const startModel = list.data?.startModel ?? null;
+
   // A new conversation shows its start model on that model's recommended level.
   const current =
     value ??
     (fresh && startModel !== null ? choiceFor(known, startModel, 'off') : null);
 
   // An open menu stays while its list reads again (its «Retry» shows the loading rows instead).
-  if (models === undefined && list.status !== 'error' && !open)
+  if (models === undefined && list.status !== 'error' && !open) {
     return MODEL_PICKER_SKELETON;
+  }
   if (!fresh && current === null) return MODEL_PICKER_SKELETON;
 
   const row = known.find((model) => model.model === current?.model);
+
   // A model outside the list or one that does not work now is "not working"; a new conversation without a start model
   // reads the same, named «Conversation model». Without the list nothing is known to be down.
   const down =
     models !== undefined && (row === undefined || menuReason(row) !== null);
+
   const name =
     current === null ? t('label') : (row?.name ?? formatModel(current.model));
+
   const levels = row?.reasoningLevels ?? [];
+
   // The level the call goes on, never `off` for a reasoning model.
   const level =
     current === null ? 'off' : sentReasoningLevel(current.reasoning, levels);
+
   const levelWord = level === 'off' ? null : t(`levelWords.${level}`);
+
   const accessibleName = t('name', {
     model: name,
     level: levelWord ?? 'none',
     down: down ? 'yes' : 'no',
   });
+
   const face = (
     <>
       {down && (
@@ -146,7 +158,7 @@ export function ChatModelMenu({
   );
 
   // «Nothing to choose»: no chevron, no menu; the hint says why.
-  if (models?.length === 0)
+  if (models?.length === 0) {
     return (
       <TooltipProvider>
         <Tooltip>
@@ -169,27 +181,33 @@ export function ChatModelMenu({
         </Tooltip>
       </TooltipProvider>
     );
+  }
 
   const menu = modelMenu(known, current?.model ?? null);
   const listOnTop = menu.main.length === 0;
+
   // The conversation's model the list no longer holds stays first, checked and unavailable (model-picker.md, item 7).
   const missing =
     current !== null && models !== undefined && row === undefined
       ? current.model
       : null;
+
   const listRows: ModelListRow[] = menu.others.map((entry) => ({
     model: entry.model.model,
     name: entry.model.name,
     detail: null,
     unavailable: entry.reason === null ? null : tReasons(entry.reason),
   }));
-  if (listOnTop && missing !== null)
+
+  if (listOnTop && missing !== null) {
     listRows.push({
       model: missing,
       name: formatModel(missing),
       detail: null,
       unavailable: t('off'),
     });
+  }
+
   const inOthers = listOnTop
     ? undefined
     : menu.others.find((entry) => entry.model.model === current?.model);
@@ -200,8 +218,10 @@ export function ChatModelMenu({
     part: MenuPart,
   ): Promise<void> {
     if (pending !== null) return;
+
     setFailure(null);
     setPending(next);
+
     try {
       await onChoose(choice);
     } catch (error) {
@@ -214,14 +234,17 @@ export function ChatModelMenu({
 
   const pickModel = (model: string, part: MenuPart): void => {
     if (model === current?.model) return;
+
     void choose(
       choiceFor(known, model, current?.reasoning ?? 'off'),
       { group: 'model', value: model },
       part,
     );
   };
+
   const pickLevel = (value: ReasoningLevel): void => {
     if (current === null || value === level) return;
+
     void choose(
       choiceFor(known, current.model, value),
       { group: 'level', value },
@@ -238,8 +261,10 @@ export function ChatModelMenu({
         {failure.text}
       </MenuLine>
     );
+
   const blocked = pending !== null;
   const pendingModel = pending?.group === 'model' ? pending.value : null;
+
   const modelList = (part: MenuPart) => (
     <ModelMenuList
       rows={listRows}
@@ -257,6 +282,7 @@ export function ChatModelMenu({
       busy={blocked}
     />
   );
+
   const submenuProps = (part: Exclude<MenuPart, 'menu'>) => ({
     open: submenu === part,
     onOpenChange: (next: boolean) => setSubmenu(next ? part : null),
@@ -551,6 +577,7 @@ function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
  */
 function focusCheckedLevel(popup: HTMLDivElement | null): void {
   if (popup === null) return;
+
   requestAnimationFrame(() =>
     popup.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),
   );

@@ -62,6 +62,7 @@ export class AdminModelsController {
     const kinds = await this.providers.kindsOf([
       ...new Set(body.models.map((model) => modelProvider(model.id))),
     ]);
+
     return this.access.createModels(req.user.id, body, kinds);
   }
 

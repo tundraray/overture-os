@@ -32,8 +32,10 @@ export function AgentMetaLine({
   const locale = LanguageSchema.parse(useLocale());
   const t = useTranslations('agents.meta');
   const cli = cliExecutorOfModel(agent.model);
+
   const model =
     cli === null ? formatModel(agent.model) : <CliName executor={cli} />;
+
   const parent =
     agent.parentDescription !== undefined && agent.parentId !== null
       ? {
@@ -50,6 +52,7 @@ export function AgentMetaLine({
           ),
         }
       : null;
+
   const started = (
     <span>
       {t.rich('started', {

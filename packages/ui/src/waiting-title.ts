@@ -44,15 +44,20 @@ function cliSource(
 ): WaitingSource | null {
   const executor = cliExecutorOf(view, decision.agentId);
   if (executor === null) return null;
+
   const delegated =
     view?.kind === 'thread' && decision.agentId !== view.chat.rootAgentId;
+
   const task =
     (decision.kind === AGENTS_CLI_PERMISSION_CONFIRMATION
       ? decision.content.subagentTask
       : undefined) ?? (delegated ? description : undefined);
+
   const cli = cliNameOf(executor);
+
   const asks =
     decision.kind === AGENTS_QUESTION_CONFIRMATION ? 'question' : 'permission';
+
   return task === undefined
     ? { key: `agents.cli.${asks}`, values: { cli } }
     : { key: `agents.cli.${asks}Of`, values: { cli, task } };
@@ -71,6 +76,7 @@ export function waitingSource(
       if (cli !== null) return cli;
     }
   }
+
   switch (decision.kind) {
     case AGENTS_TOOL_CONFIRMATION:
     case LIBRARY_RECORD_CONFIRMATION:

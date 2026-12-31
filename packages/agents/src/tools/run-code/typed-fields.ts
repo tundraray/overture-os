@@ -62,16 +62,22 @@ export function checkFields(
 ): FieldsCheck {
   const object = z.record(z.string(), z.json()).safeParse(value);
   if (!object.success) return { ok: false, field: null };
+
   const values: [string, JsonValue][] = [];
+
   for (const field of fields) {
     const checked = fieldSchema(field).safeParse(
       Object.hasOwn(object.data, field.name)
         ? object.data[field.name]
         : undefined,
     );
-    if (!checked.success || checked.data === undefined)
+
+    if (!checked.success || checked.data === undefined) {
       return { ok: false, field };
+    }
+
     values.push([field.name, checked.data]);
   }
+
   return { ok: true, values: Object.fromEntries(values) };
 }

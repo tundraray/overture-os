@@ -64,6 +64,7 @@ describe('failureReasonText of a provider reason', () => {
     expect(
       failureReasonText(testTranslator('errors'), reason, 'Haiku'),
     ).toEqual({ text: withModel, hint: null });
+
     expect(failureReasonText(testTranslator('errors'), reason)).toEqual({
       text: withoutModel,
       hint: null,

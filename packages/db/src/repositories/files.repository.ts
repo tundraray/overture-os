@@ -52,6 +52,7 @@ export class FilesRepository {
       .insert(files)
       .values(row)
       .returning(withoutBytes);
+
     return created!;
   }
 
@@ -61,6 +62,7 @@ export class FilesRepository {
       .select()
       .from(files)
       .where(and(eq(files.id, id), eq(files.ownerId, ownerId)));
+
     return row;
   }
 
@@ -96,6 +98,7 @@ export class FilesRepository {
           isHiddenSnapshot,
         ),
       );
+
     return rows.map((row) => row.id);
   }
 
@@ -164,6 +167,7 @@ export class FilesRepository {
       .innerJoin(identityUsers, eq(identityUsers.id, files.ownerId))
       .leftJoin(runtimeTasks, eq(runtimeTasks.taskId, files.addedBy))
       .where(and(eq(files.id, id), not(isHiddenSnapshot)));
+
     return row;
   }
 

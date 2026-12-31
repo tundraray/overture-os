@@ -119,6 +119,7 @@ const CreateAgentArgsShape = z.object({
     .min(DEEP_AGENT_SUBAGENTS_MIN)
     .max(DEEP_AGENT_SUBAGENTS_MAX),
 });
+
 type CreateAgentArgs = z.infer<typeof CreateAgentArgsShape>;
 
 /** The deep agent's own rules — repeated or reserved subagent names — asked of the contract, with its paths. */
@@ -126,14 +127,18 @@ const CreateAgentArgsSchema = CreateAgentArgsShape.superRefine((args, ctx) => {
   const checked = DeepAgentContentSchema.safeParse(
     contentOf(args, RECORD_MAX_TURNS_MIN),
   );
+
   if (checked.success) return;
-  for (const issue of checked.error.issues)
-    if (issue.code === 'custom')
+
+  for (const issue of checked.error.issues) {
+    if (issue.code === 'custom') {
       ctx.addIssue({
         code: 'custom',
         path: issue.path,
         message: issue.message,
       });
+    }
+  }
 });
 
 const ActivateVersionArgsSchema = z.object({
@@ -143,6 +148,7 @@ const ActivateVersionArgsSchema = z.object({
     .min(1)
     .describe('The number of the version of this test run to make active'),
 });
+
 type ActivateVersionArgs = z.infer<typeof ActivateVersionArgsSchema>;
 
 /** The refusals of `activate_version` by the API's code, in the trainer's words (the button's checks). */
@@ -161,9 +167,12 @@ function activationRefusal(error: unknown): string | undefined {
     const unavailable = TrainingSkillUnavailableErrorSchema.safeParse(
       error.getResponse(),
     );
-    if (unavailable.success)
+
+    if (unavailable.success) {
       return `The skill "${unavailable.data.skill}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`;
+    }
   }
+
   return ACTIVATION_REFUSALS[errorCodeOf(error)];
 }
 
@@ -190,6 +199,7 @@ const ProposePlanArgsSchema = z.object({
     .min(1)
     .max(TEST_RUN_TESTS_MAX),
 });
+
 type ProposePlanArgs = z.infer<typeof ProposePlanArgsSchema>;
 
 const OfferAgentArgsSchema = z.object({
@@ -203,6 +213,7 @@ const OfferAgentArgsSchema = z.object({
     .max(OFFER_WHY_MAX)
     .describe('One or two sentences: how this agent fits the task'),
 });
+
 type OfferAgentArgs = z.infer<typeof OfferAgentArgsSchema>;
 
 const NoArgsSchema = z.object({}).strict();
@@ -248,14 +259,18 @@ function planRefusal(row: TrainingRow, args: CreateAgentArgs): string | null {
   const { plan } = row;
   if (row.agentId !== null) return 'The agent is created already.';
   if (row.takenAgentId !== null) return 'The user took an existing agent.';
-  if (plan === null)
+  if (plan === null) {
     return 'The user confirmed no plan yet: send it with propose_plan.';
-  if (args.name !== plan.name)
+  }
+  if (args.name !== plan.name) {
     return `name: the plan names the agent ${plan.name}.`;
+  }
+
   const outside = [
     ...args.servers,
     ...args.subagents.flatMap((member) => member.servers),
   ].filter((server) => !plan.servers.includes(server));
+
   return outside.length === 0
     ? null
     : `servers: ${[...new Set(outside)].join(', ')} not in the plan.`;
@@ -282,6 +297,7 @@ export class TestRunTools implements OnModuleInit {
         this.launchable(caller.ownerId),
         this.accounts.usableTools(caller.ownerId),
       ]);
+
       return done(recordListText(records, servers));
     },
   };
@@ -297,10 +313,13 @@ export class TestRunTools implements OnModuleInit {
       editableArgs: false,
       review: async ({ agentId, why }, caller) => {
         const row = await this.testRuns.toolRow(caller.agentId);
-        if (row.takenAgentId !== null || row.plan !== null)
+        if (row.takenAgentId !== null || row.plan !== null) {
           return refused('An agent can be offered only before the plan.');
+        }
+
         const agent = await this.launchableAgent(caller.ownerId, agentId);
         if (agent === undefined) return refused(NOT_LAUNCHABLE);
+
         const { id, kind, name, description } = agent;
         return {
           kind: 'card',
@@ -316,14 +335,17 @@ export class TestRunTools implements OnModuleInit {
       (await this.launchableAgent(caller.ownerId, args.agentId)) !== undefined,
     execute: async ({ args, caller, callId, prepared }) => {
       if (!prepared) return refused(NOT_LAUNCHABLE);
+
       await this.trainings.update(caller.agentId, {
         takenAgentId: args.agentId,
       });
+
       this.logger.info('agent taken', {
         testRunId: caller.agentId,
         callId,
         agentId: args.agentId,
       });
+
       return done('The user took this agent: the test run ends.');
     },
   };
@@ -343,8 +365,10 @@ export class TestRunTools implements OnModuleInit {
       editableArgs: false,
       review: async (args, caller) => {
         const row = await this.testRuns.toolRow(caller.agentId);
-        if (row.takenAgentId !== null || row.agentId !== null)
+        if (row.takenAgentId !== null || row.agentId !== null) {
           return refused('The plan cannot change any more.');
+        }
+
         // The name and the servers by the rules of `create_record`; the subagent only fills the content's minimum.
         const { reviewed } = await this.review(caller, {
           name: args.name,
@@ -360,6 +384,7 @@ export class TestRunTools implements OnModuleInit {
             },
           ],
         });
+
         return reviewed.outcome === 'refused'
           ? refusalOf(reviewed)
           : { kind: 'card', content: args satisfies TrainerPlanCard };
@@ -370,11 +395,13 @@ export class TestRunTools implements OnModuleInit {
         plan,
         tests: tests.map((test) => ({ ...test, rounds: [] })),
       });
+
       this.logger.info('plan confirmed', {
         testRunId: caller.agentId,
         callId,
         tests: tests.length,
       });
+
       return done(
         'The user confirmed the plan: create the agent by it now with create_agent.',
       );
@@ -395,12 +422,14 @@ export class TestRunTools implements OnModuleInit {
         testRunId: caller.agentId,
         callId,
       };
+
       const row = await this.testRuns.toolRow(caller.agentId);
       const refusal = planRefusal(row, args);
       if (refusal !== null) {
         this.logger.info('create agent refused', { ...call, reason: 'plan' });
         return refused(refusal);
       }
+
       const saved =
         prepared.reviewed.outcome === 'refused'
           ? prepared.reviewed
@@ -408,11 +437,14 @@ export class TestRunTools implements OnModuleInit {
               prepared.context,
               prepared.reviewed.card,
             );
+
       if (saved.outcome === 'refused') return refusalOf(saved);
+
       const agentId = await this.testRuns.adoptAgent({
         testRunId: row.id,
         recordId: saved.recordId,
       });
+
       this.logger.info('agent created', { ...call, recordId: agentId });
       return done(
         `Created: the deep agent ${agentId}, version 1. The platform runs the plan's tests now.`,
@@ -428,21 +460,25 @@ export class TestRunTools implements OnModuleInit {
     mode: 'outside',
     execute: async ({ args, caller, callId }) => {
       const call = { testRunId: caller.agentId, callId, version: args.version };
+
       try {
         const activated = await this.testRuns.activateForStarter(
           caller.ownerId,
           caller.agentId,
           args.version,
         );
+
         this.logger.info('version activated', call);
         return done(`Version ${activated.version} is active.`);
       } catch (error) {
         const text = activationRefusal(error);
         if (text === undefined) throw error;
+
         this.logger.info('activation refused', {
           ...call,
           reason: errorCodeOf(error),
         });
+
         return refused(text);
       }
     },
@@ -460,6 +496,7 @@ export class TestRunTools implements OnModuleInit {
         caller.ownerId,
         caller.agentId,
       );
+
       return done(JSON.stringify(listed));
     },
   };
@@ -497,6 +534,7 @@ export class TestRunTools implements OnModuleInit {
       ),
       this.settings.read('library_settings'),
     ]);
+
     const reviewed = await this.chatLibrary.reviewChatChange(context, {
       action: 'create',
       record: {
@@ -511,6 +549,7 @@ export class TestRunTools implements OnModuleInit {
       },
       system: false,
     });
+
     return { context, reviewed };
   }
 

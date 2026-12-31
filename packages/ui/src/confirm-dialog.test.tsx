@@ -34,9 +34,11 @@ describe('ConfirmDialog', () => {
   it('keeps the dialog open and sends one request while the confirmed request runs', async () => {
     const user = userEvent.setup();
     let finish: () => void = () => undefined;
+
     const onConfirm = vi.fn(
       () => new Promise<void>((resolve) => (finish = resolve)),
     );
+
     const onClose = vi.fn();
     render(<Harness onConfirm={onConfirm} onClose={onClose} />);
 

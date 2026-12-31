@@ -105,7 +105,9 @@ function seed(
       everyone: true,
       content: agentContent(model),
     });
+
   const helper = visibleAgent('Reconcile', HAIKU);
+
   // Created later than `helper`: the name rule never starts it.
   const namesake = library.add({
     kind: 'agent',
@@ -114,12 +116,14 @@ function seed(
     everyone: true,
     content: agentContent(SONNET),
   });
+
   const hidden = library.add({
     kind: 'agent',
     name: "Anna's draft",
     ownerId: AUTHOR,
     content: agentContent(HAIKU),
   });
+
   const agent = library.add({
     kind: 'agent',
     name: 'Payments review',
@@ -127,6 +131,7 @@ function seed(
     everyone: true,
     content: agentContent(HAIKU, [hidden, helper]),
   });
+
   const deepAgent = library.add({
     kind: 'deep_agent',
     name: 'Deep research',
@@ -134,8 +139,10 @@ function seed(
     everyone: true,
     content: deepAgentContent(),
   });
+
   const unknownModel = visibleAgent('New model', UNKNOWN_MODEL);
   const noModel = visibleAgent('No model', null);
+
   library.add({
     kind: 'agent',
     name: 'Main chat',
@@ -144,6 +151,7 @@ function seed(
     builtinKey: 'chat',
     content: agentContent(chatModel),
   });
+
   const generalPurpose = library.add({
     kind: 'agent',
     name: 'general-purpose',
@@ -152,6 +160,7 @@ function seed(
     builtinKey: 'agent',
     content: agentContent(null),
   });
+
   const defaultDeepAgent = library.add({
     kind: 'deep_agent',
     name: 'Deep agent',
@@ -160,6 +169,7 @@ function seed(
     builtinKey: 'deep_agent',
     content: deepAgentContent(),
   });
+
   const codex = library.add({
     kind: 'agent',
     name: 'Codex:Codex',
@@ -167,6 +177,7 @@ function seed(
     viewers: codexOn ? [STARTER] : [],
     content: { ...agentContent(null), executor: 'codex' },
   });
+
   return {
     codex,
     helper,
@@ -180,6 +191,7 @@ function seed(
     defaultDeepAgent,
   };
 }
+
 type Ids = ReturnType<typeof seed>;
 
 /** An earlier run of the hidden record: a fork or a restart repeats it without the library. */
@@ -217,8 +229,10 @@ function outcome(resolution: NamedStartResolution): string {
   }
   if (resolution.kind === 'other_kind') return `other_kind ${resolution.found}`;
   if (resolution.kind === 'plugin_off') return resolution.kind;
+
   const { run } = resolution;
   if (resolution.kind === 'cli') return `cli ${run.name} ${run.model}`;
+
   return `${run.version.kind} ${run.name} ${run.model}`;
 }
 
@@ -236,6 +250,7 @@ const SPENT: AccessGateDoubleOptions['refusedModels'] = {
     month: '2026-11',
   },
 };
+
 const HAIKU_NOT_ALLOWED: AccessGateDoubleOptions['ownerModelRefusals'] = {
   [STARTER]: { [HAIKU]: { kind: 'refused', reason: 'model_not_allowed' } },
 };
@@ -525,6 +540,7 @@ describe('resolveStart', () => {
       const library = createLibraryDouble();
       const ids = seed(library, chatModel, { codexOn });
       const entries: AuditRecord[] = [];
+
       const deps = {
         library,
         access: createAccessGateDouble({
@@ -536,6 +552,7 @@ describe('resolveStart', () => {
       };
 
       const start = source(ids);
+
       const resolution = isNamedCall(start)
         ? await resolveNamedStart(
             {
@@ -553,15 +570,22 @@ describe('resolveStart', () => {
           );
 
       expect(outcome(resolution)).toBe(expected);
-      if (agent !== undefined)
+
+      if (agent !== undefined) {
         expect(startedAgent(resolution)).toBe(agent(ids));
+      }
+
       expect(library.resolveCalls).toEqual(
         resolved(ids).map((recordId) => ({ viewerId: STARTER, recordId })),
       );
+
       // The procedure writes nothing; the caller writes the refused model's record once it is the outcome.
       expect(entries).toEqual([]);
-      if (resolution.kind === 'refused')
+
+      if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
+      }
+
       expect(
         entries.map((entry) => `${entry.actor} ${entry.objectId}`),
       ).toEqual(audited.map((model) => `${STARTER} ${model}`));
@@ -571,6 +595,7 @@ describe('resolveStart', () => {
   it('rejects a disabled starter with OwnerDisabledError', async () => {
     const library = createLibraryDouble();
     const ids = seed(library, HAIKU);
+
     const deps = {
       library,
       access: createAccessGateDouble({

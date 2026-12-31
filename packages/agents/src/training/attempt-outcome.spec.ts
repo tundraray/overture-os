@@ -125,6 +125,7 @@ describe('attemptOutcome', () => {
     ],
   ])('%s', (_, pairs, expected) => {
     const outcome = outcomeOf(pairs);
+
     expect({
       failure: outcome.failure,
       quality: outcome.quality,
@@ -139,6 +140,7 @@ describe('attemptOutcome', () => {
           ? null
           : expect.closeTo(expected.baseQuality),
     });
+
     expect(outcome.passed).toBe(expected.failure === null);
     expect(outcome.tasks).toBe(5);
   });
@@ -149,7 +151,9 @@ describe('attemptOutcome', () => {
       pair(scored(2), scored(4), { base: 0.4, attempt: 0.3 }),
       pair(NOT_ASSESSED, scored(4), { base: 5, attempt: 5 }),
     ]);
+
     expect(outcome.costUsd).toBe(0.9);
+
     expect(outcome.attempt).toMatchObject({
       costUsd: 0.6,
       solved: 2,
@@ -157,6 +161,7 @@ describe('attemptOutcome', () => {
       durationMs: 2000,
       cacheReadTokens: 100,
     });
+
     expect(outcome.base).toMatchObject({
       costUsd: 0.8,
       solved: 1,

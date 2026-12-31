@@ -82,13 +82,16 @@ export class TestRunService {
    */
   async versionsForStarter(ownerId: string, testRunId: string) {
     const actor = await this.training.actorOf(ownerId);
+
     const { view, versions } = await this.viewOf(
       actor,
       await this.testRunOf(actor, testRunId),
     );
+
     const activeIsOfRun = view.rounds.some(
       (round) => round.version === view.activeVersion,
     );
+
     return {
       activeVersion: view.activeVersion,
       activeIsOfRun,
@@ -124,6 +127,7 @@ export class TestRunService {
   ): Promise<{ view: TestRunView; versions: AgentVersionRow[] }> {
     const taskStatus = TaskStatusSchema.parse(task.status);
     const tree = await this.tasks.listTree(task.rootId, actor.id);
+
     const [pool, spent, agent, base, proposed, taken] = await Promise.all([
       this.sessionTasks.list(row.id),
       this.modelCalls.sumTasks(runTasks(tree, row.id)),
@@ -136,23 +140,29 @@ export class TestRunService {
         ? undefined
         : this.agents.findAny(row.takenAgentId),
     ]);
+
     const trainer = tree.find((member) => member.taskId === row.id);
     if (trainer === undefined) throw httpError('TRAINING_NOT_FOUND');
+
     const status = trainingStatus(taskStatus);
     const finished = status !== 'running';
     const live = agent?.deletedAt === null;
+
     const phase = runPhase({
       row,
       status: taskStatus,
       pool,
       proposed: proposed.length,
     });
+
     const spentUsd = Number(spent);
     const versions = base === undefined ? [] : [base, ...proposed];
+
     const [skillRows, headers] = await Promise.all([
       this.agents.findVersions(pinnedVersionIds(versions.map(contentOf))),
       this.library.listVisible(actor.id),
     ]);
+
     const reader = { trainingId: row.id, ownerId: actor.id, headers };
 
     const tests = await Promise.all(
@@ -176,6 +186,7 @@ export class TestRunService {
         ),
       })),
     );
+
     const skipped = fixSkipped({
       tests: row.tests,
       proposed: proposed.length,
@@ -222,6 +233,7 @@ export class TestRunService {
           const result = test.rounds[index];
           return result === undefined ? [] : [result];
         });
+
         return {
           versionId: version.id,
           version: version.number,
@@ -257,6 +269,7 @@ export class TestRunService {
       activeVersion: live ? agent.version : null,
       canDelete: finished && live,
     };
+
     return { view, versions };
   }
 
@@ -283,36 +296,48 @@ export class TestRunService {
     { row, task }: FoundTestRun,
     number: number,
   ): Promise<TrainingActivated> {
-    if (row.agentId === null || row.baseVersionId === null)
+    if (row.agentId === null || row.baseVersionId === null) {
       throw httpError('RECORD_NOT_FOUND');
+    }
+
     const target = await this.library.trainingTarget(actor, row.agentId);
     // The starter is the author: the right is trainOwn alone, as canActivate of the view.
     if (!actor.trainOwn) throw httpError('TRAINING_FORBIDDEN');
+
     const [base, proposed, pool] = await Promise.all([
       this.agents.findVersion(row.baseVersionId),
       this.agents.trainingVersions(row.id),
       this.sessionTasks.list(row.id),
     ]);
-    if (base === undefined)
+
+    if (base === undefined) {
       throw new Error(`Version 1 of test run ${row.id} is missing`);
+    }
+
     const versions = [base, ...proposed];
     const version = versions.find((candidate) => candidate.number === number);
+
     const phase = runPhase({
       row,
       status: TaskStatusSchema.parse(task.status),
       pool,
       proposed: proposed.length,
     });
+
     if (
       phase === 'working' ||
       version === undefined ||
       version.id === target.activeVersion.id
-    )
+    ) {
       throw httpError('TRAINING_NOT_ACTIVATABLE');
+    }
+
     const active = versions.find(
       (candidate) => candidate.id === target.activeVersion.id,
     );
+
     if (active === undefined) throw httpError('TRAINING_BASE_CHANGED');
+
     return this.training.activateFor(actor, target, {
       trainingId: row.id,
       version,
@@ -345,8 +370,10 @@ export class TestRunService {
   /** The trainer's test run. */
   async toolRow(trainerId: string): Promise<TrainingRow> {
     const row = await this.trainings.find(trainerId);
-    if (row === undefined)
+    if (row === undefined) {
       throw new Error(`Test run ${trainerId} has no training row`);
+    }
+
     return row;
   }
 
@@ -365,14 +392,17 @@ export class TestRunService {
         agentId: agent.id,
         baseVersionId: agent.versionId,
       }))
-    )
+    ) {
       throw new Error(
         `Test run ${created.testRunId} could not take its new agent ${created.recordId}`,
       );
+    }
+
     await this.sessionTasks.write(
       created.testRunId,
       testRunPoolWrite([[AGENT_TASK, SessionTaskStatusSchema.enum.completed]]),
     );
+
     return agent.id;
   }
 
@@ -384,8 +414,10 @@ export class TestRunService {
     const found = await this.testRunOf(actor, testRunId);
     if (
       (await this.conversations.root(found.task.rootId, actor.id)) === undefined
-    )
+    ) {
       throw httpError('TRAINING_NOT_FOUND');
+    }
+
     return found;
   }
 
@@ -398,14 +430,18 @@ export class TestRunService {
     const task = isUuid(testRunId)
       ? await this.taskRows.find(testRunId)
       : undefined;
+
     const row =
       task === undefined ? undefined : await this.trainings.find(testRunId);
+
     if (
       row?.description == null ||
       task?.deletedAt !== null ||
       task.ownerId !== actor.id
-    )
+    ) {
       throw httpError('TRAINING_NOT_FOUND');
+    }
+
     return { row, task, description: row.description };
   }
 }

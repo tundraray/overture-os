@@ -73,6 +73,7 @@ export function DefinitionView({
 }: DefinitionViewProps) {
   const recordLabel = useDefinitionRecordLabel(recordHref);
   if (definition.kind === 'app' || definition.kind === 'plugin') return null;
+
   const skills =
     connectedSkills.length > 0 || skillsAction !== undefined ? (
       <SkillsRow
@@ -81,6 +82,7 @@ export function DefinitionView({
         action={skillsAction}
       />
     ) : null;
+
   return (
     <div className="@container flex flex-col gap-2">
       {recipient != null && <RecipientNoteView note={recipient} />}

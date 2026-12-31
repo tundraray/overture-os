@@ -29,8 +29,9 @@ import { BackgroundRuns } from './background-runs';
 import { CodeRunTask } from './code-run-task';
 import { BACKGROUND_AFTER_MS, RunCodeTool } from './run-code';
 
-const PAYLOAD_MAX_BYTES = 2_000;
+const PAYLOAD_MAX_BYTES = 2000;
 const TASK_ID = 'script-1';
+
 const CALL = {
   op: 'call',
   id: 1,
@@ -47,15 +48,19 @@ interface Process {
 /** One place per user, so a place that stays taken refuses the next run. */
 function setUp() {
   const warnings: string[] = [];
+
   const logger = createLogger({
     sinks: [{ write: ({ message }) => warnings.push(message) }],
     minLevel: 'warn',
   });
+
   const processes: Process[] = [];
+
   const codeRunner: CodeRunner = {
     run: (request) =>
       new Promise<RunOutcome>((resolve) => {
         processes.push({ request, end: resolve });
+
         request.signal?.addEventListener('abort', () =>
           resolve({
             status: 'failed',
@@ -67,8 +72,10 @@ function setUp() {
         );
       }),
   };
+
   /** The audit rows in the order they were opened, each with every outcome it was closed with. */
   const rows: string[][] = [];
+
   const codeCallRows = {
     open: async () => {
       rows.push([]);
@@ -79,6 +86,7 @@ function setUp() {
       for (const row of rows) if (row.length === 0) row.push('unknown');
     },
   } as unknown as CodeCallsRepository;
+
   const settingsRows = {
     read: async () => ({
       value: {
@@ -88,17 +96,22 @@ function setUp() {
       },
     }),
   } as unknown as SettingsRepository;
+
   /** The calls that reached the server; with `hang` they end only by their signal. */
   const server = { sent: 0, hang: false };
+
   const codeCalls = {
     call: async (_call: unknown, scope: { signal: AbortSignal }) => {
       server.sent += 1;
+
       if (server.hang) {
         await new Promise((resolve) =>
           scope.signal.addEventListener('abort', resolve),
         );
+
         return { kind: 'aborted' };
       }
+
       return {
         kind: 'done',
         outcome: 'success',
@@ -107,7 +120,9 @@ function setUp() {
       };
     },
   } as unknown as CodeCalls;
+
   const runs = new BackgroundRuns();
+
   const tool = new RunCodeTool(
     codeRunner,
     { markIntent: async () => true } as unknown as CallRecords,
@@ -135,6 +150,7 @@ function setUp() {
 
   /** The agent's step: once it has ended, its `guard` is `fenced`. */
   const step = { ended: false };
+
   const call = (toEnd = false) =>
     tool.execute({
       args: { description: 'Count errors', class: 'read', script: 'return 1;' },
@@ -164,6 +180,7 @@ function setUp() {
     script: null,
     startedAt: '2026-12-23T10:00:00.000Z',
   };
+
   const task = {
     taskId: TASK_ID,
     type: CODE_RUN_TASK_TYPE,
@@ -171,7 +188,9 @@ function setUp() {
     ownerId: 'owner',
     input,
   };
+
   const stored: unknown[] = [];
+
   const handler = new CodeRunTask(
     runs,
     {
@@ -185,6 +204,7 @@ function setUp() {
     { inboxPayloadMaxBytes: PAYLOAD_MAX_BYTES },
     logger,
   );
+
   return {
     warnings,
     step,
@@ -201,6 +221,7 @@ function setUp() {
       step.ended = true;
       const process = processes[0];
       if (process === undefined) throw new Error('no process was started');
+
       return { execution, process };
     },
     /** The one step of the script's task. */
@@ -237,6 +258,7 @@ const returned = (value: string): RunOutcome => ({
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -250,6 +272,7 @@ describe('a long script goes to the background and ends once', () => {
     await vi.advanceTimersByTimeAsync(BACKGROUND_AFTER_MS - 1);
     expect(early).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
+
     expect(await pending).toMatchObject({
       kind: 'background',
       task: { callId: 'call', title: 'Count errors', script: null },
@@ -257,16 +280,19 @@ describe('a long script goes to the background and ends once', () => {
 
     const end = run.taskStep();
     run.processes[0]?.end(returned('"42 errors"'));
+
     expect(await end).toEqual({
       outcome: 'complete',
       result: { outcome: 'success', text: '42 errors', output: 'printed' },
     });
+
     await run.taskEnds();
 
     expect(await run.taskStep()).toMatchObject({
       outcome: 'fail',
       reason: 'restarted',
     });
+
     expect(run.processes).toHaveLength(1);
   });
 
@@ -288,6 +314,7 @@ describe('a long script goes to the background and ends once', () => {
       outcome: 'fail',
       reason: 'restarted',
     });
+
     expect(run.processes).toHaveLength(0);
   });
 });
@@ -298,7 +325,7 @@ it('a call made between the step and the task waits for the task and is sent onc
   const { process } = await run.toBackground();
 
   const answer = process.request.onRequest(CALL, new AbortController().signal);
-  await vi.advanceTimersByTimeAsync(1_000);
+  await vi.advanceTimersByTimeAsync(1000);
   expect(run.server.sent).toBe(0);
 
   const end = run.taskStep();
@@ -317,10 +344,12 @@ describe('the end of the task kills a live run', () => {
     run.server.hang = true;
     const { process } = await run.toBackground();
     const end = run.taskStep();
+
     const answer = process.request.onRequest(
       CALL,
       new AbortController().signal,
     );
+
     await vi.advanceTimersByTimeAsync(0);
     expect(run.server.sent).toBe(1);
 
@@ -341,6 +370,7 @@ describe('the end of the task kills a live run', () => {
   it('a call that waits for the task is not sent', async () => {
     const run = setUp();
     const { process } = await run.toBackground();
+
     const answer = process.request.onRequest(
       CALL,
       new AbortController().signal,
@@ -365,13 +395,16 @@ describe('an outcome larger than a task holds still arrives', () => {
     const end = await run.taskStep();
 
     if (end.outcome !== 'complete') throw new Error(`ended ${end.outcome}`);
+
     expect(end.result).toMatchObject({
       outcome: 'success',
       text: expect.stringMatching(/^\[stored result\]/),
     });
+
     expect(Buffer.byteLength(JSON.stringify(end.result))).toBeLessThanOrEqual(
       PAYLOAD_MAX_BYTES,
     );
+
     await end.commit?.({} as StepEffects);
     expect(run.stored).toEqual([['agent', 'call', { value: text, text }]]);
   });
@@ -379,6 +412,7 @@ describe('an outcome larger than a task holds still arrives', () => {
   it("the script's failure is cut and stays its own", async () => {
     const run = setUp();
     const { process } = await run.toBackground();
+
     process.end({
       status: 'failed',
       reason: 'exception',
@@ -390,7 +424,8 @@ describe('an outcome larger than a task holds still arrives', () => {
     const end = await run.taskStep();
 
     if (end.outcome !== 'fail') throw new Error(`ended ${end.outcome}`);
+
     expect(end.reason).toBe('script_failed');
-    expect(end.message.length).toBeLessThanOrEqual(1_000);
+    expect(end.message.length).toBeLessThanOrEqual(1000);
   });
 });

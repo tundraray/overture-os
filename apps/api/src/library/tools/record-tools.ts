@@ -71,13 +71,15 @@ const DeepAgentToolContentSchema = z
   .superRefine((content, ctx) => {
     const checked = DeepAgentContentSchema.safeParse(content);
     if (checked.success) return;
+
     for (const issue of checked.error.issues) {
-      if (issue.code === 'custom')
+      if (issue.code === 'custom') {
         ctx.addIssue({
           code: 'custom',
           path: issue.path,
           message: issue.message,
         });
+      }
     }
   });
 
@@ -111,6 +113,7 @@ function withContentOfKind<T extends { kind: StartableKind; content: unknown }>(
 ): void {
   const checked = toolContentSchema(args.kind).safeParse(args.content);
   if (checked.success) return;
+
   for (const issue of checked.error.issues) {
     ctx.addIssue({
       code: 'custom',
@@ -123,6 +126,7 @@ function withContentOfKind<T extends { kind: StartableKind; content: unknown }>(
 const ListRecordsArgsSchema = z.object({});
 const ReadRecordArgsSchema = z.object({ recordId: RecordIdSchema });
 const DeleteRecordArgsSchema = z.object({ recordId: RecordIdSchema });
+
 const CreateRecordArgsSchema = z
   .object({
     ...recordShape,
@@ -134,6 +138,7 @@ const CreateRecordArgsSchema = z
       ),
   })
   .superRefine(withContentOfKind);
+
 const EditRecordArgsSchema = z
   .object({ recordId: RecordIdSchema, ...recordShape })
   .superRefine(withContentOfKind);
@@ -149,13 +154,15 @@ function bodyOf(args: {
   kind: StartableKind;
   content: Record<string, unknown>;
 }): StartableBody {
-  if (args.kind === 'agent')
+  if (args.kind === 'agent') {
     return {
       kind: 'agent',
       content: AgentContentSchema.parse(
         AgentToolContentSchema.parse(args.content),
       ),
     };
+  }
+
   return {
     kind: 'deep_agent',
     content: DeepAgentContentSchema.parse(
@@ -224,6 +231,7 @@ const RECORD_UNAVAILABLE_TEXT =
 export function refusalOf(refusal: ChatRefusal): ToolRefusal {
   const path = refusal.field?.path ?? '';
   const values = refusal.field?.values ?? [];
+
   switch (refusal.refusal) {
     case 'not_found':
       return refused(RECORD_UNAVAILABLE_TEXT, 'record_unavailable');
@@ -378,6 +386,7 @@ export class RecordTools implements OnModuleInit {
         this.library.chatRecords(caller.ownerId),
         this.accounts.usableTools(caller.ownerId),
       ]);
+
       return recordListText(records, servers);
     },
     execute: async ({ prepared }) => done(prepared),
@@ -398,6 +407,7 @@ export class RecordTools implements OnModuleInit {
         caller.ownerId,
         args.recordId,
       );
+
       return record === null ? null : recordText(record);
     },
     execute: async ({ prepared }) =>
@@ -475,6 +485,7 @@ export class RecordTools implements OnModuleInit {
       this.mcpRegistry,
       ownerId,
     );
+
     const reviewed = await this.library.reviewChatChange(context, change);
     return reviewed.outcome === 'refused'
       ? refusalOf(reviewed)
@@ -521,17 +532,22 @@ export class RecordTools implements OnModuleInit {
           caller.ownerId,
         ),
       execute: async ({ caller, callId, prepared, confirmed }) => {
-        if (confirmed === undefined)
+        if (confirmed === undefined) {
           throw new Error(
             `${tool} of agent ${caller.agentId} runs without its approved card`,
           );
+        }
+
         const card = LibraryRecordCardSchema.parse(confirmed);
-        if (card.action !== CARD_ACTION[tool])
+        if (card.action !== CARD_ACTION[tool]) {
           throw new Error(
             `${tool} of agent ${caller.agentId} got a ${card.action} card`,
           );
+        }
+
         const saved = await this.library.saveChatChange(prepared, card);
         if (saved.outcome === 'refused') return refusalOf(saved);
+
         // The runner's record of the call has neither the record a create made nor the version a save made.
         this.logger.info('record tool call', {
           agentId: caller.agentId,
@@ -539,6 +555,7 @@ export class RecordTools implements OnModuleInit {
           recordId: saved.recordId,
           version: saved.version,
         });
+
         return done(savedText(card.action, card.kind, saved));
       },
     };

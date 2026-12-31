@@ -59,12 +59,14 @@ function loggerDouble(): Logger {
     error: () => {},
     child: () => logger,
   };
+
   return logger;
 }
 
 function bridge() {
   const audits: AuditRecord[] = [];
   const sent: string[] = [];
+
   const apps = new McpApps(
     { find: async () => TRACKER } as unknown as McpServersRepository,
     { tools: async () => ACCESS },
@@ -90,6 +92,7 @@ function bridge() {
     loggerDouble(),
     { mcpCallTimeoutMs: 1000 },
   );
+
   return { apps, audits, sent };
 }
 
@@ -98,11 +101,13 @@ const APP: McpAppScope = {
   server: 'tracker',
   source: { kind: 'app', appId: 'app-1' },
 };
+
 const WIDGET: McpAppScope = {
   ownerId: 'viewer',
   server: 'tracker',
   source: { kind: 'widget', agentId: 'agent-1' },
 };
+
 const ARGS = { query: 's3cret' };
 const MASKED_ARGS = { query: '[masked]' };
 
@@ -177,6 +182,7 @@ describe('McpApps.callTool', () => {
     expect(answer.kind === 'refused' ? answer.reason : answer.kind).toBe(
       expected,
     );
+
     expect(fixture.audits).toEqual([audit]);
     expect(fixture.sent).toEqual(sent);
   });

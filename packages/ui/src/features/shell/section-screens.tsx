@@ -27,42 +27,52 @@ const AccountScreen = lazyScreen(
   () => import('../account/account-screen').then((m) => m.AccountScreen),
   NARROW,
 );
+
 const ProjectsScreen = lazyScreen(
   () => import('../projects/projects-screen').then((m) => m.ProjectsScreen),
   WIDE,
 );
+
 const LibraryScreen = lazyScreen(
   () => import('../library/library-screen').then((m) => m.LibraryScreen),
   WIDE,
 );
+
 const RecordPage = lazyScreen(
   () => import('../library/record-page').then((m) => m.RecordPage),
   NARROW,
 );
+
 const NewRecordPage = lazyScreen(
   () => import('../library/record-page').then((m) => m.NewRecordPage),
   NARROW,
 );
+
 const MemoryPage = lazyScreen(
   () => import('../library/memory-page').then((m) => m.MemoryPage),
   NARROW,
 );
+
 const SpaceScreen = lazyScreen(
   () => import('../space/space-screen').then((m) => m.SpaceScreen),
   WIDE,
 );
+
 const DocumentPage = lazyScreen(
   () => import('../space/document-page').then((m) => m.DocumentPage),
   WIDE,
 );
+
 const FilePage = lazyScreen(
   () => import('../space/file-page').then((m) => m.FilePage),
   WIDE,
 );
+
 const AppPage = lazyScreen(
   () => import('../apps/app-page').then((m) => m.AppPage),
   WIDE,
 );
+
 const TasksScreen = lazyScreen(
   () => import('../tracker/tasks-screen').then((m) => m.TasksScreen),
   WIDE,

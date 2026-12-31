@@ -69,12 +69,14 @@ export function AppSidebar() {
   // header title or the composer), so the drawer must not pull focus back to "Menu" after its exit transition.
   const actionOwnsFocus = useRef(false);
   const newChatShortcut = useShortcutLabel('new-chat');
+
   // "New chat" shows its shortcut inline only where a keyboard is likely: ≥ 1024 px with a fine pointer.
   const showShortcutHint =
     useMediaQuery('(min-width: 1024px) and (pointer: fine)') && !isMobile;
 
   const finalFocus = (): HTMLElement | false | null => {
     if (!actionOwnsFocus.current) return focusMenuButton();
+
     actionOwnsFocus.current = false;
     return false;
   };
@@ -87,6 +89,7 @@ export function AppSidebar() {
 
   const onScreenPick = (): void => {
     if (!isMobile) return;
+
     onMobilePick();
     focusShellTarget('page-title', logger);
   };
@@ -137,6 +140,7 @@ export function AppSidebar() {
               'aria-keyshortcuts': 'Control+Shift+O Meta+Shift+O',
               onClick: () => {
                 if (isMobile) onMobilePick();
+
                 newChat();
               },
               children: t('newChat'),
@@ -150,6 +154,7 @@ export function AppSidebar() {
               <ImportThreadAction
                 onClick={() => {
                   if (isMobile) onMobilePick();
+
                   importFromFile();
                 }}
               />

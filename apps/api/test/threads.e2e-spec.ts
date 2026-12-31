@@ -55,16 +55,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (harness === undefined) return;
+
   try {
     try {
       await setup?.restore();
     } finally {
-      if (admin !== undefined)
+      if (admin !== undefined) {
         await removeRunRows(harness.pool, {
           models: setup === undefined ? [] : [setup.model],
           roles: setup === undefined ? [] : [setup.roleId],
           users: [admin.id],
         });
+      }
     }
   } finally {
     await harness.close();
@@ -74,6 +76,7 @@ afterAll(async () => {
 /** The API as a fresh user who may start a conversation. */
 async function asNewUser(): Promise<ChatApi> {
   if (setup === undefined) throw new Error('the suite has no setup');
+
   return setup.newUser();
 }
 
@@ -83,8 +86,11 @@ async function createConversations(
   count: number,
 ): Promise<ThreadSummary[]> {
   const created: ThreadSummary[] = [];
-  for (let index = 0; index < count; index += 1)
+
+  for (let index = 0; index < count; index += 1) {
     created.push(await startConversation(api));
+  }
+
   return created;
 }
 
@@ -120,6 +126,7 @@ async function entryAndWait(
     `INSERT INTO app.messages (conversation_id, seq, kind, content) VALUES ($1, 2, $2, $3)`,
     [rootId, kind, JSON.stringify(content)],
   );
+
   await harness.pool.query(
     `UPDATE app.runtime_tasks SET status = 'waiting', wait_reason = 'messages' WHERE task_id = $1`,
     [rootId],
@@ -132,10 +139,12 @@ async function openSubagentCard(
   ownerId: string,
 ): Promise<void> {
   const subagentId = randomUUID();
+
   await harness.pool.query(
     `UPDATE app.runtime_tasks SET status = 'waiting', wait_reason = 'children' WHERE task_id = $1`,
     [rootId],
   );
+
   await harness.pool.query(
     `INSERT INTO app.runtime_tasks (task_id, type, owner_id, parent_id, root_id, depth, input, status, wait_reason)
      VALUES ($1, $2, $3, $4, $4, 1, '{}', 'waiting', 'children'),
@@ -185,11 +194,13 @@ async function walkFrom(
   pages: Page[],
 ): Promise<Page[]> {
   let next = cursor;
+
   while (next !== null && pages.length < 10) {
     const page = pageOf(await api.listThreads(next));
     pages.push(page);
     next = page.nextCursor;
   }
+
   return pages;
 }
 
@@ -205,13 +216,16 @@ describe('agent-platform / chat - the former conversation routes over the root s
         const expected = listOrder(await createConversations(api, 120));
         const deletedId = expected[4];
         const raisedId = expected[84];
-        if (deletedId === undefined || raisedId === undefined)
+        if (deletedId === undefined || raisedId === undefined) {
           throw new Error('fewer than 120 conversations');
+        }
 
         const pages = [pageOf(await api.listThreads())];
+
         pages.push(
           pageOf(await api.listThreads(pages[0]?.nextCursor ?? undefined)),
         );
+
         await api.deleteThread(deletedId);
         await api.renameThread(raisedId, 'Raised');
         await walkFrom(api, pages[1]?.nextCursor ?? null, pages);
@@ -219,9 +233,11 @@ describe('agent-platform / chat - the former conversation routes over the root s
         expect(pages).toHaveLength(6);
         expect(pages[0]?.ids).toContain(deletedId);
         const later = pages.slice(2).flatMap((page) => page.ids);
+
         expect(later).toEqual(
           expected.slice(40).filter((id) => id !== raisedId),
         );
+
         expect(later).toHaveLength(79);
         const union = pages.flatMap((page) => page.ids);
         expect(union).toHaveLength(119);
@@ -229,6 +245,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
         expect(union).not.toContain(raisedId);
         expect(pages[5]?.ids).toHaveLength(19);
         expect(pages[5]?.nextCursor).toBeNull();
+
         expect((await api.listThreads()).threads[0]).toMatchObject({
           id: raisedId,
           title: 'Raised',
@@ -244,12 +261,15 @@ describe('agent-platform / chat - the former conversation routes over the root s
     //   that does not clear `state`, goes down or past the last entry, a mark accepted on another user's conversation.
     it('lists new_answer, waiting_for_you and working; a mark from a second session clears the state; Boris gets 404', async () => {
       if (setup === undefined) throw new Error('the suite has no setup');
+
       const login = `e2e-${randomUUID()}`;
       const password = 'e2e-password-12';
+
       const anna = await createUser(harness.app, admin, {
         login,
         password,
       });
+
       await expectBody(
         apiRequest(
           harness.app,
@@ -260,6 +280,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
         200,
         AdminUserDetailSchema,
       );
+
       const annaApi = chatApi(harness.app, anna);
       const answered = await startConversation(annaApi);
       const carded = await startConversation(annaApi);
@@ -280,18 +301,22 @@ describe('agent-platform / chat - the former conversation routes over the root s
         [carded.id]: 'waiting_for_you',
         [working.id]: 'working',
       });
+
       expect((await annaApi.history(answered.id)).seenThroughSeq).toBe(0);
 
       const secondSession = chatApi(
         harness.app,
         await signInWithPassword(harness.app, login, password),
       );
+
       const marked = await secondSession.raw(
         'put',
         `/threads/${answered.id}/seen`,
         { throughSeq: 99 },
       );
+
       expect(marked.status).toBe(204);
+
       expect(
         (
           await secondSession.raw('put', `/threads/${answered.id}/seen`, {
@@ -304,12 +329,14 @@ describe('agent-platform / chat - the former conversation routes over the root s
       expect((await annaApi.history(answered.id)).seenThroughSeq).toBe(2);
 
       const boris = await asNewUser();
+
       expect(
         await expectError(
           boris.raw('put', `/threads/${working.id}/seen`, { throughSeq: 1 }),
           404,
         ),
       ).toEqual(NOT_FOUND_BODY);
+
       expect(await boris.listThreads()).toEqual({
         threads: [],
         pinned: [],
@@ -318,6 +345,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
         counts: null,
         assistant: null,
       });
+
       expect((await annaApi.history(working.id)).seenThroughSeq).toBe(0);
     });
   });
@@ -345,12 +373,14 @@ describe('agent-platform / chat - the former conversation routes over the root s
     await answerAndWait(archived.id);
     await answerAndWait(read.id);
     await failAndWait(pinned.id);
+
     for (const [path, body] of [
       [`/threads/${archived.id}/archived`, { archived: true }],
       [`/threads/${pinned.id}/place`, { place: 'pinned' }],
       [`/threads/${read.id}/seen`, {}],
-    ] as const)
+    ] as const) {
       expect((await anna.raw('put', path, body)).status).toBe(204);
+    }
 
     const centre = (api: ChatApi) =>
       expectBody(
@@ -358,10 +388,12 @@ describe('agent-platform / chat - the former conversation routes over the root s
         200,
         ThreadListResponseSchema,
       );
+
     const rowsOf = (page: ThreadListResponse) =>
       page.threads.map(({ id, state }) => [id, state]);
 
     const before = await centre(anna);
+
     expect({ ...before, threads: rowsOf(before) }).toEqual({
       threads: [
         [waiting.id, 'waiting_for_you'],
@@ -377,6 +409,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
 
     // UC-E1: the super administrator reads an empty centre and his mark-all changes nothing of Anna's.
     const superAdmin = chatApi(harness.app, admin);
+
     expect(await centre(superAdmin)).toEqual({
       threads: [],
       pinned: null,
@@ -385,16 +418,19 @@ describe('agent-platform / chat - the former conversation routes over the root s
       counts: { waitingForYou: 0, newAnswer: 0, failed: 0 },
       assistant: null,
     });
+
     expect((await superAdmin.raw('put', '/threads/seen')).status).toBe(204);
     expect(await centre(anna)).toEqual(before);
 
     // Anna's mark-all leaves only the conversation waiting for her; the pinned failure is read in the list too.
     expect((await anna.raw('put', '/threads/seen')).status).toBe(204);
     const after = await centre(anna);
+
     expect([rowsOf(after), after.counts]).toEqual([
       [[waiting.id, 'waiting_for_you']],
       { waitingForYou: 1, newAnswer: 0, failed: 0 },
     ]);
+
     expect(
       (await anna.listThreads()).pinned?.map(({ id, state }) => [id, state]),
     ).toEqual([[pinned.id, null]]);
@@ -421,9 +457,11 @@ describe('agent-platform / chat - the former conversation routes over the root s
     expect(body.id).toMatch(UUID);
     expect(body.id).not.toBe('client-id');
     expect(body.createdAt).toBe(body.updatedAt);
+
     expect(
       (await api.listThreads()).threads.map((thread) => thread.id),
     ).toEqual([older.id]);
+
     expect(
       await expectError(api.raw('get', `/threads/${body.id}`), 404),
     ).toEqual(NOT_FOUND_BODY);
@@ -448,16 +486,19 @@ describe('agent-platform / chat - the former conversation routes over the root s
     const renamed = await api.renameThread(id, '  Q3 report  ');
 
     expect(renamed).toMatchObject({ id, title: 'Q3 report' });
+
     expect(
       (await api.listThreads()).threads.find((thread) => thread.id === id)
         ?.title,
     ).toBe('Q3 report');
+
     expect((await api.renameThread(id, longest)).title).toBe(longest);
 
     const refused = await expectError(
       api.raw('patch', `/threads/${id}`, { title: '   ' }),
       400,
     );
+
     expect(refused.errorCode).toBe('VALIDATION_FAILED');
     expect(refused.message).toEqual([expect.stringContaining('title')]);
     expect((await api.getThread(id)).title).toBe(longest);
@@ -474,7 +515,8 @@ describe('agent-platform / chat - the former conversation routes over the root s
         400,
       ),
       await expectError(api.raw('get', '/threads/a%00'), 400),
-    ])
+    ]) {
       expect(refused.errorCode).toBe('VALIDATION_FAILED');
+    }
   });
 });

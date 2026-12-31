@@ -108,8 +108,11 @@ export class TrackerTasksRepository {
       .insert(trackerTasks)
       .values(row)
       .returning();
-    if (inserted === undefined)
+
+    if (inserted === undefined) {
       throw new Error('tracker_tasks insert returned no row');
+    }
+
     return inserted;
   }
 
@@ -122,6 +125,7 @@ export class TrackerTasksRepository {
       .select()
       .from(trackerTasks)
       .where(ownedTask(id, ownerId));
+
     return row;
   }
 
@@ -134,6 +138,7 @@ export class TrackerTasksRepository {
       .select()
       .from(trackerTasks)
       .where(and(eq(trackerTasks.id, id), eq(trackerTasks.ownerId, ownerId)));
+
     return row;
   }
 
@@ -204,6 +209,7 @@ export class TrackerTasksRepository {
       .set({ ...change, updatedAt: sql`now()` })
       .where(ownedTask(id, ownerId))
       .returning();
+
     return row;
   }
 
@@ -222,6 +228,7 @@ export class TrackerTasksRepository {
       .set({ title, updatedAt: sql`now()` })
       .where(and(ownedTask(id, ownerId), eq(trackerTasks.title, initial)))
       .returning();
+
     return row;
   }
 
@@ -235,6 +242,7 @@ export class TrackerTasksRepository {
       .set({ id: sql`${trackerTasks.id}` })
       .where(eq(trackerTasks.id, id))
       .returning();
+
     return row;
   }
 
@@ -265,12 +273,14 @@ export class TrackerTasksRepository {
       .delete(trackerTasks)
       .where(ownedTask(id, ownerId))
       .returning({ id: trackerTasks.id });
+
     return deleted.length > 0;
   }
 
   /** The conversations these tasks wrote or write to, deleted ones too. */
   async conversationIds(taskIds: readonly string[]): Promise<string[]> {
     if (taskIds.length === 0) return [];
+
     const rows = await union(
       this.db.client
         .select({ id: trackerTasks.conversationId })
@@ -281,6 +291,7 @@ export class TrackerTasksRepository {
         .from(trackerTaskRuns)
         .where(inArray(trackerTaskRuns.taskId, [...taskIds])),
     );
+
     return rows.flatMap(({ id }) => (id === null ? [] : [id]));
   }
 
@@ -319,6 +330,7 @@ export class TrackerTasksRepository {
     ownerId: string,
   ): Promise<{ conversationId: string; taskId: string }[]> {
     if (conversationIds.length === 0) return [];
+
     const rows = await this.db.client
       .select({
         conversationId: trackerTaskRuns.conversationId,
@@ -333,6 +345,7 @@ export class TrackerTasksRepository {
           ownedBy(ownerId),
         ),
       );
+
     return rows.flatMap(({ conversationId, taskId }) =>
       conversationId === null ? [] : [{ conversationId, taskId }],
     );

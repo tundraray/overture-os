@@ -95,11 +95,13 @@ export function PageHeader({
   oneLine = false,
 }: PageHeaderProps) {
   const slot = useContext(PageHeaderSlotContext)?.slot ?? null;
+
   const tabParts = [
     title,
     ...parents.map((parent) => parent.title).reverse(),
     area,
   ].filter((part): part is string => part !== undefined);
+
   useDocumentTitle(pageTitle(...tabParts));
   const { useScreenTitle } = useAppPlatform();
   useScreenTitle(loading ? undefined : title);

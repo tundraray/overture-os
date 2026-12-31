@@ -10,6 +10,7 @@ export function textPart(whole: string): { text: string; cut: boolean } {
   const text = whole.replaceAll('\0', '');
   const bytes = Buffer.from(text);
   if (bytes.length <= TEXT_LIMIT_BYTES) return { text, cut: false };
+
   let start = bytes.length - TEXT_LIMIT_BYTES;
   // A character of several bytes is not cut in the middle.
   while ((bytes[start] & 0xc0) === 0x80) start++;

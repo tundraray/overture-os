@@ -81,6 +81,7 @@ function loggerDouble(): Logger {
     error: () => {},
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -93,6 +94,7 @@ function emptyDatabase(): Database {
         : query,
     apply: () => query,
   });
+
   return query as Database;
 }
 
@@ -206,18 +208,23 @@ async function agentOver(access: AccessGate, session: Session) {
   const logger = loggerDouble();
   const db = new Db(emptyDatabase());
   const model = createScriptedModel();
+
   model.script({ agent: RUN.name }, [], {
     thereafter: { text: 'answer' },
   });
+
   const audits: AuditRecord[] = [];
   let toolRuns = 0;
+
   const audit = async (entry: AuditRecord) => {
     audits.push(entry);
   };
+
   const sessionRows = new ConversationsRepository(db);
   const messageRows = new MessagesRepository(db);
   const history = new History(messageRows);
   const toolResultRows = new ToolResultsRepository(db);
+
   const stores = {
     history,
     callRecords: new CallRecords(
@@ -252,7 +259,9 @@ async function agentOver(access: AccessGate, session: Session) {
     new McpAccountsRepository(db),
     access,
   );
+
   const unread = { holdChangeOf: async () => false };
+
   const mcpCalls = new McpCalls(
     {
       callTool: async () => {
@@ -267,7 +276,7 @@ async function agentOver(access: AccessGate, session: Session) {
         key: 'tool_result_settings',
         value: {
           storeFromChars: 50_000,
-          previewChars: 2_000,
+          previewChars: 2000,
           readMaxTokens: 25_000,
         },
         updatedAt: null,
@@ -286,7 +295,9 @@ async function agentOver(access: AccessGate, session: Session) {
     },
     unread,
   );
+
   const runner = new ToolRunner(stores.callRecords, mcpCalls, unread);
+
   const modelClient = new ModelClient(
     model.turnClient,
     { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
@@ -298,17 +309,21 @@ async function agentOver(access: AccessGate, session: Session) {
     { bytesOf: async () => undefined },
     () => {},
   );
+
   const notCalled = async (): Promise<never> => {
     throw new Error('not called by these specs');
   };
+
   // `run_code` and the scripts a step may offer: a name, a description and a schema are all the model call reads.
   const notTool = {
     name: 'run_code',
     description: 'Run code.',
     argsSchema: z.object({}),
   } as unknown as AgentTool;
+
   // The specs run a conversation's root: the chat, which delegates no call and has no memory.
   const ctx = stepContext(logger);
+
   const agent = Object.assign(new ChatAgent(), {
     ...stores,
     // The start reads the session and its version.
@@ -355,6 +370,7 @@ async function agentOver(access: AccessGate, session: Session) {
       manual: false,
     },
   } as object);
+
   await agent.start(ctx);
   return {
     ctx,
@@ -450,6 +466,7 @@ describe("an agent whose model call is refused by the gate ends `failed` with th
       outcome: 'fail',
       reason: refusal.reason,
     });
+
     expect(agent.started()).toBe(0);
     expect(agent.audits).toEqual(audits);
   });
@@ -478,6 +495,7 @@ describe('the model call goes at the level of the turn, only on a model the cata
       },
     ],
   });
+
   it.each<[string, Session, readonly string[], boolean, ReasoningLevel]>([
     [
       'the turn starts on a saved level above the conversation level',

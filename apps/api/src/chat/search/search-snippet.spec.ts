@@ -11,6 +11,7 @@ const marked = ({ text, marks }: ReturnType<typeof snippetOf>): string[] =>
 
 describe('snippetOf', () => {
   const padding = 'x'.repeat(59_000);
+
   it.each([
     {
       name: 'a short fragment stays whole, «…» only from the flags',
@@ -104,6 +105,7 @@ describe('snippetOf', () => {
       continuesBefore: row.before,
       continuesAfter: row.after,
     });
+
     expect(snippet.text).toBe(text);
     expect(marked(snippet)).toEqual(words);
   });

@@ -23,9 +23,11 @@ type FakeSubscription = {
 function fakeBrowser(existingKey: string | null) {
   let made = 0;
   let subscription: FakeSubscription | null = null;
+
   const subscribeUnder = (key: string): FakeSubscription => {
     made += 1;
     const bytes = Buffer.from(key, 'base64url');
+
     const own: FakeSubscription = {
       endpoint: `https://fcm.googleapis.com/fcm/send/device-${made}`,
       options: {
@@ -40,12 +42,15 @@ function fakeBrowser(existingKey: string | null) {
       }),
       unsubscribe: async () => {
         if (subscription === own) subscription = null;
+
         return true;
       },
     };
+
     subscription = own;
     return own;
   };
+
   if (existingKey !== null) subscribeUnder(existingKey);
 
   const registration = {
@@ -58,6 +63,7 @@ function fakeBrowser(existingKey: string | null) {
       }) => subscribeUnder(applicationServerKey),
     },
   };
+
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
@@ -66,12 +72,15 @@ function fakeBrowser(existingKey: string | null) {
       getRegistration: async () => registration,
     },
   });
+
   vi.stubGlobal('PushManager', class {});
   vi.stubGlobal('Notification', { permission: 'granted' });
+
   Object.defineProperty(window, 'isSecureContext', {
     configurable: true,
     value: true,
   });
+
   return {
     subscription: () => subscription,
     dropSubscription: async () => {
@@ -86,10 +95,12 @@ function fakeBrowser(existingKey: string | null) {
  */
 function fakeServer() {
   const written: { endpoint: string; language: string }[] = [];
+
   const answer: { status: number; test: PushOutcome | 500 } = {
     status: 204,
     test: 'sent',
   };
+
   server.use(
     http.post(`${API}/api/push/test`, () =>
       answer.test === 500
@@ -107,6 +118,7 @@ function fakeServer() {
         endpoint: string;
         language: string;
       };
+
       written.push({ endpoint: body.endpoint, language: body.language });
       return answer.status === 204
         ? new HttpResponse(null, { status: 204 })
@@ -116,6 +128,7 @@ function fakeServer() {
           );
     }),
   );
+
   return { written, answer };
 }
 
@@ -320,6 +333,7 @@ describe('notifications store: device connection', () => {
     async ({ browserKey, run, result, device, subscribed, written }) => {
       const browser = fakeBrowser(browserKey);
       const api = fakeServer();
+
       const store = createNotificationsStore({
         logger: { info: vi.fn(), error: vi.fn() },
         push: pushApi,
@@ -369,6 +383,7 @@ describe('the notifications the browser allows', () => {
       configurable: true,
       value: secure,
     });
+
     if (browser === null) Reflect.deleteProperty(window, 'Notification');
     else vi.stubGlobal('Notification', { permission: browser });
 

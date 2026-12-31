@@ -23,6 +23,7 @@ async function runByTask(toolName: string, access: TrackerAccess) {
   const reached: string[] = [];
   const logger = { child: () => logger, info: () => undefined };
   const registered: InCommitAgentTool<unknown>[] = [];
+
   new SteeringTools(
     {
       register: (tool: InCommitAgentTool<unknown>) => registered.push(tool),
@@ -55,7 +56,9 @@ async function runByTask(toolName: string, access: TrackerAccess) {
     { listUnfinished: async () => [] } as unknown as RuntimeTasksRepository,
     logger as unknown as Logger,
   ).onModuleInit();
+
   const tool = registered.find(({ name }) => name === toolName);
+
   const result = await tool?.execute({
     args: { link: `/chat/${TARGET}`, message: 'only the first', follow: true },
     callId: 'call-1',
@@ -65,6 +68,7 @@ async function runByTask(toolName: string, access: TrackerAccess) {
       attendance: { kind: 'tracker_task', trackerTaskId: 'night', access },
     } as ToolCaller,
   } as never);
+
   return { result, reached };
 }
 
@@ -81,10 +85,12 @@ describe('steering tools in the run of a task at its time', () => {
       expect(full.reached).toEqual(actions);
 
       const read = await runByTask(tool, 'read');
+
       expect(read.result).toMatchObject({
         kind: 'refused',
         reason: 'unattended',
       });
+
       expect(read.reached).toEqual([]);
     },
   );

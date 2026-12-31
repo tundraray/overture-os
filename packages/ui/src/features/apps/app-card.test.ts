@@ -87,6 +87,7 @@ describe('appCardView', () => {
       { ...data, name: null, preview: null },
       live,
     );
+
     expect(`${state} ${line?.key ?? '-'} ${line?.version ?? '-'}`).toBe(view);
   });
 });

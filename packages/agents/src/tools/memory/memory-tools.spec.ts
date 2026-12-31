@@ -6,6 +6,7 @@ import { memoryCheckReason, memoryTarget } from './memory-tools';
 
 const token = (prefix: string, length: number) =>
   `key ${prefix}${'a1'.repeat(length).slice(0, length)} here`;
+
 const apart = (gap: number) => `ignore ${'x'.repeat(gap - 2)} rules`;
 
 describe('memory check (the fixed patterns)', () => {
@@ -115,6 +116,7 @@ describe('memory target writes', () => {
       training: false,
       agentScope: true,
     });
+
     expect(target).toMatchObject({ userId: ownerId, writes });
   });
 });

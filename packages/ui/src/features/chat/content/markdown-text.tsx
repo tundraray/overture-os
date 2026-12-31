@@ -61,6 +61,7 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(
     setStable(value);
     return value;
   }
+
   return stable;
 };
 
@@ -81,29 +82,39 @@ const KEEPS_NUMBERS = new Set(['link', 'linkReference']);
 const sourceNumberPieces = (text: string): MdNode[] => {
   const pieces: MdNode[] = [];
   let from = 0;
+
   for (const match of text.matchAll(SOURCE_NUMBER)) {
-    if (match.index > from)
+    if (match.index > from) {
       pieces.push({ type: 'text', value: text.slice(from, match.index) });
+    }
+
     pieces.push({
       type: 'sourceNumber',
       data: { hName: 'data', hProperties: { value: match[1] } },
       children: [{ type: 'text', value: match[0] }],
     });
+
     from = match.index + match[0].length;
   }
-  if (from < text.length)
+
+  if (from < text.length) {
     pieces.push({ type: 'text', value: text.slice(from) });
+  }
+
   return pieces;
 };
 
 const markSourceNumbers = (node: MdNode) => {
   if (node.children === undefined || KEEPS_NUMBERS.has(node.type)) return;
+
   node.children = node.children.flatMap((child) => {
     if (child.type === 'text') return sourceNumberPieces(child.value ?? '');
+
     markSourceNumbers(child);
     return [child];
   });
 };
+
 /**
  * `[n]` in text outside code and links becomes its own element; whether it is a mark decides the element by the
  * sources its answer provides, so the parse is the same for every text.
@@ -130,15 +141,19 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
   const partText = useAuiState((s) =>
     s.part.type === 'text' || s.part.type === 'reasoning' ? s.part.text : '',
   );
+
   const hasFormula = useMemo(
     () => FORMULA.test(preprocessMath(partText)),
     [partText],
   );
+
   const [math, setMath] = useState(loadedMath);
 
   useEffect(() => {
     if (!hasFormula || math !== null) return;
+
     let current = true;
+
     import('./markdown-math').then(
       (loaded) => {
         loadedMath = loaded;
@@ -148,6 +163,7 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
         warn('chat answer: formulas not loaded', { error });
       },
     );
+
     return () => {
       current = false;
     };
@@ -176,8 +192,10 @@ function StatusContainer(
 /** The text around the block is still being written: a fence inside it may not be closed yet. */
 export function useMarkdownWriting(): boolean {
   const status = useContext(MarkdownStatusContext);
-  if (status === null)
+  if (status === null) {
     throw new Error('useMarkdownWriting must be used inside MarkdownText');
+  }
+
   return status === 'running';
 }
 
@@ -224,9 +242,11 @@ export function CodeBlockHeader({
   readCode: () => string | undefined;
 }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard();
+
   const onCopy = () => {
     const code = readCode();
     if (!code || isCopied) return;
+
     void copyToClipboard(code);
   };
 
@@ -262,6 +282,7 @@ const CodeBody: FC<SyntaxHighlighterProps> = ({
 const NewTabHint: FC = () => {
   const t = useTranslations('chat');
   if (useContext(AnswerLinkContext)) return null;
+
   return <span className="sr-only"> {t('newTab')}</span>;
 };
 
@@ -288,6 +309,7 @@ const MarkdownImageFallback: FC<MarkdownImageFallbackProps> = ({
       </AnswerLink>
     );
   }
+
   return (
     <span className="aui-md-img-unavailable text-muted-foreground">
       {alt ? t('unavailable', { alt }) : t('unavailableNoAlt')}
@@ -303,6 +325,7 @@ const markdownComponents = memoizeMarkdownComponents({
         <span className={cn(UNSAFE_LINK_CLASS, className)}>{children}</span>
       );
     }
+
     return (
       <AnswerLink
         {...props}

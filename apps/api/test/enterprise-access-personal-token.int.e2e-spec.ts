@@ -53,6 +53,7 @@ const MARK = { token: 'secret_changed' };
 /** The names of the servers a model call lists as ones the user may be asked to connect. */
 function serversToConnect(call: RecordedModelCall | undefined): string[] {
   if (call === undefined) throw new Error('the model was not called');
+
   return listUnder(call, CATALOGUE_HEADINGS.servers).map(
     (line) => line.split(' — ')[0] ?? '',
   );
@@ -74,6 +75,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     await pool.query('DELETE FROM app.audit_events WHERE object_id = $1', [
       TRACKER,
     ]);
+
     await pool.query('DELETE FROM app.mcp_servers WHERE name = $1', [TRACKER]);
   };
 
@@ -85,32 +87,40 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     body?: object,
   ): Promise<Response> => {
     const response = await apiRequest(harness.app, session, method, path, body);
+
     answers.push(
       JSON.stringify({ path, status: response.status, body: response.text }),
     );
+
     return response;
   };
+
   const connections = async (session: Session): Promise<McpConnection[]> =>
     expectBody(
       call(session, 'get', '/mcp/connections'),
       200,
       z.array(McpConnectionSchema),
     );
+
   const saveToken = (session: Session, token: string) =>
     call(session, 'put', `/mcp/connections/${TRACKER}/token`, { token });
+
   /** A new personal token of the fixture account; its earlier token stops working. */
   const issue = async (account: string): Promise<string> => {
     const token = await harness.fixture.control.personalToken(account);
     secrets.set(`token #${secrets.size} of ${account}`, token);
     return token;
   };
+
   const storedToken = async (ownerId: string): Promise<string | null> => {
     const { rows } = await database.pool.query<{ access_token: string | null }>(
       'SELECT access_token FROM app.mcp_accounts WHERE server = $1 AND owner_id = $2',
       [TRACKER, ownerId],
     );
+
     return rows[0]?.access_token ?? null;
   };
+
   const tokenAudit = async (
     actors: readonly string[],
   ): Promise<TokenAudit[]> => {
@@ -119,15 +129,19 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         WHERE kind = 'mcp_token_changed' AND object_id = $1 AND actor = ANY($2::text[]) ORDER BY at, id`,
       [TRACKER, actors],
     );
+
     return rows;
   };
+
   /** The accounts of the tracker calls the fixture received after `from` earlier ones. */
   const trackerAccounts = (from: number): string[] =>
     readFixtureLog(harness.fixtureLog.callLog)
       .filter((entry) => entry.source === 'tracker')
       .slice(from)
       .map((entry) => entry.account);
+
   const trackerCallCount = () => trackerAccounts(0).length;
+
   const allowTracker = (session: Session) =>
     grantTo(
       harness.app,
@@ -135,11 +149,13 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       { userId: session.id },
       { effect: 'allow', target: { kind: 'server', server: TRACKER } },
     );
+
   const user = async (): Promise<ChatApi> => {
     const api = await setup.newUser();
     userIds.push(api.session.id);
     return api;
   };
+
   /** The conversation's view once `until` holds; the view is kept for the scan. */
   const viewWhen = async (
     api: ChatApi,
@@ -151,24 +167,29 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     answers.push(JSON.stringify(view));
     return view;
   };
+
   const answered = (view: ConversationView) =>
     view.entries.some(
       (entry) => entry.kind === 'model_answer' && entry.content.text === DONE,
     );
+
   /** A new conversation of `api` whose message carries `marker`; returns its id. */
   const startChat = async (api: ChatApi, marker: string): Promise<string> => {
     const { id } = await api.createThread();
     await api.send(id, marker);
     return id;
   };
+
   /** One conversation whose chat calls the tracker once and answers; returns its view. */
   const searchOnce = async (api: ChatApi, marker: string) => {
     replies.on(marker, { text: DONE }, [
       { calls: [{ tool: SEARCH, args: { status: 'open' } }] },
     ]);
+
     const id = await startChat(api, marker);
     return viewWhen(api, id, answered, `the tracker call of ${marker}`);
   };
+
   const openConnectCard = (view: ConversationView) =>
     view.decisions.find(
       (decision) =>
@@ -179,21 +200,26 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
   beforeAll(async () => {
     database = createDatabase({ connectionString: databaseUrl(), poolMax: 2 });
     await deleteRunRows(database.pool);
+
     harness = await createTestApp({
       workers: true,
       captureLog: true,
       mcpServers: [],
     });
+
     harness.model.completeText({ text: 'Personal token conversation' });
     replies = chatReplies(harness.model);
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-pt-admin-${randomUUID().slice(0, 8)}`,
     );
+
     userIds.push(admin.id);
     setup = await conversationsSetup(harness.app, admin);
     // The administrator registers the server with his own token: it becomes his account.
     const adminToken = await issue('admin');
+
     await expectBody(
       call(admin, 'post', '/admin/mcp-servers', {
         name: TRACKER,
@@ -212,11 +238,13 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     } finally {
       await harness?.close();
       await deleteRunRows(database.pool);
+
       await removeRunRows(database.pool, {
         models: setup === undefined ? [] : [setup.model],
         roles: setup === undefined ? [] : [setup.roleId],
         users: userIds,
       });
+
       await database.close();
     }
   }, TEST_TIMEOUT_MS);
@@ -240,6 +268,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       const borisToken = await issue('boris');
       expect((await saveToken(anna.session, annaToken)).status).toBe(204);
       expect((await saveToken(boris.session, borisToken)).status).toBe(204);
+
       // Then: Anna's list says connected, with no value
       expect(await connections(anna.session)).toEqual([
         {
@@ -260,11 +289,13 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
 
       // When: Boris sends Anna's token with his own session
       expect((await saveToken(boris.session, annaToken)).status).toBe(204);
+
       // Then: it went to Boris's account only; Anna's account and her calls are unchanged
       expect([
         await storedToken(anna.session.id),
         await storedToken(boris.session.id),
       ]).toEqual([annaToken, annaToken]);
+
       const afterBoris = trackerCallCount();
       await searchOnce(anna, 'PT-UC1 anna second');
       expect(trackerAccounts(afterBoris)).toEqual(['anna']);
@@ -305,6 +336,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
     async () => {
       const gleb = await user();
       const dina = await user();
+
       const connectCall = {
         calls: [{ tool: CONNECT_SERVER_TOOL, args: { server: TRACKER } }],
       };
@@ -312,40 +344,48 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       // When: Gleb (no right) has a turn, in which the model calls `connect_server` for the server anyway
       const glebTurn = replies.on('PT-E1 gleb', { text: DONE }, [connectCall]);
       const glebThread = await startChat(gleb, 'PT-E1 gleb');
+
       const glebView = await viewWhen(
         gleb,
         glebThread,
         answered,
         "Gleb's turn",
       );
+
       // Then: the server is not among those he may connect, the call is refused, no card
       expect(serversToConnect(glebTurn.calls[0])).not.toContain(TRACKER);
+
       expect(
         toolResultsOf(glebView, CONNECT_SERVER_TOOL).map((result) => [
           result.outcome,
           result.refusalReason,
         ]),
       ).toEqual([['refused', 'no_access']]);
+
       expect(glebView.decisions).toEqual([]);
 
       // When: Gleb saves a token; Then: 404 as for a missing server, nothing stored
       const glebResponse = await saveToken(gleb.session, await issue('gleb'));
+
       expect([
         glebResponse.status,
         ApiErrorSchema.parse(glebResponse.body).errorCode,
       ]).toEqual([404, 'MCP_SERVER_NOT_FOUND']);
+
       expect(await storedToken(gleb.session.id)).toBeNull();
 
       // Given: Dina has the right, her model asks to connect, and her card waits
       await allowTracker(dina.session);
       const dinaTurn = replies.on('PT-E1 dina', { text: DONE }, [connectCall]);
       const dinaThread = await startChat(dina, 'PT-E1 dina');
+
       const waiting = await viewWhen(
         dina,
         dinaThread,
         (view) => openConnectCard(view) !== undefined,
         "Dina's connection card",
       );
+
       expect(serversToConnect(dinaTurn.calls[0])).toContain(TRACKER);
       const card = openConnectCard(waiting);
       if (card === undefined) throw new Error('no connection card');
@@ -357,20 +397,24 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         { userId: dina.session.id },
         { kind: 'server', server: TRACKER },
       );
+
       const decided = await call(
         dina.session,
         'post',
         `/decisions/${card.decisionId}`,
         { approve: true, token: await issue('dina') },
       );
+
       // Then: 404, no account, the card still open
       expect([
         decided.status,
         ApiErrorSchema.parse(decided.body).errorCode,
       ]).toEqual([404, 'MCP_SERVER_NOT_FOUND']);
+
       expect(await storedToken(dina.session.id)).toBeNull();
       const after = await dina.history(dinaThread);
       answers.push(JSON.stringify(after));
+
       expect(
         after.decisions.find(
           (decision) => decision.decisionId === card.decisionId,
@@ -397,28 +441,35 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         { calls: [{ tool: CONNECT_SERVER_TOOL, args: { server: TRACKER } }] },
         { calls: [{ tool: SEARCH, args: { status: 'open' } }] },
       ]);
+
       const cardThread = await startChat(vera, 'PT-E3 card');
+
       const waiting = await viewWhen(
         vera,
         cardThread,
         (view) => openConnectCard(view) !== undefined,
         "Vera's connection card",
       );
+
       const card = openConnectCard(waiting);
       if (card === undefined) throw new Error('no connection card');
+
       const decided = await call(
         vera.session,
         'post',
         `/decisions/${card.decisionId}`,
         { approve: true, token: await issue('vera') },
       );
+
       expect(decided.status).toBe(200);
+
       const connected = await viewWhen(
         vera,
         cardThread,
         answered,
         "Vera's call after the card",
       );
+
       expect(
         toolResultsOf(connected, 'search_tickets').map(
           (result) => result.outcome,
@@ -427,18 +478,23 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
 
       // When: the server rejects her token on the next call, and she answers its connection card «Not now»
       await harness.fixture.control.revokePersonalToken('vera');
+
       replies.on('PT-E3 rejected', { text: DONE }, [
         { calls: [{ tool: SEARCH, args: { status: 'open' } }] },
       ]);
+
       const rejectedThread = await startChat(vera, 'PT-E3 rejected');
+
       const asked = await viewWhen(
         vera,
         rejectedThread,
         (view) => openConnectCard(view) !== undefined,
         'the connection card of the rejected call',
       );
+
       const callCard = openConnectCard(asked);
       if (callCard === undefined) throw new Error('no connection card');
+
       expect(
         (
           await call(
@@ -449,12 +505,14 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
           )
         ).status,
       ).toBe(200);
+
       const rejected = await viewWhen(
         vera,
         rejectedThread,
         answered,
         'the end of the rejected call',
       );
+
       expect(
         toolResultsOf(rejected, 'search_tickets').map((result) => [
           result.outcome,
@@ -466,14 +524,17 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
           expect.stringContaining('The user refused to sign in.'),
         ],
       ]);
+
       expect(await storedToken(vera.session.id)).toBeNull();
 
       // When: she saves a new token from the list, and a save fails its schema check
       expect((await saveToken(vera.session, await issue('vera'))).status).toBe(
         204,
       );
+
       const oversized = `oversized-token-${randomUUID()}`;
       secrets.set('oversized token', oversized);
+
       expect(
         (await saveToken(vera.session, oversized.padEnd(4097, 'x'))).status,
       ).toBe(400);
@@ -481,11 +542,13 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
       // Then: no known value anywhere
       const owners = userIds;
       const pool = database.pool;
+
       const audit = await pool.query<{ row: unknown }>(
         `SELECT to_jsonb(a) AS row FROM app.audit_events a
           WHERE object_id = $1 OR actor = ANY($2::text[])`,
         [TRACKER, owners],
       );
+
       const history = await pool.query<{ row: unknown }>(
         `SELECT to_jsonb(m) AS row FROM app.messages m
            JOIN app.conversations c ON c.id = m.conversation_id WHERE c.owner_id = ANY($1::uuid[])
@@ -499,6 +562,7 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
            JOIN app.runtime_tasks t ON t.task_id = i.recipient_id WHERE t.owner_id = ANY($1::uuid[])`,
         [owners],
       );
+
       const places: Record<string, string> = {
         log: harness.log.join('\n'),
         audit: JSON.stringify(audit.rows),
@@ -506,12 +570,15 @@ describe('enterprise-access / personal-token - API integration (real AppModule +
         history: JSON.stringify(history.rows),
         'model requests': JSON.stringify(harness.model.calls),
       };
+
       const leaks = Object.entries(places).flatMap(([place, text]) =>
         [...secrets]
           .filter(([, value]) => text.includes(value))
           .map(([label]) => `${label} in ${place}`),
       );
+
       expect(leaks).toEqual([]);
+
       // Then: the audit of Vera's card save, the server's rejection and her list save carries only the mark
       expect(
         (await tokenAudit([vera.session.id, 'system'])).map((row) => [

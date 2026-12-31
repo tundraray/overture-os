@@ -124,23 +124,30 @@ export async function createRuntimeHarness(
     dbPoolMax: 4,
     ...options.config,
   };
+
   const sink = memorySink();
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const app = await Test.createTestingModule({
     imports: runtimeModules(logger, databaseUrl(), config),
   })
     .overrideProvider(CLOCK)
     .useValue(options.clock ?? systemClock)
     .compile();
+
   const db = app.get<Database>(DATABASE);
   const runtimeDb = app.get(Db);
   await ensureHandlerRowsTable(runtimeDb);
   const handlers = app.get(HandlerRegistry);
-  for (const handler of options.handlers)
+
+  for (const handler of options.handlers) {
     handlers.register(boundToDb(handler, runtimeDb));
+  }
+
   const workers = app.get(RuntimeWorkers);
   // The context's start runs `onApplicationBootstrap`, which starts the workers; held workers
   // start by `start()`. `close()` runs the shutdown hooks either way.

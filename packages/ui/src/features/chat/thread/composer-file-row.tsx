@@ -27,9 +27,11 @@ export function useAttachFiles(
 ): AttachAction | null {
   const { composerSeed, currentUser, announcer } = useShellServices();
   const { uploadFile, logger } = useAppPlatform();
+
   const attach = useCallback(
     (files: readonly File[]) => {
       if (target === undefined || files.length === 0) return;
+
       const tiles = attachFiles({
         composerSeed,
         target,
@@ -38,15 +40,18 @@ export function useAttachFiles(
         uploadFile,
         logger,
       });
+
       const { announce } = announcer.getState();
       const [first] = tiles;
-      if (tiles.length === 1 && first !== undefined)
+      if (tiles.length === 1 && first !== undefined) {
         announce('announce.fileAttached', { name: first.file.name });
-      else if (tiles.length > 1)
+      } else if (tiles.length > 1) {
         announce('announce.filesAttached', { count: tiles.length });
+      }
     },
     [announcer, composerSeed, currentUser, logger, target, uploadFile],
   );
+
   return target === undefined ? null : attach;
 }
 

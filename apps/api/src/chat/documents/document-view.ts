@@ -62,6 +62,7 @@ export function toDocument(
 ): Document {
   const { agentId, version, writer, person, proposal, ...shown } =
     toDocumentSummary(item, item.rootId);
+
   const reader = {
     ...shown,
     text: item.text,
@@ -70,12 +71,15 @@ export function toDocument(
       name: personName(item.ownerName, item.ownerEmail),
     },
   };
-  if (access === 'view' || access === 'comment')
+
+  if (access === 'view' || access === 'comment') {
     return {
       ...reader,
       access,
       writing: shown.writing && proposal === null && writer !== null,
     };
+  }
+
   const editor = {
     ...reader,
     version,
@@ -84,7 +88,9 @@ export function toDocument(
     proposal,
     proposalText: item.proposalText,
   };
+
   if (access === 'edit') return { ...editor, access };
+
   return {
     ...editor,
     access,

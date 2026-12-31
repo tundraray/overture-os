@@ -46,6 +46,7 @@ export class NestLoggerAdapter implements LoggerService {
     optionalParams: unknown[],
   ): void {
     const { context, rest } = splitContext(optionalParams);
+
     this.logger[level](
       ...toRecord(message, { ...contextField(context), ...extraField(rest) }),
     );
@@ -57,9 +58,11 @@ export class NestLoggerAdapter implements LoggerService {
       optionalParams.length === 1 && isStack(optionalParams[0])
         ? { context: undefined, rest: optionalParams }
         : splitContext(optionalParams);
+
     const [stack, ...extra] = rest;
     const stackField = typeof stack === 'string' ? { stack } : {};
     const remaining = typeof stack === 'string' ? extra : rest;
+
     this.logger.error(
       ...toRecord(message, {
         ...contextField(context),
@@ -75,8 +78,10 @@ function splitContext(params: unknown[]): {
   rest: unknown[];
 } {
   const last = params.at(-1);
-  if (typeof last === 'string')
+  if (typeof last === 'string') {
     return { context: last, rest: params.slice(0, -1) };
+  }
+
   return { rest: params };
 }
 
@@ -98,7 +103,9 @@ function extraField(rest: unknown[]): LogFields {
  */
 function toRecord(message: unknown, fields: LogFields): [string, LogFields] {
   if (typeof message === 'string') return [message, fields];
-  if (message instanceof Error)
+  if (message instanceof Error) {
     return [withoutQueryParams(message).message, { ...fields, error: message }];
+  }
+
   return ['', { ...fields, value: message }];
 }

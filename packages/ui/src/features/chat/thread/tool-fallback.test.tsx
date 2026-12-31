@@ -49,6 +49,7 @@ const AUTH_REQUIRED: ToolCallArtifact = {
 describe('ToolFallback', () => {
   it('an auth_required call shows «sign-in needed», a line with a link to /account and no result block', async () => {
     const user = userEvent.setup();
+
     const props: ComponentProps<typeof ToolFallback> = {
       type: 'tool-call',
       toolCallId: 'c1',
@@ -63,11 +64,13 @@ describe('ToolFallback', () => {
       resume: vi.fn(),
       respondToApproval: vi.fn<() => Promise<void>>(),
     };
+
     render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
     const trigger = screen.getByRole('button', {
       name: /^search_issues: sign-in needed/,
     });
+
     // The line is visible while the block is still collapsed.
     const line = screen.getByText(
       (_, element) =>
@@ -75,14 +78,17 @@ describe('ToolFallback', () => {
         element.textContent ===
           'Connect your backoffice account in “My access”',
     );
+
     expect(
       within(line).getByRole('link', { name: 'My access' }),
     ).toHaveAttribute('href', '/account');
 
     await user.click(trigger);
+
     expect(
       screen.getByRole('region', { name: 'Arguments' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
   });
 
@@ -111,6 +117,7 @@ describe('ToolFallback', () => {
         resume: vi.fn(),
         respondToApproval: vi.fn<() => Promise<void>>(),
       };
+
       render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
       expect(
@@ -118,6 +125,7 @@ describe('ToolFallback', () => {
           "The task isn't allowed to do this — there was no one to approve it",
         ),
       ).toBeInTheDocument();
+
       expect(screen.queryByText(/Not saved:/)).toBeNull();
       expect(screen.queryByText('The platform refused the call')).toBeNull();
     },
@@ -168,6 +176,7 @@ describe('ToolFallback', () => {
     'a $toolName call that ended $outcome reads its outcome word',
     async ({ toolName, outcome, server, approval, trigger }) => {
       const result = 'The user approved these steps.';
+
       const props: ComponentProps<typeof ToolFallback> = {
         type: 'tool-call',
         toolCallId: 'c3',
@@ -183,14 +192,17 @@ describe('ToolFallback', () => {
         resume: vi.fn(),
         respondToApproval: vi.fn<() => Promise<void>>(),
       };
+
       render(<ToolFallback {...props} />, { wrapper: ShellServicesProvider });
 
       const button = screen.getByRole('button', { name: trigger });
       expect(button).toBeInTheDocument();
+
       if (outcome === 'unknown') {
         expect(
           screen.getByText(/Check the external system before trying again/),
         ).toBeVisible();
+
         await userEvent.setup().click(button);
         expect(screen.getByRole('region', { name: 'Arguments' })).toBeVisible();
         expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
@@ -216,6 +228,7 @@ describe('ToolFallback', () => {
     },
   ])('$name', async ({ sources, trigger: name, firstBlock }) => {
     const user = userEvent.setup();
+
     const source = (callId: string, number: number) => ({
       type: 'source',
       id: `${callId}:${number}`,
@@ -224,10 +237,12 @@ describe('ToolFallback', () => {
       callId,
       number,
     });
+
     store.parts = [
       ...Array.from({ length: sources }, (_, index) => source('c4', index + 1)),
       source('other', 9),
     ];
+
     render(
       <ToolFallback
         type="tool-call"
@@ -250,9 +265,11 @@ describe('ToolFallback', () => {
     expect(screen.queryByRole('region', { name: 'Sources' })).toBeNull();
 
     await user.click(trigger);
+
     const regions = screen
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label'));
+
     expect(regions[0]).toBe(firstBlock);
     expect(screen.queryByRole('link', { name: /Runbook 9/ })).toBeNull();
   });

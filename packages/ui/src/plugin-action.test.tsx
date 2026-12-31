@@ -35,6 +35,7 @@ const ACTION = {
   plugin: { key: 'old_notes', name: 'Old notes' },
   title: 'Add note',
 };
+
 const CALL = {
   callId: 'c1',
   tool: 'plugin__old_notes__add_note',
@@ -49,15 +50,18 @@ const folderCall = (action: string, args: Record<string, unknown>) => ({
   server: null,
   args,
 });
+
 const FOLDER_ACTION = {
   plugin: { key: 'project_folder', name: 'Project folder' },
   title: 'Action',
 };
+
 const WRITE = folderCall('write_file', {
   path: 'totals.csv',
   replace: 'Sales,1200',
   text: 'Sales,1340',
 });
+
 const RUN = folderCall('run_program', { command: 'python report.py' });
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];
@@ -71,6 +75,7 @@ function renderRow(
   },
 ) {
   const { call, action } = called;
+
   const view = conversationView({
     entries: [
       {
@@ -86,10 +91,13 @@ function renderRow(
       }),
     ],
   });
+
   const part = feedMessages(feedViewOf(view))
     .flatMap(({ content }) => (typeof content === 'string' ? [] : content))
     .find((candidate) => candidate.type === 'tool-call');
+
   if (part === undefined) throw new Error('no tool call in the feed');
+
   render(
     <ToolBlock
       callId={part.toolCallId}
@@ -113,9 +121,11 @@ describe("a plugin action's row", () => {
     expect(screen.queryByText(/plugin__/)).toBeNull();
 
     await userEvent.setup().click(row);
+
     expect(screen.getByRole('region', { name: 'Arguments' })).toHaveTextContent(
       'Check the gateway',
     );
+
     expect(screen.getByRole('region', { name: 'Result' })).toHaveTextContent(
       'Added',
     );
@@ -131,9 +141,11 @@ describe("a plugin action's row", () => {
       refusalReason: reason,
       text: null,
     });
+
     expect(
       screen.getByRole('button', { name: /^Add note: refused/ }),
     ).toHaveAttribute('aria-expanded', 'false');
+
     expect(screen.getByText(text)).toBeVisible();
   });
 
@@ -162,6 +174,7 @@ describe("a plugin action's row", () => {
           action: FOLDER_ACTION,
         },
       );
+
       expect(screen.getByText(text)).toBeVisible();
     },
   );
@@ -204,8 +217,10 @@ describe("a plugin action's row", () => {
   ] as const)('$name opens as what it is', async ({ call, result, shown }) => {
     renderRow(result, { call, action: FOLDER_ACTION });
     await userEvent.setup().click(screen.getByRole('button'));
-    for (const [name, text] of Object.entries(shown))
+
+    for (const [name, text] of Object.entries(shown)) {
       expect(screen.getByRole('region', { name })).toHaveTextContent(text);
+    }
   });
 });
 
@@ -214,6 +229,7 @@ it('the catalogue names an action and a plugin before the recorded names', () =>
   const tools = {
     plugin__project_folder__add_note: { title: 'Добавить заметку', args: {} },
   };
+
   expect(
     pluginActionTitle(tools, {
       pluginKey: 'project_folder',
@@ -221,6 +237,7 @@ it('the catalogue names an action and a plugin before the recorded names', () =>
       title: 'Add note',
     }),
   ).toBe('Добавить заметку');
+
   expect(
     pluginName(
       { project_folder: 'Папка проекта' },

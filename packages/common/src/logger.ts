@@ -41,6 +41,7 @@ const REDACTED = '[redacted]';
 const MAX_STRING_BYTES = 16 * 1024;
 // Shorter values collide with ordinary words (`agent`); such secrets are still redacted by field name.
 const MIN_SECRET_VALUE_LENGTH = 8;
+
 const SECRET_FIELD_NAMES = new Set([
   'password',
   'secret',
@@ -90,8 +91,11 @@ export function rememberSecret(value: string): void {
  */
 export function maskSecrets(text: string): string {
   let masked = text;
-  for (const secret of rememberedSecrets)
+
+  for (const secret of rememberedSecrets) {
     masked = masked.replaceAll(secret, REDACTED);
+  }
+
   return masked;
 }
 
@@ -100,12 +104,14 @@ export function createLogger(options: LoggerOptions): Logger {
 
   function emit(level: LogLevel, message: string, fields: LogFields): void {
     if (LEVEL_ORDER[level] < minOrder) return;
+
     const record: LogRecord = {
       time: new Date().toISOString(),
       level,
       message: cleanString(message),
       fields: cleanFields(expandErrorField(fields)),
     };
+
     for (const sink of options.sinks) sink.write(record);
   }
 
@@ -114,6 +120,7 @@ export function createLogger(options: LoggerOptions): Logger {
       (level: LogLevel) =>
       (message: string, fields?: LogFields): void =>
         emit(level, message, { ...bound, ...fields });
+
     return {
       debug: at('debug'),
       info: at('info'),
@@ -128,6 +135,7 @@ export function createLogger(options: LoggerOptions): Logger {
 
 function expandErrorField(fields: LogFields): LogFields {
   if (!('error' in fields)) return fields;
+
   return { ...fields, error: expandError(fields.error, new Set()) };
 }
 
@@ -141,15 +149,24 @@ const FAILED_QUERY = 'Failed query: ';
  * error); any other value as it is. Every logged error passes here.
  */
 export function withoutQueryParams<T>(error: T): T | Error {
-  if (!(error instanceof Error) || !('params' in error) || !('query' in error))
+  if (
+    !(error instanceof Error) ||
+    !('params' in error) ||
+    !('query' in error)
+  ) {
     return error;
+  }
+
   const header = `${error.name}: ${error.message}`;
+
   const frames = error.stack?.startsWith(header)
     ? error.stack.slice(header.length)
     : '';
+
   const safe = new Error(`${FAILED_QUERY}${String(error.query)}`, {
     cause: error.cause,
   });
+
   safe.name = error.name;
   safe.stack = `${safe.name}: ${safe.message}${frames}`;
   return safe;
@@ -162,8 +179,10 @@ export function withoutQueryParams<T>(error: T): T | Error {
  */
 export function errorText(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
-  if ('params' in error && 'query' in error)
+  if ('params' in error && 'query' in error) {
     return error.cause instanceof Error ? error.cause.message : 'Failed query';
+  }
+
   return error.message;
 }
 
@@ -173,6 +192,7 @@ export function errorText(error: unknown): string {
  */
 export function withoutQueryParamsText(message: string): string {
   if (!message.startsWith(FAILED_QUERY)) return message;
+
   return message.split('\nparams: ', 1)[0] ?? message;
 }
 
@@ -180,15 +200,19 @@ export function withoutQueryParamsText(message: string): string {
 function expandError(thrown: unknown, seen: Set<unknown>): LogFields {
   const value = withoutQueryParams(thrown);
   if (!(value instanceof Error)) return { message: String(value) };
+
   seen.add(thrown).add(value);
+
   const expanded: LogFields = {
     name: value.name,
     message: value.message,
     stack: value.stack,
   };
+
   if (value.cause !== undefined && !seen.has(value.cause)) {
     expanded.cause = expandError(value.cause, seen);
   }
+
   return expanded;
 }
 
@@ -202,12 +226,16 @@ function cleanValue(value: unknown, seen: WeakSet<object>): unknown {
   // A date has no own fields; `toJSON` gives its ISO string, or null for an invalid date.
   if (value instanceof Date) return value.toJSON();
   if (seen.has(value)) return '[circular]';
+
   seen.add(value);
   if (Array.isArray(value)) return value.map((item) => cleanValue(item, seen));
+
   const cleaned: LogFields = {};
+
   for (const [key, item] of Object.entries(value)) {
     cleaned[key] = isSecretFieldName(key) ? REDACTED : cleanValue(item, seen);
   }
+
   return cleaned;
 }
 
@@ -218,10 +246,12 @@ function cleanString(text: string): string {
 function truncate(text: string): string {
   const bytes = new TextEncoder().encode(text);
   if (bytes.length <= MAX_STRING_BYTES) return text;
+
   // stream: true holds back a code point split at the cut, so only whole characters are kept.
   const kept = new TextDecoder().decode(bytes.subarray(0, MAX_STRING_BYTES), {
     stream: true,
   });
+
   const keptBytes = new TextEncoder().encode(kept).length;
   return `${kept}…[truncated ${bytes.length - keptBytes} bytes]`;
 }

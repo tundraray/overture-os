@@ -9,5 +9,6 @@ export async function strictThenLoose<
 ): Promise<{ readonly rows: Row[]; readonly loose: boolean }> {
   const rows = await read(input);
   if (rows.length > 0 || !mayRetry) return { rows, loose: input.loose };
+
   return { rows: await read({ ...input, loose: true }), loose: true };
 }

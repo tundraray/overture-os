@@ -37,6 +37,7 @@ export function FileTab({
   const download = useFileDownload();
   const t = useTranslations('chat.files');
   const lineOf = useFileLine();
+
   const { status, data } = useResource<FilePreview | null>(
     async () => {
       const { files } = await apiClient.listThreadFiles(threadId);
@@ -44,14 +45,17 @@ export function FileTab({
       if (file === undefined) return null;
       if (file.kind === 'image') return { file, text: null };
       if (file.kind !== 'text') return null;
+
       return { file, text: await apiClient.readFileText(fileId) };
     },
     `${threadId}:${fileId}`,
     'files',
   );
+
   const failure = <TabClosed text={t('openFailed')} onClose={onClose} />;
   if (status === 'error' || data === null) return failure;
   if (data === undefined) return <TabLoading label={t('tab.opening')} />;
+
   const { file, text } = data;
   return (
     <FileView

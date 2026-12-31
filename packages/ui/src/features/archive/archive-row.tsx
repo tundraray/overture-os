@@ -65,10 +65,13 @@ export function ArchiveRow({
   const at = 'at' in entry ? entry.at : entry.updatedAt;
   const where = useWhere(match);
   const { project, mark } = useProjectOfMatch(match);
+
   const found =
     where && match?.snippet ? { where, snippet: match.snippet } : null;
+
   const label = entry.title ?? t('thread.untitled');
   const date = formatListTime(format, entry.archivedAt ?? at, now);
+
   const name =
     found === null
       ? t('archive.rowName', { title: label + mark, date })
@@ -83,8 +86,10 @@ export function ArchiveRow({
   // A match inside the conversation leaves focus to the found place.
   const open = (event: MouseEvent<HTMLAnchorElement>): void => {
     if (match !== null) onOpenMatch(match);
-    if (event.detail === 0 || (match !== null && match.place !== 'title'))
+    if (event.detail === 0 || (match !== null && match.place !== 'title')) {
       return;
+    }
+
     focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
   };
 

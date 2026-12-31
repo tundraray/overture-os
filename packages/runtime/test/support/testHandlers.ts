@@ -60,12 +60,15 @@ export interface Gate {
 export function createGate(): Gate {
   let markReached: () => void = () => undefined;
   let markOpen: () => void = () => undefined;
+
   const reached = new Promise<void>((resolve) => {
     markReached = resolve;
   });
+
   const opened = new Promise<void>((resolve) => {
     markOpen = resolve;
   });
+
   return {
     reached,
     open: () => markOpen(),
@@ -74,11 +77,14 @@ export function createGate(): Gate {
       return new Promise<void>((resolve, reject) => {
         const onAbort = () =>
           reject(new Error(`step left the gate: ${String(signal.reason)}`));
+
         if (signal.aborted) {
           onAbort();
           return;
         }
+
         signal.addEventListener('abort', onAbort, { once: true });
+
         void opened.then(() => {
           signal.removeEventListener('abort', onAbort);
           resolve();
@@ -102,6 +108,7 @@ export function createGateBook(): GateBook {
         gate = createGate();
         gates.set(key, gate);
       }
+
       return gate;
     },
   };
@@ -193,6 +200,7 @@ export function boundToDb(handler: TaskHandler, db: Db): TaskHandler {
         const result = await handler.step(ctx);
         const { commit } = result;
         if (!commit) return result;
+
         return {
           ...result,
           commit: (effects) => handlerDb.run(db, () => commit(effects)),
@@ -209,10 +217,12 @@ export function boundToDb(handler: TaskHandler, db: Db): TaskHandler {
 export function writeHandlerRow(ctx: StepContext, note: string | null) {
   return async () => {
     const db = handlerDb.getStore();
-    if (!db)
+    if (!db) {
       throw new Error(
         'writeHandlerRow called outside a handler bound by boundToDb',
       );
+    }
+
     await db.client.execute(sql`
       INSERT INTO ${sql.raw(HANDLER_ROWS_TABLE)} (task_id, step_no, attempt, resumed_after_loss, note)
       SELECT task_id, ${ctx.stepNo}, attempt, ${ctx.resumedAfterLoss}, ${note}
@@ -224,15 +234,19 @@ export function writeHandlerRow(ctx: StepContext, note: string | null) {
 export function scriptedHandler(options: ScriptedHandlerOptions): TaskHandler {
   const { type, steps, note, seen } = options;
   if (steps.length === 0) throw new Error(`Handler ${type} has no steps`);
+
   return {
     type,
     inputSchema: z.record(z.string(), z.unknown()),
     async step(ctx: StepContext): Promise<StepResult> {
       const scripted = steps[Math.min(ctx.stepNo, steps.length - 1)];
       seen?.push(viewOf(ctx));
-      if (scripted.gate)
+
+      if (scripted.gate) {
         await scripted.gate.pass(scripted.deaf ? DEAF_SIGNAL : ctx.signal);
+      }
       if (scripted.outcome === 'throw') throw scripted.error;
+
       const writeRow = writeHandlerRow(ctx, note ?? null);
       if (scripted.outcome === 'ask') {
         const { kind, payload } = scripted;
@@ -244,6 +258,7 @@ export function scriptedHandler(options: ScriptedHandlerOptions): TaskHandler {
           },
         };
       }
+
       return { ...outcomeOf(scripted), commit: writeRow };
     },
   };
@@ -276,14 +291,19 @@ export function awaitingParentHandler(
     async step(ctx: StepContext): Promise<StepResult> {
       seen?.push(viewOf(ctx));
       const group = groups[ctx.stepNo];
-      if (!group)
+      if (!group) {
         return { outcome: 'wait', commit: writeHandlerRow(ctx, null) };
+      }
+
       return {
         outcome: 'wait',
         commit: async (effects) => {
           const ids: string[] = [];
-          for (const child of group)
+
+          for (const child of group) {
             ids.push(await effects.spawn({ ...child, awaited: true }));
+          }
+
           // Set, not pushed: a repeated commit transaction overwrites what a rolled-back one left.
           spawned?.set(ctx.stepNo, ids);
           await writeHandlerRow(ctx, AWAITED_SPAWNED_NOTE)();

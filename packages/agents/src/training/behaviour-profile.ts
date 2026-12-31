@@ -58,7 +58,7 @@ export interface BehaviourProfile {
 /** A value's text with object keys sorted, so the same arguments in another key order are one call. */
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value !== null && typeof value === 'object')
+  if (value !== null && typeof value === 'object') {
     return `{${Object.keys(value)
       .sort()
       .map(
@@ -66,6 +66,8 @@ function canonical(value: unknown): string {
           `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`,
       )
       .join(',')}}`;
+  }
+
   return JSON.stringify(value) ?? 'undefined';
 }
 
@@ -75,11 +77,13 @@ function counted<T>(
   key: (item: T) => string,
 ): { first: T; times: number }[] {
   const groups = new Map<string, { first: T; times: number }>();
+
   for (const item of items) {
     const found = groups.get(key(item));
     if (found === undefined) groups.set(key(item), { first: item, times: 1 });
     else found.times += 1;
   }
+
   return [...groups.values()].sort((a, b) => b.times - a.times);
 }
 
@@ -93,9 +97,13 @@ export function behaviourProfile(
   runs: readonly ProfiledRun[],
 ): BehaviourProfile {
   const errors = noErrors();
-  for (const { profile } of runs)
-    for (const kind of Object.keys(errors) as (keyof typeof errors)[])
+
+  for (const { profile } of runs) {
+    for (const kind of Object.keys(errors) as (keyof typeof errors)[]) {
       errors[kind] += profile.errors[kind];
+    }
+  }
+
   return {
     repeatedCalls: counted(calls, (call) =>
       canonical([call.conversation, call.server, call.tool, call.args]),

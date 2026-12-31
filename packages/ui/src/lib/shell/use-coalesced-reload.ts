@@ -14,12 +14,15 @@ export function useCoalescedReload(
   subscribe: (request: () => void) => readonly (() => void)[],
 ): void {
   const read = useEffectEvent(reload);
+
   useEffect(() => {
     // `reload` only starts reads; it never rejects, so the runner never hands a rejection on.
     const runner = createCoalescedRunner(async () => read(), {
       minIntervalMs: REREAD_INTERVAL_MS,
     });
+
     const unsubscribers = subscribe(() => void runner.request());
+
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe();
       runner.cancel();

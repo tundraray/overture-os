@@ -28,24 +28,29 @@ export function useArchiveThread(): (row: ArchivedRow) => Promise<boolean> {
       // The library's item: `updateCustom` returns the list adapter's promise (typed `void`), which settles once the
       // server has answered.
       const item = aui.threads.item({ id: row.id });
+
       const custom =
         item.getState().custom ??
         (row.remoteId === undefined
           ? undefined
           : listAdapter.createdCustom(row.remoteId));
+
       try {
         // oxlint-disable-next-line typescript/await-thenable
         await item.updateCustom({
           ...custom,
           archivedAt: new Date().toISOString(),
         });
+
         return true;
       } catch (error) {
-        if (!isApiRequestError(error))
+        if (!isApiRequestError(error)) {
           logger.error('[web-shell] thread archive failed', {
             threadId: row.id,
             ...describeApiError(error),
           });
+        }
+
         return false;
       }
     },

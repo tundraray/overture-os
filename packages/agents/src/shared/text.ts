@@ -1,5 +1,5 @@
 function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff;
+  return code >= 0xd8_00 && code <= 0xdb_ff;
 }
 
 /** `end` moved back by one when the character before it is the first half of a surrogate pair. */
@@ -28,6 +28,7 @@ export const STORED_RESULT_MARK = '[stored result]';
 /** A tool error cut to `maxChars` with a note of how many characters were cut. */
 export function cutText(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
+
   const end = safeEnd(text, maxChars);
   return `${text.slice(0, end)}\nresult cut by ${text.length - end} characters`;
 }
@@ -38,12 +39,14 @@ export function maskValue(
   mask: (text: string) => string,
 ): unknown {
   if (typeof value === 'string') return mask(value);
-  if (Array.isArray(value))
+  if (Array.isArray(value)) {
     return value.map((item: unknown) => maskValue(item, mask));
+  }
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => [key, maskValue(item, mask)]),
     );
   }
+
   return value;
 }

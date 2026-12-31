@@ -25,6 +25,7 @@ export function claimSends(
   held: Pick<DelayedMessageRow, 'refusal'> | undefined,
 ): boolean {
   if (held === undefined) return false;
+
   return source === 'now' || held.refusal === null;
 }
 
@@ -44,10 +45,12 @@ export async function shownDelayed(
     createdAt: row.createdAt.toISOString(),
     refusal: SendRefusalSchema.nullable().parse(row.refusal),
   }));
+
   const shown = await shownMessages.refs(
     ownerId,
     messages.flatMap(({ mentions }) => mentions),
   );
+
   return messages.map((message) => ({
     ...message,
     mentions: message.mentions.map(shown),

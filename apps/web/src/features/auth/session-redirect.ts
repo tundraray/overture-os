@@ -14,6 +14,7 @@ export function redirectToLogin(
 ): void {
   const reason =
     code === IdentityErrorCode.ACCOUNT_DISABLED ? 'disabled' : 'expired';
+
   location.assign(
     loginPath({ reason, next: `${location.pathname}${location.search}` }),
   );

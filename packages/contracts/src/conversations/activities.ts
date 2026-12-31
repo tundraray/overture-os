@@ -31,6 +31,7 @@ const ActivityTimeSchema = TrackerTaskSummarySchema.pick({
   paused: true,
   lastRefusal: true,
 }).extend({ when: TrackerWhenSchema });
+
 export type ActivityTime = z.infer<typeof ActivityTimeSchema>;
 
 /** A row of the list. */

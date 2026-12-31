@@ -30,6 +30,7 @@ async function readFileText(fileId: string): Promise<string> {
     path: fileContentUrl(fileId),
     limit: TEXT_PREVIEW_BYTES,
   });
+
   // A streaming decode holds back an unfinished last character instead of replacing it.
   return decodeFilePreview(bytes);
 }

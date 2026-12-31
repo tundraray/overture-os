@@ -26,12 +26,14 @@ describe('ConnectCard', () => {
   it('«Connect» sends the token only in the decision and empties the field whatever the outcome; «Not now» declines', async () => {
     const sent: DecisionRequest[] = [];
     const state = { refuse: true };
+
     const onDecide = async (decision: DecisionRequest): Promise<void> => {
       // What leaves the card must pass the contract as it is.
       expect(DecisionRequestSchema.parse(decision)).toEqual(decision);
       sent.push(decision);
       if (state.refuse) throw new Error('404 MCP_SERVER_NOT_FOUND');
     };
+
     const feed = createFeedStore({
       source: { kind: 'agent', agentId: 'a1' },
       // The card takes only its conversation from the feed.
@@ -41,8 +43,10 @@ describe('ConnectCard', () => {
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     await feed.load();
     const user = userEvent.setup();
+
     render(
       <FeedProvider feed={feed}>
         <WaitingFrameContext.Provider
@@ -74,6 +78,7 @@ describe('ConnectCard', () => {
       </FeedProvider>,
       { wrapper: ShellServicesProvider },
     );
+
     const field = screen.getByLabelText('Personal token tracker');
     const connect = screen.getByRole('button', { name: 'Connect' });
 
@@ -88,6 +93,7 @@ describe('ConnectCard', () => {
     await user.click(connect);
     expect(sent).toEqual([{ approve: true, token: TOKEN }]);
     expect(field).toHaveValue('');
+
     expect(
       await screen.findByText(
         "Couldn't connect tracker. Paste the token again.",
@@ -110,6 +116,7 @@ describe('ConnectCard', () => {
     const begin = vi.fn(async () => {});
     const cancel = vi.fn();
     const onDecide = vi.fn(async () => {});
+
     const request = confirmation({
       decisionId: 'oauth1',
       kind: AGENTS_CONNECT_CONFIRMATION,
@@ -119,6 +126,7 @@ describe('ConnectCard', () => {
         mode: 'oauth',
       },
     });
+
     function card(pending: boolean) {
       return (
         <WaitingFrameContext.Provider
@@ -140,11 +148,14 @@ describe('ConnectCard', () => {
         </WaitingFrameContext.Provider>
       );
     }
+
     const user = userEvent.setup();
     const { rerender } = render(card(false));
+
     await user.click(
       screen.getByRole('button', { name: 'Sign in to tracker' }),
     );
+
     expect(begin).toHaveBeenCalledOnce();
     rerender(card(true));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));

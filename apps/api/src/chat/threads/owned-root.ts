@@ -13,7 +13,9 @@ export async function ownedRoot(
   const root = isUuid(threadId)
     ? await conversationOps.root(threadId, ownerId)
     : undefined;
+
   if (root === undefined) throw httpError('THREAD_NOT_FOUND');
+
   return root;
 }
 
@@ -27,7 +29,9 @@ export async function ownedOrdinaryRoot(
   ownerId: string,
 ): Promise<RootSession> {
   const root = await ownedRoot(conversationOps, threadId, ownerId);
-  if (root.type === ASSISTANT_TASK_TYPE)
+  if (root.type === ASSISTANT_TASK_TYPE) {
     throw httpError('ASSISTANT_CONVERSATION');
+  }
+
   return root;
 }

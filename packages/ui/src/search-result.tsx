@@ -37,18 +37,22 @@ const TITLE_LEAD = 8;
  */
 export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   const first = marks[0];
-  if (first === undefined || first.start <= TITLE_VISIBLE_START)
+  if (first === undefined || first.start <= TITLE_VISIBLE_START) {
     return { text, marks };
+  }
+
   const lead = first.start - TITLE_LEAD;
   const space = text.lastIndexOf(' ', lead);
   // A word that would push the found one out of sight again is left out whole: the title starts at the next word.
   const next = text.indexOf(' ', lead);
+
   const cut =
     space >= first.start - TITLE_VISIBLE_START
       ? space + 1
       : next !== -1 && next < first.start
         ? next + 1
         : first.start;
+
   const shift = cut - 1;
   return {
     text: `…${text.slice(cut)}`,
@@ -63,12 +67,14 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
 export function useWhere(match: ConversationMatch | null): string | null {
   const t = useTranslations('shell.search');
   if (!match || match.place === 'title') return null;
+
   const tool = match.tool ?? '';
   if (match.agent !== null) {
     return match.place === 'tool_result'
       ? t('atAgentToolResult', { name: match.agent.name, tool })
       : t('atAgent', { name: match.agent.name });
   }
+
   return match.place === 'tool_result'
     ? t('inToolResult', { tool })
     : t('inMessage');
@@ -96,17 +102,22 @@ export function useMatchText(match: ConversationMatch, now: Date) {
   const format = useFormatter();
   const where = useWhere(match);
   const { project, mark } = useProjectOfMatch(match);
+
   const title = conversationName({
     id: match.threadId,
     title: match.title,
   });
+
   const listTime = formatListTime(format, match.at, now);
   const archived = match.archivedAt !== null;
+
   const date = archived
     ? t('search.archivedDate', { date: listTime })
     : listTime;
+
   const nameTitle =
     (archived ? t('search.archivedTitle', { title }) : title) + mark;
+
   const name =
     where === null || match.snippet === null
       ? t('search.titleMatchName', { title: nameTitle, date: listTime })
@@ -116,6 +127,7 @@ export function useMatchText(match: ConversationMatch, now: Date) {
           date: listTime,
           snippet: match.snippet.text,
         });
+
   return { title, date, project, where, name };
 }
 
@@ -131,6 +143,7 @@ export function SearchResult({
   link: ReactElement;
 }) {
   const { title, date, project, where, name } = useMatchText(match, now);
+
   const row = useRender({
     defaultTagName: 'button',
     render: link,
@@ -177,5 +190,6 @@ export function SearchResult({
       ),
     },
   });
+
   return <li>{row}</li>;
 }

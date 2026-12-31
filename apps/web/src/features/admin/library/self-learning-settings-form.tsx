@@ -70,6 +70,7 @@ function vectorStoreBodyOf({
   qdrantApiKey,
 }: SelfLearningSettingsValues): VectorStoreBody {
   if (vectorStore === 'postgres') return { store: vectorStore };
+
   return {
     store: vectorStore,
     qdrant: { url: qdrantUrl.trim(), ...typedKey(qdrantApiKey) },
@@ -91,10 +92,13 @@ function vectorStoreMoved(
 async function save(values: SelfLearningSettingsValues): Promise<void> {
   const numberOf = (field: NumberField): number => {
     const value = parseDecimal(values[field]);
-    if (value === null)
+    if (value === null) {
       throw new Error(`Self-learning settings: ${field} was sent unchecked`);
+    }
+
     return value;
   };
+
   await adminApi.selfLearning.save({
     memoryIndexTokens: numberOf('memoryIndexTokens'),
     trainingCapUsd: numberOf('trainingCapUsd'),
@@ -122,6 +126,7 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
   async function run(): Promise<void> {
     setError(null);
     setRunning(true);
+
     try {
       setStartedAt((await adminApi.selfLearning.runReview()).startedAt);
     } catch (cause) {
@@ -129,6 +134,7 @@ function NightlyReviewRun({ lastStartedAt }: { lastStartedAt: string | null }) {
         logEvent: 'admin: nightly review',
         logger,
       });
+
       if (refusal !== null) setError(refusal.text);
     } finally {
       setRunning(false);
@@ -227,6 +233,7 @@ function VectorStoreFields({
 export function SelfLearningSettingsForm() {
   const t = useTranslations('admin.library.selfLearning');
   const reviewHintId = useId();
+
   const settings = useResource(
     adminApi.selfLearning.get,
     'self-learning:settings',

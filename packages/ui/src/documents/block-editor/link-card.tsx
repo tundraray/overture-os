@@ -44,6 +44,7 @@ export function LinkCard({
       onClose={menus.close}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
+
         event.preventDefault();
         event.stopPropagation();
         menus.close();
@@ -96,12 +97,14 @@ function AddressForm({
   const inputRef = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState(false);
   useEffect(() => inputRef.current?.select(), []);
+
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     const address = typedHref(inputRef.current?.value ?? '');
     if (address === undefined) setRefused(true);
     else onSubmit(address);
   };
+
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-1">
       <Input

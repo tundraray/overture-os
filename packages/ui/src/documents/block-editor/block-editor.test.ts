@@ -18,15 +18,18 @@ const TABLE = `| Hour | Errors |
 |15:00|  12  |
 | 16:00 | 3 |
 `;
+
 const LIST = `*  Payment gate
 *  Mail queue
    * Letters
 *  Reports
 `;
+
 const NUMBERS = `1. First
 2. Second
 3. Third
 `;
+
 const CHART = `- Errors by hour
   \`\`\`inline-vis title="Errors"
   <div>
@@ -40,12 +43,15 @@ const VISUAL = '~~~inline-vis title="Errors"\n<div>\n\n   chart</div>\n~~~';
 /** Moves a block of the document to another place among them. */
 function moveTo(view: EditorView, from: number, to: number): void {
   const pos = view.state.doc.resolve(0).posAtIndex(from);
+
   const tr = moveBlock(
     view.state,
     { pos, node: view.state.doc.child(from) },
     to,
   );
+
   if (tr === null) throw new Error('the block did not move');
+
   view.dispatch(tr);
 }
 
@@ -53,13 +59,16 @@ function moveTo(view: EditorView, from: number, to: number): void {
 function press(view: EditorView, character: string): void {
   const { from, to } = view.state.selection;
   const insertion = () => view.state.tr.insertText(character, from, to);
+
   const taken = view.someProp('handleTextInput', (handle) =>
     handle(view, from, to, character, insertion),
   );
+
   if (!taken) view.dispatch(insertion());
 }
 
 const nothing = (): void => {};
+
 const typing =
   (after: string, typed: string) =>
   (view: EditorView): void =>
@@ -188,6 +197,7 @@ const cases: [
       replaceSaved('Zero\n\nOne\n\nTwo\n\nThree\n');
       const dragged = blocks.dragged();
       if (dragged === null) throw new Error('the dragged block is lost');
+
       blocks.drop(dragged, 0);
     },
     'Two\n\nZero\n\nOne\n\nThree\n',

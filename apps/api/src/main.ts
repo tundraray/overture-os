@@ -15,9 +15,11 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
   });
+
   app.useLogger(app.get(NestLoggerAdapter));
   configureApp(app);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 4000);
 }
+
 await bootstrap();

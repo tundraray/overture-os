@@ -55,6 +55,7 @@ export function modelListView({
   query: string;
 }): ModelListView {
   const folded = foldForMatch(query.trim());
+
   const matching = rows
     .filter(
       (row) =>
@@ -63,24 +64,31 @@ export function modelListView({
         foldForMatch(row.model).includes(folded),
     )
     .sort(byPlace);
+
   const lead =
     matching.find(
       (row) => row.model === selected && row.unavailable !== null,
     ) ?? null;
+
   const rest = matching.filter((row) => row !== lead);
   // While a query is typed the pinned row hides, so the first match is highlighted and Enter picks it.
   const shownPinned = folded === '' ? pinned : null;
-  if (rows.length <= SHORT_LIST_MAX)
+  if (rows.length <= SHORT_LIST_MAX) {
     return {
       mode: 'short',
       pinned: shownPinned,
       rows: lead === null ? rest : [lead, ...rest],
     };
+  }
+
   const groups = new Map<string, ModelListRow[]>();
+
   for (const row of [...rest].sort(
     (a, b) => providerOf(a).localeCompare(providerOf(b)) || byPlace(a, b),
-  ))
+  )) {
     groups.set(providerOf(row), [...(groups.get(providerOf(row)) ?? []), row]);
+  }
+
   return {
     mode: 'search',
     pinned: shownPinned,

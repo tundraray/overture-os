@@ -41,10 +41,12 @@ const item = (
 function walk(items: ThreadListItem[], size: number): string[][] {
   const pages: string[][] = [];
   let cursor: AttentionCursor | undefined;
+
   for (;;) {
     const page = attentionPage(items, cursor, size);
     pages.push(page.threads.map((thread) => thread.id));
     if (page.nextCursor === null) return pages;
+
     cursor = decodeAttentionCursor(page.nextCursor);
   }
 }
@@ -83,6 +85,7 @@ describe('the notification centre page', () => {
     },
   ])('$name', ({ size, pages }) => {
     expect(walk(MIXED, size)).toEqual(pages.map((ids) => ids.map(uuidOf)));
+
     expect(attentionPage(MIXED, undefined, size).counts).toEqual({
       waitingForYou: 2,
       newAnswer: 3,
@@ -94,6 +97,7 @@ describe('the notification centre page', () => {
     const listCursor = Buffer.from(
       JSON.stringify({ u: 1, i: uuidOf(1) }),
     ).toString('base64url');
+
     expect(() => decodeAttentionCursor(listCursor)).toThrow(
       expect.objectContaining({
         response: expect.objectContaining({ errorCode: 'INVALID_CURSOR' }),

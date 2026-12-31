@@ -55,6 +55,7 @@ export function AssistantSection({
     const name = value.trim();
     setFailed(false);
     setSaving(true);
+
     try {
       await userApi.saveAssistantName(name);
       logger.info('account: assistant name saved');
@@ -66,6 +67,7 @@ export function AssistantSection({
         'account: assistant name save failed',
         describeApiError(cause),
       );
+
       setFailed(true);
       announcer.getState().announce('account.assistant.saveFailed');
     } finally {

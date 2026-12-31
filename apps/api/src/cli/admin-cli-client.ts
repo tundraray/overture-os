@@ -50,6 +50,7 @@ export function stepFailed(
   const details = [answer.error?.errorCode, answer.error?.reason]
     .filter(Boolean)
     .join(' ');
+
   return new Error(`${step} answered ${answer.status} ${details}`.trim());
 }
 
@@ -58,6 +59,7 @@ async function answerOf(response: Response): Promise<ApiAnswer> {
     response.status === 204
       ? undefined
       : await response.json().catch(() => undefined);
+
   const error = response.ok ? undefined : ApiErrorSchema.safeParse(body).data;
   return { status: response.status, body, error };
 }
@@ -89,12 +91,16 @@ export async function signIn(
     headers: { 'content-type': 'application/json', origin: frontendOrigin() },
     body: JSON.stringify({ login, password }),
   });
+
   if (response.status !== 204) throw await failure('Sign-in', response);
+
   const cookie = response.headers
     .getSetCookie()
     .map((setCookie) => setCookie.split(';')[0] ?? '')
     .find((pair) => pair.startsWith(`${SESSION_COOKIE}=`));
+
   if (cookie === undefined) throw new Error('Sign-in set no session cookie');
+
   return {
     cookie,
     request: async (method, path, body) =>

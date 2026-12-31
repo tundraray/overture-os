@@ -13,10 +13,12 @@ const child = (status: string, trackerTaskIds?: readonly string[]) => ({
   status,
   input: trackerTaskIds === undefined ? {} : { trackerTaskIds },
 });
+
 const REPORT = {
   kind: 'child_finished',
   payload: { taskId: AGENT, status: 'completed', durationMs: 1 },
 };
+
 const message = (trackerTaskId?: string) => ({
   kind: 'user_message',
   payload: trackerTaskId === undefined ? {} : { trackerTaskId },
@@ -37,6 +39,7 @@ interface Case {
 async function answeredTasks(given: Case): Promise<string[]> {
   const { runs, openedBy, children = [], waiting = [] } = given;
   const answered: string[] = [];
+
   const news = new ConversationNews(
     {
       followedByAssistant: async () => false,
@@ -63,6 +66,7 @@ async function answeredTasks(given: Case): Promise<string[]> {
     { change: async () => undefined },
     createLogger({ sinks: [], minLevel: 'error' }),
   );
+
   await news.answered({ rootId: ROOT, ownerId: 'anna', answerSeq: 7 });
   return answered;
 }

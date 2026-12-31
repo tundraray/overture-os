@@ -55,6 +55,7 @@ type EditState = {
 };
 
 const threadIdOf = (state: FeedState) => selectThreadId(state.view);
+
 const editableSeqOf = (s: AssistantState) =>
   isComposerMessage(s.message.metadata.custom) ? feedSeqOf(s.message.id) : null;
 
@@ -63,14 +64,17 @@ const EditContext = createContext<EditState | null>(null);
 /** Holds which message of the open conversation is edited; another conversation starts with none. */
 export function MessageEditProvider({ children }: { children: ReactNode }) {
   const threadId = useFeedSelector(threadIdOf, null);
+
   const [editing, setEditing] = useState<{
     threadId: string | null;
     seq: number | null;
     restoreFocusSeq: number | null;
   }>({ threadId, seq: null, restoreFocusSeq: null });
+
   // The shell keeps one Thread for every conversation: a switch drops the field of the previous one.
-  if (editing.threadId !== threadId)
+  if (editing.threadId !== threadId) {
     setEditing({ threadId, seq: null, restoreFocusSeq: null });
+  }
 
   const state: EditState = {
     editingSeq: editing.seq,
@@ -85,13 +89,16 @@ export function MessageEditProvider({ children }: { children: ReactNode }) {
     focusRestored: () =>
       setEditing((current) => ({ ...current, restoreFocusSeq: null })),
   };
+
   return <EditContext.Provider value={state}>{children}</EditContext.Provider>;
 }
 
 function useEditState(): EditState {
   const state = useContext(EditContext);
-  if (state === null)
+  if (state === null) {
     throw new Error('MessageEdit used outside MessageEditProvider');
+  }
+
   return state;
 }
 
@@ -106,11 +113,13 @@ export function EditMessageButton() {
 
   useEffect(() => {
     if (!shown || restoreFocusSeq !== seq) return;
+
     ref.current?.focus();
     focusRestored();
   }, [shown, seq, restoreFocusSeq, focusRestored]);
 
   if (!shown) return null;
+
   return (
     <TooltipIconButton
       ref={ref}
@@ -128,6 +137,7 @@ export function EditableUserMessage({ children }: { children: ReactNode }) {
   const threadId = useFeedSelector(threadIdOf, null);
   const { editingSeq } = useEditState();
   if (seq === null || seq !== editingSeq) return children;
+
   return threadId === null ? null : (
     <MessageEditField threadId={threadId} seq={seq} />
   );
@@ -152,6 +162,7 @@ function MessageEditField({
   const materialNote = useMaterialNote(material);
   const { close } = useEditState();
   const [text, setText] = useState(initialText);
+
   // the original's pills; one is removed with «✕», none is added here.
   // A closed one names nothing, so it is not among them.
   const [pills, setPills] = useState(() =>
@@ -159,6 +170,7 @@ function MessageEditField({
       ref.id === null ? [] : [{ ref, title }],
     ),
   );
+
   const [sending, setSending] = useState(false);
   const [materialClosed, setMaterialClosed] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -169,6 +181,7 @@ function MessageEditField({
   useEffect(() => {
     const field = fieldRef.current;
     if (field === null) return;
+
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
   }, []);
@@ -176,11 +189,14 @@ function MessageEditField({
   const trimmed = text.trim();
   // The branch takes the message's files itself: the edit sends only the text, empty when the message has files.
   const empty = trimmed === '' && !hasFiles;
+
   const submit = async (): Promise<void> => {
     if (empty || sending) return;
+
     setSending(true);
     setMaterialClosed(false);
     const screen = screenOf(panel.getState(), threadId);
+
     const edit: NonNullable<ForkRequest['edit']> = {
       seq,
       text: trimmed,
@@ -189,9 +205,11 @@ function MessageEditField({
       ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
       ...(screen !== undefined && { screen }),
     };
+
     const opened = await openBranch(threadId, { edit }, () =>
       setMaterialClosed(true),
     );
+
     // A refusal keeps the field with its text (a refused branch); the branch replaces the screen otherwise.
     setSending(false);
     if (opened) close(false);
@@ -234,6 +252,7 @@ function MessageEditField({
                 setPills((current) =>
                   current.filter((other) => other !== pill),
                 );
+
                 fieldRef.current?.focus();
               }}
             />

@@ -69,6 +69,7 @@ export function failedCall(error: unknown): CallOutcome {
   if (error instanceof ZodError) return errorOf('invalid_call');
   if (!isApiRequestError(error)) return errorOf('other');
   if (error.kind === 'network') return errorOf('network');
+
   switch (error.code) {
     case 'RECORD_NOT_FOUND':
       return { kind: 'unavailable' };
@@ -86,13 +87,15 @@ export function failedCall(error: unknown): CallOutcome {
         reason.success &&
         (reason.data === 'timeout' || reason.data === 'memory') &&
         error.timeoutSeconds !== undefined
-      )
+      ) {
         return {
           kind: 'limit',
           reason: reason.data,
           timeoutSeconds: error.timeoutSeconds,
         };
+      }
       if (reason.data === 'crashed') return errorOf('crashed');
+
       return typeof error.text === 'string' && error.text !== ''
         ? { kind: 'error', reason: { text: error.text } }
         : errorOf('function_failed');
@@ -115,8 +118,10 @@ export function failedCall(error: unknown): CallOutcome {
 /** The outcome of a call the route answered: an MCP tool's result with `isError` is an error with its text. */
 export function succeededCall(value: unknown, tool: boolean): CallOutcome {
   if (!tool) return OK;
+
   const result = McpAppToolResultSchema.safeParse(value);
   if (!result.success || result.data.isError !== true) return OK;
+
   const text = result.data.content
     .flatMap((part) =>
       typeof part === 'object' &&
@@ -127,6 +132,7 @@ export function succeededCall(value: unknown, tool: boolean): CallOutcome {
         : [],
     )
     .join('\n');
+
   return text === ''
     ? errorOf('tool_failed')
     : { kind: 'error', reason: { text } };
@@ -180,10 +186,13 @@ export function blockState({
     .filter((query) => !query.loading)
     .map((query) => query.outcome)
     .filter(isFailure);
-  if (failures.length > 0)
+
+  if (failures.length > 0) {
     return failures.reduce((worst, failure) =>
       SEVERITY[failure.kind] > SEVERITY[worst.kind] ? failure : worst,
     );
+  }
+
   const pending = queries.some(
     (query) =>
       query.loading ||
@@ -191,9 +200,12 @@ export function blockState({
       query.outcome.kind === 'unavailable' ||
       query.outcome.kind === 'consent_required',
   );
+
   if (pending && !shown) return { kind: 'loading' };
+
   const kind =
     values.length > 0 && values.every(isEmptyValue) ? 'empty' : 'data';
+
   return {
     kind,
     reloading: queries.some(

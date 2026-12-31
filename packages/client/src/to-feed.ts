@@ -154,6 +154,7 @@ export function joinWindowMarks(
   pages: readonly (ConversationView | AgentPageView)[],
 ): FeedView {
   if (view.kind !== 'thread') return view;
+
   return { ...view, ...windowMarks(view, pages) };
 }
 
@@ -183,6 +184,7 @@ export function feedViewOf(page: ConversationView | AgentPageView): FeedView {
       grantedTools: page.grantedTools,
     };
   }
+
   return {
     kind: 'agent',
     hasOlder: page.hasOlder,
@@ -395,6 +397,7 @@ export function launchOf({
   artifact,
 }: Pick<ToolCallOf, 'artifact'>): LaunchData | null {
   if (!isJsonObject(artifact)) return null;
+
   const ids = artifact['agentIds'];
   const reports = artifact['reports'];
   return Array.isArray(ids) &&
@@ -625,6 +628,7 @@ export function feedFileOf(part: {
   readonly type: string;
 }): FileSummary | null {
   if (part.type !== 'file') return null;
+
   return (
     FileSummarySchema.safeParse({
       id: Reflect.get(part, 'data'),
@@ -671,13 +675,17 @@ function recordNameOf(
   cards: readonly LibraryRecordCard[],
 ): string | null {
   if (!isRecordTool(call.tool)) return null;
+
   const written = stringField(call.args, 'name');
   if (written !== undefined) return written;
+
   const recordId = stringField(call.args, 'recordId');
+
   const card =
     recordId === undefined
       ? undefined
       : cards.findLast((c) => c.recordId === recordId);
+
   return (card?.next ?? card?.previous)?.name ?? null;
 }
 
@@ -736,6 +744,7 @@ function toolCallPart(
 ): FeedToolCallPart {
   const progress = toolProgress(call, result, decision, fileNames);
   const agentIds = launchedIdsOf(call, inherited);
+
   const artifact: ToolCallArtifact = {
     ...progress.artifact,
     ...(agentIds.length === 0 ? {} : { agentIds }),
@@ -747,6 +756,7 @@ function toolCallPart(
     ...(firstTaskListCall && { firstTaskListCall: true }),
     ...(steps !== undefined && { steps }),
   };
+
   return {
     type: 'tool-call',
     toolCallId: call.callId,
@@ -795,17 +805,22 @@ export function mcpAppCallOf(
   let call: AnswerToolCall | undefined;
   let answer: { createdAt: string; seq: number } = { createdAt: '', seq: 0 };
   let result: ToolResult | undefined;
+
   for (const entry of entries) {
     if (entry.kind === 'model_answer' && call === undefined) {
       call = entry.content.toolCalls.find(
         (candidate) => candidate.callId === callId,
       );
+
       answer = entry;
     }
-    if (entry.kind === 'tool_result' && entry.content.callId === callId)
+    if (entry.kind === 'tool_result' && entry.content.callId === callId) {
       result = entry.content;
+    }
   }
+
   if (call === undefined || result === undefined) return null;
+
   const part = toolCallPart(call, result, {
     answeredAt: answer.createdAt,
     fileNames: fileNamesOf(entries),
@@ -813,6 +828,7 @@ export function mcpAppCallOf(
     inherited: false,
     firstTaskListCall: false,
   });
+
   return part.mcp === undefined ? null : part;
 }
 
@@ -827,6 +843,7 @@ export function documentCardOf(
   feedKind: FeedView['kind'] | null,
 ): DocumentPartData | NewDocumentData | null {
   if (feedKind !== 'thread') return null;
+
   return createdDocumentCard(
     call.args,
     call.artifact,
@@ -910,11 +927,13 @@ function noticeLineOf(
   content: NoticeContent,
   createdAt: string,
 ): DataPart | null {
-  if (content.trainingRound !== undefined)
+  if (content.trainingRound !== undefined) {
     return {
       name: FEED_PART.trainingRound,
       data: { createdAt, result: content.trainingRound },
     };
+  }
+
   const { missingReport } = content;
   return missingReport === undefined
     ? null
@@ -937,36 +956,47 @@ function testRunCardsOf(
   const cards = new Map<string, TestRunCard[]>();
   const { training } = view;
   if (training?.run == null) return cards;
+
   const rounds = training.run.rounds.map((round, index) => ({
     ...round,
     number: index + 1,
   }));
+
   if (view.kind === 'thread' && !training.isRoot) {
     const launch = launchCalls.get(training.trainingId);
-    if (launch !== undefined && rounds.length > 0)
+    if (launch !== undefined && rounds.length > 0) {
       cards.set(launch, [
         { key: 'test-run-first', first: true, last: true, rounds },
       ]);
+    }
+
     return cards;
   }
+
   const asked = rounds.filter((round) => round.requested);
+
   const place = (callId: string, card: TestRunCard) =>
     cards.set(callId, [...(cards.get(callId) ?? []), card]);
+
   const [first] = rounds;
-  if (first !== undefined)
+  if (first !== undefined) {
     place(first.startCallId, {
       key: 'test-run-first',
       first: true,
       last: asked.length === 0,
       rounds: rounds.filter((round) => !round.requested),
     });
-  for (const [index, round] of asked.entries())
+  }
+
+  for (const [index, round] of asked.entries()) {
     place(round.startCallId, {
       key: `test-run-${round.number}`,
       first: false,
       last: index === asked.length - 1,
       rounds: [round],
     });
+  }
+
   return cards;
 }
 
@@ -990,12 +1020,15 @@ function trainingCardsOf(
   results: ReadonlyMap<string, ToolResult>,
 ): TrainingCards {
   const training = view.kind === 'thread' ? view.training : null;
-  if (training === null || training.testRun || !training.isRoot)
+  if (training === null || training.testRun || !training.isRoot) {
     return { start: null, byCall: new Map() };
+  }
+
   const cards: { callId: string | null; result: TrainingRound | null }[] =
     view.hasOlder ? [] : [{ callId: null, result: null }];
+
   for (const entry of entries) {
-    if (entry.kind === 'model_answer')
+    if (entry.kind === 'model_answer') {
       cards.push(
         ...entry.content.toolCalls
           .filter(
@@ -1006,15 +1039,20 @@ function trainingCardsOf(
           )
           .map((call) => ({ callId: call.callId, result: null })),
       );
+    }
+
     const last = cards.at(-1);
     if (
       entry.kind === 'notice' &&
       entry.content.trainingRound !== undefined &&
       last !== undefined
-    )
+    ) {
       last.result = entry.content.trainingRound;
+    }
   }
+
   const latest = training.round ?? cards.length;
+
   const data = cards.map(({ callId, result }, index) => ({
     callId,
     card: {
@@ -1024,6 +1062,7 @@ function trainingCardsOf(
       result,
     },
   }));
+
   return {
     start: data.find(({ callId }) => callId === null)?.card ?? null,
     byCall: new Map(
@@ -1042,8 +1081,10 @@ function savedRecordOf(
   decision: Confirmation | undefined,
   result: ToolResult | undefined,
 ): ChipRecord | null {
-  if (decision?.resolution?.approve !== true || result?.outcome !== 'success')
+  if (decision?.resolution?.approve !== true || result?.outcome !== 'success') {
     return null;
+  }
+
   const card = recordCardOf(decision);
   return card?.next == null
     ? null
@@ -1068,12 +1109,15 @@ function agentReportsOf(
   inheritedThrough: number,
 ): Map<string, AgentReports> {
   const reports = new Map<string, AgentReports>();
+
   for (const entry of entries) {
     if (entry.kind !== 'child_report') continue;
+
     const { agentId, text, toolCalls, durationMs } = entry.content;
     const documents = reports.get(agentId)?.documents ?? [];
     const document = reportDocumentOf(entry, inheritedThrough);
     if (document !== null) documents.push(document);
+
     reports.set(agentId, {
       documents,
       last: {
@@ -1085,6 +1129,7 @@ function agentReportsOf(
       },
     });
   }
+
   return reports;
 }
 
@@ -1119,6 +1164,7 @@ function draftParts(draft: Draft): FeedPart[] {
     const answeredAt = [draft.textAt, ...draft.calls.map((call) => call.at)]
       .filter((at): at is number => at !== null && at >= reasoningAt)
       .sort((a, b) => a - b)[0];
+
     parts.push({
       type: 'reasoning',
       id: 'draft',
@@ -1137,8 +1183,10 @@ function draftParts(draft: Draft): FeedPart[] {
       // The model writes its text before its calls.
       ...(draft.calls.length > 0 && { status: { type: 'complete' } }),
     };
+
     parts.push(text);
   }
+
   parts.push(...draft.calls.map(draftCallPart));
   return parts;
 }
@@ -1260,30 +1308,40 @@ function appBuildGroups(parts: readonly FeedPart[]): AppBuildGroup[] {
   const groups: AppBuildGroup[] = [];
   const byApp = new Map<string, AppBuildGroup>();
   let creating: AppBuildGroup | null = null;
+
   for (const part of parts) {
-    if (part.type !== 'tool-call' || !APP_BUILD_TOOLS.has(part.toolName))
+    if (part.type !== 'tool-call' || !APP_BUILD_TOOLS.has(part.toolName)) {
       continue;
+    }
+
     const artifact = artifactOf(part);
     if (artifact.server != null) continue;
+
     const editedId =
       part.toolName === EDIT_APP_TOOL ? (editedAppId(part) ?? null) : null;
+
     const savedId = artifact.app?.appId ?? null;
     const knownId = editedId ?? savedId;
+
     let group: AppBuildGroup | undefined =
       (knownId === null ? undefined : byApp.get(knownId)) ??
       (part.toolName === CREATE_APP_TOOL ? (creating ?? undefined) : undefined);
+
     if (group === undefined) {
       group = { appId: null, calls: [] };
       groups.push(group);
       if (part.toolName === CREATE_APP_TOOL) creating = group;
     }
+
     group.calls.push(part);
+
     if (knownId !== null && group.appId === null) {
       group.appId = knownId;
       byApp.set(knownId, group);
     }
     if (group === creating && savedId !== null) creating = null;
   }
+
   return groups;
 }
 
@@ -1299,21 +1357,28 @@ function appBuildOfGroup(
         artifact.outcome === 'refused' &&
         artifact.refusalReason !== 'invalid_arguments',
     )
-  )
+  ) {
     return null;
+  }
+
   let name: string | null = null;
   let saved: AppBuildData['saved'] = null;
+
   for (const [index, call] of calls.entries()) {
     name = stringField(call.args, 'name') ?? name;
     const { outcome, app } = outcomes[index];
-    if (outcome === 'success' && app !== undefined)
+    if (outcome === 'success' && app !== undefined) {
       saved = { version: app.version, edited: call.toolName === EDIT_APP_TOOL };
+    }
   }
+
   const last = outcomes.at(-1)!;
+
   const answered =
     last.outcome != null &&
     last.outcome !== 'interrupted' &&
     (last.outcome !== 'success' || last.app !== undefined);
+
   const stage: AppBuildStage =
     last.outcome === 'success' && last.app !== undefined
       ? 'saved'
@@ -1324,6 +1389,7 @@ function appBuildOfGroup(
         : running
           ? 'building'
           : 'stopped';
+
   return {
     appId,
     name,
@@ -1344,8 +1410,10 @@ const editedAppId = ({ args }: FeedToolCallPart): string | undefined =>
 
 /** What a build call's arguments give the preview so far. */
 function previewOf(call: FeedToolCallPart): AppPreviewSource | null {
-  if (call.toolName === CREATE_APP_TOOL)
+  if (call.toolName === CREATE_APP_TOOL) {
     return { program: stringField(call.args, 'program') ?? '' };
+  }
+
   const appId = editedAppId(call);
   return appId === undefined
     ? null
@@ -1355,13 +1423,17 @@ function previewOf(call: FeedToolCallPart): AppPreviewSource | null {
 /** The turn's parts with each app card's state on its build group's first call. */
 function withAppBuilds(parts: FeedPart[], running: boolean): FeedPart[] {
   const cards = new Map<FeedToolCallPart, AppBuildData>();
+
   for (const group of appBuildGroups(parts)) {
     const card = appBuildOfGroup(group, running);
     if (card !== null) cards.set(group.calls[0], card);
   }
+
   if (cards.size === 0) return parts;
+
   return parts.map((part) => {
     if (part.type !== 'tool-call') return part;
+
     const card = cards.get(part);
     return card === undefined
       ? part
@@ -1381,47 +1453,61 @@ function turnMessage(
   { view, running }: { view: FeedView; running: boolean },
 ): FeedMessage {
   const parts = withAppBuilds(turn.parts, running);
+
   // The final answer is every text after the turn's last call: it stands last, as one text, so the reasoning between
   // its pieces joins the chain above it. An answer's text a later call follows is a step of the chain.
   const answerFrom =
     parts.findLastIndex((part) => part.type === 'tool-call') + 1;
+
   const isAnswerText = (part: FeedPart): boolean =>
     part.type === 'text' && !('intermediate' in part);
+
   // A cut-off answer is one with the answers that go on from it: its parts stay in the final answer whatever calls
   // came with them.
   const earlierTexts = parts.slice(0, answerFrom).filter(isAnswerText);
+
   const cutParts = new Set(
     earlierTexts.slice(
       earlierTexts.findLastIndex((part) => !('goesOn' in part)) + 1,
     ),
   );
+
   const isFinal = (part: FeedPart, index: number): boolean =>
     cutParts.has(part) || (index >= answerFrom && isAnswerText(part));
+
   const final = parts.filter(isFinal);
   // A training's result line a notice gave after the final answer stays under it, where the trainer's line reads.
   const lastFinal = parts.findLastIndex(isFinal);
+
   const isClosingLine = (part: FeedPart, index: number): boolean =>
     lastFinal !== -1 &&
     index > lastFinal &&
     part.type === `data-${FEED_PART.trainingRound}`;
+
   const closing = parts.filter(isClosingLine);
+
   const thinkingFrom =
     running && turn.awaiting.length === 0
       ? parts.findLastIndex(
           (part) => part.type === 'tool-call' || part.type === 'text',
         ) + 1
       : parts.length;
+
   const chain = parts.flatMap((part, index): FeedPart[] => {
     if (isFinal(part, index) || isClosingLine(part, index)) return [];
-    if (part.type === 'reasoning' && index >= thinkingFrom)
+    if (part.type === 'reasoning' && index >= thinkingFrom) {
       return [{ ...part, status: { type: 'running' } }];
+    }
     if (part.type !== 'text') return [part];
+
     const step = { ...part, intermediate: true as const };
     return [step];
   });
+
   const timing: FeedMessage['metadata']['timing'] | null = turn.timing
     ? { ...turn.timing, totalChunks: 0, toolCallCount: turn.calls }
     : null;
+
   return {
     id: turn.id,
     role: 'assistant',
@@ -1482,6 +1568,7 @@ function resultParts(
   context: CallContext,
 ): FeedPart[] {
   const result = context.results.get(call.callId);
+
   const parts: FeedPart[] = (result?.sources ?? []).map((source) => {
     const part: FeedSourcePart = {
       type: 'source',
@@ -1492,8 +1579,10 @@ function resultParts(
       callId: call.callId,
       number: source.number,
     };
+
     return part;
   });
+
   const file = result?.file ?? null;
   if (file !== null && savesFile(call)) {
     const part: FeedFilePart = {
@@ -1506,23 +1595,29 @@ function resultParts(
       kind: file.kind,
       size: file.size,
     };
+
     parts.push(part);
   }
-  for (const { key, ...card } of context.testRunCards.get(call.callId) ?? [])
+
+  for (const { key, ...card } of context.testRunCards.get(call.callId) ?? []) {
     parts.push(
       dataPart(key, {
         name: FEED_PART.testRunCard,
         data: { ...card, createdAt: answeredAt },
       }),
     );
+  }
+
   const training = context.trainingCards.byCall.get(call.callId);
-  if (training !== undefined)
+  if (training !== undefined) {
     parts.push(
       dataPart(`training-card-${call.callId}`, {
         name: FEED_PART.trainingCard,
         data: training,
       }),
     );
+  }
+
   return parts;
 }
 
@@ -1564,6 +1659,7 @@ function subagentSteps(callId: string, context: CallContext): FeedPart[] {
       ];
     },
   );
+
   const last = steps.at(-1);
   return last?.type === 'text' &&
     last.text === context.results.get(callId)?.text
@@ -1610,12 +1706,15 @@ function addCall(
   }: { firstTaskListCall: boolean; context: CallContext },
 ): void {
   const part = callPart(call, source, context, firstTaskListCall);
+
   const awaiting =
     !context.results.has(call.callId) &&
     context.decisions.get(call.callId)?.status === 'open';
+
   turn.seqs.push(
     ...(context.subagentAnswers.get(call.callId) ?? []).map(({ seq }) => seq),
   );
+
   turn.calls += 1;
   if (awaiting) turn.awaiting.push(part);
   else turn.parts.push(part, ...resultParts(call, source.createdAt, context));
@@ -1631,9 +1730,11 @@ function addAnswer(
   const { reasoning, toolCalls } = entry.content;
   const { id, text } = messageOf(entry);
   turn.seqs.push(entry.seq);
+
   // the model's reasoning stands before its answer. Only a reasoning the feed saw live has a duration.
   if (reasoning !== null) {
     const timing = context.reasoningTimes.get(entry.seq);
+
     turn.parts.push({
       type: 'reasoning',
       id: seqPartId(entry.seq),
@@ -1643,9 +1744,11 @@ function addAnswer(
   }
   if (text !== '') {
     const hasCalls = toolCalls.length > 0;
+
     const goesOn =
       (next?.kind === 'notice' && next.content.goesOn === true) ||
       (turn.goesOn && hasCalls);
+
     // The model writes its text before its calls: an answer with calls has more steps after its text.
     const part: FeedTextPart = {
       type: 'text',
@@ -1655,31 +1758,41 @@ function addAnswer(
       ...(hasCalls && !goesOn ? { intermediate: true as const } : {}),
       ...(goesOn ? { goesOn: true as const } : {}),
     };
+
     turn.parts.push(part);
   }
+
   turn.goesOn = false;
+
   const taskListCall = turn.taskListCalled
     ? undefined
     : toolCalls.find(
         (call) => call.server === null && TASK_LIST_TOOL_NAMES.has(call.tool),
       );
+
   turn.taskListCalled ||= taskListCall !== undefined;
   const inherited = entry.seq <= context.inheritedThrough;
+
   const stepLaunches = toolCalls.flatMap((call) =>
     launchedIdsOf(call, inherited),
   );
+
   const lastLaunch = toolCalls.findLast(
     (call) => launchedIdsOf(call, inherited).length > 0,
   );
+
   for (const call of toolCalls) {
     addCall(turn, call, entry, {
       firstTaskListCall: call === taskListCall,
       context,
     });
+
     // The documents follow the step's last launch, so they never split its subagent block.
-    if (call === lastLaunch)
+    if (call === lastLaunch) {
       turn.parts.push(...launchDocumentParts(stepLaunches, entry.seq, context));
+    }
   }
+
   if (endsTurn(entry)) {
     turn.answerSeq = entry.seq;
     turn.timing = context.times.get(entry.seq);
@@ -1698,12 +1811,15 @@ function openingMessage(
   const createdAt = new Date(entry.createdAt);
   if (entry.kind === 'agent_message') {
     const sender = entry.content.agentId;
+
     const rootId =
       view.kind === 'thread' ? view.chat.rootAgentId : view.agent.rootId;
+
     const senderDescription =
       view.kind === 'agent' && sender === view.agent.parentId
         ? (view.agent.parentDescription ?? null)
         : null;
+
     return {
       id,
       role: 'user',
@@ -1716,16 +1832,20 @@ function openingMessage(
       }),
     };
   }
+
   const starred =
     view.kind === 'thread' && view.starredSeqs.includes(entry.seq)
       ? { starred: true as const }
       : {};
+
   const unavailable = view.kind === 'thread' ? view.unavailableMentions : [];
+
   // A task carries tools only at the conversation's root, whose task is the conversation's first message.
   const atRoot =
     entry.kind === 'user_message' ||
     view.kind === 'thread' ||
     view.agent.agentId === view.agent.rootId;
+
   return {
     id,
     role: 'user',
@@ -1750,8 +1870,10 @@ function closeTurn(
   turn: Turn | null,
   { view, messages }: { view: FeedView; messages: FeedMessage[] },
 ): null {
-  if (turn !== null && drawsMessage(turn))
+  if (turn !== null && drawsMessage(turn)) {
     messages.push(turnMessage(turn, { view, running: false }));
+  }
+
   return null;
 }
 
@@ -1766,6 +1888,7 @@ function placeLine(
     messages.push(partsMessage(seqPartId(entry.seq), entry.createdAt, [line]));
     return;
   }
+
   turn.seqs.push(entry.seq);
   const part = dataPart(seqPartId(entry.seq), line);
   if (endsTurn(entry)) turn.end = part;
@@ -1790,6 +1913,7 @@ function placeEntry(
 ): Turn | null {
   const { view, messages, context } = feed;
   const turnAt = (): Turn => turn ?? newTurn(entry.seq, entry.createdAt);
+
   switch (entry.kind) {
     case 'task':
     case 'user_message':
@@ -1802,16 +1926,20 @@ function placeEntry(
       // agent's launch call, whose block shows the report, is not in the feed.
       const current = turnAt();
       current.seqs.push(entry.seq);
+
       const document = feed.launched.has(entry.content.agentId)
         ? null
         : reportDocumentOf(entry, context.inheritedThrough);
-      if (document !== null)
+
+      if (document !== null) {
         current.parts.push(
           dataPart(seqPartId(entry.seq), {
             name: FEED_PART.document,
             data: document,
           }),
         );
+      }
+
       return current;
     }
     case 'model_answer': {
@@ -1822,10 +1950,12 @@ function placeEntry(
     case 'action_call': {
       const current = turnAt();
       current.seqs.push(entry.seq);
+
       addCall(current, entry.content.call, entry, {
         firstTaskListCall: false,
         context,
       });
+
       return current;
     }
     case 'tool_result':
@@ -1835,8 +1965,9 @@ function placeEntry(
     case 'event': {
       const { event, reason, model, detail, resetAt } = entry.content;
       // A copied `forked` marks the source's own fork: only this conversation's boundary is a divider.
-      if (event === 'forked' && entry.seq <= context.inheritedThrough)
+      if (event === 'forked' && entry.seq <= context.inheritedThrough) {
         return turn;
+      }
       // a model failure of the conversation's root, or its model refused by access, is the turn's
       // error block; a spent quota and a disabled owner stay event lines.
       // The user's own CLI fails the same way in its conversation and as an agent of another one.
@@ -1850,6 +1981,7 @@ function placeEntry(
         current.failure = { reason, model, detail, resetAt };
         return closeTurn(current, feed);
       }
+
       placeLine(
         turn,
         entry,
@@ -1859,6 +1991,7 @@ function placeEntry(
         },
         messages,
       );
+
       return endsTurn(entry) ? closeTurn(turn, feed) : turn;
     }
     case 'notice': {
@@ -1866,6 +1999,7 @@ function placeEntry(
       if (news !== undefined) {
         // News starts a turn of the assistant, as a message of the user does.
         closeTurn(turn, feed);
+
         messages.push(
           partsMessage(seqPartId(entry.seq), entry.createdAt, [
             {
@@ -1874,11 +2008,14 @@ function placeEntry(
             },
           ]),
         );
+
         return newTurn(entry.seq, entry.createdAt);
       }
+
       const line = noticeLineOf(entry.content, entry.createdAt);
       if (line !== null) placeLine(turn, entry, line, messages);
       if (turn !== null && entry.content.goesOn === true) turn.goesOn = true;
+
       return turn;
     }
     case 'compaction':
@@ -1890,16 +2027,21 @@ function placeEntry(
 /** The entries of the feed's own agent, and the answers of a CLI's sub-agents by the call each of them stands inside. */
 function splitSubagents(all: readonly HistoryEntry[]) {
   const subagentAnswers = new Map<string, ModelAnswer[]>();
+
   const entries = all.filter((entry) => {
     if (entry.kind !== 'model_answer') return true;
+
     const { parentCallId } = entry.content;
     if (parentCallId === undefined) return true;
+
     subagentAnswers.set(parentCallId, [
       ...(subagentAnswers.get(parentCallId) ?? []),
       entry,
     ]);
+
     return false;
   });
+
   return { entries, subagentAnswers };
 }
 
@@ -1936,16 +2078,25 @@ export function settledFeed(
   const results = toolResultsOf(all, view.scripts);
   /** The call that launched each agent, by the agent's id. */
   const launched = new Map<string, string>();
+
   const inheritedThrough =
     view.kind === 'thread' ? (view.thread.forkedFrom?.throughSeq ?? 0) : 0;
+
   for (const entry of entries) {
     if (entry.kind !== 'model_answer') continue;
+
     for (const call of entry.content.toolCalls) {
-      for (const agentId of launchedIdsOf(call, entry.seq <= inheritedThrough))
+      for (const agentId of launchedIdsOf(
+        call,
+        entry.seq <= inheritedThrough,
+      )) {
         launched.set(agentId, call.callId);
+      }
     }
   }
+
   const trainingCards = trainingCardsOf(view, entries, results);
+
   const context: CallContext = {
     times: turnTimes(entries),
     results,
@@ -1961,19 +2112,23 @@ export function settledFeed(
     reasoningTimes,
     subagentAnswers,
   };
+
   const first = entries[0];
   const messages: FeedMessage[] = [];
-  if (first !== undefined && trainingCards.start !== null)
+  if (first !== undefined && trainingCards.start !== null) {
     messages.push(
       partsMessage('training-card-start', first.createdAt, [
         { name: FEED_PART.trainingCard, data: trainingCards.start },
       ]),
     );
+  }
 
   const feed = { view, messages, context, launched };
   let turn: Turn | null = null;
-  for (let index = 0; index < entries.length; index += 1)
+
+  for (let index = 0; index < entries.length; index += 1) {
     turn = placeEntry(turn, entries[index], entries[index + 1], feed);
+  }
 
   // After an answer without calls the agent's next step answers a message the store has not read yet, so the turn
   // before it is done. A result after such an answer is of a button's press the agent did not wait for.
@@ -1983,8 +2138,10 @@ export function settledFeed(
     last?.kind === 'model_answer' &&
     endsTurn(last) &&
     !(turn !== null && isBusy(view) && subagentWorks(turn))
-  )
+  ) {
     turn = closeTurn(turn, feed);
+  }
+
   return { view, messages, openTurn: turn };
 }
 
@@ -2006,32 +2163,42 @@ export function liveTail(
           part.type === 'text' ? { ...part, goesOn: true as const } : part,
         )
       : live;
+
     const turn = { ...openTurn, parts: [...openTurn.parts, ...written] };
+
     // The request of a CLI's sub-agent stands inside its call, and the turn itself goes on.
     const running =
       statusOf(view) === 'working' ||
       (cliOf(view) !== null &&
         awaitsDecision(view) &&
         turn.awaiting.length === 0);
+
     if (drawsMessage(turn)) messages.push(turnMessage(turn, { view, running }));
   }
+
   for (const entry of optimistic) {
     if (entry.place === 'feed') messages.push(optimisticMessage(entry));
   }
-  if (openTurn === null && live.length > 0) messages.push(draftMessage(live));
-  else if (
+
+  if (openTurn === null && live.length > 0) {
+    messages.push(draftMessage(live));
+  } else if (
     live.length === 0 &&
     view.kind === 'thread' &&
     view.chat.waitReason === 'agent_limit'
-  )
+  ) {
     messages.push(queuedMessage());
+  }
+
   const lastEntry = view.entries.at(-1);
-  if (cliOf(view)?.offline === true && lastEntry !== undefined)
+  if (cliOf(view)?.offline === true && lastEntry !== undefined) {
     messages.push(
       partsMessage('cli-offline', lastEntry.createdAt, [
         { name: FEED_PART.cliOffline, data: {} },
       ]),
     );
+  }
+
   return messages;
 }
 
@@ -2137,8 +2304,10 @@ type FeedMessageRef = {
  */
 export function messageSeqsOf(message: FeedMessageRef): readonly number[] {
   const seqs: unknown = message.metadata?.custom?.['seqs'];
-  if (Array.isArray(seqs))
+  if (Array.isArray(seqs)) {
     return seqs.filter((seq): seq is number => typeof seq === 'number');
+  }
+
   const seq = message.id === undefined ? null : feedSeqOf(message.id);
   return seq === null ? [] : [seq];
 }
@@ -2157,13 +2326,17 @@ export function newDividerSeq(
 ): number | null {
   if (range === null) return null;
   if (windowStart !== null && windowStart > range.afterSeq) return null;
+
   for (const message of messages) {
     const seq = messageSeqsOf(message).find(
       (each) => each > range.afterSeq && each <= range.throughSeq,
     );
-    if (seq !== undefined && !isComposerMessage(message.metadata?.custom))
+
+    if (seq !== undefined && !isComposerMessage(message.metadata?.custom)) {
       return seq;
+    }
   }
+
   return null;
 }
 
@@ -2205,16 +2378,19 @@ export function trayEntries(
   optimistic: readonly OptimisticEntry[],
 ): Tray {
   const inTray = optimistic.filter((entry) => entry.place === 'tray');
+
   const local: TrayEntry[] = inTray.map((entry) => ({
     id: `local-${entry.localId}`,
     source: 'user',
     text: entry.text,
     files: entry.files,
   }));
+
   if (view === null) return { entries: local, blocked: false };
 
   // A queued copy of an optimistic tray entry (a re-read started before its 202) is not drawn twice.
   const localIds = new Set(inTray.map((entry) => entry.messageId));
+
   const queued: TrayEntry[] = view.pending
     .filter(
       (p) =>
@@ -2238,5 +2414,6 @@ export function trayEntries(
               p.fromAssistant && { fromAssistant: true }),
           },
     );
+
   return { entries: [...queued, ...local], blocked: awaitsDecision(view) };
 }

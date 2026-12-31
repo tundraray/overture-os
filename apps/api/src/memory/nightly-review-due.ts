@@ -21,8 +21,11 @@ export function nightlyReviewDue({
   now,
 }: NightlyReviewDueInput): boolean {
   if (!enabled) return false;
+
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
   const after = (moment: Date | null) =>
     moment === null || midnight.getTime() > moment.getTime();
+
   return after(lastStartedAt) && after(settingsSavedAt);
 }

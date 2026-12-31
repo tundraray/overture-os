@@ -61,8 +61,9 @@ export function MoveToSectionMenu({
               value={sectionId ?? ''}
               onValueChange={(value: unknown) => {
                 const chosen = sections.find((section) => section.id === value);
-                if (chosen !== undefined)
+                if (chosen !== undefined) {
                   onPlace({ place: 'section', sectionId: chosen.id });
+                }
               }}
             >
               {sections.map((section) => (

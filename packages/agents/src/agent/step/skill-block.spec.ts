@@ -86,10 +86,12 @@ const READ_V2 = skill(2, 'Read', 2);
 /** In the library, never in the owner's list: a colleague's private skill. */
 const FOREIGN = skill(3, 'Foreign');
 const OWN_DRAFT = skill(4, 'Own draft', 1, { ownerId: OWNER, draft: true });
+
 const OTHER_DRAFT = skill(5, 'Other draft', 1, {
   ownerId: id(900),
   draft: true,
 });
+
 const ALL = [
   PRELOADED,
   PRELOADED_V2,
@@ -226,6 +228,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
     '$case',
     async ({ preloaded, history, listed, scripts, sections, skipped }) => {
       const log: LogRecord[] = [];
+
       const ctx = {
         taskId: id(800),
         rootId: id(800),
@@ -236,6 +239,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           minLevel: 'info',
         }),
       } as unknown as StepContext;
+
       // The library gives every version by id, as the real one does without a visibility check.
       const library = {
         skills: async (versionIds: readonly string[]) =>
@@ -253,6 +257,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
         listed,
         OWNER,
       );
+
       const texts = skillSections(ctx, preloaded, loaded);
 
       expect(
@@ -260,6 +265,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           content.scripts.map(({ description }) => description),
         ),
       ).toEqual(scripts);
+
       expect(
         texts.map(({ key, text }) => ({
           key,
@@ -271,9 +277,11 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           start: [`## Skill "${version.name}"`, `${version.name} v1 text`],
         })),
       );
+
       const preloadLog = log.find(
         (record) => record.message === 'preloaded skills read',
       );
+
       expect(
         preloadLog === undefined
           ? null

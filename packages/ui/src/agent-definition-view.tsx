@@ -57,6 +57,7 @@ type DefinitionViewProps = {
 };
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
+
 export function AgentDefinitionView({
   definition,
   missingRights,
@@ -67,8 +68,10 @@ export function AgentDefinitionView({
   skills,
 }: DefinitionViewProps) {
   const marks = definitionMarks(changes);
-  if (variant === 'schema')
+  if (variant === 'schema') {
     return <SchemaRows definition={definition} missingRights={missingRights} />;
+  }
+
   return definition.kind === 'agent' ? (
     <dl className="flex flex-col gap-2">
       <DescriptionRow description={definition.description} marks={marks} />
@@ -94,6 +97,7 @@ export function AgentDefinitionView({
     />
   );
 }
+
 /**
  * The marks of the edit variant: "changed" on a changed row or subagent, "new" on an added subagent, and
  * "Removed: …" under the part that lost entries. Other variants get no changes, so nothing is marked.
@@ -119,16 +123,19 @@ export function definitionMarks(
       (item): item is Extract<ChangedField, { field: RecordField }> =>
         item.field === field,
     );
+
   return {
     changed: (field) => fieldChange(field) !== undefined,
     removed: (field) => fieldChange(field)?.removed ?? [],
     subagent: (name) => {
       for (const item of changes) {
         if (item.field !== 'subagent' || item.subagent !== name) continue;
-        if (item.change === 'changed')
+        if (item.change === 'changed') {
           return { change: 'changed', fields: item.fields };
+        }
         if (item.change === 'new') return { change: 'new', fields: [] };
       }
+
       return null;
     },
     removedSubagents: changes.flatMap((item) =>
@@ -149,6 +156,7 @@ function ChangeBadge({ change }: { change: SubagentMark['change'] }) {
 function RemovedLine({ names }: { names: readonly string[] }) {
   const t = useTranslations('agents.recordCard');
   if (names.length === 0) return null;
+
   return (
     <span className={cn(CAPTION, 'block break-words')}>
       {t('removed', { what: names.join(', ') })}
@@ -295,9 +303,11 @@ function RemovedAgents({
   recordLabel: DefinitionRecordLabel;
 }) {
   const t = useTranslations('library');
+
   const names = ids.map(
     (id) => recordLabel(id)?.name ?? t('label.unavailable', { kind: 'agent' }),
   );
+
   return <RemovedLine names={names} />;
 }
 
@@ -314,8 +324,10 @@ function StartableAgents({
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {ids.map((id, index) => {
         const summary = recordLabel(id);
+
         const comma =
           index < ids.length - 1 ? <span aria-hidden>,</span> : null;
+
         return (
           <span key={id} className="inline-flex min-w-0 items-center gap-0.5">
             {summary === undefined ? (
@@ -344,6 +356,7 @@ function Servers({
   const t = useTranslations('library');
   if (servers.includes(ALL_SERVERS)) return <>{t('team.allServers')}</>;
   if (servers.length === 0) return <>{t('team.noServers')}</>;
+
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       {servers.map((server, index) => (
@@ -501,6 +514,7 @@ function Team({
   const t = useTranslations('library.team');
   const locale = useLocale();
   const [details, setDetails] = useState(variant === 'page');
+
   const subagents = [...content.subagents].sort((a, b) =>
     a.name.localeCompare(b.name, locale),
   );
@@ -556,8 +570,10 @@ function SubagentItem({
 }: SubagentItemProps) {
   const t = useTranslations('formats');
   const tLibrary = useTranslations('library');
+
   const changedIn = (field: SubagentField): boolean =>
     mark?.fields.includes(field) === true;
+
   return (
     <li className="flex flex-col gap-1">
       <span className="flex min-w-0 items-center gap-1.5">
@@ -627,12 +643,14 @@ function SchemaRows({
 }) {
   const tLibrary = useTranslations('library');
   const locale = useLocale();
+
   const subagents =
     definition.kind === 'deep_agent'
       ? [...definition.content.subagents].sort((a, b) =>
           a.name.localeCompare(b.name, locale),
         )
       : [];
+
   return (
     <div className="flex flex-col gap-2">
       <p className="text-foreground text-ui break-words whitespace-pre-wrap">
@@ -706,6 +724,7 @@ export function DefinitionLongText({
   useLayoutEffect(() => {
     const element = ref.current;
     if (!collapsible || element === null) return;
+
     setOverflows(element.scrollHeight > element.clientHeight);
   }, [collapsible, text]);
 

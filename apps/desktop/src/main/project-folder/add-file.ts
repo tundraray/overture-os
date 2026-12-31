@@ -24,6 +24,7 @@ export async function addFile(
   const upload = fileUpload(new File([bytes], posix.basename(path)));
   const timeLeft = AbortSignal.timeout(Math.max(0, deadline - Date.now()));
   let answer: Response;
+
   try {
     answer = await send(upload.path, {
       method: upload.method,
@@ -34,7 +35,9 @@ export async function addFile(
     signal.throwIfAborted();
     throw new ActionError('The file did not reach the server.', { cause });
   }
+
   if (answer.ok) return upload.schema.parse(await answer.json());
+
   const refusal = apiErrorFields(await answer.json().catch(() => undefined));
   throw new ActionError(
     refusal?.limitMb === undefined

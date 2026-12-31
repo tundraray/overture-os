@@ -22,36 +22,46 @@ export function appProgramProblems({
   readonly functionNames: readonly string[];
 }): AppProgramProblem[] {
   const result = appProgramParser.parse(program);
+
   const problems: AppProgramProblem[] = result.meta.errors.map((error) => ({
     statement: error.statementId ?? null,
     code: error.code,
     message: error.message,
   }));
-  if (result.meta.incomplete)
+
+  if (result.meta.incomplete) {
     problems.push({
       statement: null,
       code: 'incomplete',
       message: 'The program ends inside a string or a bracket',
     });
-  for (const name of new Set(result.meta.unresolved))
+  }
+
+  for (const name of new Set(result.meta.unresolved)) {
     problems.push({
       statement: name,
       code: 'unresolved',
       message: `"${name}" is used but never defined`,
     });
-  if (result.root !== null && result.root.typeName !== APP_ROOT_COMPONENT)
+  }
+
+  if (result.root !== null && result.root.typeName !== APP_ROOT_COMPONENT) {
     problems.push({
       statement: result.root.statementId ?? null,
       code: 'not-app-root',
       message: `The root must call ${APP_ROOT_COMPONENT}, not ${result.root.typeName}`,
     });
+  }
+
   const known = new Set(functionNames);
+
   for (const call of [
     ...result.queryStatements,
     ...result.mutationStatements,
   ]) {
     const name = literalName(call.toolAST);
     if (name !== null && callable(name, known)) continue;
+
     problems.push({
       statement: call.statementId,
       code: 'unknown-call',
@@ -61,6 +71,7 @@ export function appProgramProblems({
           : `"${name}" is not a store operation (${AppStoreOperationSchema.options.join(', ')}), a function of this app or an MCP tool mcp__<server>__<tool>`,
     });
   }
+
   return problems;
 }
 

@@ -93,6 +93,7 @@ export const FeedPartMessage: FC = () => {
     </MessagePrimitive.Root>
   );
 };
+
 /** The block under a failed reply, with «Try again» where the server takes a retry. */
 const MessageError: FC = () => (
   <MessagePrimitive.Error>
@@ -106,22 +107,27 @@ const MessageError: FC = () => (
  */
 const AnswerText: FC = () => {
   const openTab = useOpenTab('visualization');
+
   // Each text of a turn keeps its own entry: its `seq` opens its visualizations and marks it.
   const textId = useAuiState((s) =>
     s.part.type === 'text' ? (s.part.id ?? null) : null,
   );
+
   const intermediate = useAuiState(
     (s) =>
       s.part.type === 'text' && Reflect.get(s.part, 'intermediate') === true,
   );
+
   const parts = useAuiState((s) => s.message.parts);
   const caption = useSourceCaption();
   const sources = useMemo(() => sourcesBefore(parts, textId), [parts, textId]);
   const seq = textId === null ? null : feedSeqOf(textId);
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const open: OpenVisualization | null =
     seq === null || sourceKey === null || openTab === null
       ? null
@@ -137,6 +143,7 @@ const AnswerText: FC = () => {
             },
             button,
           );
+
   // Every text of a turn is found and marked by its own `seq`; the draft's has none.
   const markProps = useSeqMarkProps(seq);
   return (
@@ -181,40 +188,52 @@ function useFocusFollowsAnsweredCall() {
   const warn = useWarnUnknownToolValue();
   const waiting = useAuiState(useShallow((s) => waitingCallsOf(s, warn)));
   const focused = useRef<string | null>(null);
+
   useLayoutEffect(() => {
     const callId = focused.current;
     const root = rootRef.current;
     if (callId === null || root === null || waiting.includes(callId)) return;
+
     focused.current = null;
+
     if (
       document.activeElement !== null &&
       document.activeElement !== document.body
-    )
+    ) {
       return;
+    }
+
     const target =
       root.querySelector<HTMLElement>(
         `[data-call-id="${CSS.escape(callId)}"] [data-slot="tool-fallback-trigger"]`,
       ) ?? root.querySelector<HTMLElement>('[data-slot="chain-trigger"]');
+
     target?.focus();
   }, [waiting]);
+
   const onFocus = (event: React.FocusEvent) => {
     const callId =
       event.target.closest('[data-call-id]')?.getAttribute('data-call-id') ??
       null;
+
     focused.current =
       callId !== null && waiting.includes(callId) ? callId : null;
   };
+
   return { rootRef, onFocus };
 }
 
 /** The assistant's name over what it did in a turn, one message per turn; any other conversation's answers have none. */
 const AssistantCaption: FC = () => {
   const assistant = useAssistant();
+
   const threadId = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
     null,
   );
+
   if (assistant === null || assistant.threadId !== threadId) return null;
+
   return <SourceCaption text={assistant.name} className="mb-1" />;
 };
 
@@ -232,15 +251,18 @@ export const AssistantMessage: FC = () => {
   const isBlank = useAuiState(isBlankReply);
   const isDraftReasoning = useAuiState(reasonsInDraft);
   const markProps = useMessageMarkProps();
+
   // "Ask aside" on a selection cuts its branch only after an answer without tool calls, and
   // only in the feed whose screen gives that action.
   const { SelectionAction: selectionTakesAnswer } = useContext(
     ThreadComponentsContext,
   );
+
   const answerSeq = useAuiState(toolFreeSeqOf);
   const groupBy = useTurnGroupBy();
   // Held here, not in the chain: the chain mounts again when the draft's reasoning becomes a stored one.
   const thought = useHeldThought(useThought(messageThinking));
+
   const { rootRef: contentRef, onFocus: onContentFocus } =
     useFocusFollowsAnsweredCall();
 
@@ -272,8 +294,10 @@ export const AssistantMessage: FC = () => {
               <AssistantCaption />
               <MessagePrimitive.GroupedParts groupBy={groupBy}>
                 {({ part, children }) => {
-                  if (isLaunchGroup(part.type) && 'indices' in part)
+                  if (isLaunchGroup(part.type) && 'indices' in part) {
                     return <LaunchGroup group={part}>{children}</LaunchGroup>;
+                  }
+
                   switch (part.type) {
                     case 'group-chain':
                       return (
@@ -286,6 +310,7 @@ export const AssistantMessage: FC = () => {
                     case 'group-reasoning': {
                       const running =
                         part.status.type === 'running' || isDraftReasoning;
+
                       return (
                         <ReasoningRoot streaming={running}>
                           <ReasoningBody
@@ -423,6 +448,7 @@ export const MessageQuote: FC = () => {
   const place = useContext(ComposerPlacementContext)?.quote ?? null;
   const messageId = useAuiState((s) => s.message.id);
   if (place === null) return null;
+
   return (
     <AuiIf condition={hasVisibleText}>
       <QuoteAction

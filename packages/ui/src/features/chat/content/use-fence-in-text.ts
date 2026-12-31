@@ -17,11 +17,14 @@ export function useFenceInText(node: SyntaxHighlighterProps['node']): {
   const partText = useAuiState((s) =>
     s.part.type === 'text' ? s.part.text : '',
   );
+
   const parsedText = useMemo(() => preprocessMath(partText), [partText]);
   const start = node?.position?.start.offset;
   const end = node?.position?.end.offset;
-  if (start === undefined || end === undefined)
+  if (start === undefined || end === undefined) {
     return { closed: false, offsets: null };
+  }
+
   return {
     closed: isClosedFence(parsedText.slice(start, end)),
     offsets: { start, end },

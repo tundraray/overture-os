@@ -37,11 +37,15 @@ describe('Shell: thread list errors', () => {
     const listUrls: URL[] = [];
     const threadNew = threadSummary({ id: 't-new', title: null });
     let accepted = false;
+
     server.use(
       threadListHandler(({ request }) => {
         listUrls.push(new URL(request.url));
-        if (listUrls.length === 1)
+
+        if (listUrls.length === 1) {
           return HttpResponse.json({ threads: [{ id: 42 }], nextCursor: 'x' });
+        }
+
         return HttpResponse.json(
           threadList([
             threadSummary({
@@ -82,21 +86,29 @@ describe('Shell: thread list errors', () => {
       ),
       http.get(`${API}/api/threads/t-new`, () => HttpResponse.json(threadNew)),
     );
+
     const posts: { path: string; body: unknown }[] = [];
+
     const recordPost = async ({ request }: { request: Request }) => {
       if (request.method !== 'POST') return;
+
       const text = await request.clone().text();
+
       posts.push({
         path: new URL(request.url).pathname,
         body: text === '' ? undefined : JSON.parse(text),
       });
     };
+
     server.events.on('request:start', recordPost);
+
     onTestFinished(() => {
       server.events.removeListener('request:start', recordPost);
     });
+
     const user = userEvent.setup();
     const { live } = renderWithRuntime({ pathname: '/', pointer: 'fine' });
+
     expect(
       screen.getByRole('status', { name: 'Loading chats…' }),
     ).toBeInTheDocument();
@@ -105,11 +117,13 @@ describe('Shell: thread list errors', () => {
     await screen.findByRole('alert');
     await user.type(screen.getByRole('textbox', { name: 'Message' }), 'Hello');
     await user.keyboard('{Enter}');
+
     await waitFor(() =>
       expect(live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3At-new`,
       ),
     );
+
     live.emit('ready', {});
     await screen.findByText('Hello!');
 
@@ -120,22 +134,28 @@ describe('Shell: thread list errors', () => {
     const retry = within(history).getByRole('button', { name: 'Retry' });
     expect(alert).not.toContainElement(retry);
     expect(screen.queryByRole('status', { name: 'Loading chats…' })).toBeNull();
-    for (const button of screen.getAllByRole('button', { name: 'New chat' }))
+
+    for (const button of screen.getAllByRole('button', { name: 'New chat' })) {
       expect(button).toBeEnabled();
+    }
+
     await waitFor(() =>
       expect(posts.map((post) => post.path)).toEqual([
         '/api/threads',
         '/api/threads/t-new/messages',
       ]),
     );
+
     expect(posts[1].body).toEqual({
       text: 'Hello',
       sendKey: expect.any(String),
     });
+
     expect(screen.getByText('Hello')).toBeInTheDocument();
     expect(screen.getByText('Hello!')).toBeInTheDocument();
 
     await user.click(retry);
+
     const link = await within(history).findByRole('link', {
       name: 'Release plan',
     });
@@ -143,9 +163,11 @@ describe('Shell: thread list errors', () => {
     // Assert 2
     expect(listUrls).toHaveLength(2);
     expect(listUrls[1].searchParams.has('cursor')).toBe(false);
+
     expect(
       within(history).getByRole('heading', { level: 2, name: 'Today' }),
     ).toBeInTheDocument();
+
     expect(link).toHaveAttribute('href', '/chat/a');
     expect(screen.queryByText("Couldn't load chats")).toBeNull();
   });
@@ -163,17 +185,21 @@ describe('create-and-test / chat-web — branches from the list', () => {
     const divider = document.querySelector<HTMLElement>(
       '[data-slot="feed-divider"]',
     );
+
     if (divider === null) throw new Error('no feed divider');
+
     return divider;
   };
 
   const rowMenu = async (user: User, title: string) => {
     const history = screen.getByRole('navigation', { name: 'Chat history' });
+
     await user.click(
       await within(history).findByRole('button', {
         name: `Actions for chat “${title}”`,
       }),
     );
+
     return (await screen.findAllByRole('menuitem')).map(
       (item) => item.textContent,
     );
@@ -184,11 +210,13 @@ describe('create-and-test / chat-web — branches from the list', () => {
   it('«Fork chat» opens the fork with its icon and divider; the source counts its forks; a refusal keeps the address', async () => {
     const source = (forkCount: number) =>
       threadSummary({ id: SOURCE, title: 'Jira review', forkCount });
+
     const forkedFrom = (title: string | null) => ({
       threadId: SOURCE,
       title,
       throughSeq: 2,
     });
+
     const fork = (title: string | null) =>
       threadSummary({
         id: FORK,
@@ -196,9 +224,11 @@ describe('create-and-test / chat-web — branches from the list', () => {
         createdAt: '2026-10-28T10:05:00.000Z',
         forkedFrom: forkedFrom(title),
       });
+
     let forkAnswer: 'refused' | 'created' = 'refused';
     let sourceTitle: string | null = 'Jira review';
     let forkCount = 0;
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(threadList([source(forkCount)])),
@@ -257,9 +287,11 @@ describe('create-and-test / chat-web — branches from the list', () => {
         } satisfies ThreadForksResponse),
       ),
     );
+
     const user = userEvent.setup();
     const view = renderWithRuntime({ pathname: `/chat/${SOURCE}` });
     await screen.findByText('Done');
+
     expect(
       screen.queryByRole('button', { name: /Forks of this chat/ }),
     ).toBeNull();
@@ -267,66 +299,83 @@ describe('create-and-test / chat-web — branches from the list', () => {
     // Refused: the notice names the reason, the address stays
     expect(await rowMenu(user, 'Jira review')).toContain('Fork chat');
     await user.click(screen.getByRole('menuitem', { name: 'Fork chat' }));
+
     expect(
       await screen.findByText(
         "Can't branch the chat right now: the agent is still answering.",
       ),
     ).toBeInTheDocument();
+
     expect(view.router.push).not.toHaveBeenCalled();
 
     // Created: the fork opens with its icon in the list and the divider linking the source
     forkAnswer = 'created';
     await rowMenu(user, 'Jira review');
     await user.click(screen.getByRole('menuitem', { name: 'Fork chat' }));
+
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${FORK}`),
     );
+
     view.setPathname(`/chat/${FORK}`);
     const history = screen.getByRole('navigation', { name: 'Chat history' });
+
     expect(
       await within(history).findByRole('link', {
         name: 'Jira review, fork',
       }),
     ).toHaveAttribute('href', `/chat/${FORK}`);
+
     expect(
       within(history).getByRole('link', { name: 'Jira review' }),
     ).toBeInTheDocument();
+
     const divider = await waitFor(feedDivider);
     expect(divider).toHaveTextContent('Forked from “Jira review”');
+
     expect(
       within(divider).getByRole('link', { name: 'Jira review' }),
     ).toHaveAttribute('href', `/chat/${SOURCE}`);
 
     // The source deleted: the divider says so, without a link
     sourceTitle = null;
+
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${FORK}`,
       ),
     );
+
     view.live.emit('ready', {});
+
     await waitFor(() =>
       expect(feedDivider()).toHaveTextContent(
         'Forked from a deleted conversation',
       ),
     );
+
     expect(within(feedDivider()).queryByRole('link')).toBeNull();
 
     // The source: «Forks · 1», its menu lists the fork with its time
     forkCount = 1;
     view.setPathname(`/chat/${SOURCE}`);
+
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${SOURCE}`,
       ),
     );
+
     view.live.emit('ready', {});
+
     await user.click(
       await screen.findByRole('button', { name: 'Forks of this chat: 1' }),
     );
+
     const item = await screen.findByRole('menuitem', {
       name: /Jira review/,
     });
+
     expect(item).toHaveTextContent('Oct 28, 11:05');
     expect(item).toHaveAttribute('href', `/chat/${FORK}`);
   });
@@ -346,6 +395,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
         ),
       ),
     );
+
     const user = userEvent.setup();
     renderWithRuntime({ pathname: '/' });
 
@@ -359,6 +409,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
   it('«Edit» forks with the edited text and the chip and enters the branch; a refusal keeps the text', async () => {
     const RECORD = fixtureId(93);
     const thread = threadSummary({ id: SOURCE, title: 'Payments' });
+
     const entries = [
       historyEntry({
         kind: 'task',
@@ -387,9 +438,11 @@ describe('create-and-test / chat-web — branches from the list', () => {
         content: { text: 'Summary' },
       }),
     ];
+
     let busy = true;
     let forkAnswer: 'refused' | 'created' = 'refused';
     const forkBodies: unknown[] = [];
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${SOURCE}`, () => HttpResponse.json(thread)),
@@ -422,6 +475,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
             });
       }),
     );
+
     const user = userEvent.setup();
     const view = renderWithRuntime({ pathname: `/chat/${SOURCE}` });
     await screen.findByText('Why have payments failed since 14:00?');
@@ -429,19 +483,25 @@ describe('create-and-test / chat-web — branches from the list', () => {
 
     // The subagent finished: the re-read shows «Edit» on the user's own message only
     busy = false;
+
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${SOURCE}`,
       ),
     );
+
     view.live.emit('ready', {});
+
     await waitFor(() =>
       expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1),
     );
+
     const scheduled = screen
       .getByText('Payments summary')
       .closest<HTMLElement>('[data-role="user"]');
+
     if (scheduled === null) throw new Error('no message of the task');
+
     expect(
       within(scheduled).queryByRole('button', { name: 'Edit' }),
     ).toBeNull();
@@ -452,27 +512,36 @@ describe('create-and-test / chat-web — branches from the list', () => {
     expect(field).toHaveValue('Why have payments failed since 14:00?');
     expect(field).toHaveFocus();
     await user.type(field, ' On staging{Enter}');
+
     expect(
       await screen.findByText(
         "Can't branch the chat right now: the agent is still answering.",
       ),
     ).toBeInTheDocument();
+
     await waitFor(() => expect(field).toBeEnabled());
+
     expect(field).toHaveValue(
       'Why have payments failed since 14:00? On staging',
     );
+
     expect(view.router.push).not.toHaveBeenCalled();
 
     // Created: the body carries the number, the text and the chip; the branch opens by its address
     forkAnswer = 'created';
+
     const editor = field.closest<HTMLElement>(
       '[data-slot="aui_user-message-edit"]',
     );
+
     if (editor === null) throw new Error('no edit field');
+
     await user.click(within(editor).getByRole('button', { name: 'Send' }));
+
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/chat/${FORK}`),
     );
+
     expect(forkBodies).toEqual([
       {
         edit: {
@@ -489,6 +558,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
         },
       },
     ]);
+
     // The source conversation is unchanged: its message is back in place of the field
     expect(
       screen.getByText('Why have payments failed since 14:00?'),
@@ -505,6 +575,7 @@ describe('improvements / web — conversation states in the list', () => {
   it('rows say their state in hidden text; a `tree` note re-reads page 1; the open conversation shows no «new answer»; a hidden beside conversation does', async () => {
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const branch = threadSummary({ id: BRANCH, title: 'Analysis' });
+
     const entries = [
       historyEntry({
         kind: 'task',
@@ -517,9 +588,11 @@ describe('improvements / web — conversation states in the list', () => {
         content: { text: 'Log collector' },
       }),
     ];
+
     let listReads = 0;
     let workingDone = false;
     let branchCreated = false;
+
     server.use(
       threadListHandler(() => {
         listReads += 1;
@@ -561,11 +634,14 @@ describe('improvements / web — conversation states in the list', () => {
         return HttpResponse.json(branch, { status: 201 });
       }),
     );
+
     const user = userEvent.setup();
+
     const view = renderWithRuntime({
       pathname: `/chat/${SOURCE}`,
       media: DESKTOP,
     });
+
     const history = screen.getByRole('navigation', { name: 'Chat history' });
     const link = (name: string) => within(history).findByRole('link', { name });
 
@@ -575,6 +651,7 @@ describe('improvements / web — conversation states in the list', () => {
     expect(await link('Report, new answer')).toBeInTheDocument();
     expect(await link('Import, failed')).toBeInTheDocument();
     expect(await link('Notes')).toBeInTheDocument();
+
     expect(await link('Incident analysis')).toHaveAttribute(
       'aria-current',
       'page',
@@ -582,11 +659,13 @@ describe('improvements / web — conversation states in the list', () => {
 
     // A `tree` note for a listed conversation re-reads page 1
     await screen.findByText('Log collector');
+
     await waitFor(() =>
       expect(view.live.current()?.url).toBe(
         `${API}/api/events?watch=thread%3A${SOURCE}`,
       ),
     );
+
     const readsBefore = listReads;
     workingDone = true;
     view.live.emit('change', { threadId: WORKING, kind: 'state' });
@@ -595,24 +674,31 @@ describe('improvements / web — conversation states in the list', () => {
 
     // The branch from «Ask aside» opens beside with its own stream, and joins the list
     await user.click(await screen.findByRole('button', { name: 'Ask aside' }));
+
     // The open panel folds the sidebar (jsdom has no width); closing it brings the list back.
     const panel = await screen.findByRole('complementary', {
       name: 'Panel',
     });
+
     expect(
       await within(panel).findByRole('tab', { name: 'Analysis' }),
     ).toHaveAttribute('aria-selected', 'true');
+
     const besideStream = `${API}/api/events?watch=thread%3A${BRANCH}`;
+
     await waitFor(() =>
       expect(view.live.current({ url: besideStream })).toBeDefined(),
     );
+
     await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
     // Hidden, the beside conversation is off screen: its stream closes and its row shows its «new answer»
     // (Invariant 5, C3 «живой ответ»).
     expect(view.live.current({ url: besideStream })).toBeUndefined();
+
     const listAgain = await screen.findByRole('navigation', {
       name: 'Chat history',
     });
+
     // Page 1 was read for the note less than a second ago: this read waits out the interval.
     expect(
       await within(listAgain).findByRole(

@@ -12,13 +12,16 @@ export async function readJsonFile<T>(
   what: string,
 ): Promise<T | undefined> {
   let text: string;
+
   try {
     text = await readFile(file, 'utf8');
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
     if (code === 'ENOENT') return undefined;
+
     throw new Error(`${what} not read: ${code}`);
   }
+
   try {
     return schema.parse(JSON.parse(text));
   } catch {
@@ -57,9 +60,11 @@ export function changeJsonFile<T>(
     await writeJsonFile(file, value, what);
     return value;
   });
+
   changes = changed.then(
     () => {},
     () => {},
   );
+
   return changed;
 }

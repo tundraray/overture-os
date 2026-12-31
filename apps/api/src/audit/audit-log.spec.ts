@@ -5,6 +5,7 @@ import { AuditLog, type AuditEntry } from './audit-log';
 /** A `Db` double: `insert(table).values(row)` captures the row. */
 const fakeDatabase = () => {
   const rows: unknown[] = [];
+
   const client = {
     insert: () => ({
       values: (row: unknown) => {
@@ -13,6 +14,7 @@ const fakeDatabase = () => {
       },
     }),
   };
+
   return { db: { client } as unknown as Db, rows };
 };
 

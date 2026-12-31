@@ -54,6 +54,7 @@ const SourceLink: FC<SourceLinkProps> = ({ source, className, children }) => {
     // A finger's first touch shows the card; its title opens the source.
     if (page !== null && !open && !isFinePointer()) event.preventDefault();
   };
+
   const triggerProps = {
     className: cn(TRIGGER_CLASS, className),
     onClick,
@@ -130,6 +131,7 @@ export const SourceMark: FC<{ number: number; children: ReactNode }> = ({
   const sources = useContext(AnswerSourcesContext);
   const source = sources?.find((each) => each.number === number);
   if (source === undefined) return <>{children}</>;
+
   return (
     <SourceLink
       source={source}
@@ -150,6 +152,7 @@ export const SourceChips: FC<{ sources: readonly ToolSource[] }> = ({
 }) => {
   const t = useTranslations('chat.tool');
   if (sources.length === 0) return null;
+
   return (
     <div
       data-slot="tool-call-sources"

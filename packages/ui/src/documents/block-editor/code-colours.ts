@@ -24,12 +24,14 @@ function piecesOf(node: Node): Piece[] | null {
   const { language } = node.attrs;
   const highlighter = readyFor(language);
   if (highlighter === null) return null;
+
   const pieces: Piece[] = [];
   let at = 0;
+
   for (const line of colouredLines(highlighter, node.textContent, language)) {
     for (const { content, style } of line) {
       const to = at + content.length;
-      if (style !== undefined)
+      if (style !== undefined) {
         pieces.push({
           from: at,
           to,
@@ -37,10 +39,14 @@ function piecesOf(node: Node): Piece[] | null {
             .map(([name, value]) => `${name}:${value}`)
             .join(';'),
         });
+      }
+
       at = to;
     }
+
     at += 1;
   }
+
   return pieces;
 }
 
@@ -50,6 +56,7 @@ function forEachCodeBlock(
 ): void {
   doc.descendants((node, pos) => {
     if (node.type.name === 'code_block') visit(node, pos);
+
     return !node.isTextblock;
   });
 }
@@ -59,37 +66,48 @@ export const codeColours = (logger: AppLogger) =>
   $prose(() => {
     /** An unchanged block keeps its pieces: only the block being typed in is read again. */
     const known = new WeakMap<Node, Piece[]>();
+
     const decorate = (doc: Node): DecorationSet => {
       const decorations: Decoration[] = [];
+
       forEachCodeBlock(doc, (node, pos) => {
         const pieces = known.get(node) ?? piecesOf(node);
         if (pieces === null) return;
+
         known.set(node, pieces);
-        for (const { from, to, style } of pieces)
+
+        for (const { from, to, style } of pieces) {
           decorations.push(
             Decoration.inline(pos + 1 + from, pos + 1 + to, {
               class: 'code-token',
               style,
             }),
           );
+        }
       });
+
       return DecorationSet.create(doc, decorations);
     };
 
     const asked = new Set<string>();
+
     const loadGrammars = (view: EditorView): void =>
       forEachCodeBlock(view.state.doc, ({ attrs: { language } }) => {
         if (
           language === '' ||
           asked.has(language) ||
           readyFor(language) !== null
-        )
+        ) {
           return;
+        }
+
         asked.add(language);
+
         highlighterFor(language).then(
           (highlighter) => {
-            if (highlighter !== null && !view.isDestroyed)
+            if (highlighter !== null && !view.isDestroyed) {
               view.dispatch(view.state.tr.setMeta(key, true));
+            }
           },
           (error: unknown) => logNotColoured(language, error, logger.warn),
         );

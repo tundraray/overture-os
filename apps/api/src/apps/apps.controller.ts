@@ -89,9 +89,11 @@ export class AppsController {
   ): Promise<void> {
     refuseCrossSite(req);
     const gone = new AbortController();
+
     res.on('close', () => {
       if (!res.writableFinished) gone.abort();
     });
+
     const result = await this.apps.callFunction({
       viewerId: req.user.id,
       appId,
@@ -102,6 +104,7 @@ export class AppsController {
       installationId: req.user.installationId,
       signal: gone.signal,
     });
+
     if (result !== null) res.json(result);
   }
 
@@ -163,13 +166,17 @@ export class AppsController {
     @Req() req: AuthedRequest,
   ): Promise<AppStoreRecord> {
     const scope = await this.scopeOf(req, appId);
+
     const answer = await this.store.update(scope, {
       collection,
       id,
       data: body.data,
     });
-    if (answer.kind === 'record_not_found')
+
+    if (answer.kind === 'record_not_found') {
       throw httpError('APP_RECORD_NOT_FOUND');
+    }
+
     return answer.result;
   }
 
@@ -183,8 +190,9 @@ export class AppsController {
   ): Promise<void> {
     const scope = await this.scopeOf(req, appId);
     const answer = await this.store.delete(scope, { collection, id });
-    if (answer.kind === 'record_not_found')
+    if (answer.kind === 'record_not_found') {
       throw httpError('APP_RECORD_NOT_FOUND');
+    }
   }
 
   /** The store scope of a collection route: a cross-site request refused, then the app the viewer sees. */

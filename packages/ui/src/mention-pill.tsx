@@ -57,6 +57,7 @@ export function FieldPill({
 
 const PILL_CLASS =
   'inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md px-2.5 text-ui font-medium';
+
 const PILL_NAME_CLASS = 'min-w-0 max-w-50 truncate max-[480px]:max-w-40';
 
 export function MessagePillsView({
@@ -77,12 +78,14 @@ export function MessagePillsView({
 }) {
   const t = useTranslations('chat.mention');
   if (mentions.length === 0) return null;
+
   return (
     <div className="flex max-w-full flex-wrap justify-end gap-2">
       {mentions.map(({ ref, title, unavailable }, index) => {
         const Icon = MENTION_KIND_ICON[ref.kind];
         const kind = t('kind', { kind: ref.kind });
         const name = title ?? kind;
+
         const content = (
           <>
             <Icon aria-hidden className="size-3.5 shrink-0" />
@@ -91,7 +94,8 @@ export function MessagePillsView({
             </span>
           </>
         );
-        if (unavailable || ref.id === null)
+
+        if (unavailable || ref.id === null) {
           return (
             <span
               key={ref.id === null ? index : mentionKey(ref)}
@@ -107,6 +111,8 @@ export function MessagePillsView({
               </span>
             </span>
           );
+        }
+
         return (
           <Fragment key={mentionKey(ref)}>
             {link(ref, name, {

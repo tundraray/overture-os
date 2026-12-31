@@ -39,6 +39,7 @@ export function useMainViewState(): MainViewState {
   const routeThreadId = route.kind === 'chat' ? route.threadId : undefined;
   const mainRemoteId = useAuiState((s) => selectMainItem(s)?.remoteId);
   const switchError = useAuiState((s) => s.threads.switchError);
+
   const historyStatus = useShellStatus((s) =>
     mainRemoteId === undefined ? undefined : historyStatusOf(s, mainRemoteId),
   );
@@ -64,11 +65,14 @@ export type PlaceView = 'shown' | 'opening' | 'closed';
 export function usePlaceView(): PlaceView {
   const route = parseShellRoute(useAppPath());
   const { view } = useMainViewState();
+
   const projectShown = useShellStatus(
     (s) => route.kind !== 'project' || isProjectShown(s, route.projectId),
   );
+
   if (!projectShown) return 'closed';
   if (view.kind === 'switching') return 'opening';
+
   return view.kind === 'thread' && !view.deleted ? 'shown' : 'closed';
 }
 
@@ -92,11 +96,14 @@ export function useChatPlace(): SeedTarget {
   const route = parseShellRoute(useAppPath());
   const { routeThreadId, mainRemoteId } = useMainViewState();
   const newChat = newChatTargetOf(route) ?? NEW_THREAD_TARGET;
+
   const startedHere = useShellStatus(
     (s) =>
       mainRemoteId !== undefined && s.startedFrom[mainRemoteId] === newChat,
   );
+
   if (routeThreadId !== undefined) return routeThreadId;
+
   return startedHere && mainRemoteId !== undefined ? mainRemoteId : newChat;
 }
 

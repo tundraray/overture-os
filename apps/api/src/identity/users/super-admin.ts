@@ -53,6 +53,7 @@ export async function seedSuperAdmin(
   return db
     .transaction(async () => {
       const found = await users.findByLogin(login);
+
       const user =
         found ??
         (await users.insertLocal({
@@ -61,14 +62,18 @@ export async function seedSuperAdmin(
           name: input.name,
           passwordHash,
         }));
+
       if (found !== undefined) {
         await users.update(found.id, {
           passwordHash,
           status: UserStatusSchema.enum.active,
         });
+
         await sessions.deleteOfUser(found.id);
       }
+
       await roles.addMember(await roles.builtinId('super_admin'), user.id);
+
       await auditLog.record({
         kind: 'admin_change',
         actor: SYSTEM_ACTOR,
@@ -84,10 +89,12 @@ export async function seedSuperAdmin(
         },
         outcome: 'ok',
       });
+
       return { userId: user.id, created: found === undefined };
     })
     .catch((error: unknown) => {
       if (takenField(error) === 'email') throw httpError('EMAIL_TAKEN');
+
       throw error;
     });
 }

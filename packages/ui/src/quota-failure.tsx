@@ -24,6 +24,7 @@ export function quotaRowOf(
   at: string,
 ): MyModel | null {
   if (models.month !== utcMonthOf(new Date(at))) return null;
+
   return (
     models.models.find((row) => row.model === model && row.exhausted) ?? null
   );
@@ -44,6 +45,7 @@ export function quotaFailureText(
       reason: t('failureReason.quota_exhausted'),
     });
   }
+
   return t('quota.failure', {
     model: row.name,
     spent: format.number(row.spentUsd, 'usd'),

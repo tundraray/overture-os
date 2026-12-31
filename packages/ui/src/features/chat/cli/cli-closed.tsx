@@ -45,11 +45,13 @@ export function CliClosed({ reason }: { reason: CliClosedReason }) {
 function PluginLink({ executor }: { executor: CliExecutor }) {
   const t = useTranslations('chat.cli');
   const { libraryIndex } = useShellServices();
+
   const pluginId = useStore(libraryIndex, ({ records }) =>
     [...(records?.values() ?? [])].find(
       ({ kind, builtinKey }) => kind === 'plugin' && builtinKey === executor,
     ),
   )?.id;
+
   return (
     <ShellLink
       href={pluginId === undefined ? LIBRARY_PATH : recordPath(pluginId)}

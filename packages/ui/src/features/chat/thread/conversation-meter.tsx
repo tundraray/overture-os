@@ -20,11 +20,14 @@ import { useIsUnstarted } from './use-is-unstarted';
 export const ConversationMeter: FC<{ target: SeedTarget }> = ({ target }) => {
   const unstarted = useIsUnstarted(target);
   const place = useFeedSelector(pickerPlace, pickerPlace(null));
+
   const chat = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.chat : null),
     null,
   );
+
   if (unstarted || place === 'none') return null;
   if (chat === null) return <Skeleton className="h-4 w-14" />;
+
   return <ChatMeter chat={chat} />;
 };

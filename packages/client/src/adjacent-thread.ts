@@ -23,14 +23,18 @@ export function adjacentThread(
       entry.remoteId === undefined ? [] : [entry.remoteId],
     ),
   );
+
   const index =
     currentRemoteId === undefined ? -1 : ids.indexOf(currentRemoteId);
+
   const target =
     direction === 'previous'
       ? index > 0
         ? ids[index - 1]
         : undefined
       : ids[index + 1];
+
   if (target !== undefined) return { kind: 'open', remoteId: target };
+
   return direction === 'next' && hasMore ? { kind: 'load-more' } : null;
 }

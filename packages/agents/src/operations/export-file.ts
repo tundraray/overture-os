@@ -81,24 +81,30 @@ export const ExportFileSchema = z
   })
   .superRefine(({ entries, toolResults }, ctx) => {
     const [first] = entries;
-    if (first !== undefined && (first.kind !== 'task' || first.seq !== 1))
+    if (first !== undefined && (first.kind !== 'task' || first.seq !== 1)) {
       ctx.addIssue({
         code: 'custom',
         message: 'the first entry is not task 1',
       });
+    }
     if (
       entries.some((entry, at) => at > 0 && entry.seq <= entries[at - 1]!.seq)
-    )
+    ) {
       ctx.addIssue({ code: 'custom', message: 'entry numbers do not grow' });
+    }
+
     // A call has at most one record of each kind and one full result (`messages_call_once_idx`).
     const callRecords = entries.flatMap((entry) => {
       const callId = callIdOf(entry.content);
       return callId === null ? [] : [`${entry.kind} ${callId}`];
     });
-    if (hasRepeats(callRecords))
+
+    if (hasRepeats(callRecords)) {
       ctx.addIssue({ code: 'custom', message: 'a call record repeats' });
-    if (hasRepeats(toolResults.map((result) => result.callId)))
+    }
+    if (hasRepeats(toolResults.map((result) => result.callId))) {
       ctx.addIssue({ code: 'custom', message: 'a full result repeats' });
+    }
   });
 export type ExportFile = z.infer<typeof ExportFileSchema>;
 
@@ -142,6 +148,7 @@ export function exportedEntries(
 ): ExportEntry[] {
   return entries.flatMap((entry): ExportEntry[] => {
     if (entry.kind === 'platform_message') return [];
+
     const createdAt = entry.createdAt.toISOString();
     return entry.kind === 'task' || entry.kind === 'user_message'
       ? [

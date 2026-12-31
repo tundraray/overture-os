@@ -144,8 +144,9 @@ export function isShortcutBlocked(event: KeyboardEvent): boolean {
   if (
     target instanceof Element &&
     target.closest(BLOCKED_AREA_SELECTOR) !== null
-  )
+  ) {
     return true;
+  }
 
   const drawerPasses = matchShortcut(event) === 'toggle-sidebar';
   return Array.from(document.querySelectorAll(MODAL_LAYER_SELECTOR)).some(
@@ -157,8 +158,10 @@ export function isShortcutBlocked(event: KeyboardEvent): boolean {
 export type PlatformSource = { platform: string; userAgentData?: unknown };
 
 function userAgentDataPlatform(data: unknown): string | undefined {
-  if (typeof data !== 'object' || data === null || !('platform' in data))
+  if (typeof data !== 'object' || data === null || !('platform' in data)) {
     return undefined;
+  }
+
   return typeof data.platform === 'string' ? data.platform : undefined;
 }
 
@@ -166,16 +169,20 @@ function userAgentDataPlatform(data: unknown): string | undefined {
 export function isApplePlatform(source: PlatformSource): boolean {
   const platform =
     userAgentDataPlatform(source.userAgentData) ?? source.platform;
+
   return /mac|iphone|ipad|ipod/i.test(platform);
 }
 
 /** The keys of a shortcut as its plaques show them: ⌘ ⌥ ⇧ on macOS, words elsewhere. */
 export function shortcutKeys(shortcut: Shortcut, apple: boolean): string[] {
   const { modifier, shift, key } = COMBINATIONS[shortcut];
+
   const keys = [
     modifier === 'primary' ? (apple ? '⌘' : 'Ctrl') : apple ? '⌥' : 'Alt',
   ];
+
   if (shift) keys.push(apple ? '⇧' : 'Shift');
+
   keys.push(key);
   return keys;
 }
@@ -186,5 +193,6 @@ export function shortcutLabel(shortcut: Shortcut, apple: boolean): string {
   const keys = shortcutKeys(shortcut, apple);
   // A tooltip keeps Shift as a word on every system.
   if (shift) keys[1] = 'Shift';
+
   return keys.join('+');
 }

@@ -13,6 +13,7 @@ export function focusChecked(container: HTMLElement | null): void {
     container?.querySelector<HTMLElement>(
       '[role="radio"][aria-checked="true"]',
     ) ?? container?.querySelector<HTMLElement>('[role="radio"]');
+
   option?.focus();
 }
 
@@ -62,8 +63,10 @@ export function ChoiceGroup<T extends string>({
 
   async function choose(next: T): Promise<void> {
     if (unavailable || next === value) return;
+
     setPending(next);
     setFailed(false);
+
     try {
       await onSave(next);
     } catch (cause) {
@@ -71,6 +74,7 @@ export function ChoiceGroup<T extends string>({
         choice: next,
         ...describeApiError(cause),
       });
+
       setFailed(true);
     } finally {
       setPending(null);

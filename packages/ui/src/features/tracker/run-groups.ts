@@ -12,6 +12,7 @@ export type RunGroup = {
 /** Runs, the latest first, by the last seven days and then by the month in the browser's time zone. */
 export function runGroups(runs: readonly TrackerRun[], now: Date): RunGroup[] {
   const groups: RunGroup[] = [];
+
   for (const run of runs) {
     const at = new Date(run.at);
     const recent = now.getTime() - at.getTime() < RECENT_MS;
@@ -20,5 +21,6 @@ export function runGroups(runs: readonly TrackerRun[], now: Date): RunGroup[] {
     if (last?.key === key) last.runs.push(run);
     else groups.push({ key, recent, runs: [run] });
   }
+
   return groups;
 }

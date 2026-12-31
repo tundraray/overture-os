@@ -215,6 +215,7 @@ export abstract class BaseAgent {
    */
   @Inject(ConversationsRepository)
   readonly conversationRows!: ConversationsRepository;
+
   /** The session's history as entries. */
   @Inject(History) readonly history!: History;
   /** The reads of the history that give no entry: counts, a subagent's last task, an approved order of steps. */
@@ -232,19 +233,23 @@ export abstract class BaseAgent {
    */
   @Inject(RuntimeTools)
   readonly runtimeTools!: Pick<RuntimeTools, 'tools' | 'maxDepth'>;
+
   @Inject(OwnTools)
   readonly ownTools!: Pick<
     OwnTools,
     'named' | 'reading' | 'files' | 'codeRun' | 'connectServer'
   >;
+
   @Inject(ToolRegistry) readonly registry!: Pick<ToolRegistry, 'toolsFor'>;
   /** The tools of the plugins' actions, built from the step's list of the owner's records. */
   @Inject(PluginActionTools)
   readonly pluginActions!: Pick<PluginActionTools, 'toolsOf'>;
+
   @Inject(ToolRunner) readonly runner!: ToolRunner;
   /** The external changes of a background script, told with its end. */
   @Inject(ScriptChanges)
   readonly scriptChanges!: Pick<ScriptChanges, 'after'>;
+
   /**
    * Gets the `access_denied` record of a refused model call, and the `tool_call_refused` record of each MCP call
    * the tool step refuses for its arguments.
@@ -259,12 +264,14 @@ export abstract class BaseAgent {
   /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
   @Inject(TrainingBudget)
   readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
+
   /** The agent's files: its state lists them, `task` checks the files it hands, the closing of an MCP call saves its images. */
   @Inject(ConversationFiles)
   readonly files!: Pick<
     ConversationFiles,
     'listOfAgent' | 'ofAgent' | 'saveBytes'
   >;
+
   /** Children of the agent: the end of a turn waits for the unfinished ones; its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6), and a CLI's notice to its parent. */
@@ -272,15 +279,18 @@ export abstract class BaseAgent {
   /** The sender of the attention events a step commits. */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
+
   /** Tells the assistant what happens in a conversation it follows. */
   @Inject(ConversationNews)
   readonly news!: Pick<ConversationNews, 'answered' | 'needsDecision'>;
+
   /**
    * The verdict on the session's model, asked once per step: its window and answer limit set the compaction threshold,
    * and the step's model call goes with it. A CLI's turn has no model of the platform and asks only the user's rights.
    */
   @Inject(ACCESS_GATE)
   readonly accessGate!: Pick<AccessGate, 'model' | 'tools'>;
+
   @Inject(AGENTS_CONFIG)
   protected readonly config!: Pick<AgentsConfig, 'maxDepth'>;
 
@@ -297,24 +307,30 @@ export abstract class BaseAgent {
 
   /** What this step chose its work by: the compaction step logs it and counts failures by it. */
   get compaction(): CompactionInput {
-    if (this.stepCompaction === undefined)
+    if (this.stepCompaction === undefined) {
       throw new Error(
         'The compaction input is used before the step chose its work',
       );
+    }
+
     return this.stepCompaction;
   }
 
   /** The task the agent is of: the launch context the runtime gave the step. */
   get task(): AgentTask {
-    if (this.startedTask === undefined)
+    if (this.startedTask === undefined) {
       throw new Error('The agent is used before its start');
+    }
+
     return this.startedTask;
   }
 
   /** The task's input, parsed: the fields a subagent's answer must have. */
   get input(): AgentTaskInput {
-    if (this.startedInput === undefined)
+    if (this.startedInput === undefined) {
       throw new Error('The agent is used before its start');
+    }
+
     return this.startedInput;
   }
 
@@ -354,12 +370,14 @@ export abstract class BaseAgent {
     this.startedInput = agentTaskInputOf(task.input);
     const state = await loadState(this, task.taskId);
     const { session } = state;
+
     const run: RunStart = {
       version: await this.library.version(session.versionId),
       name: session.name,
       subagent: session.origin.subagent,
       model: session.model,
     };
+
     this.launch = this.launchOf(run, await trainingIdOf(this.tasks, task));
     this.state = state;
   }
@@ -370,10 +388,12 @@ export abstract class BaseAgent {
    */
   private adopt(choice: ModelChoice): void {
     const state = this.started();
+
     this.state = {
       ...state,
       session: { ...state.session, ...choice },
     };
+
     this.launch = this.launchOf(
       { ...this.run, model: choice.model },
       this.caller.trainingId,
@@ -386,12 +406,14 @@ export abstract class BaseAgent {
    */
   private adoptVersion(version: AgentVersion): void {
     const state = this.started();
+
     this.state = {
       ...state,
       session: { ...state.session, versionId: version.id },
       entries: withoutOldState(state.entries, null),
       requestStart: null,
     };
+
     this.launch = this.launchOf(
       { ...this.run, version },
       this.caller.trainingId,
@@ -399,14 +421,18 @@ export abstract class BaseAgent {
   }
 
   private started(): AgentState {
-    if (this.state === undefined)
+    if (this.state === undefined) {
       throw new Error(`Agent ${this.task.taskId} is used before its start`);
+    }
+
     return this.state;
   }
 
   private launched(): Launch {
-    if (this.launch === undefined)
+    if (this.launch === undefined) {
       throw new Error(`Agent ${this.task.taskId} is used before its start`);
+    }
+
     return this.launch;
   }
 
@@ -491,8 +517,10 @@ export abstract class BaseAgent {
    */
   async callModel(request: ModelCallRequest): Promise<ModelCallResult> {
     const { trainingId } = this.caller;
-    if (trainingId !== null)
+    if (trainingId !== null) {
       await this.trainingBudget.ensure({ ...request, trainingId });
+    }
+
     return this.modelClient.call(request);
   }
 
@@ -613,13 +641,16 @@ export abstract class BaseAgent {
     const before = this.started().session;
     const choice = turnChoiceOf(before, ctx.messages);
     if (choice !== null) this.adopt(choice);
+
     const ends = {
       continuation: continuationOf({ session: before, messages: ctx.messages }),
       interrupted: ctx.messages.some((message) => message.kind === interrupt),
     };
+
     const version = await turnVersionOf(this, before, ctx.messages);
     if (version !== null) {
       this.adoptVersion(version);
+
       ctx.logger.info('turn starts on another version', {
         agentId: ctx.taskId,
         rootId: ctx.rootId,
@@ -630,11 +661,13 @@ export abstract class BaseAgent {
         versionNumber: version.number,
       });
     }
+
     const state = this.started();
     const { session } = state;
 
     const parked = this.cardHolds ? [] : await readParkedCalls(this, ctx);
     const parkedIds = new Set(parked.map(({ call }) => call.callId));
+
     const plan: StepPlan = {
       ...ends,
       compact: ctx.messages.some((message) => message.kind === compact),
@@ -646,6 +679,7 @@ export abstract class BaseAgent {
       choice,
       version,
     };
+
     const prelude = await preludeOf(this, ctx, session, plan);
     // One decided call per step, so the result of each is committed before the next runs. The prelude closes them on an
     // interrupt; a `compact` goes first, as this step alone has it.
@@ -654,8 +688,10 @@ export abstract class BaseAgent {
     if (this.restsOnInterrupt(plan) && prelude !== undefined) {
       return interruptWait(this, ctx, prelude, startedAt);
     }
+
     const toRun =
       decided === undefined ? this.callsToRun(plan) : [decided.call];
+
     if (toRun.length > 0) {
       const turn = await assembleTurnTools(this, ctx);
       // The tool step does not know the prelude: its commit is wrapped so the prelude goes first.
@@ -671,8 +707,10 @@ export abstract class BaseAgent {
       !plan.compact &&
       !plan.otherMessages &&
       !owesAnswer(state.entries)
-    )
+    ) {
       return parkedWait(this, ctx, prelude, startedAt);
+    }
+
     return this.turnStep(ctx, { state, plan, prelude, startedAt });
   }
 
@@ -699,6 +737,7 @@ export abstract class BaseAgent {
     const { session } = state;
     const turn = await assembleTurnTools(this, ctx);
     const request = await readStepRequest(this, ctx, state, turn);
+
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
     // model the step calls; asked on every step, so a change holds from the next one.
     // A refused model has no limits here: the step's call ends in the refusal.
@@ -707,9 +746,12 @@ export abstract class BaseAgent {
       session.model,
       this.caller.payerId,
     );
+
     const window =
       verdict.kind === 'allowed' ? verdict.contextWindowTokens : null;
+
     const outputRoom = outputLimitOf(verdict);
+
     const estimate = requestEstimate({
       lastInputTokens: session.lastInputTokens,
       entries: [
@@ -720,6 +762,7 @@ export abstract class BaseAgent {
       start: request.state.start,
       outputRoom,
     });
+
     const compaction: CompactionInput = {
       verdict,
       window,
@@ -729,7 +772,9 @@ export abstract class BaseAgent {
       facts: historyFacts(state.entries),
       manual: plan.compact,
     };
+
     this.stepCompaction = compaction;
+
     // The user's `compact` goes to the compaction without the rule: no threshold, no overflow failure.
     const work: StepWork | 'manual' = compaction.manual
       ? 'manual'
@@ -739,6 +784,7 @@ export abstract class BaseAgent {
           overflowed: session.overflowed,
           ...compaction.facts,
         });
+
     // every decision, with what it was taken by; sizes only, never history text.
     ctx.logger.info('compaction decision', {
       agentId: ctx.taskId,
@@ -755,6 +801,7 @@ export abstract class BaseAgent {
       ...compaction.facts,
       outcome: work,
     });
+
     // A compaction is written only here, with no call left open but the parked ones, which are read by their
     // cards: the state from the last compaction on relies on it.
     switch (work) {
@@ -824,11 +871,13 @@ export abstract class BaseAgent {
     listed: readonly RecordHeader[],
   ): Promise<CatalogueLines> {
     const skills = listed.filter((header) => header.kind === 'skill');
+
     const listing = chatListing({
       headers: skills,
       sessionCounts: new Map(),
       budget: CHAT_LISTING_BUDGET,
     });
+
     ctx.logger.info('skill catalogue built', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -839,6 +888,7 @@ export abstract class BaseAgent {
       described: listing.described,
       length: listing.skills.reduce((sum, line) => sum + line.length, 0),
     });
+
     return listing;
   }
 
@@ -855,6 +905,7 @@ export abstract class BaseAgent {
   async endOfTurn(ctx: StepContext, answer: TurnAnswer): Promise<TurnEnd> {
     const inFlight = await childrenInFlight(this, ctx);
     const finalAnswer = await this.finalAnswer(ctx);
+
     const ending = endOfTurn({
       unfinishedChildren: inFlight.unfinished,
       pendingChildNotices: inFlight.pending,
@@ -864,6 +915,7 @@ export abstract class BaseAgent {
       text: answer.text,
       cutOff: answer.cutOff,
     });
+
     return { ending, inFlight };
   }
 

@@ -57,17 +57,21 @@ function userEntries(view: ConversationView): UserEntry[] {
 function entryWith(view: ConversationView, text: string): UserEntry {
   const found = userEntries(view).find((entry) => entry.content.text === text);
   if (found === undefined) throw new Error(`No message "${text}"`);
+
   return found;
 }
 
 /** The text of the user's message as the model read it in the call: the last user message with `marker`. */
 function modelRead(reply: ChatReply, call: number, marker: string): string {
   const messages = reply.calls[call]?.messages ?? [];
+
   for (const message of [...messages].reverse()) {
     if (message.role !== 'user') continue;
+
     const text = userText(message.content);
     if (text.includes(marker)) return text;
   }
+
   throw new Error(`Call ${call} read no message with ${marker}`);
 }
 
@@ -126,6 +130,7 @@ function trackerOf(api: ChatApi) {
       200,
       TrackerTaskViewSchema,
     );
+
   return {
     patch,
     /** A daily task under a title set by hand, which the generated one does not replace. */
@@ -143,6 +148,7 @@ function trackerOf(api: ChatApi) {
         201,
         TrackerTaskViewSchema,
       );
+
       return patch(task.id, { title });
     },
   };
@@ -167,6 +173,7 @@ async function star(
     method,
     `/threads/${threadId}/messages/${seq}/star`,
   );
+
   expect(answer.status).toBe(204);
 }
 
@@ -195,16 +202,21 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     replies = chatReplies(harness.model);
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
+
     const role = await allowRole(harness.app, admin, {
       name: 'composer-context',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     roleId = role.id;
+
     user = async () => {
       const session = await createUser(harness.app, admin);
       users.push(session.id);
@@ -215,6 +227,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -240,6 +253,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const apiB = chatApi(harness.app, b);
       const trackerA = trackerOf(apiA);
       const secret = 'CC1 secret document text';
+
       replies.on('[cc1-alpha]', { text: 'CC1 noted.' }, [
         {
           calls: [
@@ -254,6 +268,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           ],
         },
       ]);
+
       replies.on('[cc1-plain]', { text: 'CC1 plain.' });
       const asked = replies.on('[cc1-b]', { text: 'CC1 nothing known.' });
 
@@ -263,25 +278,30 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         '[cc1-alpha] write the notes',
         'CC1 Alpha report',
       );
+
       const current = await titled(
         apiA,
         '[cc1-plain] current',
         'CC1 alpha current',
       );
+
       const gone = await titled(apiA, '[cc1-plain] gone', 'CC1 alpha gone');
       await apiA.deleteThread(gone);
       const aTask = await trackerA.create('CC1 alpha task', 'CC1 secret');
       await trackerA.create('CC1 unrelated task', 'CC1 other');
       const bThread = await titled(apiB, '[cc1-plain] of B', 'CC1 alpha of B');
+
       const bTask = await trackerOf(apiB).create(
         'CC1 alpha task of B',
         'CC1 of B',
       );
+
       const { documents } = await expectBody(
         apiA.raw('get', `/threads/${alpha}/documents`),
         200,
         ThreadDocumentsViewSchema,
       );
+
       const documentId = String(documents[0]?.id);
 
       const optionsOf = async (api: ChatApi, query: string) => {
@@ -302,16 +322,19 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           tasks: options.tasks.map(({ id, title }) => [id, title]),
         };
       };
+
       expect(await optionsOf(apiA, `q=ALPHA&threadId=${current}`)).toEqual({
         conversations: [[alpha, 'CC1 Alpha report']],
         documents: [[documentId, alpha, 'CC1 Alpha doc', 'CC1 Alpha report']],
         tasks: [[aTask.id, 'CC1 alpha task']],
       });
+
       expect(await optionsOf(apiA, 'q=CC1%25')).toEqual({
         conversations: [],
         documents: [],
         tasks: [],
       });
+
       expect(await optionsOf(apiB, 'q=alpha')).toEqual({
         conversations: [[bThread, 'CC1 alpha of B']],
         documents: [],
@@ -324,9 +347,11 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         { kind: 'document', id: documentId, threadId: alpha },
         { kind: 'task', id: aTask.id },
       ];
+
       const { id: bAsk } = await apiB.createThread();
       await sendWith(apiB, bAsk, '[cc1-b] what about these?', foreign);
       const bView = await untilIdle(apiB, bAsk, 1);
+
       expect(userEntries(bView)[0]?.content).toMatchObject({
         mentions: foreign.map((ref) => ({
           ...ref,
@@ -336,6 +361,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         })),
         files: [],
       });
+
       expect(bView.unavailableMentions).toEqual(foreign);
       const read = modelRead(asked, 0, '[cc1-b]');
       expect(read.match(/unavailable to them/g)).toHaveLength(3);
@@ -345,7 +371,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       // A stars the message of her conversation; B's history and star routes answer as for a missing conversation
       const alphaSeq =
         userEntries(await apiA.history(alpha))[0]?.seq ?? Number.NaN;
+
       await star(apiA, 'put', alpha, alphaSeq);
+
       const routes: readonly {
         method: Method;
         path: (id: string) => string;
@@ -360,10 +388,12 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           path: (id) => `/threads/${id}/messages/${alphaSeq}/star`,
         },
       ];
+
       for (const route of routes) {
         const label = `${route.method} ${route.path(':id')}`;
         const foreignAnswer = await apiB.raw(route.method, route.path(alpha));
         const missing = await apiB.raw(route.method, route.path(randomUUID()));
+
         expect({
           route: label,
           status: foreignAnswer.status,
@@ -373,16 +403,19 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           status: missing.status,
           body: missing.body as unknown,
         });
+
         expect({
           route: label,
           errorCode: (await expectError(foreignAnswer, 404)).errorCode,
         }).toEqual({ route: label, errorCode: 'THREAD_NOT_FOUND' });
       }
+
       expect(
         (await prompts(apiA, `threadId=${alpha}`)).prompts.map(
           ({ text, starred }) => [text, starred],
         ),
       ).toEqual([['[cc1-alpha] write the notes', true]]);
+
       expect((await prompts(apiB)).prompts.map(({ text }) => text)).toEqual([
         '[cc1-b] what about these?',
         '[cc1-plain] of B',
@@ -397,9 +430,11 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const a = await user();
       const api = chatApi(harness.app, a);
       const tracker = trackerOf(api);
+
       replies.on('[cc2-source]', {
         text: `CC2 cause: ${'the disk was full. '.repeat(500)}`,
       });
+
       const ask = replies.on('[cc2-ask]', { text: 'CC2 report ready.' });
       const next = replies.on('[cc2-next]', { text: 'CC2 still.' });
       replies.on('[cc2-edit]', { text: 'CC2 edited.' });
@@ -409,14 +444,17 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         '[cc2-source] find the cause',
         'CC2 outage review',
       );
+
       const task = await tracker.create(
         'CC2 billing task',
         'CC2 instruction one',
       );
+
       const refs: MentionRef[] = [
         { kind: 'conversation', id: source },
         { kind: 'task', id: task.id },
       ];
+
       const { id: thread } = await api.createThread();
       await sendWith(api, thread, '[cc2-ask] prepare the report', refs);
       const sent = await untilIdle(api, thread, 1);
@@ -440,22 +478,29 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           fileId: null,
         },
       ]);
+
       const fileId = first.content.mentions[0]?.fileId ?? '';
+
       expect(first.content.files.map(({ id, name }) => [id, name])).toEqual([
         [fileId, 'CC2 outage review.txt'],
       ]);
+
       const listed = await expectBody(
         api.raw('get', `/threads/${thread}/files`),
         200,
         ThreadFilesResponseSchema,
       );
+
       expect(
         listed.files.map(({ id, name, addedBy }) => [id, name, addedBy]),
       ).toEqual([[fileId, 'CC2 outage review.txt', null]]);
+
       const read = modelRead(ask, 0, '[cc2-ask]');
+
       expect(read).toContain(
         `the file "CC2 outage review.txt" (id ${fileId}): read it with read_file`,
       );
+
       expect(read).toContain('CC2 instruction one');
       expect(sent.trackerTask).toBeNull();
       expect(sent.trackerTasks).toEqual([]);
@@ -473,6 +518,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
 
       // The mentioned conversation is deleted: the view names it unavailable
       await api.deleteThread(source);
+
       expect((await api.history(thread)).unavailableMentions).toEqual([
         { kind: 'conversation', id: source },
       ]);
@@ -483,9 +529,11 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         201,
         ThreadSummarySchema,
       );
+
       expect(
         userEntries(await api.history(fork.id))[0]?.content.mentions,
       ).toEqual(first.content.mentions);
+
       const edited = await expectBody(
         api.raw('post', `/threads/${thread}/fork`, {
           edit: {
@@ -497,7 +545,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         201,
         ThreadSummarySchema,
       );
+
       const editedFirst = userEntries(await untilIdle(api, edited.id, 1))[0];
+
       expect(editedFirst?.content).toMatchObject({
         text: '[cc2-edit] the report again',
         mentions: [
@@ -532,6 +582,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         { length: 20 },
         (_, index) => `[cc3] filler ${String(index + 1).padStart(2, '0')}`,
       );
+
       const { id: fillerThread } = await api.createThread();
       for (const filler of fillers) await api.send(fillerThread, filler);
       await untilIdle(api, fillerThread, fillers.length);
@@ -549,6 +600,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       await apiB.send(bThread, weekly);
       await untilIdle(apiB, bThread, 1);
       const trackerTaskId = randomUUID();
+
       await harness.app
         .get(ConversationsService)
         .sendWithoutKey(
@@ -557,7 +609,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           { text: instruction, tools: [], installationId: null },
           { trackerTaskId },
         );
+
       const secondView = await untilIdle(api, second, 2);
+
       expect(entryWith(secondView, instruction).content).toMatchObject({
         trackerTaskId,
         files: [],
@@ -568,17 +622,21 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         (await prompts(api, query)).prompts.map(
           ({ text, threadId, starred }) => [text, threadId, starred],
         );
+
       const newestFillers = [...fillers]
         .reverse()
         .map((filler) => [filler, fillerThread, false]);
+
       expect(await rows()).toEqual([
         [weekly, second, false],
         [queue, first, false],
         ...newestFillers.slice(0, 18),
       ]);
+
       expect(await rows(`threadId=${second}`)).toEqual([
         [weekly, second, false],
       ]);
+
       const searched = await prompts(api, 'q=WEEKLY');
       expect(searched.prompts.map(({ text }) => text)).toEqual([weekly]);
       expect(searched.prompts[0]?.marks).not.toEqual([]);
@@ -588,6 +646,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const secondWeekly = entryWith(secondView, weekly).seq;
       await star(api, 'put', first, firstWeekly);
       const page = await prompts(api);
+
       expect(
         page.prompts.map(({ text, threadId, starred }) => [
           text,
@@ -599,7 +658,9 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         [queue, first, false],
         ...newestFillers.slice(0, 18),
       ]);
+
       expect(page.nextCursor).not.toBeNull();
+
       expect(
         (
           await prompts(
@@ -608,6 +669,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           )
         ).prompts.map(({ text }) => text),
       ).toEqual(newestFillers.slice(18).map(([text]) => text));
+
       expect((await api.history(second)).starredSeqs).toEqual([secondWeekly]);
 
       // Taken off through the other message: off every message of the text
@@ -618,6 +680,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       // A star only in a deleted conversation stars nothing; that conversation's texts leave
       await star(api, 'put', first, firstWeekly);
       await api.deleteThread(first);
+
       expect((await rows()).slice(0, 2)).toEqual([
         [weekly, second, false],
         [fillers[19], fillerThread, false],

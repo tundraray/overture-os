@@ -37,6 +37,7 @@ export type DeviceLine =
 function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
   if (standalone) return false;
   if (/iPhone|iPad|iPod/.test(userAgent)) return true;
+
   return userAgent.includes('Macintosh') && maxTouchPoints > 1;
 }
 
@@ -59,6 +60,7 @@ export function deviceLine({
   if (permission !== 'granted') return permission;
   if (!pushSupported) return 'tabOnly';
   if (device === 'connected' || device === 'failed') return device;
+
   return 'connecting';
 }
 
@@ -68,7 +70,9 @@ const SERVER_TRAITS: BrowserTraits = {
   maxTouchPoints: 0,
   standalone: false,
 };
+
 let clientTraits: BrowserTraits | undefined;
+
 /** Read once per page load: none of them changes while the page is open. */
 const readTraits = (): BrowserTraits =>
   (clientTraits ??= {
@@ -83,11 +87,13 @@ export function useDeviceLine(): DeviceLine {
   const permission = useStore(notifications, (state) => state.permission);
   const pushSupported = useStore(notifications, (state) => state.pushSupported);
   const device = useStore(notifications, (state) => state.device);
+
   const browser = useSyncExternalStore(
     noSubscription,
     readTraits,
     () => SERVER_TRAITS,
   );
+
   return deviceLine({ permission, pushSupported, device, browser });
 }
 
@@ -96,6 +102,7 @@ export function useDeviceLineText(): (
   line: Exclude<DeviceLine, 'appleHint'>,
 ) => string {
   const t = useTranslations('account.notifications');
+
   return (line) => {
     switch (line) {
       case 'connected':

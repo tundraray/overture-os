@@ -127,12 +127,14 @@ export type AgentInsertOutcome =
 
 /** SQLSTATE unique_violation. */
 const UNIQUE_VIOLATION = '23505';
+
 const NAME_INDEXES = new Set([
   'agents_owner_name_idx',
   'agents_plugin_member_name_idx',
   'agents_plugin_name_idx',
   'agents_system_name_idx',
 ]);
+
 const VERSION_NUMBER_KEY = 'agent_versions_agent_number_key';
 
 /** The constraint of a unique violation in the error chain; `undefined` — not a unique violation. */
@@ -142,9 +144,12 @@ function uniqueViolation(error: unknown): string | undefined {
       code?: unknown;
       constraint?: unknown;
     };
-    if (code === UNIQUE_VIOLATION && typeof constraint === 'string')
+
+    if (code === UNIQUE_VIOLATION && typeof constraint === 'string') {
       return constraint;
+    }
   }
+
   return undefined;
 }
 
@@ -169,6 +174,7 @@ function releaseNames(recordId: SQLWrapper, versionId?: SQLWrapper): SQL {
     versionId === undefined
       ? sql`jsonb_build_object('recordId', ${recordId})`
       : sql`jsonb_build_object('recordId', ${recordId}, 'versionId', ${versionId})`;
+
   return sql`(${pluginRelease.content} -> 'records') @> jsonb_build_array(${pair})`;
 }
 
@@ -237,6 +243,7 @@ function pluginSource(db: Db, viewer: LibraryViewer): SQL {
         ),
       ),
   );
+
   return (
     and(
       isNotNull(agents.pluginId),
@@ -270,6 +277,7 @@ const listVersion =
 /** The list procedure as one condition: a disabled viewer sees nothing, otherwise the three sources. */
 function visibleTo(db: Db, viewer: LibraryViewer): SQL {
   if (!viewer.active) return sql`false`;
+
   return or(ownSource(db, viewer), pluginSource(db, viewer)) ?? sql`false`;
 }
 
@@ -311,6 +319,7 @@ const NAME_ORDER = [
 function nameGroupCondition(group: NameGroup): SQL | undefined {
   if (group === 'builtin') return systemRecord;
   if ('pluginId' in group) return eq(agents.pluginId, group.pluginId);
+
   return and(
     eq(agents.ownerId, group.ownerId),
     isNull(agents.pluginId),
@@ -320,6 +329,7 @@ function nameGroupCondition(group: NameGroup): SQL | undefined {
 
 function panelQueryCondition(query: AgentPanelQuery): SQL | undefined {
   if (query === 'list') return or(systemRecord, eq(agents.kind, 'plugin'));
+
   return eq(agents.id, query.id);
 }
 
@@ -428,6 +438,7 @@ export class AgentsRepository {
    */
   async findVersions(ids: readonly string[]): Promise<AgentVersionRow[]> {
     if (ids.length === 0) return [];
+
     return this.versionsWhere(inArray(agentVersions.id, [...ids]));
   }
 
@@ -496,6 +507,7 @@ export class AgentsRepository {
           nameGroupCondition(group),
         ),
       );
+
     return rows.filter((row) => row.id !== exceptId).map((row) => row.name);
   }
 
@@ -507,16 +519,20 @@ export class AgentsRepository {
   async insert(agent: NewAgentRow): Promise<AgentInsertOutcome> {
     try {
       const id = await this.insertRow(agent);
+
       const versionId = await this.insertFirstVersion(id, agent.content, {
         authorId: agent.authorId,
       });
+
       await this.db.client
         .update(agents)
         .set({ activeVersionId: versionId })
         .where(eq(agents.id, id));
+
       return { outcome: 'inserted', id };
     } catch (error) {
       if (isNameCollision(error)) return { outcome: 'name_taken' };
+
       throw error;
     }
   }
@@ -529,9 +545,11 @@ export class AgentsRepository {
     draft: NewDraftRow,
   ): Promise<{ readonly id: string; readonly versionId: string }> {
     const id = await this.insertRow(draft);
+
     const versionId = await this.insertFirstVersion(id, draft.content, {
       trainingId: draft.trainingId,
     });
+
     return { id, versionId };
   }
 
@@ -555,11 +573,15 @@ export class AgentsRepository {
           ),
         )
         .returning({ id: agents.id });
-      if (agent === undefined)
+
+      if (agent === undefined) {
         throw new Error(`agent ${change.agentId} is not a draft`);
+      }
+
       return 'activated';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }
@@ -579,7 +601,9 @@ export class AgentsRepository {
         kind: agent.kind,
       })
       .returning({ id: agents.id });
+
     if (row === undefined) throw new Error('agents insert returned no row');
+
     return row.id;
   }
 
@@ -592,10 +616,13 @@ export class AgentsRepository {
       .insert(agentVersions)
       .values({ agentId, number: 1, content, ...author })
       .returning({ id: agentVersions.id });
-    if (version === undefined)
+
+    if (version === undefined) {
       throw new Error(
         `agent_versions insert of agent ${agentId} returned no row`,
       );
+    }
+
     return version.id;
   }
 
@@ -638,14 +665,19 @@ export class AgentsRepository {
               }),
         })
         .returning({ id: agentVersions.id, number: agentVersions.number });
-      if (row === undefined)
+
+      if (row === undefined) {
         throw new Error(
           `agent_versions insert of agent ${version.agentId} returned no row`,
         );
+      }
+
       return { outcome: 'created', ...row };
     } catch (error) {
-      if (uniqueViolation(error) === VERSION_NUMBER_KEY)
+      if (uniqueViolation(error) === VERSION_NUMBER_KEY) {
         return { outcome: 'number_taken' };
+      }
+
       throw error;
     }
   }
@@ -674,6 +706,7 @@ export class AgentsRepository {
           eq(agentVersions.number, change.expectedNumber),
         ),
       );
+
     try {
       const [agent] = await this.db.client
         .update(agents)
@@ -694,9 +727,11 @@ export class AgentsRepository {
           ),
         )
         .returning({ id: agents.id });
+
       return agent === undefined ? 'stale' : 'activated';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }
@@ -720,9 +755,11 @@ export class AgentsRepository {
         .update(agents)
         .set({ deletedAt: null })
         .where(and(eq(agents.id, id), isNotNull(agents.deletedAt)));
+
       return 'restored';
     } catch (error) {
       if (isNameCollision(error)) return 'name_taken';
+
       throw error;
     }
   }

@@ -20,8 +20,10 @@ export function useEdgeScroll(
   const stop = (): void => {
     pointer.current = null;
     if (frame.current !== null) cancelAnimationFrame(frame.current);
+
     frame.current = null;
   };
+
   useEffect(() => stop, []);
 
   const scroll = (): void => {
@@ -31,21 +33,27 @@ export function useEdgeScroll(
       frame.current = null;
       return;
     }
+
     const rect = area.getBoundingClientRect();
+
     const [start, end] =
       axis === 'x' ? [rect.left, rect.right] : [rect.top, rect.bottom];
+
     const by =
       place < start + EDGE_PX
         ? -EDGE_SCROLL_PX
         : place > end - EDGE_PX
           ? EDGE_SCROLL_PX
           : 0;
-    if (by !== 0)
+
+    if (by !== 0) {
       area.scrollBy(
         axis === 'x'
           ? { left: by, behavior: 'instant' }
           : { top: by, behavior: 'instant' },
       );
+    }
+
     frame.current = requestAnimationFrame(scroll);
   };
 

@@ -63,6 +63,7 @@ export function assignNamed(row: TrackerTaskRow, change: object): void {
 export function transactionsOver(rows: TrackerTaskRow[]): Db {
   const run = async <T>(work: () => Promise<T>): Promise<T> => {
     const before = structuredClone(rows);
+
     try {
       return await work();
     } catch (error) {
@@ -70,6 +71,7 @@ export function transactionsOver(rows: TrackerTaskRow[]): Db {
       throw error;
     }
   };
+
   return { transaction: run, savepoint: run } as unknown as Db;
 }
 
@@ -83,12 +85,15 @@ export const clockAt = (iso: string): Clock => ({
 export function trackerOver(rows: TrackerTaskRow[]) {
   const work = (id: string, ownerId: string) =>
     rows.find((row) => row.id === id && row.ownerId === ownerId);
+
   const task = (id: string, ownerId: string) => {
     const row = work(id, ownerId);
     return row?.ledBy === 'user' ? row : undefined;
   };
+
   const db = transactionsOver(rows);
   const clock = clockAt('2026-12-10T12:00:00.000Z');
+
   const tasks = {
     insert: async (fields: Partial<TrackerTaskRow>) => {
       const row = taskRow({ ...fields });
@@ -120,6 +125,7 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     update: async (id: string, ownerId: string, change: TrackerTaskChange) => {
       const row = task(id, ownerId);
       if (row !== undefined) assignNamed(row, change);
+
       return row;
     },
     change: async (id: string, change: TrackerTaskChange) => {
@@ -129,18 +135,22 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     delete: async (id: string, ownerId: string) => {
       const row = task(id, ownerId);
       if (row !== undefined) rows.splice(rows.indexOf(row), 1);
+
       return row !== undefined;
     },
     conversationIds: async () => [],
   } as unknown as TrackerTasksRepository;
+
   const runs = {
     lastOf: async () => [],
     page: async () => [],
   } as unknown as TrackerTaskRunsRepository;
+
   const users = {
     turnProfile: async () => ({ name: null, timeZone: 'UTC' }),
     assistantOwner: async () => undefined,
   } as unknown as IdentityUsersRepository;
+
   const service = new TrackerService(
     db,
     tasks,
@@ -162,5 +172,6 @@ export function trackerOver(rows: TrackerTaskRow[]) {
     clock,
     silentLogger,
   );
+
   return { service, tasks, users, db, clock };
 }

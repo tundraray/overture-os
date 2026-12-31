@@ -58,8 +58,10 @@ export function sharedWithViewer(
     record.author === null ||
     record.plugin !== null ||
     record.kind === 'plugin'
-  )
+  ) {
     return null;
+  }
+
   // A holder reads only the roles they are a member of.
   const role = record.audience.roles.find((item) => item.member);
   return { role: role?.name ?? null };
@@ -85,6 +87,7 @@ export function recipientNote(
   live: LiveRecord<'kind' | 'name' | 'canEdit' | 'author' | 'plugin'>,
 ): RecipientNote | null {
   if (live == null || live.canEdit || live.author === null) return null;
+
   const plugin = live.kind === 'plugin' ? live.name : live.plugin?.name;
   return plugin === undefined ? null : { plugin, lead: live.author.name };
 }
@@ -100,6 +103,7 @@ export function recordNamed(
   name: string,
 ): RecordSummary | null | undefined {
   if (records === null) return undefined;
+
   return nameWinner(records.values(), kind, name);
 }
 
@@ -193,7 +197,9 @@ export function editorChanges(
     before.kind === 'skill' &&
     after.kind === 'skill' &&
     before.offerInChat !== after.offerInChat
-  )
+  ) {
     changed.push({ field: 'offerInChat' });
+  }
+
   return changed;
 }

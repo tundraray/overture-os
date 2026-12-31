@@ -60,12 +60,15 @@ function mostlyChanged(tokens: ChangeObject<string>[]): boolean {
 /** Cuts the line at its changed words; the pieces joined give the line exactly, spaces included. */
 function cutLine(line: string, tokens: ChangeObject<string>[]): LinePiece[] {
   const pieces: LinePiece[] = [];
+
   const add = (text: string, changed: boolean) => {
     const last = pieces.at(-1);
     if (last?.changed === changed) last.text += text;
     else if (text !== '') pieces.push({ text, changed });
   };
+
   let end = 0;
+
   for (const token of tokens) {
     // A token comes with the spaces around it, and neighbours share them.
     const word = token.value.trim();
@@ -75,6 +78,7 @@ function cutLine(line: string, tokens: ChangeObject<string>[]): LinePiece[] {
     add(word, changed);
     end = start + word.length;
   }
+
   add(line.slice(end), false);
   return pieces;
 }
@@ -91,10 +95,13 @@ function comparePair(
     maxEditLength: DIFF_LIMITS.maxEditLength,
     timeout: deadline - Date.now(),
   });
+
   const before = tokens?.filter((token) => !token.added) ?? [];
   const after = tokens?.filter((token) => !token.removed) ?? [];
-  if (mostlyChanged(before) || mostlyChanged(after))
+  if (mostlyChanged(before) || mostlyChanged(after)) {
     return { removed: unmarked(removed), added: unmarked(added) };
+  }
+
   return { removed: cutLine(removed, before), added: cutLine(added, after) };
 }
 
@@ -109,6 +116,7 @@ function changedLines(
     removed.length === added.length
       ? removed.map((text, at) => comparePair(text, added[at], deadline))
       : undefined;
+
   return [
     ...removed.map((text, at) => ({
       kind: 'removed' as const,
@@ -128,16 +136,20 @@ function changedLines(
 function signedLines(before: string, after: string): DiffLine[] | undefined {
   const changes = diffLines(terminated(before), terminated(after), DIFF_LIMITS);
   if (changes === undefined) return undefined;
+
   // All pairs share one time limit; the pairs left after it stay without marks.
   const deadline = Date.now() + DIFF_LIMITS.timeout;
   let place = -1;
   return changes.flatMap<DiffLine>((change, at) => {
-    if (!change.added && !change.removed)
+    if (!change.added && !change.removed) {
       return linesOf(change).map((text) => ({ kind: 'same' as const, text }));
+    }
     // The removed lines of a place come first and take its added lines with them.
     if (change.added && changes[at - 1]?.removed) return [];
+
     place += 1;
     if (change.added) return changedLines([], linesOf(change), place, deadline);
+
     const next = changes[at + 1];
     const added = next?.added ? linesOf(next) : [];
     return changedLines(linesOf(change), added, place, deadline);
@@ -167,19 +179,23 @@ function foldedDiff(signed: readonly DiffLine[]): LineDiff {
 
   const rows: DiffRow[] = [];
   let start = 0;
+
   while (start < signed.length) {
     if (signed[start].kind !== 'same') {
       rows.push(signed[start]);
       start += 1;
       continue;
     }
+
     let end = start;
     while (end < signed.length && signed[end].kind === 'same') end += 1;
     const run = signed.slice(start, end);
-    if (run.length <= LONGEST_OPEN_RUN) rows.push(...run);
-    else {
+    if (run.length <= LONGEST_OPEN_RUN) {
+      rows.push(...run);
+    } else {
       const head = start > 0 ? KEPT_BESIDE_CHANGE : 0;
       const tail = end < signed.length ? KEPT_BESIDE_CHANGE : 0;
+
       rows.push(
         ...run.slice(0, head),
         {
@@ -189,8 +205,10 @@ function foldedDiff(signed: readonly DiffLine[]): LineDiff {
         ...run.slice(run.length - tail),
       );
     }
+
     start = end;
   }
+
   return { rows, added, removed, places };
 }
 
@@ -201,6 +219,7 @@ function foldedDiff(signed: readonly DiffLine[]): LineDiff {
 export function diffFileEdit(before: string, after: string): LineDiff {
   const compared = diffTextLines(before, after);
   if (compared !== undefined) return compared;
+
   const removed = before === '' ? [] : before.split('\n');
   const added = after === '' ? [] : after.split('\n');
   return {
@@ -225,24 +244,30 @@ export function diffFromPatch(
   change: 'add' | 'update' | 'delete',
 ): LineDiff {
   const text = patch.replace(/\n$/, '');
-  if (change !== 'update' && !HUNK.test(text))
+  if (change !== 'update' && !HUNK.test(text)) {
     return change === 'add' ? diffFileEdit('', text) : diffFileEdit(text, '');
+  }
+
   const all = text.split('\n');
   const firstHunk = all.findIndex((line) => HUNK.test(line));
+
   const lines = all.filter(
     (line, at) =>
       // The names of the files over the first hunk; a cut comparison may start inside a hunk.
       !(at < firstHunk && FILE_HEAD.test(line)) && !line.startsWith('\\ '),
   );
+
   const deadline = Date.now() + DIFF_LIMITS.timeout;
   const signed: DiffLine[] = [];
   let place = -1;
   let at = 0;
+
   const takeRun = (sign: '+' | '-'): string[] => {
     const from = at;
     while (lines[at]?.startsWith(sign)) at += 1;
     return lines.slice(from, at).map((line) => line.slice(1));
   };
+
   while (at < lines.length) {
     const removed = takeRun('-');
     const added = takeRun('+');
@@ -251,9 +276,11 @@ export function diffFromPatch(
       signed.push(...changedLines(removed, added, place, deadline));
       continue;
     }
+
     signed.push({ kind: 'same', text: lines[at].replace(/^ /, '') });
     at += 1;
   }
+
   return foldedDiff(signed);
 }
 
@@ -268,7 +295,9 @@ export function keptText(diff: LineDiff, kept: ReadonlySet<number>): string {
   const texts = diff.rows.flatMap((row) => {
     if (row.kind === 'folded') return row.lines;
     if (row.kind === 'same') return [row.text];
+
     return kept.has(row.place) === (row.kind === 'added') ? [row.text] : [];
   });
+
   return texts.join('\n');
 }

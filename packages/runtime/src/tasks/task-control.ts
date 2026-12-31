@@ -194,31 +194,38 @@ export class TaskControl {
   async create(request: CreateTask): Promise<string | null> {
     const { db, logger } = this;
     const startedAt = Date.now();
+
     const fields = {
       type: request.type,
       ownerId: request.ownerId,
       parentId: request.parentId ?? null,
       exclusiveKey: request.exclusiveKey ?? null,
     };
+
     try {
       const input = this.checkInput(request.type, request.input);
+
       const task = await withTxRetry(
         { db, logger, operation: 'tasks.create', taskId: request.taskId },
         () => this.createIn(request, input),
       );
+
       if (task === null) {
         logger.info('task not created: key taken', {
           ...fields,
           durationMs: Date.now() - startedAt,
         });
+
         return null;
       }
+
       logger.info('task created', {
         ...fields,
         ...taskLogFields(task),
         depth: task.depth,
         durationMs: Date.now() - startedAt,
       });
+
       return task.taskId;
     } catch (error) {
       logger.warn('task not created', {
@@ -226,6 +233,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -233,8 +241,10 @@ export class TaskControl {
   /** The owner's task; `TASK_NOT_FOUND` for a missing or another owner's one. */
   async get(taskId: string, ownerId: string): Promise<Task> {
     const row = await this.taskRows.findOwned(taskId, ownerId);
-    if (!row)
+    if (!row) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${taskId} not found`);
+    }
+
     return toTask(row);
   }
 
@@ -253,10 +263,12 @@ export class TaskControl {
     tasks: readonly Pick<Task, 'taskId' | 'type' | 'status' | 'ownerId'>[],
   ): Promise<Set<string>> {
     if (!tasks.some((task) => task.status === queued)) return new Set();
+
     const [ownerRunning, perOwner] = await Promise.all([
       this.taskRows.countRunningOfOwner(ownerId),
       readRunningLimit(this.settingsRows),
     ]);
+
     return new Set(
       tasks
         .filter((task) => waitsForSlot(task, ownerRunning, perOwner))
@@ -281,28 +293,37 @@ export class TaskControl {
   ): Promise<InterruptOutcome> {
     const { db, logger } = this;
     const startedAt = Date.now();
+
     const fields = {
       taskId,
       ownerId,
       kind: message.kind,
     };
+
     try {
       this.checkMessage(message);
+
       const interrupted = await withTxRetry(
         { db, logger, operation: 'tasks.interrupt', taskId },
         () => this.interruptIn(taskId, ownerId, message),
       );
+
       if (!interrupted) {
         logger.info('task not interrupted: not active', {
           ...fields,
           outcome: 'not_active',
           durationMs: Date.now() - startedAt,
         });
+
         return 'not_active';
       }
+
       this.ender.cutOff([interrupted.task], 'interrupted');
-      for (const record of interrupted.ends.map(taskEndLog))
+
+      for (const record of interrupted.ends.map(taskEndLog)) {
         logger[record.level]('task ended', record.fields);
+      }
+
       logger.info('task interrupted', {
         ...fields,
         ...taskLogFields(interrupted.task),
@@ -312,6 +333,7 @@ export class TaskControl {
         outcome: 'interrupted',
         durationMs: Date.now() - startedAt,
       });
+
       return 'interrupted';
     } catch (error) {
       logger.warn('task interrupt failed', {
@@ -319,6 +341,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -339,9 +362,11 @@ export class TaskControl {
     const { db, logger, tasks, inboxPayloadMaxBytes } = this;
     const startedAt = Date.now();
     const fields = { askerId, ownerId, kind: question.kind };
+
     try {
       const tooLarge = payloadTooLarge(question.payload, inboxPayloadMaxBytes);
       if (tooLarge) throw tooLarge;
+
       const asked = await withTxRetry(
         { db, logger, operation: 'tasks.ask', taskId: askerId },
         async () =>
@@ -351,12 +376,14 @@ export class TaskControl {
             null,
           ),
       );
+
       logger.info('question asked in step', {
         ...fields,
         ...taskLogFields(asked),
         questionId: asked.taskId,
         durationMs: Date.now() - startedAt,
       });
+
       return asked.taskId;
     } catch (error) {
       logger.warn('question not asked in step', {
@@ -364,6 +391,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -385,16 +413,22 @@ export class TaskControl {
     const { db, logger, inboxPayloadMaxBytes } = this;
     const startedAt = Date.now();
     const fields = { questionId, ownerId };
+
     try {
       const tooLarge = payloadTooLarge(answer ?? null, inboxPayloadMaxBytes);
       if (tooLarge) throw tooLarge;
+
       const answered = await withTxRetry(
         { db, logger, operation: 'tasks.answer', taskId: questionId },
         () => this.answerIn(questionId, ownerId, answer ?? null),
       );
+
       const [end] = answered.ends;
-      for (const record of answered.ends.map(taskEndLog))
+
+      for (const record of answered.ends.map(taskEndLog)) {
         logger[record.level]('task ended', record.fields);
+      }
+
       logger.info('question answered', {
         ...fields,
         ...taskLogFields(answered.question),
@@ -403,6 +437,7 @@ export class TaskControl {
         askerWoken: end?.parentWoken ?? false,
         durationMs: Date.now() - startedAt,
       });
+
       return answered.outcome;
     } catch (error) {
       logger.warn('question not answered', {
@@ -410,6 +445,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -429,6 +465,7 @@ export class TaskControl {
     const { db, taskRows, logger } = this;
     const startedAt = Date.now();
     const fields = { taskId, ownerId };
+
     try {
       const { stopped: stoppedTasks, ends } = await withTxRetry(
         { db, logger, operation: 'tasks.stop', taskId },
@@ -442,13 +479,19 @@ export class TaskControl {
             );
           }
           if (isFinished(target.status)) return { stopped: [], ends: [] };
+
           return this.ender.stopTree(target, why);
         },
       );
+
       this.ender.cutOff(stoppedTasks, 'stopped');
-      for (const record of ends.map(taskEndLog))
+
+      for (const record of ends.map(taskEndLog)) {
         logger[record.level]('task ended', record.fields);
+      }
+
       const stoppedIds = stoppedTasks.map((task) => task.taskId);
+
       logger.info('task stop answered', {
         ...fields,
         rootId: stoppedTasks[0]?.rootId,
@@ -456,6 +499,7 @@ export class TaskControl {
         outcome: stoppedIds.length === 0 ? 'not_active' : 'stopped',
         durationMs: Date.now() - startedAt,
       });
+
       return stoppedIds;
     } catch (error) {
       logger.warn('task stop failed', {
@@ -463,6 +507,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -482,14 +527,19 @@ export class TaskControl {
     const { db, logger } = this;
     const startedAt = Date.now();
     const fields = { rootId, ownerId };
+
     try {
       const { stopped: stoppedTasks, ends } = await withTxRetry(
         { db, logger, operation: 'tasks.deleteTree', taskId: rootId },
         () => this.deleteTreeIn(rootId, ownerId),
       );
+
       this.ender.cutOff(stoppedTasks, 'stopped');
-      for (const record of ends.map(taskEndLog))
+
+      for (const record of ends.map(taskEndLog)) {
         logger[record.level]('task ended', record.fields);
+      }
+
       logger.info('task tree deleted', {
         ...fields,
         stoppedIds: stoppedTasks.map((task) => task.taskId),
@@ -502,6 +552,7 @@ export class TaskControl {
         durationMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }
@@ -521,27 +572,34 @@ export class TaskControl {
     ends: readonly TaskEndRecord[];
   }> {
     const { tasks, taskRows } = this;
+
     const notFound = () =>
       new RuntimeError('TASK_NOT_FOUND', `Task ${questionId} not found`);
+
     const found = await taskRows.findOwned(questionId, ownerId);
     if (found?.type !== QUESTION_TASK_TYPE) throw notFound();
+
     const held = await tasks.hold({
       taskId: questionId,
       from: [waiting],
       waitReason: WaitReasonSchema.enum.human,
     });
+
     if (!held) {
       // A deletion that came first stopped the tree and marked it: the question answers as missing,
       // as `already_answered` would tell the deleted tree apart.
       const now = await taskRows.find(questionId);
       if (now?.deletedAt !== null) throw notFound();
+
       return { outcome: 'already_answered', question: now, ends: [] };
     }
+
     const ended = await this.ender.end(held, {
       status: TaskStatusSchema.enum.completed,
       result: answer,
       cause: 'answer',
     });
+
     return { outcome: 'answered', question: ended.row, ends: ended.ends };
   }
 
@@ -555,6 +613,7 @@ export class TaskControl {
     if (root?.parentId !== null) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${rootId} not found`);
     }
+
     const stoppedTree = await this.ender.stopTree(root);
     await taskRows.markDeleted(root.taskId);
     return stoppedTree;
@@ -567,19 +626,23 @@ export class TaskControl {
   ): Promise<RuntimeTaskRow | null> {
     const { tasks } = this;
     const taskId: string = request.taskId ?? randomUUID();
+
     let lineage: { parentId: string | null; rootId: string; depth: number } = {
       parentId: null,
       rootId: taskId,
       depth: 0,
     };
+
     if (request.parentId !== undefined) {
       const parent = await this.heldParent(request.parentId, request.ownerId);
+
       lineage = {
         parentId: parent.taskId,
         rootId: parent.rootId,
         depth: parent.depth + 1,
       };
     }
+
     return tasks.insert({
       taskId,
       type: request.type,
@@ -606,16 +669,19 @@ export class TaskControl {
     if (!found || found.type === QUESTION_TASK_TYPE) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${parentId} not found`);
     }
+
     const parent = await tasks.hold({
       taskId: found.taskId,
       from: UNFINISHED_STATUSES,
     });
+
     if (!parent) {
       throw new RuntimeError(
         'PARENT_FINISHED',
         `Parent task ${found.taskId} is finished`,
       );
     }
+
     return parent;
   }
 
@@ -635,10 +701,12 @@ export class TaskControl {
   > {
     const { tasks, taskRows, inbox } = this;
     const found = await taskRows.findOwned(taskId, ownerId);
-    if (!found)
+    if (!found) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${taskId} not found`);
+    }
     // Checked on the plain read too, so that a task that is not active is not written at all.
     if (!isInterruptible(found)) return undefined;
+
     const task = await tasks.hold({ taskId, from: UNFINISHED_STATUSES });
     if (!task || !isInterruptible(task)) return undefined;
 
@@ -648,10 +716,13 @@ export class TaskControl {
       fields: { recoveries: 0 },
       fence: true,
     });
+
     const from = task.status;
+
     // After the requeue, so the ends of the questions wake nothing.
     const ends =
       from === waiting ? await this.ender.stopQuestions(requeued) : [];
+
     // The task is `queued` already: the message wakes nothing.
     const inserted = await inbox.insertMessage({
       recipientId: taskId,
@@ -660,6 +731,7 @@ export class TaskControl {
       payload: message.payload,
       revive: message.revive ?? false,
     });
+
     await this.runInterruptHook(inserted.recipient);
     return {
       task: inserted.recipient,
@@ -678,7 +750,9 @@ export class TaskControl {
     const { db, interruptHooks, logger } = this;
     const registered = interruptHooks.current();
     if (registered === undefined) return;
+
     const startedAt = Date.now();
+
     const outcome = await inSavepoint(db, () =>
       registered.hook({
         taskId: task.taskId,
@@ -687,7 +761,9 @@ export class TaskControl {
         type: task.type,
       }),
     );
+
     if (outcome.ok) return;
+
     logger.warn('task interrupt hook failed; its writes rolled back', {
       hook: registered.name,
       ...taskLogFields(task),
@@ -700,10 +776,12 @@ export class TaskControl {
   private checkMessage(message: InterruptMessage): void {
     const reserved = reservedKindProblem(message.kind);
     if (reserved !== undefined) throw new Error(reserved);
+
     const tooLarge = payloadTooLarge(
       message.payload,
       this.inboxPayloadMaxBytes,
     );
+
     if (tooLarge) throw tooLarge;
   }
 
@@ -716,6 +794,7 @@ export class TaskControl {
         `No handler is registered for task type "${type}"`,
       );
     }
+
     const parsed = handler.inputSchema.safeParse(input);
     if (!parsed.success) {
       const [issue] = parsed.error.issues;
@@ -724,6 +803,7 @@ export class TaskControl {
         `Input of task type "${type}" rejected at ${issue.path.join('.') || '(root)'}: ${issue.message}`,
       );
     }
+
     return parsed.data;
   }
 }

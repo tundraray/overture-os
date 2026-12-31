@@ -57,6 +57,7 @@ function readMigrationFileList(
   const { entries } = JournalSchema.parse(
     JSON.parse(readFileSync(join(folder, 'meta', '_journal.json'), 'utf8')),
   );
+
   // readMigrationFiles walks the same journal entries in the same order.
   return readMigrationFiles({ migrationsFolder: folder }).map(
     (meta, index) => ({
@@ -75,10 +76,13 @@ async function readAppliedMigrations(
     'SELECT to_regclass($1)::text AS "table"',
     [`"${MIGRATIONS_SCHEMA}"."${MIGRATIONS_TABLE}"`],
   );
+
   if (!table.rows[0].table) return [];
+
   const result = await db.query<{ hash: string; created_at: string | null }>(
     `SELECT hash, created_at FROM "${MIGRATIONS_SCHEMA}"."${MIGRATIONS_TABLE}"`,
   );
+
   // node-postgres returns bigint `created_at` as a string.
   return result.rows.map((row) => ({
     hash: row.hash,
@@ -95,7 +99,9 @@ export async function assertNoPendingMigrations(
     readMigrationFileList(folder),
     await readAppliedMigrations(db),
   );
+
   if (pending.length === 0) return;
+
   throw new Error(
     `Pending migrations (not in ${MIGRATIONS_SCHEMA}.${MIGRATIONS_TABLE}): ` +
       `${pending.map((tag) => `${tag}.sql`).join(', ')}. ` +

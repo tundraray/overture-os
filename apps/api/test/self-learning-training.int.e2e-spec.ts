@@ -80,11 +80,13 @@ const JUDGE_NAME = BUILTIN_NAMES[JUDGE_BUILTIN_KEY];
 const CREATE_NOTE = `mcp__${BACKOFFICE_SERVER}__create_incident_note`;
 const GET_ORDER = `mcp__${BACKOFFICE_SERVER}__get_order`;
 const NOTE_ARGS = { orderId: 'ord-0000a001', text: 'from a replay' };
+
 /** Code that calls the changing tool and returns how the call ended: `recorded` in a training tree. */
 const NOTE_CODE = [
   `try { await callTool(${JSON.stringify(CREATE_NOTE)}, ${JSON.stringify(NOTE_ARGS)}); return "sent"; }`,
   'catch (error) { return error.outcome; }',
 ].join('\n');
+
 const NOTE_SCRIPT: Script = {
   name: 'note',
   description: 'Writes the incident note of the order',
@@ -113,6 +115,7 @@ function hypothesisOf(change: string) {
     risk: 'A shorter prompt may skip a step.',
   };
 }
+
 /** A description and a text of the user's memory the past run writes: the trainer never sees them. */
 const SECRET_DESCRIPTION = 'Preference of Anya zx81';
 const SECRET_TEXT = 'Anya likes reports as tables qq42';
@@ -162,12 +165,16 @@ function deepAgentReply(
 ): ScriptedReply {
   return (messages: readonly AgentTurnMessage[], call: RecordedModelCall) => {
     const first = conversationMessages(messages).at(-1)?.role === 'user';
-    if (call.instructions.includes(prompts.proposed))
+    if (call.instructions.includes(prompts.proposed)) {
       return { text: PROPOSED_REPORT };
+    }
+
     const own = call.instructions.includes(prompts.past)
       ? { calls: calls.past, report: PAST_REPORT, usage: undefined }
       : { calls: calls.base, report: BASE_REPORT, usage: calls.baseUsage };
+
     if (!first || own.calls === undefined) return { text: own.report };
+
     return own.usage === undefined
       ? { calls: own.calls }
       : { calls: own.calls, usage: own.usage };
@@ -195,8 +202,10 @@ const judgeReply: ScriptedReply = (messages) => {
       message.role === 'user' ? [userText(message.content)] : [],
     )
     .join('\n');
+
   const proposedFirst =
     text.indexOf(PROPOSED_REPORT) < text.indexOf(BASE_REPORT);
+
   return {
     text: JSON.stringify({
       ...runFields('first_', proposedFirst ? '4' : '2'),
@@ -246,8 +255,10 @@ async function runRole(
     models: [MODEL],
     servers: [BACKOFFICE_SERVER],
   });
+
   made.roles.push(role.id);
-  if (Object.keys(rights).length > 0)
+
+  if (Object.keys(rights).length > 0) {
     await apiRequest(
       harness.app,
       admin,
@@ -255,6 +266,8 @@ async function runRole(
       `/admin/roles/${role.id}`,
       rights,
     ).expect(200);
+  }
+
   return role;
 }
 
@@ -282,6 +295,7 @@ function saveVersion(
   content: Partial<DeepAgentBodyContent>,
 ): Promise<RecordDetail> {
   if (record.kind !== 'deep_agent') throw new Error('not a deep agent');
+
   return putRecord(harness.app, author, record.id, {
     kind: 'deep_agent',
     name: record.name,
@@ -321,16 +335,20 @@ async function agentWithPastTasks(
   readonly threadId: string;
 }> {
   const prompts = promptsOf(`${tag} ${randomUUID().slice(0, 8)}`);
+
   const personal = await createRecord(
     harness.app,
     author,
     trainedAgentBody(recordName(`Trainee ${tag}`), prompts),
   );
+
   const created =
     options.plugin === undefined
       ? personal
       : await pluginCopy(author, personal, options.plugin.recipients);
+
   const question = `Question ${prompts.past}`;
+
   harness.model.script({ task: briefTask(question) }, [], {
     thereafter: deepAgentReply(prompts, {
       ...(options.pastCalls === undefined ? {} : { past: options.pastCalls }),
@@ -340,20 +358,25 @@ async function agentWithPastTasks(
         : { baseUsage: options.baseUsage }),
     }),
   });
+
   const api = chatApi(harness.app, author);
   let past = { threadId: '', deepAgentId: '' };
+
   for (let number = 1; number <= PAST_TASKS; number += 1) {
     past = await startDeepAgentInChat(harness.model, api, {
       record: { id: created.id, name: listedNameOf(created) },
       question,
       chatTask: `Start ${number} ${prompts.past}`,
     });
+
     await untilAgentStatus(api, past.threadId, past.deepAgentId, 'completed');
   }
+
   const record = await saveVersion(author, created, {
     prompt: prompts.base,
     scripts: [...(options.scripts ?? [])],
   });
+
   return {
     record,
     prompts,
@@ -372,8 +395,10 @@ async function pluginCopy(
     userIds: recipients.map((recipient) => recipient.id),
     enabledBy: [lead, ...recipients],
   });
+
   const [copy] = records;
   if (copy === undefined) throw new Error('no copy in the plugin');
+
   return copy;
 }
 
@@ -393,6 +418,7 @@ async function started(session: Session, recordId: string): Promise<string> {
     201,
     TrainingStartedSchema,
   );
+
   return trainingId;
 }
 
@@ -466,15 +492,20 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       workers: true,
       mcpServers: ['backoffice'],
     });
+
     harness.model.completeText({ text: 'Training' });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-training-admin-${randomUUID().slice(0, 8)}`,
     );
+
     made.users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, MODEL);
     ownTrainers = await runRole('train-own', { trainOwn: true });
     anyTrainers = await runRole('train-any', { trainAny: true });
@@ -485,6 +516,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -517,6 +549,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
+
       const past = await agentWithPastTasks(anya, 'main', {
         scripts: [NOTE_SCRIPT],
         pastCalls: [
@@ -546,9 +579,11 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           },
         ],
       });
+
       const { record } = past;
       const sentBefore = sentTools();
       const memoryBefore = await agentMemory(anya, record.id);
+
       const trainer = harness.model.script(
         { task: trainerTask(record.name, 2) },
         [
@@ -627,33 +662,43 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           },
         ],
       });
+
       // Attempt 2 left with its two phases: the three common ones, attempt 1's two and the summary stay.
       expect(done.pool.map((task) => task.status)).toEqual(
         Array(6).fill('completed'),
       );
+
       expect(done.tasks).toHaveLength(PAST_TASKS);
       expect(done.attempts[0]?.outcome).not.toBeNull();
+
       expect(done.attempts[0]?.pairs.map((pair) => pair.attempt?.kind)).toEqual(
         Array(PAST_TASKS).fill('assessed'),
       );
+
       expect(trainer.calls).toHaveLength(3);
 
       // The tree: the trainer, two replays of each past task and the judge of their pair, each ended with its answer; nobody was asked
       const conversation = await api.history(trainingId);
       expect(conversation.decisions).toEqual([]);
+
       const children = treeOf(conversation.agents).filter(
         (agent) => agent.agentId !== trainingId,
       );
+
       const replays = children.filter((agent) => agent.name !== JUDGE_NAME);
+
       expect(replays.map((replay) => replay.status)).toEqual(
         Array(2 * PAST_TASKS).fill('completed'),
       );
+
       expect(
         children
           .filter((agent) => agent.name === JUDGE_NAME)
           .map((judge) => judge.status),
       ).toEqual(Array(PAST_TASKS).fill('completed'));
+
       const baseId = done.tasks[0]?.replay?.conversationId ?? '';
+
       expect(
         new Set(
           [...done.tasks, ...(done.attempts[0]?.pairs ?? [])].map(
@@ -665,20 +710,24 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       // The write barrier: nothing changing reached the back office, every way ended `recorded`
       expect(sentTools().slice(sentBefore.length)).toEqual([]);
       const baseEntries = (await api.agentPage(baseId)).entries;
+
       expect(
         toolResults(baseEntries, 'create_incident_note').map(
           (result) => result.outcome,
         ),
       ).toEqual(['recorded']);
+
       // Inside code the call throws with the outcome `recorded`, which each script returns.
       expect(
         ['run_code', 'script__note'].map(
           (tool) => toolResults(baseEntries, tool)[0]?.text,
         ),
       ).toEqual(['recorded', 'recorded']);
+
       // A training tree writes no memory: the replay's `remember` leaves the agent's memory as it was.
       expect(await agentMemory(anya, record.id)).toEqual(memoryBefore);
       const trainerEntries = conversation.entries;
+
       expect(toolResults(trainerEntries, 'try_script')[0]?.recorded).toEqual([
         CREATE_NOTE,
       ]);
@@ -691,6 +740,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       expect(read?.text).toContain('"scope": "user"');
       expect(read?.text).not.toContain(SECRET_DESCRIPTION);
       expect(read?.text).not.toContain(SECRET_TEXT);
+
       expect(foreign).toMatchObject({
         outcome: 'refused',
         refusalReason: 'invalid_arguments',
@@ -704,6 +754,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         }),
         404,
       );
+
       expect(toReplay.errorCode).toBe('AGENT_NOT_FOUND');
 
       // Activation by the attempt's version number: the active version moves to 3, one audit record
@@ -718,8 +769,10 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         200,
         TrainingActivatedSchema,
       );
+
       expect(activated.version).toBe(3);
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
+
       // The start is audited: who started the training and of which agent
       expect(
         (await auditOfRecord(harness.pool, record.id)).filter(
@@ -732,6 +785,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           outcome: 'ok',
         }),
       ]);
+
       expect(
         (await auditOfRecord(harness.pool, record.id)).filter(
           (event) => event.kind === 'training_activate',
@@ -747,8 +801,10 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
       // A message to the finished training is taken and opens a new spend window: the spend so far plus the settings' cap
       const capUsd = await settingsCapUsd();
+
       const spentBefore = (await trainingView(anya, record.id, trainingId))
         .spentUsd;
+
       await api.send(trainingId, 'Train it again, please.');
       const reopened = await trainingView(anya, record.id, trainingId);
       expect(reopened.capUsd).toBeCloseTo(spentBefore + capUsd, 6);
@@ -761,6 +817,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         `round 2 of training ${trainingId} to be done`,
         60_000,
       );
+
       expect(second).toMatchObject({
         agent: { id: record.id },
         round: 2,
@@ -770,8 +827,10 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           { number: 1, version: 4, hypothesis: hypothesisOf(ROUND_2_CHANGES) },
         ],
       });
+
       expect(trainer.calls).toHaveLength(6);
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
+
       expect(
         (await api.history(trainingId)).entries.flatMap((entry) =>
           entry.kind === 'notice' && entry.content.trainingRound
@@ -792,6 +851,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const anya = await user(ownTrainers);
       const { record } = await agentWithPastTasks(anya, 'no-version');
       const explanation = 'Nothing to improve: every past task is solved.';
+
       harness.model.script({ task: trainerTask(record.name, 2) }, [
         modelError(),
         {
@@ -803,28 +863,35 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const trainingId = await started(anya, record.id);
       await untilTraining(anya, record.id, trainingId, 'failed');
       const api = chatApi(harness.app, anya);
+
       expect((await api.history(trainingId)).chat).toMatchObject({
         status: 'failed',
         retryable: true,
       });
+
       expect(
         (await api.raw('post', `/threads/${trainingId}/retry`)).status,
       ).toBe(202);
+
       const done = await untilTraining(anya, record.id, trainingId, 'done');
 
       expect(done).toMatchObject({
         attempts: [],
         roundEnd: 'nothing_to_improve',
       });
+
       // The base was replayed before the trainer's turn; the attempt without a version leaves with its two phases: the
       // three common ones and the summary stay.
       const baseReplayIds = done.tasks.map(
         ({ replay }) => replay?.conversationId,
       );
+
       expect(baseReplayIds).toEqual(Array(PAST_TASKS).fill(expect.any(String)));
+
       expect(done.pool.map((task) => task.status)).toEqual(
         Array(4).fill('completed'),
       );
+
       expect(
         new Set(
           treeOf(await api.threadAgents(trainingId))
@@ -832,6 +899,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
             .map((agent) => agent.agentId),
         ),
       ).toEqual(new Set(baseReplayIds));
+
       // The feed's line of a training without a version.
       expect(
         (await api.history(trainingId)).entries.filter(
@@ -850,27 +918,34 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
     "the base replay's first answer passes the cap -> no further model call in the tree, the trainer's model not called, capped_at set, the training stopped; a message then opens a new window and calls the trainer",
     async () => {
       const anya = await user(ownTrainers);
+
       // Each base replay reads an order: 1 000 000 input tokens above the long-context threshold, 0,5 USD, past the lowest
       // cap of 0,1 USD. Its next call, after the read, is the one the cap refuses.
       const { record } = await agentWithPastTasks(anya, 'cap', {
         baseCalls: [{ tool: GET_ORDER, args: { orderId: NOTE_ARGS.orderId } }],
         baseUsage: { inputTokens: 1_000_000, outputTokens: 10 },
       });
+
       const revived = createLatch();
+
       const trainer = harness.model.script(
         { task: trainerTask(record.name, 2) },
         [],
         { thereafter: { latch: revived, calls: [taskUpdate(3, 'completed')] } },
       );
+
       /** The model calls of the base replay that made the most: the replays run together, so the cap may come before some start. */
       const mostCalls = (view: TrainingView) =>
         Math.max(...view.tasks.map(({ replay }) => replay?.modelCalls ?? 0));
+
       const settingsPath = '/admin/self-learning/settings';
+
       const settings = await expectBody(
         apiRequest(harness.app, admin, 'get', settingsPath),
         200,
         SelfLearningSettingsSchema,
       );
+
       const putCap = (trainingCapUsd: number) =>
         expectBody(
           apiRequest(harness.app, admin, 'put', settingsPath, {
@@ -886,8 +961,10 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           200,
           SelfLearningSettingsSchema,
         );
+
       await putCap(0.1);
       let trainingId: string;
+
       try {
         trainingId = await started(anya, record.id);
       } finally {
@@ -900,6 +977,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         trainingId,
         'stopped',
       );
+
       expect(stopped.capUsd).toBe(0.1);
       expect(stopped.cappedAt).not.toBeNull();
       expect(stopped.spentUsd).toBeGreaterThanOrEqual(0.1);
@@ -915,10 +993,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const api = chatApi(harness.app, anya);
       await api.send(trainingId, 'Go on, please.');
       const reopened = await trainingView(anya, record.id, trainingId);
+
       expect(reopened.capUsd).toBeCloseTo(
         later.spentUsd + settings.trainingCapUsd,
         6,
       );
+
       expect(reopened.cappedAt).toBeNull();
       await revived.reached();
       await api.stopAgent(trainingId);
@@ -938,11 +1018,14 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
       const boris = await user(anyTrainers);
+
       // A plugin's agent is in the panel, so Boris, who may train any agent there, may train this one too.
       const { record } = await agentWithPastTasks(anya, 'one', {
         plugin: { recipients: [] },
       });
+
       const held = createLatch();
+
       harness.model.script({ task: trainerTask(record.name, 2) }, [], {
         thereafter: { latch: held, calls: [taskUpdate(3, 'completed')] },
       });
@@ -951,32 +1034,40 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         startTraining(anya, record.id),
         startTraining(anya, record.id),
       ]);
+
       expect(
         responses.map((response) => response.status).sort((a, b) => a - b),
       ).toEqual([201, 409]);
+
       const refused = responses.find((response) => response.status === 409);
       expect(refused?.body.errorCode).toBe('TRAINING_RUNNING');
+
       const trainingId = TrainingStartedSchema.parse(
         responses.find((response) => response.status === 201)?.body,
       ).trainingId;
+
       const state = await expectBody(
         apiRequest(harness.app, anya, 'get', `/library/${record.id}/training`),
         200,
         TrainingStateSchema,
       );
+
       expect(state.running?.id).toBe(trainingId);
+
       // the running training stays on the card of everyone who may train the agent
       const borisState = await expectBody(
         apiRequest(harness.app, boris, 'get', `/library/${record.id}/training`),
         200,
         TrainingStateSchema,
       );
+
       expect(borisState.running).toMatchObject({
         id: trainingId,
         startedByMe: false,
       });
 
       const anyaApi = chatApi(harness.app, anya);
+
       for (const [path, body] of [
         [
           `/agents/${trainingId}/messages`,
@@ -987,11 +1078,13 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         const error = await expectError(anyaApi.raw('post', path, body), 404);
         expect(error.errorCode).toBe('AGENT_NOT_FOUND');
       }
+
       // Boris may train this agent, but the trainer is Anya's: no other check keeps a non-owner off a training root.
       await expectError(
         chatApi(harness.app, boris).raw('post', `/agents/${trainingId}/stop`),
         404,
       );
+
       await anyaApi.stopAgent(trainingId);
       await untilTraining(anya, record.id, trainingId, 'stopped');
 
@@ -1011,11 +1104,13 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const boris = await user(anyTrainers);
       const gleb = await user(plain);
       const dina = await user(ownTrainers);
+
       // Every past task called a tool Boris is denied: none is a past task of a training he starts.
       const { record, prompts } = await agentWithPastTasks(anya, 'rights', {
         pastCalls: [{ tool: GET_ORDER, args: { orderId: NOTE_ARGS.orderId } }],
         plugin: { recipients: [gleb, dina] },
       });
+
       await grantTo(
         harness.app,
         admin,
@@ -1029,6 +1124,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           },
         },
       );
+
       harness.model.script({ task: trainerTask(record.name, 2) }, [
         {
           calls: [
@@ -1044,6 +1140,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         },
         { calls: [taskUpdate(ATTEMPT_2_PROPOSAL, 'completed')] },
       ]);
+
       const trainingId = await started(anya, record.id);
       await untilTraining(anya, record.id, trainingId, 'done');
 
@@ -1059,10 +1156,12 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           200,
           TrainingStateSchema,
         );
+
         expect(recipientState).toMatchObject({
           canTrain: false,
           lastFinished: null,
         });
+
         expect(
           (await expectError(startTraining(recipient, record.id), 403))
             .errorCode,
@@ -1083,13 +1182,16 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           )
         ).errorCode,
       ).toBe('TRAINING_NOT_FOUND');
+
       const borisState = await expectBody(
         apiRequest(harness.app, boris, 'get', `/library/${record.id}/training`),
         200,
         TrainingStateSchema,
       );
+
       expect(borisState).toMatchObject({ canTrain: true, lastFinished: null });
       const activatePath = `/library/${record.id}/training/${trainingId}/activate`;
+
       expect(
         (
           await expectError(
@@ -1100,6 +1202,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           )
         ).errorCode,
       ).toBe('TRAINING_FORBIDDEN');
+
       expect(
         (await expectError(startTraining(boris, record.id), 409)).errorCode,
       ).toBe('TRAINING_NO_PAST_TASKS');
@@ -1110,6 +1213,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
         anya,
         trainedAgentBody(recordName('Another agent'), promptsOf('other')),
       );
+
       expect(
         (
           await expectError(
@@ -1123,6 +1227,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           )
         ).errorCode,
       ).toBe('TRAINING_NOT_FOUND');
+
       // ... and an agent without past tasks has nothing to compare
       expect(
         (await expectError(startTraining(anya, other.id), 409)).errorCode,
@@ -1130,9 +1235,11 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
 
       // The lead saves a new version: the activation is stale and the active version stays the saved one
       const current = await getRecord(harness.app, anya, record.id);
+
       const saved = await saveVersion(anya, current, {
         prompt: `${prompts.base} v4`,
       });
+
       expect(
         (
           await expectError(
@@ -1143,13 +1250,16 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           )
         ).errorCode,
       ).toBe('TRAINING_BASE_CHANGED');
+
       const after = RecordDetailSchema.parse(
         await getRecord(harness.app, anya, record.id),
       );
+
       expect([
         after.version,
         after.kind === 'deep_agent' && after.content.prompt,
       ]).toEqual([saved.version, `${prompts.base} v4`]);
+
       expect(
         (await auditOfRecord(harness.pool, record.id)).filter(
           (event) => event.kind === 'training_activate',
@@ -1168,11 +1278,14 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
       const boris = await user(plain);
+
       const { record, prompts } = await agentWithPastTasks(anya, 'project', {
         plugin: { recipients: [boris] },
       });
+
       const borisApi = chatApi(harness.app, boris);
       const { id: projectId } = await createProject(borisApi, 'TR-6 closed');
+
       const pastOfBoris = async (place: { readonly projectId?: string }) => {
         const past = await startDeepAgentInChat(harness.model, borisApi, {
           record: { id: record.id, name: listedNameOf(record) },
@@ -1180,16 +1293,20 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
           chatTask: `Start ${randomUUID()}`,
           ...place,
         });
+
         await untilAgentStatus(
           borisApi,
           past.threadId,
           past.deepAgentId,
           'completed',
         );
+
         return past.deepAgentId;
       };
+
       const closed = await pastOfBoris({ projectId });
       const outside = await pastOfBoris({});
+
       harness.model.script({ task: trainerTask(record.name, 2) }, [
         {
           calls: [
@@ -1210,6 +1327,7 @@ describe('self-learning / training - the trainer changes nothing outside, stays 
       const [list] = toolResults(entries, 'past_tasks');
       expect(list?.text).toContain(outside);
       expect(list?.text).not.toContain(closed);
+
       expect(
         toolResults(entries, 'read_past_task').map(({ outcome }) => outcome),
       ).toEqual(['refused', 'success']);

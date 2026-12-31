@@ -31,9 +31,11 @@ export function FoldedAnswer({
   useEffect(() => {
     const content = contentRef.current;
     if (content === null) return;
+
     const observer = new ResizeObserver(() =>
       setTall(content.offsetHeight > FOLDED_HEIGHT),
     );
+
     observer.observe(content);
     return () => observer.disconnect();
   }, []);
@@ -49,9 +51,11 @@ export function FoldedAnswer({
         onFocus={({ target }) => {
           const content = contentRef.current;
           if (!folded || content === null) return;
+
           const bottom =
             target.getBoundingClientRect().bottom -
             content.getBoundingClientRect().top;
+
           if (bottom > FOLDED_HEIGHT) setExpanded(true);
         }}
       >

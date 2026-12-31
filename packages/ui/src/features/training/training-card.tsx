@@ -20,6 +20,7 @@ import { useTrainingView } from './use-training-view';
 /** A round's line at its end: the recommended attempts, or why there is none. */
 function useLineText(): (line: RoundLine) => string {
   const t = useTranslations('chat.training.card');
+
   return (line) => {
     switch (line.kind) {
       case 'recommended': {
@@ -58,12 +59,14 @@ export function TrainingCompact({
   const t = useTranslations('chat.training.card');
   const tStatus = useTranslations('agents.trainingStatus');
   const lineText = useLineText();
+
   const training = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.training : null),
     null,
   );
+
   const name = t('title', { number: data.number, name: data.name });
-  if (data.last && training?.agentId != null)
+  if (data.last && training?.agentId != null) {
     return (
       <LatestTrainingCompact
         agentId={training.agentId}
@@ -72,6 +75,8 @@ export function TrainingCompact({
         onOpen={onOpen}
       />
     );
+  }
+
   // A training that left no result notice ended without a version or was stopped: its status is all it has.
   const line =
     data.result === null
@@ -79,6 +84,7 @@ export function TrainingCompact({
         ? null
         : tStatus('done')
       : lineText(roundLine(data.result));
+
   return (
     <CompactCard Icon={FlaskConical} name={name} line={line} onOpen={onOpen} />
   );
@@ -102,6 +108,7 @@ function LatestTrainingCompact({
   const data = useTrainingView(agentId, trainingId);
   const working = data?.status === 'running';
   const current = data?.pool.find((task) => task.status === 'in_progress');
+
   const line =
     data === undefined
       ? null
@@ -112,6 +119,7 @@ function LatestTrainingCompact({
         : data.status === 'done'
           ? lineText(roundSummary(data).line)
           : tStatus(trainingStatusKey(data.status, data.cappedAt !== null));
+
   return (
     <CompactCard
       Icon={FlaskConical}

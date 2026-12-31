@@ -84,6 +84,7 @@ export function WaitingCard({
 }) {
   const frame = useContext(WaitingFrameContext);
   if (frame === null) return null;
+
   return (
     <div
       role="group"
@@ -149,8 +150,10 @@ export function useDecisionSend<Which extends string, Decision>(
   /** True when the server took the decision. */
   async function decide(which: Which, decision: Decision): Promise<boolean> {
     if (busy) return false;
+
     setPressed(which);
     setFailed(false);
+
     try {
       await onDecide(decision);
       return true;
@@ -216,6 +219,7 @@ export function useCardEdit<Draft>({
     cancel,
     onKeyDown: (event: KeyboardEvent<HTMLElement>): void => {
       if (event.key !== 'Escape' || busy) return;
+
       event.preventDefault();
       cancel();
     },

@@ -122,6 +122,7 @@ export function createPlacesStore({
 
   const logSaved = (event: string, ids: Record<string, string>): void =>
     logger.info(`[web-shell] ${event} saved`, ids);
+
   const logFailed = (
     event: string,
     ids: Record<string, string>,
@@ -194,6 +195,7 @@ export function createPlacesStore({
       name: string,
     ): Promise<boolean> => {
       let section: Section;
+
       try {
         section = await api.createSection(name);
       } catch (error) {
@@ -201,18 +203,22 @@ export function createPlacesStore({
         notify('sectionSaveFailed');
         return false;
       }
+
       logSaved('section create', { threadId, sectionId: section.id });
+
       store.setState((state) =>
         state.sections.some((existing) => existing.id === section.id)
           ? state
           : { sections: [...state.sections, { ...section, threadIds: [] }] },
       );
+
       // A refused move leaves the created section empty and the conversation where it was.
       return place(threadId, { place: 'section', sectionId: section.id });
     },
     renameSection: (sectionId: string, name: string): Promise<boolean> =>
       run('section rename', { sectionId }, 'sectionSaveFailed', async () => {
         const renamed = await api.renameSection(sectionId, name);
+
         store.setState((state) => ({
           sections: state.sections.map((section) =>
             section.id === sectionId
@@ -224,12 +230,14 @@ export function createPlacesStore({
     moveSection: async (sectionId: string, to: number): Promise<boolean> => {
       const order = movedOrder(store.getState().sections, sectionId, to);
       if (order === null) return false;
+
       return run(
         'section order',
         { sectionId },
         'sectionSaveFailed',
         async () => {
           await api.orderSections(order);
+
           store.setState((state) => ({
             sections: [
               ...order.flatMap(
@@ -247,6 +255,7 @@ export function createPlacesStore({
     deleteSection: (sectionId: string): Promise<boolean> =>
       run('section delete', { sectionId }, 'sectionDeleteFailed', async () => {
         await api.deleteSection(sectionId);
+
         store.setState((state) => ({
           sections: state.sections.filter(
             (section) => section.id !== sectionId,
@@ -261,6 +270,7 @@ export function createPlacesStore({
           remoteId: threadId,
           ...describeApiError(error),
         });
+
         notify('renameFailed');
         throw error;
       }
@@ -287,16 +297,21 @@ export function createPlacesStore({
             });
           }
           if (!cleanup && !silent) notify('deleteFailed');
+
           throw error;
         }
       }
+
       forget(threadId);
-      if (cleanup)
+
+      if (cleanup) {
         logger.info('[web-shell] empty thread cleanup done', {
           remoteId: threadId,
           outcome: 'deleted',
         });
-      else if (!silent) notify('deleted');
+      } else if (!silent) {
+        notify('deleted');
+      }
     },
     forget,
     setArchived: async (
@@ -312,7 +327,9 @@ export function createPlacesStore({
           archived,
           ...describeApiError(error),
         });
+
         if (!silent) notify('archiveFailed');
+
         throw error;
       }
     },

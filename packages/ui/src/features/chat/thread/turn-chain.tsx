@@ -79,25 +79,33 @@ export function turnPathOf(
       return NO_GROUP;
     case 'tool-call': {
       if (awaits(part)) return NO_GROUP;
-      if (launchedOf(part).length > 0)
+      if (launchedOf(part).length > 0) {
         return launchPath(field(Reflect.get(part, 'artifact'), 'stepSeq'));
+      }
+
       return alone ? NO_GROUP : STEPS;
     }
     case 'data': {
       const event = eventOf(part);
-      if (event !== null)
+      if (event !== null) {
         return endsTurn({ kind: 'event', content: { event } })
           ? NO_GROUP
           : STEPS;
+      }
+
       const name: unknown = Reflect.get(part, 'name');
       const data: unknown = Reflect.get(part, 'data');
+
       const stepSeq: unknown =
         typeof data === 'object' && data !== null
           ? Reflect.get(data, 'stepSeq')
           : undefined;
-      if (name === FEED_PART.document && typeof stepSeq === 'number')
+
+      if (name === FEED_PART.document && typeof stepSeq === 'number') {
         return launchPath(stepSeq);
+      }
       if (name === FEED_PART.trainingRound) return NO_GROUP;
+
       return STEP_LINES.has(name) ? STEPS : NO_GROUP;
     }
     default:
@@ -157,6 +165,7 @@ export const TurnChain: FC<{
   const parts = useGroupParts(group);
   const end = useAuiState((s) => turnEndOf(s.message));
   const turnTiming = useMessageTiming();
+
   const [open, setOpen] = useOpenOnMark((mark) =>
     parts.some(
       (part) =>
@@ -192,6 +201,7 @@ export const ChainSteps: FC<{ children: ReactNode }> = ({ children }) => (
 /** A launch call of the group as the block reads it; any other part of the group — a step's document — is none. */
 function launchCallOf(part: PartState): LaunchCall | null {
   if (part.type !== 'tool-call') return null;
+
   const launch = launchOf(part);
   return launch === null
     ? null
@@ -212,9 +222,11 @@ export const LaunchGroup: FC<{
   children: ReactNode;
 }> = ({ group, children }) => {
   const parts = useGroupParts(group);
+
   const calls = useMemo(
     () => parts.flatMap((part) => launchCallOf(part) ?? []),
     [parts],
   );
+
   return <SubagentBlock calls={calls}>{children}</SubagentBlock>;
 };

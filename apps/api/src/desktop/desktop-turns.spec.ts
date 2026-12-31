@@ -15,6 +15,7 @@ const CONVERSATION = '00000000-0000-4000-8000-0000000000c1';
 const OTHER = '00000000-0000-4000-8000-0000000000c2';
 const TURN = '00000000-0000-4000-8000-0000000000d1';
 const address: DesktopAddress = { ownerId: ANNA, installationId: LAPTOP };
+
 const batch = (conversationId: string) => ({
   conversationId,
   events: [{ number: 1, kind: 'end', outcome: 'completed', messageIds: [] }],
@@ -24,6 +25,7 @@ const batch = (conversationId: string) => ({
 /** The server with one running turn of Anna's laptop, a step attached to it or not. */
 function server(attached: boolean) {
   const channels = new DesktopChannels();
+
   const conversations = {
     find: async (id: string) =>
       id === CONVERSATION
@@ -33,15 +35,18 @@ function server(attached: boolean) {
           }
         : undefined,
   } as unknown as ConversationsRepository;
+
   const turns = new DesktopTurns(
     channels,
     conversations,
     createLogger({ sinks: [], minLevel: 'error' }),
   );
+
   const accept = vi.fn(async () => ({ accepted: 1 }));
   const reject = vi.fn(async () => {});
   channels.open(address).subscribe();
-  if (attached)
+
+  if (attached) {
     void turns.attach({
       address,
       turn: {
@@ -57,6 +62,8 @@ function server(attached: boolean) {
       accept,
       reject,
     } satisfies CliAttachment);
+  }
+
   return { turns, accept, reject };
 }
 
@@ -83,6 +90,7 @@ it.each([
     await expect(
       turns.take({ ownerId, installationId }, turnId, batch(conversationId)),
     ).rejects.toMatchObject({ status });
+
     expect(accept).not.toHaveBeenCalled();
   },
 );
@@ -97,5 +105,6 @@ it('ends the turn on a batch the contract does not allow', async () => {
       events: [{ number: 1, kind: 'unheard' }],
     }),
   ).rejects.toMatchObject({ status: 400 });
+
   expect(reject).toHaveBeenCalledOnce();
 });

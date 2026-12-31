@@ -16,6 +16,7 @@ export function useTrainingView(
     `training:${agentId}:${trainingId}`,
     'library',
   );
+
   // The training's conversation is its root's: its id is the training's.
   useReloadOnThreadChange(data === undefined ? null : trainingId, reload);
   return data;

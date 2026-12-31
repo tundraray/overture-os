@@ -20,6 +20,7 @@ function fragmentTarget(body: Element, id: string): Element | null {
   const byId = (value: string) => body.querySelector(`#${CSS.escape(value)}`);
   const written = byId(id);
   if (written) return written;
+
   try {
     return byId(decodeURIComponent(id));
   } catch {
@@ -38,6 +39,7 @@ export function followLink(
     void open(href);
     return;
   }
+
   const body = link.closest('.aui-md');
   const id = href.slice(1);
   const target = id && body ? fragmentTarget(body, id) : body;
@@ -55,12 +57,15 @@ export function AnswerLink({
   body?: Element;
 }) {
   const open = useContext(AnswerLinkContext);
+
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
     if (!open || event.defaultPrevented) return;
+
     event.preventDefault();
     followLink(policy, body ?? event.currentTarget, open);
   }
+
   return (
     <a
       {...props}

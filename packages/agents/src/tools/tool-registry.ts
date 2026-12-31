@@ -101,6 +101,7 @@ export interface ToolTarget {
 
 export function callTarget(tool: SessionTool): ToolTarget {
   if (isMcp(tool)) return { tool: tool.mcp.tool, server: tool.mcp.server };
+
   return {
     tool: tool.name,
     server: null,
@@ -129,6 +130,7 @@ export function targetOfName(name: string): ToolTarget {
  */
 export function loggedArgs(tool: SessionTool, args: unknown): unknown {
   if (isMcp(tool) || tool.tool.loggedArgs === undefined) return args;
+
   const parsed = tool.inputSchema.safeParse(args);
   return parsed.success ? tool.tool.loggedArgs(parsed.data) : argKeys(args);
 }
@@ -199,12 +201,14 @@ export function declaredTools(
   const named = declaration.tools.flatMap((name) =>
     tools.filter((tool) => tool.name === name),
   );
+
   const rootOnly = declaration.root
     ? tools.filter(
         (tool) =>
           tool.rootOnly === true && !declaration.tools.includes(tool.name),
       )
     : [];
+
   return [...named, ...rootOnly].map((tool) =>
     sessionToolOf(tool, kind, declaration),
   );
@@ -272,6 +276,7 @@ export class ToolRegistry {
     if (this.tools.has(tool.name)) {
       throw new Error(`Tool ${tool.name} is registered twice`);
     }
+
     this.tools.set(tool.name, tool);
   }
 
@@ -298,6 +303,7 @@ export class ToolRegistry {
     const names = new Set(
       calls.flatMap(({ server }) => (server === null ? [] : [server])),
     );
+
     const rows = await this.mcpServerRows.findMany([...names]);
     const listed = new Map(rows.map((row) => [row.name, storedMcpTools(row)]));
     return calls.map(
@@ -330,8 +336,10 @@ export class ToolRegistry {
       declaration,
       'external',
     );
+
     const rows = await this.enabledServers(declaration.servers);
     if (rows.length === 0) return { tools: registered, connectable: [] };
+
     const connected = await this.connectedServers(rows, ownerId);
     const access = await this.access.tools(ownerId);
     return {
@@ -377,6 +385,7 @@ export class ToolRegistry {
     ownerId: string,
   ): Promise<Set<string>> {
     if (!rows.some(isPersonalServer)) return new Set();
+
     return new Set(
       (await this.mcpAccountRows.listOwned(ownerId))
         .filter(isConnected)

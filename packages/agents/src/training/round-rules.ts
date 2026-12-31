@@ -28,10 +28,13 @@ export function nextAttempt(facts: {
         'attempt_limit' | 'budget' | 'low_coverage'
       >;
     } {
-  if (!enoughTasks(facts.usableTasks))
+  if (!enoughTasks(facts.usableTasks)) {
     return { kind: 'end', reason: 'low_coverage' };
-  if (facts.attempts >= facts.attemptLimit)
+  }
+  if (facts.attempts >= facts.attemptLimit) {
     return { kind: 'end', reason: 'attempt_limit' };
+  }
+
   const needed = facts.lastAttemptUsd ?? facts.baseReplaysUsd;
   return facts.remainingUsd < needed
     ? { kind: 'end', reason: 'budget' }
@@ -60,18 +63,23 @@ export function pickPastTasks(
       best === undefined || candidate.costUsd > best.costUsd ? candidate : best,
     undefined,
   );
+
   const groups = [
     candidates.find((candidate) => candidate.failed),
     candidates.find((candidate) => candidate.reAsks > 0),
     dearest,
   ].filter((candidate) => candidate !== undefined);
+
   const picked = new Set(
     [...new Set(groups.map((candidate) => candidate.id))].slice(0, slots),
   );
+
   for (const candidate of candidates) {
     if (picked.size >= slots) break;
+
     picked.add(candidate.id);
   }
+
   return candidates
     .filter((candidate) => picked.has(candidate.id))
     .map((candidate) => candidate.id);

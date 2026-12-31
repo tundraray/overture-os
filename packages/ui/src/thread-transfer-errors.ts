@@ -13,21 +13,27 @@ import { firstMessageRefusal } from './reply-failure';
 export function useThreadTransferErrors() {
   const t = useTranslations('shell');
   const errors = useTranslations('errors');
+
   function importRefusal(error: unknown): string | null {
     const refusal = threadRefusal(error);
     if (!refusal) return null;
+
     const { code, limitMb, fileName } = refusal;
-    if (code === ThreadsErrorCodeSchema.enum.START_REFUSED)
+    if (code === ThreadsErrorCodeSchema.enum.START_REFUSED) {
       return firstMessageRefusal(errors, refusal) ?? t('import.startRefused');
+    }
     if (code === 'IMPORT_INVALID') return t('import.invalid');
-    if (code === 'FILE_TOO_LARGE' && limitMb !== undefined)
+    if (code === 'FILE_TOO_LARGE' && limitMb !== undefined) {
       return t('import.tooLarge', { limit: limitMb });
+    }
     if (
       code === 'IMPORT_FILE_TOO_LARGE' &&
       limitMb !== undefined &&
       fileName !== undefined
-    )
+    ) {
       return t('import.fileTooLarge', { name: fileName, limit: limitMb });
+    }
+
     return null;
   }
 
@@ -44,12 +50,16 @@ export function useThreadTransferErrors() {
       const reason = ForkRefusalReasonSchema.exclude(['not_a_chat']).safeParse(
         refusal.reason,
       );
-      if (reason.success)
+
+      if (reason.success) {
         return errors('fork.refused', {
           reason: errors(`fork.reason.${reason.data}`),
         });
+      }
     }
+
     return errors('fork.failed');
   }
+
   return { importRefusal, exportFailure, forkFailure };
 }

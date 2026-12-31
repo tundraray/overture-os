@@ -51,6 +51,7 @@ export function SendLaterDialog({
   const t = useTranslations('chat.sendLater');
   const firstTerm = useRef<HTMLButtonElement>(null);
   if (!feed) return null;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -105,6 +106,7 @@ function SendLaterBody({
 
   const schedule = async (sendAt: string): Promise<void> => {
     const { files, pills } = composerSeed.getState();
+
     await feed.delay({
       sendAt,
       text: aui.composer.getState().text.trim(),
@@ -115,6 +117,7 @@ function SendLaterBody({
       pills: pills.get(target) ?? [],
       screen: screenOf(panel.getState(), target),
     });
+
     takeSeat(seat);
     composerSeed.takeFiles(target);
     aui.composer.setText('');
@@ -124,6 +127,7 @@ function SendLaterBody({
     setPending(key);
     setRefused(null);
     setFieldError(null);
+
     try {
       await schedule(isoWithOffset(at));
     } catch (error) {
@@ -131,9 +135,12 @@ function SendLaterBody({
       setPending(null);
       if (isSendAtPassed(error)) setFieldError('past');
       else setRefused(delayRefusedText(t, error, seatTools(seat)));
+
       return;
     }
+
     onClose();
+
     announcer.getState().announce('announce.delayedScheduled', {
       when: formatComingTime(format, tFormats, at),
     });
@@ -145,10 +152,12 @@ function SendLaterBody({
       setFieldError(term.error);
       return;
     }
+
     void delay('custom', term.at);
   };
 
   const busy = pending !== null;
+
   const spinner = (
     <LoaderCircleIcon aria-hidden className="size-3.5 animate-spin" />
   );

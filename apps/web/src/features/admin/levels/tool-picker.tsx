@@ -61,6 +61,7 @@ const groupViews = (
   TOOL_GROUPS.flatMap((group) => {
     const inGroup = tools.filter((tool) => groupOf(tool) === group);
     if (inGroup.length === 0) return [];
+
     const shown = inGroup.filter((tool) => matchesTool(tool, query));
     const open = openGroups[group] || (query.trim() !== '' && shown.length > 0);
     return [{ group, inGroup, shown, open }];
@@ -158,10 +159,12 @@ export function ToolPicker({
 
   const toggle = (names: readonly string[], on: boolean): void => {
     const next = new Set(picked);
+
     for (const name of names) {
       if (on) next.add(name);
       else next.delete(name);
     }
+
     onPickedChange([...next]);
   };
 
@@ -188,6 +191,7 @@ export function ToolPicker({
           const shownPicked = shown.filter((tool) =>
             pickedSet.has(tool.name),
           ).length;
+
           const all = shown.length > 0 && shownPicked === shown.length;
           return (
             <ToolGroupBlock
@@ -306,6 +310,7 @@ export function PersonalToolPicker({
 }: PersonalToolPickerProps) {
   const t = useTranslations('admin.levels');
   const [query, setQuery] = useState('');
+
   const orphans =
     marks === null
       ? []
@@ -313,10 +318,12 @@ export function PersonalToolPicker({
           tools,
           [...savedMarks, ...marks].map((mark) => mark.tool),
         );
+
   const views = groupViews(tools, query, openGroups);
 
   const choose = (tool: string, choice: PersonalChoice): void => {
     const others = (marks ?? []).filter((mark) => mark.tool !== tool);
+
     onMarksChange(
       choice === 'unset' ? others : [...others, { tool, effect: choice }],
     );
@@ -324,8 +331,10 @@ export function PersonalToolPicker({
 
   const choice = (title: string, name: string): ReactNode => {
     if (marks === null) return undefined;
+
     const value: PersonalChoice =
       marks.find((mark) => mark.tool === name)?.effect ?? 'unset';
+
     return (
       <Select
         value={value}

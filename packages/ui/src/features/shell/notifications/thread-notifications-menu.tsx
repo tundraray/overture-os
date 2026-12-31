@@ -82,6 +82,7 @@ export function ThreadNotificationsMenu({
               onChoose(null);
               return;
             }
+
             const parsed = NotificationLevelSchema.safeParse(value);
             if (parsed.success) onChoose(parsed.data);
           }}
@@ -124,12 +125,14 @@ function BrowserNotificationAction({
   onEnable,
 }: Pick<RowNotifications, 'permission' | 'onEnable'>) {
   const t = useTranslations('shell.thread');
-  if (permission === 'default')
+  if (permission === 'default') {
     return (
       <DropdownMenuItem onClick={onEnable} className={MENU_ROW}>
         {t('enableInBrowser')}
       </DropdownMenuItem>
     );
+  }
+
   return (
     <DropdownMenuItem
       className={MENU_ROW}

@@ -42,10 +42,12 @@ export class LibraryPanelService {
     facts: ServerFacts,
   ): Promise<RecordSummary[]> {
     const viewer = await this.identity.viewerOf(actor.id);
+
     const [records, context] = await Promise.all([
       this.records.panel('list'),
       this.records.contextOf(viewer, actor, 'panel', facts),
     ]);
+
     return this.records.summaries(records, context);
   }
 
@@ -58,6 +60,7 @@ export class LibraryPanelService {
     const viewer = await this.identity.viewerOf(actor.id);
     const record = await this.records.panelOr404(id);
     if (record.ownerId !== null) throw notFound();
+
     return this.records.detail(record, viewer, actor, 'panel', facts);
   }
 
@@ -79,6 +82,7 @@ export class LibraryPanelService {
       const found = await this.records.panelOr404(id);
       if (found.ownerId !== null) throw notFound();
       if (isShipped(found)) throw readOnly();
+
       await this.records.deleteChecked(actor.id, found);
     });
   }
@@ -101,6 +105,7 @@ export class LibraryPanelService {
     facts: PanelServerFacts,
   ): Promise<RecordDetail> {
     const author = await this.identity.viewerOf(actor.id);
+
     const result = await this.saving.save({
       scope: 'system',
       author,
@@ -108,6 +113,7 @@ export class LibraryPanelService {
       body,
       servers: facts.registryServers,
     });
+
     return this.saving.savedDetail(result, author, actor, 'panel', facts);
   }
 }

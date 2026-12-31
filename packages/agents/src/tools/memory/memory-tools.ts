@@ -45,9 +45,11 @@ export function memoryTarget(input: {
   readonly agentScope: boolean;
 }): MemoryTarget | null {
   const { version } = input.run;
-  if (version.kind !== 'deep_agent' || !version.content.selfLearning)
+  if (version.kind !== 'deep_agent' || !version.content.selfLearning) {
     return null;
+  }
   if (input.training) return trainingMemory(version.agentId);
+
   return {
     agentId: version.agentId,
     userId: input.ownerId,
@@ -102,6 +104,7 @@ const RecordArgsSchema = z.object({
   scope: ScopeSchema,
   description: DescriptionSchema,
 });
+
 type RecordArgs = z.infer<typeof RecordArgsSchema>;
 
 const VersionSchema = MemoryVersionNumberSchema.describe(
@@ -112,6 +115,7 @@ const RememberArgsSchema = RecordArgsSchema.extend({
   text: z.string().trim().min(1).max(4000).describe('The fact itself'),
   version: VersionSchema.optional(),
 });
+
 type RememberArgs = z.infer<typeof RememberArgsSchema>;
 
 const ForgetArgsSchema = RecordArgsSchema.extend({ version: VersionSchema });
@@ -246,11 +250,14 @@ export function createMemoryTools(deps: {
     const { memory } = input.caller;
     if (memory === null) return NO_MEMORY;
     if (args.scope === 'agent' && !memory.agentScope) return NO_AGENT_SCOPE;
+
     const description = maskSecrets(args.description);
     const recorded = recordedMemoryCall(tool, memory, description);
     if (recorded !== null) return recorded;
-    if (args.scope === 'agent')
+    if (args.scope === 'agent') {
       return run({ agentId: memory.agentId }, description);
+    }
+
     return memory.userId === null
       ? NO_RECORD
       : run({ userId: memory.userId }, description);
@@ -265,13 +272,17 @@ export function createMemoryTools(deps: {
     execute: ({ args, caller }) =>
       onMemory(REMEMBER_TOOL, { caller, args }, async (owner, description) => {
         const text = maskSecrets(args.text);
+
         const unsafe =
           memoryCheckReason(description) ?? memoryCheckReason(text);
+
         if (unsafe !== null) return refused(CHECK_TEXTS[unsafe], unsafe);
+
         const change =
           args.version === undefined
             ? await records.create(owner, description, text)
             : await records.change(owner, description, text, args.version);
+
         return changeResult(
           change,
           NO_RECORD_TO_CHANGE,
@@ -357,6 +368,7 @@ export function memoryCheckReason(
   if (SECRET_PATTERNS.some((pattern) => pattern.test(value))) {
     return 'looks_like_secret';
   }
+
   return null;
 }
 
@@ -386,24 +398,30 @@ export async function memoryBlock(
 
   const startedAt = Date.now();
   const row = await deps.settingsRows.read('self_learning_settings');
+
   const { memoryIndexTokens } = parseSettingsValue(
     'self_learning_settings',
     row.value,
   );
+
   // Every line costs at least a token: no more rows than can fit are read.
   const rows = await deps.memoryRows.index(
     visibleMemories(memory),
     memoryIndexTokens,
   );
+
   const lines: string[] = [];
   let bytes = 0;
+
   for (const record of rows) {
     const line = indexLine(record);
     const next = bytes + utf8Bytes(line) + 1;
     if (tokensOfBytes(next) > memoryIndexTokens) break;
+
     bytes = next;
     lines.push(line);
   }
+
   logger.info('memory block built', {
     taskId: caller.agentId,
     agentId: memory.agentId,
@@ -412,6 +430,8 @@ export async function memoryBlock(
     tokens: tokensOfBytes(bytes),
     durationMs: Date.now() - startedAt,
   });
+
   if (lines.length === 0) return null;
+
   return `${MEMORY_RULE}\n${envelope('memory', MODEL_AUTHOR, lines.join('\n'))}`;
 }

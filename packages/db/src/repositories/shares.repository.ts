@@ -38,9 +38,11 @@ const holderColumns = {
 
 function ofSubject(subject: SharedSubject): SQL {
   if ('agentId' in subject) return eq(agentShares.agentId, subject.agentId);
-  if ('documentId' in subject)
+  if ('documentId' in subject) {
     return eq(agentShares.documentId, subject.documentId);
+  }
   if ('fileId' in subject) return eq(agentShares.fileId, subject.fileId);
+
   return eq(agentShares.projectId, subject.projectId);
 }
 
@@ -53,7 +55,9 @@ export function holdsViewer(
   viewer: Pick<LibraryViewer, 'id' | 'roleIds'>,
 ): SQL {
   if (viewer.roleIds.length === 0) return eq(agentShares.userId, viewer.id);
+
   const roleIds = [...viewer.roleIds];
+
   const holdsEveryone = exists(
     db.client
       .select({ one: sql`1` })
@@ -65,6 +69,7 @@ export function holdsViewer(
         ),
       ),
   );
+
   return (
     or(
       eq(agentShares.userId, viewer.id),
@@ -81,6 +86,7 @@ export class SharesRepository {
   /** The holder rows of the agents, by the id of the holder row. */
   async ofAgents(agentIds: readonly string[]): Promise<AgentShareRow[]> {
     if (agentIds.length === 0) return [];
+
     return this.db.client
       .select({
         agentId: sql<string>`${agentShares.agentId}`,
@@ -109,6 +115,7 @@ export class SharesRepository {
       .select({ level: agentShares.level })
       .from(agentShares)
       .where(and(ofSubject(subject), holdsViewer(this.db, viewer)));
+
     return rows.map((row) => row.level);
   }
 
@@ -118,6 +125,7 @@ export class SharesRepository {
     { everyone, roles, users }: ItemAudienceBody,
   ): Promise<void> {
     await this.db.client.delete(agentShares).where(ofSubject(subject));
+
     const rows = [
       ...(everyone === null
         ? []
@@ -125,6 +133,7 @@ export class SharesRepository {
       ...roles.map(({ id, level }) => ({ ...subject, roleId: id, level })),
       ...users.map(({ id, level }) => ({ ...subject, userId: id, level })),
     ];
+
     if (rows.length > 0) await this.db.client.insert(agentShares).values(rows);
   }
 }

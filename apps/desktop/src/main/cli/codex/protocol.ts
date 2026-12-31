@@ -47,6 +47,7 @@ export const ModelsSchema = z.object({
 const WindowSchema = z
   .object({ usedPercent: z.number(), resetsAt: z.number().nullable() })
   .nullable();
+
 export const RateLimitsSchema = z.object({
   rateLimits: z.object({ primary: WindowSchema, secondary: WindowSchema }),
 });
@@ -72,6 +73,7 @@ const ActionSchema = z.object({
   path: z.string().nullish(),
   query: z.string().nullish(),
 });
+
 const ProgressSchema = z.enum([
   'inProgress',
   'completed',
@@ -266,6 +268,7 @@ const FileAccessSchema = z.looseObject({
     )
     .nullish(),
 });
+
 export const AccessSchema = z.object({
   network: z.object({ enabled: z.boolean().nullable() }).nullish(),
   fileSystem: FileAccessSchema.nullish(),

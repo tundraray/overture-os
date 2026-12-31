@@ -143,10 +143,12 @@ export class AuthController {
       providerId,
       nextPath(next),
     );
+
     if (!started.ok) {
       res.redirect(302, loginPageUrl(started.reason, providerId));
       return;
     }
+
     res.cookie(LOGIN_COOKIE, started.state, loginCookieOptions());
     res.redirect(302, started.authorizationUrl.href);
   }
@@ -167,11 +169,14 @@ export class AuthController {
       query: new URL(req.originalUrl, 'http://callback.invalid').searchParams,
       loginState: readCookie(req, LOGIN_COOKIE),
     });
+
     res.clearCookie(LOGIN_COOKIE, loginCookieOptions());
+
     if (!signedIn.ok) {
       res.redirect(302, loginPageUrl(signedIn.reason, providerId));
       return;
     }
+
     setSessionCookie(res, signedIn.token);
     setLocaleCookie(res, signedIn.language);
     setThemeCookie(res, signedIn.theme);
@@ -194,6 +199,7 @@ export class AuthController {
       body.login,
       body.password,
     );
+
     setSessionCookie(res, signedIn.token);
     setLocaleCookie(res, signedIn.language);
     setThemeCookie(res, signedIn.theme);
@@ -225,11 +231,14 @@ export class AuthController {
       tourDone,
       assistant,
     } = req.user;
+
     const { trainingCapUsd } = (
       await this.settings.read('self_learning_settings')
     ).value;
+
     const organizationTheme = (await this.settings.read('appearance_settings'))
       .value.theme;
+
     const { maxFileMb } = (await this.settings.read('file_settings')).value;
     setLocaleCookie(res, language);
     return {
@@ -372,16 +381,22 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<void> {
-    if (body?.pushEndpoint !== undefined)
+    if (body?.pushEndpoint !== undefined) {
       await this.users.forgetPushDevice(body.pushEndpoint);
+    }
+
     const token = readSessionToken(req);
     clearSessionCookie(res);
     setLocaleCookie(res, null);
     clearThemeCookie(res);
+
     const session =
       token === undefined ? undefined : await this.sessions.find(token);
+
     if (session === undefined) return;
+
     await this.sessions.end(session.sessionId);
+
     await this.auditLog.record({
       kind: 'sign_out',
       actor: session.user.id,
@@ -389,6 +404,7 @@ export class AuthController {
       objectId: session.user.id,
       outcome: 'ok',
     });
+
     this.logger.info('signed out', {
       userId: session.user.id,
       sessionId: session.sessionId,

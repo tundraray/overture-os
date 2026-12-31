@@ -49,8 +49,11 @@ async function testRuntime(types: ChildTypes): Promise<RuntimeHarness> {
     handlers: [],
     config: { workers: false },
   });
-  for (const handler of handlersFor(types, control.runtimeDb))
+
+  for (const handler of handlersFor(types, control.runtimeDb)) {
     control.handlers.register(handler);
+  }
+
   return control;
 }
 
@@ -76,29 +79,34 @@ async function createTree(
   types: ReturnType<typeof treeTypes>,
 ): Promise<Tree> {
   const ownerId = await newUser();
+
   const parentId = await control.tasks.create({
     type: types.parent,
     ownerId,
     input: { children: 2 },
   });
+
   const writerId = await control.tasks.create({
     type: types.writer,
     ownerId,
     input: { steps: 3 },
     parentId,
   });
+
   const readerId = await control.tasks.create({
     type: types.reader,
     ownerId,
     input: {},
     parentId,
   });
+
   await control.inbox.enqueue({
     recipientId: readerId,
     ownerId,
     kind: 'note',
     payload: NOTE_TO_READER,
   });
+
   return { ownerId, parentId, writerId, readerId };
 }
 
@@ -154,24 +162,32 @@ async function endStateOf(
 ): Promise<{ end: EndState; flagged: Flagged }> {
   const roles = rolesOf(tree);
   const ids = Object.values(roles);
+
   const roleOf = (taskId: string): string =>
     (Object.keys(roles) as Role[]).find((role) => roles[role] === taskId) ??
     taskId;
+
   const tasks = await control.tasks.listTree(tree.parentId, tree.ownerId);
+
   const task = (role: Role): Task => {
     const found = tasks.find((candidate) => candidate.taskId === roles[role]);
     if (!found) throw new Error(`Task ${role} is missing from the tree`);
+
     return found;
   };
+
   const handlerRows = await handlerRowsOf(ids);
   const stepRows = handlerRows.filter(isStepRow);
+
   const parentStepNos = handlerRows
     .filter((row) => row.taskId === tree.parentId && isParentStepRow(row))
     .map((row) => row.stepNo);
+
   const stepsOf = (role: Role) =>
     stepRows
       .filter((row) => row.taskId === roles[role])
       .map((row) => row.stepNo);
+
   const recoveries = await recoveriesOf(ids);
   const parentInbox = await inboxOf(tree.parentId);
   const readerInbox = await inboxOf(tree.readerId);
@@ -212,9 +228,11 @@ async function endStateOf(
       })
       .sort((left, right) => left.child.localeCompare(right.child)),
   };
+
   const flagged = stepRows
     .filter((row) => row.resumedAfterLoss)
     .map((row) => ({ role: roleOf(row.taskId) as Role, stepNo: row.stepNo }));
+
   return { end, flagged };
 }
 
@@ -255,10 +273,12 @@ async function finishTree(
   tree: Tree,
 ): Promise<void> {
   const fresh = await children.start({ types });
+
   await fresh.until(() => allCompleted(Object.values(rolesOf(tree))), {
     what: 'the tree to complete after the restart',
     timeoutMs: RESUME_TARGET_MS,
   });
+
   await fresh.stop();
 }
 
@@ -341,9 +361,11 @@ async function killAtSweeperRequeue(
       types: { writer: types.writer },
       crashAt: 'sweeper.after-requeue',
     });
+
     await dying.crashed();
     if ((await statusOf(tree.writerId)) !== 'running') return;
   }
+
   throw new Error(`C1 was not requeued by ${MAX_STARTS} sweeper kills`);
 }
 
@@ -357,6 +379,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
       const types = treeTypes();
       const control = await testRuntime(types);
       const children = new Children();
+
       try {
         const tree = await createTree(control, types);
 
@@ -364,21 +387,26 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
           types: { writer: types.writer },
           crashAt: row.crashAt,
         });
+
         await dying.crashed();
         // What the dead child left: a lost step has no row, a committed one has exactly one.
         expect(await stepRowsOf(tree.writerId)).toEqual(row.leftRows);
         expect(await statusOf(tree.writerId)).toBe(row.leftStatus);
+
         if (row.thenSweeperKill) {
           await killAtSweeperRequeue(children, types, tree);
           expect(await statusOf(tree.writerId)).toBe('queued');
+
           expect((await recoveriesOf([tree.writerId])).get(tree.writerId)).toBe(
             1,
           );
         }
+
         await finishTree(children, types, tree);
 
         const { end, flagged } = await endStateOf(control, tree);
         expect(end).toEqual(REFERENCE_END);
+
         expect(flagged).toEqual(
           row.lostStep === null
             ? []
@@ -399,8 +427,10 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
       const types = treeTypes();
       const control = await testRuntime(types);
       const children = new Children();
+
       try {
         const tree = await createTree(control, types);
+
         const rowsOfWriter = async (note: string) =>
           (await handlerRowsOf([tree.writerId]))
             .filter((row) => row.note === note)
@@ -411,6 +441,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
           types: { writer: types.writer },
           crashAt: 'step.before-commit:2',
         });
+
         await dying.crashed();
         expect(await rowsOfWriter(INTENT_NOTE)).toEqual([0, 1]);
         expect(await rowsOfWriter(EXTERNAL_NOTE)).toEqual([0, 1]);
@@ -425,11 +456,13 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
             resumedAfterLoss,
             note,
           }));
+
         expect(stepRows).toEqual([
           { stepNo: 0, resumedAfterLoss: false, note: STEP_DONE },
           { stepNo: 1, resumedAfterLoss: true, note: STEP_UNKNOWN },
           { stepNo: 2, resumedAfterLoss: false, note: STEP_DONE },
         ]);
+
         // The action of step 1 happened once, in the dead process; the redone step found the intent.
         expect(await rowsOfWriter(EXTERNAL_NOTE)).toEqual([0, 1, 2]);
         expect(await rowsOfWriter(INTENT_NOTE)).toEqual([0, 1, 2]);
@@ -450,15 +483,19 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
         parent: uniqueType('e2e1-parent'),
         writer: uniqueType('e2e1-killer'),
       };
+
       const control = await testRuntime(types);
       const children = new Children();
+
       try {
         const ownerId = await newUser();
+
         const parentId = await control.tasks.create({
           type: types.parent,
           ownerId,
           input: { children: 1 },
         });
+
         const killerId = await control.tasks.create({
           type: types.writer,
           ownerId,
@@ -470,6 +507,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
         // longer claims it and lives.
         let crashes = 0;
         let failedWhileAlive = false;
+
         for (
           let start = 0;
           start < MAX_STARTS && !failedWhileAlive;
@@ -479,6 +517,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
             types: { writer: types.writer },
             crashAt: 'step.after-claim',
           });
+
           const end = await child.untilOrExit(
             async () => (await statusOf(killerId)) === 'failed',
             {
@@ -486,6 +525,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
               timeoutMs: RESUME_TARGET_MS,
             },
           );
+
           if (end === 'exited') {
             await child.crashed();
             crashes += 1;
@@ -494,14 +534,17 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
             failedWhileAlive = true;
           }
         }
+
         expect(failedWhileAlive).toBe(true);
 
         // A fresh child that does not crash lets P take the notice and leaves the task failed.
         const fresh = await children.start({ types });
+
         await fresh.until(() => allCompleted([parentId]), {
           what: 'the parent to complete',
           timeoutMs: RESUME_TARGET_MS,
         });
+
         await fresh.stop();
 
         // The step was lost `RUNTIME_MAX_RECOVERIES` times and requeued, then lost once more.
@@ -511,12 +554,14 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
         expect(killer.failure?.reason).toBe('recovery_exhausted');
         expect(killer.stepNo).toBe(0);
         expect(await stepRowsOf(killerId)).toEqual([]);
+
         const notices = (await inboxOf(parentId)).map((message) => ({
           kind: message.kind,
           child: (message.payload as { taskId?: unknown }).taskId,
           delivered: message.delivered,
           childStatus: (message.payload as { status?: unknown }).status,
         }));
+
         expect(notices).toEqual([
           {
             kind: 'child_finished',
@@ -525,6 +570,7 @@ describe('agent-platform / runtime - E2E (real Postgres, child processes)', () =
             childStatus: 'failed',
           },
         ]);
+
         expect(await statusOf(parentId)).toBe('completed');
       } finally {
         await children.killAll();

@@ -102,23 +102,28 @@ function asModelReads(
 ): HistoryEntry[] {
   let timeZone = startZone;
   return entries.map((entry) => {
-    if (entry.kind === 'platform_message')
+    if (entry.kind === 'platform_message') {
       timeZone = entry.content.timeZone ?? timeZone;
+    }
     if (entry.kind === 'task' || entry.kind === 'user_message') {
       const { sentAt, tools, mentions, files } = entry.content;
       const open = openMaterialText(entry.content);
+
       const marked = [
         entry.content.text,
         ...chosenRecords(tools).map(chosenLine),
         ...mentions.map((mention) => mentionText(mention, files)),
         ...(open === null ? [] : [open]),
       ].join('\n\n');
+
       const text =
         sentAt === null ? marked : `${sentLine(sentAt, timeZone)}\n${marked}`;
+
       return entry.kind === 'task'
         ? { ...entry, content: { ...entry.content, text } }
         : { ...entry, content: { ...entry.content, text } };
     }
+
     return entry;
   });
 }
@@ -145,6 +150,7 @@ export function providerMessagesOf(
   },
 ): AgentTurnMessage[] {
   const { forkPrefix } = view;
+
   const {
     timeZone,
     startSeq,
@@ -153,12 +159,15 @@ export function providerMessagesOf(
     reportPathOf,
     throughSeq = Number.POSITIVE_INFINITY,
   } = options;
+
   const inherited = forkPrefix?.entries ?? [];
+
   const read = withoutRefusedMessages([
     ...inherited,
     ...view.entries,
     ...shown,
   ]);
+
   return buildProviderMessages({
     startSeq,
     startTools,
@@ -230,10 +239,12 @@ export async function signalAttention(
   event: AttentionEvent,
 ): Promise<void> {
   const ownerId = agentOwner(ctx);
+
   await signalConversation(agent.signals, {
     ownerId,
     event: { type: 'attention', data: { threadId: ctx.rootId, event } },
   });
+
   ctx.logger.info('attention event sent in the step commit', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -268,10 +279,12 @@ export function failResult(input: {
     message,
     commit: async (effects) => {
       const entries = await input.writeEntries(effects);
+
       await agent.history.append(ctx.taskId, [
         ...entries,
         failedEvent(reason, input.model),
       ]);
+
       await agent.sessions.failed(ctx.taskId, input.patch);
       if (ctx.parentId === null) await agent.attention(ctx, 'failure');
     },
@@ -294,6 +307,7 @@ function overflowResult(input: {
   readonly patch: SessionPatch;
 }): StepResult {
   const { agent, ctx, session } = input;
+
   ctx.logger.warn(
     'model context overflow: the next step compacts with tool result previews',
     {
@@ -306,6 +320,7 @@ function overflowResult(input: {
       lastInputTokens: session.lastInputTokens,
     },
   );
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, input.stepKind, input.startedAt, 'continue', {
@@ -313,10 +328,12 @@ function overflowResult(input: {
       overflowMarked: true,
     }),
   );
+
   return {
     outcome: 'continue',
     commit: async () => {
       await agent.history.append(ctx.taskId, await input.writeEntries());
+
       await agent.conversationRows.update(ctx.taskId, {
         ...input.patch,
         overflowed: true,
@@ -346,6 +363,7 @@ export async function refusedResult(input: {
 }): Promise<StepResult> {
   const { ctx, model, refusal } = input;
   await auditRefusal(input.audit, ctx, model, refusal);
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, input.stepKind, input.startedAt, 'fail', {
@@ -353,6 +371,7 @@ export async function refusedResult(input: {
       ...refusalFields(refusal),
     }),
   );
+
   return failResult({
     agent: input.agent,
     ctx,
@@ -399,6 +418,7 @@ export async function failedCallResult(input: {
   ) {
     return overflowResult(step);
   }
+
   ctx.logger.info(
     'agent step finished',
     stepLogFields(ctx, step.stepKind, step.startedAt, 'fail', {
@@ -407,6 +427,7 @@ export async function failedCallResult(input: {
       statusCode: result.statusCode,
     }),
   );
+
   return failResult({
     ...step,
     reason: result.reason,
@@ -423,6 +444,7 @@ export async function auditRefusal(
   refusal: ModelRefusal,
 ): Promise<void> {
   if (refusal.reason === FAILURE_REASONS.owner_disabled) return;
+
   await audit(modelDeniedEntry(agentOwner(ctx), model, refusal));
 }
 

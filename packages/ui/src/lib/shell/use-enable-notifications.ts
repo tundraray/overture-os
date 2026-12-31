@@ -15,6 +15,7 @@ export function useEnableNotifications(): () => Promise<void> {
   const logger = useLogger();
   const t = useTranslations('shell.notifications');
   const { notifications } = useShellServices();
+
   return async () => {
     try {
       const answer = await notifications.ask();

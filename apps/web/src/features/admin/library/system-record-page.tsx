@@ -31,8 +31,10 @@ export function SystemRecordPage({
   record: ShownRecord;
   created: boolean;
 }) {
-  if (record.kind === 'deep_agent')
+  if (record.kind === 'deep_agent') {
     return <DeepAgentCard mode="system" record={record} />;
+  }
+
   return <SystemEditor start={{ saved: record }} created={created} />;
 }
 
@@ -81,11 +83,13 @@ function SystemEditor({
   const choices = useResource(libraryApi.choices, 'choices', 'library');
   const servers = useResource(adminApi.servers.list, 'servers', 'library');
   const models = useResource(adminApi.models.list, 'models', 'library');
+
   const providers = useResource(
     adminApi.modelProviders.list,
     'model-providers',
     'library',
   );
+
   const providerList = providers.data;
 
   if (choices.data === undefined || servers.data === undefined) {
@@ -98,6 +102,7 @@ function SystemEditor({
       />
     );
   }
+
   const source: RecordEditorSource =
     'saved' in start
       ? start
@@ -105,6 +110,7 @@ function SystemEditor({
           blank:
             start.blank === 'skill' ? BLANK_SKILL : blankAgent(choices.data),
         };
+
   return (
     <RecordEditor
       mode="system"

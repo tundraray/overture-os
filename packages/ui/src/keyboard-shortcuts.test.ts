@@ -20,6 +20,7 @@ const NEW_CHAT: Keys = {
   ctrlKey: true,
   shiftKey: true,
 };
+
 const TOGGLE_SIDEBAR: Keys = { code: 'KeyB', key: 'b', ctrlKey: true };
 const PALETTE: Keys = { code: 'KeyK', key: 'k', ctrlKey: true };
 const NEXT_THREAD: Keys = { code: 'ArrowDown', key: 'ArrowDown', altKey: true };
@@ -27,14 +28,19 @@ const NEXT_THREAD: Keys = { code: 'ArrowDown', key: 'ArrowDown', altKey: true };
 /** Dispatches a keydown on `target` and returns what `isShortcutBlocked` answers for it. */
 function blockedOn(target: Element, keys: Keys): boolean {
   let blocked: boolean | undefined;
+
   target.addEventListener('keydown', (event) => {
     if (event instanceof KeyboardEvent) blocked = isShortcutBlocked(event);
   });
+
   target.dispatchEvent(
     new KeyboardEvent('keydown', { bubbles: true, ...keys }),
   );
-  if (blocked === undefined)
+
+  if (blocked === undefined) {
     throw new Error('keydown did not reach the listener');
+  }
+
   return blocked;
 }
 
@@ -43,8 +49,11 @@ function element(
   attributes: Readonly<Record<string, string>> = {},
 ): HTMLElement {
   const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes))
+
+  for (const [name, value] of Object.entries(attributes)) {
     node.setAttribute(name, value);
+  }
+
   return node;
 }
 
@@ -56,6 +65,7 @@ const renameField = (): HTMLElement => {
   const wrapper = document.body.appendChild(
     element('div', { 'data-shortcuts-blocked': '' }),
   );
+
   return wrapper.appendChild(element('input', { 'aria-label': 'Chat title' }));
 };
 

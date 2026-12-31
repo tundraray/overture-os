@@ -93,6 +93,7 @@ function libraryRoutes(recordId: string): {
     ...agentBody('Route walk', { model: WALK_MODEL }),
     version: 1,
   };
+
   return {
     user: [
       { method: 'get', path: `/library/${recordId}` },
@@ -167,6 +168,7 @@ async function expectRefusal(
   const body = await expectError(answered, status);
   expect(body.errorCode).toBe(errorCode);
   if (reason !== undefined) expect(body.reason).toBe(reason);
+
   return answered.text;
 }
 
@@ -182,23 +184,28 @@ async function expectAnsweredAsMissing(
   const onRecord = routes(recordId);
   const onMissing = routes(randomUUID());
   const onNotUuid = routes('not-a-uuid');
+
   for (const [index, route] of onRecord.entries()) {
     const where = `${route.method.toUpperCase()} ${route.path}`;
+
     const missing = await expectRefusal(
       call(session, onMissing[index] as LibraryRoute),
       404,
       'RECORD_NOT_FOUND',
     );
+
     const recordText = await expectRefusal(
       call(session, route),
       404,
       'RECORD_NOT_FOUND',
     );
+
     const notUuid = await expectRefusal(
       call(session, onNotUuid[index] as LibraryRoute),
       404,
       'RECORD_NOT_FOUND',
     );
+
     expect(recordText, where).toBe(missing);
     expect(notUuid, where).toBe(missing);
   }
@@ -217,6 +224,7 @@ async function countRows(sql: string, parameter: unknown): Promise<number> {
   const { rows } = await harness.pool.query<{ count: string }>(sql, [
     parameter,
   ]);
+
   return Number(rows[0]?.count);
 }
 
@@ -225,14 +233,18 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     harness = await createTestApp({
       mcpServers: ['logs', 'backoffice', 'tracker'],
     });
+
     admin = await seedSuperAdmin(
       harness.app,
       `e2e-library-admin-${randomUUID()}`,
     );
+
     createdUserIds.add(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     await addModel(harness.app, admin, {
       id: SECOND_MODEL,
       ...HAIKU_TEST_PRICES,
@@ -242,12 +254,14 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
   afterAll(async () => {
     if (harness !== undefined) {
       await restoreModels?.();
+
       await removeRunRows(harness.pool, {
         models: [DEFAULT_MODEL, SECOND_MODEL],
         roles: [...createdRoleIds],
         users: [...createdUserIds],
       });
     }
+
     await harness?.close();
   }, TEST_TIMEOUT_MS);
 
@@ -255,10 +269,12 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     'an invisible record answers every user and panel route exactly as a missing one, a built-in record is read-only to the user routes, and nobody deletes one',
     async () => {
       const { app } = harness;
+
       const role = await newRole('library-int1', {
         models: [DEFAULT_MODEL],
         servers: [],
       });
+
       const anya = await newUser('Anya');
       const boris = await newUser('Boris');
       const vera = await newUser('Vera');
@@ -271,13 +287,16 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         anya,
         agentBody(recordName('Anya personal agent'), { model: DEFAULT_MODEL }),
       );
+
       const stateOf = ({
         version,
         name,
         updatedAt,
         audience,
       }: RecordDetail) => ({ version, name, updatedAt, audience });
+
       const before = stateOf(await getRecord(app, anya, personal.id));
+
       for (const actor of [boris, vera, admin]) {
         await expectAnsweredAsMissing(actor, userRoutes, personal.id);
         expect(await visibleIds(actor)).not.toContain(personal.id);
@@ -285,31 +304,37 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
 
       // Row 2
       await expectAnsweredAsMissing(admin, panelRoutes, personal.id);
+
       const panelList = await expectBody(
         apiRequest(app, admin, 'get', '/admin/library/system'),
         200,
         z.array(RecordSummarySchema),
       );
+
       expect(panelList.map((row) => row.id)).not.toContain(personal.id);
       // Nothing of the walk reached the record: no copy, no edit, no audience, no delete.
       expect(stateOf(await getRecord(app, anya, personal.id))).toEqual(before);
 
       // Row 3
       const builtin = BUILTIN.deepAgent;
+
       const builtinUpdate = {
         ...deepAgentBody(builtin.name, DEFAULT_MODEL),
         version: 1,
       };
+
       await expectRefusal(
         apiRequest(app, boris, 'put', `/library/${builtin.id}`, builtinUpdate),
         403,
         'RECORD_READ_ONLY',
       );
+
       await expectRefusal(
         apiRequest(app, boris, 'delete', `/library/${builtin.id}`),
         403,
         'RECORD_READ_ONLY',
       );
+
       // The administrator's own value outside the contract's bounds is refused before anything is written.
       await expectRefusal(
         apiRequest(app, admin, 'put', '/admin/library/settings', {
@@ -318,10 +343,12 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         400,
         'VALIDATION_FAILED',
       );
+
       // A system-shaped body through the user route makes a personal record of its sender, the administrator's too, and his plugin
       //   is his as well (a system record is created only by POST /api/admin/library and the administrator's chat).
       for (const actor of [boris, admin]) {
         const systemShapedName = recordName('System-shaped');
+
         const shaped = await expectBody(
           apiRequest(app, actor, 'post', '/library', {
             ...agentBody(systemShapedName, { model: DEFAULT_MODEL }),
@@ -332,6 +359,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           201,
           RecordDetailSchema,
         );
+
         expect(shaped).toMatchObject({
           mine: true,
           builtinKey: null,
@@ -339,6 +367,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           author: { id: actor.id },
           audience: { everyone: false, roles: [], users: [] },
         });
+
         expect(
           await countRows(
             'SELECT count(*) FROM app.agents WHERE owner_id IS NULL AND name = $1',
@@ -346,7 +375,9 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           ),
         ).toBe(0);
       }
+
       const adminPlugin = await createPlugin(app, admin, pluginName('admin'));
+
       expect(
         await countRows(
           'SELECT count(*) FROM app.agents WHERE owner_id IS NULL AND id = $1',
@@ -357,12 +388,14 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       // Row 4: the default agents are seen by every enabled user, one without a role too
       const dina = await newUser('Dina');
       const dinaSees = await visibleIds(dina);
+
       for (const agent of [
         BUILTIN.chat,
         BUILTIN.generalPurpose,
         BUILTIN.deepAgent,
-      ])
+      ]) {
         expect(dinaSees).toContain(agent.id);
+      }
 
       // Row 5
       await expectRefusal(
@@ -370,6 +403,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         403,
         'RECORD_READ_ONLY',
       );
+
       expect(
         await countRows(
           'SELECT count(*) FROM app.agents WHERE id = $1 AND deleted_at IS NULL',
@@ -384,24 +418,29 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     'a copy keeps only the servers and models the copier can use and states what was dropped, and a save checks added servers against the real registry but keeps one the author lost',
     async () => {
       const { app } = harness;
+
       // Alice (the author, a plugin lead) holds both models, Jira (`LOGS_SERVER`, a grant of its own to take away in step 4)
       // and Sentry (`BACKOFFICE_SERVER`); Kirill (the copier) holds only the default model and Sentry.
       const authorRole = await newRole('copy-author', {
         models: [DEFAULT_MODEL, SECOND_MODEL],
         servers: [BACKOFFICE_SERVER],
       });
+
       await setRoleRights(app, admin, authorRole.id, { managePlugins: true });
       const jiraGrant = { kind: 'server', server: LOGS_SERVER } as const;
+
       await grantTo(
         app,
         admin,
         { roleId: authorRole.id },
         { effect: 'allow', target: jiraGrant },
       );
+
       const copierRole = await newRole('copy-copier', {
         models: [DEFAULT_MODEL],
         servers: [BACKOFFICE_SERVER],
       });
+
       const alisa = await newUser('Alice');
       const kirill = await newUser('Kirill');
       await authorRole.add(alisa);
@@ -415,7 +454,9 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         servers: [LOGS_SERVER, BACKOFFICE_SERVER],
         prompt: 'Find the incident in the logs and file a note',
       });
+
       const original = await createRecord(app, alisa, sent);
+
       const {
         plugin,
         records: [inPlugin],
@@ -423,7 +464,9 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         userIds: [kirill.id],
         enabledBy: [kirill],
       });
+
       if (inPlugin === undefined) throw new Error('no plugin record');
+
       const copied = await expectBody(
         apiRequest(app, kirill, 'post', `/library/${inPlugin.id}/copy`, {
           language: 'en',
@@ -431,6 +474,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         201,
         CopyResultSchema,
       );
+
       expect(copied.record).toMatchObject({
         kind: 'agent',
         name: `${sent.name} — copy`,
@@ -439,26 +483,33 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         plugin: null,
         author: { id: kirill.id },
       });
+
       expect(copied.record.id).not.toBe(inPlugin.id);
+
       expect(copied.record.audience).toStrictEqual({
         everyone: false,
         roles: [],
         users: [],
       });
+
       expect(copied.record.content).toEqual({
         ...sent.content,
         executor: 'model',
         servers: [BACKOFFICE_SERVER],
         model: DEFAULT_MODEL,
       });
+
       expect(copied.removedServers).toEqual([
         { subagent: null, servers: [LOGS_SERVER] },
       ]);
+
       expect(copied.replacedModels).toEqual([
         { subagent: null, from: SECOND_MODEL, to: DEFAULT_MODEL },
       ]);
+
       const pluginRecordNow = await getRecord(app, alisa, inPlugin.id);
       expect(pluginRecordNow.version).toBe(1);
+
       expect(pluginRecordNow.content).toEqual({
         ...sent.content,
         executor: 'model',
@@ -470,6 +521,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         content: { ...sent.content, prompt: 'New prompt of the original' },
         version: 1,
       });
+
       expect(edited.version).toBe(2);
       await releasePlugin(app, alisa, plugin.id);
       const copyNow = await getRecord(app, kirill, copied.record.id);
@@ -478,6 +530,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
 
       // Step 3 (reject row) - When: Alice saves a new agent with the tracker by a direct call; Then: 422 and no record
       const refusedName = recordName('Agent with the tracker');
+
       await expectRefusal(
         apiRequest(
           app,
@@ -493,6 +546,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         'RECORD_REJECTED',
         'server_not_allowed',
       );
+
       expect(
         await countRows(
           'SELECT count(*) FROM app.agents WHERE name = $1',
@@ -504,6 +558,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       // refused, so the loss reached the rule); When: she saves a prompt edit of her personal original that keeps Jira;
       // Then: 200, the version up by one, Jira still in the record
       await revokeFrom(app, admin, { roleId: authorRole.id }, jiraGrant);
+
       await expectRefusal(
         apiRequest(
           app,
@@ -519,13 +574,17 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         'RECORD_REJECTED',
         'server_not_allowed',
       );
+
       const keptPrompt = 'Prompt edit after losing Jira';
+
       const kept = await putRecord(app, alisa, original.id, {
         ...sent,
         content: { ...sent.content, prompt: keptPrompt },
         version: 1,
       });
+
       expect(kept.version).toBe(2);
+
       expect(kept.content).toEqual({
         ...sent.content,
         executor: 'model',
@@ -546,7 +605,9 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       const sent = agentBody(recordName('Two tabs agent'), {
         model: DEFAULT_MODEL,
       });
+
       const record = await createRecord(app, anya, sent);
+
       const saveFrom = (
         version: number,
         prompt: string,
@@ -557,12 +618,15 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           content: { ...sent.content, prompt, servers },
           version,
         });
-      for (const version of [1, 2])
+
+      for (const version of [1, 2]) {
         await expectBody(
           saveFrom(version, `Edit ${version}`),
           200,
           RecordDetailSchema,
         );
+      }
+
       const eventsBefore = (await auditOfRecord(pool, record.id)).length;
 
       const first = await expectBody(
@@ -570,27 +634,34 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         200,
         RecordDetailSchema,
       );
+
       expect(first.version).toBe(4);
+
       const conflict = await expectRefusal(
         saveFrom(3, 'Second tab edit'),
         409,
         'RECORD_VERSION_CONFLICT',
       );
+
       const olderConflict = await expectRefusal(
         saveFrom(1, 'Old tab edit'),
         409,
         'RECORD_VERSION_CONFLICT',
       );
+
       expect(olderConflict).toBe(conflict);
+
       await expectRefusal(
         saveFrom(4, 'Edit with a foreign server', [TRACKER_SERVER]),
         422,
         'RECORD_REJECTED',
         'server_not_allowed',
       );
+
       const stored = await getRecord(app, anya, record.id);
       expect(stored.version).toBe(4);
       expect(stored.content).toMatchObject({ prompt: 'First tab edit' });
+
       // every save is its own version row by Anya, earlier rows are untouched, and neither
       // the 409 nor the 422 left a version
       const { rows: versions } = await pool.query<{
@@ -602,14 +673,17 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           WHERE agent_id = $1 ORDER BY number`,
         [record.id],
       );
+
       expect(versions).toEqual([
         { number: 1, authorId: anya.id, prompt: sent.content.prompt },
         { number: 2, authorId: anya.id, prompt: 'Edit 1' },
         { number: 3, authorId: anya.id, prompt: 'Edit 2' },
         { number: 4, authorId: anya.id, prompt: 'First tab edit' },
       ]);
+
       const eventsAfter = await auditOfRecord(pool, record.id);
       expect(eventsAfter).toHaveLength(eventsBefore + 1);
+
       expect(eventsAfter.at(-1)).toMatchObject({
         kind: 'library_update',
         after: { version: 4 },
@@ -620,6 +694,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       // `copiedFrom` and the plugin, none holding the prompt or the description
       const promptPhrase = `Secret prompt phrase ${randomUUID()}`;
       const descriptionPhrase = `Special description ${randomUUID()}`;
+
       const lifeSent = {
         ...agentBody(recordName('Whole life agent'), {
           model: DEFAULT_MODEL,
@@ -627,20 +702,25 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         }),
         description: descriptionPhrase,
       };
+
       const life = await createRecord(app, anya, lifeSent);
+
       await putRecord(app, anya, life.id, {
         ...lifeSent,
         content: { ...lifeSent.content, prompt: `${promptPhrase} - edit` },
         version: 1,
       });
+
       const plugin = await createPlugin(app, anya, pluginName('life'));
       const copy = await copyIntoPlugin(app, anya, life.id, plugin.id);
+
       const deleted = await apiRequest(
         app,
         anya,
         'delete',
         `/library/${life.id}`,
       );
+
       expect(deleted.status).toBe(204);
 
       const { rows: lifeEvents } = await pool.query<{
@@ -655,21 +735,25 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           ORDER BY at, id`,
         [life.id],
       );
+
       expect(lifeEvents.map((event) => event.kind)).toEqual([
         'library_create',
         'library_update',
         'library_copy',
         'library_delete',
       ]);
+
       expect(lifeEvents[2]).toMatchObject({
         actor: anya.id,
         objectId: copy.id,
         after: { copiedFrom: life.id, pluginId: plugin.id, ownerId: anya.id },
       });
+
       for (const event of lifeEvents) {
         const written = JSON.stringify([event.before, event.after]);
         expect(written, event.kind).not.toContain(promptPhrase);
         expect(written, event.kind).not.toContain(descriptionPhrase);
+
         expect(event.after ?? event.before, event.kind).toEqual(
           expect.objectContaining({
             ownerId: expect.any(String),
@@ -692,11 +776,13 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       await lead.add(anya);
       await lead.add(boris);
       const name = recordName('Summary');
+
       const personal = await createRecord(
         app,
         anya,
         agentBody(name, { model: DEFAULT_MODEL }),
       );
+
       const plugin = await createPlugin(app, anya, pluginName('names'));
 
       // Rows: [what, request, status, errorCode]
@@ -759,10 +845,13 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
           201,
         ],
       ];
+
       for (const [what, request, status, errorCode] of rows) {
-        if (errorCode === undefined)
+        if (errorCode === undefined) {
           expect((await request()).status, what).toBe(status);
-        else await expectRefusal(request(), status, errorCode);
+        } else {
+          await expectRefusal(request(), status, errorCode);
+        }
       }
 
       // Then: a deleted record frees its name - in the personal group and in the plugin's group
@@ -770,18 +859,23 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         (await apiRequest(app, anya, 'delete', `/library/${personal.id}`))
           .status,
       ).toBe(204);
+
       const successor = await createRecord(
         app,
         anya,
         agentBody(name, { model: DEFAULT_MODEL }),
       );
+
       const [inPlugin] =
         (await getRecord(app, anya, plugin.id)).composition?.records ?? [];
+
       if (inPlugin === undefined) throw new Error('no plugin record');
+
       expect(
         (await apiRequest(app, anya, 'delete', `/library/${inPlugin.id}`))
           .status,
       ).toBe(204);
+
       expect(
         (
           await copyIntoPlugin(app, anya, successor.id, plugin.id)

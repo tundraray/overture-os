@@ -84,9 +84,11 @@ export function conversationState(
 ): ConversationState | null {
   if (facts.questionOpenedAt !== null) return 'waiting_for_you';
   if (isWorking(facts)) return 'working';
+
   const answer = facts.lastAnswerSeq ?? 0;
   const failure = facts.lastFailureSeq ?? 0;
   if (Math.max(answer, failure) <= facts.seenThroughSeq) return null;
+
   return failure > answer ? 'failed' : 'new_answer';
 }
 

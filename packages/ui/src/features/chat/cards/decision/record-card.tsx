@@ -31,11 +31,14 @@ export function RecordCard(props: WaitingCardProps) {
   const send = useDecisionSend<'approve' | 'reject', DecisionRequest>(onDecide);
   const record = recordCardOf(confirmation);
   if (record === null) return <ActionCard {...props} />;
+
   const { action, kind, previous, system } = record;
+
   const heading =
     action === 'create'
       ? t('create', { kind })
       : t(action, { name: previous?.name ?? title });
+
   return (
     <WaitingCard
       label={tDecision('groupAction', { tool: heading })}

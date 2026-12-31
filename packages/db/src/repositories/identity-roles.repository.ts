@@ -53,10 +53,13 @@ export class IdentityRolesRepository {
       .select({ id: identityRoles.id })
       .from(identityRoles)
       .where(eq(identityRoles.builtinKind, kind));
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error(
         `the built-in role ${kind} is missing from identity_roles`,
       );
+    }
+
     return row.id;
   }
 
@@ -106,6 +109,7 @@ export class IdentityRolesRepository {
   /** Id and name of the roles named, by name. */
   async names(roleIds: string[]): Promise<{ id: string; name: string }[]> {
     if (roleIds.length === 0) return [];
+
     return this.db.client
       .select({ id: identityRoles.id, name: identityRoles.name })
       .from(identityRoles)
@@ -149,6 +153,7 @@ export class IdentityRolesRepository {
   /** The roles of the users, by role name. */
   async ofUsers(userIds: string[]): Promise<MemberRoleRow[]> {
     if (userIds.length === 0) return [];
+
     return this.db.client
       .select({
         userId: identityRoleMembers.userId,
@@ -171,8 +176,11 @@ export class IdentityRolesRepository {
       .insert(identityRoles)
       .values({ name })
       .returning();
-    if (row === undefined)
+
+    if (row === undefined) {
       throw new Error('identity_roles insert returned no row');
+    }
+
     return row;
   }
 

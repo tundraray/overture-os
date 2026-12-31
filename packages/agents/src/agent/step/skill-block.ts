@@ -62,18 +62,23 @@ export async function stepSkills(
     ...(view.forkPrefix?.entries ?? []),
     ...view.entries,
   ]);
+
   const seen = new Set<string>();
+
   const unique = [...pins, ...read].filter((pin) => {
     if (seen.has(pin.recordId)) return false;
+
     seen.add(pin.recordId);
     return true;
   });
+
   const { kept, skipped } = await pinnedSkills(
     agent.library,
     listed,
     unique,
     ownerId,
   );
+
   const preloadedIds = new Set(pins.map((pin) => pin.versionId));
   return {
     preloaded: kept.filter((skill) => preloadedIds.has(skill.id)),
@@ -94,11 +99,14 @@ export function skillSections(
   skills: Pick<StepSkills, 'preloaded' | 'skipped'>,
 ): StateSection[] {
   if (pins.length === 0) return [];
+
   const pinned = new Set(pins.map((pin) => pin.versionId));
+
   const sections = skills.preloaded.map((skill) => ({
     key: skillKey(skill.recordId),
     text: `## Skill "${descriptionLine(skill.name)}"\n${skillReading(skill)}`,
   }));
+
   ctx.logger.info('preloaded skills read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -109,5 +117,6 @@ export function skillSections(
     skipped: skills.skipped.filter((pin) => pinned.has(pin.versionId)),
     chars: sections.reduce((sum, { text }) => sum + text.length, 0),
   });
+
   return sections;
 }

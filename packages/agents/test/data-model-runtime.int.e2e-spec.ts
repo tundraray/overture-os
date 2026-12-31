@@ -36,20 +36,25 @@ describe('data-model / runtime - a failure reaches the model as text, and a thro
       // Given: an agent that may read `logs` and runs code on an executor that throws
       const ownerId = await newUser();
       const model = createScriptedModel();
+
       const throwing: CodeRunner = {
         run: () => Promise.reject(new Error(THROWN)),
       };
+
       const harness = await createAgentsHarness({
         model,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: [LOGS_SERVER] }),
         codeRunner: throwing,
       });
+
       const prompt = 'Count the errors in the logs';
+
       const script = model.script({ task: prompt }, [
         { calls: [runCode('Error count', 'return 1;')] },
         { text: 'The executor failed; I will try another way.' },
       ]);
+
       try {
         // When: the agent runs the code
         const { agentId } = await harness.sessions.start({
@@ -57,6 +62,7 @@ describe('data-model / runtime - a failure reaches the model as text, and a thro
           prompt,
           description: 'reader',
         });
+
         await script.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
 
@@ -67,10 +73,13 @@ describe('data-model / runtime - a failure reaches the model as text, and a thro
               ? [{ outcome: entry.content.outcome, text: entry.content.text }]
               : [],
         );
+
         expect(results).toEqual([
           { outcome: 'tool_error', text: expect.stringContaining(THROWN) },
         ]);
+
         const callId = toolCallIdOf(script, 0);
+
         expect(toolOutputOf(script.calls[1]?.messages ?? [], callId)).toContain(
           THROWN,
         );

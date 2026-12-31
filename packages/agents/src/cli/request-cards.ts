@@ -37,9 +37,11 @@ async function askedRequests(
   const tree = await agent.tasks.listTree(ctx.rootId, agentOwner(ctx));
   return tree.flatMap((question) => {
     if (question.parentId !== ctx.taskId || !isQuestion(question)) return [];
+
     const { data } = z
       .object({ payload: RequestPayloadSchema })
       .safeParse(question.input);
+
     return data === undefined ? [] : [{ ...data.payload, question }];
   });
 }
@@ -94,9 +96,11 @@ function answerOf(
     forSession,
   }: z.infer<typeof ConfirmationResolutionSchema>,
 ): CliAnswer['answer'] {
-  if (!approve || (request.kind === 'question' && answers === undefined))
+  if (!approve || (request.kind === 'question' && answers === undefined)) {
     return { kind: 'deny' };
+  }
   if (answers !== undefined) return { kind: 'form', answers };
+
   return { kind: forSession === true ? 'allow_session' : 'allow' };
 }
 
@@ -131,40 +135,55 @@ export class RequestCards {
     calls: OpenCliCalls,
   ): Promise<boolean> {
     if (requests.length === 0 && !this.waiting) return true;
+
     const own: CardRequest[] = [];
+
     for (const request of requests) {
       if (request.kind === 'action') continue;
-      if (this.byAgent && request.kind === 'permission')
+      if (this.byAgent && request.kind === 'permission') {
         await this.give(request.requestId, { kind: 'deny' });
-      else own.push(request);
+      } else {
+        own.push(request);
+      }
     }
+
     const asked = await askedRequests(this.agent, this.ctx);
     const known = new Map(asked.map((each) => [each.requestId, each]));
     const requested = new Set(requests.map(({ requestId }) => requestId));
     const open = openAmong(asked);
     const withdrawn = [...open].filter(([id]) => !requested.has(id));
+
     // A long batch may bring a request ahead of its call: the next one brings both.
     const fresh = own.filter(
       ({ requestId, callId }) => !known.has(requestId) && calls.has(callId),
     );
+
     if (withdrawn.length + fresh.length > 0) {
       const opened = await this.ctx.guard(async () => {
         await this.stop(withdrawn.map(([, questionId]) => questionId));
         const added: [string, string][] = [];
-        for (const request of fresh)
+
+        for (const request of fresh) {
           added.push([request.requestId, await this.ask(request, calls)]);
+        }
+
         return added;
       });
+
       if (opened.outcome === 'fenced') return false;
+
       for (const [id] of withdrawn) open.delete(id);
       for (const [id, questionId] of opened.value) open.set(id, questionId);
     }
+
     this.opened = open;
+
     for (const request of own) {
       const card = known.get(request.requestId);
       if (card?.question.status !== 'completed') continue;
       if (!(await this.answer(request, card.question))) return false;
     }
+
     return true;
   }
 
@@ -174,14 +193,17 @@ export class RequestCards {
   }
 
   private async stop(questionIds: readonly string[]): Promise<void> {
-    for (const questionId of questionIds)
+    for (const questionId of questionIds) {
       await this.agent.control.stop(questionId, agentOwner(this.ctx));
+    }
   }
 
   private ask(request: CardRequest, calls: OpenCliCalls): Promise<string> {
     const call = calls.get(request.callId)?.call;
-    if (call === undefined)
+    if (call === undefined) {
       throw new Error(`Request ${request.requestId} is about no open call`);
+    }
+
     const { agent, ctx, cli, description } = this;
     const { kind, content } = cardOf(request);
     const ownerId = agentOwner(ctx);
@@ -213,8 +235,10 @@ export class RequestCards {
     const { agent, ctx } = this;
     const { requestId, callId } = request;
     if (this.answered.has(requestId)) return true;
+
     const resolution = ConfirmationResolutionSchema.parse(question.result);
     const answer = answerOf(request, resolution);
+
     const recorded = await ctx.guard(() =>
       agent.callRecords.recordDecision(
         { taskId: ctx.taskId, callId },
@@ -224,7 +248,9 @@ export class RequestCards {
         },
       ),
     );
+
     if (recorded.outcome === 'fenced') return false;
+
     await this.give(requestId, answer);
     return true;
   }
@@ -235,12 +261,15 @@ export class RequestCards {
     answer: CliAnswer['answer'],
   ): Promise<void> {
     if (this.answered.has(requestId)) return;
+
     const { agent, ctx, cli } = this;
+
     const given = await agent.turns.answer(
       { ownerId: agentOwner(ctx), installationId: cli.installationId },
       { turnId: cli.turn.id, requestId, answer },
       ctx.signal,
     );
+
     if (given !== 'undelivered') this.answered.add(requestId);
   }
 }

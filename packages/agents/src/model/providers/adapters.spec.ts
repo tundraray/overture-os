@@ -92,10 +92,12 @@ const realTimeout = AbortSignal.timeout.bind(AbortSignal);
 /** The provider the next requests reach, and the registry's timeout cut to `timeoutMs` when given. */
 function network(fetch: Fetch, timeoutMs?: number): void {
   vi.stubGlobal('fetch', fetch);
-  if (timeoutMs !== undefined)
+
+  if (timeoutMs !== undefined) {
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() =>
       realTimeout(timeoutMs),
     );
+  }
 }
 
 afterEach(() => {
@@ -154,6 +156,7 @@ describe('provider adapters', () => {
       result: 'key_rejected',
       message: '401 invalid key',
     };
+
     network(answering(401, 'invalid key', []));
     await expect(checkProvider(connection)).resolves.toEqual(keyRejected);
   });
@@ -415,6 +418,7 @@ function slowPages(
           resolve(new Response(JSON.stringify(pages[url]), { status: 200 })),
         delayMs,
       );
+
       init.signal?.addEventListener('abort', () => {
         clearTimeout(timer);
         reject(init.signal?.reason);
@@ -439,10 +443,12 @@ describe('provider model list load', () => {
   it.each(LIST_ROWS)('$kind reads its page', async (row) => {
     const sent: string[] = [];
     network(paged({ [row.url]: row.page }, sent));
+
     await expect(loadProviderModels(connectionOf(row.kind))).resolves.toEqual({
       result: 'works',
       models: row.models,
     });
+
     expect(sent).toEqual([row.url]);
   });
 
@@ -471,6 +477,7 @@ describe('provider model list load', () => {
     network(paged(pages, sent));
     const load = await loadProviderModels(connectionOf(kind));
     expect(sent).toEqual(Object.keys(pages));
+
     expect(
       load.result === 'works' ? load.models.map((model) => model.id) : load,
     ).toEqual(ids);

@@ -59,6 +59,7 @@ const history = {
   after: async () => ENTRIES,
   taskText: async () => '',
 };
+
 const tree = [{ taskId: RUN, parentId: null }] as Task[];
 
 it('a past memory search is read without its question and its found lines', async () => {

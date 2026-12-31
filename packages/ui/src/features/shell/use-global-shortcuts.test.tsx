@@ -14,6 +14,7 @@ const newChat = vi.fn();
 const findInConversation = vi.fn<() => boolean>();
 
 const actions = { newChat, findInConversation } as unknown as ShellActions;
+
 const wrapper = ({ children }: { children: ReactNode }) => (
   <SidebarProvider defaultOpen defaultWidth={260}>
     <ShellActionsContext value={actions}>{children}</ShellActionsContext>
@@ -27,16 +28,21 @@ afterEach(() => {
 describe('useGlobalShortcuts — Ctrl/⌘+Shift+O wiring', () => {
   it('opens a new chat and takes the key from the browser; inside a rename field it does neither', () => {
     renderHook(() => useGlobalShortcuts(), { wrapper });
+
     const composer = document.body.appendChild(
       document.createElement('textarea'),
     );
+
     const renameWrapper = document.body.appendChild(
       document.createElement('div'),
     );
+
     renameWrapper.setAttribute('data-shortcuts-blocked', '');
+
     const renameField = renameWrapper.appendChild(
       document.createElement('input'),
     );
+
     const keys = { code: 'KeyO', key: 'O', ctrlKey: true, shiftKey: true };
 
     const composerNotPrevented = fireEvent.keyDown(composer, keys);
@@ -60,6 +66,7 @@ describe('useGlobalShortcuts — Ctrl/⌘+F', () => {
     ({ opens, prevented }) => {
       findInConversation.mockReturnValue(opens);
       renderHook(() => useGlobalShortcuts(), { wrapper });
+
       const composer = document.body.appendChild(
         document.createElement('textarea'),
       );

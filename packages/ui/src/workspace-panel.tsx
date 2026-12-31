@@ -89,11 +89,15 @@ function WorkspacePanel({
   useEffect(() => {
     const element = asideRef.current;
     if (element === null) return;
+
     const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined)
+      if (entry !== undefined) {
         onWidthChange(entry.contentRect.width + WORKSPACE_HANDLE_PX);
+      }
     });
+
     observer.observe(element);
+
     return () => {
       observer.disconnect();
       onWidthChange(null);
@@ -106,22 +110,33 @@ function WorkspacePanel({
     _id: string | number | undefined,
     previous: PanelSize | undefined,
   ) => {
-    if (previous !== undefined && previous.inPixels > 0 && size.inPixels === 0)
+    if (
+      previous !== undefined &&
+      previous.inPixels > 0 &&
+      size.inPixels === 0
+    ) {
       onClose();
+    }
   };
 
   // Keyboard resize steps in pixels; runs before the library's own percent-based handler.
   const resizeByKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     const panel = panelRef.current;
     if (panel === null) return;
+
     const step = event.shiftKey ? KEY_STEP_LARGE_PX : KEY_STEP_PX;
     const width = panel.getSize().inPixels;
     // The handle sits on the panel's left edge: moving it left widens the panel.
-    if (event.key === 'ArrowLeft') panel.resize(`${width + step}px`);
-    else if (event.key === 'ArrowRight')
+    if (event.key === 'ArrowLeft') {
+      panel.resize(`${width + step}px`);
+    } else if (event.key === 'ArrowRight') {
       panel.resize(`${Math.max(WORKSPACE_MIN_WIDTH_PX, width - step)}px`);
-    else if (event.key === 'End') panel.resize(WORKSPACE_MIN_WIDTH);
-    else return;
+    } else if (event.key === 'End') {
+      panel.resize(WORKSPACE_MIN_WIDTH);
+    } else {
+      return;
+    }
+
     event.preventDefault();
   };
 
@@ -184,6 +199,7 @@ function WorkspaceDrawer({
   // The tab row takes the request as the shelf opens; the shelf's first focus still needs to know what it was. A shelf
   // opened without a request (the panel button) starts on the pill.
   const requested = useRef<PanelFocus>('pill');
+
   useEffect(
     () =>
       panel.subscribe((state, previous) => {
@@ -192,6 +208,7 @@ function WorkspaceDrawer({
       }),
     [panel],
   );
+
   return (
     <Drawer.Root
       open={open}
@@ -265,18 +282,22 @@ export function WorkspaceLayout({
     () => panel.getState().open,
     () => false,
   );
+
   // The dragged width lives for the tab session only.
   const [workspaceSize, setWorkspaceSize] = useState<number>();
   const desktop = useMediaQuery(PANEL_BESIDE_QUERY);
   const workspaceVisible = workspaceOpen && desktop && workspaceAllowed;
+
   const {
     open: sidebarOpen,
     setOpen: setSidebarOpen,
     setWorkspaceWidth,
     roomBeside,
   } = useSidebar();
+
   const sidebarOpenRef = useRef(sidebarOpen);
   const sidebarFoldedRef = useRef(false);
+
   const hidePanel = useCallback((): void => {
     if (panel.getState().open) panel.toggle();
   }, [panel]);
@@ -294,6 +315,7 @@ export function WorkspaceLayout({
   useEffect(() => {
     sidebarOpenRef.current = sidebarOpen;
     if (!sidebarOpen || !sidebarFoldedRef.current) return;
+
     sidebarFoldedRef.current = false;
     if (noRoomForBoth()) hidePanel();
   }, [sidebarOpen, noRoomForBoth, hidePanel]);
@@ -306,14 +328,17 @@ export function WorkspaceLayout({
         sidebarFoldedRef.current = false;
         setSidebarOpen(true, { persist: false });
       }
+
       return;
     }
+
     const foldWithoutRoom = (): void => {
       if (sidebarOpenRef.current && noRoomForBoth()) {
         setSidebarOpen(false, { persist: false });
         sidebarFoldedRef.current = true;
       }
     };
+
     foldWithoutRoom();
     window.addEventListener('resize', foldWithoutRoom);
     return () => window.removeEventListener('resize', foldWithoutRoom);
@@ -332,8 +357,10 @@ export function WorkspaceLayout({
       active !== null &&
       active !== document.body &&
       !(shelf?.contains(active) ?? false)
-    )
+    ) {
       return false;
+    }
+
     const key = panel.getState().selected;
     return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
   };
@@ -355,8 +382,9 @@ export function WorkspaceLayout({
     meta: LayoutChangedMeta,
   ): void => {
     const size = layout[WORKSPACE_PANEL_ID];
-    if (meta.isUserInteraction && size !== undefined && size > 0)
+    if (meta.isUserInteraction && size !== undefined && size > 0) {
       setWorkspaceSize(size);
+    }
   };
 
   return (

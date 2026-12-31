@@ -90,7 +90,9 @@ export class History {
     entries: readonly NewHistoryEntry[],
   ): Promise<HistoryEntry[]> {
     if (entries.length === 0) return [];
+
     const lastSeq = await this.rows.lastSeq(taskId);
+
     const rows = await this.rows.insert(
       entries.map((entry, index) => ({
         conversationId: taskId,
@@ -100,6 +102,7 @@ export class History {
         callId: callIdOf(entry.content),
       })),
     );
+
     return rows.sort((a, b) => a.seq - b.seq).map(toEntry);
   }
 
@@ -143,6 +146,7 @@ export class History {
       limit,
       HIDDEN_KINDS,
     );
+
     // The hidden kinds are filtered out by the query, which reads newest first.
     return rows.reverse().map(toEntry) as PageEntry[];
   }
@@ -159,6 +163,7 @@ export class History {
       limit,
       HIDDEN_KINDS.filter((kind) => kind !== 'tool_confirmation'),
     );
+
     return rows.reverse().map(toEntry);
   }
 
@@ -187,8 +192,10 @@ export class History {
   /** The session's first entry, its task: the text and the files a restart repeats. */
   async task(taskId: string): Promise<HistoryContent<'task'>> {
     const [first] = await this.through(taskId, 1);
-    if (first?.kind !== 'task')
+    if (first?.kind !== 'task') {
       throw new Error(`Session ${taskId} has no task entry first`);
+    }
+
     return first.content;
   }
 
@@ -199,14 +206,17 @@ export class History {
    */
   async answeredRecords(taskId: string, callId: string): Promise<ChipRecord[]> {
     const answerSeq = await this.rows.answerSeqOf(taskId, callId);
-    if (answerSeq === undefined)
+    if (answerSeq === undefined) {
       throw new Error(`No answer of agent ${taskId} requested call ${callId}`);
+    }
+
     const message = (await this.through(taskId, answerSeq)).findLast(
       (
         entry,
       ): entry is Extract<HistoryEntry, { kind: 'task' | 'user_message' }> =>
         entry.kind === 'task' || entry.kind === 'user_message',
     );
+
     return chosenRecords(message?.content.tools ?? []);
   }
 

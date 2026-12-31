@@ -32,6 +32,7 @@ export async function readProject(
     ProjectFileSchema,
     PROJECT_FILE,
   );
+
   return saved ?? NOTHING_SAVED;
 }
 

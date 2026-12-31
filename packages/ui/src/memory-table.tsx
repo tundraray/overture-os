@@ -69,22 +69,27 @@ export function MemoryTable({
 
   async function confirmDelete(record: MemoryRecordView): Promise<void> {
     const started = performance.now();
+
     const fields = () => ({
       memoryId: record.id,
       durationMs: Math.round(performance.now() - started),
     });
+
     try {
       await remove(record.id);
       logger.info(DELETE_EVENT, { ...fields(), outcome: 'ok' });
       toast.success(t('memory.deleted'));
       memory.reload();
     } catch (error) {
-      if (isApiRequestError(error))
+      if (isApiRequestError(error)) {
         logger.warn(`${DELETE_EVENT}: refused`, {
           ...fields(),
           ...describeApiError(error),
         });
-      else logger.error(`${DELETE_EVENT}: failed`, { ...fields(), error });
+      } else {
+        logger.error(`${DELETE_EVENT}: failed`, { ...fields(), error });
+      }
+
       setErrors((current) => ({
         ...current,
         [record.id]: failedText(tErrors, 'delete', error),

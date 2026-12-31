@@ -43,6 +43,7 @@ export class AdminSettingsController {
       body,
       req.user.id,
     );
+
     return settingsResponse(after);
   }
 }

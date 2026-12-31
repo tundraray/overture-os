@@ -101,6 +101,7 @@ function sameLevel(a: ServerLevel, b: ServerLevel): boolean {
       level.level,
       level.marks.map((mark) => `${mark.effect}:${mark.tool}`).sort(),
     ]);
+
   return key(a) === key(b);
 }
 
@@ -129,10 +130,12 @@ function invalidReason({
 }: AskedLevel): LevelsInvalidReason | null {
   if (level.level !== 'pick') return null;
   if (server.tools === null) return 'pick_without_list';
+
   const known = new Set([
     ...server.tools.map((tool) => tool.name),
     ...saved.marks.map((mark) => mark.tool),
   ]);
+
   return level.marks.every((mark) => known.has(mark.tool))
     ? null
     : 'tool_unknown';
@@ -167,10 +170,12 @@ export class AccessLevelsService {
   /** The role's level on every registered server; 404 ROLE_NOT_FOUND. */
   async roleLevels(roleId: string): Promise<RoleLevels> {
     const role = await this.rolesService.findOr404(roleId);
+
     const [servers, rows] = await Promise.all([
       this.registry(),
       this.grants.mcpOf({ roleId: role.id }),
     ]);
+
     const levels = serverLevels(rows.map(toGrantRow));
     return {
       servers: servers.map((server) => ({
@@ -189,8 +194,10 @@ export class AccessLevelsService {
     const startedAt = Date.now();
     const role = await this.rolesService.findOr404(roleId);
     const holder = { roleId: role.id };
-    if (role.builtinKind === 'super_admin')
+    if (role.builtinKind === 'super_admin') {
       throw this.builtinRoleRefused(actorId, holder);
+    }
+
     await this.replace(actorId, startedAt, () =>
       this.checkedChanges(
         actorId,
@@ -201,28 +208,34 @@ export class AccessLevelsService {
         })),
       ),
     );
+
     return this.roleLevels(role.id);
   }
 
   /** The user's personal levels and those of his roles, "All users" included; 404 USER_NOT_FOUND. */
   async userLevels(userId: string): Promise<UserLevels> {
     await this.users.findOr404(userId);
+
     const [servers, roles] = await Promise.all([
       this.registry(),
       this.roles.ofUser(userId),
     ]);
+
     const rows = (
       await this.grants.ofUser(
         roles.map((role) => role.id),
         userId,
       )
     ).map(toGrantRow);
+
     const personal = serverLevels(
       rows.filter((row) => row.holder.kind === 'user'),
     );
+
     const byRole = new Map(
       roles.map((role) => [role.id, serverLevels(heldBy(rows, role.id))]),
     );
+
     return {
       superAdmin: roles.some((role) => role.builtinKind === 'super_admin'),
       servers: servers.map((server) => {
@@ -233,6 +246,7 @@ export class AccessLevelsService {
           roles: roles.flatMap((role): LevelRole[] => {
             const level = byRole.get(role.id)?.get(server.server);
             if (level === undefined) return [];
+
             return [
               {
                 id: role.id,
@@ -255,6 +269,7 @@ export class AccessLevelsService {
   ): Promise<UserLevels> {
     const startedAt = Date.now();
     await this.users.findOr404(userId);
+
     await this.replace(actorId, startedAt, () =>
       this.checkedChanges(
         actorId,
@@ -265,23 +280,28 @@ export class AccessLevelsService {
         })),
       ),
     );
+
     return this.userLevels(userId);
   }
 
   /** The roles with a level on the server, "Super administrator" left out; 404 MCP_SERVER_NOT_FOUND. */
   async serverAccess(name: string): Promise<ServerAccess> {
     const server = serverToolsOf(await mcpAnswer(this.mcp.get(name)));
+
     const roles = (await this.roles.summaries()).filter(
       (role) => role.builtinKind !== 'super_admin',
     );
+
     const levels = await Promise.all(
       roles.map((role) => this.savedLevel({ roleId: role.id }, server.server)),
     );
+
     return {
       ...server,
       roles: roles.flatMap((role, index) => {
         const level = levels[index] ?? NO_LEVEL;
         if (level.level === 'none') return [];
+
         return [
           {
             id: role.id,
@@ -307,22 +327,29 @@ export class AccessLevelsService {
   ): Promise<ServerAccess> {
     const startedAt = Date.now();
     const server = serverToolsOf(await mcpAnswer(this.mcp.get(name)));
+
     await this.replace(actorId, startedAt, async () => {
       const roles = new Map(
         (await this.roles.summaries()).map((role) => [role.id, role]),
       );
+
       const changes: LevelChange[] = [];
+
       for (const row of body.roles) {
         const holder = { roleId: row.roleId };
         const role = roles.get(row.roleId);
-        if (role === undefined)
+        if (role === undefined) {
           throw this.levelsRefused(actorId, holder, 'role_unknown');
-        if (role.builtinKind === 'super_admin')
+        }
+        if (role.builtinKind === 'super_admin') {
           throw this.builtinRoleRefused(actorId, holder);
+        }
+
         const saved = await this.savedLevel(holder, server.server);
         const level = roleLevel(row.level, row.picked);
         const reason = invalidReason({ server, level, saved });
         if (reason !== null) throw this.levelsRefused(actorId, holder, reason);
+
         changes.push({
           holder,
           server: server.server,
@@ -330,8 +357,10 @@ export class AccessLevelsService {
           after: storedLevel(server.server, level),
         });
       }
+
       return changes;
     });
+
     return this.serverAccess(server.server);
   }
 
@@ -347,6 +376,7 @@ export class AccessLevelsService {
     const servers = new Map(
       (await this.registry()).map((server) => [server.server, server]),
     );
+
     const saved = serverLevels(
       (
         await this.grants.mcpOf(
@@ -355,13 +385,17 @@ export class AccessLevelsService {
         )
       ).map(toGrantRow),
     );
+
     return rows.map((row) => {
       const server = servers.get(row.server);
-      if (server === undefined)
+      if (server === undefined) {
         throw this.levelsRefused(actorId, holder, 'server_unknown');
+      }
+
       const before = saved.get(row.server) ?? NO_LEVEL;
       const reason = invalidReason({ server, level: row.level, saved: before });
       if (reason !== null) throw this.levelsRefused(actorId, holder, reason);
+
       return {
         holder,
         server: row.server,
@@ -383,19 +417,24 @@ export class AccessLevelsService {
   ): Promise<void> {
     const { changes, changed } = await this.db.transaction(async () => {
       const changes = await checked();
+
       const changed = changes.filter(
         (change) => !sameLevel(change.before, change.after),
       );
+
       for (const change of changes) {
         await this.grants.deleteMcp(change.holder, [change.server]);
+
         await this.grants.insertMany(
           grantsOfLevel(change.server, change.after).map((grant) =>
             grantColumns(change.holder, grant),
           ),
         );
       }
+
       for (const change of changed) {
         const [objectType, objectId] = holderOf(change.holder);
+
         await this.auditLog.record({
           kind: 'admin_change',
           actor: actorId,
@@ -406,8 +445,10 @@ export class AccessLevelsService {
           outcome: 'ok',
         });
       }
+
       return { changes, changed };
     });
+
     this.logger.info('access levels saved', {
       actorId,
       holders: [
@@ -430,6 +471,7 @@ export class AccessLevelsService {
       'access levels save refused',
       refusalFields(actorId, holder, reason),
     );
+
     return apiError(
       422,
       AccessLevelsErrorCode.LEVELS_INVALID,
@@ -447,6 +489,7 @@ export class AccessLevelsService {
       'access levels save refused',
       refusalFields(actorId, holder, 'builtin_role'),
     );
+
     return httpError('BUILTIN_ROLE');
   }
 
@@ -462,9 +505,11 @@ export class AccessLevelsService {
   /** Every registered server by name with its tools. */
   private async registry(): Promise<ServerTools[]> {
     const summaries = await this.mcp.list();
+
     const views = await Promise.all(
       summaries.map((summary) => this.mcp.get(summary.name)),
     );
+
     return views.map(serverToolsOf);
   }
 }

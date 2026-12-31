@@ -42,9 +42,11 @@ export function CliPicker({
   const { composerSeed } = useShellServices();
   const { state } = useCliReadiness(executor);
   const cli = useFeedSelector(({ view }) => cliOf(view), null);
+
   const chosen = useStore(composerSeed, ({ cliChoices }) =>
     cliChoices.get(target),
   );
+
   return (
     <CliModelMenu
       cli={cliNameOf(executor)}
@@ -93,6 +95,7 @@ export function CliStart({
 }) {
   const { cliOnComputer } = useAppPlatform();
   if (target !== NEW_THREAD_TARGET || cliOnComputer === undefined) return null;
+
   return (
     <div className={UNDER_FIELD}>
       <NewChatFolder executor={executor} computer={cliOnComputer} />
@@ -112,10 +115,12 @@ function NewChatFolder({
 }) {
   const tProjects = useTranslations('projects.folder');
   const { composerSeed, status } = useShellServices();
+
   const folder = useStore(
     composerSeed,
     ({ folders }) => folders.get(NEW_THREAD_TARGET) ?? null,
   );
+
   // The folder chosen after the refusal answers it.
   const refusal = useStore(status, ({ newThreadSendFailure: failure }) =>
     failure?.target === NEW_THREAD_TARGET &&
@@ -124,6 +129,7 @@ function NewChatFolder({
       ? failure.cause
       : null,
   );
+
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2">
@@ -188,12 +194,15 @@ function KeptFolder({
   placeId: string;
 }) {
   const t = useTranslations('projects.folder');
+
   const folder = useResource(
     () => computer.placeOf(placeId),
     placeId,
     'chat',
   ).data;
+
   if (folder == null) return null;
+
   return (
     <div className="text-muted-foreground mt-1 flex min-w-0 flex-wrap items-center gap-x-2 px-2.5 text-caption">
       <span>{t('title')}</span>

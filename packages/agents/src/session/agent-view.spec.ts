@@ -83,6 +83,7 @@ describe('the reasoning of an answer as the user reads it', () => {
     providerMetadata: { anthropic: { signature: 'sig' } },
     model: 'anthropic/claude-haiku-5-5',
   });
+
   it.each<[string, Parameters<typeof reasoningText>[0], string | null]>([
     ['an answer without parts', {}, null],
     ['a signed part with an empty text', { reasoning: [part('')] }, null],

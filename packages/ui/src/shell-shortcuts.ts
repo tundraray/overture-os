@@ -14,6 +14,7 @@ export function useShellShortcuts(
   run: (shortcut: Exclude<Shortcut, 'toggle-sidebar'>) => boolean | void,
 ) {
   const invoke = useEffectEvent(run);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const shortcut = matchShortcut(event);
@@ -21,13 +22,16 @@ export function useShellShortcuts(
         shortcut === null ||
         shortcut === 'toggle-sidebar' ||
         isShortcutBlocked(event)
-      )
+      ) {
         return;
+      }
       // Ctrl/⌘+F is taken from the browser only on a conversation's screen.
       if (invoke(shortcut) === false) return;
+
       event.preventDefault();
       event.stopPropagation();
     };
+
     window.addEventListener('keydown', onKeyDown, { capture: true });
     return () =>
       window.removeEventListener('keydown', onKeyDown, { capture: true });
@@ -59,6 +63,7 @@ export function useSidebarShortcut(toggleSidebar: () => void) {
       ) {
         return;
       }
+
       event.preventDefault();
       toggleSidebar();
     };

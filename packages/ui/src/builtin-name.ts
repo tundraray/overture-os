@@ -55,6 +55,7 @@ function seededNameIn(
 ): string {
   const plugin = PluginKeySchema.safeParse(named.builtinKey);
   if (plugin.success) return BUILTIN_NAMES[locale][plugin.data];
+
   const key = seededBuiltinKey(named);
   return key === null ? named.name : BUILTIN_NAMES[locale][key];
 }
@@ -72,8 +73,10 @@ export function builtinName(
   locale: Locale,
 ): string {
   const prefix = named.plugin == null ? null : `${named.plugin.name}:`;
-  if (prefix !== null && named.name.startsWith(prefix))
+  if (prefix !== null && named.name.startsWith(prefix)) {
     return named.name.slice(prefix.length);
+  }
+
   return seededNameIn(named, locale);
 }
 
@@ -88,6 +91,7 @@ export function builtinDescription(
   const plugin = PluginKeySchema.safeParse(
     cliExecutorOfRecord(record) ?? record.builtinKey,
   );
+
   return plugin.success
     ? BUILTIN_DESCRIPTIONS[locale][plugin.data]
     : record.description;
@@ -112,6 +116,7 @@ export function agentDescription(
     const { kind, ...numbers } = trainerRun;
     return TRAINER_RUN_NAMES[locale](kind, numbers);
   }
+
   return startOf(
     seededNameIn(
       { builtinKey: agent.origin?.builtinKey ?? null, name: agent.description },
@@ -129,5 +134,6 @@ export function builtinRoleName(name: string, locale: Locale): string {
   const key = [BUILTIN_ROLE_KEY, EVERYONE_ROLE_KEY]
     .map((builtinKey) => seededBuiltinKey({ builtinKey, name }))
     .find((seeded) => seeded !== null);
+
   return key == null ? name : BUILTIN_NAMES[locale][key];
 }

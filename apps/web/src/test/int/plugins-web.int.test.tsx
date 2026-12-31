@@ -162,6 +162,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       kind: 'skill',
       name: 'Code review',
     });
+
     const sreTools = pluginDetail(
       {
         id: fixtureId(20),
@@ -171,6 +172,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       },
       {},
     );
+
     const infra = pluginDetail({
       id: fixtureId(21),
       name: 'infra',
@@ -178,6 +180,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       canShare: false,
       canDelete: false,
     });
+
     const dbTools = pluginDetail(
       {
         id: fixtureId(22),
@@ -204,6 +207,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         versions: null,
       },
     );
+
     const dbSkill = recordSummary({
       id: fixtureId(31),
       kind: 'skill',
@@ -214,14 +218,17 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       canEdit: false,
       canDelete: false,
     });
+
     const infraRecord = recordSummary({
       id: fixtureId(32),
       name: 'infra:Shift report',
       plugin: { id: infra.id, name: 'infra', key: null },
       canEdit: false,
     });
+
     let pluginNow = sreTools;
     let viewer = LEAD;
+
     serveLibrary({
       viewer: LEAD,
       list: () => [
@@ -234,25 +241,31 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       ],
       records: () => [pluginNow, infra, dbTools],
     });
+
     const view = renderWithRuntime({ pathname: '/library' });
 
     // Assert (row 1): the groups and the sources
     const mine = await screen.findByRole('region', { name: 'Mine · 1' });
     expect(within(mine).getByText('Code review')).toBeInTheDocument();
     const plugins = screen.getByRole('region', { name: 'Plugins · 3' });
+
     const pluginCard = (name: string): HTMLElement => {
       const card = within(plugins).getByRole('link', { name }).closest('li');
       if (card === null) throw new Error(`no card of ${name}`);
+
       return card;
     };
+
     expect(pluginCard('sre-tools')).toHaveTextContent('led by you');
     expect(pluginCard('infra')).toHaveTextContent('led by Anna Smith');
     expect(pluginCard('infra')).not.toHaveTextContent('led by you');
     expect(pluginCard('db-tools')).toHaveTextContent('led by Bob Peters');
     const dbGroup = screen.getByRole('region', { name: /^db-tools · 1/ });
+
     expect(
       within(dbGroup).getByRole('link', { name: /^Code review/ }),
     ).toBeInTheDocument();
+
     expect(document.body).not.toHaveTextContent('db-tools:Code review');
     expect(screen.queryByRole('region', { name: /^infra · / })).toBeNull();
     expect(document.body).not.toHaveTextContent('Shift report');
@@ -262,6 +275,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const recipientView = renderWithRuntime({
       pathname: `/library/${dbTools.id}`,
     });
+
     expect(
       await screen.findByRole('heading', { level: 1, name: 'db-tools' }),
     ).toBeInTheDocument();
@@ -269,7 +283,9 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     expect(screen.getByRole('note')).toHaveTextContent(
       'The “db-tools” plugin is led by Bob Peters.',
     );
+
     expect(screen.queryByRole('textbox')).toBeNull();
+
     for (const name of [
       /^Release version/,
       /^Roll back/,
@@ -279,6 +295,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     ]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
+
     expect(screen.queryByRole('heading', { name: 'Versions' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Contents' })).toBeNull();
     recipientView.unmount();
@@ -289,11 +306,13 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       name: 'Gail Cotton',
       email: 'galya@corp.example',
     });
+
     const savedAudience: RecordAudience = {
       everyone: true,
       roles: [SRE_ROLE],
       users: [{ id: galya.id, name: galya.name }],
     };
+
     server.use(
       http.get(`${API}/api/admin/users`, () =>
         HttpResponse.json(adminUserPage([galya])),
@@ -303,15 +322,19 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           ...sreTools,
           audience: savedAudience,
         });
+
         return HttpResponse.json(pluginNow);
       }),
     );
+
     const leadView = renderWithRuntime({ pathname: `/library/${sreTools.id}` });
+
     await user.click(
       await screen.findByRole('button', {
         name: 'Who can see it: All users, SRE',
       }),
     );
+
     const dialog = await screen.findByRole('dialog', {
       name: 'Share “sre-tools”',
     });
@@ -322,12 +345,15 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         name: 'Find a role or user',
       }),
     ).toBeNull();
+
     const holders = within(dialog).getByRole('list', {
       name: 'Who can see it',
     });
+
     expect(
       within(holders).getAllByText('chosen by an administrator'),
     ).toHaveLength(2);
+
     expect(within(holders).queryByRole('button')).toBeNull();
 
     // Act (row 3): Gail is found and chosen; «Save»
@@ -337,6 +363,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       }),
       'Gail',
     );
+
     // The list is read again for the full text and is blank until that answer arrives; the option to pick is the one
     // that answer brings, not the one the first letters found.
     await waitFor(() =>
@@ -348,10 +375,13 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         ),
       ).toBe(true),
     );
+
     await user.click(
       await screen.findByRole('option', { name: 'Gail Cotton, user' }),
     );
+
     const beforeSave = tracked.requests.length;
+
     // The popup closes after the pick; until it has gone the dialog behind it is hidden from the accessibility tree.
     await user.click(
       await within(dialog).findByRole('button', { name: 'Save' }),
@@ -363,6 +393,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         selector: '[data-title]',
       }),
     ).toBeInTheDocument();
+
     expect(
       bodiesSince(
         tracked.requests,
@@ -373,14 +404,17 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     ).toEqual([
       { everyone: true, roleIds: [SRE_ROLE.id], userIds: [galya.id] },
     ]);
+
     expect(
       tracked.requests.some((request) => request.path === '/api/admin/roles'),
     ).toBe(false);
+
     leadView.unmount();
 
     // Arrange (row 4): the administrator on the same plugin
     viewer = currentUser({ isAdmin: true });
     pluginNow = sreTools;
+
     server.use(
       http.get(`${API}/api/auth/me`, () => HttpResponse.json(viewer)),
       http.get(`${API}/api/admin/roles`, () =>
@@ -390,14 +424,17 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         ]),
       ),
     );
+
     const adminView = renderWithRuntime({
       pathname: `/library/${sreTools.id}`,
     });
+
     await user.click(
       await screen.findByRole('button', {
         name: 'Who can see it: All users, SRE',
       }),
     );
+
     const adminDialog = await screen.findByRole('dialog', {
       name: 'Share “sre-tools”',
     });
@@ -408,17 +445,22 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         name: 'Find a role or user',
       }),
     );
+
     expect(
       await screen.findByRole('option', { name: 'Finance, role' }),
     ).toBeInTheDocument();
+
     await user.keyboard('{Escape}');
+
     await user.click(
       await within(adminDialog).findByRole('button', {
         name: 'Remove: SRE, role',
       }),
     );
+
     const beforeAdminSave = tracked.requests.length;
     await user.click(within(adminDialog).getByRole('button', { name: 'Save' }));
+
     await waitFor(() =>
       expect(
         bodiesSince(
@@ -429,6 +471,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         ),
       ).toEqual([{ everyone: true, roleIds: [], userIds: [] }]),
     );
+
     adminView.unmount();
   });
 
@@ -439,6 +482,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const COPY_ID = fixtureId(301);
     const pluginPath = `/api/library/${PLUGIN_ID}`;
     const own = recordSummary({ id: fixtureId(11), name: 'Log review' });
+
     const copyRow = (draft: 'new' | 'changed' | 'removed' | null) => ({
       id: COPY_ID,
       kind: 'agent' as const,
@@ -447,51 +491,63 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       version: 1,
       draft,
     });
+
     const needsLogs = [
       { name: 'logs', records: ['Log review'], manual: false },
     ];
+
     const v1 = pluginDetail({
       id: PLUGIN_ID,
       name: 'sre-tools',
       description: 'On-call tools',
       canEdit: true,
     });
+
     let pluginNow: RecordDetail | null = null;
+
     serveLibrary({
       viewer: LEAD,
       list: () => (pluginNow === null ? [own] : [own, rowOf(pluginNow)]),
       records: () => (pluginNow === null ? [] : [pluginNow]),
     });
+
     server.use(
       http.post(`${API}/api/library`, () => {
         pluginNow = v1;
         return HttpResponse.json(v1);
       }),
     );
+
     const view = renderWithRuntime({ pathname: '/library' });
 
     // Act (row 1): «New plugin», the name and the description, «Create»
     const plugins = await screen.findByRole('region', { name: /^Plugins · / });
+
     await user.click(
       within(plugins).getByRole('button', { name: 'New plugin' }),
     );
+
     const newDialog = await screen.findByRole('dialog', {
       name: 'New plugin',
     });
+
     await user.type(
       within(newDialog).getByRole('textbox', { name: 'Name' }),
       'sre-tools',
     );
+
     await user.type(
       within(newDialog).getByRole('textbox', { name: 'Description' }),
       'On-call tools',
     );
+
     await user.click(within(newDialog).getByRole('button', { name: 'Create' }));
 
     // Assert (row 1): one create of kind `plugin`, then the plugin's page
     await waitFor(() =>
       expect(view.router.push).toHaveBeenCalledWith(`/library/${PLUGIN_ID}`),
     );
+
     expect(bodiesSince(tracked.requests, 0, 'POST', '/api/library')).toEqual([
       {
         kind: 'plugin',
@@ -499,15 +555,19 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         description: 'On-call tools',
       },
     ]);
+
     view.setPathname(`/library/${PLUGIN_ID}`);
+
     expect(
       await screen.findByRole('heading', { level: 1, name: 'sre-tools' }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByText(/^Version 1 is active/, {
         selector: 'p[role="status"]',
       }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
 
     // Act (row 2): the copy of «Log review» goes into the plugin
@@ -517,6 +577,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           { ...v1 },
           { records: [copyRow('new')], servers: needsLogs },
         );
+
         return HttpResponse.json(
           copyResult({
             record: recordDetail({
@@ -528,19 +589,24 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         );
       }),
     );
+
     await user.click(screen.getByRole('button', { name: 'Add your record' }));
+
     const addDialog = await screen.findByRole('dialog', {
       name: 'Add to plugin',
     });
+
     await user.click(
       within(addDialog).getByRole('combobox', { name: 'Record' }),
     );
+
     await user.click(await screen.findByRole('option', { name: /Log review/ }));
     const beforeCopy = tracked.requests.length;
     await user.click(within(addDialog).getByRole('button', { name: 'Add' }));
 
     // Assert (row 2): one copy with `pluginId`; the row is marked unreleased
     expect(await screen.findByText('not released')).toBeInTheDocument();
+
     expect(
       bodiesSince(
         tracked.requests,
@@ -549,6 +615,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         `/api/library/${own.id}/copy`,
       ),
     ).toEqual([{ language: 'en', pluginId: PLUGIN_ID }]);
+
     expect(screen.getByText('Unreleased changes: 1')).toBeInTheDocument();
 
     // Act (row 3): the description and a hand-added «jira»; the first release is refused
@@ -557,6 +624,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     await user.type(description, 'SRE on-call tools');
     await user.click(screen.getByRole('combobox', { name: 'Add system' }));
     await user.click(await screen.findByRole('option', { name: 'jira' }));
+
     let releaseAnswer = (): Response =>
       HttpResponse.json(
         {
@@ -566,6 +634,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         },
         { status: 409 },
       );
+
     server.use(http.put(`${API}${pluginPath}`, () => releaseAnswer()));
     const beforeRelease = tracked.requests.length;
     await user.click(screen.getByRole('button', { name: 'Release version 2' }));
@@ -576,9 +645,11 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         'You already saved changes in another window or in a chat.',
       ),
     ).toBeInTheDocument();
+
     expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
       'SRE on-call tools',
     );
+
     expect(screen.getByText('added by hand')).toBeInTheDocument();
 
     // Act (row 3): the second release goes through
@@ -609,8 +680,10 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         },
         ['jira'],
       );
+
       return HttpResponse.json(pluginNow);
     };
+
     await user.click(screen.getByRole('button', { name: 'Release version 2' }));
 
     // Assert (row 3): both presses sent the base and the servers, never the records
@@ -620,6 +693,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         { selector: '[data-title]' },
       ),
     ).toBeInTheDocument();
+
     const release = {
       kind: 'plugin',
       name: 'sre-tools',
@@ -627,9 +701,11 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       version: 1,
       content: { servers: ['jira'] },
     };
+
     expect(
       bodiesSince(tracked.requests, beforeRelease, 'PUT', pluginPath),
     ).toEqual([release, release]);
+
     await waitFor(() =>
       expect(
         screen.getByText(/^Version 2 is active/, {
@@ -637,17 +713,22 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         }),
       ).toBeInTheDocument(),
     );
+
     expect(screen.queryByText('not released')).toBeNull();
 
     // Act (row 4): «Roll back to version 1» asks first
     const beforeRollback = tracked.requests.length;
+
     await user.click(
       screen.getByRole('button', { name: 'Roll back to version 1' }),
     );
+
     const rollbackDialog = await screen.findByRole('alertdialog', {
       name: 'Roll “sre-tools” back to version 1?',
     });
+
     expect(writesSince(tracked.requests, beforeRollback)).toEqual([]);
+
     server.use(
       http.post(`${API}${pluginPath}/rollback`, () => {
         pluginNow = pluginDetail(
@@ -671,9 +752,11 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
             ],
           },
         );
+
         return HttpResponse.json(pluginNow);
       }),
     );
+
     await user.click(
       within(rollbackDialog).getByRole('button', { name: 'Roll back' }),
     );
@@ -686,6 +769,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         }),
       ).toBeInTheDocument(),
     );
+
     expect(
       bodiesSince(
         tracked.requests,
@@ -694,6 +778,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         `${pluginPath}/rollback`,
       ),
     ).toEqual([{ version: 2 }]);
+
     expect(await screen.findByText('not released')).toBeInTheDocument();
 
     // Act (row 5): «Remove from plugin» asks first, then marks the row
@@ -703,6 +788,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           { ...v1, description: 'SRE on-call tools' },
           { records: [copyRow('removed')], servers: needsLogs },
         );
+
         return new HttpResponse(null, { status: 204 });
       }),
       http.post(`${API}/api/library/:id/restore`, () => {
@@ -710,6 +796,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           { ...v1, description: 'SRE on-call tools' },
           { records: [copyRow('new')], servers: needsLogs },
         );
+
         return HttpResponse.json(
           recordDetail({
             id: COPY_ID,
@@ -719,20 +806,27 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         );
       }),
     );
+
     const beforeRemove = tracked.requests.length;
+
     await user.click(
       screen.getByRole('button', { name: 'Actions: Log review' }),
     );
+
     await user.click(
       await screen.findByRole('menuitem', { name: 'Remove from plugin' }),
     );
+
     const removeDialog = await screen.findByRole('alertdialog', {
       name: 'Remove “Log review” from the plugin?',
     });
+
     expect(writesSince(tracked.requests, beforeRemove)).toEqual([]);
+
     await user.click(
       within(removeDialog).getByRole('button', { name: 'Remove' }),
     );
+
     expect(
       await screen.findByText('will be removed on release'),
     ).toBeInTheDocument();
@@ -741,16 +835,19 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     await user.click(
       screen.getByRole('button', { name: 'Actions: Log review' }),
     );
+
     await user.click(
       await screen.findByRole('menuitem', { name: 'Return to plugin' }),
     );
 
     // Assert (row 5): one delete, one restore of the copy; the mark follows
     expect(await screen.findByText('not released')).toBeInTheDocument();
+
     expect(writesSince(tracked.requests, beforeRemove)).toEqual([
       `DELETE /api/library/${COPY_ID}`,
       `POST /api/library/${COPY_ID}/restore`,
     ]);
+
     view.unmount();
   });
 
@@ -759,11 +856,13 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const tracked = trackRequests(server);
     const SKILL_ID = fixtureId(71);
     const skillPath = `/api/library/${SKILL_ID}`;
+
     const style = {
       name: 'Style',
       description: 'When style is argued about',
       text: "The team's style rules.",
     };
+
     const script = {
       name: 'countLines',
       description: 'Counts the diff lines',
@@ -772,11 +871,13 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       code: 'return input.split("\\n").length;',
       class: 'read' as const,
     };
+
     const content: SkillContent = {
       text: 'Check the diff step by step.',
       parts: [style],
       scripts: [script],
     };
+
     const skill = skillDetail(
       {
         id: SKILL_ID,
@@ -786,6 +887,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
       },
       content,
     );
+
     const skills = [12, 13, 14, 15, 16, 17].map((n, index) =>
       recordSummary({
         id: fixtureId(n),
@@ -793,6 +895,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         name: `Skill ${index + 1}`,
       }),
     );
+
     const agent = recordDetail({
       id: fixtureId(81),
       name: 'Log collection',
@@ -802,16 +905,19 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
           .map((row) => ({ recordId: row.id, versionId: fixtureId(200) })),
       }),
     });
+
     serveLibrary({
       viewer: LEAD,
       list: () => [rowOf(skill), ...skills, rowOf(agent)],
       records: () => [skill, agent],
     });
+
     server.use(
       http.put(`${API}${skillPath}`, () =>
         HttpResponse.json(skillDetail({ id: SKILL_ID, version: 2 }, content)),
       ),
     );
+
     const view = renderWithRuntime({ pathname: `/library/${SKILL_ID}` });
     const panel = await screen.findByRole('region', { name: 'Saving' });
     const beforeEdit = tracked.requests.length;
@@ -821,15 +927,19 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const names = screen.getAllByRole('textbox', { name: 'Part name' });
     const second = names[1];
     if (second === undefined) throw new Error('no second part');
+
     await user.type(second, 'style');
+
     await user.type(
       screen.getAllByRole('textbox', { name: 'When to read' })[1] ?? second,
       'When tests are written',
     );
+
     await user.type(
       screen.getAllByRole('textbox', { name: 'Part text' })[1] ?? second,
       'How to write tests.',
     );
+
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
 
     // Assert (row 1): the repeat stands under the second name; nothing sent
@@ -838,27 +948,33 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         expect.stringContaining('The skill already has such a part'),
       ),
     );
+
     expect(second).toHaveAttribute('aria-invalid', 'true');
 
     // Act + Assert (row 1): an empty name is refused the same way
     await user.clear(second);
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
+
     await waitFor(() =>
       expect(second).toHaveAccessibleDescription(
         expect.stringContaining('Enter the part’s name'),
       ),
     );
+
     expect(writesSince(tracked.requests, beforeEdit)).toEqual([]);
 
     // Act (row 1): the name «Tests», the switch off, «Save»
     await user.type(second, 'Tests');
+
     await user.click(
       screen.getByRole('switch', { name: 'Agents pick it up themselves' }),
     );
+
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
 
     // Assert (row 1): one `PUT` with both parts, the script as read and the switch
     expect(await within(panel).findByText('Saved')).toBeInTheDocument();
+
     expect(bodiesSince(tracked.requests, beforeEdit, 'PUT', skillPath)).toEqual(
       [
         {
@@ -882,6 +998,7 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
         },
       ],
     );
+
     view.unmount();
 
     // Act (row 2): the agent with five skills
@@ -889,9 +1006,11 @@ describe('plugins / web - integration (jsdom + MSW)', () => {
     const field = await screen.findByRole('combobox', { name: 'Skills' });
 
     expect(field).toHaveAttribute('aria-disabled', 'true');
+
     expect(field).toHaveAccessibleDescription(
       expect.stringContaining('5 of 5 chosen — remove a skill to add another.'),
     );
+
     agentView.unmount();
   });
 });

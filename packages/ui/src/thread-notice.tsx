@@ -96,6 +96,7 @@ const COPY = {
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
   const t = useTranslations('shell');
+
   switch (props.variant) {
     case 'deleted':
       return <DeletedInlineNotice onNewChat={props.onNewChat} />;
@@ -185,6 +186,7 @@ export function ThreadNotice(props: ThreadNoticeProps) {
     case 'load-error': {
       const canRetry =
         props.variant === 'load-error' && props.onRetry !== undefined;
+
       return (
         <NoticeScreen variant={props.variant}>
           {canRetry && (
@@ -212,12 +214,15 @@ export function CopyTyped({ target }: { target: SeedTarget }) {
   const { composerSeed, currentUser } = useShellServices();
   const { isCopied, copyToClipboard } = useCopyToClipboard();
   const known = useStore(currentUser, (state) => state.user !== null);
+
   // A field that was not opened here since the reload has its text only in the storage.
   useEffect(() => {
     if (known) composerSeed.open(target);
   }, [composerSeed, known, target]);
+
   const text = useStore(composerSeed, (state) => state.typed.get(target) ?? '');
   if (text === '') return null;
+
   return (
     <Button variant="outline" onClick={() => void copyToClipboard(text)}>
       {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
@@ -246,6 +251,7 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
   const title = t(`${COPY[variant]}.title`);
   const { useScreenTitle } = useAppPlatform();
   useDocumentTitle(tab);
+
   // A closed project's window tab is named by the app itself: the project's own name returns with the access.
   useScreenTitle(
     tab === undefined || variant === 'project-not-found' ? undefined : title,

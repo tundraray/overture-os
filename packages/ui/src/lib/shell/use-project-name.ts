@@ -10,26 +10,33 @@ import { useShellServices } from './shell-services';
  */
 export function useProjectName(projectId: string | null): string | null {
   const services = useShellServices();
+
   // The list is touched only for a conversation of a project: a visit without projects reads nothing.
   const subscribe = useCallback(
     (listener: () => void) =>
       projectId === null ? () => {} : services.projects.subscribe(listener),
     [services, projectId],
   );
+
   const name = useSyncExternalStore(
     subscribe,
     () => {
       if (projectId === null) return undefined;
+
       const project = services.projects.summaryOf(projectId);
       return project === null ? null : project?.name;
     },
     () => undefined,
   );
+
   useEffect(() => {
     if (projectId === null) return;
+
     const { projects } = services;
-    if (name === null || projects.getState().status === 'idle')
+    if (name === null || projects.getState().status === 'idle') {
       void projects.refresh();
+    }
   }, [services, projectId, name]);
+
   return name ?? null;
 }

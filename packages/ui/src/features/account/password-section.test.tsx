@@ -53,11 +53,13 @@ describe('«Password» section follows hasPassword, clears the fields on success
     expect(
       screen.queryByRole('heading', { name: 'Password' }),
     ).not.toBeInTheDocument();
+
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument();
   });
 
   it.each(ROWS)('$name', async ({ status, reason, text, invalidField }) => {
     let sent: unknown;
+
     server.use(
       http.post('/api/auth/password/change', async ({ request }) => {
         sent = await request.json();
@@ -74,7 +76,9 @@ describe('«Password» section follows hasPassword, clears the fields on success
             );
       }),
     );
+
     const user = userEvent.setup();
+
     render(
       <TestAppPlatform>
         <PasswordSection hasPassword />
@@ -95,8 +99,10 @@ describe('«Password» section follows hasPassword, clears the fields on success
       expect(next).toHaveValue('');
       return;
     }
+
     const [wrong, right] =
       invalidField === 'Current password' ? [current, next] : [next, current];
+
     expect(wrong).toHaveAttribute('aria-invalid', 'true');
     expect(wrong).toHaveAccessibleDescription(text);
     expect(right).toHaveAttribute('aria-invalid', 'false');

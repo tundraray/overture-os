@@ -63,6 +63,7 @@ export function RollbackRecordDialog({
         },
         () => libraryApi.rollback(record.id, record.version),
       );
+
       onRolledBack?.(version);
       toast.success(t('rolledBack', { version }));
     } finally {

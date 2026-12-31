@@ -17,6 +17,7 @@ export function useDefinitionRecordLabel(
   const locale = LanguageSchema.parse(useLocale());
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
+
   return (id) => {
     const summary = records?.get(id);
     return (

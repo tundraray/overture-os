@@ -22,9 +22,11 @@ export function CopyValue({ label, value }: { label: string; value: string }) {
   const t = useTranslations('admin.copy');
   const labelId = useId();
   const { announcer } = useShellServices();
+
   const { isCopied, copyToClipboard } = useCopyToClipboard({
     copiedDuration: COPIED_MS,
   });
+
   // Controlled from the first render: the tooltip is open on hover or focus and for the 2 s of "Copied".
   const [hinted, setHinted] = useState(false);
 

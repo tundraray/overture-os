@@ -29,6 +29,7 @@ export async function openActionHttp(
   const headers = {
     Authorization: `Bearer ${randomBytes(32).toString('base64url')}`,
   };
+
   const expected = Buffer.from(headers.Authorization);
   /** A cancelled call comes as a request of its own and finds the call by the session. */
   const sessions = new Map<string, StreamableHTTPServerTransport>();
@@ -47,6 +48,7 @@ export async function openActionHttp(
       response.writeHead(401).end();
       return;
     }
+
     const id = request.headers['mcp-session-id'];
     let transport = typeof id === 'string' ? sessions.get(id) : undefined;
     if (id !== undefined && !transport) {
@@ -60,9 +62,11 @@ export async function openActionHttp(
           sessions.set(session, opened);
         },
       });
+
       await openServer().connect(opened);
       transport = opened;
     }
+
     await transport.handleRequest(request, response);
   }
 
@@ -72,6 +76,7 @@ export async function openActionHttp(
       response.destroy();
     });
   });
+
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address() as AddressInfo;

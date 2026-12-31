@@ -28,6 +28,7 @@ function stubLogger(warn: Logger['warn']): Logger {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -36,6 +37,7 @@ function setup(notify?: (part: TextDelta) => Promise<void>) {
   const payloads: string[] = [];
   const warn = vi.fn();
   const logger = stubLogger(warn);
+
   const publisher = new DeltaPublisher({
     notify:
       notify ??
@@ -47,8 +49,10 @@ function setup(notify?: (part: TextDelta) => Promise<void>) {
     clock: systemClock,
     logger,
   });
+
   const published = (): Published[] =>
     payloads.map((payload) => JSON.parse(payload) as Published);
+
   return { publisher, payloads, published, warn };
 }
 
@@ -92,6 +96,7 @@ describe('DeltaPublisher', () => {
       fc.constantFrom('😀', '🧪', '👍🏽', '𝄞'),
       fc.constantFrom('"', '\\', '\n'),
     );
+
     const step = fc.record({
       pauseMs: fc.integer({ min: 0, max: 250 }),
       text: fc.string({ unit, minLength: 0, maxLength: 3000 }),
@@ -106,10 +111,13 @@ describe('DeltaPublisher', () => {
 
           for (const [index, { pauseMs, text }] of steps.entries()) {
             if (index > 0) await vi.advanceTimersByTimeAsync(pauseMs);
+
             publisher.publish(part(offset, text));
             offset += text.length;
+
             if (index === 0) {
               await vi.advanceTimersByTimeAsync(0);
+
               expect(
                 published()
                   .map((piece) => piece.text)
@@ -117,6 +125,7 @@ describe('DeltaPublisher', () => {
               ).toBe(text);
             }
           }
+
           await vi.advanceTimersByTimeAsync(1000);
           publisher.onModuleDestroy();
 
@@ -124,16 +133,20 @@ describe('DeltaPublisher', () => {
           const pieces = published();
           expect(pieces.map((piece) => piece.text).join('')).toBe(input);
           let publishedLength = 0;
+
           for (const piece of pieces) {
             expect(piece.offset).toBe(publishedLength);
             expect(piece.text).not.toMatch(LONE_SURROGATE);
+
             expect([piece.ownerId, piece.rootId, piece.agentId]).toEqual([
               OWNER_ID,
               ROOT_ID,
               AGENT_ID,
             ]);
+
             publishedLength += piece.text.length;
           }
+
           for (const payload of payloads) {
             expect(Buffer.byteLength(payload)).toBeLessThanOrEqual(7900);
           }
@@ -161,6 +174,7 @@ describe('DeltaPublisher', () => {
 
   it('logs a warn with the agent id and keeps publishing when pg_notify fails', async () => {
     const sent: TextDelta[] = [];
+
     const notify = vi
       .fn<(part: TextDelta) => Promise<void>>()
       .mockRejectedValueOnce(new Error('connection lost'))
@@ -168,6 +182,7 @@ describe('DeltaPublisher', () => {
         sent.push(sentPart);
         return Promise.resolve();
       });
+
     const { publisher, warn } = setup(notify);
 
     expect(() => publisher.publish(part(0, 'lost'))).not.toThrow();
@@ -180,6 +195,7 @@ describe('DeltaPublisher', () => {
       kind: 'text',
       error: new Error('connection lost'),
     });
+
     expect(sent).toEqual([part(4, ' kept')]);
   });
 });

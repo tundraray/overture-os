@@ -10,5 +10,6 @@ export function latestComputer(messages: readonly SentFrom[]): string | null {
   const [latest] = messages.toSorted(
     (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
   );
+
   return latest?.installationId ?? null;
 }

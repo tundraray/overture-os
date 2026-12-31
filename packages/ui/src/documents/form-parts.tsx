@@ -35,6 +35,7 @@ export function Counter({ id, left }: { id?: string; left: number }) {
     setWasOver(over);
     setAnnounced(shown);
   }
+
   return (
     <>
       <p
@@ -83,6 +84,7 @@ export function FormChoice({
     </div>
   );
 }
+
 export function ShimmerLabel({
   active = true,
   className,

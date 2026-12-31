@@ -67,10 +67,12 @@ export function NavRail({ onMobilePick }: NavRailProps) {
   const route = parseShellRoute(useAppPath());
   const adminRight = useAdminRight();
   const assistant = useAssistant();
+
   const onAssistant =
     assistant !== null &&
     route.kind === 'chat' &&
     route.threadId === assistant.threadId;
+
   // As a thread link: a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
   const onPick = isMobile
     ? (): void => {

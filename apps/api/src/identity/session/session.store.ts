@@ -63,11 +63,13 @@ export class SessionStore {
     const { value } = await this.settings.read('sign_in_settings');
     await this.sessions.deleteOlderThan(userId, value.absoluteMinutes);
     const token = newToken();
+
     const sessionId = await this.sessions.insert(
       userId,
       hashToken(token),
       origin,
     );
+
     return { sessionId, token };
   }
 
@@ -78,6 +80,7 @@ export class SessionStore {
   ): Promise<FoundSession | undefined> {
     const row = await this.sessions.findByTokenHash(hashToken(token));
     if (row === undefined) return undefined;
+
     const limits = parseSettingsValue('sign_in_settings', row.signInSettings);
     return {
       sessionId: row.sessionId,
@@ -115,6 +118,7 @@ export class SessionStore {
     now: Date = new Date(),
   ): Promise<void> {
     if (!needsTouch(session.lastSeenAt, now)) return;
+
     await this.sessions.touch(session.sessionId, now);
   }
 

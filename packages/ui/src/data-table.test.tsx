@@ -73,6 +73,7 @@ describe('DataTable', () => {
         focused === 'h1'
           ? screen.getByRole('heading', { name: 'Permissions' })
           : screen.getByRole('button', { name: focused });
+
       await waitFor(() => expect(target).toHaveFocus());
     },
   );
@@ -102,11 +103,13 @@ describe('DataTable', () => {
     );
 
     expect(screen.getByText('Not sent: no agent')).toBeVisible();
+
     expect(
       screen.getByRole('row', {
         name: 'Task “Payments summary” didn’t run',
       }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('status')).toBeNull();
   });
 });

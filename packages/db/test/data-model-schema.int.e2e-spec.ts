@@ -86,23 +86,30 @@ describe('data-model / schema: the database holds the references the design name
         } = await client.query<{ id: string }>(
           `INSERT INTO app.identity_users (email, login) VALUES ('dc12@test.local', 'dc12') RETURNING id`,
         );
+
         const taskId = randomUUID();
         await client.query(insertTask, [taskId, user.id]);
+
         for (const server of ['dc12-logs', 'dc12-other']) {
           await client.query(
             `INSERT INTO app.mcp_servers (name, url, mode, shared_token) VALUES ($1, 'http://localhost', 'shared', 't')`,
             [server],
           );
+
           await client.query(insertGrant, [user.id, server]);
         }
+
         await client.query(
           `INSERT INTO app.model_providers (name, kind) VALUES ('dc12', 'anthropic')`,
         );
+
         await client.query(
           `INSERT INTO app.models (id, provider, name, input_usd_per_mtok, output_usd_per_mtok,
              cache_write_usd_per_mtok, cache_read_usd_per_mtok) VALUES ('dc12/m', 'dc12', 'M', 0, 0, 0, 0)`,
         );
+
         const nobody = randomUUID();
+
         const root = (ownerId: string | null, parentId: string | null) => [
           taskId,
           ownerId,
@@ -164,9 +171,12 @@ describe('data-model / schema: the database holds the references the design name
             FOREIGN_KEY_VIOLATION,
           ],
         ];
+
         const outcomes: Record<string, string> = {};
-        for (const [name, sql, params] of rows)
+
+        for (const [name, sql, params] of rows) {
           outcomes[name] = await outcomeOf(client, sql, params);
+        }
 
         // Then: each is refused as the design's references say
         expect(outcomes).toEqual(
@@ -179,9 +189,11 @@ describe('data-model / schema: the database holds the references the design name
         await client.query(
           `DELETE FROM app.mcp_servers WHERE name = 'dc12-logs'`,
         );
+
         const { rows: grants } = await client.query<{ server: string }>(
           "SELECT server FROM app.access_grants WHERE server LIKE 'dc12-%' ORDER BY server",
         );
+
         expect(grants).toEqual([{ server: 'dc12-other' }]);
       });
     },

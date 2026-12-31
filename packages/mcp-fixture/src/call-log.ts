@@ -18,6 +18,7 @@ const CallLogEntrySchema = z.strictObject({
   mode: z.string().nullable(),
   pid: z.int(),
 });
+
 type CallLogEntry = z.infer<typeof CallLogEntrySchema>;
 
 /** One `tools/call` as it reached a source: who called it and with what. */
@@ -46,11 +47,14 @@ export class CallLog {
     decide: (occurrence: number) => Fault | undefined,
   ): Fault | undefined {
     const entries = this.read();
+
     const occurrence =
       entries.filter(
         (entry) => entry.tool === call.tool && entry.argsHash === call.argsHash,
       ).length + 1;
+
     const fault = decide(occurrence);
+
     const entry: CallLogEntry = {
       seq: entries.length + 1,
       source: call.source,
@@ -62,6 +66,7 @@ export class CallLog {
       mode: fault?.mode ?? null,
       pid: process.pid,
     };
+
     appendFileSync(this.path, `${JSON.stringify(entry)}\n`, 'utf8');
     return fault;
   }
@@ -70,6 +75,7 @@ export class CallLog {
     if (!existsSync(this.path)) {
       return [];
     }
+
     return readFileSync(this.path, 'utf8')
       .split('\n')
       .filter((line) => line.length > 0)

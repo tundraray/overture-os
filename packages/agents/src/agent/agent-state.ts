@@ -48,11 +48,15 @@ export async function loadState(
 ): Promise<AgentState> {
   const session = await agent.sessions.get(taskId);
   if (session === undefined) throw new Error(`Agent ${taskId} has no session`);
+
   const entries = await agent.history.visible(taskId);
+
   const requestStart = RequestStartSchema.nullable().parse(
     await agent.conversationRows.requestStart(taskId),
   );
+
   const compacted = entries.some((entry) => entry.kind === 'compaction');
+
   const forkPrefix: ForkPrefix | undefined =
     compacted || session.parentId === null || session.forkedThroughSeq === null
       ? undefined
@@ -66,6 +70,7 @@ export async function loadState(
             null,
           ),
         };
+
   return {
     session,
     ...(forkPrefix === undefined ? {} : { forkPrefix }),

@@ -82,8 +82,10 @@ export type ReadyConnection =
 export function readyConnectionOf(
   connection: ProviderConnection | null,
 ): ReadyConnection {
-  if (connection === null)
+  if (connection === null) {
     return { kind: 'refused', reason: 'provider_missing' };
+  }
+
   const reason = providerRefusalReason(providerState(connection));
   return reason === null
     ? { kind: 'ready', connection }
@@ -98,6 +100,7 @@ function kindOf(row: ModelProviderRow): ModelProviderKind {
 function remembered<T extends ModelProviderRow | undefined>(row: T): T {
   const key = row?.apiKey;
   if (typeof key === 'string') rememberSecret(key);
+
   return row;
 }
 
@@ -168,12 +171,15 @@ export class AgentsProviders {
   /** The provider is created enabled. */
   async create(input: CreateModelProviderBody): Promise<ModelProviderWrite> {
     if (input.apiKey !== undefined) rememberSecret(input.apiKey);
+
     const fields = {
       provider: input.name,
       kind: input.kind,
       changed: Object.keys(input),
     };
+
     const startedAt = Date.now();
+
     const row = remembered(
       await this.providerRows.insert({
         name: input.name,
@@ -182,12 +188,15 @@ export class AgentsProviders {
         apiKey: input.apiKey ?? null,
       }),
     );
+
     if (row === undefined) throw providerNameTaken(input.name);
+
     this.logger.info('model provider creation done', {
       ...fields,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       view: viewOf(row),
       before: null,
@@ -201,24 +210,31 @@ export class AgentsProviders {
     patch: UpdateModelProviderBody,
   ): Promise<ModelProviderWrite> {
     if (typeof patch.apiKey === 'string') rememberSecret(patch.apiKey);
+
     const fields = { provider: name, changed: Object.keys(patch) };
     const startedAt = Date.now();
+
     const change = await this.db.transaction(async () =>
       this.providerRows.update(name, patch),
     );
+
     if (change === undefined) throw providerNotFound(name);
+
     const keyChanged = patch.apiKey !== undefined;
+
     const write = {
       view: viewOf(remembered(change.after)),
       before: auditStateOf(remembered(change.before), keyChanged),
       after: auditStateOf(change.after, keyChanged),
     };
+
     this.logger.info('model provider update done', {
       ...fields,
       kind: write.after.kind,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return write;
   }
 
@@ -227,13 +243,16 @@ export class AgentsProviders {
     const startedAt = Date.now();
     const row = remembered(await this.providerRows.delete(name));
     if (row === undefined) throw providerNotFound(name);
+
     const removal = { before: auditStateOf(row, false), after: null };
+
     this.logger.info('model provider removal done', {
       provider: name,
       kind: removal.before.kind,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return removal;
   }
 
@@ -242,9 +261,11 @@ export class AgentsProviders {
     names: readonly string[],
   ): Promise<ReadonlyMap<string, ModelProviderKind | null>> {
     const rows = await this.providerRows.findMany(names);
+
     const byName = new Map(
       rows.map((row) => [row.name, kindOf(remembered(row))]),
     );
+
     return new Map(names.map((name) => [name, byName.get(name) ?? null]));
   }
 
@@ -253,9 +274,11 @@ export class AgentsProviders {
     names: readonly string[],
   ): Promise<ReadonlyMap<string, ProviderReadiness>> {
     const rows = await this.providerRows.findMany(names);
+
     const byName = new Map(
       rows.map((row) => [row.name, connectionOf(remembered(row))]),
     );
+
     return new Map(
       names.map((name) => [name, providerReadiness(byName.get(name) ?? null)]),
     );
@@ -271,6 +294,7 @@ export class AgentsProviders {
   async check(name: string): Promise<ModelProviderCheck> {
     const startedAt = Date.now();
     const check = await checkProvider(connectionOf(await this.rowOf(name)));
+
     this.logger.info('model provider check done', {
       provider: name,
       result: check.result,
@@ -278,6 +302,7 @@ export class AgentsProviders {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return check;
   }
 
@@ -288,6 +313,7 @@ export class AgentsProviders {
   async loadModels(name: string): Promise<RegistryModelsLoad> {
     const startedAt = Date.now();
     const load = await loadProviderModels(connectionOf(await this.rowOf(name)));
+
     this.logger.info('model provider models load done', {
       provider: name,
       result: load.result,
@@ -295,12 +321,14 @@ export class AgentsProviders {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return load;
   }
 
   private async rowOf(name: string): Promise<ModelProviderRow> {
     const row = remembered(await this.providerRows.find(name));
     if (row === undefined) throw providerNotFound(name);
+
     return row;
   }
 }
@@ -354,12 +382,14 @@ export async function checkProvider(
   connection: ProviderConnection,
 ): Promise<ModelProviderCheck> {
   const request = providerAdapter(connection.kind).checkRequest(connection);
+
   try {
     const response = await fetch(request.url, {
       method: 'GET',
       headers: request.headers,
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
+
     return response.ok
       ? { result: 'works', message: null }
       : await refusalOf(response);
@@ -390,31 +420,38 @@ export async function loadProviderModels(
   const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
   const listed: ListedModel[] = [];
   let cursor: string | null = null;
+
   try {
     do {
       const request = adapter.modelsPageRequest(connection, cursor);
+
       const response = await fetch(request.url, {
         method: 'GET',
         headers: request.headers,
         signal,
       });
+
       if (!response.ok) return await refusalOf(response);
+
       const page = adapter.readModelsPage(
         parsedJson(await response.text()),
         connection.name,
       );
+
       if (page === null) {
         return {
           result: 'unreachable',
           message: `${response.status} the answer is not a list of models`,
         };
       }
+
       listed.push(...page.models);
       cursor = page.next;
     } while (cursor !== null);
   } catch (error) {
     return unreachableOf(error);
   }
+
   return { result: 'works', models: newestFirst(listed) };
 }
 

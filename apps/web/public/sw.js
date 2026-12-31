@@ -12,14 +12,17 @@ const BADGE = '/badge-96.png';
 
 // A new version takes control at once, without closing the tabs.
 self.addEventListener('install', () => self.skipWaiting());
+
 self.addEventListener('activate', (event) =>
   event.waitUntil(self.clients.claim()),
 );
 
 self.addEventListener('push', (event) => {
   if (!event.data) return;
+
   const payload = event.data.json();
   const { kind, threadId, path } = payload;
+
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
@@ -46,14 +49,17 @@ async function openWindow(click) {
     type: 'window',
     includeUncontrolled: true,
   });
+
   const existing = windows.find(
     (client) => new URL(client.url).pathname !== '/login',
   );
+
   if (existing) {
     await existing.focus();
     existing.postMessage(click);
     return;
   }
+
   await self.clients.openWindow(addressOf(click));
 }
 
@@ -61,5 +67,6 @@ async function openWindow(click) {
 function addressOf({ kind, threadId, path }) {
   if (kind === 'attention') return `/chat/${encodeURIComponent(threadId)}`;
   if (kind === 'notice') return path;
+
   return '/account#notifications';
 }

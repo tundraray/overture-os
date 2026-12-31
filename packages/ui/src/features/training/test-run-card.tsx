@@ -26,11 +26,14 @@ export function TestRunCompact({
   const t = useTranslations('chat.testRun.card');
   const tAgents = useTranslations('agents');
   const taskSubject = useTaskSubject();
+
   const run = useFeedSelector(
     (state) => state.view?.training?.run ?? null,
     null,
   );
+
   if (run === null) return null;
+
   // Only the last card follows the run; an earlier one keeps its rounds' result.
   const status: TrainingStatus = data.last
     ? run.phase === 'working'
@@ -39,16 +42,21 @@ export function TestRunCompact({
         ? run.status
         : 'done'
     : 'done';
+
   const name = run.agent?.name ?? '';
   const [fixRound] = data.rounds;
+
   const title =
     data.first || fixRound === undefined
       ? t('title', { named: run.agent === null ? 'no' : 'yes', name })
       : t('fixTitle', { fix: fixRound.number - 1, name });
+
   const judged = data.rounds.findLast(
     (round) => round.passed !== null && round.total !== null,
   );
+
   const working = status === 'running';
+
   const line = working
     ? run.step === null
       ? tAgents('trainingStatus.running')
@@ -62,6 +70,7 @@ export function TestRunCompact({
             passed: judged.passed,
             total: judged.total,
           });
+
   return (
     <CompactCard
       Icon={FlaskConical}

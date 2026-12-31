@@ -39,8 +39,10 @@ describe('ConversationAgents: "Stop" of a background script', () => {
         backgroundScript({ id: 'script-2', callId: 'c2', title: 'Exporting' }),
       ],
     });
+
     const stopped: string[] = [];
     let refuse: (error: Error) => void = () => undefined;
+
     const api = {
       getConversation: () => Promise.resolve(view),
       stopAgent: (id: string) => {
@@ -50,6 +52,7 @@ describe('ConversationAgents: "Stop" of a background script', () => {
         });
       },
     };
+
     const feed = createFeedStore({
       source: { kind: 'thread', threadId: view.thread.id },
       // The component's only calls: the read of the view and the stop.
@@ -57,8 +60,10 @@ describe('ConversationAgents: "Stop" of a background script', () => {
       announcer: createAnnouncerStore(),
       logger: { info: vi.fn(), warn: vi.fn() },
     });
+
     await feed.load();
     const user = userEvent.setup();
+
     render(
       <ShellServicesProvider>
         <FeedProvider feed={feed}>
@@ -72,20 +77,25 @@ describe('ConversationAgents: "Stop" of a background script', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Scripts · 2' }));
+
     const stop = screen.getByRole('button', {
       name: 'Stop script: Exporting',
     });
+
     await user.click(stop);
     expect(stopped).toEqual(['script-2']);
     expect(stop).toHaveAttribute('aria-disabled', 'true');
 
     refuse(new Error('no connection'));
+
     expect(
       await screen.findByText("Couldn't stop the script. Try again."),
     ).toBeInTheDocument();
+
     await waitFor(() =>
       expect(stop).not.toHaveAttribute('aria-disabled', 'true'),
     );
+
     await user.click(stop);
     expect(stopped).toEqual(['script-2', 'script-2']);
   });

@@ -75,6 +75,7 @@ const OWN = skill(1, 'Reconcile', {
     },
   ],
 });
+
 /** A colleague's private skill: the library holds its version, the owner's list does not. */
 const FOREIGN = skill(
   2,
@@ -85,8 +86,10 @@ const FOREIGN = skill(
     author: { id: COLLEAGUE, name: 'Anya', disabled: false },
   },
 );
+
 /** Auto-invocation off: the catalogue leaves it out, the chip still reads it. */
 const OFF = skill(3, 'Manual', { text: 'OFF text' }, { offerInChat: false });
+
 /** A plugin's skill, named by the list `<plugin>:<name>`. */
 const PLUGIN = skill(
   4,
@@ -94,6 +97,7 @@ const PLUGIN = skill(
   { text: 'PLUGIN text' },
   { mine: false, author: { id: COLLEAGUE, name: 'Anya', disabled: false } },
 );
+
 /** A system skill of the own skill's name: the name rule takes the own one, the preload this one. */
 const SYSTEM_NAMESAKE = skill(
   5,
@@ -178,10 +182,12 @@ async function read(
   } = {},
 ): Promise<{ result: ToolRunResult; log: LogRecord[] }> {
   const log: LogRecord[] = [];
+
   const logger = createLogger({
     sinks: [{ write: (record) => log.push(record) }],
     minLevel: 'info',
   });
+
   const tool = createReadSkillTool({
     // Every version by id, as the real library reads them without a visibility check.
     library: {
@@ -205,6 +211,7 @@ async function read(
     },
     logger,
   });
+
   const result = await tool.execute({
     args: ReadSkillArgsSchema.parse(args),
     caller: callerOf(options.preloaded ?? [], options.caller),
@@ -216,8 +223,11 @@ async function read(
     deadline: Number.MAX_SAFE_INTEGER,
     yieldSlot: () => {},
   });
-  if (result.kind === 'background')
+
+  if (result.kind === 'background') {
     throw new Error('reading a skill runs no script');
+  }
+
   return { result, log };
 }
 
@@ -308,12 +318,14 @@ describe('read_skill reads only a skill of the step list', () => {
 
     expect(shown(result)).toEqual(expected);
     const reads = log.filter((record) => record.message === 'skill read');
+
     expect(
       reads.map((record) => ({
         skillId: record.fields.skillId,
         foundBy: record.fields.foundBy,
       })),
     ).toEqual(found === undefined ? [] : [found]);
+
     // The texts of the skills never reach the log (Security Considerations).
     expect(JSON.stringify(log)).not.toMatch(/OWN|FOREIGN|OFF text|PLUGIN text/);
   });
@@ -323,6 +335,7 @@ describe('read_skill reads only a skill of the step list', () => {
 // one the request holds from its start is opened again.
 describe('read_skill opens the tools of the scripts of the skill', () => {
   const SUM = skillScriptToolName(OWN.header.id, 'sum');
+
   /** The version of the own skill the history read first: the step runs its scripts. */
   const READ_BEFORE: SkillVersion = {
     ...OWN.version,

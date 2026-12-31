@@ -27,8 +27,10 @@ function mergedVectorStore(
   stored: VectorStoreSettings,
   body: VectorStoreBody,
 ): VectorStoreSettings {
-  if (body.store === 'postgres')
+  if (body.store === 'postgres') {
     return { store: 'postgres', qdrant: stored.qdrant };
+  }
+
   const { url, apiKey } = body.qdrant;
   return {
     store: 'qdrant',
@@ -83,17 +85,22 @@ export class SelfLearningSettingsService {
     actorId: string,
     { vectorStore: body, ...selfLearning }: UpdateSelfLearningSettingsBody,
   ): Promise<SelfLearningSettings> {
-    if (body.store === 'qdrant' && typeof body.qdrant.apiKey === 'string')
+    if (body.store === 'qdrant' && typeof body.qdrant.apiKey === 'string') {
       rememberSecret(body.qdrant.apiKey);
+    }
+
     const stored = await this.storedVectorStore();
     const vectorStore = mergedVectorStore(stored, body);
-    if (!isDeepStrictEqual(vectorStore, stored))
+    if (!isDeepStrictEqual(vectorStore, stored)) {
       await this.settings.write(VECTOR_STORE_SETTINGS, vectorStore, actorId);
+    }
+
     const { after } = await this.settings.write(
       SELF_LEARNING_SETTINGS,
       selfLearning,
       actorId,
     );
+
     return this.response(after, vectorStore);
   }
 
@@ -101,6 +108,7 @@ export class SelfLearningSettingsService {
     const { value } = await this.settings.read(VECTOR_STORE_SETTINGS);
     const key = value.qdrant?.apiKey;
     if (typeof key === 'string') rememberSecret(key);
+
     return value;
   }
 

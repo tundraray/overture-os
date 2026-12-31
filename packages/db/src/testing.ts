@@ -34,10 +34,12 @@ const SETTLE_POLL_MS = 25;
  */
 export function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
-  if (!url)
+  if (!url) {
     throw new Error(
       'DATABASE_URL is not set: export the address of a test database before running a Postgres suite',
     );
+  }
+
   return url;
 }
 
@@ -48,15 +50,18 @@ export function databaseUrl(): string {
  */
 export async function newUser(): Promise<string> {
   const unique = `e2e-${randomUUID()}`;
+
   const database = createDatabase({
     connectionString: databaseUrl(),
     poolMax: 1,
   });
+
   try {
     const { rows } = await database.pool.query<{ id: string }>(
       'insert into app.identity_users (email, login) values ($1, $2) returning id',
       [`${unique}@test.local`, unique],
     );
+
     return rows[0].id;
   } finally {
     await database.close();
@@ -87,11 +92,13 @@ export function migrateForRun(
     await migrate();
     const runId = randomBytes(3).toString('hex');
     project.provide('mcpRunId', runId);
+
     return async () => {
       const database = createDatabase({
         connectionString: databaseUrl(),
         poolMax: 1,
       });
+
       try {
         await removeRunRows(database.pool, `%-t${runId}`);
       } finally {
@@ -113,6 +120,7 @@ export async function waitFor<T>(
 ): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   let value = await read();
+
   while (!done(value)) {
     if (Date.now() >= deadline) {
       throw new Error(
@@ -121,8 +129,10 @@ export async function waitFor<T>(
         )}`,
       );
     }
+
     await delay(SETTLE_POLL_MS);
     value = await read();
   }
+
   return value;
 }

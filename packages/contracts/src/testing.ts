@@ -470,8 +470,10 @@ export function recordConfirmation(
   overrides: CardOverrides,
 ): Confirmation {
   const content = LibraryRecordCardSchema.parse(card);
+
   const recordId =
     content.action === 'create' ? {} : { recordId: content.recordId };
+
   return confirmation({
     agentId: 'root',
     description: 'Chat',

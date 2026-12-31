@@ -55,6 +55,7 @@ export function addRefusalOf(error: unknown): AddRefusal {
     const issue = ISSUE.exec(error.message);
     const field = issue === null ? undefined : FIELD_OF_PATH[issue[2]];
     if (issue === null || field === undefined) return { target: 'form' };
+
     return {
       target: 'field',
       row: Number(issue[1]),
@@ -65,8 +66,10 @@ export function addRefusalOf(error: unknown): AddRefusal {
   if (
     error.code === AccessErrorCode.MODEL_ID_TAKEN &&
     typeof error.model === 'string'
-  )
+  ) {
     return { target: 'taken', model: error.model };
+  }
+
   return { target: 'form' };
 }
 
@@ -98,10 +101,13 @@ export function reviewErrors(
   const errors: Partial<Record<string, FieldRuleKey>> = {
     ...modelRules(values),
   };
+
   for (const field of requiredFields(values)) {
-    if (isBlank(valueOf(values, field)))
+    if (isBlank(valueOf(values, field))) {
       errors[field] =
         field === 'dimensions' ? 'dimensionsRequired' : 'priceRequired';
+    }
   }
+
   return errors;
 }

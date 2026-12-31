@@ -54,6 +54,7 @@ export async function startScriptTask(
     type: CODE_RUN_TASK_TYPE,
     input: task,
   });
+
   return {
     kind: 'done',
     outcome: 'success',
@@ -64,8 +65,10 @@ export async function startScriptTask(
 
 /** The run behind a script's task: its agent is the task's parent, its call is in the input. */
 function runKeyOf(task: Pick<Task, 'taskId' | 'parentId' | 'input'>): CallKey {
-  if (task.parentId === null)
+  if (task.parentId === null) {
     throw new Error(`Script task ${task.taskId} has no agent`);
+  }
+
   const { callId } = ScriptTaskInputSchema.parse(task.input);
   return { taskId: task.parentId, callId };
 }
@@ -101,6 +104,7 @@ export class CodeRunTask {
     const key = runKeyOf(ctx);
     const logger = ctx.logger.child({ runId: key.callId });
     let end: ScriptEnd | undefined;
+
     try {
       end = await this.runs.adopt(key, {
         guard: (work) => ctx.guard(work),
@@ -116,35 +120,43 @@ export class CodeRunTask {
         ),
       };
     }
+
     if (end?.kind !== 'done') {
       // The end hook of a stopped task kills the run before the step's signal comes.
       const stopped =
         end?.kind === 'aborted' &&
         (!ctx.signal.aborted || ctx.signal.reason === 'stopped');
-      if (stopped)
+
+      if (stopped) {
         logger.info('background script stopped', { agentId: key.taskId });
-      else
+      } else {
         logger.warn('background script lost', {
           agentId: key.taskId,
           adopted: end !== undefined,
         });
+      }
+
       return {
         outcome: 'fail',
         reason: SCRIPT_FAILURE.restarted,
         message: INTERRUPTED_RUN_TEXTS.restarted,
       };
     }
+
     logger.info('background script ended', {
       agentId: key.taskId,
       outcome: end.outcome,
       resultChars: end.text.length,
     });
-    if (end.outcome === 'tool_error')
+
+    if (end.outcome === 'tool_error') {
       return {
         outcome: 'fail',
         reason: SCRIPT_FAILURE.failed,
         message: end.text,
       };
+    }
+
     return this.completed(key, { ...end, outcome: end.outcome });
   }
 
@@ -158,18 +170,22 @@ export class CodeRunTask {
   ): Promise<StepResult> {
     const { outcome, text, output, value } = end;
     const settings = await readToolResultSettings(this.settingsRows);
+
     const resultWith = (shown: string): ScriptResult => ({
       outcome,
       text: shown,
       output,
     });
+
     const fits =
       jsonByteLength(resultWith(text)) <= this.config.inboxPayloadMaxBytes;
+
     const { text: shown, stored } = resultForModel(
       key.callId,
       { value, text },
       fits ? settings : { ...settings, storeFromChars: 0 },
     );
+
     return {
       outcome: 'complete',
       result: resultWith(shown),
@@ -191,6 +207,7 @@ export class CodeRunTask {
     const key = runKeyOf(task);
     const live = this.runs.drop(key);
     if (!live) await this.codeCallRows.closeOpenOfRun(key);
+
     this.logger.info('background script taken out', {
       taskId: end.taskId,
       rootId: end.rootId,

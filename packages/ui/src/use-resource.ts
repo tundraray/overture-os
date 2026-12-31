@@ -55,9 +55,11 @@ type Outcome<R> = { ok: true; value: R } | { ok: false; error: unknown };
 /** The latest `value` for callbacks that must not restart effects when the caller passes a new closure. */
 function useLatest<V>(value: V) {
   const ref = useRef(value);
+
   useLayoutEffect(() => {
     ref.current = value;
   });
+
   return ref;
 }
 
@@ -69,16 +71,19 @@ function useLatest<V>(value: V) {
 function useLatestRead(label: string) {
   const logger = useLogger();
   const generation = useRef(0);
+
   useEffect(
     () => () => {
       generation.current += 1;
     },
     [],
   );
+
   return useCallback(
     <R>(read: () => Promise<R>, apply: (outcome: Outcome<R>) => void): void => {
       generation.current += 1;
       const mine = generation.current;
+
       read().then(
         (value) => {
           if (mine === generation.current) apply({ ok: true, value });
@@ -87,12 +92,15 @@ function useLatestRead(label: string) {
           // A superseded read is dropped unlogged: the newest one speaks for the screen.
           if (mine !== generation.current) return;
           // A 404 is an answer the screen shows as "no longer exists", not a failure.
-          if (isNotFound(error))
+          if (isNotFound(error)) {
             logger.warn(
               `${label}: read found nothing`,
               describeApiError(error),
             );
-          else logger.error(`${label}: read failed`, describeApiError(error));
+          } else {
+            logger.error(`${label}: read failed`, describeApiError(error));
+          }
+
           apply({ ok: false, error });
         },
       );
@@ -122,6 +130,7 @@ export function useResource<T>(
 ): Resource<T> {
   const loadRef = useLatest(load);
   const run = useLatestRead(label);
+
   const [snapshot, setSnapshot] = useState<Snapshot<{ data: T | undefined }>>({
     key,
     status: 'loading',
@@ -135,13 +144,15 @@ export function useResource<T>(
         () => loadRef.current(),
         (outcome) =>
           setSnapshot((previous) => {
-            if (outcome.ok)
+            if (outcome.ok) {
               return {
                 key: readKey,
                 status: 'ready',
                 data: outcome.value,
                 error: undefined,
               };
+            }
+
             const { error } = outcome;
             return staysOnScreen(previous, readKey, error)
               ? { ...previous, error }
@@ -159,6 +170,7 @@ export function useResource<T>(
         ? previous
         : { key, status: 'loading', data: undefined, error: undefined },
     );
+
     read(key);
   }, [key, read]);
 
@@ -167,6 +179,7 @@ export function useResource<T>(
     snapshot.key === key
       ? snapshot
       : { status: 'loading' as const, data: undefined, error: undefined };
+
   return {
     status: current.status,
     data: current.data,
@@ -206,6 +219,7 @@ export function usePagedResource<T>(
 ): PagedResource<T> {
   const loadPageRef = useLatest(loadPage);
   const run = useLatestRead(label);
+
   const [snapshot, setSnapshot] = useState<Snapshot<PageState<T>>>({
     key,
     status: 'loading',
@@ -219,7 +233,7 @@ export function usePagedResource<T>(
         () => loadPageRef.current(null),
         (outcome) =>
           setSnapshot((previous) => {
-            if (outcome.ok)
+            if (outcome.ok) {
               return {
                 key: readKey,
                 status: 'ready',
@@ -227,6 +241,8 @@ export function usePagedResource<T>(
                 ...emptyPages,
                 ...outcome.value,
               };
+            }
+
             const { error } = outcome;
             // The re-read also dropped a "Show more" still running, so neither is under way any more.
             return staysOnScreen(previous, readKey, error)
@@ -245,6 +261,7 @@ export function usePagedResource<T>(
         ? { ...previous, reloading: true }
         : { key, status: 'loading', error: undefined, ...emptyPages },
     );
+
     readFirst(key);
   }, [key, readFirst]);
 
@@ -254,18 +271,22 @@ export function usePagedResource<T>(
       : { status: 'loading' as const, error: undefined, ...emptyPages };
 
   const { nextCursor, loadingMore, reloading } = current;
+
   const canLoadMore =
     current.status === 'ready' &&
     nextCursor !== null &&
     !loadingMore &&
     !reloading;
+
   const loadMore = useCallback(() => {
     if (!canLoadMore || nextCursor === null) return;
+
     setSnapshot((previous) => ({
       ...previous,
       loadingMore: true,
       loadMoreError: undefined,
     }));
+
     run(
       () => loadPageRef.current(nextCursor),
       (outcome) =>

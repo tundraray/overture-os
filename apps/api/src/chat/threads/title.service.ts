@@ -55,12 +55,14 @@ const sourceOf = ({
 function refusalReason(error: unknown): string | undefined {
   if (error instanceof OwnerDisabledError) return 'owner_disabled';
   if (error instanceof ModelRefusedError) return error.reason;
+
   return undefined;
 }
 
 /** Why the title call gave no title, for the log. */
 export function failureReason(error: unknown): string {
   if (error instanceof ModelNotConfiguredError) return error.reason;
+
   return refusalReason(error) ?? 'model_failed';
 }
 
@@ -91,7 +93,9 @@ export class TitleService {
   /** Starts the generation unless one runs for this conversation; never throws, never waits for it. */
   ensure(request: EnsureTitleRequest): void {
     if (this.generating.has(request.threadId)) return;
+
     this.generating.add(request.threadId);
+
     void this.generate(request).finally(() =>
       this.generating.delete(request.threadId),
     );
@@ -103,6 +107,7 @@ export class TitleService {
     first,
   }: EnsureTitleRequest): Promise<void> {
     const startedAt = Date.now();
+
     try {
       const source = first ?? (await this.firstTask(threadId, ownerId));
       if (source === undefined) {
@@ -110,24 +115,30 @@ export class TitleService {
           threadId,
           error: 'the root has no task entry',
         });
+
         return;
       }
+
       const title =
         fileNamesTitle(source) ??
         (await this.modelTitle(ownerId, [source.text]));
+
       if (title === '') {
         this.logger.warn('thread title not generated', {
           threadId,
           error: 'the model answered no usable title',
           durationMs: Date.now() - startedAt,
         });
+
         return;
       }
+
       const written = await this.conversationOps.titleRootIfEmpty(
         threadId,
         ownerId,
         title,
       );
+
       this.logger.info('thread title generated', {
         threadId,
         ownerId,
@@ -142,8 +153,10 @@ export class TitleService {
           reason: error.reason,
           durationMs: Date.now() - startedAt,
         });
+
         return;
       }
+
       const reason = refusalReason(error);
       if (reason !== undefined) {
         this.logger.info('thread title refused by the access gate', {
@@ -152,8 +165,10 @@ export class TitleService {
           reason,
           durationMs: Date.now() - startedAt,
         });
+
         return;
       }
+
       this.logger.warn('thread title not generated', {
         threadId,
         error,
@@ -177,15 +192,20 @@ export class TitleService {
       threadId,
       ownerId,
     );
+
     if (owned.titleSetByHand) throw this.setByHand(threadId, ownerId);
+
     const messages = await this.conversationOps.lastMessages(
       owned,
       RETITLE_MESSAGES,
     );
+
     const startedAt = Date.now();
+
     const title = await this.titleOf(ownerId, messages).catch(
       (error: unknown) => {
         const reason = failureReason(error);
+
         this.logger.warn('thread title not generated', {
           threadId,
           ownerId,
@@ -193,9 +213,11 @@ export class TitleService {
           ...(reason === 'model_failed' ? { error } : {}),
           durationMs: Date.now() - startedAt,
         });
+
         throw httpError('TITLE_NOT_GENERATED');
       },
     );
+
     const durationMs = Date.now() - startedAt;
     if (title === '') {
       this.logger.warn('thread title not generated', {
@@ -204,23 +226,28 @@ export class TitleService {
         reason: 'no_usable_title',
         durationMs,
       });
+
       throw httpError('TITLE_NOT_GENERATED');
     }
+
     const root = await this.conversationOps.retitleRoot(
       threadId,
       ownerId,
       title,
     );
+
     if (root === undefined) {
       await ownedRoot(this.conversationOps, threadId, ownerId);
       throw this.setByHand(threadId, ownerId);
     }
+
     this.logger.info('thread title regenerated', {
       threadId,
       ownerId,
       messages: messages.length,
       durationMs,
     });
+
     return toThreadSummary(root);
   }
 
@@ -231,6 +258,7 @@ export class TitleService {
       ownerId,
       reason: 'title_set_by_hand',
     });
+
     return httpError('TITLE_SET_BY_HAND');
   }
 
@@ -245,16 +273,20 @@ export class TitleService {
     const texts = messages
       .map(({ content }) => content.text)
       .filter((text) => text.trim() !== '');
+
     if (texts.length > 0) return this.modelTitle(ownerId, texts);
+
     const last = messages.findLast(
       ({ content }) => attachedFiles(content).length > 0,
     );
+
     return last === undefined ? '' : (fileNamesTitle(sourceOf(last)) ?? '');
   }
 
   /** The title model's answer over the messages' texts, oldest first, normalized; `''` when no usable title remains. */
   async modelTitle(ownerId: string, texts: readonly string[]): Promise<string> {
     const { prompt, sent } = buildTitlePrompt(texts);
+
     const answer = await this.model.completeText({
       ownerId,
       system: TITLE_SYSTEM_PROMPT,
@@ -262,6 +294,7 @@ export class TitleService {
       maxOutputTokens: TITLE_MAX_OUTPUT_TOKENS,
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
+
     return normalizeGeneratedTitle(answer, sent);
   }
 
@@ -275,6 +308,7 @@ export class TitleService {
       ownerId,
       limit: 1,
     });
+
     return first?.kind === 'task' ? sourceOf(first) : undefined;
   }
 }

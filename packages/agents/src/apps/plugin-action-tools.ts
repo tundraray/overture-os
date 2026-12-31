@@ -78,8 +78,10 @@ function failureOf(
     case 'refused':
       return `${answer.tool} was refused: ${answer.reason}`;
     case 'failed':
-      if (answer.reason === 'timeout')
+      if (answer.reason === 'timeout') {
         return `No result in ${answer.timeoutSeconds} seconds`;
+      }
+
       return answer.text ?? `The action failed: ${answer.reason}`;
   }
 }
@@ -118,6 +120,7 @@ export class PluginActionTools {
   ): ActionTool[] {
     return plugin.actions.map((declared): ActionTool => {
       const name = pluginActionToolName(plugin.key, declared.name);
+
       const tool: OutsideAgentTool<ActionArgs> = {
         name,
         description: declared.description,
@@ -152,6 +155,7 @@ export class PluginActionTools {
             step: { deadline, yieldSlot },
           }),
       };
+
       return {
         kind: 'external',
         name,
@@ -183,8 +187,10 @@ export class PluginActionTools {
   }: ActionLaunch): Promise<ToolRunResult> {
     const { action } = run;
     if (action.executor === 'local') {
-      if ((await this.library.resolve(run.ownerId, run.appId)) === null)
+      if ((await this.library.resolve(run.ownerId, run.appId)) === null) {
         return refusedRun(PLUGIN_OFF_REFUSAL);
+      }
+
       return this.localRuns.launch({
         ...run,
         action,
@@ -195,6 +201,7 @@ export class PluginActionTools {
         step,
       });
     }
+
     const last = await this.history.lastMessage(rootId);
     const answer = await this.runFunction(run, last?.content.context ?? null);
     return answer.kind === 'refuse'
@@ -211,11 +218,14 @@ export class PluginActionTools {
       place.kind === 'conversation'
         ? await this.conversationOf(place.rootId)
         : null;
+
     const context = conversation && contextOf(conversation);
     const { action } = run;
     if (action.executor === 'server') return this.runFunction(run, context);
-    if ((await this.library.resolve(run.ownerId, run.appId)) === null)
+    if ((await this.library.resolve(run.ownerId, run.appId)) === null) {
       return PLUGIN_OFF_REFUSAL;
+    }
+
     return this.localRuns.runInTab({
       ...run,
       action,
@@ -240,18 +250,23 @@ export class PluginActionTools {
   ): Promise<ActionRefusal | AppFunctionRunAnswer> {
     const app = await this.library.resolve(ownerId, appId);
     if (app === null) return PLUGIN_OFF_REFUSAL;
+
     const fn =
       app.kind === 'app'
         ? app.content.functions.find(({ name }) => name === action.name)
         : undefined;
-    if (fn === undefined)
+
+    if (fn === undefined) {
       throw new Error(`App ${appId} has no function of action ${action.name}`);
+    }
+
     const run = {
       scope: { appId, viewerId: ownerId },
       fn,
       input: { ...args, context },
       signal,
     };
+
     return action.changes
       ? this.functions.change(run)
       : this.functions.read(run);
@@ -259,8 +274,10 @@ export class PluginActionTools {
 
   private async conversationOf(rootId: string): Promise<ConversationRow> {
     const conversation = await this.conversationRows.find(rootId);
-    if (conversation === undefined)
+    if (conversation === undefined) {
       throw new Error(`Conversation ${rootId} of a plugin's tab is missing`);
+    }
+
     return conversation;
   }
 
@@ -270,12 +287,14 @@ export class PluginActionTools {
     answer: AppFunctionRunAnswer,
   ): Promise<ToolRunResult> {
     const settings = await readToolResultSettings(this.settingsRows);
-    if (answer.kind !== 'value')
+    if (answer.kind !== 'value') {
       return {
         kind: 'done',
         outcome: 'tool_error',
         text: cutText(this.mask(failureOf(answer)), settings.storeFromChars),
       };
+    }
+
     return storedValueResult(
       callId,
       maskValue(answer.value, this.mask),

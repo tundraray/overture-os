@@ -13,6 +13,7 @@ export async function readInstallationId(): Promise<string> {
   const file = join(app.getPath('userData'), 'installation.json');
   const saved = await readJsonFile(file, InstallationSchema, INSTALLATION_FILE);
   if (saved !== undefined) return saved.installationId;
+
   const installationId = randomUUID();
   await writeJsonFile(file, { installationId }, INSTALLATION_FILE);
   return installationId;

@@ -49,12 +49,15 @@ export function focusShellTarget(
   { byCommand = false }: { byCommand?: boolean } = {},
 ): void {
   let settleFramesLeft = SETTLE_FRAMES;
+
   const search = (framesLeft: number, focusLost = false): void => {
     // Another focus since then speaks for the new view.
     if (focusLost && document.activeElement !== document.body) return;
+
     const element = shellTargetElement(target);
     if (element !== null) {
       if (!byCommand && isOnSelectedTab()) return;
+
       element.focus();
       requestAnimationFrame(() => watch(element));
       return;
@@ -65,11 +68,14 @@ export function focusShellTarget(
         focusShellTarget('page-title', logger, { byCommand });
         return;
       }
+
       logger.warn('[web-shell] focus target is not rendered', { target });
       return;
     }
+
     requestAnimationFrame(() => search(framesLeft - 1, focusLost));
   };
+
   // A click starts the focus before the route changes, so the outgoing view's target (a page's
   // composer or h1) can take it first; when that view is replaced, focus falls to <body> and moves on to
   // the new view's target. Focus the user moved elsewhere ends the watch.
@@ -80,9 +86,11 @@ export function focusShellTarget(
       search(MAX_FRAMES, true);
       return;
     }
-    if (document.activeElement === element)
+    if (document.activeElement === element) {
       requestAnimationFrame(() => watch(element));
+    }
   };
+
   requestAnimationFrame(() => search(MAX_FRAMES));
 }
 
@@ -104,6 +112,7 @@ export function hashFocusTarget(hash: string): FocusTarget | null {
 export function focusTargetOf(address: string): FocusTarget {
   const { pathname, hash } = new URL(address, window.location.origin);
   if (threadIdOf(pathname) !== undefined) return 'composer';
+
   return hashFocusTarget(hash) ?? 'page-title';
 }
 

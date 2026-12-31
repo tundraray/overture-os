@@ -37,12 +37,14 @@ export class McpElicitations {
     signal: AbortSignal,
   ): Promise<ElicitResult> {
     const { logger } = scope;
+
     const fields = {
       agentId: scope.agentId,
       callId: scope.callId,
       server: scope.server,
       tool: scope.tool,
     };
+
     const built = elicitationForm(params.requestedSchema, scope.tool);
     const waitMs = scope.waitUntil - Date.now();
     if (built.kind === 'refused' || waitMs <= 0) {
@@ -50,19 +52,24 @@ export class McpElicitations {
         built.kind === 'refused'
           ? { reason: built.reason, detail: built.detail }
           : { reason: 'no_time_left', detail: null };
+
       logger.info('mcp elicitation refused', {
         ...fields,
         outcome: 'refused',
         ...refusal,
       });
+
       return CANCEL;
     }
+
     logger.info('mcp elicitation received', {
       ...fields,
       fieldCount: formFields(built.form).length,
       waitMs,
     });
+
     const startedAt = Date.now();
+
     try {
       // The question's input, as `ElicitationQuestionSchema` of the operations reads it.
       const question = await this.questions.follow(
@@ -77,13 +84,16 @@ export class McpElicitations {
             }),
           ),
       );
+
       const result = elicitResultOf(question, params.requestedSchema);
+
       logger.info('mcp elicitation answered', {
         ...fields,
         questionId: question.taskId,
         outcome: result.action,
         waitedMs: Date.now() - startedAt,
       });
+
       return result;
     } catch (error) {
       logger.error('mcp elicitation failed', {
@@ -91,6 +101,7 @@ export class McpElicitations {
         waitedMs: Date.now() - startedAt,
         error,
       });
+
       throw error;
     }
   }

@@ -32,6 +32,7 @@ const ADMIN_PATH = /^\/api\/admin(\/|$)/;
 async function readBody(request: Request): Promise<unknown> {
   const text = await request.text();
   if (text === '') return null;
+
   return request.headers.get('content-type')?.includes('application/json')
     ? JSON.parse(text)
     : text;
@@ -43,25 +44,32 @@ async function readBody(request: Request): Promise<unknown> {
  */
 export function trackRequests(server: SetupServer): TrackedRequests {
   const requests: RecordedRequest[] = [];
+
   const listener = ({ request }: { request: Request }): void => {
     const url = new URL(request.url);
+
     const entry: RecordedRequest = {
       method: request.method,
       path: url.pathname,
       search: url.search,
       body: null,
     };
+
     requests.push(entry);
+
     if (request.body !== null) {
       void readBody(request.clone()).then((body) => {
         entry.body = body;
       });
     }
   };
+
   server.events.on('request:start', listener);
+
   onTestFinished(() => {
     server.events.removeListener('request:start', listener);
   });
+
   return {
     requests,
     adminCount: () =>
@@ -89,6 +97,7 @@ function recordingLogger(bound: LogFields): Logger {
     (message: string, fields?: LogFields): void => {
       entries.push({ level, message, fields: { ...bound, ...fields } });
     };
+
   return {
     debug: at('debug'),
     info: at('info'),
@@ -116,13 +125,17 @@ function stringsOf(
     out.push(value);
     return out;
   }
-  if (value === null || typeof value !== 'object' || seen.has(value))
+  if (value === null || typeof value !== 'object' || seen.has(value)) {
     return out;
+  }
+
   seen.add(value);
+
   if (value instanceof Error) {
     out.push(value.name, value.message, value.stack ?? '');
     stringsOf(value.cause, out, seen);
   }
+
   for (const item of Object.values(value)) stringsOf(item, out, seen);
   return out;
 }
@@ -152,16 +165,20 @@ export function expectNowhere(
 
   const allowed =
     exceptInput === undefined ? null : screen.getByLabelText(exceptInput);
+
   // React mirrors a field's value into its `value` attribute, so the allowed field is cut out of the markup.
   const markup = document.documentElement.outerHTML;
+
   expect(
     allowed === null ? markup : markup.replace(allowed.outerHTML, ''),
     'document markup',
   ).not.toContain(value);
+
   for (const field of document.querySelectorAll<
     HTMLInputElement | HTMLTextAreaElement
   >('input, textarea')) {
     if (field === allowed) continue;
+
     const name = field.getAttribute('aria-label') ?? (field.id || field.name);
     expect(field.value, `value of the field «${name}»`).not.toContain(value);
   }
@@ -200,9 +217,11 @@ export function stubClipboard(): Mock<Clipboard['writeText']> {
   const writeText = vi
     .fn<Clipboard['writeText']>()
     .mockResolvedValue(undefined);
+
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText },
     configurable: true,
   });
+
   return writeText;
 }

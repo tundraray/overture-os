@@ -102,8 +102,10 @@ function FileCard({ item, onDeleted }: CardProps<'file'>) {
   const href = filePath(item.id, useSpaceFilter());
   const { id, title, mediaType, fileKind, size } = item;
   const noun = fileKind === 'image' ? 'image' : 'file';
+
   const save = () =>
     download({ id, name: title, mediaType, kind: fileKind, size });
+
   return (
     <GridCard
       Icon={noun === 'image' ? ImageIcon : fileKindIcon(title)}
@@ -166,6 +168,7 @@ function CardName({
   const t = useTranslations('space');
   const tLevel = useTranslations('library.share.level');
   const format = useFormatter();
+
   const facts = [
     ...(item.access === 'owner' ? [] : [item.owner.name]),
     ...(item.kind === 'document' && item.access !== 'owner'
@@ -173,6 +176,7 @@ function CardName({
       : []),
     formatListTime(format, item.updatedAt),
   ];
+
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <ShellLink
@@ -311,10 +315,12 @@ function OwnAppMenu({
   onDeleted: () => void;
 }) {
   const t = useTranslations('space.menu');
+
   const { refine, share, remove, dialogs } = useAppOwnerActions({
     record,
     onDeleted,
   });
+
   return (
     <>
       <CardMenu title={record.name} href={href}>

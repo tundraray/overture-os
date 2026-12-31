@@ -21,6 +21,7 @@ const firstExchange = [{ role: 'user' }, { role: 'assistant' }] as const;
 async function readText(stream: AssistantStream): Promise<string> {
   let text = '';
   const reader = stream.getReader();
+
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return text;
@@ -31,22 +32,26 @@ async function readText(stream: AssistantStream): Promise<string> {
 /** GET /api/threads/t-1: answers with `respond(n)` for the n-th request (1-based) and records request times. */
 function serveThread(respond: (requestNumber: number) => Response) {
   const requestTimes: number[] = [];
+
   server.use(
     http.get(THREAD_URL, () => {
       requestTimes.push(Date.now());
       return respond(requestTimes.length);
     }),
   );
+
   return requestTimes;
 }
 
 /** Every value `titleWaiting[t-1]` takes, in order, starting from the initial one. */
 function recordTitleWaiting(status: ShellStatusStore): boolean[] {
   const values = [Boolean(status.getState().titleWaiting[REMOTE_ID])];
+
   status.subscribe((state) => {
     const waiting = Boolean(state.titleWaiting[REMOTE_ID]);
     if (waiting !== values.at(-1)) values.push(waiting);
   });
+
   return values;
 }
 
@@ -81,6 +86,7 @@ describe('createTitlePollStream', () => {
     const requestTimes = serveThread(() =>
       HttpResponse.json(threadSummary({ id: REMOTE_ID, title: null })),
     );
+
     const waiting = recordTitleWaiting(status);
 
     const text = startPoll([{ role: 'user' }]);
@@ -100,13 +106,14 @@ describe('createTitlePollStream', () => {
         }),
       ),
     );
+
     const waiting = recordTitleWaiting(status);
 
     const text = startPoll(firstExchange);
     await vi.advanceTimersByTimeAsync(15_000);
 
     expect(await text).toBe('Trip plan');
-    expect(requestTimes.map((at) => at - startedAt)).toEqual([0, 1_000, 2_000]);
+    expect(requestTimes.map((at) => at - startedAt)).toEqual([0, 1000, 2000]);
     expect(waiting).toEqual([false, true, false]);
   });
 
@@ -114,16 +121,19 @@ describe('createTitlePollStream', () => {
     const requestTimes = serveThread(() =>
       HttpResponse.json(threadSummary({ id: REMOTE_ID, title: null })),
     );
+
     const waiting = recordTitleWaiting(status);
 
     const text = startPoll(firstExchange);
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(await text).toBe('');
+
     expect(requestTimes.map((at) => at - startedAt)).toEqual([
-      0, 1_000, 2_000, 3_000, 4_000, 5_000, 6_000, 7_000, 8_000, 9_000, 10_000,
-      11_000, 12_000, 13_000, 14_000,
+      0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10_000, 11_000,
+      12_000, 13_000, 14_000,
     ]);
+
     expect(waiting).toEqual([false, true, false]);
   });
 
@@ -131,6 +141,7 @@ describe('createTitlePollStream', () => {
     const requestTimes = serveThread(() =>
       HttpResponse.json({ error: 'not_found' }, { status: 404 }),
     );
+
     const waiting = recordTitleWaiting(status);
 
     const text = startPoll(firstExchange);

@@ -55,6 +55,7 @@ describe('ConnectRequests', () => {
     'a connection request is taken once, within 10 minutes and only by the user who began it: $name',
     ({ state, ownerId, now, taken }) => {
       const requests = new ConnectRequests();
+
       const opened = requests.open({
         ownerId: ANNA,
         server: 'sentry',
@@ -65,6 +66,7 @@ describe('ConnectRequests', () => {
         issuer: 'https://auth.sentry.test',
         conversationId: null,
       });
+
       const presented = state === 'own' ? opened.state : 'not-a-state';
 
       const first = requests.take(presented, ownerId, now);
@@ -79,6 +81,7 @@ describe('ConnectRequests', () => {
       } else {
         expect(first).toBeUndefined();
       }
+
       // A replay finds nothing: after a foreign or late attempt even Anna in time gets nothing.
       expect(requests.take(presented, ANNA, at(1000))).toBeUndefined();
     },

@@ -37,6 +37,7 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
   const [drag, setDrag] = useState<ListDrag | null>(null);
   // The drag as of the last move: the drop reads it whether or not the list has redrawn since.
   const dragRef = useRef<ListDrag | null>(null);
+
   const showDrag = (next: ListDrag | null): void => {
     dragRef.current = next;
     setDrag((shown) => (sameDrag(shown, next) ? shown : next));
@@ -44,14 +45,17 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
 
   const dragOf = ({ source, target, y }: PointerDragMove): ListDrag | null => {
     const targetId = target?.getAttribute(SECTION_GROUP_ATTRIBUTE) ?? null;
+
     const entryId =
       source
         .closest(`[${THREAD_ROW_ATTRIBUTE}]`)
         ?.getAttribute(THREAD_ROW_ATTRIBUTE) ?? null;
+
     if (entryId !== null) {
       const from = groups.find((group) =>
         group.entries.some((entry) => entry.id === entryId),
       );
+
       const own = from?.kind === 'section' ? from.section.id : null;
       return {
         kind: 'thread',
@@ -59,12 +63,16 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
         sectionId: targetId === own ? null : targetId,
       };
     }
+
     const sectionId = source.getAttribute(SECTION_HEADER_ATTRIBUTE);
     if (sectionId === null) return null;
+
     const from = sections.findIndex((section) => section.id === sectionId);
     const over = sections.findIndex((section) => section.id === targetId);
-    if (target === null || over === -1)
+    if (target === null || over === -1) {
       return { kind: 'section', sectionId, gap: null };
+    }
+
     const rect = target.getBoundingClientRect();
     const gap = y < rect.top + rect.height / 2 ? over : over + 1;
     // The gaps on either side of the dragged section leave it where it is: no line there.
@@ -81,18 +89,24 @@ export function useListDrag({ groups, sections, places }: ListDragInput) {
       const entry = groups
         .flatMap((group) => group.entries)
         .find((candidate) => candidate.id === dropped.entryId);
+
       if (entry?.remoteId === undefined || dropped.sectionId === null) return;
+
       void places.place(entry.remoteId, {
         place: 'section',
         sectionId: dropped.sectionId,
       });
+
       return;
     }
+
     const from = sections.findIndex(
       (section) => section.id === dropped.sectionId,
     );
+
     const section = sections[from];
     if (section === undefined || dropped.gap === null) return;
+
     void places.moveSection(
       section,
       dropped.gap > from ? dropped.gap - 1 : dropped.gap,

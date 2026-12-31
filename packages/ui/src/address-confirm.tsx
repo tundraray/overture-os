@@ -13,9 +13,11 @@ export function offeredAddressOf(href: string): OfferedAddress | null {
 export function openBrowserAddress(address: OfferedAddress): void {
   const link = document.createElement('a');
   link.href = address.href;
+
   if (address.kind === 'new-tab') {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
   }
+
   link.click();
 }

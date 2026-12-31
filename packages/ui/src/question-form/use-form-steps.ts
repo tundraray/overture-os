@@ -37,20 +37,25 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
   /** Fields whose errors show: left after a first input, or checked by a press of the step's main button. */
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
   const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+
   /** What the server refused, by id, until the field changes. */
   const [refused, setRefused] = useState<
     Readonly<Record<string, FormViolationKind>>
   >({});
+
   const [refusal, setRefusal] = useState<Refusal>(null);
   /** The side the shown step came in from; null once it stands (and for the first step). */
   const [direction, setDirection] = useState<'forward' | 'back' | null>(null);
+
   /** The card's polite phrase: the step it went to, or the errors of a press; `seq` makes a repeat a new one. */
   const [spoken, setSpoken] = useState<{ seq: number; text: string } | null>(
     null,
   );
+
   /** Where the focus goes after this render: the new step, or the first field with an error. */
   const pendingFocus = useRef<'step' | 'invalid' | null>(null);
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(
     () => () => {
       if (advance.current !== null) clearTimeout(advance.current);
@@ -70,6 +75,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
   const headingOf = (index: number): string => {
     const target = form.steps[index];
     if (target === undefined) return t('reviewHeading');
+
     return target.kind === 'choice' ? target.question : target.title;
   };
 
@@ -78,6 +84,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
     if (index !== current) {
       setDirection(index > current ? 'forward' : 'back');
       pendingFocus.current = 'step';
+
       speak(
         t('stepAnnounce', {
           number: index + 1,
@@ -86,6 +93,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
         }),
       );
     }
+
     setCurrent(index);
     setReached((was) => Math.max(was, index));
     setBackToReview(opts?.toReview ?? false);
@@ -95,13 +103,16 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
   const showStep = (index: number): void => {
     const target = form.steps[index];
     if (target === undefined) return;
+
     setShown((was) => new Set([...was, ...stepIds(target)]));
     pendingFocus.current = 'invalid';
+
     const wrong = new Set(
       violations
         .filter((violation) => violation.step === index)
         .map((violation) => violation.id),
     );
+
     if (wrong.size > 0) speak(t('fixFields', { count: wrong.size }));
   };
 
@@ -109,22 +120,30 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
   const refuseWith = (error: unknown): void => {
     const found = threadRefusal(error)?.violations ?? [];
     const fields = formFields(form);
+
     const bound = found.filter((violation) =>
       fields.some((field) => field.id === violation.id),
     );
+
     if (bound.length === 0 || bound.length !== found.length) {
       setRefusal(found.length > 0 ? 'other' : null);
-    } else setRefusal('fields');
+    } else {
+      setRefusal('fields');
+    }
     if (bound.length === 0) return;
+
     setRefused(
       Object.fromEntries(
         bound.map((violation) => [violation.id, violation.kind]),
       ),
     );
+
     const at = form.steps.findIndex((candidate) =>
       stepIds(candidate).includes(bound[0].id),
     );
+
     if (at === -1) return;
+
     goTo(at);
     pendingFocus.current = 'invalid';
   };
@@ -164,6 +183,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
         showStep(current);
         return;
       }
+
       goTo(following);
     },
     back: (): void => {
@@ -173,6 +193,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
     picked: (): void => {
       if (lastStep) return;
       if (advance.current !== null) clearTimeout(advance.current);
+
       advance.current = setTimeout(() => {
         advance.current = null;
         goTo(following);
@@ -183,6 +204,7 @@ export function useFormSteps(form: Form, violations: readonly StepViolation[]) {
     /** A field changed: its server refusal goes, and its errors show from when it is left. */
     fieldChanged: (id: string): void => {
       setEdited((was) => new Set([...was, id]));
+
       setRefused((was) =>
         Object.fromEntries(Object.entries(was).filter(([key]) => key !== id)),
       );

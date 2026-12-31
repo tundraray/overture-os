@@ -19,6 +19,7 @@ export function useThreadFiles(
   threadId: string | null,
 ): Resource<ThreadFilesResponse> {
   const { apiClient } = useShellServices();
+
   const files = useResource(
     () =>
       threadId === null
@@ -27,6 +28,7 @@ export function useThreadFiles(
     threadId ?? '',
     'files',
   );
+
   useReloadOnThreadChange(threadId, files.reload);
   return files;
 }

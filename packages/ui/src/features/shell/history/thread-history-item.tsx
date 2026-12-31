@@ -63,6 +63,7 @@ export function ThreadHistoryItem({
 
   useEffect(() => {
     if (editing || !focusAfterEdit.current) return;
+
     focusAfterEdit.current = false;
     rowRef.current?.querySelector<HTMLElement>(THREAD_LINK_SELECTOR)?.focus();
   }, [editing]);
@@ -137,6 +138,7 @@ function ThreadRowLink({
   const { isMobile, setOpenMobile } = useSidebar();
   const labelRef = useRef<HTMLSpanElement>(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
+
   const isTruncated = (): boolean => {
     const element = labelRef.current;
     return element !== null && element.scrollWidth > element.clientWidth;
@@ -163,11 +165,12 @@ function ThreadRowLink({
           } else if (isMobile) {
             setOpenMobile(false);
             focusShellTarget('page-title', logger);
-          } else if (event.detail !== 0)
+          } else if (event.detail !== 0) {
             focusShellTarget(
               isFinePointer() ? 'composer' : 'page-title',
               logger,
             );
+          }
         }}
         onMouseDown={(event) => {
           if (event.shiftKey) event.preventDefault();

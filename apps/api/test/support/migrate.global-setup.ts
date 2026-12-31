@@ -12,9 +12,11 @@ import { migrateForRun } from '@overture-os/db/testing';
 export default migrateForRun(async (pool, runRows) => {
   await pool.query('DELETE FROM app.mcp_servers WHERE name LIKE $1', [runRows]);
   await pool.query('DELETE FROM app.models WHERE id LIKE $1', [`${runRows}/%`]);
+
   await pool.query('DELETE FROM app.model_providers WHERE name LIKE $1', [
     runRows,
   ]);
+
   await pool.query(
     'DELETE FROM app.identity_roles WHERE name LIKE $1 AND builtin_kind IS NULL',
     [runRows],

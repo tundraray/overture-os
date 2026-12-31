@@ -61,6 +61,7 @@ export class RuntimeChild extends TestChild {
     const code = await within(this.exited, CRASH_MS, () =>
       this.failure(`did not reach its crash point within ${CRASH_MS} ms`),
     );
+
     if (code !== CRASH_EXIT_CODE) {
       throw this.failure(
         `exited with ${String(code)} instead of the crash code ${CRASH_EXIT_CODE}`,
@@ -78,6 +79,7 @@ export class Children {
     const child = new RuntimeChild(options);
     this.started.push(child);
     if (options.crashAt === undefined) await child.ready();
+
     return child;
   }
 

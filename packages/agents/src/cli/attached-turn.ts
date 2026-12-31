@@ -90,17 +90,21 @@ export class AttachedTurn {
   accept(batch: CliTurnEvents): Promise<CliBatchEnd> {
     return this.exclusively(async () => {
       if (this.isClosed) return { accepted: this.accepted };
+
       const events = batch.events.filter(
         ({ number }) => number > this.accepted,
       );
+
       if (events.length > 0 && events[0].number !== this.accepted + 1) {
         await this.break();
         return 'invalid';
       }
       if (events.length > 0 && !(await this.write(events))) return 'detached';
+
       this.requests = batch.requests;
       if (!(await this.followRequests())) return 'detached';
       if (batch.live !== undefined && !this.isClosed) this.show(batch.live);
+
       return { accepted: this.accepted };
     });
   }
@@ -139,6 +143,7 @@ export class AttachedTurn {
         ...this.logFields(),
         error,
       });
+
       this.released.abort();
     }
   }
@@ -164,11 +169,14 @@ export class AttachedTurn {
    */
   private async followRequests(): Promise<boolean> {
     if (this.isClosed || this.role.stops !== undefined) return true;
+
     const { cards, actions, requests } = this;
     if (requests !== undefined) {
       if (!(await cards.settle(requests, this.open))) return false;
+
       actions.settle(requests);
     }
+
     await this.releaseForNext();
     return true;
   }
@@ -179,15 +187,18 @@ export class AttachedTurn {
     if (actions.busy) return;
     if (actions.leaving) return this.released.abort();
     if (cards.waiting || this.compacts) return;
+
     const queued = await agent.inbox.listPending(ctx.taskId, agentOwner(ctx));
     if (queued.length > 0) this.released.abort();
   }
 
   private async break(): Promise<void> {
     if (this.isClosed) return;
+
     await this.close([failedEvent('cli_failed', null)], {
       attention: 'failure',
     });
+
     this.released.abort();
   }
 
@@ -195,12 +206,15 @@ export class AttachedTurn {
   private async write(events: readonly CliEvent[]): Promise<boolean> {
     const startedAt = Date.now();
     const { cli, ctx } = this;
+
     const { entries, open } = cliEntries(events, this.open, {
       executor: this.agent.run.model,
       at: new Date(startedAt),
     });
+
     const accepted = events.at(-1)!.number;
     const end = events.find((event) => event.kind === 'end');
+
     const stored =
       end === undefined
         ? await this.store(entries, {
@@ -217,6 +231,7 @@ export class AttachedTurn {
               : ATTENTION[end.outcome],
             this.lateFrom(end.messageIds),
           );
+
     ctx.logger.info('cli events taken', {
       ...this.logFields(),
       events: events.length,
@@ -226,7 +241,9 @@ export class AttachedTurn {
       ...(end === undefined ? {} : { turnOutcome: end.outcome }),
       durationMs: Date.now() - startedAt,
     });
+
     if (!stored) return false;
+
     this.accepted = accepted;
     this.open = open;
     this.isClosed = end !== undefined;
@@ -237,6 +254,7 @@ export class AttachedTurn {
   private lateFrom(got: readonly string[]): number | null {
     const { messageIds, stops } = this.role;
     if (stops !== undefined || got.length === 0) return null;
+
     const late = messageIds.filter((id) => !got.includes(id));
     return late.length === 0 ? null : Math.min(...late.map(Number));
   }
@@ -247,11 +265,13 @@ export class AttachedTurn {
     end: { readonly attention?: AttentionEvent; readonly interrupted?: true },
   ): Promise<boolean> {
     const { attention = null, ...patch } = end;
+
     this.isClosed = await this.end(
       [...closedCliCalls(this.open, 'unknown', new Date()), ...events],
       { ...patch, cli: { turn: null } },
       attention,
     );
+
     return this.isClosed;
   }
 
@@ -275,19 +295,25 @@ export class AttachedTurn {
   ): Promise<boolean> {
     const { agent, ctx, cards, actions, role } = this;
     const { stops } = role;
+
     const close = async (): Promise<void> => {
       await cards.withdraw();
       await actions.end(stops !== undefined);
       await stops?.();
       await this.append(entries, patch);
-      if (lateFrom !== null)
+
+      if (lateFrom !== null) {
         this.following = await markTurn(agent, ctx.taskId, lateFrom);
-      if (attention !== null && ctx.parentId === null)
+      }
+      if (attention !== null && ctx.parentId === null) {
         await agent.attention(ctx, attention);
+      }
     };
+
     const { outcome } = await (stops === undefined
       ? ctx.guard(close)
       : ctx.guardWithDelivery(close));
+
     return outcome === 'committed';
   }
 
@@ -308,12 +334,16 @@ export class AttachedTurn {
     text,
   }: NonNullable<CliTurnEvents['live']>): void {
     const { ctx } = this;
+
     const seen =
       this.live.generationId === generationId
         ? Math.max(0, this.live.end - offset)
         : 0;
+
     if (seen >= text.length) return;
+
     this.live = { generationId, end: offset + text.length };
+
     this.agent.onTextDelta({
       ownerId: agentOwner(ctx),
       rootId: ctx.rootId,

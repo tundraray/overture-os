@@ -91,16 +91,19 @@ export function defineTool<Schema extends z.ZodObject>(
     call(args, dataset) {
       const parsed = parseArgs(definition, args);
       if (!parsed.ok) return parsed;
+
       const result = definition.run(parsed.args, dataset);
       if (typeof result === 'string') {
         return { ok: false, error: result };
       }
+
       const checked = resultSchema?.safeParse(result);
       if (checked !== undefined && !checked.success) {
         throw new Error(
           `${definition.name} returned a result outside its result schema: ${z.prettifyError(checked.error)}`,
         );
       }
+
       return { ok: true, result };
     },
   };

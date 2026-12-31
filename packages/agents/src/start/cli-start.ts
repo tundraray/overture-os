@@ -9,8 +9,10 @@ import type { RunStart } from '../session';
 
 /** The CLI on the user's computer that runs the agent; `null` — a model does. */
 export function cliExecutorOf(version: AgentVersion): CliExecutor | null {
-  if (version.kind !== 'agent' || version.content.executor === 'model')
+  if (version.kind !== 'agent' || version.content.executor === 'model') {
     return null;
+  }
+
   return version.content.executor;
 }
 

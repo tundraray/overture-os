@@ -107,12 +107,14 @@ export class SpaceRepository {
       after === undefined
         ? sql`true`
         : sql`(items."updatedMs", items.kind, items.id) < (${after.at}::float8, ${after.kind}::text, ${after.id}::text)`;
+
     const result = await this.db.client.execute<SpaceRow>(sql`
       ${this.items(query)}
       ${this.namedItems()}
         where ${start}
         order by items."updatedMs" desc, items.kind desc, items.id desc
         limit ${limit}`);
+
     return result.rows;
   }
 
@@ -121,6 +123,7 @@ export class SpaceRepository {
     const result = await this.db.client.execute<{ total: number }>(
       sql`${this.items(query)} select count(*)::int as total from items`,
     );
+
     return result.rows[0]!.total;
   }
 
@@ -132,10 +135,12 @@ export class SpaceRepository {
     const lists = [this.ownLists(viewer.id), this.sharedLists(viewer)].map(
       ({ documents: list }) => sql`${list} and ${inProject(projectId)}`,
     );
+
     const result = await this.db.client.execute<SpaceRow>(sql`
       ${this.withItems(viewer.id, lists)}
       ${this.namedItems()}
         order by items."updatedMs" desc, items.id desc`);
+
     return result.rows;
   }
 
@@ -145,9 +150,11 @@ export class SpaceRepository {
     item: { readonly kind: SharedItemKind; readonly id: string },
   ): Promise<boolean> {
     const filter = item.kind === 'document' ? 'documents' : 'files';
+
     const result = await this.db.client.execute(
       sql`${this.items({ viewer, group: 'mine', filter })} select 1 from items where items.id = ${item.id}`,
     );
+
     return result.rows.length > 0;
   }
 
@@ -161,6 +168,7 @@ export class SpaceRepository {
   private items({ viewer, group, filter }: SpaceListQuery): SQL {
     const lists =
       group === 'mine' ? this.ownLists(viewer.id) : this.sharedLists(viewer);
+
     const chosen = filter === 'all' ? Object.values(lists) : [lists[filter]];
     return this.withItems(viewer.id, chosen);
   }
@@ -194,6 +202,7 @@ export class SpaceRepository {
     viewer: LibraryViewer,
   ): Record<Exclude<SpaceFilter, 'all'>, SQL> {
     const access = sql`(${LEVELS})[held.rank]`;
+
     const held = (subject: AnyPgColumn) =>
       sql`join (
           select ${subject} as subject_id, max(array_position(${LEVELS}, ${agentShares.level})) as rank
@@ -201,6 +210,7 @@ export class SpaceRepository {
             where ${subject} is not null and ${holdsViewer(this.db, viewer)}
             group by ${subject}
         ) held on held.subject_id`;
+
     return {
       documents: sql`${this.documentItems(access)}
         ${held(agentShares.documentId)} = ${documents.id}

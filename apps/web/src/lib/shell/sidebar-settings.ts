@@ -19,6 +19,7 @@ const SidebarProjectSchema = z.object({
   id: z.uuid(),
   marked: ProjectPreferencesSchema,
 });
+
 export type SidebarProject = z.infer<typeof SidebarProjectSchema>;
 
 /** Anything but a value of this app counts as none. */
@@ -26,6 +27,7 @@ export function parseSidebarProject(
   value: string | undefined,
 ): SidebarProject | null {
   if (value === undefined) return null;
+
   try {
     return SidebarProjectSchema.parse(JSON.parse(value));
   } catch {

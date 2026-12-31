@@ -14,17 +14,21 @@ import { useFeedStoreSelector } from '../chat/feed/feed-context';
 export function useConversationProject(): string | null | undefined {
   const { mainRemoteId } = useMainViewState();
   const { listAdapter } = useShellServices();
+
   const read = useFeedStoreSelector(
     useConversationFeed(),
     ({ view }) => {
       if (view === null) return undefined;
+
       return view.kind === 'thread' ? view.projectId : null;
     },
     undefined,
   );
+
   const created =
     mainRemoteId === undefined
       ? undefined
       : listAdapter.createdCustom(mainRemoteId);
+
   return read ?? (created === undefined ? read : created.projectId);
 }

@@ -12,6 +12,7 @@ import {
 } from './provider-options';
 
 const ISSUER = 'https://idp.example.com';
+
 const DISCOVERY = {
   issuer: ISSUER,
   authorization_endpoint: `${ISSUER}/authorize`,
@@ -24,10 +25,12 @@ function fakeFetch(
   answer: () => Promise<Response>,
 ): FetchFn & { urls: string[] } {
   const urls: string[] = [];
+
   const fetch = (url: string) => {
     urls.push(url);
     return answer();
   };
+
   return Object.assign(fetch, { urls });
 }
 
@@ -45,6 +48,7 @@ async function failureOf(
     return null;
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
+
     return { status: error.getStatus(), body: error.getResponse() };
   }
 }
@@ -163,6 +167,7 @@ describe('provider options by type: completeness, unknown_type and the three PRO
           reason,
         }),
       });
+
       expect(fetch.urls.length > 0).toBe(asked);
     },
   );
@@ -205,6 +210,7 @@ describe('provider options by type: completeness, unknown_type and the three PRO
     await expect(
       resolveProviderOptions({ type, stored, input, fetch }),
     ).resolves.toEqual(expected);
+
     expect(fetch.urls).toEqual(asked);
   });
 });

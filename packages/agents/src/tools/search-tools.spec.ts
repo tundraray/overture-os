@@ -52,6 +52,7 @@ describe('the search of tools', () => {
         args: { type: 'object', title: 'cancel_order' },
       },
     ]);
+
     expect(searchTools(TOOLS, 'get_order')[0]?.changes).toBe(false);
   });
 

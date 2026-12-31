@@ -16,6 +16,7 @@ const SMALL: EmbeddingVerdict = {
   inputUsdPerMTok: 0.15,
   dimensions: 2,
 };
+
 /** The catalogue's input rate and zeros elsewhere. */
 const INPUT_ONLY_PRICE = {
   prices: {
@@ -26,12 +27,15 @@ const INPUT_ONLY_PRICE = {
   },
   longContext: null,
 };
+
 const NOT_CONFIGURED: EmbeddingVerdict = {
   kind: 'refused',
   reason: 'model_not_configured',
 };
+
 const BODY_503 =
   '{"error":{"code":503,"message":"The model is overloaded.","status":"UNAVAILABLE"}}';
+
 const MANY_TEXTS = Array.from({ length: 101 }, (_, index) => `text ${index}`);
 
 interface Row {
@@ -65,6 +69,7 @@ function loggerDouble(): Logger & {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -196,12 +201,14 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
     row.seam?.(seam);
     const ledgerRows: ModelCallRecord[] = [];
     const logger = loggerDouble();
+
     const clock: Clock = {
       now: () => new Date(0),
       setTimer: () => {
         throw new Error('AgentsEmbeddings sets no timer');
       },
     };
+
     const embeddings = new AgentsEmbeddings(
       seam.client,
       { embedding: async () => row.verdict },
@@ -228,7 +235,9 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       result.kind === 'vectors'
         ? `vectors ${result.vectors.length}`
         : `unavailable ${result.reason}`;
+
     expect(outcome).toBe(row.outcome);
+
     if (result.kind === 'vectors') {
       for (const vector of result.vectors) {
         expect(Math.hypot(...vector)).toBeCloseTo(1, 6);
@@ -238,37 +247,45 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       const rounded = result.vectors.map((vector) =>
         vector.map((value) => Number(value.toFixed(6))),
       );
+
       expect(rounded).toEqual(
         row.vectors.map((vector) =>
           vector.map((value) => Number(value.toFixed(6))),
         ),
       );
     }
+
     expect(seam.calls.map((call) => call.texts.length)).toEqual(row.requests);
     // The batches go in the texts' order.
     const sent = new Set(seam.calls.flatMap((call) => call.texts));
     expect([...sent]).toEqual(row.requests.length === 0 ? [] : row.texts);
+
     if (row.calledModel !== undefined) {
       expect(seam.calls.map((call) => call.model)).toEqual([row.calledModel]);
     }
+
     expect(
       ledgerRows.map(
         (call) => `${call.ownerId} ${call.model} ${call.usage.inputTokens}`,
       ),
     ).toEqual(row.ledger);
+
     for (const call of ledgerRows) {
       expect(call.price).toEqual(INPUT_ONLY_PRICE);
+
       expect(call.usage).toMatchObject({
         outputTokens: 0,
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
       });
     }
+
     if (row.log !== undefined) {
       const logged = [
         ...logger.info.mock.calls,
         ...logger.warn.mock.calls,
       ].filter(([message]) => message === row.log?.message);
+
       expect(logged.at(-1)?.[1]).toMatchObject(row.log.fields);
     }
   });

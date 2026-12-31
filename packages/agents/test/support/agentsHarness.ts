@@ -202,6 +202,7 @@ export function testRecord(
     offerInChat = true,
     ...content
   } = overrides;
+
   return {
     kind: 'agent',
     name,
@@ -297,9 +298,11 @@ export async function setRootRecord(
   record: TestRecord,
 ): Promise<void> {
   const body = { kind: 'agent' as const, content: record.content };
+
   const chat = (await library.listVisible(TEST_AUTHOR_ID)).find(
     (header) => header.builtinKey === CHAT_BUILTIN_KEY,
   );
+
   if (chat === undefined) {
     library.add({
       ...body,
@@ -308,8 +311,10 @@ export async function setRootRecord(
       everyone: true,
       builtinKey: CHAT_BUILTIN_KEY,
     });
+
     return;
   }
+
   library.edit(chat.id, { name: record.name, body });
 }
 
@@ -324,6 +329,7 @@ async function addDefaultAgents(library: LibraryDouble): Promise<void> {
       (header) => header.builtinKey,
     ),
   );
+
   const system = { ownerId: null, everyone: true, offerInChat: true } as const;
   if (!present.has(BuiltinKeySchema.enum.agent)) {
     library.add({
@@ -419,6 +425,7 @@ function startTestDeepAgentTool(
             prepared.model === null ? null : { model: prepared.model },
         };
       }
+
       const agentId = await startChild(
         childDeps,
         { effects, caller, callId },
@@ -428,6 +435,7 @@ function startTestDeepAgentTool(
           description: args.description,
         },
       );
+
       return {
         kind: 'done',
         outcome: 'success',
@@ -574,12 +582,14 @@ let openHarnesses = 0;
 async function openHarnessProvider(db: Database): Promise<void> {
   openHarnesses += 1;
   if (openHarnesses > 1) return;
+
   const row = {
     kind: 'openai_compatible',
     baseUrl: null,
     apiKey: null,
     enabled: true,
   } as const;
+
   await db
     .insert(modelProviders)
     .values({ name: HARNESS_PROVIDER, ...row })
@@ -593,6 +603,7 @@ async function openHarnessProvider(db: Database): Promise<void> {
 async function closeHarnessProvider(db: Database): Promise<void> {
   openHarnesses -= 1;
   if (openHarnesses > 0) return;
+
   await db
     .delete(modelProviders)
     .where(eq(modelProviders.name, HARNESS_PROVIDER));
@@ -604,6 +615,7 @@ async function closeHarnessProvider(db: Database): Promise<void> {
  * queued or running would run on this test's scripted model and take the answers its own tasks wait for.
  */
 let firstOfTest = true;
+
 beforeEach(() => {
   firstOfTest = true;
 });
@@ -625,13 +637,17 @@ async function endEarlierWork(db: Database, tasks: TaskControl): Promise<void> {
         isNull(runtimeTasks.deletedAt),
       ),
     );
+
   const roots = await db
     .select({ rootId: runtimeTasks.taskId, ownerId: runtimeTasks.ownerId })
     .from(runtimeTasks)
     .where(inArray(runtimeTasks.taskId, liveRootIds));
+
   for (const { rootId, ownerId } of roots) {
-    if (ownerId === null)
+    if (ownerId === null) {
       throw new Error(`Task tree ${rootId} has no owner to delete it as`);
+    }
+
     await tasks.deleteTree(rootId, ownerId);
   }
 }
@@ -644,16 +660,18 @@ export async function createAgentsHarness(
   options: AgentsHarnessOptions,
 ): Promise<AgentsHarness> {
   const fixture = options.fixture ?? createFixtureFiles('agents-e2e');
+
   const runtimeConfig: RuntimeConfig = {
     ...parseRuntimeConfig({}),
     workers: true,
     concurrency: 6,
     pollMs: 50,
     reaperMs: 200,
-    shutdownGraceMs: 1_000,
+    shutdownGraceMs: 1000,
     dbPoolMax: 8,
     ...options.runtimeConfig,
   };
+
   const agentsConfig = {
     ...parseAgentsConfig({
       MCP_CALL_TIMEOUT_MS: '90000',
@@ -662,16 +680,20 @@ export async function createAgentsHarness(
     }),
     assistantNames: { en: 'Assistant', ru: 'Assistant' },
   };
+
   const sink = memorySink();
   const auditEntries: AuditRecord[] = [];
+
   const logger = createLogger({
     sinks: [sink],
     minLevel: 'debug',
   });
+
   const library = options.library ?? createLibraryDouble();
   const embeddings = options.embeddings ?? createScriptedEmbeddings();
   let embeddingVerdict = NO_EMBEDDING_MODEL;
   const fixtureProcess = await startFixtureProcess(fixture);
+
   const access = createAccessGateDouble({
     servers: options.access,
     prices: { ...TEST_MODEL_PRICES, ...options.prices },
@@ -687,6 +709,7 @@ export async function createAgentsHarness(
       ? {}
       : { contextLimits: options.contextLimits }),
   });
+
   let builder = Test.createTestingModule({
     imports: [
       ...runtimeModules(logger, databaseUrl(), runtimeConfig),
@@ -702,39 +725,48 @@ export async function createAgentsHarness(
   })
     .overrideProvider(EMBEDDING_CLIENT)
     .useValue(embeddings.client);
+
   // The real turn client is the package's default.
   if (options.turnClient !== 'real') {
     builder = builder
       .overrideProvider(AGENT_TURN_CLIENT)
       .useValue(options.model.turnClient);
   }
-  if (options.codeRunner !== undefined)
+  if (options.codeRunner !== undefined) {
     builder = builder
       .overrideProvider(CODE_RUNNER)
       .useValue(options.codeRunner);
+  }
+
   const app = await builder.compile();
   const db = app.get<Database>(DATABASE);
   // The double writes the rows of the versions it gives out through this harness's pool while it is open.
   const releaseDatabase = library.useDatabase(db);
   await addDefaultAgents(library);
   if (options.root !== undefined) await setRootRecord(library, options.root);
+
   const workers = app.get(RuntimeWorkers);
+
   const runtime: HarnessRuntime = {
     tasks: app.get(TaskControl),
     ledger: app.get(TokenLedger),
     start: () => workers.start(),
     stop: () => workers.stop(),
   };
+
   const providers = app.get(AgentsProviders);
+
   const agents: HarnessAgents = {
     mcp: app.get(McpRegistry),
     mcpAccounts: app.get(McpAccounts),
     providers,
   };
+
   const starts = app.get(StartOperations);
   const control = app.get(ControlOperations);
   const views = app.get(ViewOperations);
   const conversations = app.get(ConversationsRepository);
+
   const sessions: HarnessSessions = {
     start: (request) => starts.start({ installationId: null, ...request }),
     restart: (request) => starts.restart(request),
@@ -760,6 +792,7 @@ export async function createAgentsHarness(
     run: (agentId, ownerId) => views.run(agentId, ownerId),
     roots: ({ ownerId }) => conversations.roots(ownerId),
   };
+
   // Before `init`: the tools library closes in `onApplicationBootstrap`.
   if (options.deepAgentStarter === true) {
     app
@@ -789,24 +822,30 @@ export async function createAgentsHarness(
       }
     }
   };
+
   try {
     // First in the block: `close` below then always pairs with this open.
     await openHarnessProvider(db);
+
     // Before `init` starts the workers.
     if (firstOfTest) {
       firstOfTest = false;
       await endEarlierWork(db, runtime.tasks);
     }
+
     const sources = options.mcpServers ?? DEFAULT_SOURCES;
     if (sources.length === 0) {
-      for (const source of ALL_SOURCES)
+      for (const source of ALL_SOURCES) {
         await removeServer(agents, runName(source));
+      }
     }
+
     await registerFixtureServers(agents, fixtureProcess, sources, runName);
   } catch (error) {
     await close();
     throw error;
   }
+
   // The context's start runs the registrations of `onModuleInit`, then `onApplicationBootstrap`, which starts
   // the workers and closes the tools library.
   await app.init();
@@ -839,10 +878,12 @@ export async function closeAll(
   const closed = await Promise.allSettled(
     harnesses.map((harness) => harness.close()),
   );
+
   const failed = closed.find(
     (outcome): outcome is PromiseRejectedResult =>
       outcome.status === 'rejected',
   );
+
   if (failed) throw failed.reason;
 }
 
@@ -924,6 +965,7 @@ export function historyLines(entries: readonly AgentHistoryEntry[]): string[] {
         const tools = entry.content.toolCalls.map((call) =>
           call.server === null ? call.tool : `${call.server}/${call.tool}`,
         );
+
         return `model_answer: ${entry.content.text} [${tools.join(', ')}]`;
       }
       case 'action_call':
@@ -977,6 +1019,7 @@ export async function childNoticesOf(
       ),
     )
     .orderBy(asc(runtimeInbox.seq));
+
   return rows
     .map((row) => ({ ...row, payload: row.payload as ChildNotice['payload'] }))
     .filter((row) => row.payload.taskId === childId);
@@ -1041,15 +1084,18 @@ export function toolOutputOf(
 ): string {
   for (const message of messages) {
     if (message.role !== 'tool') continue;
+
     const result = message.results.find(
       (candidate) => candidate.toolCallId === toolCallId,
     );
+
     if (result !== undefined) {
       return typeof result.output === 'string'
         ? result.output
         : JSON.stringify(result.output);
     }
   }
+
   throw new Error(
     `The model input holds no result of call ${String(toolCallId)}`,
   );
@@ -1072,5 +1118,6 @@ export async function sessionTaskRowsOf(
     .from(conversationTasks)
     .where(eq(conversationTasks.conversationId, sessionId))
     .orderBy(asc(conversationTasks.number));
+
   return rows.map((row) => `${row.number} ${row.status} ${row.subject}`);
 }

@@ -67,6 +67,7 @@ export function mutationOf(
   program: ParseResult | null,
 ): ParseResult['mutationStatements'][number] | undefined {
   if (step?.type !== 'run' || step.refType !== 'mutation') return undefined;
+
   return program?.mutationStatements.find(
     (statement) => statement.statementId === step.statementId,
   );
@@ -76,6 +77,7 @@ export function mutationOf(
 function useNeedsChat(plan: ActionPlan | undefined): boolean {
   const { plugin, program } = useAppScreen();
   if (plugin === null || plan === undefined) return false;
+
   return (
     plugin.place.threadId === undefined &&
     plan.steps.some((step) => mutationOf(step, program) !== undefined)
@@ -122,6 +124,7 @@ function useActionRun(onSaved: () => void): ActionRun {
       let done = true;
       setBusy(true);
       setFailure(null);
+
       try {
         for (const step of steps) {
           const before = log.getState().lastCall;
@@ -136,34 +139,41 @@ function useActionRun(onSaved: () => void): ActionRun {
             done = false;
             break;
           }
+
           started.claim();
           await triggered;
           const outcome = await started.outcome;
           const call = callKindOf(started.name);
+
           const write =
             call.kind === 'store' && call.operation !== 'store_list';
-          if (isFailure(outcome))
+
+          if (isFailure(outcome)) {
             setFailure({
               ...outcome,
               statement: step.statementId,
               call: started.name,
             });
+          }
           if (outcome.kind !== 'ok') {
             done = false;
             saved &&= !write;
             break;
           }
+
           saved ||= write;
           ran ||= plugin !== null;
         }
       } finally {
         setBusy(false);
       }
+
       if (saved) {
         announcer.getState().announce('apps.control.saved');
         onSaved();
       }
       if (ran && done) announcer.getState().announce('apps.control.done');
+
       return done;
     },
   };
@@ -176,8 +186,10 @@ function useActionRun(onSaved: () => void): ActionRun {
 export const chatMessagesOf = (plan: ActionPlan): ChatMessage[] =>
   plan.steps.flatMap((step) => {
     if (step.type !== 'continue_conversation') return [];
+
     const context =
       step.context === undefined ? null : JSON.stringify(step.context);
+
     return [
       {
         message: step.message,
@@ -208,8 +220,10 @@ function useChatSend(): {
     available: send !== null,
     send: async (messages) => {
       if (send === null) return;
+
       setBusy(true);
       setFailed(false);
+
       try {
         for (const message of messages) if (!(await send(message))) return;
       } catch {
@@ -219,6 +233,7 @@ function useChatSend(): {
       } finally {
         setBusy(false);
       }
+
       announcer.getState().announce('apps.control.sentToChat');
     },
   };
@@ -271,14 +286,17 @@ export function AppForm({
   const [cleared, setCleared] = useState(0);
   const action = useActionRun(() => setCleared((count) => count + 1));
   const formRef = useRef<HTMLFormElement>(null);
+
   useEffect(() => {
     if (cleared === 0) return;
+
     formRef.current
       ?.querySelector<HTMLElement>(
         'input:not([type=hidden]), textarea, [role=combobox], button[role=checkbox]',
       )
       ?.focus();
   }, [cleared]);
+
   return (
     <FormNameContext.Provider value={name}>
       <AppFormContext.Provider value={{ action, cleared }}>
@@ -335,15 +353,18 @@ export function AppButton({
     const done = await actionRun.run(steps, (step) =>
       triggerAction(label, formName, { steps: [step] }),
     );
+
     if (toChat && done) await chat.send(messages);
+
     // Disabled while the action ran, the button or the field lost focus; a host that moved focus on (the composer)
     // keeps it.
     const button = buttonRef.current;
     if (
       button?.isConnected === true &&
       document.activeElement === document.body
-    )
+    ) {
       button.focus();
+    }
   };
 
   return (
@@ -414,9 +435,11 @@ function useFormField(clear: () => void): { busy: boolean } {
   const form = useContext(AppFormContext);
   const cleared = form?.cleared ?? 0;
   const onCleared = useEffectEvent(clear);
+
   useEffect(() => {
     if (cleared > 0) onCleared();
   }, [cleared]);
+
   return { busy: form?.action.busy ?? false };
 }
 
@@ -435,9 +458,11 @@ export function InputField<Value>({
 }) {
   // The hook's value type is conditional on the generic, so it cannot be inferred here; the binding is typed by `Value`.
   const state = useStateField(field.id, bound) as StateField<Value | null>;
+
   const { busy } = useFormField(() =>
     state.setValue(binding.value(field.kind === 'checkbox' ? false : '')),
   );
+
   const streaming = useIsStreaming();
   return (
     <FieldRow
@@ -460,13 +485,16 @@ export function NumberInput({
   bound: number;
 }) {
   const state = useStateField<number | null>(field.id, bound);
+
   const [text, setText] = useState(() =>
     state.value == null ? '' : String(state.value),
   );
+
   const { busy } = useFormField(() => {
     setText('');
     state.setValue(null);
   });
+
   const streaming = useIsStreaming();
   return (
     <FieldRow
@@ -476,6 +504,7 @@ export function NumberInput({
       disabled={streaming || busy}
       onChange={(draft) => {
         if (typeof draft !== 'string') return;
+
         setText(draft);
         state.setValue(typedNumber(draft) ?? null);
       }}
@@ -516,10 +545,12 @@ export function FilterSelect({
   const id = useId();
   const state = useStateField(label, bound as unknown);
   const disabled = useIsStreaming();
+
   const items = [
     { value: ALL, label: t('all') },
     ...options.map((option) => ({ value: option, label: option })),
   ];
+
   return (
     <div className={FILTER}>
       <FilterLabel htmlFor={id} label={label} />
@@ -562,14 +593,18 @@ export function SearchFilter({
   const disabled = useIsStreaming();
   const current = typeof state.value === 'string' ? state.value : '';
   const [text, setText] = useState(current);
+
   const commit = (next: string) => {
     if (next !== current) state.setValue(next === '' ? null : next);
   };
+
   const commitTyped = useEffectEvent(() => commit(text));
+
   useEffect(() => {
     const timer = setTimeout(commitTyped, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
   }, [text]);
+
   return (
     <div className={FILTER}>
       <FilterLabel htmlFor={id} label={label} />

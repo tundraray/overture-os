@@ -13,5 +13,6 @@ export function useOpenTarget<T>(
     setSeen(mark);
     if (mark !== null && holdsTarget(mark)) setOpen(true);
   }
+
   return [open, setOpen];
 }

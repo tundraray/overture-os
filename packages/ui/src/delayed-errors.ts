@@ -21,8 +21,10 @@ type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 function delayRefusalOf(error: unknown): SendRefusal {
   const code = threadRefusal(error)?.code;
   if (code === LibraryErrorCode.RECORD_NOT_FOUND) return 'agent_unavailable';
-  if (code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND)
+  if (code === ThreadsErrorCodeSchema.enum.THREAD_NOT_FOUND) {
     return 'conversation_closed';
+  }
+
   return 'not_accepted';
 }
 
@@ -42,12 +44,15 @@ export function delayedReasonText(
   { tools, screen }: Pick<DelayedMessage, 'tools' | 'screen'>,
 ): string {
   const [record, ...others] = chosenRecords(tools);
-  if (refusal === 'agent_unavailable' && record !== undefined)
+  if (refusal === 'agent_unavailable' && record !== undefined) {
     return others.length === 0
       ? t('delayed.reasons.agent_unavailable', { name: record.name })
       : t('delayed.reasons.one_unavailable');
-  if (refusal === 'conversation_closed' || refusal === 'interrupted')
+  }
+  if (refusal === 'conversation_closed' || refusal === 'interrupted') {
     return t(`delayed.reasons.${refusal}`);
+  }
+
   return t(
     screen === null || screen.kind === 'thread'
       ? 'delayed.reasons.not_accepted'
@@ -80,7 +85,9 @@ export function delayedActionErrorText(
 ): string | null {
   if (
     threadRefusal(error)?.code === ThreadsErrorCodeSchema.enum.DELAYED_NOT_FOUND
-  )
+  ) {
     return null;
+  }
+
   return t(action === 'send' ? 'delayed.sendFailed' : 'delayed.deleteFailed');
 }

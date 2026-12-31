@@ -40,11 +40,13 @@ export class AdminAppearanceController {
     @Req() req: AuthedRequest,
   ): Promise<AppearanceSettings> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       APPEARANCE_SETTINGS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

@@ -42,9 +42,12 @@ export function interruptActionOf(
   tree: readonly Task[],
 ): InterruptAction {
   if (agent.status !== TaskStatusSchema.enum.waiting) return 'interrupt';
+
   const asks = hasOpenQuestion(tree, agent.taskId);
-  if (agent.waitReason === WaitReasonSchema.enum.messages)
+  if (agent.waitReason === WaitReasonSchema.enum.messages) {
     return asks ? 'interrupt' : 'nothing';
+  }
+
   return agent.waitReason === WaitReasonSchema.enum.children && asks
     ? 'stop'
     : 'interrupt';

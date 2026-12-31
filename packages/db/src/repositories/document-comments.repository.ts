@@ -25,6 +25,7 @@ export class DocumentCommentsRepository {
       .innerJoin(identityUsers, eq(identityUsers.id, documentComments.authorId))
       .where(eq(documentComments.documentId, documentId))
       .orderBy(asc(documentComments.createdAt), asc(documentComments.id));
+
     return rows.map(({ comment, ...author }) => ({ ...comment, ...author }));
   }
 
@@ -34,6 +35,7 @@ export class DocumentCommentsRepository {
       .insert(documentComments)
       .values(row)
       .returning({ id: documentComments.id });
+
     return created!.id;
   }
 
@@ -63,6 +65,7 @@ export class DocumentCommentsRepository {
         ),
       )
       .returning({ id: documentComments.id });
+
     return rows.length > 0;
   }
 

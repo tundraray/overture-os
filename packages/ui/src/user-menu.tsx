@@ -54,11 +54,13 @@ export function RailUserMenu({
 }) {
   const t = useTranslations('shell.userMenu');
   const name = user === null ? null : displayName(user);
+
   const label = t('label', {
     named: name === null ? 'no' : 'yes',
     name: name ?? '',
     toConnect,
   });
+
   return (
     <DropdownMenu>
       <Tooltip>

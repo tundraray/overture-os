@@ -39,6 +39,7 @@ import { PoolProgress, useUsdAmount } from './training-parts';
 
 const CAPTION = 'text-muted-foreground text-caption';
 const TEXT = 'text-foreground text-ui whitespace-pre-wrap';
+
 const LINK =
   'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
@@ -55,7 +56,7 @@ export function RunTab({
   /** The conversation the tab is in: the chat that started the test run, or the training's own. */
   threadId: string;
 }) {
-  if (run.testRun)
+  if (run.testRun) {
     return (
       <TestRunTab
         key={run.trainingId}
@@ -63,7 +64,9 @@ export function RunTab({
         threadId={threadId}
       />
     );
+  }
   if (run.agentId === null) return <NotFound />;
+
   return (
     <TrainingTab
       key={run.trainingId}
@@ -79,11 +82,13 @@ function useRunView<T>(
   threadId: string,
 ): Resource<T> {
   const view = useResource(load, key, 'library');
+
   // A failed read keeps listening: the next live change reads again and replaces the error with the run.
   useReloadOnThreadChange(
     isHiddenFromViewer(view.error) ? null : threadId,
     view.reload,
   );
+
   return view;
 }
 
@@ -95,12 +100,15 @@ function useFocusAfterReload(
   reloaded: unknown,
 ): (find: () => HTMLElement | null) => void {
   const pending = useRef<(() => HTMLElement | null) | null>(null);
+
   useEffect(() => {
     const find = pending.current;
     if (find === null) return;
+
     pending.current = null;
     find()?.focus();
   }, [reloaded]);
+
   return (find) => {
     pending.current = find;
   };
@@ -130,6 +138,7 @@ function RunView<T>({
     );
   }
   if (view.data === undefined) return <RecordSkeleton />;
+
   return (
     <div className="flex flex-col gap-6">
       {view.error !== undefined && <TabReloadError onRetry={view.reload} />}
@@ -194,11 +203,13 @@ function TrainingTab({
   const logger = useLogger();
   const t = useTranslations('library');
   const format = useFormatter();
+
   const view = useRunView(
     () => libraryApi.training(agentId, trainingId),
     `training:${agentId}:${trainingId}`,
     trainingId,
   );
+
   // Held above the view's reads, so a re-read keeps which attempts the employee opened or closed.
   const [opened, setOpened] = useState<OpenedAttempts>({});
   // The attempt "Make active" was pressed for; it stays while the dialog closes.
@@ -214,11 +225,13 @@ function TrainingTab({
         trainingId,
         attempt.version,
       );
+
       focusAfterReload(() =>
         document.querySelector<HTMLElement>(
           `[data-attempt-heading="${attempt.number}"]`,
         ),
       );
+
       toast.success(
         t('training.activated', {
           number: attempt.number,
@@ -233,6 +246,7 @@ function TrainingTab({
         version: attempt.version,
         failure: describeApiError(cause),
       });
+
       throw cause;
     } finally {
       view.reload();
@@ -310,6 +324,7 @@ function mainButtonOf(
   summary: RoundSummary,
 ): number | null {
   if (view.status !== 'done' || summary.activated !== null) return null;
+
   const main = view.attempts.find(({ number }) => number === summary.main);
   return main?.canActivate === true ? main.number : null;
 }
@@ -364,11 +379,13 @@ function TestRunTab({
 }) {
   const t = useTranslations('library.testRun');
   const format = useFormatter();
+
   const view = useRunView(
     () => libraryApi.testRun(testRunId),
     `test-run:${testRunId}`,
     threadId,
   );
+
   return (
     <RunView view={view}>
       {(data) => (
@@ -425,6 +442,7 @@ function TestRunSummary({
 
   const judged = judgedRounds(view);
   const [single] = judged;
+
   const fixes = agentDeleted
     ? []
     : view.rounds.filter(
@@ -447,6 +465,7 @@ function TestRunSummary({
         version,
         failure: describeApiError(cause),
       });
+
       throw cause;
     } finally {
       reload();

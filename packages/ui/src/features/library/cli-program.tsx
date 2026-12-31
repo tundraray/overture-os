@@ -24,6 +24,7 @@ import { cn } from '../../utils';
 type Look = { Icon: LucideIcon; tone: string; spinning?: boolean };
 
 const NEEDS_STEP: Look = { Icon: TriangleAlertIcon, tone: 'text-warning' };
+
 const LOOK: Record<CliState['status'], Look> = {
   checking: { Icon: LoaderCircleIcon, tone: 'text-info', spinning: true },
   ready: { Icon: CircleCheckIcon, tone: 'text-success' },
@@ -90,6 +91,7 @@ function ProgramState({ executor }: { executor: CliExecutor }) {
 
 function StateWord({ state }: { state: CliState }): ReactNode {
   const t = useTranslations('chat.cli');
+
   switch (state.status) {
     case 'ready':
       return t('program.ready');
@@ -112,6 +114,7 @@ function Step({
   const t = useTranslations('chat.cli.program');
   const tFailure = useTranslations('errors.cliFailure');
   const cli = cliNameOf(executor);
+
   switch (state.status) {
     case 'checking':
       return null;

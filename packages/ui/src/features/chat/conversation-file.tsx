@@ -39,7 +39,7 @@ export const FileOpenTarget: FC<{
   const panelOpen = useStore(panel, (s) => s.open);
   const { routeOf, open, download } = useOpenFile();
   const route = routeOf(file);
-  if (route === 'download')
+  if (route === 'download') {
     return (
       <FileDownload
         href={fileContentUrl(file.id)}
@@ -50,6 +50,8 @@ export const FileOpenTarget: FC<{
         {children}
       </FileDownload>
     );
+  }
+
   return (
     <TooltipProvider>
       <Tooltip>

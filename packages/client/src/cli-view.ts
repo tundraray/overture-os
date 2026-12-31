@@ -27,6 +27,7 @@ export function cliExecutorOfRecord({
   // The plugin of a CLI has the executor's key.
   const key =
     kind === 'plugin' ? builtinKey : kind === 'agent' ? plugin?.key : null;
+
   return CliExecutorSchema.safeParse(key).data ?? null;
 }
 
@@ -41,8 +42,10 @@ const nodeOf = (
   for (const node of nodes) {
     const found =
       node.agentId === agentId ? node : nodeOf(node.children, agentId);
+
     if (found !== null) return found;
   }
+
   return null;
 };
 
@@ -62,5 +65,6 @@ export function cliExecutorOf(
 ): CliExecutor | null {
   if (view === null) return null;
   if (agentId === ownAgentId(view)) return cliOf(view)?.executor ?? null;
+
   return cliExecutorOfModel(nodeOf(view.children, agentId)?.model);
 }

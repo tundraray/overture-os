@@ -37,8 +37,10 @@ describe('lib/focus — pointer rule', () => {
       focusAfterNewChat(logger);
 
       expect(isFinePointer()).toBe(fine);
+
       const expected =
         target === 'composer' ? elements.composer : elements.pageTitle;
+
       await waitFor(() => expect(expected).toHaveFocus());
     },
   );

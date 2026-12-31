@@ -124,6 +124,7 @@ export function ThreadRowMenu({
               onClick={() => {
                 takeFocus(() => selectedPillElement() ?? false);
                 if (isMobile) setOpenMobile(false);
+
                 onOpenBeside(opener.current);
               }}
             >

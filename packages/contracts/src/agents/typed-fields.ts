@@ -33,6 +33,7 @@ export function firstRepeat(names: readonly string[]): number {
   return names.findIndex((name) => {
     const key = name.toLowerCase();
     if (seen.has(key)) return true;
+
     seen.add(key);
     return false;
   });
@@ -54,11 +55,12 @@ export function typedFieldsSchema(min: number) {
     .max(10)
     .superRefine((fields, ctx) => {
       const repeated = firstRepeat(fields.map(({ name }) => name));
-      if (repeated !== -1)
+      if (repeated !== -1) {
         ctx.addIssue({
           code: 'custom',
           path: [repeated, 'name'],
           message: 'field names repeat',
         });
+      }
     });
 }

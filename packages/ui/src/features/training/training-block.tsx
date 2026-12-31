@@ -76,19 +76,23 @@ function StartTrainingDialog({
       setGoal('');
       setError(null);
     }
+
     setOpen(next);
   };
 
   async function start(): Promise<void> {
     if (starting) return;
+
     setStarting(true);
     setError(null);
     const trimmed = goal.trim();
+
     try {
       const started = await libraryApi.startTraining(id, {
         language: locale,
         ...(trimmed !== '' && { goal: trimmed }),
       });
+
       setOpen(false);
       followUp(() => navigate(threadPath(started.trainingId)));
     } catch (cause) {
@@ -96,6 +100,7 @@ function StartTrainingDialog({
         recordId: id,
         failure: describeApiError(cause),
       });
+
       setError(describeLibraryError(tErrors, cause, { where: 'train' }).text);
       onRefused();
     } finally {
@@ -157,18 +162,22 @@ function StartTrainingDialog({
 export function TrainingBlock({ id, name, selfLearning }: TrainingBlockProps) {
   const t = useTranslations('library');
   const format = useFormatter();
+
   const state = useResource(
     () => libraryApi.trainingState(id),
     `training-state:${id}`,
     'library',
   );
+
   useReloadOnReconnect(state);
   const { panel } = useShellServices();
+
   // The training's conversation opens with its tab «Training»: put in that conversation before going there.
   const showRun = (threadId: string) => (): void =>
     panel.open(threadId, { kind: 'run' });
 
   if (state.data === undefined || !state.data.canTrain) return null;
+
   const { running, lastFinished, capUsd, attemptLimit } = state.data;
   const on = selfLearning ?? state.data.selfLearning;
   const usd = (value: number) => format.number(value, 'usd');

@@ -34,6 +34,7 @@ export function createDatabase(options: DatabaseOptions): DatabaseConnection {
     max: options.poolMax,
     connectionTimeoutMillis: options.connectionTimeoutMillis,
   });
+
   return {
     db: drizzle({ client: pool, schema }),
     pool,
@@ -54,5 +55,6 @@ export function logClientErrors(pool: pg.Pool, logger: Logger): void {
       logger.warn('database client error', { error });
     });
   });
+
   pool.on('error', () => {});
 }

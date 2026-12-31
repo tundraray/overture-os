@@ -52,14 +52,18 @@ export function AccountDialog({
       email: email.trim(),
       password,
     });
+
     createdLogin.current = user.login ?? login.trim();
   };
 
   const created = (): void => {
     onOpenChange(false);
+
     // the notice names the login only, never the password.
-    if (createdLogin.current !== null)
+    if (createdLogin.current !== null) {
       toast.success(t('created', { login: createdLogin.current }));
+    }
+
     createdLogin.current = null;
     onCreated();
   };

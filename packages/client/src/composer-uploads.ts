@@ -50,14 +50,18 @@ export function attachFiles({
 }: AttachFiles): readonly ComposerFile[] {
   const { accepted, refusal } = selectAttachments(files, maxFileMb);
   composerSeed.refuse(target, refusal);
+
   const tiles = accepted.map((file) =>
     startUpload({ composerSeed, target, uploadFile }, file),
   );
+
   composerSeed.addFiles(target, tiles);
+
   for (const tile of tiles) {
     report({ composerSeed, target, logger }, tile);
     followUpload(composerSeed, target, tile);
   }
+
   return tiles;
 }
 
@@ -71,12 +75,14 @@ function startUpload(
 ): ComposerFile {
   const key = crypto.randomUUID();
   const upload = new AbortController();
+
   const outcome = uploadFile({
     file,
     signal: upload.signal,
     onProgress: (progress) =>
       composerSeed.updateFile(target, key, { status: 'uploading', progress }),
   });
+
   return { key, file, upload, outcome, status: 'uploading', progress: 0 };
 }
 
@@ -105,14 +111,17 @@ function report(
       }),
     (error: unknown) => {
       if (isAbortError(error)) return;
+
       logger.error('[web-feed] file upload failed', {
         ...describeApiError(error),
         name: file.name,
         mediaType: file.type,
         size: file.size,
       });
-      if (isTooLarge(error))
+
+      if (isTooLarge(error)) {
         refuseTooLarge(composerSeed, target, file.name, error.limitMb);
+      }
     },
   );
 }
@@ -135,9 +144,11 @@ export function followUpload(
       }),
     (error: unknown) => {
       if (isAbortError(error)) return;
-      if (isTooLarge(error)) composerSeed.removeFile(target, tile.key);
-      else
+      if (isTooLarge(error)) {
+        composerSeed.removeFile(target, tile.key);
+      } else {
         composerSeed.updateFile(target, tile.key, { status: 'failed', error });
+      }
     },
   );
 }
@@ -154,12 +165,16 @@ export function returnMessage(
   // A field not opened here yet has its draft only in the storage: it is read before the message joins it.
   composerSeed.open(target);
   const typed = composerSeed.getState().typed.get(target) ?? '';
-  if (!holdsText(typed, text))
+  if (!holdsText(typed, text)) {
     composerSeed.type(target, beforeText(text, typed));
+  }
   if (files.length === 0) return;
+
   composerSeed.addFiles(target, files);
-  for (const tile of files)
+
+  for (const tile of files) {
     if (tile.status === 'uploading') followUpload(composerSeed, target, tile);
+  }
 }
 
 /**
@@ -171,6 +186,7 @@ export function tilesAsUploaded(
   tiles: readonly ComposerFile[],
 ): () => readonly ComposerFile[] {
   const now: (ComposerFile | null)[] = [...tiles];
+
   for (const [index, tile] of tiles.entries()) {
     tile.outcome.then(
       (summary) => {
@@ -183,6 +199,7 @@ export function tilesAsUploaded(
       },
     );
   }
+
   return () => now.filter((tile) => tile !== null);
 }
 
@@ -194,6 +211,7 @@ function refuseTooLarge(
   limitMb: number,
 ): void {
   const current = composerSeed.getState().refusals.get(target);
+
   composerSeed.refuse(target, {
     names: current?.limitMb === limitMb ? [...current.names, name] : [name],
     limitMb,

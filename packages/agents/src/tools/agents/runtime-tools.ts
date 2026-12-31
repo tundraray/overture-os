@@ -94,6 +94,7 @@ export class RuntimeTools {
     const { maxDepth } = config;
     const startDeps = { library, access, providers, audit };
     this.maxDepth = maxDepth;
+
     this.tools = [
       ...createTaskListTools({ sessionTaskRows, logger }),
       createStartAgentTool({
@@ -150,9 +151,11 @@ export function runtimeToolsOf(
   caller: Pick<ToolCaller, 'depth'>,
 ): SessionTool[] {
   const startsChildren = !childTooDeep(caller.depth, runtime.maxDepth);
+
   const tools = declaration.tools.flatMap((name) =>
     name === LIST_AGENTS_TOOL ? [name, READ_AGENT_HISTORY_TOOL] : [name],
   );
+
   return declaredTools(
     runtime.tools.filter(
       (tool) => startsChildren || !START_TOOLS.includes(tool.name),

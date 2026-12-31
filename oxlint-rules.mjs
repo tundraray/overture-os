@@ -1,6 +1,7 @@
 /** The repository's own lint rules, loaded by `.oxlintrc.json`. */
 
 import { posix } from 'node:path';
+import stylistic from '@stylistic/eslint-plugin';
 
 const LOG_METHODS = new Set(['debug', 'info', 'warn', 'error']);
 
@@ -96,7 +97,43 @@ const folderOrder = {
   },
 };
 
+const blocks = [
+  'multiline-block-like',
+  'multiline-const',
+  'multiline-let',
+  'multiline-expression',
+];
+const padding = stylistic.rules['padding-line-between-statements'];
+
+/**
+ * A blank line around every statement of several lines and after an `if`; a check may stand right under the constant it
+ * checks, and checks in a row together. Of the pairs that match, the last one decides.
+ */
+const blankLines = {
+  ...padding,
+  meta: {
+    ...padding.meta,
+    defaultOptions: [
+      { blankLine: 'always', prev: blocks, next: '*' },
+      { blankLine: 'always', prev: '*', next: blocks },
+      { blankLine: 'always', prev: 'if', next: '*' },
+      {
+        blankLine: 'any',
+        prev: ['singleline-const', 'singleline-let'],
+        next: 'if',
+      },
+      { blankLine: 'any', prev: 'if', next: 'if' },
+      { blankLine: 'any', prev: ['case', 'default'], next: '*' },
+      { blankLine: 'any', prev: '*', next: ['case', 'default'] },
+    ],
+  },
+};
+
 export default {
   meta: { name: 'overture' },
-  rules: { 'no-logging-loop': noLoggingLoop, 'folder-order': folderOrder },
+  rules: {
+    'no-logging-loop': noLoggingLoop,
+    'folder-order': folderOrder,
+    'blank-lines': blankLines,
+  },
 };

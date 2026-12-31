@@ -13,6 +13,7 @@ it.each(['constructor', 'toString', '__proto__'])(
       args: {},
       argsText: '{}',
     } as Parameters<typeof standsAlone>[1];
+
     expect(standsAlone({}, call, 'thread')).toBe(false);
   },
 );

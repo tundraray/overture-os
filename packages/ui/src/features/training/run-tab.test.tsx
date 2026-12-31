@@ -98,9 +98,11 @@ it('a fix goes by its number in the run in the summary, the tests, the changes a
       } satisfies TestRunView),
     ),
   );
+
   const services = createTestShellServices({
     openEventSource: createTestLiveSource().open,
   });
+
   const { container } = render(
     <ShellServicesContext.Provider value={services}>
       <RunTab
@@ -122,9 +124,11 @@ it('a fix goes by its number in the run in the summary, the tests, the changes a
   expect(
     await screen.findByRole('button', { name: 'Make active: Fix 1' }),
   ).toBeInTheDocument();
+
   expect(
     screen.getByRole('heading', { name: 'What fix 1 changes' }),
   ).toBeInTheDocument();
+
   expect(container).toHaveTextContent('Fix 1: 1 of 1');
   expect(container).not.toHaveTextContent(/fix 2/i);
   services.live.dispose();

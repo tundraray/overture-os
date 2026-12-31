@@ -54,23 +54,29 @@ export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
       logger.info('conversation import refused before sending', {
         bytes: file.size,
       });
+
       toast.error(importRefusal(oversized));
       return;
     }
+
     const status = toast.loading(t('status'));
+
     try {
       const thread = await apiClient.importThread(file, t('titleSuffix'));
       toast.dismiss(status);
+
       logger.info('conversation imported', {
         threadId: thread.id,
         bytes: file.size,
       });
+
       onImported(thread.id);
     } catch (error) {
       const refusal = importRefusal(error);
       const fields = { bytes: file.size, ...describeApiError(error) };
       if (refusal === null) logger.error('conversation import failed', fields);
       else logger.info('conversation import refused', fields);
+
       toast.error(refusal ?? t('failed'), { id: status });
     }
   };

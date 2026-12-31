@@ -288,6 +288,7 @@ export function mcpServerView(
     note = '',
     ...summary
   } = overrides;
+
   return McpServerViewSchema.parse({
     ...mcpServerSummary({ toolCount: tools.length, ...summary }),
     sharedTokenSet,

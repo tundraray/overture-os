@@ -45,9 +45,12 @@ export function trainingMove(facts: {
   const { training } = facts;
   if ((training.roundEnds[training.round - 1] ?? null) !== null) return 'model';
   if (facts.userMessage) return 'model';
+
   const open = openAttemptOf(training);
-  if (!facts.baseReplayed || open === undefined || open.versionId !== null)
+  if (!facts.baseReplayed || open === undefined || open.versionId !== null) {
     return 'code';
+  }
+
   return facts.proposalClosed || facts.reserveReached ? 'code' : 'model';
 }
 
@@ -76,13 +79,16 @@ export async function roundSpend(
   baseReplays: readonly BaseReplay[],
 ): Promise<RoundSpend> {
   const tree = await trainer.tasks.listTree(ctx.rootId, agentOwner(ctx));
+
   const replays = baseReplays.flatMap((replay) =>
     replay.replayId === null ? [] : runTasks(tree, replay.replayId),
   );
+
   const [spent, base] = await Promise.all([
     trainer.modelCallRows.sumTasks(runTasks(tree, ctx.taskId)),
     trainer.modelCallRows.sumTasks(replays),
   ]);
+
   return { tree, spentUsd: Number(spent), baseReplaysUsd: Number(base) };
 }
 
@@ -99,15 +105,19 @@ export async function stopRound(
 ): Promise<void> {
   const open = openAttemptOf(row);
   const dropped = open?.versionId === null ? open : undefined;
+
   await trainer.trainingRows.update(row.id, {
     roundEnds: row.roundEnds.toSpliced(row.round - 1, 1, 'stopped'),
     attempts: row.attempts.filter((attempt) => attempt !== dropped),
   });
-  if (dropped !== undefined)
+
+  if (dropped !== undefined) {
     await trainer.sessionTaskRows.write(
       row.id,
       poolWrite(pool, { deleted: attemptTaskNumbers(pool, dropped.number) }),
     );
+  }
+
   ctx.logger.info('training round stopped', {
     trainingId: row.id,
     round: row.round,

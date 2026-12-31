@@ -10,6 +10,7 @@ import {
 } from '@overture-os/contracts';
 
 const ErrorModelSchema = z.object({ model: z.string().nullable() });
+
 const SizeRefusalSchema = z.union([
   FileTooLargeErrorSchema,
   ExportTooLargeErrorSchema,
@@ -20,6 +21,7 @@ const SizeRefusalSchema = z.union([
 export function apiErrorFields(data: unknown) {
   const parsed = ApiErrorSchema.safeParse(data);
   if (!parsed.success) return undefined;
+
   const { errorCode: code, reason, message } = parsed.data;
   const model = ErrorModelSchema.safeParse(data);
   const size = SizeRefusalSchema.safeParse(data);

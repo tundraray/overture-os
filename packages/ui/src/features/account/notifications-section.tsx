@@ -60,11 +60,13 @@ export function NotificationsSection({
   currentUser: CurrentUserStore;
 }) {
   const t = useTranslations('account.notifications');
+
   const {
     canEnableNotifications,
     notifications: appNotifications,
     logger,
   } = useAppPlatform();
+
   const { notifications } = useShellServices();
   const askBrowser = useEnableNotifications();
   const language = LanguageSchema.parse(useLocale());
@@ -112,7 +114,9 @@ export function NotificationsSection({
     if (answered.permission === 'granted') {
       followConnect.current = answered.pushSupported;
       testRef.current?.focus();
-    } else focusChecked(levelRef.current);
+    } else {
+      focusChecked(levelRef.current);
+    }
   }
 
   function reconnect(): void {
@@ -136,6 +140,7 @@ export function NotificationsSection({
       logger.error('account: test notification failed', { error });
       return 'sendFailed';
     }
+
     logger.info('account: test notification shown');
     return 'sentToWindows';
   }

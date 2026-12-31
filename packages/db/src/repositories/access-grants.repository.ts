@@ -39,6 +39,7 @@ export class AccessGrantsRepository {
             inArray(accessGrants.roleId, [...roleIds]),
             eq(accessGrants.userId, userId),
           );
+
     return this.db.client.select().from(accessGrants).where(holder);
   }
 
@@ -73,6 +74,7 @@ export class AccessGrantsRepository {
     servers: readonly string[],
   ): Promise<void> {
     if (servers.length === 0) return;
+
     await this.db.client
       .delete(accessGrants)
       .where(and(holderIs(holder), onServers(servers)));
@@ -81,6 +83,7 @@ export class AccessGrantsRepository {
   /** Adds the grants as they are; the caller has removed any they would repeat. */
   async insertMany(grants: readonly NewAccessGrantRow[]): Promise<void> {
     if (grants.length === 0) return;
+
     await this.db.client.insert(accessGrants).values([...grants]);
   }
 
@@ -96,6 +99,7 @@ export class AccessGrantsRepository {
       .values(grant)
       .onConflictDoNothing()
       .returning({ id: accessGrants.id });
+
     return row?.id;
   }
 

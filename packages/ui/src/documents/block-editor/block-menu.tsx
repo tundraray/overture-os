@@ -53,8 +53,10 @@ export function BlockMenu({
       open={menuOpen}
       onOpenChange={(open) => {
         if (open || menu === null) return;
+
         blocks.closeMenu();
         if (insertBelow.current) menus.openInsert(menu.pos);
+
         insertBelow.current = false;
       }}
     >
@@ -116,6 +118,7 @@ function CommentItem({
   const action = useCommentAction();
   const node = view.state.doc.nodeAt(pos);
   if (action === null || node === null) return null;
+
   return (
     <DropdownMenuItem
       disabled={action.blocked !== null || node.textContent.trim() === ''}
@@ -147,6 +150,7 @@ function OwnItems({
 }) {
   const t = useTranslations('agents.documents.editor.blocks');
   if (kind === 'divider') return null;
+
   return (
     <>
       {isVerbatimKind(kind) ? (

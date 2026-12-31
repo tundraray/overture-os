@@ -56,9 +56,11 @@ export function DeleteThreadDialog({
   const { apiClient } = useShellServices();
   const t = useTranslations('shell.deleteDialog');
   const cancelRef = useRef<HTMLButtonElement>(null);
+
   const [agents, setAgents] = useState<{ id: string; present: boolean } | null>(
     null,
   );
+
   const readAgents = useEffectEvent(async (id: string): Promise<boolean> => {
     try {
       return (await apiClient.getThreadAgents(id)).length > 0;
@@ -67,19 +69,25 @@ export function DeleteThreadDialog({
         ...describeApiError(error),
         threadId: id,
       });
+
       return false;
     }
   });
+
   useEffect(() => {
     if (!open || threadId === undefined) return;
+
     let current = true;
+
     void readAgents(threadId).then((present) => {
       if (current) setAgents({ id: threadId, present });
     });
+
     return () => {
       current = false;
     };
   }, [open, threadId]);
+
   return (
     <AlertDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <AlertDialogContent

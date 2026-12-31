@@ -68,6 +68,7 @@ export class McpAccountsRepository {
       .select()
       .from(mcpAccounts)
       .where(accountKey(server, ownerId));
+
     return row;
   }
 
@@ -120,6 +121,7 @@ export class McpAccountsRepository {
       expiresAt: account.expiresAt,
       expiryWarning: account.expiryWarning,
     };
+
     await this.db.client
       .insert(mcpAccounts)
       .values({
@@ -164,6 +166,7 @@ export class McpAccountsRepository {
       .delete(mcpAccounts)
       .where(accountKey(server, ownerId))
       .returning();
+
     return row;
   }
 
@@ -177,6 +180,7 @@ export class McpAccountsRepository {
       .set(change)
       .where(condition)
       .returning({ server: mcpAccounts.server });
+
     return rows.length > 0;
   }
 }

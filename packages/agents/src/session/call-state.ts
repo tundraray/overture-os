@@ -64,6 +64,7 @@ export function launchedAgentIds(
 ): string[] | undefined {
   const childTaskId = call.result?.childTaskId;
   if (childTaskId !== undefined) return [childTaskId];
+
   const taskIds = call.delegation?.taskIds ?? [];
   return taskIds.length === 0 ? undefined : [...taskIds];
 }
@@ -89,6 +90,7 @@ interface Folding {
 function stateOf({ call, confirmationAsked }: Folding): ToolCallState {
   if (call.result !== null) return done;
   if (call.sentAt !== null) return sending;
+
   return confirmationAsked ? awaiting : requested;
 }
 
@@ -101,6 +103,7 @@ function stateOf({ call, confirmationAsked }: Folding): ToolCallState {
  */
 export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   const calls = new Map<string, Folding>();
+
   const open = (
     call: AnswerCall,
     origin: CallOrigin,
@@ -120,6 +123,7 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
       confirmationAsked: false,
     });
   };
+
   const update = (callId: string, change: (folding: Folding) => void): void => {
     const folding = calls.get(callId);
     if (folding !== undefined) change(folding);
@@ -128,8 +132,10 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   for (const entry of entries) {
     switch (entry.kind) {
       case 'model_answer':
-        for (const [position, call] of entry.content.toolCalls.entries())
+        for (const [position, call] of entry.content.toolCalls.entries()) {
           open(call, { kind: 'model' }, entry.seq, position);
+        }
+
         break;
       case 'procedure_operation': {
         const { call, procedureCallId, operationId } = entry.content;
@@ -139,13 +145,16 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
           procedureNameOf(parent.call.tool, parent.call.server) === null ||
           parent.call.result !== null ||
           calls.has(call.callId)
-        )
+        ) {
           break;
+        }
+
         open(
           call,
           { kind: 'procedure', procedureCallId, operationId },
           entry.seq,
         );
+
         break;
       }
       case 'action_call':
@@ -155,14 +164,18 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
         update(entry.content.callId, (folding) => {
           folding.confirmationAsked = true;
         });
+
         break;
       case 'tool_sent':
         update(entry.content.callId, (folding) => {
           const { content } = entry;
+
           const args =
             content.args === undefined ? folding.call.args : content.args;
+
           const delegation =
             content.taskIds === undefined ? null : { taskIds: content.taskIds };
+
           folding.call = {
             ...folding.call,
             args,
@@ -170,16 +183,19 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
             delegation,
           };
         });
+
         break;
       case 'tool_result':
         update(entry.content.callId, (folding) => {
           folding.call = { ...folding.call, result: entry.content };
         });
+
         break;
       default:
         break;
     }
   }
+
   return [...calls.values()].map((folding) => ({
     ...folding.call,
     state: stateOf(folding),

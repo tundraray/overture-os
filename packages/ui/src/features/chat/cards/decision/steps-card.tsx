@@ -23,6 +23,7 @@ export function StepsCard(props: WaitingCardProps) {
   const send = useDecisionSend<'approve' | 'reject', DecisionRequest>(onDecide);
   const steps = stepsOf(confirmation);
   if (steps === null) return <ActionCard {...props} />;
+
   return (
     <WaitingCard
       label={t('decision.groupAction', { tool: title })}

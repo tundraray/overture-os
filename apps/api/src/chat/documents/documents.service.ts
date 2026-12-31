@@ -122,11 +122,14 @@ export class DocumentsService {
   ): Promise<DocumentVersion> {
     const { item } = await this.access.document(viewerId, documentId, 'edit');
     const number = documentNumber(version);
+
     const found =
       number === undefined
         ? undefined
         : await this.documentRows.version(item.id, number);
+
     if (found === undefined) throw httpError('DOCUMENT_NOT_FOUND');
+
     return { ...toDocumentVersionSummary(found), text: found.text };
   }
 
@@ -154,28 +157,38 @@ export class DocumentsService {
       documentId,
       'edit',
     );
+
     if (await this.readOnly(item.rootId)) throw httpError('DOCUMENT_READ_ONLY');
+
     return this.db.transaction(async () => {
       const outcome = await write({ ...item, userId: viewerId });
       if (outcome.kind === 'no_proposal') throw httpError('PROPOSAL_NOT_FOUND');
-      if (outcome.kind === 'proposal_changed')
+      if (outcome.kind === 'proposal_changed') {
         throw httpError('PROPOSAL_CHANGED');
-      if (outcome.kind === 'changed')
+      }
+      if (outcome.kind === 'changed') {
         throw httpError('DOCUMENT_VERSION_CONFLICT');
-      if (outcome.kind === 'invalid_source')
+      }
+      if (outcome.kind === 'invalid_source') {
         throw apiError(400, 'VALIDATION_FAILED', [
           'version: the current version or a version the document never had',
         ]);
+      }
+
       const threadId = liveThreadId(item);
-      if (threadId !== null)
+      if (threadId !== null) {
         await signalChange(this.signals, {
           ownerId: item.ownerId,
           threadId,
           kind: 'documents',
         });
+      }
+
       const written = await this.documentRows.find(item.id);
-      if (written === undefined)
+      if (written === undefined) {
         throw new Error(`Document ${item.id} is gone while written`);
+      }
+
       return toDocument({ access, item: written }, false);
     });
   }

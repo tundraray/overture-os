@@ -90,6 +90,7 @@ export function TaskPane({
     setRenaming(false);
     menuRef.current?.focus();
   };
+
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-6">
       {stale && <TabReloadError text={t('loadFailed')} onRetry={onChanged} />}
@@ -172,13 +173,16 @@ type ChangeTask = (
 function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
   const tErrors = useTranslations('errors');
   const logger = useLogger();
+
   return async (patch) => {
     const durationMs = startTimer();
+
     const fields = () => ({
       taskId,
       changed: Object.keys(patch),
       durationMs: durationMs(),
     });
+
     try {
       const changed = await trackerApi.change(taskId, patch);
       logger.info('tracker: task changed', fields());
@@ -189,9 +193,11 @@ function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
         ...fields(),
         ...describeApiError(cause),
       });
+
       // A deleted task is read again: its place says that it is gone.
       if (isNotFound(cause)) onChanged();
       else toast.error(failedText(tErrors, 'save', cause));
+
       return null;
     }
   };
@@ -200,14 +206,20 @@ function useTaskChange(taskId: string, onChanged: () => void): ChangeTask {
 /** Politely says that the agent answered while the task is open. */
 function useAnnounceAnswer({ lastRun }: TrackerTaskView): void {
   const { announcer } = useShellServices();
+
   const answeredRun =
     lastRun !== null && lastRun.answer !== null ? lastRun.id : null;
+
   const known = useRef(answeredRun);
+
   useEffect(() => {
     if (known.current === answeredRun) return;
+
     known.current = answeredRun;
-    if (answeredRun !== null)
+
+    if (answeredRun !== null) {
       announcer.getState().announce('tracker.run.answered');
+    }
   }, [answeredRun, announcer]);
 }
 
@@ -240,18 +252,21 @@ function TaskMenu({
   async function resume(): Promise<void> {
     const resumed = await change({ paused: false });
     if (resumed === null) return;
-    if (resumed.nextRunAt === null) toast.warning(t('timePassed'));
-    else
+    if (resumed.nextRunAt === null) {
+      toast.warning(t('timePassed'));
+    } else {
       toast.success(
         t('resumed', {
           when: formatComingTime(format, tFormats, resumed.nextRunAt),
         }),
       );
+    }
   }
 
   async function remove(): Promise<void> {
     const durationMs = startTimer();
     const fields = () => ({ taskId: task.id, durationMs: durationMs() });
+
     try {
       await trackerApi.remove(task.id);
     } catch (cause) {
@@ -259,8 +274,10 @@ function TaskMenu({
         ...fields(),
         ...describeApiError(cause),
       });
+
       throw cause;
     }
+
     logger.info('tracker: task deleted', fields());
     toast.success(t('deleted'));
     followUp(onDeleted);
@@ -318,8 +335,10 @@ function TaskTime({ task }: { task: TrackerTaskView }) {
   const { when, agent, conversation } = task;
   const next = useNextRunText()(task);
   const repeats = repeatsText(t, when);
+
   const chosenChat =
     conversation === null || conversation.own ? null : conversation;
+
   const unusual = [
     agent?.name,
     when !== null && otherZoneLabel(when.timeZone),
@@ -332,6 +351,7 @@ function TaskTime({ task }: { task: TrackerTaskView }) {
       }),
     task.access === 'full' && t('task.fullAccess'),
   ].filter((part) => typeof part === 'string');
+
   return (
     <div className="flex flex-col gap-1 text-caption wrap-break-word text-muted-foreground tabular-nums">
       <p>

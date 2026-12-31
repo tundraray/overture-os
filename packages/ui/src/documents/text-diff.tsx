@@ -97,6 +97,7 @@ function LineText({ line, dropped }: { line: DiffLine; dropped: boolean }) {
   // An empty line keeps its height.
   if (line.text === '') return '\u00a0';
   if (line.kind === 'same') return line.text;
+
   const Mark = line.kind === 'added' ? 'ins' : 'del';
   const { underline } = LINE_LOOK[line.kind];
   return line.pieces.map((piece, at) =>
@@ -132,9 +133,11 @@ function Line({
   dropped?: boolean;
 }) {
   const t = useTranslations('common.textDiff');
+
   const { sign, look, tone } = dropped
     ? { ...LINE_LOOK[line.kind], look: '', tone: 'text-muted-foreground' }
     : LINE_LOOK[line.kind];
+
   return (
     <li
       ref={focus ? focusOnAttach : undefined}
@@ -202,18 +205,22 @@ function DiffLines({
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [justOpened, setJustOpened] = useState<string | null>(null);
   const marked = new Set<number>();
+
   const dropped = (line: DiffLine): boolean =>
     selection !== undefined &&
     line.kind !== 'same' &&
     !selection.kept.has(line.place);
+
   return (
     <ul className="flex flex-col">
       {diff.rows.map((row, index) => {
-        if (row.kind === 'same')
+        if (row.kind === 'same') {
           return <Line key={index} line={row} focus={false} font={font} />;
+        }
         if (row.kind !== 'folded') {
           const first = selection !== undefined && !marked.has(row.place);
           marked.add(row.place);
+
           const line = (
             <Line
               key={index}
@@ -223,6 +230,7 @@ function DiffLines({
               dropped={dropped(row)}
             />
           );
+
           return first
             ? [
                 <PlaceMark
@@ -235,8 +243,9 @@ function DiffLines({
               ]
             : line;
         }
+
         const key = row.lines.join('\n');
-        if (opened.has(key))
+        if (opened.has(key)) {
           return row.lines.map((text, at) => (
             <Line
               key={`${index}:${at}`}
@@ -245,6 +254,8 @@ function DiffLines({
               font={font}
             />
           ));
+        }
+
         return (
           <li key={index}>
             <Button
@@ -382,9 +393,11 @@ function DecisionRow({
   const busy = deciding !== null || choosing;
   const partial = kept !== null && kept.count < kept.total;
   const noneKept = kept?.count === 0;
+
   const press = (action: () => void) => () => {
     if (!busy) action();
   };
+
   return (
     <div className="bg-sidebar sticky -bottom-4 mt-auto -mb-4 flex flex-col gap-2 pt-2 pb-4">
       {choosing && (

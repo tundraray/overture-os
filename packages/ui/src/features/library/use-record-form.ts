@@ -122,14 +122,17 @@ export function recordFormReducer(
         phase === 'saving' ||
         phase === 'conflict' ||
         editorChanges(base, values).length > 0
-      )
+      ) {
         return state;
+      }
+
       return action.record.version === saved.version
         ? { ...settle(state, action.record, undo), phase }
         : { ...settle(state, action.record, null), phase: 'editing' };
     }
     case 'shared':
       if (state.saved === null) return state;
+
       return {
         ...state,
         saved: { ...state.saved, audience: action.audience },
@@ -147,6 +150,7 @@ export function recordFormReducer(
       // Without the saved record its version is unknown: the edit's own version goes again, and a new 409 re-reads it.
       const accepted = state.conflictSaved;
       if (accepted === null) return { ...state, phase: 'saving', error: null };
+
       return {
         ...state,
         saved: accepted,
@@ -158,12 +162,14 @@ export function recordFormReducer(
     }
     case 'takeSaved':
       if (state.conflictSaved === null) return state;
+
       return {
         ...settle(state, state.conflictSaved, state.values),
         phase: 'editing',
       };
     case 'restore':
       if (state.undo === null) return state;
+
       return { ...state, values: state.undo, undo: null };
   }
 }
@@ -183,12 +189,14 @@ export type RecordFormView = {
 
 export function recordFormView(state: RecordFormState): RecordFormView {
   const changed = editorChanges(state.base, state.values);
+
   const status: RecordFormStatus =
     state.phase === 'editing'
       ? changed.length > 0
         ? 'changed'
         : 'clean'
       : state.phase;
+
   const conflict =
     state.phase === 'conflict'
       ? {
@@ -199,6 +207,7 @@ export function recordFormView(state: RecordFormState): RecordFormView {
               : editorChanges(state.base, definitionOf(state.conflictSaved)),
         }
       : null;
+
   return { status, changed, version: state.saved?.version ?? null, conflict };
 }
 
@@ -209,6 +218,7 @@ export function useRecordForm(init: RecordFormInit) {
     init,
     initialRecordForm,
   );
+
   const view = useMemo(() => recordFormView(state), [state]);
   return { state, view, dispatch };
 }

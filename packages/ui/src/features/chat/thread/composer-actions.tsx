@@ -66,12 +66,15 @@ export function ComposerActions({
   const [promptsOpen, setPromptsOpen] = useState(false);
   const [laterOpen, setLaterOpen] = useState(false);
   const insertPrompt = useInsertAtSelection();
+
   // «This conversation» needs a conversation with messages.
   const withMessages = useFeedSelector(
     (state) => state.view?.kind === 'thread' && state.view.entries.length > 0,
     false,
   );
+
   const later = useSendLaterState(target, withMessages);
+
   // A trainer's message — a training's or a test run's — takes files and text only.
   const trainerDialog = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
@@ -150,9 +153,11 @@ function useSendLaterState(
   const empty = useAuiState((s) => s.composer.text.trim() === '');
   if (isNewChatTarget(target) || !withMessages) return 'noMessages';
   if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
-  if (tiles?.some((tile) => tile.status !== 'uploaded') === true)
+  if (tiles?.some((tile) => tile.status !== 'uploaded') === true) {
     return 'uploading';
+  }
   if (empty && (tiles?.length ?? 0) === 0) return 'noText';
+
   return 'hint';
 }
 
@@ -164,6 +169,7 @@ function useInsertAtSelection(): (text: string) => void {
   const aui = useAui();
   const { announcer } = useShellServices();
   const target = useComposerFocusTarget();
+
   return (text) => {
     const field = shellTargetElement(target);
     const current = aui.composer.getState().text;

@@ -25,6 +25,7 @@ it.each([
   '%s+B in the text leaves the sidebar alone and elsewhere toggles it',
   async (_key, modifier) => {
     const editor = await openEditor('```js\ncode\n```\n');
+
     render(
       <SidebarProvider defaultOpen defaultWidth={260}>
         <SidebarState />
@@ -32,6 +33,7 @@ it.each([
       </SidebarProvider>,
       { wrapper: ShellServicesProvider },
     );
+
     const press = { code: 'KeyB', key: 'b', keyCode: 66, ...modifier };
 
     fireEvent.keyDown(editor.view.dom, press);

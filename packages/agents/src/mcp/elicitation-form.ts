@@ -64,11 +64,12 @@ function optionsOf(property: PrimitiveSchemaDefinition): ListOption[] | null {
         }))
       : items.enum.map((value) => ({ value, label: value }));
   }
-  if ('oneOf' in property)
+  if ('oneOf' in property) {
     return property.oneOf.map((option) => ({
       value: option.const,
       label: option.title,
     }));
+  }
   if ('enum' in property) {
     const names = 'enumNames' in property ? property.enumNames : undefined;
     return property.enum.map((value, index) => ({
@@ -76,6 +77,7 @@ function optionsOf(property: PrimitiveSchemaDefinition): ListOption[] | null {
       label: names?.[index] ?? value,
     }));
   }
+
   return null;
 }
 
@@ -102,11 +104,13 @@ function fieldOf(
       : {}),
     required,
   };
+
   const options = optionsOf(property);
   if (options !== null) {
     if (options.length > FORM_SELECT_OPTIONS_MAX) return 'too_many_options';
+
     const labels = options.map((option) => option.label);
-    if (property.type === 'array')
+    if (property.type === 'array') {
       return {
         kind: 'select',
         ...common,
@@ -116,6 +120,8 @@ function fieldOf(
         maxSelected: atLeastOne(property.maxItems),
         default: property.default?.map((value) => labelOf(options, value)),
       };
+    }
+
     const single = property.default as string | undefined;
     return {
       kind: 'select',
@@ -124,6 +130,7 @@ function fieldOf(
       default: single === undefined ? undefined : [labelOf(options, single)],
     };
   }
+
   switch (property.type) {
     case 'boolean':
       return { kind: 'checkbox', ...common, default: property.default };
@@ -138,8 +145,9 @@ function fieldOf(
         default: property.default,
       };
     case 'string':
-      if (!('format' in property) || property.format === undefined)
+      if (!('format' in property) || property.format === undefined) {
         return textField(common, property);
+      }
       if (property.format === 'date' || property.format === 'date-time') {
         const withTime = property.format === 'date-time';
         return {
@@ -149,6 +157,7 @@ function fieldOf(
           default: property.default?.slice(0, withTime ? 16 : 10),
         };
       }
+
       return textField(common, property);
     default:
       return 'unsupported_property';
@@ -185,20 +194,26 @@ export function elicitationForm(
   title: string,
 ): ElicitationForm {
   const entries = Object.entries(schema.properties);
-  if (entries.length > FORM_FIELDS_MAX)
+  if (entries.length > FORM_FIELDS_MAX) {
     return {
       kind: 'refused',
       reason: 'too_many_fields',
       detail: `${entries.length} properties`,
     };
+  }
+
   const required = new Set(schema.required ?? []);
   const fields: FieldDraft[] = [];
+
   for (const [id, property] of entries) {
     const field = fieldOf(id, property, required.has(id));
-    if (typeof field === 'string')
+    if (typeof field === 'string') {
       return { kind: 'refused', reason: field, detail: `property ${id}` };
+    }
+
     fields.push(field);
   }
+
   const parsed = FormSchema.safeParse({
     steps: [
       {
@@ -210,6 +225,7 @@ export function elicitationForm(
       },
     ],
   });
+
   return parsed.success
     ? { kind: 'form', form: parsed.data }
     : {
@@ -230,9 +246,11 @@ function elicitationContent(
   answers: FormAnswers,
 ): NonNullable<ElicitResult['content']> {
   const content: NonNullable<ElicitResult['content']> = {};
+
   for (const [id, property] of Object.entries(schema.properties)) {
     const value = answers.values[id];
     if (isFormValueEmpty(value)) continue;
+
     const options = optionsOf(property);
     if (options !== null && Array.isArray(value)) {
       const values = value.map((label) => optionValue(options, label));
@@ -240,19 +258,23 @@ function elicitationContent(
       content[id] = property.type === 'array' ? values : values.join('');
       continue;
     }
+
     content[id] =
       'format' in property && property.format === 'date-time'
         ? `${String(value)}:00Z`
         : (value as string | number | boolean);
   }
+
   return content;
 }
 
 /** A label of the answers is one of the form's: they passed its check (`formViolations`) before they were saved. */
 function optionValue(options: readonly ListOption[], label: string): string {
   const option = options.find((candidate) => candidate.label === label);
-  if (option === undefined)
+  if (option === undefined) {
     throw new Error(`the answer "${label}" is none of the form's options`);
+  }
+
   return option.value;
 }
 
@@ -275,6 +297,7 @@ export function elicitResultOf(
   schema: RequestedSchema,
 ): ElicitResult {
   if (question.status !== 'completed') return CANCEL;
+
   const decision = ElicitationDecisionSchema.parse(question.result);
   return decision.approve
     ? {

@@ -10,8 +10,8 @@ import {
   type TextRange,
 } from './formula-ranges';
 
-const FIRST_MARK = 0xe900;
-const LAST_MARK = 0xf8ff;
+const FIRST_MARK = 0xe9_00;
+const LAST_MARK = 0xf8_ff;
 
 /** Whether the text holds the character, as it is or as its number: `&#xE900;` or `&#59648;`. */
 const holds = (text: string, code: number): boolean =>
@@ -20,8 +20,10 @@ const holds = (text: string, code: number): boolean =>
 
 /** A character of the private use area that the text does not hold, so whatever starts with it is a stand-in. */
 function freeMark(text: string): string {
-  for (let code = FIRST_MARK; code <= LAST_MARK; code++)
+  for (let code = FIRST_MARK; code <= LAST_MARK; code++) {
     if (!holds(text, code)) return String.fromCharCode(code);
+  }
+
   throw new Error('the text holds every mark of a stand-in');
 }
 
@@ -31,13 +33,15 @@ function freeMark(text: string): string {
  */
 const standIn = (mark: string, index: number, length: number): string =>
   mark +
-  String.fromCharCode(0xe100 + (index >> 10), 0xe500 + (index & 1023)) +
+  String.fromCharCode(0xe1_00 + (index >> 10), 0xe5_00 + (index & 1023)) +
   '\uE001'.repeat(length - 3);
+
 /** The start of each stand-in; its length is its formula's. */
 const standIns = (mark: string): RegExp =>
   new RegExp(`${mark}([\uE100-\uE4FF])([\uE500-\uE8FF])`, 'g');
+
 const numberOf = (match: readonly string[]): number =>
-  ((match[1].charCodeAt(0) - 0xe100) << 10) + match[2].charCodeAt(0) - 0xe500;
+  ((match[1].charCodeAt(0) - 0xe1_00) << 10) + match[2].charCodeAt(0) - 0xe5_00;
 
 /** The source of a range without the quote marks and the indent its later lines repeat from the block around it. */
 function sourceOf(text: string, range: TextRange, blockFrom: number): string {
@@ -55,15 +59,18 @@ function withVerbatimNodes(
   mark: string,
 ): SourceNode {
   const pattern = standIns(mark);
+
   /** A value cut at its formulas: the text between them and the place of each in the source. */
   const cut = (value: string): (string | TextRange)[] => {
     const parts: (string | TextRange)[] = [];
     let at = 0;
+
     for (const match of value.matchAll(pattern)) {
       const range = formulas[numberOf(match)];
       parts.push(value.slice(at, match.index), range);
       at = match.index + range.to - range.from;
     }
+
     return [...parts, value.slice(at)].filter((part) => part !== '');
   };
 
@@ -87,6 +94,7 @@ function withVerbatimNodes(
       // A text without formulas keeps its place in the source.
       return parts.length > 1 || parts[0]?.type === 'formula' ? parts : [node];
     }
+
     return [
       {
         ...node,
@@ -105,12 +113,13 @@ function withVerbatimNodes(
     if (
       node.type === 'html' ||
       (node.type === 'code' && DRAWN_LANGUAGES.has(node.lang ?? ''))
-    )
+    ) {
       return {
         type: 'verbatim',
         raw: sourceOf(text, range, range.from),
         position: node.position,
       };
+    }
     if (
       node.type === 'paragraph' ||
       node.type === 'heading' ||
@@ -119,11 +128,13 @@ function withVerbatimNodes(
       const children = (node.children ?? []).flatMap((child) =>
         inline(child, range.from),
       );
+
       const only = children.length === 1 ? children[0] : undefined;
       return node.type === 'paragraph' && only?.type === 'formula'
         ? { type: 'verbatim', raw: only.raw, position: node.position }
         : { ...node, children };
     }
+
     return node.children === undefined
       ? node
       : { ...node, children: node.children.map(block) };
@@ -142,22 +153,29 @@ export const verbatimSource = $remark(
   () =>
     function () {
       const read = this.parser;
-      if (read === undefined)
+      if (read === undefined) {
         throw new Error('verbatimSource needs the Markdown parser before it');
+      }
+
       this.parser = (text, file) => {
         const tree: SourceNode = read(text, file);
         const formulas = formulaRanges(text, tree);
         const mark = freeMark(text);
-        if (formulas.length === 0)
+        if (formulas.length === 0) {
           return withVerbatimNodes(tree, text, [], mark);
+        }
+
         let masked = '';
         let from = 0;
+
         for (const [index, range] of formulas.entries()) {
           masked +=
             text.slice(from, range.from) +
             standIn(mark, index, range.to - range.from);
+
           from = range.to;
         }
+
         masked += text.slice(from);
         return withVerbatimNodes(read(masked, file), text, formulas, mark);
       };
@@ -196,6 +214,7 @@ export const verbatimSchema = $nodeSchema('verbatim', () => ({
     // needs an empty line there, which an `html` node gets.
     runner: (state, node) => {
       const { raw } = node.attrs;
+
       state.addNode(
         /^(?:`{3}|~{3})/.test(raw) ? DRAWN_CODE : 'html',
         undefined,

@@ -108,6 +108,7 @@ const assessed = (critical: string[]) => ({
   quality: 3,
   reason: 'Checked',
 });
+
 const pair = (answer: ViewAttempt['pairs'][number]['attempt']) => ({
   base: assessed([]),
   attempt: answer,

@@ -71,18 +71,22 @@ function useCaptionHeight(
 ): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
+
   useLayoutEffect(() => {
     const row = ref.current;
     if (!measured || row === null) return;
+
     const measure = (): void =>
       setHeight(
         row.offsetHeight + Number.parseFloat(getComputedStyle(row).marginTop),
       );
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();
   }, [measured]);
+
   return [ref, height];
 }
 
@@ -135,8 +139,10 @@ function applyMessage(
       Math.max(Math.ceil(message.height), MIN_HEIGHT),
       maxHeight,
     );
+
     return { ...frame, height, settled: frame.height !== null };
   }
+
   return { ...frame, error: message.message };
 }
 
@@ -178,8 +184,10 @@ function VisualizationBlock({
   const t = useTranslations('chat.inlineVis');
   const place = useContext(VisualizationPlaceContext);
   const inTab = place.kind === 'tab';
+
   const openInPanel =
     place.kind === 'answer' && offsets !== null ? place.open : null;
+
   const { code } = codeBlock;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
@@ -188,20 +196,25 @@ function VisualizationBlock({
   // Built once per code; a late result for a code that changed, or after unmount, is dropped.
   useEffect(() => {
     if (writing) return;
+
     let current = true;
+
     buildFrameDocument(code, readThemeTokens()).then(
       (srcdoc) => {
-        if (current)
+        if (current) {
           setFrame({ code, srcdoc, height: null, settled: false, error: null });
+        }
       },
       (error: unknown) => {
-        if (current)
+        if (current) {
           setFrame({
             code,
             buildError: String(error).slice(0, ERROR_TEXT_LIMIT),
           });
+        }
       },
     );
+
     return () => {
       current = false;
     };
@@ -213,16 +226,20 @@ function VisualizationBlock({
   // Only the window of this frame is heard, and every field is data.
   useEffect(() => {
     if (srcdoc === null) return;
+
     const onMessage = (event: MessageEvent) => {
       if (event.source !== iframeRef.current?.contentWindow) return;
+
       const message = readFrameMessage(event.data);
       if (message === null) return;
       if (message.type === 'link') {
         const offered = offeredAddressOf(message.href);
         // Unsafe addresses and anchors open nothing; one offered while the dialog is open is dropped.
         if (offered !== null) setAddress((current) => current ?? offered);
+
         return;
       }
+
       setFrame((previous) =>
         previous !== null && 'srcdoc' in previous && previous.srcdoc === srcdoc
           ? applyMessage(
@@ -233,6 +250,7 @@ function VisualizationBlock({
           : previous,
       );
     };
+
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [srcdoc, inTab]);
@@ -240,6 +258,7 @@ function VisualizationBlock({
   // New theme, mode or contrast values go to the page without restarting it.
   useEffect(() => {
     if (srcdoc === null) return;
+
     return subscribeThemeChange(() => sendTokens(iframeRef.current));
   }, [srcdoc]);
 
@@ -251,17 +270,23 @@ function VisualizationBlock({
         : shown.error === null
           ? null
           : { before: shown.height === null, text: shown.error };
+
   const failedBefore = failure?.before === true;
   const failedText = failure?.text ?? null;
 
   const announcedStages = useRef(new Set<boolean>());
+
   useEffect(() => {
-    if (failedText === null || announcedStages.current.has(failedBefore))
+    if (failedText === null || announcedStages.current.has(failedBefore)) {
       return;
+    }
+
     announcedStages.current.add(failedBefore);
+
     logger.error('inline-vis: page error', {
       stage: failedBefore ? 'before-render' : 'after-render',
     });
+
     const { announce } = announcer.getState();
     if (failedBefore) announce('chat.inlineVis.failed');
     else announce('chat.inlineVis.failedAfter', { text: failedText });
@@ -298,11 +323,13 @@ function VisualizationBlock({
           srcDoc={visualizationFrame ? undefined : srcdoc}
           key={srcdoc}
           onLoad={({ currentTarget: frame }) => {
-            if (visualizationFrame)
+            if (visualizationFrame) {
               frame.contentWindow?.postMessage(
                 { type: 'visualization-document', html: srcdoc },
                 '*',
               );
+            }
+
             sendTokens(frame);
           }}
           style={{
@@ -411,6 +438,7 @@ const InlineVisualization: FC<SyntaxHighlighterProps> = ({
       />
     );
   }
+
   return (
     <VisualizationBlock
       node={node}

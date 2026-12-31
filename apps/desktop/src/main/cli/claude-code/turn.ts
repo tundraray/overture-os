@@ -64,15 +64,18 @@ const written = (content: Content): Written => ({ id: randomUUID(), content });
 /** Leads the program through one turn. */
 export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   const { session, saveSession, logger } = run;
+
   const first: Written[] = run.compact
     ? [written('/compact')]
     : (await Promise.all(run.messages.map(contentOf))).map(written);
+
   const options = optionsOf(run);
 
   const translator = openTranslator({
     ...run,
     signInsShown: session?.signInsShown ?? [],
   });
+
   const turnEnd = openTurnEnd();
   const input = new PassThrough({ objectMode: true });
   /** The messages given to the running turn that the program has not read yet. */
@@ -83,12 +86,14 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
 
   function give({ id, content }: Written): void {
     turnEnd.give(id);
+
     const message: SDKUserMessage = {
       type: 'user',
       message: { role: 'user', content },
       parent_tool_use_id: null,
       uuid: id,
     };
+
     input.write(message);
   }
 
@@ -109,11 +114,14 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
 
   /** The number the program itself has given: one it has not opened could not be continued. */
   let known = session;
+
   function remember(now: CliSession): void {
     const isKnown =
       known?.id === now.id &&
       known.signInsShown.length === now.signInsShown.length;
+
     if (isKnown) return;
+
     known = now;
     saved = saved.then(() => saveSession(now));
     // A failure is told at the end of the turn.
@@ -121,26 +129,28 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
   }
 
   function log(message: ProgramMessage): void {
-    if (message.type === 'result')
+    if (message.type === 'result') {
       logger.info('claude code reported', {
         subtype: message.subtype,
         isError: message.is_error,
         turns: message.num_turns,
         durationMs: message.duration_ms,
       });
-    else if (message.type !== 'system') return;
-    else if (message.subtype === 'init')
+    } else if (message.type !== 'system') {
+      return;
+    } else if (message.subtype === 'init') {
       logger.info('claude code answering', {
         permissionMode: message.permissionMode,
         model: message.model,
         mcpServers: message.mcp_servers.length,
       });
-    else if (message.subtype === 'api_retry')
+    } else if (message.subtype === 'api_retry') {
       logger.info('claude code retries', {
         attempt: message.attempt,
         status: message.error_status,
         error: message.error,
       });
+    }
   }
 
   function read(id: string): void {
@@ -150,27 +160,34 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
 
   function take(message: ProgramMessage): CliEnd | undefined {
     log(message);
+
     if (message.type === 'command_lifecycle') {
       if (message.state === 'started') read(message.command_uuid);
     } else {
       translator.take(message);
-      if (message.type === 'result')
+
+      if (message.type === 'result') {
         for (const id of message.user_message_uuids ?? []) read(id);
-      if (message.type === 'system' && message.subtype === 'init')
+      }
+      if (message.type === 'system' && message.subtype === 'init') {
         remember({
           ...known,
           id: message.session_id,
           signInsShown: translator.signInsShown(),
         });
+      }
     }
+
     return turnEnd.take(message);
   }
 
   const over = Promise.withResolvers<CliEnd>();
+
   const end = over.promise.then(async (own) => {
     await saved;
     return own;
   });
+
   // The caller hears of a failure; the turn may also break before it is handed over.
   end.catch(() => {});
 
@@ -186,6 +203,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
       for await (const message of query) {
         const own = isOver ? undefined : take(message);
         if (!own) continue;
+
         finish(own.outcome);
         over.resolve(own);
       }
@@ -194,11 +212,14 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
         errorName: (error as Error).name,
       });
     }
+
     if (isOver) return;
+
     await delay(LAST_WORDS_MS);
     finish('lost');
     const detail = lastWords();
     logger.error('claude code has gone', { hasLastWords: detail !== '' });
+
     over.reject(
       new CliError({ reason: 'cli_failed', ...(detail !== '' && { detail }) }),
     );
@@ -206,6 +227,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
 
   void follow().catch(over.reject);
   for (const message of first) give(message);
+
   await Promise.race([
     query.initializationResult(),
     // A program that has ended already tells its reason better than the lost answer does.
@@ -217,6 +239,7 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
     async send(message) {
       const ready = written(await contentOf(message));
       if (isOver || isInterrupted) return 'ended';
+
       const { promise, resolve } = Promise.withResolvers<'taken' | 'ended'>();
       unread.set(ready.id, resolve);
       give(ready);
@@ -226,10 +249,12 @@ export async function startTurn(run: CliTurnRun): Promise<CliRunning> {
       isInterrupted = true;
       translator.interrupt();
       turnEnd.interrupt();
+
       // The published types leave out the option: without it a message still unread starts one more answer.
       const program: {
         interrupt: (options: { cancelQueued: true }) => Promise<unknown>;
       } = query;
+
       await program.interrupt({ cancelQueued: true });
     },
   };

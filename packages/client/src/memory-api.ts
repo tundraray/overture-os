@@ -16,10 +16,12 @@ import { models } from './threads-api-client';
  */
 export function createFeedModelsRead(): () => Promise<MyModels> {
   let inFlight: Promise<MyModels> | null = null;
+
   return () => {
     inFlight ??= models().finally(() => {
       inFlight = null;
     });
+
     return inFlight;
   };
 }

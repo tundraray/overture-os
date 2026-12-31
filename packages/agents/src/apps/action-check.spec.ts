@@ -18,6 +18,7 @@ const READ: PluginAction = {
   changes: false,
   executor: 'server',
 };
+
 const CHANGE: PluginAction = {
   name: 'add_note',
   title: 'Add note',
@@ -26,21 +27,26 @@ const CHANGE: PluginAction = {
   changes: true,
   executor: 'server',
 };
+
 const PLUGIN: NonNullable<RecordHeader['pluginActions']> = {
   key: 'project_folder',
   pluginName: 'Project folder',
   actions: [READ, CHANGE],
 };
+
 const NOTE = { text: 'Buy paper' };
 
 /** The tools of the plugin's actions; the app is gone for the user when one of them is launched. */
 function actionTools() {
   let runs = 0;
+
   const run = () => {
     runs += 1;
     return Promise.resolve({ kind: 'value' as const, value: 'done' });
   };
+
   const notRun = () => Promise.reject(new Error('not run by these tests'));
+
   const tools = new PluginActionTools(
     { launch: notRun, runInTab: notRun },
     { resolve: () => Promise.resolve(null) },
@@ -50,6 +56,7 @@ function actionTools() {
     { read: notRun },
     (text) => text,
   ).toolsOf('app-1', PLUGIN);
+
   return { tools, runs: () => runs };
 }
 
@@ -63,6 +70,7 @@ const model = (
   planMode: false,
   ...facts,
 });
+
 const refused = (reason: string) => ({ kind: 'refuse', reason });
 
 // Red if an action runs after its plugin is off or in a closed project, a task that may only read changes data, or
@@ -144,7 +152,9 @@ it.each<
       pluginOn ? actionTools().tools : [],
       pluginOn ? [{ pluginActions: PLUGIN }] : [],
     );
+
     if (named === undefined) throw new Error('the name spells no action');
+
     expect(
       checkAction({ tool: named.tool, projectOpen, args, source }),
     ).toMatchObject(expected);

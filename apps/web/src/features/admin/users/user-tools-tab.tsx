@@ -70,8 +70,10 @@ function personalPickStart(
   tools: readonly LevelTool[] | null,
   from: UserLevel,
 ): Marks {
-  if (from === 'denied')
+  if (from === 'denied') {
     return (tools ?? []).map((tool) => ({ tool: tool.name, effect: 'deny' }));
+  }
+
   return rolePickStart(tools, from).map((tool) => ({ tool, effect: 'allow' }));
 }
 
@@ -97,6 +99,7 @@ export function useUserLevels(userId: string): UserLevelsState {
     () => adminApi.users.levels(userId),
     `user-levels:${userId}`,
   );
+
   const { shown, draft } = useLevelDraft<UserLevels, UserLevel, Marks>({
     read: read.data,
     rowsOf,
@@ -118,6 +121,7 @@ export function useUserLevels(userId: string): UserLevelsState {
       }),
     logEvent: 'admin: user levels',
   });
+
   return { read, shown, draft };
 }
 
@@ -146,9 +150,11 @@ function userGives(
   value: UserLevelValue,
 ): { n: number; total: number } | null {
   if (server.status !== 'enabled' || server.tools === null) return null;
+
   const n = server.tools.filter(
     (tool) => coverageOf(server, superAdmin, value, tool).state === 'available',
   ).length;
+
   return n === 0 ? null : { n, total: server.tools.length };
 }
 
@@ -165,9 +171,10 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   const { read, shown } = levels;
   const caption = t('caption', { name: userName });
 
-  if (read.status === 'error' && shown === undefined)
+  if (read.status === 'error' && shown === undefined) {
     return <LoadError message={t('loadFailed')} onRetry={read.reload} />;
-  if (shown === undefined)
+  }
+  if (shown === undefined) {
     return (
       <DataTable
         caption={caption}
@@ -180,7 +187,8 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
         state={{ status: 'loading' }}
       />
     );
-  if (shown.servers.length === 0)
+  }
+  if (shown.servers.length === 0) {
     return (
       <NoServers
         title={t('noServers')}
@@ -188,6 +196,8 @@ export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
         link={t('noServersLink')}
       />
     );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {shown.superAdmin && (
@@ -266,9 +276,11 @@ function useSourceName(
 ): (source: AccessSource) => string {
   const t = useTranslations('admin.levels.from');
   const locale = useLocale();
+
   return (source) => {
     if (source.kind === 'super_admin') return t('superAdmin');
     if (source.kind === 'personal') return t('personal');
+
     const role = server.roles.find((entry) => entry.id === source.roleId);
     return role === undefined ? '' : builtinRoleName(role.name, locale);
   };
@@ -290,6 +302,7 @@ function AccessFrom({
   const t = useTranslations('admin.levels');
   const locale = useLocale();
   const levelName = useLevelName();
+
   const parts = superAdmin
     ? [t('from.superAdmin')]
     : [
@@ -303,9 +316,12 @@ function AccessFrom({
           ? []
           : [t('from.personal')]),
       ];
+
   const denied = !superAdmin && value.level === 'denied';
-  if (parts.length === 0 && !denied)
+  if (parts.length === 0 && !denied) {
     return <span className="text-ui">{t('nothing')}</span>;
+  }
+
   // A line breaks between the sources only; a source longer than the column is cut with an ellipsis.
   return (
     <span
@@ -343,6 +359,7 @@ function ServerTools({
   onMarksChange: (marks: Marks) => void;
 }) {
   const sourceName = useSourceName(server);
+
   const accessOf = (tool: LevelTool): ToolAccess => {
     const { state, sources } = coverageOf(server, superAdmin, value, tool);
     return {
@@ -350,6 +367,7 @@ function ServerTools({
       from: sources.length === 0 ? null : sources.map(sourceName).join(' · '),
     };
   };
+
   return (
     <PersonalToolPicker
       {...slot}

@@ -122,6 +122,7 @@ export function SelectionBar({
     setBusy(false);
     report(action, targets, failed);
     if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
+
     onClear();
   };
 
@@ -130,6 +131,7 @@ export function SelectionBar({
     const failed = archived.length - restored.length;
     report('restore', archived, failed);
     if (failed > 0) toast.error(t('selection.changeFailed', { count: failed }));
+
     const first = restored[0];
     if (first !== undefined) onRestored(first);
   };
@@ -143,10 +145,12 @@ export function SelectionBar({
     const failed = entries.length - archived.length;
     report('archive', entries, failed);
     onClear();
+
     if (archived.length === 0) {
       toast.error(t('selection.changeFailed', { count: failed }));
       return;
     }
+
     toast(t('selection.archived', { count: archived.length }), {
       description:
         failed > 0 ? t('selection.changeFailed', { count: failed }) : undefined,
@@ -225,6 +229,7 @@ export function SelectionBar({
         onOpenChange={setConfirmDelete}
         onConfirm={() => {
           const afterRemoval = onRemoving(entries);
+
           void run('delete', entries, async () => {
             const failed = await actions.delete(entries);
             afterRemoval(entries.length - failed);
@@ -300,11 +305,13 @@ function DeleteSelectedDialog({
   const t = useTranslations('shell');
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmed = useRef(false);
+
   const returnFocus = (): boolean => {
     const cancelled = !confirmed.current;
     confirmed.current = false;
     return cancelled;
   };
+
   return (
     <AlertDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
       <AlertDialogContent initialFocus={cancelRef} finalFocus={returnFocus}>

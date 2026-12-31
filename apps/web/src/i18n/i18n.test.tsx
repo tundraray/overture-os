@@ -62,12 +62,14 @@ function englishLeaks(
   words: readonly string[] = [...STOP_LIST, ...SCAFFOLD_WORDS],
 ): string[] {
   const texts = [document.body.textContent ?? ''];
+
   for (const element of document.body.querySelectorAll('*')) {
     for (const attribute of ANNOUNCED_ATTRIBUTES) {
       const value = element.getAttribute(attribute);
       if (value) texts.push(value);
     }
   }
+
   return words.filter((word) =>
     texts.some((text) => new RegExp(`\\b${word}\\b`).test(text)),
   );
@@ -133,6 +135,7 @@ function ThreadHarness({
 describe('Scaffold localisation: key screens carry no English strings', () => {
   it('new chat and the conversation menus', async () => {
     const user = userEvent.setup();
+
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -142,13 +145,17 @@ describe('Scaffold localisation: key screens carry no English strings', () => {
     );
 
     renderWithRuntime({ pathname: '/', locale: 'ru' });
+
     const history = await screen.findByRole('navigation', {
       name: 'История чатов',
     });
+
     await within(history).findByRole('link', { name: /Чат A/ });
+
     expect(
       screen.getByRole('textbox', { name: 'Сообщение' }),
     ).toBeInTheDocument();
+
     expect(englishLeaks()).toEqual([]);
 
     await user.click(
@@ -156,9 +163,11 @@ describe('Scaffold localisation: key screens carry no English strings', () => {
         name: 'Действия с чатом «Чат A»',
       }),
     );
+
     expect(
       await screen.findByRole('menuitem', { name: 'Удалить' }),
     ).toBeInTheDocument();
+
     expect(englishLeaks()).toEqual([]);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
@@ -168,15 +177,18 @@ describe('Scaffold localisation: key screens carry no English strings', () => {
         name: 'Меню пользователя Anna Smith',
       }),
     );
+
     expect(
       await screen.findByRole('menuitemradio', { name: 'Системный' }),
     ).toBeInTheDocument();
+
     expect(englishLeaks()).toEqual([]);
   });
 
   it('a conversation with reasoning, tools, a tool error — at rest and while a reply streams', async () => {
     const user = userEvent.setup();
     const gate = createGate();
+
     const adapter: ChatModelAdapter = {
       async run() {
         await gate.wait;
@@ -189,23 +201,29 @@ describe('Scaffold localisation: key screens carry no English strings', () => {
     const reply = screen
       .getByText('Итог — 42.')
       .closest<HTMLElement>('[data-role="assistant"]');
+
     expect(reply).not.toBeNull();
     if (reply === null) return;
+
     // The reply's reasoning and calls fold into one chain of thought; opened, it shows them in Russian too.
     await user.click(
       within(reply).getByRole('button', {
         name: '2 вызова инструментов · 1 с ошибкой',
       }),
     );
+
     expect(
       await within(reply).findByRole('button', { name: /^Рассуждения/ }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('button', { name: 'К последнему сообщению' }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('button', { name: 'Отправить' }),
     ).toBeInTheDocument();
+
     expect(englishLeaks()).toEqual([]);
 
     await user.click(
@@ -213,15 +231,18 @@ describe('Scaffold localisation: key screens carry no English strings', () => {
         name: /^sum: ошибка инструмента/,
       }),
     );
+
     expect(
       await within(reply).findByRole('region', { name: 'Аргументы' }),
     ).toBeInTheDocument();
+
     expect(englishLeaks()).toEqual([]);
 
     await user.type(
       screen.getByRole('textbox', { name: 'Сообщение' }),
       'Ещё раз{Enter}',
     );
+
     expect(await screen.findByText('Ещё раз')).toBeInTheDocument();
     expect(englishLeaks()).toEqual([]);
 

@@ -58,6 +58,7 @@ const RECOMMENDATIONS: readonly Recommendation[] = [
 const cheaper = (outcome: AttemptOutcome): boolean => {
   const { attempt, base } = outcome;
   if (attempt.costPerSolved === null) return false;
+
   // A base that solved nothing loses on cost to any attempt that solved a task.
   return (
     base.costPerSolved === null ||
@@ -108,8 +109,10 @@ const stopped = (roundEnd: RoundEnd | null, status: TrainingStatus): boolean =>
 /** Solved tasks until the training's spend is saved by the cost recommendation; whole tasks, rounded up. */
 function paybackOf(outcome: AttemptOutcome, spentUsd: number): number | null {
   const { attempt, base } = outcome;
-  if (attempt.costPerSolved === null || base.costPerSolved === null)
+  if (attempt.costPerSolved === null || base.costPerSolved === null) {
     return null;
+  }
+
   return Math.ceil(
     spentUsd / (base.costPerSolved - attempt.costPerSolved) - EPSILON,
   );
@@ -130,26 +133,34 @@ export function roundRecommendations(round: {
     (attempt): attempt is RoundAttempt & { outcome: AttemptOutcome } =>
       attempt.outcome?.passed === true,
   );
+
   const chosen = new Map<Recommendation, (typeof passed)[number]>();
-  if (!stopped(round.roundEnd, round.status))
+  if (!stopped(round.roundEnd, round.status)) {
     for (const recommendation of RECOMMENDATIONS) {
       const [best] = passed
         .filter((attempt) => BETTER[recommendation](attempt.outcome))
         .sort((a, b) => RANK[recommendation](a.outcome, b.outcome));
+
       if (best !== undefined) chosen.set(recommendation, best);
     }
+  }
+
   const asOf = (attempt: RoundAttempt): Recommendation[] =>
     RECOMMENDATIONS.filter((key) => chosen.get(key) === attempt);
+
   const standings = round.attempts.map((attempt): Standing | null => {
     const { outcome } = attempt;
     if (outcome === null) return null;
     if (!outcome.passed) return { kind: 'failed_check' };
+
     const as = asOf(attempt);
     if (as.length > 0) return { kind: 'recommended', as };
+
     return RECOMMENDATIONS.some((key) => BETTER[key](outcome))
       ? { kind: 'better' }
       : { kind: 'not_better' };
   });
+
   const cost = chosen.get('cost');
   const assessed = round.attempts.filter((attempt) => attempt.outcome !== null);
   return {
@@ -192,15 +203,20 @@ export function roundStandings<
   readonly attempts: { attempt: VersionedAttempt; version: Version }[];
 } {
   const { training } = round;
+
   const attempts = training.attempts.flatMap((attempt) => {
     if (attempt.round !== round.round || attempt.versionId === null) return [];
+
     const version = round.versions.find(({ id }) => id === attempt.versionId);
-    if (version === undefined)
+    if (version === undefined) {
       throw new Error(
         `Training ${training.id} lost its version ${attempt.versionId}`,
       );
+    }
+
     return [{ attempt, version }];
   });
+
   return {
     attempts,
     ...roundRecommendations({

@@ -17,6 +17,7 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
   const svg = useDiagramDrawing(props.code);
   // Until Mermaid has drawn it, and when it refused the source, the fragment stays the ordinary code block.
   if (typeof svg !== 'string') return <PlainCodeBlock {...props} />;
+
   const title = fenceTitle(props.node);
   const label = title ?? t('untitled');
   return (

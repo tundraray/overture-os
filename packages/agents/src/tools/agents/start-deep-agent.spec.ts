@@ -17,6 +17,7 @@ const DEEP_AGENT_NAME = 'Demo research';
 const DEEP_AGENT_ID = '7d2e4f61-1a3b-4c5d-8e9f-0a1b2c3d4e5f';
 const AGENT_NAME = 'Log reader';
 const CHAT_MODEL = 'anthropic/claude-haiku-5-5';
+
 const PRICE: ModelPrice = {
   prices: {
     inputUsdPerMTok: 1,
@@ -36,6 +37,7 @@ const BRIEF = {
 /** The user sees a deep agent without a model of its own and an agent. */
 function createLibrary() {
   const library = createLibraryDouble();
+
   library.add({
     id: DEEP_AGENT_ID,
     kind: 'deep_agent',
@@ -56,6 +58,7 @@ function createLibrary() {
       skills: [],
     },
   });
+
   library.add({
     kind: 'agent',
     name: AGENT_NAME,
@@ -72,6 +75,7 @@ function createLibrary() {
       skills: [],
     },
   });
+
   return library;
 }
 
@@ -80,6 +84,7 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
   const library = createLibrary();
   /** The sessions the tool wrote in the commit. */
   const started: unknown[] = [];
+
   const tool = createStartDeepAgentTool({
     library,
     access: createAccessGateDouble({
@@ -104,7 +109,9 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
     maxDepth: 3,
     logger: createLogger({ sinks: [], minLevel: 'error' }),
   });
+
   const args: StartDeepAgentArgs = { deepAgent, ...BRIEF };
+
   const call = {
     callId: 'call-1',
     args,
@@ -120,11 +127,13 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
       listed: await library.listVisible(OWNER),
     },
   };
+
   const result = await tool.execute({
     ...call,
     effects: { spawn: async () => 'run-42' },
     prepared: await tool.prepare?.(call as never),
   } as unknown as Parameters<typeof tool.execute>[0]);
+
   return { started, result };
 }
 

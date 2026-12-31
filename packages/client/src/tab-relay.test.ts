@@ -24,10 +24,12 @@ const openTabs: { close: () => void }[] = [];
 async function openTab(userId: string, isAnswering = () => false) {
   const source = createTestLiveSource();
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
   const relay = createTabRelay({
     currentUser: createStore(() => ({ user: { id: userId } })),
     logger,
   });
+
   const live = createLiveStore({
     openEventSource: source.open,
     announcer: silentAnnouncer,
@@ -35,6 +37,7 @@ async function openTab(userId: string, isAnswering = () => false) {
     relay,
     isAnswering,
   });
+
   const attentions: unknown[] = [];
   let readies = 0;
   live.onAttention((event) => attentions.push(event));
@@ -42,6 +45,7 @@ async function openTab(userId: string, isAnswering = () => false) {
   void live.watch(null);
   // The lock is granted asynchronously: a tab opened later must queue behind this one.
   await navigator.locks.query();
+
   const tab = {
     source,
     relay,
@@ -50,6 +54,7 @@ async function openTab(userId: string, isAnswering = () => false) {
     streaming: () => source.current() !== undefined,
     close: () => live.dispose(),
   };
+
   openTabs.push(tab);
   return tab;
 }

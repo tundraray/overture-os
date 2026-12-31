@@ -33,8 +33,10 @@ export const ChatTasksContext = createContext<ChatTasks | null>(null);
 /** The task list of the surrounding conversation; a feed without its owner is a programming error. */
 export function useChatTasksContext(): ChatTasks {
   const chatTasks = useContext(ChatTasksContext);
-  if (chatTasks === null)
+  if (chatTasks === null) {
     throw new Error('useChatTasksContext must be used inside ChatTasksContext');
+  }
+
   return chatTasks;
 }
 
@@ -56,14 +58,19 @@ function keyOf<K extends string>(
 export function useTaskSubject(): (subject: string) => string {
   const tTestRun = useTranslations('chat.testRun.tasks');
   const tTraining = useTranslations('chat.training.tasks');
+
   return (subject) => {
     const fix = requestedFixOf(subject);
     if (fix !== null) return tTestRun('requestedFix', { fix });
+
     const attempt = attemptTaskOf(subject);
-    if (attempt !== null)
+    if (attempt !== null) {
       return tTraining(attempt.kind, { attempt: attempt.attempt });
+    }
+
     const testRunKey = keyOf(TEST_RUN_TASK_SUBJECTS, subject);
     if (testRunKey !== undefined) return tTestRun(testRunKey);
+
     const trainingKey = keyOf(TRAINING_TASK_SUBJECTS, subject);
     return trainingKey === undefined ? subject : tTraining(trainingKey);
   };

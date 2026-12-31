@@ -14,6 +14,7 @@ import { LoginForm, type LoginFormProps } from './login-form';
 const API = 'http://api.test';
 const GOOGLE_ID = '11111111-1111-4111-8111-111111111111';
 const OKTA_ID = '22222222-2222-4222-8222-222222222222';
+
 const PROVIDERS: ProviderButtonList = [
   { id: GOOGLE_ID, name: 'Google', type: 'google' },
   { id: OKTA_ID, name: 'Okta', type: 'oidc' },
@@ -28,6 +29,7 @@ function serveProviders(list: ProviderButtonList): void {
 describe('login page: form only without providers, divider and buttons with them, one reason for any bad credential with the password cleared, and the reason of the query shown above the form', () => {
   it('keeps credentials out of the URL before the login form becomes interactive', () => {
     const page = document.createElement('div');
+
     page.innerHTML = renderToString(
       <TestIntlProvider>
         <LoginForm />
@@ -47,11 +49,13 @@ describe('login page: form only without providers, divider and buttons with them
     expect(
       await screen.findByRole('button', { name: 'Sign in' }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByText(
         'Forgot your password? Contact your Overture OS administrator.',
       ),
     ).toBeInTheDocument();
+
     // Wait for the provider request to settle before asserting the absence of its buttons.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText('or')).not.toBeInTheDocument();
@@ -72,11 +76,14 @@ describe('login page: form only without providers, divider and buttons with them
 
       const links = await screen.findAllByRole('link');
       expect(screen.getByText('or')).toBeInTheDocument();
+
       expect(links.map((link) => link.textContent)).toEqual([
         'Sign in with Google',
         'Sign in with Okta',
       ]);
+
       const query = new URLSearchParams({ next: expectedNext }).toString();
+
       expect(links[0]).toHaveAttribute(
         'href',
         `/api/auth/sign-in/${GOOGLE_ID}?${query}`,
@@ -86,6 +93,7 @@ describe('login page: form only without providers, divider and buttons with them
 
   it('gives one reason for a bad credential, keeps the login, clears the password and focuses it', async () => {
     serveProviders([]);
+
     server.use(
       http.post(`${API}/api/auth/password`, () =>
         HttpResponse.json(
@@ -98,6 +106,7 @@ describe('login page: form only without providers, divider and buttons with them
         ),
       ),
     );
+
     const user = userEvent.setup();
     render(<LoginForm />);
 
@@ -108,6 +117,7 @@ describe('login page: form only without providers, divider and buttons with them
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Wrong login or password.',
     );
+
     expect(screen.getByLabelText('Login')).toHaveValue('anya');
     const password = screen.getByLabelText('Password');
     expect(password).toHaveValue('');
@@ -117,12 +127,14 @@ describe('login page: form only without providers, divider and buttons with them
   it('stops an empty field with a field error and sends no request', async () => {
     serveProviders([]);
     let signInRequests = 0;
+
     server.use(
       http.post(`${API}/api/auth/password`, () => {
         signInRequests += 1;
         return new HttpResponse(null, { status: 204 });
       }),
     );
+
     const user = userEvent.setup();
     render(<LoginForm />);
 

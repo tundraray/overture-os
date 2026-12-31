@@ -46,6 +46,7 @@ export const getTraceTool = defineTool({
           Date.parse(left.ts) - Date.parse(right.ts) ||
           left.spanSeq - right.spanSeq,
       );
+
     return {
       snapshot: dataset.snapshot,
       records,

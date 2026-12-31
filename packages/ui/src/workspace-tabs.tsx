@@ -36,6 +36,7 @@ import { cn } from './utils';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 
 type TabPresentation = { label: ReactNode; hint?: ReactNode; icon: ReactNode };
+
 const pillSelector = (key: string): string =>
   `[data-panel-pill="${CSS.escape(key)}"]`;
 
@@ -66,11 +67,13 @@ export function WorkspaceTabs({
   children: (selected: PanelTab | null, onClose: () => void) => ReactNode;
 }) {
   const t = useTranslations('shell.panel');
+
   const state = useSyncExternalStore(
     panel.subscribe,
     panel.getState,
     panel.getInitialState,
   );
+
   const { tabs, focusPending } = state;
   const selected = selectedTabOf(state);
   const hintId = useId();
@@ -79,6 +82,7 @@ export function WorkspaceTabs({
   // conversation's field, which appears with its tab's body.
   useEffect(() => {
     if (focusPending === null) return;
+
     panel.setState({ focusPending: null });
     if (focusPending === 'beside-composer') focusBeside?.();
     else selectedPillElement()?.focus();
@@ -87,14 +91,18 @@ export function WorkspaceTabs({
   // Esc on the row goes back to the button that opened the selected tab, else to the panel button (Accessibility).
   const backFromRow = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Escape') return;
+
     const key = panel.getState().selected;
+
     const target =
       (key === null ? null : panel.openerOf(key)) ?? toggleElement();
+
     target?.focus();
   };
 
   const closeByKey = (event: KeyboardEvent<HTMLElement>, key: string): void => {
     if (event.key !== 'Delete') return;
+
     event.preventDefault();
     close(key);
   };
@@ -202,6 +210,7 @@ type Fade = { start: boolean; end: boolean };
 /** Fades the clipped edges only: a row that fits, or its scrolled-to end, stays sharp. */
 function fadeStyle({ start, end }: Fade): CSSProperties | undefined {
   if (!start && !end) return undefined;
+
   const from = start ? 'transparent' : 'black';
   const to = end ? 'transparent' : 'black';
   const mask = `linear-gradient(to right, ${from} 0, black ${start ? FADE_PX : 0}px, black calc(100% - ${end ? FADE_PX : 0}px), ${to} 100%)`;
@@ -223,15 +232,18 @@ function useSelectedInView(
   useEffect(() => {
     const list = listRef.current;
     if (list === null) return;
+
     const measureFade = (): void => {
       const start = list.scrollLeft > 0;
       const end = list.scrollLeft + list.clientWidth < list.scrollWidth - 1;
+
       setFade((current) =>
         current.start === start && current.end === end
           ? current
           : { start, end },
       );
     };
+
     const reveal = (): void => {
       const pill =
         selectedKey === null
@@ -239,6 +251,7 @@ function useSelectedInView(
           : list
               .querySelector<HTMLElement>(pillSelector(selectedKey))
               ?.closest<HTMLElement>('[data-pill-wrapper]');
+
       if (pill != null) {
         const row = list.getBoundingClientRect();
         const box = pill.getBoundingClientRect();
@@ -248,13 +261,16 @@ function useSelectedInView(
         if (box.left < left) list.scrollLeft -= left - box.left;
         else if (box.right > right) list.scrollLeft += box.right - right;
       }
+
       measureFade();
     };
+
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(list);
     for (const child of Array.from(list.children)) observer.observe(child);
     list.addEventListener('scroll', measureFade, { passive: true });
+
     return () => {
       observer.disconnect();
       list.removeEventListener('scroll', measureFade);
@@ -284,26 +300,32 @@ function Pill({
 } & TabPresentation) {
   const nameRef = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
+
   // The name arrives after its first read and may cross the 160 px limit: measured on every change of its text or size.
   useLayoutEffect(() => {
     const name = nameRef.current;
     if (name === null) return;
+
     const measure = (): void =>
       setTruncated(name.scrollWidth > name.clientWidth);
+
     measure();
     const resized = new ResizeObserver(measure);
     resized.observe(name);
     const rewritten = new MutationObserver(measure);
+
     rewritten.observe(name, {
       characterData: true,
       childList: true,
       subtree: true,
     });
+
     return () => {
       resized.disconnect();
       rewritten.disconnect();
     };
   }, []);
+
   return (
     <div data-pill-wrapper="" className={cn(PILL_WRAPPER, 'group/pill pr-1')}>
       <Tooltip disabled={!truncated && hint === undefined}>

@@ -119,6 +119,7 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+
   const [settings] = React.useState(() =>
     createSidebarStore({
       ordinary: { sidebarOpen: defaultOpen, sidebarWidth: defaultWidth },
@@ -129,14 +130,17 @@ function SidebarProvider({
       project: defaultProject,
     }),
   );
+
   const open = useStore(
     settings,
     (state) => !state.folded && sidebarSettingsOf(state).sidebarOpen,
   );
+
   const width = useStore(
     settings,
     (state) => sidebarSettingsOf(state).sidebarWidth,
   );
+
   const placed = useStore(settings, (state) => state.placed);
   const wrapperRef = React.useRef<HTMLDivElement>(null);
 
@@ -144,6 +148,7 @@ function SidebarProvider({
   React.useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
     if (placed === 0 || wrapper === null) return;
+
     wrapper.getBoundingClientRect();
     wrapper.removeAttribute('data-placed');
   }, [placed]);
@@ -183,9 +188,11 @@ function SidebarProvider({
 
   const roomBeside = React.useCallback((workspace: number): number => {
     const wrapper = wrapperRef.current;
+
     const measure = (slot: string): number =>
       wrapper?.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect()
         .width ?? 0;
+
     return sidebarRoom({
       sidebar: measure('sidebar-column'),
       main: measure('sidebar-inset'),
@@ -284,6 +291,7 @@ const STRIP_TAP_SLOP = 8;
  */
 function PageStripBackdrop() {
   const { setOpenMobile, wrapperRef } = useSidebar();
+
   // `shelf`: the shelf's width, which is where the backdrop starts before the drag.
   const drag = React.useRef<{
     x: number;
@@ -297,16 +305,20 @@ function PageStripBackdrop() {
     const indent = wrapperRef.current?.querySelector<HTMLElement>(
       '[data-slot="sidebar-indent"]',
     );
+
     for (const element of [backdrop, indent]) {
       if (dx === null) element?.style.removeProperty('--shelf-drag');
       else element?.style.setProperty('--shelf-drag', `${-dx}px`);
     }
+
     backdrop.toggleAttribute('data-swiping', dx !== null);
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
+
     event.currentTarget.setPointerCapture(event.pointerId);
+
     drag.current = {
       x: event.clientX,
       dx: 0,
@@ -319,9 +331,12 @@ function PageStripBackdrop() {
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
     const current = drag.current;
     if (current === null) return;
+
     const dx = Math.min(0, event.clientX - current.x);
+
     current.speed =
       (current.dx - dx) / Math.max(1, event.timeStamp - current.t);
+
     current.dx = dx;
     current.t = event.timeStamp;
     if (dx < -STRIP_TAP_SLOP) follow(event.currentTarget, dx);
@@ -331,6 +346,7 @@ function PageStripBackdrop() {
     const current = drag.current;
     drag.current = null;
     if (current === null) return;
+
     const tap = current.dx > -STRIP_TAP_SLOP;
     if (
       tap ||
@@ -339,6 +355,7 @@ function PageStripBackdrop() {
     ) {
       setOpenMobile(false);
     }
+
     follow(event.currentTarget, null);
   };
 
@@ -479,6 +496,7 @@ function Sidebar({
  */
 function SidebarResizeHandle({ label }: { label: string }) {
   const { width, saveWidth, roomBeside, wrapperRef } = useSidebar();
+
   const drag = React.useRef<{ x: number; from: number; to: number } | null>(
     null,
   );
@@ -487,14 +505,17 @@ function SidebarResizeHandle({ label }: { label: string }) {
     wrapperRef.current
       ?.querySelector('[data-slot="sidebar-column"]')
       ?.getBoundingClientRect().width ?? width;
+
   const room = (): number => {
     const workspace =
       wrapperRef.current?.style.getPropertyValue('--workspace-width');
+
     return roomBeside(workspace ? Number.parseFloat(workspace) : 0);
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return;
+
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     const from = drawnWidth();
@@ -505,10 +526,12 @@ function SidebarResizeHandle({ label }: { label: string }) {
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
     const current = drag.current;
     if (current === null) return;
+
     current.to = clampSidebarWidth(
       current.from + event.clientX - current.x,
       room(),
     );
+
     wrapperRef.current?.style.setProperty('--sidebar-saved', `${current.to}px`);
     event.currentTarget.setAttribute('aria-valuenow', String(current.to));
   };
@@ -516,6 +539,7 @@ function SidebarResizeHandle({ label }: { label: string }) {
   const endDrag = (): void => {
     const current = drag.current;
     if (current === null) return;
+
     drag.current = null;
     wrapperRef.current?.removeAttribute('data-resizing');
     saveWidth(current.to);
@@ -523,6 +547,7 @@ function SidebarResizeHandle({ label }: { label: string }) {
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
+
     const target =
       event.key === 'ArrowRight'
         ? drawnWidth() + step
@@ -533,7 +558,9 @@ function SidebarResizeHandle({ label }: { label: string }) {
             : event.key === 'End'
               ? SIDEBAR_MAX_WIDTH
               : null;
+
     if (target === null) return;
+
     event.preventDefault();
     saveWidth(clampSidebarWidth(target, room()));
   };

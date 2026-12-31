@@ -51,11 +51,14 @@ function ReadApp({ read }: { read: Resource<AppRecord | null> }) {
     isNotFound(read.error) ||
     record === null ||
     (record !== undefined && record.plugin !== null)
-  )
+  ) {
     return <ThreadNotice variant="app-not-found" />;
-  if (read.status === 'error')
+  }
+  if (read.status === 'error') {
     return <ThreadNotice variant="app-load-error" onRetry={read.reload} />;
+  }
   if (record === undefined) return <PageLoading />;
+
   // A call answered that the app is gone reads it again, and the read gives the "not found" screen.
   return (
     <AppPageView
@@ -80,6 +83,7 @@ function AppPageView({
   const filter = useSpaceFilter();
   const { newChatWith } = useShellActions();
   const toField = useAppendInNewChat();
+
   // The page has no conversation: a button opens a new one with its message and the app's tab selected.
   const toChat = useMemo(
     () => (text: string) =>
@@ -135,6 +139,7 @@ function OwnerActions({
   const previous = record.version > 1 ? record.version - 1 : null;
   // The dialog leaves with the last version to return to and does not come back with the next edit.
   if (previous === null && rollingBack) setRollingBack(false);
+
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="hidden min-w-0 items-center gap-2 md:flex">

@@ -62,18 +62,21 @@ export class AppStore {
     args: StoreListArgs,
   ): Promise<AppStoreRecord[]> {
     const startedAt = Date.now();
+
     const rows = await this.audited(scope, 'store_list', () =>
       this.records.list(
         { appId: scope.appId, collection: args.collection },
         storeListQuery(args),
       ),
     );
+
     this.logger.info('app store call', {
       ...callFields(scope, 'store_list', args.collection),
       outcome: 'success',
       records: rows.length,
       durationMs: Date.now() - startedAt,
     });
+
     return rows.map(storeRecordOf);
   }
 
@@ -82,18 +85,21 @@ export class AppStore {
     args: StoreCreateArgs,
   ): Promise<AppStoreRecord> {
     const startedAt = Date.now();
+
     const row = await this.audited(scope, 'store_create', () =>
       this.records.insert(
         { appId: scope.appId, collection: args.collection },
         args.data,
       ),
     );
+
     this.logger.info('app store call', {
       ...callFields(scope, 'store_create', args.collection),
       outcome: 'success',
       recordId: row.id,
       durationMs: Date.now() - startedAt,
     });
+
     return storeRecordOf(row);
   }
 
@@ -102,6 +108,7 @@ export class AppStore {
     args: StoreUpdateArgs,
   ): Promise<AppStoreAnswer<AppStoreRecord>> {
     const startedAt = Date.now();
+
     const row = await this.audited(scope, 'store_update', async () =>
       isRecordId(args.id)
         ? this.records.update(
@@ -111,12 +118,14 @@ export class AppStore {
           )
         : undefined,
     );
+
     this.logger.info('app store call', {
       ...callFields(scope, 'store_update', args.collection),
       outcome: row === undefined ? 'record_not_found' : 'success',
       recordId: args.id,
       durationMs: Date.now() - startedAt,
     });
+
     return row === undefined ? RECORD_NOT_FOUND : result(storeRecordOf(row));
   }
 
@@ -125,6 +134,7 @@ export class AppStore {
     args: StoreDeleteArgs,
   ): Promise<AppStoreAnswer<null>> {
     const startedAt = Date.now();
+
     const deleted = await this.audited(
       scope,
       'store_delete',
@@ -135,12 +145,14 @@ export class AppStore {
           args.id,
         ),
     );
+
     this.logger.info('app store call', {
       ...callFields(scope, 'store_delete', args.collection),
       outcome: deleted ? 'success' : 'record_not_found',
       recordId: args.id,
       durationMs: Date.now() - startedAt,
     });
+
     return deleted ? result(null) : RECORD_NOT_FOUND;
   }
 
@@ -161,16 +173,20 @@ export class AppStore {
         objectId: `${scope.appId}/${operation}`,
         outcome,
       });
+
     let answer: T;
+
     try {
       answer = await operate();
     } catch (error) {
       await audit('failed');
       throw error;
     }
+
     await audit(
       answer === undefined || answer === false ? 'failed' : 'success',
     );
+
     return answer;
   }
 }

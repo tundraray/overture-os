@@ -7,6 +7,7 @@ import {
 // a first message with files and no text is titled by the files' names, without the model.
 describe('the title of a first message with files', () => {
   const files = (...names: string[]) => names.map((name) => ({ name }));
+
   it.each([
     [
       'no text: the names joined with ", "',
@@ -148,8 +149,8 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
     ],
     [
       'cuts the newest text to 2 000 code points and drops the older ones',
-      ['older', `${'а'.repeat(1_500)}${'𝔸'.repeat(1_000)}`],
-      `<message>\n${'а'.repeat(1_500)}${'𝔸'.repeat(500)}\n</message>`,
+      ['older', `${'а'.repeat(1500)}${'𝔸'.repeat(1000)}`],
+      `<message>\n${'а'.repeat(1500)}${'𝔸'.repeat(500)}\n</message>`,
     ],
   ])('prompt: %s', (_case, input, expected) => {
     expect(buildTitlePrompt(input).prompt).toBe(expected);

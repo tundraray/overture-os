@@ -15,12 +15,14 @@ const PRICES = {
   cacheWriteUsdPerMTok: 1.25,
   cacheReadUsdPerMTok: 0.1,
 };
+
 const LONG_PRICES = {
   inputUsdPerMTok: 2,
   outputUsdPerMTok: 7.5,
   cacheWriteUsdPerMTok: 2.5,
   cacheReadUsdPerMTok: 0.2,
 };
+
 /** The catalogue row of `A` with one price. */
 const MODEL_A = {
   id: A,
@@ -39,6 +41,7 @@ const MODEL_A = {
   main: false,
   enabled: true,
 } satisfies CatalogModel;
+
 /** An embedding model of the catalogue under an allow. */
 const EMBEDDING = {
   id: 'google/e',
@@ -49,7 +52,9 @@ const EMBEDDING = {
   dimensions: 768,
   enabled: true,
 } satisfies CatalogModel;
+
 const ROLE = { kind: 'role', id: 'r1' } as const;
+
 const allowEmbedding: GrantRow = {
   id: 'g5',
   holder: ROLE,
@@ -57,6 +62,7 @@ const allowEmbedding: GrantRow = {
   target: { kind: 'model', model: EMBEDDING.id },
   quotaUsd: null,
 };
+
 const ALLOWED: ModelVerdict = {
   kind: 'allowed',
   price: { prices: PRICES, longContext: null },
@@ -74,6 +80,7 @@ const allowA20: GrantRow = {
   target: { kind: 'model', model: A },
   quotaUsd: 20,
 };
+
 const allowANoQuota: GrantRow = {
   id: 'g2',
   holder: ROLE,
@@ -81,6 +88,7 @@ const allowANoQuota: GrantRow = {
   target: { kind: 'model', model: A },
   quotaUsd: null,
 };
+
 const allowB: GrantRow = {
   id: 'g3',
   holder: ROLE,
@@ -88,6 +96,7 @@ const allowB: GrantRow = {
   target: { kind: 'model', model: B },
   quotaUsd: null,
 };
+
 const allowServer: GrantRow = {
   id: 'g4',
   holder: ROLE,
@@ -276,6 +285,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
         spentUsd,
         month: MONTH,
       });
+
       expect(verdict).toEqual(expected);
     },
   );

@@ -113,6 +113,7 @@ describe('leaveGuard', () => {
     const leave = await run(guard);
 
     const { held, question } = guard.getState();
+
     expect({ leave, held: held.map((edit) => edit.key), question }).toEqual(
       expected,
     );

@@ -28,15 +28,19 @@ const IN_LINE = '&#8203;';
 export function BlockEditorView({ editor }: { editor: BlockEditor }) {
   const host = useRef<HTMLDivElement>(null);
   const drawn = useStore(editor.state, (state) => state.drawn);
+
   useLayoutEffect(() => {
     host.current?.append(editor.element);
     return () => editor.element.remove();
   }, [editor]);
+
   const openLink = useContext(AnswerLinkContext);
+
   useLayoutEffect(() => {
     editor.menus.setLinkOpener(openLink);
     return () => editor.menus.setLinkOpener(null);
   }, [editor, openLink]);
+
   const text = (
     <>
       <div ref={host} />
@@ -46,6 +50,7 @@ export function BlockEditorView({ editor }: { editor: BlockEditor }) {
       )}
     </>
   );
+
   return (
     <>
       {editor.view.editable ? (
@@ -59,11 +64,13 @@ export function BlockEditorView({ editor }: { editor: BlockEditor }) {
 }
 
 function DrawnPlace({ shows }: { shows: Drawn }) {
-  if (shows.kind === 'codeHeader')
+  if (shows.kind === 'codeHeader') {
     return (
       <DocumentCodeHeader language={shows.language} readCode={shows.readCode} />
     );
+  }
   if (shows.kind === 'asIs') return <AsIsBlock text={shows.text} />;
+
   return shows.inline ? (
     <DocumentText text={`${IN_LINE}${shows.text}`} />
   ) : (
@@ -99,10 +106,12 @@ function VisualBlock({ text }: { text: string }) {
   const t = useTranslations();
   const { kind, info, code } = readVerbatim(text);
   const title = kind === 'report' ? reportFenceTitle(code) : info;
+
   const named =
     !title || kind === 'formula' || kind === 'asIs'
       ? t(BLOCK_KIND_NAMES[kind])
       : t(TITLED_NAMES[kind], { title });
+
   return (
     <div role="group" aria-label={named}>
       <DocumentText text={text} />

@@ -65,6 +65,7 @@ export function TokenField({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || onEnter === undefined) return;
+
           event.preventDefault();
           onEnter();
         }}

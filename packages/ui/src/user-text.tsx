@@ -10,6 +10,7 @@ const QUOTE_MARK = '> ';
  */
 export function quotePieces(text: string): QuotePiece[] {
   const runs: { quote: boolean; lines: string[] }[] = [];
+
   for (const line of text.split(/\r?\n/)) {
     const quote = line.startsWith(QUOTE_MARK);
     const body = quote ? line.slice(QUOTE_MARK.length) : line;
@@ -17,8 +18,11 @@ export function quotePieces(text: string): QuotePiece[] {
     if (last?.quote === quote) last.lines.push(body);
     else runs.push({ quote, lines: [body] });
   }
-  if (runs.length === 1)
+
+  if (runs.length === 1) {
     return runs.map(({ quote, lines }) => ({ quote, text: lines.join('\n') }));
+  }
+
   return runs
     .map(({ quote, lines }) => ({
       quote,

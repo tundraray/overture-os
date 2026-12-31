@@ -240,6 +240,7 @@ describe('the task calls of one answer are refused with field and rule, or accep
 
 describe('a subagent of a closing task call', () => {
   const CHILD = '00000000-0000-4000-8000-000000000001';
+
   it.each<[string, Parameters<typeof subagentEnd>[0], SubagentEnd]>([
     [
       'completed gives its report',
@@ -270,13 +271,13 @@ describe('a subagent of a closing task call', () => {
       {
         taskId: CHILD,
         status: 'failed',
-        failure: { reason: 'handler_error', message: 'x'.repeat(1_500) },
+        failure: { reason: 'handler_error', message: 'x'.repeat(1500) },
         durationMs: 5,
       },
       {
         status: 'failed',
         answer: null,
-        line: `The subagent failed: handler_error: ${'x'.repeat(1_000)}.`,
+        line: `The subagent failed: handler_error: ${'x'.repeat(1000)}.`,
       },
     ],
     [
@@ -331,6 +332,7 @@ describe('the table of a list delegation', () => {
     });
 
     expect(table.cut).toBe(false);
+
     expect(table.text.split('\n')).toEqual([
       '| # | Item | Status | Answer or reason |',
       '| --- | --- | --- | --- |',
@@ -347,10 +349,12 @@ describe('the table of a list delegation', () => {
       callId: 'call-1',
       maxChars: 300,
     });
+
     const text = table.text.split('\n');
 
     expect(table.cut).toBe(true);
     expect(table.text.length).toBeLessThanOrEqual(300);
+
     expect(
       text.slice(2, 5).map((row) => row.split(' | ').slice(0, 3).join(' | ')),
     ).toEqual([
@@ -358,9 +362,11 @@ describe('the table of a list delegation', () => {
       '| 2 | Kazan | failed',
       '| 3 | Tver | running',
     ]);
+
     expect(text.at(-1)).toBe(
       'The table is cut to 300 characters: each answer is shortened. Read the full table with read_tool_result (callId "call-1").',
     );
+
     expect(table.full).toContain('a'.repeat(300));
   });
 

@@ -19,6 +19,7 @@ describe('Shell: sending into a conversation that is gone', () => {
     const threadA = threadSummary({ id: 'a', title: 'Conversation A' });
     let sendCalls = 0;
     let createCalls = 0;
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([threadA]))),
       http.get(`${API}/api/threads/a`, () => HttpResponse.json(threadA)),
@@ -47,11 +48,14 @@ describe('Shell: sending into a conversation that is gone', () => {
         );
       }),
     );
+
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/chat/a',
       pointer: 'fine',
     });
+
     await screen.findByText('First answer');
 
     // Act
@@ -64,11 +68,14 @@ describe('Shell: sending into a conversation that is gone', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Chat not found' }),
     ).toHaveFocus();
+
     expect(screen.queryByText('First answer')).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
+
     await user.click(
       screen.getByRole('button', { name: 'Copy what you typed' }),
     );
+
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
     expect(await navigator.clipboard.readText()).toBe('One more question');
 
@@ -88,6 +95,7 @@ describe('Shell: sending into a conversation that is gone', () => {
     expect(router.push).toHaveBeenCalledWith('/');
     setPathname('/');
     expect(await screen.findByText('How can I help?')).toBeInTheDocument();
+
     expect(
       screen.getByRole('textbox', { name: 'Message' }),
     ).toBeInTheDocument();

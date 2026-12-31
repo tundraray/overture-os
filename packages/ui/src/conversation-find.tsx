@@ -28,11 +28,13 @@ export function openConversationFind(
   threadId: string,
 ): void {
   if (store.getState().threadId !== threadId) store.scope(threadId);
+
   // A palette command restores its opener's focus before the field takes it.
   requestAnimationFrame(() => {
     const field = document.querySelector<HTMLInputElement>(
       `[data-shell-focus="${FIELD_TARGET}"]`,
     );
+
     if (field !== null) {
       field.focus({ preventScroll: true });
       field.select();
@@ -71,17 +73,21 @@ export function ConversationFind({
   ...bar
 }: FindBarProps & { threadId: string | null }) {
   const { store } = bar;
+
   const state = useSyncExternalStore(
     store.subscribe,
     store.getState,
     store.getInitialState,
   );
+
   const scoped = state.threadId;
+
   useEffect(() => {
     if (scoped !== null && scoped !== threadId) store.scope(null);
   }, [store, scoped, threadId]);
 
   if (scoped === null || scoped !== threadId) return null;
+
   return (
     <div className="@container relative z-10 shrink-0 py-2 max-md:top-(--page-top,0px)">
       <FindBar key={scoped} state={state} {...bar} />
@@ -147,8 +153,10 @@ function FindBar({
   const canNewer = ready && index > 0;
 
   const focusField = (): void => {
-    if (field.current === null || document.activeElement === field.current)
+    if (field.current === null || document.activeElement === field.current) {
       return;
+    }
+
     keepSelection.current = true;
     field.current.focus({ preventScroll: true });
   };
@@ -161,16 +169,20 @@ function FindBar({
   // ↑ and Enter: the next match of the list, newest first; past the loaded ones the next page comes in first.
   const older = async (): Promise<void> => {
     if (!canOlder || loadingMore) return;
+
     focusField();
+
     if (index + 1 >= matches.length) {
       await find.loadMore();
       if (find.getState().openedKey !== openedKey) return;
     }
+
     openAt(index + 1);
   };
 
   const newer = (): void => {
     if (!canNewer) return;
+
     focusField();
     openAt(index - 1);
   };
@@ -178,9 +190,12 @@ function FindBar({
   const close = (): void => {
     find.scope(null);
     onClose?.();
-    if (returnTo instanceof HTMLElement && returnTo.isConnected)
+
+    if (returnTo instanceof HTMLElement && returnTo.isConnected) {
       returnTo.focus({ preventScroll: true });
-    else focusFallback();
+    } else {
+      focusFallback();
+    }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
@@ -192,6 +207,7 @@ function FindBar({
 
   const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+
     event.preventDefault();
     if (status === 'failed') find.retry();
     else if (event.shiftKey) newer();
@@ -224,6 +240,7 @@ function FindBar({
           }}
           onFocus={(event) => {
             if (!keepSelection.current) event.currentTarget.select();
+
             keepSelection.current = false;
           }}
           onChange={(event) => find.setQuery(event.target.value)}

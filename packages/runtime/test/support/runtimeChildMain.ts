@@ -26,6 +26,7 @@ import { ensureHandlerRowsTable } from './testHandlers';
 function readTypes(): ChildTypes {
   const raw = process.env[CHILD_TYPES_ENV];
   if (!raw) throw new Error(`${CHILD_TYPES_ENV} is not set`);
+
   return JSON.parse(raw) as ChildTypes;
 }
 
@@ -39,8 +40,10 @@ class ChildHandlers implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await ensureHandlerRowsTable(this.db);
-    for (const handler of handlersFor(readTypes(), this.db))
+
+    for (const handler of handlersFor(readTypes(), this.db)) {
       this.handlers.register(handler);
+    }
   }
 }
 
@@ -50,11 +53,14 @@ class ChildModule {}
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is not set');
+
   const config = parseRuntimeConfig(process.env);
+
   const logger = createLogger({
     sinks: [consoleSink()],
     minLevel: 'info',
   });
+
   const app = await NestFactory.createApplicationContext(
     {
       module: ChildModule,
@@ -72,5 +78,6 @@ main().catch((error: unknown) => {
     sinks: [consoleSink()],
     minLevel: 'error',
   }).error('runtime child failed', { error });
+
   process.exit(1);
 });

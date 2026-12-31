@@ -84,15 +84,20 @@ export function createEditDrafts({
     const entries = Object.entries(store.getState().drafts);
     const kept = entries.filter(([key, draft]) => stays(key, draft));
     if (kept.length === entries.length) return;
+
     store.setState({ drafts: Object.fromEntries(kept) });
+
     for (const [key, draft] of entries) {
       if (stays(key, draft)) continue;
+
       leaveGuard.release(key);
       draft.editor.destroy();
     }
   };
+
   const dropUnchanged = (key: string): void =>
     keep((other, draft) => other !== key || isChanged(draft));
+
   const update = (key: string, fields: Partial<EditDraft>): void =>
     store.setState(({ drafts }) =>
       drafts[key] === undefined
@@ -102,9 +107,11 @@ export function createEditDrafts({
 
   const hold = (key: string, { title }: Pick<EditDraft, 'title'>): void =>
     leaveGuard.hold(key, { kind: 'document', title });
+
   const dropCancelled = (key: string): void => {
     const edit = store.getState().cancelled[key];
     if (edit === undefined) return;
+
     store.setState(({ cancelled }) => ({ cancelled: without(cancelled, key) }));
     edit.editor.destroy();
   };
@@ -116,9 +123,11 @@ export function createEditDrafts({
   return Object.assign(store, {
     start: (key: string, draft: Omit<EditDraft, 'saving'>): void => {
       keep((other) => other !== key);
+
       store.setState(({ drafts }) => ({
         drafts: { ...drafts, [key]: { ...draft, saving: false } },
       }));
+
       draft.editor.state.subscribe(({ changed }, before) => {
         if (changed === before.changed) return;
         if (changed) {
@@ -131,6 +140,7 @@ export function createEditDrafts({
     },
     show: (key: string) => {
       onPage.add(key);
+
       return () => {
         onPage.delete(key);
         dropUnchanged(key);
@@ -141,6 +151,7 @@ export function createEditDrafts({
       const draft = store.getState().drafts[key];
       // Left during the save: a draft opened since under the same key is another one.
       if (!draft?.saving) return;
+
       draft.editor.markSaved(text);
       update(key, { baseVersion: version, saving: false });
       if (!onPage.has(key)) dropUnchanged(key);
@@ -151,23 +162,27 @@ export function createEditDrafts({
         draft === undefined ||
         isChanged(draft) ||
         version <= draft.baseVersion
-      )
+      ) {
         return;
-      if (draft.editor.replaceSaved(text))
+      }
+      if (draft.editor.replaceSaved(text)) {
         update(key, { baseVersion: version });
-      else
+      } else {
         logger.error('document editor: the new saved text not read', {
           key,
           version,
         });
+      }
     },
     cancel: (key: string): void => {
       const edit = store.getState().drafts[key];
       if (edit === undefined) return;
+
       store.setState(({ drafts, cancelled }) => ({
         drafts: without(drafts, key),
         cancelled: { ...cancelled, [key]: edit },
       }));
+
       leaveGuard.release(key);
     },
     discard: (key: string): void => keep((other) => other !== key),
@@ -175,10 +190,12 @@ export function createEditDrafts({
       const { drafts, cancelled } = store.getState();
       const edit = cancelled[key];
       if (edit === undefined) return;
+
       store.setState({
         drafts: { ...drafts, [key]: edit },
         cancelled: without(cancelled, key),
       });
+
       hold(key, edit);
       drafts[key]?.editor.destroy();
     },

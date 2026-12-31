@@ -101,11 +101,14 @@ export class SignInService {
     user: AuthUser,
     { port, state, challenge, confirmedUserId }: DesktopAuthorizeBody,
   ): Promise<DesktopAuthorization> {
-    if (user.sessionSource !== SessionSourceSchema.enum.web)
+    if (user.sessionSource !== SessionSourceSchema.enum.web) {
       throw httpError('AUTH_REQUIRED');
+    }
     if (confirmedUserId !== user.id) throw httpError('ACCOUNT_CHANGED');
+
     const code = newToken();
     const redirectUri = desktopRedirectUri(port);
+
     const loginRequestId = await issueLoginRequest(
       this.providers,
       this.logger,
@@ -116,12 +119,14 @@ export class SignInService {
         challenge,
       },
     );
+
     this.logger.info('desktop sign-in authorized', {
       userId: user.id,
       sessionId: user.sessionId,
       loginRequestId,
       outcome: 'ok',
     });
+
     return {
       callbackUrl: `${redirectUri}?${new URLSearchParams({ code, state })}`,
     };
@@ -136,26 +141,32 @@ export class SignInService {
   }: DesktopExchangeBody): Promise<OpenedSession> {
     const startedAt = Date.now();
     const challenge = await calculatePKCECodeChallenge(verifier);
+
     const session = await this.db.transaction(async () => {
       const request = await this.providers.consumeDesktopLogin({
         codeHash: hashToken(code),
         redirectUri,
         challenge,
       });
+
       const attempt: Attempt = {
         method: 'desktop',
         installationId,
         startedAt,
         loginRequestId: request?.id,
       };
+
       const user = request && (await this.users.findById(request.userId));
       if (!user) {
         await this.reject({ attempt, reason: 'invalid_desktop_code', user });
         return undefined;
       }
+
       return this.openFor(user, attempt);
     });
+
     if (!session) throw httpError('AUTH_REQUIRED');
+
     return session;
   }
 
@@ -170,8 +181,10 @@ export class SignInService {
       await this.reject({ attempt, reason: check.reason, user: check.user });
       throw httpError('INVALID_CREDENTIALS');
     }
+
     const opened = await this.openFor(check.user, attempt);
     if (opened === undefined) throw httpError('ACCOUNT_DISABLED');
+
     return opened;
   }
 
@@ -185,6 +198,7 @@ export class SignInService {
       startedAt: Date.now(),
       providerId,
     };
+
     const started = await this.oidcSignIn.start(providerId, next);
     if (!started.ok) {
       await this.reject({
@@ -193,8 +207,10 @@ export class SignInService {
         user: undefined,
         detail: started.detail,
       });
+
       return { ok: false, reason: started.reason };
     }
+
     this.logger.info('provider sign-in started', {
       method: attempt.method,
       providerId,
@@ -202,6 +218,7 @@ export class SignInService {
       outcome: 'ok',
       durationMs: Date.now() - attempt.startedAt,
     });
+
     return {
       ok: true,
       authorizationUrl: started.authorizationUrl,
@@ -221,8 +238,10 @@ export class SignInService {
       startedAt: Date.now(),
       providerId: callback.providerId,
     };
+
     const finished = await this.oidcSignIn.finish(callback);
     attempt.loginRequestId = finished.loginRequestId;
+
     if (!finished.ok) {
       await this.reject({
         attempt,
@@ -230,19 +249,24 @@ export class SignInService {
         user: undefined,
         detail: finished.detail,
       });
+
       return { ok: false, reason: finished.reason };
     }
+
     const email = normalizeIdentifier(finished.email ?? '');
     if (email === '') {
       await this.reject({ attempt, reason: 'no_email', user: undefined });
       return { ok: false, reason: 'no_email' };
     }
+
     const user = await this.users.upsertFromProvider({
       email,
       name: finished.name,
     });
+
     const opened = await this.openFor(user, attempt);
     if (opened === undefined) return { ok: false, reason: 'account_disabled' };
+
     return {
       ok: true,
       token: opened.token,
@@ -264,6 +288,7 @@ export class SignInService {
       await this.reject({ attempt, reason: 'account_disabled', user });
       return undefined;
     }
+
     const opened = await this.db.transaction(async () => {
       const session = await this.sessionStore.open(
         user.id,
@@ -271,7 +296,9 @@ export class SignInService {
           ? { source: 'desktop', installationId: attempt.installationId }
           : { source: 'web', installationId: null },
       );
+
       await this.users.update(user.id, { lastSignInAt: new Date() });
+
       await this.auditLog.record({
         kind: 'sign_in',
         actor: user.id,
@@ -280,11 +307,14 @@ export class SignInService {
         after: auditMethod(attempt),
         outcome: 'ok',
       });
+
       return session;
     });
+
     const theme =
       ThemeIdSchema.nullable().parse(user.theme) ??
       (await this.settings.read('appearance_settings')).value.theme;
+
     this.logger.info('sign-in accepted', {
       ...attemptFields(attempt),
       userId: user.id,
@@ -292,6 +322,7 @@ export class SignInService {
       theme,
       outcome: 'ok',
     });
+
     return {
       ...opened,
       language: LanguageSchema.nullable().parse(user.language),
@@ -314,6 +345,7 @@ export class SignInService {
       outcome: 'rejected',
       reason,
     });
+
     this.logger.info('sign-in rejected', {
       ...attemptFields(attempt),
       userId: user?.id ?? null,

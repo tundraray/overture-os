@@ -106,8 +106,10 @@ export function createTestLiveSource(
     choice?: SourceChoice,
   ): TestEventSource => {
     const source = current(choice);
-    if (source === undefined)
+    if (source === undefined) {
       throw new Error(`test live source: no open source to ${action}`);
+    }
+
     return source;
   };
 
@@ -115,14 +117,18 @@ export function createTestLiveSource(
     open: (url) => {
       const stream = justClosed?.stream ?? streams++;
       justClosed = null;
+
       const source = new TestEventSource(url, stream, (closed) => {
         justClosed = closed;
       });
+
       sources.push(source);
+
       mostOpen = Math.max(
         mostOpen,
         sources.filter((opened) => !opened.closed).length,
       );
+
       return source;
     },
     mostOpenAtOnce: () => mostOpen,
@@ -137,8 +143,10 @@ export function createTestLiveSource(
     },
     emit: (type, data, choice) => {
       const source = requireCurrent(`emit «${type}»`, choice);
+
       around(() => {
         source.readyState = OPEN;
+
         source.dispatchEvent(
           new MessageEvent(type, { data: JSON.stringify(data) }),
         );
@@ -146,6 +154,7 @@ export function createTestLiveSource(
     },
     fail: ({ closed = false, url } = {}) => {
       const source = requireCurrent('fail', { url });
+
       around(() => {
         source.readyState = closed ? CLOSED : CONNECTING;
         source.dispatchEvent(new Event('error'));

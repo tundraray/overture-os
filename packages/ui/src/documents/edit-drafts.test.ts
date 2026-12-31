@@ -183,10 +183,12 @@ const cases: [
     (drafts, guard) => {
       type(drafts, PLAN);
       save(drafts, PLAN, 4);
+
       drafts.refresh(PLAN, {
         text: 'Agent intro\n\nSaved text, edited\n\nAgent end\n',
         version: 5,
       });
+
       expect(guard.getState().held).toEqual([]);
       undoIn(drafts, PLAN);
     },
@@ -290,6 +292,7 @@ describe('editDrafts', () => {
     await start(drafts, NOTES);
     drafts.show(PLAN);
     drafts.show(NOTES);
+
     const views = Object.entries(drafts.getState().drafts).map(
       ([key, { editor }]) => ({ key, view: editor.view }),
     );
@@ -297,12 +300,15 @@ describe('editDrafts', () => {
     await run(drafts, guard);
 
     const { drafts: left, cancelled } = drafts.getState();
+
     const texts = Object.fromEntries(
       Object.entries(left).map(([key, { editor }]) => [key, editor.markdown()]),
     );
+
     const versions = Object.fromEntries(
       Object.entries(left).map(([key, { baseVersion }]) => [key, baseVersion]),
     );
+
     expect({
       texts,
       versions,
@@ -314,6 +320,7 @@ describe('editDrafts', () => {
       held: expected.held,
       cancelled: expected.cancelled ?? [],
     });
+
     // An editor takes a moment to go.
     await vi.waitFor(() =>
       expect(

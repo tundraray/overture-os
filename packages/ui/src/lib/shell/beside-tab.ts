@@ -32,6 +32,7 @@ export function useBesideOpener(): BesideTab {
         const { threadId: onScreen } = panel.getState();
         // The conversation on screen is already there (Invariant 2).
         if (threadId === onScreen) return;
+
         // As a move to another conversation in the main area, focus goes to its field.
         panel.open(
           onScreen,

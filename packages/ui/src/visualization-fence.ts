@@ -24,9 +24,11 @@ const CLOSING_FENCE = /^[ \t>]*(`{3,}|~{3,})[ \t]*$/;
 export function isClosedFence(source: string): boolean {
   const lines = source.replace(/\s+$/, '').split(/\r?\n/);
   if (lines.length < 2) return false;
+
   const opening = OPENING_FENCE.exec(lines[0] ?? '')?.[1];
   const closing = CLOSING_FENCE.exec(lines.at(-1) ?? '')?.[1];
   if (opening === undefined || closing === undefined) return false;
+
   return (
     closing.startsWith(opening.charAt(0)) && closing.length >= opening.length
   );
@@ -37,8 +39,10 @@ export function fenceTitle(
   node: SyntaxHighlighterProps['node'],
 ): string | null {
   const data: unknown = node?.data;
-  if (typeof data !== 'object' || data === null || !('meta' in data))
+  if (typeof data !== 'object' || data === null || !('meta' in data)) {
     return null;
+  }
+
   return typeof data.meta === 'string' && data.meta.trim() !== ''
     ? data.meta.trim()
     : null;

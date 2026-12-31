@@ -35,20 +35,25 @@ const isServiceFolder = (parent: string, name: string) =>
  */
 function searchedFolders(folder: string) {
   const known = new Map<string, Promise<string | null>>();
+
   async function check(path: string): Promise<string | null> {
     if (path === '.') return realpath(folder);
+
     const parent = await find(dirname(path));
     const name = basename(path);
     if (parent === null || isServiceFolder(parent, name)) return null;
+
     const place = await placeInFolder(folder, path);
     const isLinked = place && relative(join(parent, name), place.full) !== '';
     return place === null || isLinked ? null : place.full;
   }
+
   function find(path: string): Promise<string | null> {
     const answer = known.get(path) ?? check(path);
     known.set(path, answer);
     return answer;
   }
+
   return find;
 }
 
@@ -59,6 +64,7 @@ async function ownFile(
 ): Promise<string | null> {
   if (entry.isFile()) return join(parent, entry.name);
   if (!entry.isSymbolicLink()) return null;
+
   const place = await placeInFolder(folder, path);
   return place && (await stat(place.full)).isFile() ? place.full : null;
 }
@@ -78,8 +84,10 @@ async function search(
   text: string,
 ): Promise<Found['files']> {
   if (text === '') return [{ path }];
+
   const content = await readFile(full);
   if (content.includes(0)) return [];
+
   return linesWith(content.toString(), text).map((match) => ({ path, match }));
 }
 
@@ -88,11 +96,14 @@ export async function findFiles(
   { pattern, text }: ProjectFolderArgs<'find_files'>,
   { folder, deadline, signal }: ActionRun,
 ): Promise<Found> {
-  if (LEAVES_FOLDER.test(pattern))
+  if (LEAVES_FOLDER.test(pattern)) {
     throw new ActionError(
       'The mask must be relative to the project folder and hold no "..".',
     );
+  }
+
   const isOver = () => signal.aborted || Date.now() >= deadline;
+
   const entries = glob(pattern, {
     cwd: folder,
     withFileTypes: true,
@@ -101,27 +112,35 @@ export async function findFiles(
       isOver() ||
       (entry.isDirectory() && isServiceFolder(entry.parentPath, entry.name)),
   });
+
   const searchedFolder = searchedFolders(folder);
   const files: Found['files'] = [];
   let incomplete = false;
+
   for await (const entry of entries) {
     if (isOver()) break;
     if (entry.isDirectory()) continue;
+
     const path = toSlashes(
       relative(folder, join(entry.parentPath, entry.name)),
     );
+
     try {
       const parent = await searchedFolder(dirname(path));
       if (parent === null) continue;
+
       const full = await ownFile(entry, { folder, path, parent });
       if (full === null) continue;
+
       for (const line of await search(full, path, text)) files.push(line);
     } catch (error) {
       if (failureText(error) === undefined) throw error;
+
       // One file that cannot be read or is already gone does not end the search.
       incomplete = true;
     }
   }
+
   signal.throwIfAborted();
   return { files, incomplete: incomplete || Date.now() >= deadline };
 }

@@ -115,6 +115,7 @@ export function strongest([first, ...rest]: readonly [
     const order =
       strengthOf(state) - strengthOf(best) ||
       state.at.getTime() - best.at.getTime();
+
     return order < 0 ? state : best;
   }, first);
 }
@@ -174,6 +175,7 @@ function unfinishedState(
               ? threadPath(lead.rootId)
               : subAgentPath(lead.rootId, agentId),
         };
+
   // The newest card: its time is the time of the conversation's state in the list.
   const question = tasks.findLast(isQuestion);
   if (question !== undefined) {
@@ -184,6 +186,7 @@ function unfinishedState(
       place: placeOf(agentId, description),
     };
   }
+
   const agents = tasks.filter((task) => !isRootAtRest(task));
   if (agents.length === 0) return null;
 
@@ -192,20 +195,26 @@ function unfinishedState(
     at: lead.startedAt,
     place: { name: lead.name, path: lead.path },
   });
+
   const workers = agents.filter((task) => task.status !== waiting);
   const interrupted = agents.find(isInterrupted);
-  if (workers.length === 0 && interrupted !== undefined)
+  if (workers.length === 0 && interrupted !== undefined) {
     return {
       cause: { kind: 'interrupted' },
       at: interrupted.updatedAt,
       place: placeOf(interrupted.taskId, workerName(interrupted)),
     };
+  }
+
   const active = workers.filter((task) => !waitingForSlot.has(task.taskId));
-  if (workers.length > 0 && active.length === 0)
+  if (workers.length > 0 && active.length === 0) {
     return here({ kind: 'waits_for_place' });
+  }
   // Without a worker the server is about to resume an agent whose children have ended.
-  if (active.length === 0 || active.some((task) => task.taskId === lead.id))
+  if (active.length === 0 || active.some((task) => task.taskId === lead.id)) {
     return here({ kind: 'working' });
+  }
+
   return here({ kind: 'waits_for_agents', names: active.map(workerName) });
 }
 
@@ -235,8 +244,10 @@ export function conversationWorkState(
       unfinished.filter((task) => task.rootId === root.rootId),
       waitingForSlot,
     );
+
     if (state !== null) return state;
   }
+
   // Also of a conversation whose work ended between the reads.
   const settled = {
     ...facts,
@@ -244,8 +255,9 @@ export function conversationWorkState(
     rootAnswering: false,
     agentsWorking: false,
   };
+
   const at = conversationStateAt(settled);
-  if (at !== null)
+  if (at !== null) {
     return {
       cause:
         conversationState(settled) === 'failed'
@@ -254,6 +266,8 @@ export function conversationWorkState(
       at,
       place,
     };
+  }
+
   return delayedUntil === null
     ? null
     : {
@@ -276,18 +290,24 @@ export function runWorkState(
     name: run.description,
     path: subAgentPath(rootId, run.taskId),
   };
+
   const state = unfinishedState(
     { ...place, id: run.taskId, rootId, startedAt: run.createdAt },
     unfinished.filter((task) => task.topId === run.taskId),
     waitingForSlot,
   );
+
   if (state !== null) return state;
+
   const at = run.finishedAt;
   if (at === null || (namedBefore !== null && at < namedBefore)) return null;
-  if (run.status === completed)
+  if (run.status === completed) {
     return { cause: { kind: 'finished' }, at, place };
-  if (run.status === failed)
+  }
+  if (run.status === failed) {
     return { cause: { kind: 'failed', reason: run.failureReason }, at, place };
+  }
+
   return null;
 }
 
@@ -295,7 +315,9 @@ export function runWorkState(
 function taskCause(reading: TaskReading): WorkCause {
   const refusal = reading.lastRun?.run.refusal ?? null;
   if (refusal !== null) return { kind: 'refused_run', reason: refusal };
+
   const state = stateOf(reading);
+
   switch (state) {
     case 'waiting_for_you':
       return { kind: 'needs_decision' };
@@ -332,14 +354,17 @@ export function activityWorkState(
   place: WorkPlace,
 ): WorkState {
   const { needs_decision } = ActivityStatusSchema.enum;
-  if (row.status === needs_decision)
+  if (row.status === needs_decision) {
     return { cause: { kind: needs_decision }, at: row.updatedAt, place };
-  if (refusedRun !== null)
+  }
+  if (refusedRun !== null) {
     return {
       cause: { kind: 'refused_run', reason: refusedRun.reason },
       at: refusedRun.at,
       place,
     };
+  }
+
   return {
     cause: { kind: row.nextRunAt === null ? 'idle' : 'next_run' },
     at: row.updatedAt,

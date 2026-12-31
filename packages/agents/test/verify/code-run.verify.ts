@@ -19,7 +19,7 @@ import { LOGS_SERVER } from '../support/mcp-servers';
 /** a run over 5 MB of data ends within 30 s. */
 const LARGE_RUN_TARGET_MS = 30_000;
 /** the empty script's result arrives within 2 s, p95. */
-const EMPTY_RUN_TARGET_MS = 2_000;
+const EMPTY_RUN_TARGET_MS = 2000;
 /** Empty scripts in a row of UC-N2. */
 const EMPTY_RUNS = 50;
 const MEASUREMENT_MS = 300_000;
@@ -32,6 +32,7 @@ const WINDOW = {
   from: '2026-09-14T00:00:00.000Z',
   to: '2026-09-14T08:24:00.000Z',
 } as const;
+
 /**
  * What the script must return for {@link WINDOW}, counted independently of the feature from the fixture's own dataset
  * generator (`createLogDataset('v1')` and `matchingRecords` of `packages/mcp-fixture`).
@@ -41,6 +42,7 @@ const EXPECTED = {
   records: 21_000,
   errorsByService: { 'checkout-web': 18, ledger: 23, 'payment-api': 18 },
 } as const;
+
 /** The page JSON the script received must be about 5 MB. */
 const MIN_DATA_BYTES = 5_000_000;
 
@@ -87,6 +89,7 @@ describe('UC-N1: a script over 21 000 log records (about 5 MB) ends within 30 s'
       const ownerId = await newUser();
       const prompt = 'Group the errors of the payment logs by service';
       const model = createScriptedModel();
+
       const script = model.script({ task: prompt }, [
         {
           calls: [
@@ -102,42 +105,54 @@ describe('UC-N1: a script over 21 000 log records (about 5 MB) ends within 30 s'
         },
         { text: 'Errors grouped' },
       ]);
+
       const fixture = createFixtureFiles('code-run-verify');
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('n1-reader', { servers: [LOGS_SERVER] }),
       });
+
       try {
         // When: the agent works to the end of its turn
         const startedAt = Date.now();
+
         const { agentId } = await harness.sessions.start({
           ownerId,
           prompt,
           description: 'n1 reader',
         });
+
         await script.called(2);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         const turnMs = Date.now() - startedAt;
 
         const runCallId = script.calls[0]?.toolCallIds[0];
-        if (runCallId === undefined)
+        if (runCallId === undefined) {
           throw new Error('the model made no run_code call');
+        }
+
         const ended = runLogsOf(harness, runCallId).find(
           (record) => record.message === 'code run ended',
         );
+
         const runMs = Number(ended?.fields.durationMs);
         const history = await historyOf(harness, agentId, ownerId);
+
         const runEntry = history.find(
           (entry) =>
             entry.kind === 'tool_result' && entry.content.callId === runCallId,
         );
+
         const text =
           runEntry?.kind === 'tool_result' ? runEntry.content.text : null;
+
         const { bytes, ...totals } = JSON.parse(text ?? 'null') as {
           bytes: number;
         } & Record<string, unknown>;
+
         logger.info('UC-N1: a run over the log window', {
           runMs,
           turnMs,
@@ -153,11 +168,14 @@ describe('UC-N1: a script over 21 000 log records (about 5 MB) ends within 30 s'
           'success',
           EXPECTED.pages,
         ]);
+
         expect(totals).toEqual(EXPECTED);
         expect(bytes).toBeGreaterThanOrEqual(MIN_DATA_BYTES);
+
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'search_logs' }),
         ).toHaveLength(EXPECTED.pages);
+
         expect(runMs).toBeLessThanOrEqual(LARGE_RUN_TARGET_MS);
       } finally {
         await harness.close();
@@ -173,10 +191,12 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
     async () => {
       // Given: the executor with its production flags and the run limits at their defaults (design Runtime settings)
       const defaults = parseAgentsConfig({});
+
       const runner = createCodeRunner({
         maxConcurrent: defaults.codeRun.maxConcurrent,
         logger,
       });
+
       const limits = {
         timeoutMs: defaults.codeRun.timeoutMs,
         memoryMb: defaults.codeRun.memoryMb,
@@ -186,8 +206,10 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
 
       // When: 50 empty scripts run one after another
       const durations: number[] = [];
+
       for (let run = 1; run <= EMPTY_RUNS; run += 1) {
         const startedAt = performance.now();
+
         const outcome = await runner.run({
           script: '',
           input: null,
@@ -196,14 +218,18 @@ describe('UC-N2: the empty script returns within 2 s (p95)', () => {
             Promise.reject(new Error('the empty script makes no request')),
           logger: logger.child({ run }),
         });
+
         durations.push(performance.now() - startedAt);
+
         expect(outcome).toEqual({
           status: 'returned',
           value: null,
           output: '',
         });
       }
+
       const sorted = [...durations].sort((a, b) => a - b);
+
       logger.info('UC-N2: empty script from run to result', {
         runs: EMPTY_RUNS,
         minMs: Math.round(sorted[0] ?? Number.NaN),

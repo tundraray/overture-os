@@ -12,6 +12,7 @@ import type { CliSession, CliTurnRun } from '../adapter';
 import { startTurn } from './turn';
 
 const THREAD = 'thread';
+
 const ANSWERS: Record<string, object> = {
   initialize: {},
   'account/read': { account: null, requiresOpenaiAuth: false },
@@ -25,12 +26,16 @@ function programAnswering(
   const stdin = new PassThrough();
   const stdout = new PassThrough();
   const send = (line: object) => stdout.write(`${JSON.stringify(line)}\n`);
+
   createInterface({ input: stdin }).on('line', (line) => {
     const { id, method } = JSON.parse(line) as { id: number; method: string };
     if (method === 'turn/start') {
       for (const message of lines(id)) send(message);
-    } else if (method in ANSWERS) send({ id, result: ANSWERS[method] });
+    } else if (method in ANSWERS) {
+      send({ id, result: ANSWERS[method] });
+    }
   });
+
   return Object.assign(new EventEmitter(), {
     stdin,
     stdout,
@@ -51,7 +56,7 @@ it.each<{
 }>([
   {
     name: 'forgets a session whose first turn was refused',
-    lines: (id) => [{ id, error: { code: -32600, message: 'No' } }],
+    lines: (id) => [{ id, error: { code: -32_600, message: 'No' } }],
     saved: [],
   },
   {
@@ -65,6 +70,7 @@ it.each<{
   },
 ])('$name', async ({ lines, saved }) => {
   const sessions: CliSession[] = [];
+
   const run: CliTurnRun = {
     file: 'codex',
     folder: tmpdir(),
@@ -88,8 +94,10 @@ it.each<{
     write: () => {},
     ask: () => new Promise(() => {}),
   };
+
   await startTurn(run)
     .then(({ end }) => end)
     .catch(() => {});
+
   expect(sessions).toEqual(saved);
 });

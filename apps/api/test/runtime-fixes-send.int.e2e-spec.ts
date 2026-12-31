@@ -102,21 +102,28 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
   beforeAll(async () => {
     harness = await createTestApp({ workers: true });
     harness.model.completeText({ text: GENERATED_TITLE });
+
     const admin = await seedSuperAdmin(
       harness.app,
       `e2e-admin-${randomUUID()}`,
     );
+
     users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
+
     const role = await allowRole(harness.app, admin, {
       name: 'send',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     roleId = role.id;
+
     user = async () => {
       const session = await createUser(harness.app, admin);
       users.push(session.id);
@@ -127,6 +134,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     try {
       try {
         await restoreBuiltins?.();
@@ -151,14 +159,17 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     harness.model.script({ task: first }, [], {
       thereafter: { text: `Answer to: ${first}` },
     });
+
     const { id } = await api.createThread();
     await api.send(id, first);
+
     await untilSettled(
       api,
       id,
       (view) => view.entries.some((entry) => entry.kind === 'model_answer'),
       `the first answer of "${first}"`,
     );
+
     return id;
   }
 
@@ -171,15 +182,19 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       const apiB = chatApi(harness.app, b);
       const threadA = await answeredConversation(apiA, TEXT.firstA);
       const threadB = await answeredConversation(apiB, TEXT.firstB);
+
       const answerT1 = harness.model.script({ task: TEXT.t1 }, [], {
         thereafter: { text: 'Answer to T1.' },
       });
+
       harness.model.script({ task: TEXT.t2 }, [], {
         thereafter: { text: 'Answer to T2.' },
       });
+
       harness.model.script({ task: TEXT.t3 }, [], {
         thereafter: { text: 'Answer to T3.' },
       });
+
       const k1 = randomUUID();
 
       // Row A: the conversation message, then its repeat with the same key
@@ -187,18 +202,22 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.t1,
         sendKey: k1,
       });
+
       const repeatT1 = await postMessage(apiA, `/threads/${threadA}/messages`, {
         text: TEXT.t1,
         sendKey: k1,
       });
+
       expect(typeof sentT1.messageId).toBe('string');
       expect(repeatT1).toEqual({ messageId: null });
+
       const afterT1 = await untilSettled(
         apiA,
         threadA,
         (view) => textsOf(view, 'user_message').includes(TEXT.t1),
         'T1 answered',
       );
+
       expect(textsOf(afterT1, 'user_message')).toEqual([TEXT.t1]);
       expect(answerT1.calls).toHaveLength(1);
 
@@ -211,9 +230,11 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           }),
         ),
       );
+
       const messageIds = sentT2.map((sent) => sent.messageId);
       expect(messageIds).toEqual([expect.any(String), expect.any(String)]);
       expect(new Set(messageIds).size).toBe(2);
+
       const afterT2 = await untilSettled(
         apiA,
         threadA,
@@ -222,6 +243,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
             .length === 2,
         'both T2 delivered',
       );
+
       expect(textsOf(afterT2, 'user_message')).toEqual([
         TEXT.t1,
         TEXT.t2,
@@ -233,14 +255,18 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.t3,
         sendKey: k1,
       });
+
       expect(typeof sentT3.messageId).toBe('string');
+
       const afterT3 = await untilSettled(
         apiB,
         threadB,
         (view) => textsOf(view, 'user_message').includes(TEXT.t3),
         "B's T3 delivered",
       );
+
       expect(textsOf(afterT3, 'user_message')).toEqual([TEXT.t3]);
+
       expect(
         textsOf(await apiA.history(threadA), 'user_message'),
       ).not.toContain(TEXT.t3);
@@ -252,6 +278,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     'a repeat of an agent page message with the same key creates nothing',
     async () => {
       const api = chatApi(harness.app, await user());
+
       harness.model.script(
         { task: TEXT.chatOfAgent },
         [
@@ -270,14 +297,18 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         ],
         { thereafter: { text: 'Chat noted.' } },
       );
+
       harness.model.script({ task: TEXT.childTask }, [], {
         thereafter: { text: 'Helper done.' },
       });
+
       const answerB1 = harness.model.script({ task: TEXT.b1 }, [], {
         thereafter: { text: 'Answer to B1.' },
       });
+
       const { id: threadId } = await api.createThread();
       await api.send(threadId, TEXT.chatOfAgent);
+
       const settled = await untilSettled(
         api,
         threadId,
@@ -285,6 +316,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           view.agents.length === 1 && view.agents[0]?.status === 'completed',
         'the helper finished',
       );
+
       const agentId = settled.agents[0]?.agentId ?? '';
       const sendKey = randomUUID();
 
@@ -292,6 +324,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.b1,
         sendKey,
       });
+
       const repeat = await postMessage(api, `/agents/${agentId}/messages`, {
         text: TEXT.b1,
         sendKey,
@@ -299,6 +332,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
 
       expect(typeof sent.messageId).toBe('string');
       expect(repeat).toEqual({ messageId: null });
+
       const page = await waitFor(
         () => api.agentPage(agentId),
         (view) =>
@@ -307,6 +341,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           textsOf(view, 'user_message').includes(TEXT.b1),
         'B1 answered by the helper',
       );
+
       expect(textsOf(page, 'user_message')).toEqual([TEXT.b1]);
       expect(answerB1.calls).toHaveLength(1);
     },
@@ -320,20 +355,25 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       const boris = await user();
       const api = chatApi(harness.app, anya);
       const threadId = await answeredConversation(api, TEXT.first2);
+
       const borisRecord = await createRecord(
         harness.app,
         boris,
         agentBody(recordName('RF-INT-2 Boris'), { model: DEFAULT_MODEL }),
       );
+
       harness.model.script({ task: TEXT.t4 }, [], {
         thereafter: { text: 'Answer to T4.' },
       });
+
       const sendKey = randomUUID();
+
       const keyRows = async (): Promise<number> => {
         const { rows } = await harness.pool.query<{ count: number }>(
           'SELECT count(*)::int AS count FROM app.send_keys WHERE user_id = $1 AND send_key = $2',
           [anya.id, sendKey],
         );
+
         return rows[0]?.count ?? 0;
       };
 
@@ -346,6 +386,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         }),
         404,
       );
+
       expect(refused.errorCode).toBe('RECORD_NOT_FOUND');
       expect(await keyRows()).toBe(0);
 
@@ -354,14 +395,17 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
         text: TEXT.t4,
         sendKey,
       });
+
       expect(typeof sent.messageId).toBe('string');
       expect(await keyRows()).toBe(1);
+
       const view = await untilSettled(
         api,
         threadId,
         (settled) => textsOf(settled, 'user_message').includes(TEXT.t4),
         'T4 delivered',
       );
+
       expect(textsOf(view, 'user_message')).toEqual([TEXT.t4]);
     },
     TEST_TIMEOUT_MS,
@@ -371,9 +415,11 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
     'two simultaneous first messages with one key create one root and one message',
     async () => {
       const api = chatApi(harness.app, await user());
+
       const answerT5 = harness.model.script({ task: TEXT.t5 }, [], {
         thereafter: { text: 'Answer to T5.' },
       });
+
       const { id: threadId } = await api.createThread();
       const sendKey = randomUUID();
 
@@ -387,6 +433,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
       );
 
       expect(answers).toEqual([{ messageId: null }, { messageId: null }]);
+
       const view = await untilSettled(
         api,
         threadId,
@@ -394,6 +441,7 @@ describe('runtime-fixes / send - integration (real AppModule + real Postgres, sc
           settled.entries.some((entry) => entry.kind === 'model_answer'),
         'T5 answered',
       );
+
       expect(textsOf(view, 'task')).toEqual([TEXT.t5]);
       expect(textsOf(view, 'user_message')).toEqual([]);
       expect(await api.threadAgents(threadId)).toEqual([]);

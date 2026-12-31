@@ -75,6 +75,7 @@ function spendText(
       amount: format.number(costUsd, 'usd'),
     });
   }
+
   return spend.kind === 'error' ? t('spend.unavailable') : t('spend.loading');
 }
 
@@ -128,6 +129,7 @@ export function UserMenu({
   const signOut = async (): Promise<void> => {
     const { held } = leaveGuard.getState();
     if (!(await leaveGuard.confirmLeave())) return;
+
     try {
       await platform.signOut();
     } catch (error) {
@@ -193,10 +195,11 @@ export function UserMenu({
             href={ACCOUNT_THEME_PATH}
             onNavigate={() => {
               // A page that opens focuses the section from its address; the open one is told here.
-              if (path === ACCOUNT_PATH)
+              if (path === ACCOUNT_PATH) {
                 focusShellTarget(anchorFocusTarget(THEME_SECTION_ID), logger, {
                   byCommand: true,
                 });
+              }
             }}
           />
         }

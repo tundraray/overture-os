@@ -154,6 +154,7 @@ const without = <T>(
   key: string,
 ): Readonly<Record<string, T>> => {
   if (!(key in record)) return record;
+
   const next = { ...record };
   delete next[key];
   return next;
@@ -185,6 +186,7 @@ export function createShellStatusStore(): ShellStatusStore {
     setTitleWaiting: (remoteId, waiting) =>
       set((state) => {
         if (Boolean(state.titleWaiting[remoteId]) === waiting) return state;
+
         return {
           titleWaiting: waiting
             ? { ...state.titleWaiting, [remoteId]: true }
@@ -237,6 +239,7 @@ export function createShellStatusStore(): ShellStatusStore {
         const added = threads.filter(
           ({ id, projectId }) => state.projectOf[id] !== projectId,
         );
+
         return added.length === 0
           ? state
           : {

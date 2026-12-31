@@ -22,12 +22,16 @@ export function modelChoiceRefusal(
   input: ModelChoiceInput,
 ): ModelRefusedReason | null {
   if (input.verdict.kind === 'refused') return input.verdict.reason;
+
   const unavailable = providerRefusalReason(input.readiness);
   if (unavailable !== null) return unavailable;
+
   const levels = input.verdict.reasoningLevels;
+
   const levelTaken =
     input.reasoning === 'off'
       ? levels.length === 0
       : levels.includes(input.reasoning);
+
   return levelTaken ? null : 'reasoning_not_supported';
 }

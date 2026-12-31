@@ -109,6 +109,7 @@ type Check =
 /** A check's message, translated where the field shows it; the limits are the contract's named constants. */
 function CheckText({ check }: { check: Check }) {
   const t = useTranslations('library.agentFields.checks');
+
   switch (check) {
     case 'descriptionTooLong':
       return t('descriptionTooLong', { max: RECORD_DESCRIPTION_MAX_LENGTH });
@@ -198,39 +199,52 @@ export function validateRecordText(values: {
   description: string;
 }): Partial<Record<'name' | 'description', ReactNode>> {
   const errors: Partial<Record<'name' | 'description', ReactNode>> = {};
-  if (values.name.trim() === '') errors.name = failed('enterName');
-  else if (!RecordNameSchema.safeParse(values.name).success)
+  if (values.name.trim() === '') {
+    errors.name = failed('enterName');
+  } else if (!RecordNameSchema.safeParse(values.name).success) {
     errors.name = failed('oneLineName');
+  }
+
   const description = values.description.trim();
-  if (description === '') errors.description = failed('enterDescription');
-  else if (description.length > RECORD_DESCRIPTION_MAX_LENGTH)
+  if (description === '') {
+    errors.description = failed('enterDescription');
+  } else if (description.length > RECORD_DESCRIPTION_MAX_LENGTH) {
     errors.description = failed('descriptionTooLong');
+  }
+
   return errors;
 }
 
 /** The checks before sending; limits are the contract's named constants. */
 export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
-  if (values.content.prompt.trim() === '')
+  if (values.content.prompt.trim() === '') {
     errors.prompt = failed('enterPrompt');
+  }
+
   const { maxTurns } = values.content;
-  if (!isWholeIn(maxTurns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX))
+  if (!isWholeIn(maxTurns, RECORD_MAX_TURNS_MIN, RECORD_MAX_TURNS_MAX)) {
     errors.maxTurns = failed('wholeNumber');
+  }
+
   return errors;
 }
 
 /** The text of a failed part field: empty, a repeated name, or too long / not one line. */
 function partCheck(key: keyof SkillPart, code: string): Check {
-  if (key === 'name')
+  if (key === 'name') {
     return code === 'too_small'
       ? 'enterPartName'
       : code === 'custom'
         ? 'partNameTaken'
         : 'partNameTooLong';
-  if (key === 'description')
+  }
+  if (key === 'description') {
     return code === 'too_small'
       ? 'enterPartDescription'
       : 'partDescriptionTooLong';
+  }
+
   return code === 'too_small' ? 'enterPartText' : 'partTextTooLong';
 }
 
@@ -242,8 +256,10 @@ const PART_KEYS: readonly (keyof SkillPart)[] = ['name', 'description', 'text'];
  */
 export function validateSkill(values: SkillDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
+
   const issues =
     SkillContentSchema.safeParse(values.content).error?.issues ?? [];
+
   for (const issue of issues) {
     const [first, index, key] = issue.path;
     if (first === 'text') {
@@ -256,12 +272,14 @@ export function validateSkill(values: SkillDefinition): AgentFieldErrors {
       );
     } else if (first === 'parts' && typeof index === 'number') {
       const part = PART_KEYS.find((name) => name === key);
-      if (part !== undefined)
+      if (part !== undefined) {
         errors[partField(index, part)] ??= failed(partCheck(part, issue.code));
+      }
     } else if (first === 'scripts') {
       errors.scripts ??= failed('scriptsInvalid');
     }
   }
+
   return errors;
 }
 
@@ -307,6 +325,7 @@ function chatOptions(
   const reasons = new Map(
     models.map((row) => [row.model, row.unavailableReason]),
   );
+
   return modelOptions({
     models: models.map((row) => ({
       id: row.model,
@@ -334,8 +353,11 @@ function replacementModel(
   const offered = chatOptions(choices.models ?? [], null, locale).filter(
     (option) => option.unavailableReason === null,
   );
-  if (offered.some((option) => option.value === choices.defaultModel))
+
+  if (offered.some((option) => option.value === choices.defaultModel)) {
     return choices.defaultModel;
+  }
+
   return offered[0]?.value ?? null;
 }
 
@@ -418,10 +440,12 @@ export function AgentFields({
   const t = useTranslations('library');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const content = values.content;
+
   const setContent = (
     next: Partial<AgentBodyContent>,
     field: AgentField,
   ): void => onChange({ ...values, content: { ...content, ...next } }, field);
+
   // An error inside unfolds the part in the same render, so the editor can focus the field at once.
   const advancedError = ADVANCED_FIELDS.some(
     (field) => errors[field] !== undefined,
@@ -539,8 +563,10 @@ export function SkillFields({
 }: SkillFieldsProps) {
   const id = useId();
   const t = useTranslations('library');
+
   const setContent = (next: Partial<SkillContent>, field: AgentField): void =>
     onChange({ ...values, content: { ...values.content, ...next } }, field);
+
   return (
     <>
       <NameAndDescription
@@ -649,6 +675,7 @@ function PartsField({
   useEffect(() => {
     const target = focusNext.current;
     if (target === null) return;
+
     focusNext.current = null;
     if (target === 'add') addRef.current?.focus();
     else document.getElementById(`${id}-${target}-name`)?.focus();
@@ -661,17 +688,21 @@ function PartsField({
       ),
       partField(index, key),
     );
+
   const add = (): void => {
     if (full) return;
+
     onChange([...parts, BLANK_PART], partField(parts.length, 'name'));
     focusNext.current = parts.length;
   };
+
   // `parts`: the blocks after a removed one shift, so the errors of every part go with the removal.
   const remove = (index: number): void => {
     onChange(
       parts.filter((_, at) => at !== index),
       'parts',
     );
+
     focusNext.current = index > 0 ? index - 1 : 'add';
   };
 
@@ -799,6 +830,7 @@ function TextField({
 }: TextFieldProps) {
   const hintId = hint === undefined ? null : `${id}-hint`;
   const errorId = `${id}-error`;
+
   const control = {
     id,
     name: id,
@@ -810,6 +842,7 @@ function TextField({
       error === undefined ? null : errorId,
     ),
   };
+
   return (
     <Field data-invalid={error !== undefined} className="gap-1.5">
       <div className="flex items-baseline justify-between gap-2">
@@ -881,16 +914,20 @@ function ServersField({
   const t = useTranslations('library');
   // "All systems" is a mark of the list, not a system: it is never listed as a lost one.
   const all = chosen.includes(ALL_SERVERS);
+
   const lost = [...new Set([...saved, ...chosen])].filter(
     (server) => server !== ALL_SERVERS && !choices.includes(server),
   );
+
   const rows = [
     ...lost.map((server) => ({ server, lost: true })),
     ...choices.map((server) => ({ server, lost: false })),
   ];
+
   const hintId = `${id}-hint`;
   const allHintId = `${id}-all-hint`;
   const errorId = `${id}-error`;
+
   const toggle = (server: string, checked: boolean): void =>
     onChange(
       checked ? [...chosen, server] : chosen.filter((item) => item !== server),
@@ -985,14 +1022,19 @@ function ModelBanner({
   const locale = LanguageSchema.parse(useLocale());
   // `null` is the default chat model, never one the author lost.
   if (model === null || choices.models === undefined) return null;
+
   const row = choices.models.find((option) => option.model === model);
+
   const reason =
     row === undefined
       ? null
       : (row.unavailableReason ??
         (row.toolCalling ? null : 'tools_not_supported'));
+
   if (row !== undefined && reason === null) return null;
+
   const replacement = replacementModel(choices, locale);
+
   const text =
     reason === null
       ? t(replacement === null ? 'noModels' : 'modelGone', {
@@ -1003,6 +1045,7 @@ function ModelBanner({
           model: formatModel(model, { models: choices.models }),
           kind: 'agent',
         });
+
   return (
     // The banner is announced but takes no focus.
     <div role="alert">
@@ -1053,13 +1096,15 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
     model !== null &&
     models !== undefined &&
     !options.some((option) => option.value === model)
-  )
+  ) {
     rows.unshift({
       model,
       name: formatModel(model),
       detail: null,
       unavailable: tLibrary('agentFields.unavailable'),
     });
+  }
+
   const pinned =
     model === null
       ? {
@@ -1069,6 +1114,7 @@ function ModelField({ id, model, choices, error, onChange }: ModelFieldProps) {
           }),
         }
       : null;
+
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   return (
@@ -1179,22 +1225,27 @@ export function useFieldCandidates(
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
   const pluginId = plugin?.id ?? null;
+
   const read = useResource(
     () =>
       pluginId === null ? Promise.resolve(null) : libraryApi.get(pluginId),
     pluginId ?? 'own',
     'library',
   );
+
   useReloadOnReconnect(read);
   const detail = read.data;
   return useMemo(() => {
-    if (plugin === null)
+    if (plugin === null) {
       return {
         rows: records === null ? null : [...records.values()],
         plugin: null,
       };
-    if (records === null || detail == null)
+    }
+    if (records === null || detail == null) {
       return { rows: null, plugin: plugin.name };
+    }
+
     const own = (detail.composition?.records ?? [])
       .filter((row) => row.draft !== 'removed')
       .map((row) => ({
@@ -1203,9 +1254,11 @@ export function useFieldCandidates(
         name: row.name,
         plugin,
       }));
+
     const system = [...records.values()].filter(
       (row) => row.author === null && row.plugin === null,
     );
+
     return { rows: [...own, ...system], plugin: plugin.name };
   }, [records, detail, plugin]);
 }
@@ -1271,15 +1324,18 @@ export function AgentsField({
             .sort((a, b) => a.name.localeCompare(b.name, locale)),
     [rows, kind, recordId, locale],
   );
+
   const selected = candidates.filter((record) => chosen.includes(record.id));
 
   const choose = (next: FieldCandidate[]): void => {
     const known = new Set(candidates.map((record) => record.id));
+
     onChange([
       ...chosen.filter((agentId) => !known.has(agentId)),
       ...next.map((record) => record.id),
     ]);
   };
+
   const remove = (agentId: string): void => {
     onChange(chosen.filter((item) => item !== agentId));
     inputRef.current?.focus();
@@ -1396,6 +1452,7 @@ function GoneChip({
   const t = useTranslations('library.label');
   const common = useTranslations('common');
   if (loading) return <Skeleton aria-hidden className="h-7 w-28" />;
+
   const gone = t('unavailable', { kind });
   return (
     <span

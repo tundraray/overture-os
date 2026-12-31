@@ -197,8 +197,10 @@ function HoverCard({
           if (
             next instanceof Node &&
             document.getElementById(cardId)?.contains(next)
-          )
+          ) {
             return;
+          }
+
           onOpenChange(false, 'trigger-blur');
         }}
       >

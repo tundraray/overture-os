@@ -71,6 +71,7 @@ export class DesktopActions implements LocalActions {
       },
       { waitMs: timeoutMs + ANSWER_MARGIN_MS, signal },
     );
+
     return end.outcome === 'offline'
       ? { outcome: 'refused', reason: 'desktop_offline' }
       : end;
@@ -84,6 +85,7 @@ export class DesktopActions implements LocalActions {
     const startedAt = Date.now();
     const { commandId, kind, body } = command;
     const end = await this.channels.send(address, command, wait);
+
     this.logger.info('desktop command ended', {
       ...address,
       commandId,
@@ -97,6 +99,7 @@ export class DesktopActions implements LocalActions {
       ...endFields(end),
       durationMs: Date.now() - startedAt,
     });
+
     return end;
   }
 }

@@ -104,13 +104,16 @@ export class ItemAccess {
     },
   ): Promise<Opened<Item>> {
     const { kind, id, item } = asked;
+
     const access =
       item === undefined
         ? null
         : await this.accessTo(viewerId, item, asked.subjectOf(item));
+
     this.logger.info('item access', { viewerId, kind, id, needed, access });
     if (item === undefined || access === null) throw itemNotFound(kind);
     if (!allows(access, needed)) throw httpError('ITEM_FORBIDDEN');
+
     return { access, item };
   }
 
@@ -120,8 +123,10 @@ export class ItemAccess {
     item: { readonly ownerId: string },
     subject: SharedSubject,
   ): Promise<ItemAccessLevel | null> {
-    if (item.ownerId === viewerId)
+    if (item.ownerId === viewerId) {
       return decideAccess({ isOwner: true, levels: [] });
+    }
+
     const viewer = await this.identity.viewerOf(viewerId);
     return decideAccess({
       isOwner: false,

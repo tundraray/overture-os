@@ -36,6 +36,7 @@ let world: MemoryWorld | undefined;
 
 function theWorld(): MemoryWorld {
   if (world === undefined) throw new Error('the world is not set up');
+
   return world;
 }
 
@@ -61,6 +62,7 @@ async function recordIdOf(
   const listed = (await agentMemory(w, author, record.id)).records.filter(
     ({ description }) => description === DESCRIPTION,
   );
+
   expect(listed).toHaveLength(1);
   return listed[0]?.id ?? '';
 }
@@ -102,8 +104,10 @@ async function userOf(
     name: string | null;
     email: string;
   }>('SELECT name, email FROM app.identity_users WHERE id = $1', [userId]);
+
   const [user] = rows;
   if (user === undefined) throw new Error(`no user ${userId}`);
+
   return user;
 }
 
@@ -122,11 +126,13 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const w = theWorld();
       const anya = await memoryUser(w);
       const record = await sharedAgent(w, anya);
+
       const remember = (text: string, version?: number) =>
         memoryCall('remember', 'agent', DESCRIPTION, {
           text,
           ...(version === undefined ? {} : { version }),
         });
+
       const forget = (version: number) =>
         memoryCall('forget', 'agent', DESCRIPTION, { version });
 
@@ -156,6 +162,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       });
 
       const results = memoryResults(run.results);
+
       expect(
         results.map(({ outcome, refusalReason }) => [outcome, refusalReason]),
       ).toEqual([
@@ -170,11 +177,13 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
         ['empty', null],
         ['success', null],
       ]);
+
       // each `memory_changed` carries the current number and text: the refusals before it changed nothing
       for (const refusal of [results[5], results[6]]) {
         expect(refusal?.text).toContain('version 3');
         expect(refusal?.text).toContain('third text');
       }
+
       // the step after `forget` does not list the record; the step after re-creating it does again
       expect(run.latestState[8]).not.toContain(DESCRIPTION);
       expect(run.latestState[10]).toContain(DESCRIPTION);
@@ -185,13 +194,17 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           ({ description }) => description,
         ),
       ).toEqual([DESCRIPTION]);
+
       const memoryId = await recordIdOf(w, anya, record);
+
       const view = await history(
         w,
         anya,
         `/library/${record.id}/memory/${memoryId}`,
       );
+
       expect(view.description).toBe(DESCRIPTION);
+
       expect(
         view.versions.map(({ version, kind, text, changedBy }) => [
           version,
@@ -223,6 +236,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const anya = await memoryUser(w);
       const boris = await memoryUser(w);
       const record = await sharedAgent(w, anya, [boris]);
+
       await runAgent(w, {
         session: anya,
         record,
@@ -239,6 +253,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
 
       // both runs have read version 1 before either edits from it; their edit steps may still commit one after the other
       const latch = createLatch();
+
       const editRun = (session: Session, text: string) =>
         runAgent(w, {
           session,
@@ -258,12 +273,15 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
             DONE,
           ],
         });
+
       const edits = [
         { text: 'edit by Anya', run: editRun(anya, 'edit by Anya') },
         { text: 'edit by Boris', run: editRun(boris, 'edit by Boris') },
       ];
+
       await latch.reached(2);
       latch.open();
+
       const outcomes = await Promise.all(
         edits.map(async ({ text, run }) => {
           const [read, edit] = memoryResults((await run).results);
@@ -275,20 +293,24 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const winners = outcomes.filter(
         ({ edit }) => edit?.outcome === 'success',
       );
+
       const losers = outcomes.filter(
         ({ edit }) => edit?.refusalReason === 'memory_changed',
       );
+
       expect([winners.length, losers.length]).toEqual([1, 1]);
       const winnerText = winners[0]?.text ?? '';
       expect(losers[0]?.edit?.text).toContain('version 2');
       expect(losers[0]?.edit?.text).toContain(winnerText);
 
       const memoryId = await recordIdOf(w, anya, record);
+
       const view = await history(
         w,
         anya,
         `/library/${record.id}/memory/${memoryId}`,
       );
+
       expect(view.versions.map(({ version, text }) => [version, text])).toEqual(
         [
           [2, winnerText],
@@ -308,6 +330,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const outsider = await createUser(w.harness.app, w.admin);
       w.made.users.push(outsider.id);
       const record = await sharedAgent(w, anya, [boris]);
+
       await runAgent(w, {
         session: anya,
         record,
@@ -321,6 +344,7 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           DONE,
         ],
       });
+
       await runAgent(w, {
         session: boris,
         record,
@@ -347,13 +371,17 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const agentPath = `/library/${record.id}/memory/${memoryId}`;
       const before = await history(w, anya, agentPath);
       expect(before.versions.map(({ version }) => version)).toEqual([2, 1]);
+
       expect(before.versions.every(({ changedBy }) => changedBy === null)).toBe(
         true,
       );
+
       const borisUser = await userOf(w, boris.id);
       const body = JSON.stringify(before);
-      for (const trace of [boris.id, borisUser.name, borisUser.email])
+
+      for (const trace of [boris.id, borisUser.name, borisUser.email]) {
         if (trace) expect(body).not.toContain(trace);
+      }
 
       // Boris only runs the agent: 403 on its record's history and revert, and nothing changes
       expect(
@@ -362,33 +390,39 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           403,
         ),
       ).toBe('MEMORY_FORBIDDEN');
+
       expect(
         await errorCodeOf(
           revert(w, boris, agentPath, { version: 1, expectedVersion: 2 }),
           403,
         ),
       ).toBe('MEMORY_FORBIDDEN');
+
       expect(
         await errorCodeOf(
           apiRequest(w.harness.app, boris, 'delete', agentPath),
           403,
         ),
       ).toBe('MEMORY_FORBIDDEN');
+
       expect(await history(w, anya, agentPath)).toEqual(before);
       // the admin sees the agent in the panel; a user who does not see it gets 404
       await history(w, w.admin, agentPath);
+
       expect(
         await errorCodeOf(
           apiRequest(w.harness.app, outsider, 'get', `${agentPath}/history`),
           404,
         ),
       ).toBe('RECORD_NOT_FOUND');
+
       expect(
         await errorCodeOf(
           apiRequest(w.harness.app, outsider, 'delete', agentPath),
           404,
         ),
       ).toBe('RECORD_NOT_FOUND');
+
       expect(await history(w, anya, agentPath)).toEqual(before);
 
       // Anya on Boris's "My memory" record: 404, 404, 204, and it stays as it was
@@ -396,18 +430,21 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const [borisRecord] = borisMemory.records;
       const mine = `/memory/${borisRecord?.id}`;
       const borisHistory = await history(w, boris, mine);
+
       expect(
         await errorCodeOf(
           apiRequest(w.harness.app, anya, 'get', `${mine}/history`),
           404,
         ),
       ).toBe('RECORD_NOT_FOUND');
+
       expect(
         await errorCodeOf(
           revert(w, anya, mine, { version: 1, expectedVersion: 1 }),
           404,
         ),
       ).toBe('RECORD_NOT_FOUND');
+
       await apiRequest(w.harness.app, anya, 'delete', mine).expect(204);
       expect(await myMemory(w, boris)).toEqual(borisMemory);
       expect(await history(w, boris, mine)).toEqual(borisHistory);
@@ -421,11 +458,13 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       const w = theWorld();
       const anya = await memoryUser(w);
       const record = await sharedAgent(w, anya);
+
       const remember = (text: string, version?: number) =>
         memoryCall('remember', 'agent', DESCRIPTION, {
           text,
           ...(version === undefined ? {} : { version }),
         });
+
       await runAgent(w, {
         session: anya,
         record,
@@ -436,26 +475,32 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           DONE,
         ],
       });
+
       const memoryId = await recordIdOf(w, anya, record);
       const path = `/library/${record.id}/memory/${memoryId}`;
+
       const versionCount = async () =>
         (await history(w, anya, path)).versions.length;
 
       // the author opened the history at version 2; the agent changes the record after that
       expect((await history(w, anya, path)).versions[0]?.version).toBe(2);
+
       await runAgent(w, {
         session: anya,
         record,
         question: `New edit of the agent ${record.id}`,
         answers: [{ calls: [remember('new edit of the agent', 2)] }, DONE],
       });
+
       expect(
         await errorCodeOf(
           revert(w, anya, path, { version: 1, expectedVersion: 2 }),
           409,
         ),
       ).toBe('RECORD_VERSION_CONFLICT');
+
       const reread = await history(w, anya, path);
+
       expect(reread.versions[0]).toMatchObject({
         version: 3,
         kind: 'changed',
@@ -468,9 +513,11 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
         200,
         MemoryHistoryViewSchema,
       );
+
       // a person's version names them: by name, without one by email
       const anyaUser = await userOf(w, anya.id);
       const anyaName = anyaUser.name || anyaUser.email;
+
       expect(reverted.versions[0]).toMatchObject({
         version: 4,
         kind: 'reverted',
@@ -491,7 +538,9 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
           DONE,
         ],
       });
+
       expect(next.latestState[0]).toContain(DESCRIPTION);
+
       expect(memoryResults(next.results)).toEqual([
         expect.objectContaining({
           outcome: 'success',
@@ -504,10 +553,12 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
       for (const body of [
         { version: 5, expectedVersion: 5 },
         { version: 99, expectedVersion: 5 },
-      ])
+      ]) {
         expect(await errorCodeOf(revert(w, anya, path, body), 400)).toBe(
           'VALIDATION_FAILED',
         );
+      }
+
       expect(await versionCount()).toBe(5);
 
       // a revert brings the deleted record back live
@@ -516,40 +567,51 @@ describe('a memory record keeps its versions, refuses what looks like a secret o
         200,
         MemoryHistoryViewSchema,
       );
+
       const listed = (await agentMemory(w, anya, record.id)).records;
+
       expect(listed.map(({ id, deleted }) => [id, deleted])).toEqual([
         [memoryId, false],
       ]);
+
       // a deleted version that is not current, the live current one: 400
       for (const body of [
         { version: 5, expectedVersion: 6 },
         { version: 6, expectedVersion: 6 },
-      ])
+      ]) {
         expect(await errorCodeOf(revert(w, anya, path, body), 400)).toBe(
           'VALIDATION_FAILED',
         );
+      }
+
       expect(await versionCount()).toBe(6);
 
       // erase: the record and every version row leave the database, and the next run's index
       await apiRequest(w.harness.app, anya, 'delete', path).expect(204);
+
       expect(
         await errorCodeOf(
           apiRequest(w.harness.app, anya, 'get', `${path}/history`),
           404,
         ),
       ).toBe('RECORD_NOT_FOUND');
+
       expect((await agentMemory(w, anya, record.id)).records).toEqual([]);
+
       const { rows } = await w.harness.pool.query<{ count: string }>(
         'SELECT count(*) AS count FROM app.memory_versions WHERE memory_id = $1',
         [memoryId],
       );
+
       expect(rows[0]?.count).toBe('0');
+
       const after = await runAgent(w, {
         session: anya,
         record,
         question: `After the erase ${record.id}`,
         answers: [DONE],
       });
+
       expect(after.latestState[0]).not.toContain(DESCRIPTION);
     },
     TEST_TIMEOUT_MS,

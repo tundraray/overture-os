@@ -13,6 +13,7 @@ describe('ShellError', () => {
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
+
     const error = Object.assign(new Error('secret render failure'), {
       digest: 'digest-123',
     });
@@ -22,11 +23,14 @@ describe('ShellError', () => {
     expect(
       screen.getByRole('heading', { name: 'Something went wrong' }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('button', { name: 'Reload page' }),
     ).toBeInTheDocument();
+
     expect(screen.queryByText(/secret render failure/)).not.toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledOnce();
+
     expect(consoleError).toHaveBeenCalledWith(
       expect.stringContaining(
         '"level":"error","message":"chat shell: render failed","fields":{"digest":"digest-123"}}',

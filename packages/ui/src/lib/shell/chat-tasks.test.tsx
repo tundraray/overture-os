@@ -19,6 +19,7 @@ it("the platform's tasks of the trainer read in the page's language, an agent's 
       <TestIntlProvider locale="ru">{children}</TestIntlProvider>
     ),
   });
+
   const platform = [
     ...Object.values(TEST_RUN_TASK_SUBJECTS),
     requestedRoundSubject(3),
@@ -27,9 +28,12 @@ it("the platform's tasks of the trainer read in the page's language, an agent's 
     attemptTaskSubject(2, 'replay'),
   ];
 
-  for (const subject of platform)
+  for (const subject of platform) {
     expect(result.current(subject)).not.toMatch(/[a-z]/i);
+  }
+
   expect(result.current(attemptTaskSubject(2, 'propose'))).toContain('2');
+
   expect(result.current('Attempt 2: read the logs')).toBe(
     'Attempt 2: read the logs',
   );

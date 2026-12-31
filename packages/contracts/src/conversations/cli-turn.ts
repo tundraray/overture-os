@@ -99,6 +99,7 @@ export type CliAnswerResult = z.infer<typeof CliAnswerResultSchema>;
 const eventFields = { number: z.number().int().positive() };
 /** The answer a text belongs to: its live parts and its entry in the history carry the same id. */
 const GenerationIdSchema = z.string().min(1);
+
 const endFields = {
   ...eventFields,
   kind: z.literal('end'),

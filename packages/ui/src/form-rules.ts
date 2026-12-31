@@ -115,6 +115,7 @@ function readDecimal(text: string): Decimal | null {
   const compact = text.replaceAll(/\s/g, '');
   const match = /^(-?\d+)(?:[.,](\d+))?$/.exec(compact);
   if (match === null) return null;
+
   const [, whole, fraction = ''] = match;
   // Built from the typed digits, so «0,29» is exactly the literal 0.29.
   return {
@@ -146,6 +147,7 @@ const isBlank = (text: string): boolean => text.trim() === '';
 export function parseGroupedInteger(text: string): number | null {
   const match = /^\d+$|^\d{1,3}([\s,.])\d{3}(?:\1\d{3})*$/.exec(text.trim());
   if (match === null) return null;
+
   const value = Number(match[0].replaceAll(/\D/g, ''));
   return value > 0 ? value : null;
 }
@@ -205,6 +207,7 @@ export function accountRules({
   if (isBlank(name)) errors.name = 'nameRequired';
   if (isBlank(email)) errors.email = 'emailRequired';
   if (!isPasswordLength(password)) errors.password = 'passwordLength';
+
   return errors;
 }
 
@@ -236,9 +239,11 @@ export function providerRules({
 }): FieldErrors<'name' | 'issuer'> {
   const errors: FieldErrors<'name' | 'issuer'> = {};
   const length = lengthOf(name.trim());
-  if (length < 1 || length > PROVIDER_NAME_MAX_LENGTH)
+  if (length < 1 || length > PROVIDER_NAME_MAX_LENGTH) {
     errors.name = 'providerNameLength';
+  }
   if (issuer !== undefined && !isSecureUrl(issuer)) errors.issuer = 'fullUrl';
+
   return errors;
 }
 
@@ -274,10 +279,12 @@ export function signInSettingsRules({
   if (parseUrl(publicUrl) === null) errors.publicUrl = 'fullUrl';
 
   const idleMinutes = hoursToMinutes(idleHours);
+
   const idleValid =
     idleMinutes !== null &&
     idleMinutes % IDLE_STEP_MINUTES === 0 &&
     isWholeIn(idleMinutes, IDLE_MINUTES_MIN, IDLE_MINUTES_MAX);
+
   if (!idleValid) errors.idleHours = 'idleHours';
 
   const absolute = parseDecimal(absoluteHours);
@@ -292,6 +299,7 @@ export function signInSettingsRules({
   } else if (idleValid && absolute * MINUTES_PER_HOUR < idleMinutes) {
     errors.absoluteHours = 'absoluteBelowIdle';
   }
+
   return errors;
 }
 
@@ -386,33 +394,48 @@ export function selfLearningSettingsRules({
       MEMORY_INDEX_TOKENS_MIN,
       MEMORY_INDEX_TOKENS_MAX,
     )
-  )
+  ) {
     errors.memoryIndexTokens = 'memoryIndexTokens';
+  }
+
   const cap = parseDecimal(trainingCapUsd);
-  if (cap === null || cap < TRAINING_CAP_USD_MIN || cap > TRAINING_CAP_USD_MAX)
+  if (
+    cap === null ||
+    cap < TRAINING_CAP_USD_MIN ||
+    cap > TRAINING_CAP_USD_MAX
+  ) {
     errors.trainingCapUsd = 'trainingCapUsd';
+  }
   if (
     !isWholeIn(
       parseDecimal(trainingAttempts),
       TRAINING_ATTEMPTS_MIN,
       TRAINING_ATTEMPTS_MAX,
     )
-  )
+  ) {
     errors.trainingAttempts = 'trainingAttempts';
+  }
+
   const pastTasks = parseDecimal(trainingPastTasks);
-  if (pastTasks !== null && pastTasks < ASSESSED_TASKS_MIN)
+  if (pastTasks !== null && pastTasks < ASSESSED_TASKS_MIN) {
     errors.trainingPastTasks = 'trainingPastTasksTooFew';
-  else if (!isWholeIn(pastTasks, ASSESSED_TASKS_MIN, TRAINING_PAST_TASKS_MAX))
+  } else if (
+    !isWholeIn(pastTasks, ASSESSED_TASKS_MIN, TRAINING_PAST_TASKS_MAX)
+  ) {
     errors.trainingPastTasks = 'trainingPastTasks';
-  if (!isQualityScore(qualityThreshold))
+  }
+  if (!isQualityScore(qualityThreshold)) {
     errors.qualityThreshold = 'qualityScore';
+  }
   if (!isQualityScore(qualityDrop)) errors.qualityDrop = 'qualityScore';
   if (vectorStore === 'qdrant') {
     if (isBlank(qdrantUrl)) errors.qdrantUrl = 'qdrantUrlRequired';
     else if (!isHttpUrl(qdrantUrl)) errors.qdrantUrl = 'qdrantUrl';
-    if (!isApiKeyLength(qdrantApiKey))
+    if (!isApiKeyLength(qdrantApiKey)) {
       errors.qdrantApiKey = 'modelProviderApiKey';
+    }
   }
+
   return errors;
 }
 
@@ -459,16 +482,20 @@ export function toolResultSettingsRules(
   const parsed = UpdateToolResultSettingsBodySchema.safeParse(
     toolResultSettingsBodyOf(values),
   );
+
   const errors: FieldErrors<keyof ToolResultSettingsValues> = {};
   if (parsed.success) return errors;
+
   for (const issue of parsed.error.issues) {
     const field = issue.path[0];
     if (!isToolResultField(field) || errors[field] !== undefined) continue;
+
     errors[field] =
       issue.code === 'custom'
         ? 'toolResultPreviewBelowThreshold'
         : TOOL_RESULT_RANGE_TEXT[field];
   }
+
   return errors;
 }
 
@@ -481,12 +508,15 @@ export function quotaUsdOf(text: string): number | null {
 
 export function quotaRules({ quota }: { quota: string }): FieldErrors<'quota'> {
   if (isBlank(quota)) return {};
+
   const typed = readDecimal(quota);
+
   const valid =
     typed !== null &&
     typed.decimals <= QUOTA_MAX_DECIMALS &&
     typed.value >= QUOTA_MIN_USD &&
     typed.value <= QUOTA_MAX_USD;
+
   return valid ? {} : { quota: 'quotaRange' };
 }
 
@@ -503,6 +533,7 @@ export function grantRules({
   const errors: FieldErrors<'model' | 'quota'> = {};
   if (model === '') errors.model = 'modelRequired';
   if (quota !== null) Object.assign(errors, quotaRules({ quota }));
+
   return errors;
 }
 
@@ -536,20 +567,28 @@ export function serverRules({
   note,
 }: ServerValues): FieldErrors<ServerField> {
   const errors: FieldErrors<ServerField> = {};
-  if (name === '' || !McpServerNameSchema.safeParse(name).success)
+  if (name === '' || !McpServerNameSchema.safeParse(name).success) {
     errors.name = 'serverNameRule';
+  }
   if (!isSecureUrl(url)) errors.url = 'serverUrl';
-  if (mode === 'shared')
+  if (mode === 'shared') {
     Object.assign(errors, sharedTokenRules({ sharedToken }));
+  }
   // The admin's own token has the shared token's bound and its message.
-  if (mode === 'token' && sharedTokenRules({ sharedToken: token }).sharedToken)
+  if (
+    mode === 'token' &&
+    sharedTokenRules({ sharedToken: token }).sharedToken
+  ) {
     errors.token = 'sharedToken';
+  }
   if (
     mode === 'oauth' &&
     oauthClientSecret !== '' &&
     oauthClientId.trim() === ''
-  )
+  ) {
     errors.oauthClientId = 'oauthClientId';
+  }
+
   Object.assign(errors, serverNoteRules({ note }));
   return errors;
 }
@@ -594,12 +633,16 @@ export function modelProviderRules({
   apiKey,
 }: ModelProviderValues): FieldErrors<keyof ModelProviderValues> {
   const errors: FieldErrors<keyof ModelProviderValues> = {};
-  if (isBlank(name)) errors.name = 'nameRequired';
-  else if (!ModelProviderNameSchema.safeParse(name).success)
+  if (isBlank(name)) {
+    errors.name = 'nameRequired';
+  } else if (!ModelProviderNameSchema.safeParse(name).success) {
     errors.name = 'modelProviderNameRule';
-  if (!isBlank(baseUrl) && !isHttpUrl(baseUrl))
+  }
+  if (!isBlank(baseUrl) && !isHttpUrl(baseUrl)) {
     errors.baseUrl = 'modelProviderUrl';
+  }
   if (!isApiKeyLength(apiKey)) errors.apiKey = 'modelProviderApiKey';
+
   return errors;
 }
 
@@ -656,6 +699,7 @@ const isPrice = (text: string): boolean => {
 function isModelName(provider: string | null, modelName: string): boolean {
   const trimmed = modelName.trim();
   if (trimmed === '') return false;
+
   return (
     provider === null ||
     ModelIdSchema.safeParse(`${provider}/${trimmed}`).success
@@ -675,11 +719,14 @@ export function modelRules({
 }: ModelValues): FieldErrors<ModelField> {
   const errors: FieldErrors<ModelField> = {};
   if (provider === null) errors.provider = 'modelProviderRequired';
-  if (!isModelName(provider, modelName))
+  if (!isModelName(provider, modelName)) {
     errors.modelName = 'modelNameAtProviderRequired';
+  }
+
   const nameLength = lengthOf(name.trim());
-  if (nameLength < 1 || nameLength > MODEL_NAME_MAX_LENGTH)
+  if (nameLength < 1 || nameLength > MODEL_NAME_MAX_LENGTH) {
     errors.name = 'modelNameLength';
+  }
   if (purpose === 'embedding') {
     if (!isPrice(prices.inputUsdPerMTok)) errors.inputUsdPerMTok = 'priceRule';
     if (
@@ -688,30 +735,40 @@ export function modelRules({
         EMBEDDING_DIMENSIONS_MIN,
         EMBEDDING_DIMENSIONS_MAX,
       )
-    )
+    ) {
       errors.dimensions = 'dimensionsRule';
+    }
+
     return errors;
   }
   if (
     !isBlank(contextWindowTokens) &&
     parseGroupedInteger(contextWindowTokens) === null
-  )
+  ) {
     errors.contextWindowTokens = 'contextWindowRule';
+  }
   if (
     !isBlank(maxOutputTokens) &&
     parseGroupedInteger(maxOutputTokens) === null
-  )
+  ) {
     errors.maxOutputTokens = 'maxOutputTokensRule';
+  }
+
   for (const field of PRICE_FIELDS) {
     if (!isPrice(prices[field])) errors[field] = 'priceRule';
   }
+
   if (longContext !== null) {
-    if (parseGroupedInteger(longContext.aboveInputTokens) === null)
+    if (parseGroupedInteger(longContext.aboveInputTokens) === null) {
       errors.aboveInputTokens = 'thresholdRule';
+    }
+
     for (const field of PRICE_FIELDS) {
-      if (!isPrice(longContext.prices[field]))
+      if (!isPrice(longContext.prices[field])) {
         errors[`long.${field}`] = 'priceRule';
+      }
     }
   }
+
   return errors;
 }

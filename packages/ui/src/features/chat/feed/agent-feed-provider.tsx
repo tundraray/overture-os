@@ -28,6 +28,7 @@ export function AgentFeedProvider({
 }) {
   const { apiClient, live, besideLive, announcer } = useShellServices();
   const logger = useLogger();
+
   const feed = useMemo(
     () =>
       createFeedStore({
@@ -47,10 +48,12 @@ export function AgentFeedProvider({
         ? view.agent.threadId
         : null;
     };
+
     const reread = (): void => {
       // A missing agent stays missing; a failed first read gets another try with the stream back.
       if (feed.getState().loadError !== 'not_found') void feed.load();
     };
+
     const unsubscribers = [
       live.onChange({ kinds: ['entries'], agentId }, () => {
         if (shownThread() !== null) void feed.load();
@@ -65,8 +68,10 @@ export function AgentFeedProvider({
         if (delta.agentId === agentId) feed.applyDelta(delta);
       }),
     ];
+
     void besideLive.watch(`agent:${agentId}`);
     void feed.load();
+
     return () => {
       for (const unsubscribe of unsubscribers) unsubscribe();
       besideLive.dispose();

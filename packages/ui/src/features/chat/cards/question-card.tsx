@@ -73,6 +73,7 @@ const FOCUSABLE = 'button, input, textarea, select, [tabindex]';
  */
 function firstFocusable(root: HTMLElement | null): HTMLElement | null {
   if (root === null) return null;
+
   const first = Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).find(
     (element) =>
       (element.tabIndex >= 0 || element.role === 'radio') &&
@@ -80,7 +81,9 @@ function firstFocusable(root: HTMLElement | null): HTMLElement | null {
         ':disabled, input[type="hidden"], [aria-hidden="true"], [aria-hidden="true"] *',
       ),
   );
+
   if (first?.role !== 'radio') return first ?? null;
+
   return (
     first
       .closest('[role="radiogroup"]')
@@ -98,13 +101,16 @@ function pressesMain(
   event: KeyboardEvent<HTMLElement>,
   target: HTMLElement,
 ): boolean {
-  if (event.key !== 'Enter' || event.altKey || event.nativeEvent.isComposing)
+  if (event.key !== 'Enter' || event.altKey || event.nativeEvent.isComposing) {
     return false;
+  }
   if (event.ctrlKey || event.metaKey) return true;
   if (event.shiftKey) return false;
-  if (target instanceof HTMLTextAreaElement)
+  if (target instanceof HTMLTextAreaElement) {
     return target.hasAttribute('data-other-field');
+  }
   if (target.matches('input, [role="radio"], [role="checkbox"]')) return true;
+
   return target.closest('button, a, [role="tab"], [role="combobox"]') === null;
 }
 
@@ -123,12 +129,15 @@ export function QuestionCard({
 }: WaitingCardProps) {
   const t = useTranslations('agents.question');
   const asker = useWaitingAsker(confirmation, byChat);
+
   const executor = useFeedSelector(
     ({ view }) => cliExecutorOf(view, confirmation.agentId),
     null,
   );
+
   const tCli = useTranslations('agents.cli');
   if (confirmation.kind !== AGENTS_QUESTION_CONFIRMATION) return null;
+
   return (
     <FormCard
       form={confirmation.content}
@@ -164,6 +173,7 @@ export function QuestionCard({
 export function ElicitationCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('agents.elicitation');
   if (confirmation.kind !== AGENTS_ELICITATION_CONFIRMATION) return null;
+
   const { server, serverUrl, serverMessage } = confirmation;
   return (
     <FormCard
@@ -269,13 +279,16 @@ function FormCard({
 }) {
   const t = useTranslations('agents.question');
   const violationText = useViolationText();
+
   const heading = useWaitingTitle(
     confirmation,
     useFeedSelector(({ view }) => view, null),
   );
+
   const frame = useContext(WaitingFrameContext);
   const mobile = useIsMobile();
   const fields = formFields(form);
+
   const sheeted =
     mobile &&
     form.steps.some(
@@ -294,6 +307,7 @@ function FormCard({
 
   const answers = formAnswers(form, draft);
   const violations = draftViolations(form, answers);
+
   const anyAnswer =
     Object.keys(answers.values).length > 0 ||
     Object.keys(answers.other).length > 0;
@@ -310,11 +324,13 @@ function FormCard({
   useEffect(() => {
     const want = steps.takePendingFocus();
     if (want === 'step') focusStep();
-    if (want === 'invalid')
+    if (want === 'invalid') {
       bodyRef.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
         ?.focus();
+    }
   });
+
   // Opened by its head, the card takes the focus to its step; opened by the stack («To the request», the next card
   // after an answer) it leaves the focus to the stack.
   useEffect(() => {
@@ -322,12 +338,14 @@ function FormCard({
     const was = wasExpanded.current;
     wasExpanded.current = expanded;
     if (was || !expanded) return;
+
     const head = document.activeElement;
     if (
       !(head instanceof HTMLElement) ||
       head.getAttribute('aria-controls') !== frame?.bodyId
-    )
+    ) {
       return;
+    }
     if (sheeted) fillRef.current?.focus();
     else focusStep();
   });
@@ -336,11 +354,13 @@ function FormCard({
   const errorOf = (id: string): string | null => {
     const field = fields.find((candidate) => candidate.id === id);
     if (field === undefined) return null;
+
     const kind =
       refused[id] ??
       (shown.has(id)
         ? violations.find((violation) => violation.id === id)?.kind
         : undefined);
+
     return kind === undefined
       ? null
       : violationText(field, kind, answers.values[id]);
@@ -373,12 +393,14 @@ function FormCard({
 
   const answer = (): void => {
     if (busy || elsewhere || answerUnavailable) return;
+
     const first = violations[0];
     if (first !== undefined) {
       steps.goTo(first.step);
       steps.showStep(first.step);
       return;
     }
+
     send('answer', { approve: true, answers });
   };
 
@@ -395,14 +417,19 @@ function FormCard({
   /** A digit picks the option with that number; the digit of «Other» puts the focus into its field. */
   const pickNumber = (choiceStep: ChoiceStep, number: number): void => {
     const root = bodyRef.current;
+
     const control = root?.querySelector<HTMLElement>(
       `[aria-keyshortcuts="${number}"]`,
     );
+
     if (root === null || control === null || control === undefined) return;
+
     const isOther =
       choiceStep.allowOther && number === choiceStep.options.length + 1;
-    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen))
+
+    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen)) {
       control.click();
+    }
     if (isOther) root.querySelector<HTMLElement>('[data-other-field]')?.focus();
   };
 
@@ -417,9 +444,11 @@ function FormCard({
       next();
       return;
     }
+
     const plain = !event.ctrlKey && !event.metaKey;
     if (event.key === 'ArrowLeft' && event.altKey && plain) {
       if (current === 0) return;
+
       event.preventDefault();
       back();
       return;
@@ -443,6 +472,7 @@ function FormCard({
       frame?.fold();
       return;
     }
+
     onFormKeyDown(event);
   };
 
@@ -451,6 +481,7 @@ function FormCard({
     steps.clearRefusal();
     setDraft(change);
   };
+
   const changeField = (id: string, value: FieldDraft): void => {
     steps.fieldChanged(id);
     changeDraft((was) => ({ ...was, fields: { ...was.fields, [id]: value } }));
@@ -465,12 +496,14 @@ function FormCard({
           }),
         )
       : {};
+
   const errorCount = Object.keys(stepErrors).length;
 
   const primaryLabel = sends ? variant.sendLabel : t('next');
   /** The sheet's title is the head's title (question-card.md, «Узкий экран»). */
   const sheetTitle = heading;
   const mainUnavailable = sends && (elsewhere || answerUnavailable);
+
   /**
    * The sheet's title already names a step that has the head's title: in the sheet that step shows no second heading,
    * and the title carries the counter.

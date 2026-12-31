@@ -15,35 +15,43 @@ export function useHeightFollow(
   target: number | 'content',
 ): void {
   const last = useRef<number | null>(null);
+
   useLayoutEffect(() => {
     const box = ref.current;
     const from = last.current;
     if (box === null || from === null || prefersReducedMotion()) return;
+
     const to = target === 'content' ? box.offsetHeight : target;
     if (to === from) return;
+
     const settle = (): void => {
       box.style.height = '';
       box.style.overflow = '';
     };
+
     const onEnd = (event: TransitionEvent): void => {
       if (
         event.target === box &&
         event.propertyName === 'height' &&
         target === 'content'
-      )
+      ) {
         settle();
+      }
     };
+
     box.style.height = `${from}px`;
     box.style.overflow = 'hidden';
     // The start height is laid out before the transition to the new one begins.
     void box.offsetHeight;
     box.style.height = `${to}px`;
     box.addEventListener('transitionend', onEnd);
+
     return () => {
       box.removeEventListener('transitionend', onEnd);
       settle();
     };
   }, [ref, key, target]);
+
   useLayoutEffect(() => {
     last.current = ref.current?.offsetHeight ?? null;
   });

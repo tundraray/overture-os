@@ -21,14 +21,18 @@ function moveBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   if (
     !(target instanceof HTMLElement) ||
     !target.matches(ARCHIVE_LINK_SELECTOR)
-  )
+  ) {
     return;
+  }
+
   const links = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(ARCHIVE_LINK_SELECTOR),
   );
+
   const index = links.indexOf(target);
   const next = { ArrowDown: index + 1, ArrowUp: index - 1 }[event.key];
   if (next === undefined || links[next] === undefined) return;
+
   event.preventDefault();
   links[next].focus();
 }
@@ -43,8 +47,10 @@ export function ArchiveList({
 }) {
   const t = useTranslations('shell.archive');
   if (archive.status === 'loading') return <RowsSkeleton />;
-  if (archive.status === 'error')
+  if (archive.status === 'error') {
     return <ReadError text={t('loadFailed')} onRetry={archive.reload} />;
+  }
+
   return (
     <>
       <RowList>{archive.items.map(renderRow)}</RowList>
@@ -72,9 +78,10 @@ export function FoundRows({
 }) {
   const t = useTranslations('shell.archive');
   const { status, matches, nextCursor, loadingMore, loadMoreFailed } = state;
-  if (status === 'failed')
+  if (status === 'failed') {
     return <ReadError text={t('loadFailed')} onRetry={() => store.retry()} />;
-  if (matches.length === 0)
+  }
+  if (matches.length === 0) {
     return status === 'ready' ? (
       <p role="status" className="px-2 py-2 text-ui text-muted-foreground">
         {t('nothingFound')}
@@ -82,6 +89,8 @@ export function FoundRows({
     ) : (
       <RowsSkeleton />
     );
+  }
+
   return (
     <>
       <RowList>{matches.map(renderRow)}</RowList>

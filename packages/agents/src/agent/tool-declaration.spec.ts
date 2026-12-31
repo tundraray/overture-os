@@ -34,6 +34,7 @@ import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
+
 const CTX = {
   ownerId: OWNER,
   taskId: 'agent-1',
@@ -49,11 +50,13 @@ function emptyDatabase(): Database {
         : query,
     apply: () => query,
   });
+
   return query as Database;
 }
 
 // A declaration reads only the version its session names; the chat's listing also reads the owner's sessions.
 const DB = new Db(emptyDatabase());
+
 const TASK: AgentTask = {
   taskId: CTX.taskId,
   rootId: CTX.taskId,
@@ -63,8 +66,10 @@ const TASK: AgentTask = {
   type: 'stub',
   input: {},
 };
+
 /** The depth limit of the runtime tools' stub. */
 const MAX_DEPTH = 3;
+
 /** What the start of a root on the run reads: its session, an empty history and the run's version. */
 function depsOf(run: RunStart): Partial<BaseAgent> {
   const session = {
@@ -77,6 +82,7 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     model: run.model,
     forkedThroughSeq: null,
   } as unknown as Session;
+
   return {
     sessions: { get: async () => session },
     conversationRows: {
@@ -90,8 +96,10 @@ function depsOf(run: RunStart): Partial<BaseAgent> {
     startTrainer: { tools: [] },
   } as unknown as Partial<BaseAgent>;
 }
+
 /** The agent of each class started on a run: a declaration is data of the run its session names. */
 type AgentOf = (run: RunStart) => Promise<BaseAgent>;
+
 async function started(
   agent: BaseAgent,
   run: RunStart,
@@ -101,10 +109,13 @@ async function started(
   await agent.start(task);
   return agent;
 }
+
 const CHAT: AgentOf = (run) => started(new ChatAgent(), run);
 const AGENT: AgentOf = (run) => started(new Agent(), run);
+
 const AGENT_AT_LIMIT: AgentOf = (run) =>
   started(new Agent(), run, { ...TASK, depth: MAX_DEPTH });
+
 const DEEP: AgentOf = (run) => started(new DeepAgent(), run);
 
 function stubTool(name: string, rootOnly = false): AgentTool {
@@ -139,6 +150,7 @@ function agentRun(): RunStart {
       skills: [],
     },
   };
+
   return { version, name: 'Helper', subagent: null, model: MODEL };
 }
 
@@ -175,6 +187,7 @@ function deepRun(content: DeepAgentContent): RunStart {
     kind: 'deep_agent',
     content,
   };
+
   return { version, name: 'Research', subagent: null, model: MODEL };
 }
 
@@ -184,8 +197,10 @@ const SUBAGENT = subagentStart(DEEP_AGENT, {
   subagent: 'searcher',
   name: 'searcher',
 });
-if (SUBAGENT === null)
+
+if (SUBAGENT === null) {
   throw new Error('the deep agent has the subagent searcher');
+}
 
 /**
  * The tools of a turn: what the agent declares for its run from the turn's list — empty here, the owner has no
@@ -221,6 +236,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
       },
     },
   });
+
   const turn = await assembleTurnTools(agent, CTX);
   return turn.tools;
 }
@@ -324,6 +340,7 @@ function registryOfStubs() {
       tools: async () => ({ kind: 'allowed', allows: () => true }),
     },
   );
+
   registry.register(stubTool('list_records', true));
   return registry;
 }
@@ -332,12 +349,16 @@ function registryOfStubs() {
 describe("a deep agent's task follows its version", () => {
   async function taskOf(content: Partial<DeepAgentContent>) {
     const run = deepRun({ ...DEEP_CONTENT, ...content });
+
     const task = (await toolsOf(DEEP, run)).find(
       (tool) => tool.name === 'task',
     );
+
     if (task?.kind !== 'own') throw new Error('the deep agent has no task');
+
     return task;
   }
+
   const LIST = { subagentType: 'searcher', instruction: 'Find', items: ['a'] };
 
   it.each<[string, Partial<DeepAgentContent>, object, boolean]>([
@@ -405,10 +426,12 @@ function withTools(
 // Red if the owner's list is frozen at the turn's start, so "create agent X, then start_agent X" starts a temporary X.
 it('an agent created after the tools were assembled is in the next step list and among the agents to start', async () => {
   let visible: RecordHeader[] = [];
+
   const agent = withTools(await CHAT(agentRun()), {
     registry: registryOfStubs(),
     visible: () => visible,
   });
+
   const turn = await assembleTurnTools(agent, CTX);
   visible = [TRIAGE];
 
@@ -429,6 +452,7 @@ it('an agent created after the tools were assembled is in the next step list and
 it('an agent with declared servers has load_tools, connect_server and read_skill before its owner may use any of them, and no list names anything', async () => {
   const run = agentRun();
   if (run.version.kind !== 'agent') throw new Error('not an agent');
+
   const agent = withTools(
     await AGENT({
       ...run,
@@ -455,6 +479,7 @@ it('an agent with declared servers has load_tools, connect_server and read_skill
     'load_tools',
     'connect_server',
   ]);
+
   expect(
     catalogueSections({
       lines: await agent.catalogueLines(CTX, step.listed),

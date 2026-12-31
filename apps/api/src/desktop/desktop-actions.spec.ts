@@ -19,21 +19,25 @@ const DONE: DesktopCommandResult = { outcome: 'success', value: 'done' };
 beforeEach(() => {
   vi.useFakeTimers();
 });
+
 afterEach(() => {
   vi.useRealTimers();
 });
 
 function openServer() {
   const channels = new DesktopChannels();
+
   const actions = new DesktopActions(
     channels,
     createLogger({ sinks: [], minLevel: 'error' }),
   );
+
   const connect = (to: DesktopAddress) => {
     const events: MessageEvent[] = [];
     const stream = channels.open(to).subscribe((event) => events.push(event));
     return { events, close: () => stream.unsubscribe() };
   };
+
   const run = (signal = new AbortController().signal) =>
     actions.run({
       address,
@@ -45,11 +49,13 @@ function openServer() {
       timeoutMs: 30_000,
       signal,
     });
+
   return { channels, connect, run };
 }
 
 const commandsOf = (events: MessageEvent[]) =>
   events.filter(({ type }) => type === 'command');
+
 const commandIdOf = (events: MessageEvent[]) =>
   (commandsOf(events)[0]!.data as { commandId: string }).commandId;
 
@@ -69,6 +75,7 @@ it.each([
   if (end === 'a closed channel') first.close();
   else if (end === 'a stopped call') stop.abort();
   else if (end === 'no answer in time') vi.advanceTimersByTime(40_000);
+
   const second = connect(address);
 
   expect(await running).toEqual({ outcome: 'connection_lost' });
@@ -76,6 +83,7 @@ it.each([
   const sent = first.events.filter(({ type }) => type !== 'ping');
   expect(sent.at(-1)?.type).toBe(last);
   expect(second.events.map(({ type }) => type)).toEqual(['ready']);
+
   expect(() => channels.answer(address, commandId, DONE)).toThrow(
     'Command not found',
   );
@@ -85,22 +93,27 @@ it.each([
 it('takes one answer, from the installation the command went to', async () => {
   const { channels, connect, run } = openServer();
   const { events } = connect(address);
+
   const others = [
     { ownerId: BORIS, installationId: LAPTOP },
     { ownerId: ANNA, installationId: OFFICE },
   ].map((other) => ({ other, events: connect(other).events }));
+
   const running = run();
   const commandId = commandIdOf(events);
 
   for (const { other, events: received } of others) {
     expect(commandsOf(received)).toEqual([]);
+
     expect(() =>
       channels.answer(other, commandId, { outcome: 'success', value: 'fake' }),
     ).toThrow('Command not found');
   }
+
   channels.answer(address, commandId, DONE);
 
   expect(await running).toEqual(DONE);
+
   expect(() => channels.answer(address, commandId, DONE)).toThrow(
     'Command not found',
   );

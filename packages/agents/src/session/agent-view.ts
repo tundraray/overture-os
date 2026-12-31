@@ -21,6 +21,7 @@ export function reasoningText(
   const texts = (answer.reasoning ?? [])
     .map((part) => part.text)
     .filter((text) => text.trim() !== '');
+
   return texts.length === 0 ? null : texts.join('\n\n');
 }
 
@@ -51,8 +52,10 @@ export function agentStatus(input: AgentStatusInput): AgentStatus {
       return input.pendingInterrupt ? 'interrupted' : 'working';
     case 'waiting':
       // Agents always interrupt with an `interrupt` message, so the runtime's own `interrupted` reason never occurs.
-      if (input.waitReason === 'children' && input.openQuestion)
+      if (input.waitReason === 'children' && input.openQuestion) {
         return 'awaiting_confirmation';
+      }
+
       return input.sessionInterrupted ? 'interrupted' : 'working';
   }
 }
@@ -106,6 +109,7 @@ export function toAgentView(
     sessionInterrupted: session.interrupted,
     ...marks,
   });
+
   return {
     agentId: task.taskId,
     parentId: task.parentId,

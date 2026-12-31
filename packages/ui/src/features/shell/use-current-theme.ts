@@ -8,10 +8,12 @@ import { DEFAULT_THEME, readTheme, THEME_ATTRIBUTE } from '../../theme-change';
 
 function subscribe(onChange: () => void): () => void {
   const observer = new MutationObserver(onChange);
+
   observer.observe(document.documentElement, {
     attributes: true,
     attributeFilter: [THEME_ATTRIBUTE],
   });
+
   return () => observer.disconnect();
 }
 

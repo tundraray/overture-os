@@ -17,7 +17,7 @@ type ServersSectionProps = {
  */
 export function ServersSection({ page }: ServersSectionProps) {
   if (page.kind === 'new') return <RegisterServerForm />;
-  if (page.kind === 'record')
+  if (page.kind === 'record') {
     return (
       <ServerPage
         key={page.key}
@@ -25,5 +25,7 @@ export function ServersSection({ page }: ServersSectionProps) {
         tab={page.tab === 'access' ? 'access' : 'tools'}
       />
     );
+  }
+
   return <ServerList />;
 }

@@ -24,10 +24,12 @@ type LeaveGuard = ShellServices['leaveGuard'];
 const router = vi.hoisted(() => {
   const START_MS = 20;
   let start: ReturnType<typeof setTimeout> | undefined;
+
   const later = (write: () => void) => {
     clearTimeout(start);
     start = setTimeout(write, START_MS);
   };
+
   return {
     cancel: () => clearTimeout(start),
     push: (address: string) =>
@@ -36,10 +38,12 @@ const router = vi.hoisted(() => {
       later(() => window.history.replaceState({ __NA: true }, '', address)),
   };
 });
+
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => router,
 }));
+
 vi.mock('@/i18n/locale-sync', () => ({ LocaleSync: () => null }));
 
 /** Ends the wait of `back`. Its listener is added before the shell's, which stops the event while a change is held. */
@@ -69,6 +73,7 @@ function editAt(from: string) {
   window.addEventListener('popstate', onStep, true);
   const services = createWebShellServices();
   const { leaveGuard } = services;
+
   const { result } = renderHook(
     () => {
       useLeaveGuardHistory();
@@ -84,6 +89,7 @@ function editAt(from: string) {
       ),
     },
   );
+
   act(() => leaveGuard.hold(SCREEN_EDIT, { kind: 'record', name: 'Draft' }));
   return { leaveGuard, platform: result };
 }

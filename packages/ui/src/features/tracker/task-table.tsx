@@ -42,8 +42,10 @@ export function TaskTable({
   const rowOf = (task: TrackerTaskSummary): DataTableRow => {
     const next = nextRunText(task);
     const repeats = repeatsText(t, task.when);
+
     const refused =
       task.lastRefusal === null ? null : refusalText(task.lastRefusal);
+
     return {
       key: task.id,
       name: task.title,

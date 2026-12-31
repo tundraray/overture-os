@@ -155,6 +155,7 @@ export function AgentStatus(props: AgentStatusProps) {
 /** The word of a training's status under `agents.trainingStatus`, without a failure's reason. */
 export function trainingStatusKey(status: TrainingStatus, capped: boolean) {
   if (status === 'failed') return 'failedNoReason';
+
   return status === 'stopped' && capped ? 'capped' : status;
 }
 
@@ -169,10 +170,12 @@ export function TrainingStatusLabel({
   reason: string | null;
 }) {
   const t = useTranslations('agents.trainingStatus');
+
   const label =
     status === 'failed' && reason !== null
       ? t('failed', { reason })
       : t(trainingStatusKey(status, capped));
+
   return (
     <StatusView
       variant="label"
@@ -216,7 +219,7 @@ export function DelegationStatusGlyph({
   status: DelegationStatus;
   awaiting: boolean;
 }) {
-  if (awaiting)
+  if (awaiting) {
     return (
       <ToneGlyph
         look={STATUS_LOOK.awaiting_confirmation}
@@ -224,6 +227,8 @@ export function DelegationStatusGlyph({
         spinning={false}
       />
     );
+  }
+
   return (
     <ToneGlyph
       look={DELEGATION_STATUS_LOOK[status]}

@@ -50,8 +50,10 @@ export const noErrors = (): RunNumbers['errors'] => ({
 function errorKind(entry: RunEntryCount): ErrorKind | null {
   switch (entry.outcome) {
     case 'refused':
-      if (entry.refusalReason === 'invalid_arguments')
+      if (entry.refusalReason === 'invalid_arguments') {
         return 'invalidArguments';
+      }
+
       return LIMIT_REASONS.includes(entry.refusalReason)
         ? 'limits'
         : 'refusals';
@@ -82,13 +84,16 @@ function runProfile(
 ): RunProfile {
   const run = tree.find((task) => task.taskId === runId);
   if (run === undefined) throw new Error(`Run ${runId} is not in its tree`);
+
   const below = descendantsOf(tree, runId);
   const members = [run, ...below];
   const errors = noErrors();
+
   for (const entry of entries) {
     const kind = errorKind(entry);
     if (kind !== null) errors[kind] += entry.count;
   }
+
   // The call of a script that went to the background ended well; the script's own failure is in its task.
   errors.procedures += members
     .flatMap((task) => scriptTasksOf(tree, task.taskId))
@@ -97,6 +102,7 @@ function runProfile(
         isFinished(script.status) &&
         scriptEndingOf(script).outcome === 'tool_error',
     ).length;
+
   const models = [...new Set(calls.map((call) => call.model))].map((model) => {
     const ofModel = calls.filter((call) => call.model === model);
     return {
@@ -105,6 +111,7 @@ function runProfile(
       costUsd: sumOf(ofModel, (call) => call.costUsd),
     };
   });
+
   return {
     ending: run.status,
     // A stop that began before the run was created ends it with the earlier time of its own transaction.
@@ -145,9 +152,11 @@ export async function readRunProfile(
   runId: string,
 ): Promise<RunProfile> {
   const taskIds = runTasks(tree, runId);
+
   const [calls, entries] = await Promise.all([
     rows.modelCalls.listTasks(taskIds),
     rows.messages.runEntryCounts(taskIds),
   ]);
+
   return runProfile(tree, runId, calls, entries);
 }

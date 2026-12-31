@@ -34,10 +34,12 @@ const createRouterSpy = (): RouterSpy => ({
 /** The emulated Next router: the pathname is set by the test, router calls are only recorded. */
 const navigation = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+
   const state: { pathname: string; router: RouterSpy | undefined } = {
     pathname: '/',
     router: undefined,
   };
+
   return {
     state,
     getPathname: (): string => state.pathname,
@@ -47,6 +49,7 @@ const navigation = vi.hoisted(() => {
     },
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener);
+
       return () => {
         listeners.delete(listener);
       };
@@ -72,6 +75,7 @@ vi.mock('next/navigation', async (importOriginal) => {
           'next/navigation is mocked for renderWithRuntime: call renderWithRuntime() first',
         );
       }
+
       return navigation.state.router;
     },
   };
@@ -140,6 +144,7 @@ export function renderWithRuntime({
     ...router,
     prefetch: () => Promise.resolve(),
   } as unknown as NonNullable<React.ContextType<typeof RouterContext>>;
+
   const result = render(
     <RouterContext.Provider value={pagesRouter}>
       <TestIntlProvider locale={locale}>

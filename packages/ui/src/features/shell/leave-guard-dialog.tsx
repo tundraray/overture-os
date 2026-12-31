@@ -30,14 +30,19 @@ export function LeaveGuardDialog() {
   // The last question stays on screen while the dialog fades out after the answer.
   const [shown, setShown] = useState<LeaveGuardState['question']>(question);
   if (question !== null && question !== shown) setShown(question);
+
   const stayRef = useRef<HTMLButtonElement>(null);
+
   const body = (): string => {
-    if (shown?.kind === 'access')
+    if (shown?.kind === 'access') {
       return t('bodyAccess', { count: shown.changes });
+    }
     // An instruction's question reads as a record's, by the section's title.
     if (shown?.kind === 'instructions') return t('body', { name: shown.title });
-    if (shown?.kind === 'document')
+    if (shown?.kind === 'document') {
       return t('bodyDocument', { title: shown.title });
+    }
+
     const name = shown?.name.trim() ?? '';
     return name === '' ? t('bodyNew') : t('body', { name });
   };

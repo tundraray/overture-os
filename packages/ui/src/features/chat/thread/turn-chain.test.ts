@@ -101,6 +101,7 @@ describe('turnPathOf', () => {
       'steps+reasoning': ['group-chain', 'group-steps', 'group-reasoning'],
       'launch-8': ['group-launch-8'],
     };
+
     expect(turnPathOf(part, alone)).toEqual(paths[expected]);
   });
 });
@@ -153,6 +154,7 @@ describe('chainDurationOf', () => {
     ...call({}),
     timing: { startedAt, completedAt },
   });
+
   const liveReasoning = {
     type: 'reasoning',
     timing: { startedAt: 0, completedAt: 1500 },
@@ -187,6 +189,7 @@ describe('chainDurationOf', () => {
 // the step the going summary names; agents are none of its steps.
 describe('goingStepOf', () => {
   const running = call({ state: 'sending', outcome: null }, 'read_page');
+
   const waiting = call(
     { state: 'awaiting_confirmation', outcome: null },
     'create_ticket',

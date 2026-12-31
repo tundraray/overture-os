@@ -36,6 +36,7 @@ export class IdentitySettings {
   async publicUrlFor(): Promise<string> {
     const { value } = await this.settings.read(SIGN_IN_SETTINGS);
     if (value.publicUrl !== null) return value.publicUrl;
+
     const candidate = frontendOrigin();
     if (!PublicUrlSchema.safeParse(candidate).success) {
       this.logger.info('frontend origin is no valid public url', {
@@ -43,12 +44,15 @@ export class IdentitySettings {
         outcome: 'rejected',
         reason: 'public_url_required',
       });
+
       throw httpError('PUBLIC_URL_REQUIRED');
     }
+
     const saved = await this.settings.replaceIf(SIGN_IN_SETTINGS, value, {
       ...value,
       publicUrl: candidate,
     });
+
     return saved ? candidate : ((await this.savedPublicUrl()) ?? candidate);
   }
 }

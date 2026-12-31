@@ -15,15 +15,18 @@ describe('ThreadNotice', () => {
     // Focus is elsewhere (e.g. in the sidebar): the notice does not take it.
     const second = render(<button type="button">Conversation B</button>);
     screen.getByRole('button', { name: 'Conversation B' }).focus();
+
     second.rerender(
       <>
         <button type="button">Conversation B</button>
         <ThreadNotice variant="deleted" onNewChat={vi.fn()} />
       </>,
     );
+
     expect(
       screen.getByRole('button', { name: 'Conversation B' }),
     ).toHaveFocus();
+
     expect(screen.getByRole('button', { name: 'New chat' })).not.toHaveFocus();
   });
 });

@@ -114,6 +114,7 @@ export function ownerReads(
   const listed = new Set(
     headers.flatMap((header) => (header.kind === 'skill' ? [header.id] : [])),
   );
+
   return (skill) =>
     listed.has(skill.recordId) || (skill.draft && skill.ownerId === ownerId);
 }
@@ -129,6 +130,7 @@ export async function pinnedSkills(
   ownerId: string,
 ): Promise<PinnedSkills> {
   if (pins.length === 0) return { kept: [], skipped: [] };
+
   const versions = await library.skills(pins.map((pin) => pin.versionId));
   const kept = versions.filter(ownerReads(headers, ownerId));
   const keptIds = new Set(kept.map((version) => version.id));
@@ -137,6 +139,7 @@ export async function pinnedSkills(
     kept,
     skipped: pins.flatMap((pin) => {
       if (keptIds.has(pin.versionId)) return [];
+
       const reason = foundIds.has(pin.versionId) ? 'not_listed' : 'missing';
       return [{ ...pin, reason }];
     }),

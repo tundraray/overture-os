@@ -89,10 +89,14 @@ function portDouble(
     async streamTurn(_call, { onText, onReasoning, signal }) {
       const attempt = attempts[calls];
       calls += 1;
-      if (attempt === undefined)
+
+      if (attempt === undefined) {
         throw new Error(`No attempt ${calls} in the port double`);
+      }
+
       for (const part of attempt.reasoningParts ?? []) onReasoning?.(part);
       for (const part of attempt.parts) onText(part);
+
       if (attempt.cancelled) {
         cancel();
         signal.throwIfAborted();
@@ -102,8 +106,10 @@ function portDouble(
         error.name = 'AI_APICallError';
         throw Object.assign(error, { statusCode: attempt.failWith });
       }
-      if (attempt.streamError !== undefined)
+      if (attempt.streamError !== undefined) {
         throw new ProviderStreamError(new Error(attempt.streamError), null);
+      }
+
       return {
         finishReason: attempt.finishReason ?? 'stop',
         text: attempt.parts.join(''),
@@ -149,6 +155,7 @@ function loggerDouble(): Logger & { warn: ReturnType<typeof vi.fn> } {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -301,12 +308,14 @@ describe('ModelClient streams text parts with running offsets, records a failed 
     const deltas: TextDelta[] = [];
     const ledgerRows: ModelCallRecord[] = [];
     const logger = loggerDouble();
+
     const clock: Clock = {
       now: () => new Date(0),
       setTimer: () => {
         throw new Error('ModelClient sets no timer');
       },
     };
+
     const client = createModelClient({
       turnClient: portDouble(row.attempts),
       ledger: {
@@ -348,6 +357,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
             })
             .then((result) => {
               if (result.kind === 'answer') return result.text;
+
               return result.kind === 'model_error'
                 ? `model_error ${result.statusCode}`
                 : result.kind;
@@ -361,6 +371,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
           });
 
     expect(text).toBe(row.text);
+
     expect(
       deltas.map(({ kind, offset, text: part }) => ({
         kind,
@@ -368,6 +379,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         text: part,
       })),
     ).toEqual(row.deltas);
+
     for (const delta of deltas) {
       expect(delta).toMatchObject({
         ownerId: 'owner-1',
@@ -375,11 +387,15 @@ describe('ModelClient streams text parts with running offsets, records a failed 
         agentId: 'agent-1',
       });
     }
+
     expect(ledgerRows).toStrictEqual(row.ledgerRows);
+
     const hookWarnings = logger.warn.mock.calls.filter(
       ([message]) => message === 'text delta hook failed',
     );
+
     expect(hookWarnings).toHaveLength(row.hookWarnings);
+
     for (const [, fields] of hookWarnings) {
       expect(fields).toEqual({ agentId: 'agent-1', error: 'notify is down' });
     }
@@ -497,10 +513,13 @@ describe('the model verdict comes before the request: a refusal makes no call, a
     const audits: AuditRecord[] = [];
     let providerCalls = 0;
     const cancel = new AbortController();
+
     const port = portDouble(row.attempts, () =>
       cancel.abort(new Error('the step was cancelled')),
     );
+
     const logger = loggerDouble();
+
     const client = createModelClient({
       turnClient: {
         streamTurn: (call, options) => {
@@ -574,17 +593,21 @@ describe('the model verdict comes before the request: a refusal makes no call, a
             .catch(() => 'rejects');
 
     expect(outcome).toBe(row.outcome);
+
     // An agent's call goes with its step's verdict; only a title asks the gate.
     expect(verdictAsks).toEqual(
       row.act === 'call' ? [] : ['owner-1 anthropic/claude-default'],
     );
+
     expect(providerCalls).toBe(row.providerCalls);
+
     // The input of an estimate is the sent request in UTF-8 bytes, four to a token (these calls have no tools).
     const sentBytes =
       sent === undefined
         ? 0
         : Buffer.byteLength(sent.instructions, 'utf8') +
           Buffer.byteLength(JSON.stringify([sent.messages, []]), 'utf8');
+
     expect(ledgerRows.map(({ price, usage }) => ({ price, usage }))).toEqual(
       row.ledgerRows.map(({ price, estimatedOutputTokens }) => ({
         price,
@@ -599,6 +622,7 @@ describe('the model verdict comes before the request: a refusal makes no call, a
               },
       })),
     );
+
     expect(audits).toEqual(row.audits);
   });
 });
@@ -606,6 +630,7 @@ describe('the model verdict comes before the request: a refusal makes no call, a
 // Red if a refusal reads as an empty answer: the turn ends in silence, and its message goes with every later request.
 it('an answer the model declined to give is an error with its own reason', async () => {
   const logger = loggerDouble();
+
   const client = createModelClient({
     turnClient: {
       streamTurn: async () => ({
@@ -681,6 +706,7 @@ function reasoningToTheLimit(): Response {
     },
     { type: 'message_stop' },
   ];
+
   return new Response(
     events
       .map(
@@ -697,8 +723,10 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
   const fetched = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async () => reasoningToTheLimit());
+
   const ledgerRows: ModelCallRecord[] = [];
   const logger = loggerDouble();
+
   const client = createModelClient({
     turnClient: createMastraTurnClient(),
     ledger: {
@@ -734,6 +762,7 @@ it('an answer whose whole limit went to reasoning is an error with its own reaso
     .finally(() => fetched.mockRestore());
 
   expect(result).toMatchObject({ kind: 'model_error', reason: 'answer_limit' });
+
   expect(ledgerRows.map(({ usage }) => usage)).toEqual([
     {
       inputTokens: 12,
@@ -755,6 +784,7 @@ describe('ModelClient sends the system text as it is and marks a cut-off answer'
   ])('finish reason %s gives cutOff %s', async (finishReason, cutOff) => {
     const sent: string[] = [];
     const logger = loggerDouble();
+
     const client = createModelClient({
       turnClient: {
         async streamTurn(call) {
@@ -803,6 +833,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
   const name = 'search';
   const description = 'Searches';
   const argsSchema = z.object({ query: z.string() });
+
   const builtIn = toolDefinitionOf({
     kind: 'own',
     name,
@@ -816,6 +847,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
       execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
     },
   });
+
   const mcp = toolDefinitionOf({
     kind: 'external',
     name,
@@ -829,9 +861,11 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
     mcp: {} as McpTool,
     serverNote: '',
   });
+
   // A request that fails after its answer began is recorded by the estimate of its size.
   const estimates: number[] = [];
   const logger = loggerDouble();
+
   for (const tools of [[], [builtIn], [mcp]]) {
     const client = createModelClient({
       turnClient: portDouble([{ parts: ['Go'], failWith: 503 }]),
@@ -846,6 +880,7 @@ it('a built-in tool and an MCP tool of the same schema add the same to the size 
       access: ALLOWING_GATE,
       audit: async () => {},
     });
+
     await client.call({
       ownerId: 'owner-1',
       rootId: 'root-1',

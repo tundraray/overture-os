@@ -52,9 +52,11 @@ export function setNodeClasses(ctx: Ctx): void {
     paragraphAttr.key,
     withClass(`${PARAGRAPH_CLASS} ${TIGHT_ITEM_TEXT}`),
   );
+
   ctx.set(headingAttr.key, (node) => ({
     class: HEADING_CLASSES[node.attrs.level - 1],
   }));
+
   ctx.set(blockquoteAttr.key, withClass(BLOCKQUOTE_CLASS));
   ctx.set(bulletListAttr.key, withClass(BULLET_LIST_CLASS));
   ctx.set(orderedListAttr.key, withClass(ORDERED_LIST_CLASS));
@@ -93,6 +95,7 @@ export const ownSchemas = [
         ...schema.toMarkdown,
         runner: (state, node) => {
           const { firstChild } = node;
+
           schema.toMarkdown.runner(
             state,
             firstChild?.content.size === 0 && node.childCount > 1

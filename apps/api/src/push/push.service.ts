@@ -81,8 +81,10 @@ function conversationName(
   { assistantName }: IdentityUserRow,
   language: Language,
 ): string {
-  if (root.type === ASSISTANT_TASK_TYPE)
+  if (root.type === ASSISTANT_TASK_TYPE) {
     return assistantNameOf({ assistantName, language }, ASSISTANT_NAMES);
+  }
+
   return root.title === '' ? TEXTS[language].push.untitled : root.title;
 }
 
@@ -130,6 +132,7 @@ export class PushService {
       auth: body.keys.auth,
       language: body.language,
     });
+
     this.logger.info('push subscription saved', {
       userId,
       pushService: pushServiceOf(body.endpoint),
@@ -150,8 +153,10 @@ export class PushService {
         outcome: 'gone',
         reason: 'no_subscription',
       });
+
       return 'gone';
     }
+
     return this.deliver({
       subscription,
       payload: { kind: 'test', ...TEXTS[subscription.language].push.test },
@@ -191,10 +196,13 @@ export class PushService {
         event,
         reason,
       });
+
     const subscriptions = await this.subscriptions.listByUser(ownerId);
     if (subscriptions.length === 0) return skipped('no_subscription');
+
     const root = await this.conversationOps.root(threadId, ownerId);
     if (root === undefined) return skipped('no_conversation');
+
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');
     if (
@@ -203,8 +211,10 @@ export class PushService {
         userLevel: NotificationLevelSchema.parse(user.notificationLevel),
         event,
       })
-    )
+    ) {
       return skipped('level');
+    }
+
     await this.deliverToAll({
       subscriptions,
       payloadOf: (language) => ({
@@ -234,16 +244,21 @@ export class PushService {
    */
   private async deliverNotice(ownerId: string, notice: Notice): Promise<void> {
     const { kind, path } = notice;
+
     const skipped = (reason: string): void =>
       this.logger.info('push notice not sent', { ownerId, kind, path, reason });
+
     const subscriptions = await this.subscriptions.listByUser(ownerId);
     if (subscriptions.length === 0) return skipped('no_subscription');
+
     const user = await this.users.findById(ownerId);
     if (user === undefined) return skipped('no_user');
     if (
       !levelAllowsNotice(NotificationLevelSchema.parse(user.notificationLevel))
-    )
+    ) {
       return skipped('level');
+    }
+
     await this.deliverToAll({
       subscriptions,
       payloadOf: (language) => ({
@@ -266,6 +281,7 @@ export class PushService {
     log: PushLog;
   }): Promise<void> {
     const keys = await this.keys();
+
     await Promise.all(
       subscriptions.map((subscription) =>
         this.deliver({
@@ -295,8 +311,10 @@ export class PushService {
   }): Promise<PushOutcome> {
     const startedAt = Date.now();
     const sent = await this.sender.send({ subscription, payload, keys });
-    if (sent.outcome === 'gone')
+    if (sent.outcome === 'gone') {
       await this.subscriptions.deleteById(subscription.id);
+    }
+
     this.logger.info(message, {
       ...fields,
       subscriptionId: subscription.id,
@@ -306,6 +324,7 @@ export class PushService {
       errorCode: sent.errorCode,
       durationMs: Date.now() - startedAt,
     });
+
     return sent.outcome;
   }
 
@@ -319,10 +338,14 @@ export class PushService {
       rememberSecret(value.privateKey);
       return value;
     }
+
     const created = this.sender.generateKeys();
     rememberSecret(created.privateKey);
-    if (await this.settings.replaceIf(WEB_PUSH_KEYS, value, created))
+
+    if (await this.settings.replaceIf(WEB_PUSH_KEYS, value, created)) {
       return created;
+    }
+
     const { value: winner } = await this.settings.read(WEB_PUSH_KEYS);
     rememberSecret(winner.privateKey);
     return winner;

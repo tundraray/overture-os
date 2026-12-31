@@ -24,6 +24,7 @@ export class HandlerRegistry {
         `Handler of task type "${handler.type}" is already registered`,
       );
     }
+
     this.handlers.set(handler.type, handler);
   }
 

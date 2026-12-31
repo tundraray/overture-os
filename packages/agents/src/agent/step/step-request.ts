@@ -76,28 +76,34 @@ export async function readStepRequest(
   // The turn's tools with the scripts of the skills the step loaded and the owner's records: read once for the
   // sections and the calls, never kept.
   const tools = await stepToolsOf(agent, ctx, turn, state);
+
   const { planMode, awaitsTrainer, written } = await messageMarksOf(
     agent,
     ctx,
     delivered,
   );
+
   const { attendance } = await turnWorkOf(agent, ctx, delivered);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
+
   const context = await agent.promptBlocks.turnContext(
     ctx,
     attendance.kind === 'tracker_task' ? attendance.trackerTaskId : null,
   );
+
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);
 
   // The list comes before the sections: they name the tools it lacks and those of it that cannot be called now.
   const { candidates } = tools;
   const history = [...(state.forkPrefix?.entries ?? []), ...state.entries];
+
   const start = state.requestStart ?? {
     tools: startTools({ ordinary: tools.ordinary, candidates, history }),
     seq: state.lastSeq,
   };
+
   const list = requestTools(start, state.entries);
   const unavailable = unavailableTools({ candidates, start, history });
 
@@ -132,6 +138,7 @@ export async function readStepRequest(
       timeZone: context.timeZone,
     },
   });
+
   // Names, keys and lengths only: the texts hold the user's instructions, memory and files.
   ctx.logger.info('request state read', {
     agentId: ctx.taskId,
@@ -158,5 +165,6 @@ export async function readStepRequest(
     ),
     durationMs: Date.now() - startedAt,
   });
+
   return { delivered, tools, list, attendance, state: request };
 }

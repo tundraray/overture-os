@@ -37,13 +37,16 @@ function EditPreview({ appId, patch }: { appId: string; patch: string }) {
     appId,
     'apps',
   );
+
   if (current.data == null) return null;
+
   return <PreviewScreen program={mergeStatements(current.data, patch)} />;
 }
 
 function PreviewScreen({ program }: { program: string }) {
   const [log] = useState(createCallLog);
   const [parsed, setParsed] = useState<ParseResult | null>(null);
+
   const screen = useMemo(
     () => ({
       client: null,
@@ -56,6 +59,7 @@ function PreviewScreen({ program }: { program: string }) {
     }),
     [log, parsed],
   );
+
   return (
     <AppScreenContext.Provider value={screen}>
       <Renderer.Root

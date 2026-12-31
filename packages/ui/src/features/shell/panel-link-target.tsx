@@ -32,10 +32,12 @@ export function PanelLinkTarget() {
   useEffect(() => {
     if (threadId === undefined || !userKnown) return;
     if (agentId === null && activityId === null) return;
+
     const url = new URL(address(), window.location.origin);
     url.searchParams.delete(AGENT_PARAM);
     url.searchParams.delete(ACTIVITY_PARAM);
     replaceAddress(`${url.pathname}${url.search}${url.hash}`);
+
     if (agentId) {
       panel.open(threadId, { kind: 'agent', agentId, name: t('agentTab') });
     }

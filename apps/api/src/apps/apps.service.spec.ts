@@ -22,6 +22,7 @@ const VIEWER = 'user-boris';
 const OWNER = 'user-anna';
 const APP_ID = '11111111-1111-4111-8111-111111111111';
 const ACTIVE_VERSION = 4;
+
 const CONTENT: AppContent = {
   program: 'root = App("Errors", [])',
   functions: [
@@ -39,11 +40,13 @@ interface Seen {
 
 function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
   const audit: AuditEntry[] = [];
+
   const stored: AppConsentKey[] = consents.map((version) => ({
     viewerId: VIEWER,
     appId: APP_ID,
     version,
   }));
+
   const records = {
     visibleOne: () =>
       Promise.resolve(
@@ -57,20 +60,25 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
             } as unknown as LibraryRecord),
       ),
   } as unknown as LibraryRecords;
+
   const identity = {
     viewerOf: (id: string) =>
       Promise.resolve({ id, active: true, roleIds: [] }),
   } as unknown as IdentityDirectory;
+
   const auditLog = {
     record: vi.fn((entry: AuditEntry) => {
       audit.push(entry);
       return Promise.resolve();
     }),
   } as unknown as AuditLog;
+
   const run = vi.fn(() => Promise.resolve({ kind: 'value', value: 7 }));
+
   const callTool = vi.fn(() =>
     Promise.resolve({ kind: 'result', result: { content: [] } }),
   );
+
   const consentRows = {
     exists: (key: AppConsentKey) =>
       Promise.resolve(
@@ -86,6 +94,7 @@ function serviceSeeing({ body, ownerId = OWNER, consents = [] }: Seen = {}) {
       return Promise.resolve();
     },
   } as unknown as AppConsentsRepository;
+
   return {
     service: new AppsService(
       records,
@@ -139,6 +148,7 @@ describe('an open app is served only when the viewer sees it', () => {
       statusCode: 404,
       errorCode: 'RECORD_NOT_FOUND',
     });
+
     expect(audit).toEqual([DENIED]);
   });
 
@@ -152,6 +162,7 @@ describe('an open app is served only when the viewer sees it', () => {
       version: ACTIVE_VERSION,
       content: CONTENT,
     });
+
     expect(audit).toEqual([]);
   });
 });
@@ -195,6 +206,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
       statusCode: 403,
       errorCode: 'APP_CONSENT_REQUIRED',
     });
+
     expect(sources.run).not.toHaveBeenCalled();
     expect(sources.callTool).not.toHaveBeenCalled();
     expect(audit).toEqual([{ ...DENIED, reason: 'no_consent' }]);
@@ -217,6 +229,7 @@ describe("a call of another's app waits for the viewer's consent to the active v
           fn: expect.objectContaining({ name: 'countErrors' }),
         }),
       );
+
       expect(sources.callTool).not.toHaveBeenCalled();
     } else {
       expect(sources.callTool).toHaveBeenCalledExactlyOnceWith(
@@ -227,8 +240,10 @@ describe("a call of another's app waits for the viewer's consent to the active v
         },
         { tool: 'search', args: {} },
       );
+
       expect(sources.run).not.toHaveBeenCalled();
     }
+
     expect(audit).toEqual([]);
   });
 });

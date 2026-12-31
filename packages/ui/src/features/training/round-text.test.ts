@@ -6,6 +6,7 @@ import type { CheckLine } from './round-summary';
 import { checkText } from './round-text';
 
 const t = testTranslator('library.attempt');
+
 const options = {
   quality: (value: number | null) => String(value),
   usd: (value: number) => `$${value}`,

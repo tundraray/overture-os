@@ -33,12 +33,14 @@ export function replyFailureText(
     reason === 'model_refused' ||
     reason === 'empty_answer' ||
     reason === 'answer_limit'
-  )
+  ) {
     return t(`replyFailure.${reason}`);
+  }
   if (model === null) return t('replyFailed');
   if (reason === 'model_not_allowed' || reason === 'model_not_connected') {
     return t(`replyFailure.${reason}`, { model: formatModel(model) });
   }
+
   return t('replyFailed');
 }
 
@@ -51,14 +53,16 @@ export function firstMessageRefusal(
   error: { reason?: string; model?: string | null },
 ): string | null {
   const { reason, model = null } = error;
-  if (reason === 'model_not_configured')
+  if (reason === 'model_not_configured') {
     return t('library.chatModelNotConfigured');
+  }
   if (
     ModelUnavailableReasonSchema.safeParse(reason).success ||
     reason === 'tools_not_supported'
   ) {
     return replyFailureText(t, reason ?? null, model);
   }
+
   return (reason === 'model_not_allowed' || reason === 'model_not_connected') &&
     model !== null
     ? t('library.chatNotStarted', { model: formatModel(model) })

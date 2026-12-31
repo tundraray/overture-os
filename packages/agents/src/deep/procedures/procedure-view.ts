@@ -17,14 +17,17 @@ function wasStopped(call: CallState): boolean {
 function reasonOf(call: CallState): string {
   const value = call.result?.procedureValue;
   if (value?.kind === 'invalid') return value.reason;
+
   const text = call.result?.text;
   if (text) {
     // A procedure's own error is its structured result. Other tool errors
     // are already text; large result wrappers still identify the stored call.
     const reason = text.startsWith('{') ? jsonObjectOf(text)?.reason : null;
     if (typeof reason === 'string') return reason.slice(0, 1000);
+
     return text.slice(0, 1000);
   }
+
   return call.result?.refusalReason ?? call.result?.outcome ?? 'Stopped';
 }
 
@@ -37,7 +40,9 @@ export function procedureView(
 ): ProcedureCallView {
   const parentStopped =
     wasStopped(parent) || (parent.result === null && stopped);
+
   const closed = parent.result !== null || parentStopped;
+
   const own = new Map(
     calls.flatMap((call) =>
       call.origin.kind === 'procedure' &&
@@ -46,45 +51,59 @@ export function procedureView(
         : [],
     ),
   );
+
   const operations = definition.operations.map((operation): OperationView => {
     const identity = {
       id: operation.id,
       kind: operation.kind,
       title: operation.id,
     };
+
     const call = own.get(operation.id);
-    if (call === undefined)
+    if (call === undefined) {
       return { ...identity, status: closed ? 'not_run' : 'pending' };
+    }
+
     const childTaskId = launchedAgentIds(call)?.[0];
+
     const started = {
       ...identity,
       callId: call.callId,
       ...(childTaskId === undefined ? {} : { childTaskId }),
     };
-    if (call.result === null)
+
+    if (call.result === null) {
       return closed
         ? { ...started, status: 'stopped', reason: 'Procedure stopped' }
         : { ...started, status: 'running' };
+    }
     if (
       (call.result.outcome === 'success' || call.result.outcome === 'empty') &&
       call.result.procedureValue?.kind === 'valid'
-    )
+    ) {
       return { ...started, status: 'completed' };
+    }
+
     return {
       ...started,
       status: wasStopped(call) ? 'stopped' : 'failed',
       reason: reasonOf(call),
     };
   });
+
   const base = {
     name: definition.name,
     description: definition.description,
     operations,
   };
-  if (parentStopped)
+
+  if (parentStopped) {
     return { ...base, status: 'stopped', reason: reasonOf(parent) };
-  if (parent.result === null)
+  }
+  if (parent.result === null) {
     return { ...base, status: own.size === 0 ? 'pending' : 'running' };
+  }
+
   return parent.result.outcome === 'success'
     ? { ...base, status: 'completed' }
     : { ...base, status: 'incomplete', reason: reasonOf(parent) };

@@ -16,5 +16,6 @@ export function quotedText(
 ): string | null {
   if (quote === undefined) return text;
   if (text.trim() === '') return null;
+
   return `${quoteLines(quote)}\n\n${text}`;
 }

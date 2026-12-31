@@ -55,7 +55,7 @@ export const SKILL_SCRIPTS_MAX = 10;
 /** Skills one agent or deep agent version preloads. */
 export const RECORD_SKILLS_MAX = 5;
 /** The organisation's and the user's instruction alike. */
-export const INSTRUCTIONS_MAX_LENGTH = 4_000;
+export const INSTRUCTIONS_MAX_LENGTH = 4000;
 
 /**
  * Keys of the default agents, one per task type: every enabled user sees them, their audience is fixed and they cannot
@@ -105,6 +105,7 @@ const PLATFORM_STARTED_KEYS: ReadonlySet<string | null> = new Set([
 export function isPlatformStarted(builtinKey: string | null): boolean {
   return PLATFORM_STARTED_KEYS.has(builtinKey);
 }
+
 /** Key of the super administrator role in `BUILTIN_NAMES`: a role has no `builtinKey`, it is known by its name. */
 export const BUILTIN_ROLE_KEY = BuiltinRoleKindSchema.enum.super_admin;
 /** Key of the everyone role in `BUILTIN_NAMES`. */
@@ -139,8 +140,10 @@ export function seededBuiltinKey(named: {
 }): BuiltinNameKey | null {
   const { builtinKey, name } = named;
   if (builtinKey === null || !isBuiltinNameKey(builtinKey)) return null;
+
   return BUILTIN_NAMES[builtinKey] === name ? builtinKey : null;
 }
+
 /** "All servers" in a record's server list; only a system record may hold it. */
 export const ALL_SERVERS = '*';
 
@@ -262,14 +265,17 @@ function listWithoutRepeats<T extends z.ZodType<string>>(item: T) {
 // ---------- Content ----------
 
 const PromptSchema = z.string().min(1);
+
 const MaxTurnsSchema = z
   .number()
   .int()
   .min(RECORD_MAX_TURNS_MIN)
   .max(RECORD_MAX_TURNS_MAX);
+
 const ServersSchema = listWithoutRepeats(
   z.union([McpServerNameSchema, z.literal(ALL_SERVERS)]),
 );
+
 const ToolsSchema = listWithoutRepeats(RecordToolSchema);
 /** `null` — the default chat model at the start of a run. */
 const RecordModelSchema = ModelIdSchema.nullable();
@@ -296,6 +302,7 @@ const SkillPinsSchema = z
     message: 'skills repeat',
   })
   .default([]);
+
 /** Preloaded skills as a save's body names them: record ids; the save pins each to a version. */
 const SkillIdsSchema = listWithoutRepeats(IdSchema)
   .max(RECORD_SKILLS_MAX)
@@ -351,6 +358,7 @@ const SubagentSchema = z.object({
     .min(SUBAGENT_MAX_RUNS_MIN)
     .max(SUBAGENT_MAX_RUNS_MAX),
 });
+
 export type Subagent = z.infer<typeof SubagentSchema>;
 
 /** A saved script of a deep agent's version. */
@@ -386,6 +394,7 @@ export type TryScriptArgs = z.infer<typeof TryScriptArgsSchema>;
 
 /** A procedure is a versioned linear sequence of read scripts and named subagents. */
 const ProcedureNameSchema = ScriptNameSchema;
+
 const ProcedureValueRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('input'), field: ProcedureNameSchema }),
   z.object({
@@ -394,10 +403,12 @@ const ProcedureValueRefSchema = z.discriminatedUnion('kind', [
     field: ProcedureNameSchema,
   }),
 ]);
+
 const ProcedureBindingSchema = z.object({
   name: ProcedureNameSchema,
   from: ProcedureValueRefSchema,
 });
+
 const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
   z.object({
     operationId: ProcedureNameSchema,
@@ -409,14 +420,17 @@ const ProcedureEvidenceSchema = z.discriminatedUnion('kind', [
     callIdField: ProcedureNameSchema,
   }),
 ]);
+
 const ProcedureTaskFieldSchema = TypedFieldSchema.extend({
   description: nameSchema(500),
   type: z.literal('string'),
 });
+
 const procedureOperationShape = {
   id: ProcedureNameSchema,
   inputs: z.array(ProcedureBindingSchema).max(10),
 };
+
 export const ProcedureOperationSchema = z.discriminatedUnion('kind', [
   z.object({
     ...procedureOperationShape,
@@ -453,6 +467,7 @@ export function procedureOperationFields(
   scripts: readonly Pick<Script, 'name' | 'outputFields'>[],
 ): readonly TypedField[] | null {
   if (operation.kind === 'task') return operation.outputs;
+
   return (
     scripts.find(({ name }) => name === operation.script)?.outputFields ?? null
   );
@@ -470,6 +485,7 @@ function checkProcedures(
   const issue = (path: (string | number)[], message: string): void => {
     ctx.addIssue({ code: 'custom', path: ['procedures', ...path], message });
   };
+
   const repeated = firstRepeat(content.procedures.map(({ name }) => name));
   if (repeated !== -1) issue([repeated, 'name'], 'procedure names repeat');
 
@@ -480,14 +496,17 @@ function checkProcedures(
       key: string,
     ): void => {
       const duplicate = firstRepeat(names);
-      if (duplicate !== -1)
+      if (duplicate !== -1) {
         issue([index, ...path, duplicate, key], 'names repeat');
+      }
     };
+
     unique(
       procedure.inputs.map(({ name }) => name),
       ['inputs'],
       'name',
     );
+
     unique(
       procedure.operations.map(({ id }) => id),
       ['operations'],
@@ -495,6 +514,7 @@ function checkProcedures(
     );
 
     const available = new Map<string, readonly TypedField[] | null>();
+
     const checkBindings = (
       bindings: readonly ProcedureBinding[],
       path: (string | number)[],
@@ -504,11 +524,13 @@ function checkProcedures(
         path,
         'name',
       );
+
       for (const [bindingIndex, { from }] of bindings.entries()) {
         const fields =
           from.kind === 'input'
             ? procedure.inputs
             : available.get(from.operationId);
+
         if (!fields?.some(({ name }) => name === from.field)) {
           issue(
             [index, ...path, bindingIndex, 'from'],
@@ -517,6 +539,7 @@ function checkProcedures(
         }
       }
     };
+
     const checkScriptOperation = (
       operation: Extract<
         (typeof procedure.operations)[number],
@@ -527,6 +550,7 @@ function checkProcedures(
       const script = content.scripts.find(
         ({ name }) => name === operation.script,
       );
+
       if (script?.class !== 'read' || script.owner !== null) {
         issue(
           [index, ...path, 'script'],
@@ -538,10 +562,13 @@ function checkProcedures(
           'the procedure needs a script with result fields',
         );
       }
+
       const bound = operation.inputs.map(({ name }) => name).sort();
+
       const expected = (script?.inputFields ?? [])
         .map(({ name }) => name)
         .sort();
+
       if (bound.join('\n') !== expected.join('\n')) {
         issue(
           [index, ...path, 'inputs'],
@@ -549,6 +576,7 @@ function checkProcedures(
         );
       }
     };
+
     for (const [operationIndex, operation] of procedure.operations.entries()) {
       const path = ['operations', operationIndex];
       if (operation.kind === 'script') {
@@ -558,27 +586,35 @@ function checkProcedures(
       ) {
         issue([index, ...path, 'subagent'], 'no such subagent');
       }
+
       checkBindings(operation.inputs, [...path, 'inputs']);
-      if (operation.kind === 'task')
+
+      if (operation.kind === 'task') {
         unique(
           operation.outputs.map(({ name }) => name),
           [...path, 'outputs'],
           'name',
         );
+      }
+
       available.set(
         operation.id,
         procedureOperationFields(operation, content.scripts),
       );
     }
+
     checkBindings(procedure.completion.outputs, ['completion', 'outputs']);
+
     for (const [
       evidenceIndex,
       evidence,
     ] of procedure.completion.evidence.entries()) {
       const path = [index, 'completion', 'evidence', evidenceIndex];
+
       const operation = procedure.operations.find(
         ({ id }) => id === evidence.operationId,
       );
+
       if (operation === undefined) {
         issue([...path, 'operationId'], 'no such operation');
       } else if (
@@ -615,9 +651,11 @@ export const DeepAgentContentSchema = z
   .object({ ...deepAgentFields, skills: SkillPinsSchema })
   .superRefine(checkDeepAgent);
 export type DeepAgentContent = z.infer<typeof DeepAgentContentSchema>;
+
 const DeepAgentBodyContentSchema = z
   .object({ ...deepAgentFields, skills: SkillIdsSchema })
   .superRefine(checkDeepAgent);
+
 /** A deep agent's content as a save's body carries it: skills by record id. */
 export type DeepAgentBodyContent = z.infer<typeof DeepAgentBodyContentSchema>;
 
@@ -634,9 +672,11 @@ function checkDeepAgent(
       message: 'subagent names repeat',
     });
   }
+
   const reserved = names.findIndex(
     (name) => name.toLowerCase() === GENERAL_PURPOSE_SUBAGENT,
   );
+
   if (reserved !== -1) {
     ctx.addIssue({
       code: 'custom',
@@ -654,7 +694,9 @@ function checkDeepAgent(
       message: 'no such subagent',
     });
   }
+
   const scriptNames = new Set<string>();
+
   for (const [index, script] of content.scripts.entries()) {
     const name = script.name.toLowerCase();
     if (scriptNames.has(name)) {
@@ -664,7 +706,9 @@ function checkDeepAgent(
         message: 'script names repeat',
       });
     }
+
     scriptNames.add(name);
+
     if (script.owner !== null && !names.includes(script.owner)) {
       ctx.addIssue({
         code: 'custom',
@@ -673,6 +717,7 @@ function checkDeepAgent(
       });
     }
   }
+
   checkProcedures(content, ctx);
 }
 
@@ -685,6 +730,7 @@ const SkillPartSchema = z.object({
   description: nameSchema(SKILL_PART_DESCRIPTION_MAX_LENGTH),
   text: SkillTextSchema,
 });
+
 export type SkillPart = z.infer<typeof SkillPartSchema>;
 
 /** A script of a skill: a deep agent's script without `owner`. */
@@ -708,9 +754,11 @@ export const SkillContentSchema = z
         message: 'part names repeat',
       });
     }
+
     const repeatedScript = firstRepeat(
       content.scripts.map((script) => script.name),
     );
+
     if (repeatedScript !== -1) {
       ctx.addIssue({
         code: 'custom',
@@ -718,10 +766,12 @@ export const SkillContentSchema = z
         message: 'script names repeat',
       });
     }
+
     const total = content.parts.reduce(
       (sum, part) => sum + part.text.length,
       content.text.length,
     );
+
     if (total > SKILL_TOTAL_TEXT_MAX_LENGTH) {
       ctx.addIssue({
         code: 'custom',
@@ -737,6 +787,7 @@ const STORED_CONTENTS = {
   agent: AgentContentSchema,
   deep_agent: DeepAgentContentSchema,
 };
+
 /** The agent kinds' content as a save's body carries it: skills as record ids. */
 const BODY_CONTENTS = {
   agent: AgentBodyContentSchema,
@@ -987,6 +1038,7 @@ const RecordAuthorSchema = z.object({
   name: z.string(),
   disabled: z.boolean(),
 });
+
 export type RecordAuthor = z.infer<typeof RecordAuthorSchema>;
 
 /**
@@ -1000,6 +1052,7 @@ const RecordAudienceSchema = z.object({
   ),
   users: z.array(z.object({ id: IdSchema, name: z.string() })).optional(),
 });
+
 export type RecordAudience = z.infer<typeof RecordAudienceSchema>;
 
 /** What the viewer lacks to run the record; `subagent` `null` — the agent or the deep agent itself. */
@@ -1008,6 +1061,7 @@ const MissingRightSchema = z.object({
   servers: z.array(McpServerNameSchema),
   model: ModelIdSchema.nullable(),
 });
+
 export type MissingRight = z.infer<typeof MissingRightSchema>;
 
 /** `draft` of a plugin's record against the active release; only the lead's read names it. */
@@ -1046,6 +1100,7 @@ const PluginCompositionSchema = z.object({
     )
     .nullable(),
 });
+
 export type PluginComposition = z.infer<typeof PluginCompositionSchema>;
 
 /** Fields of a summary row except `kind`, which the detail narrows with its content. */
@@ -1094,6 +1149,7 @@ const ConnectedSkillSchema = z.object({
   name: z.string(),
   description: z.string(),
 });
+
 export type ConnectedSkill = z.infer<typeof ConnectedSkillSchema>;
 
 /**
@@ -1180,6 +1236,7 @@ export type NameCandidate = {
 /** The rank of a name: the viewer's own agent, then a colleague's, then a system one. */
 function nameRank(record: NameCandidate): number {
   if (record.mine) return 0;
+
   return record.author === null ? 2 : 1;
 }
 
@@ -1193,13 +1250,17 @@ export function nameWinners<T extends NameCandidate>(
   records: Iterable<T>,
 ): T[] {
   const winners = new Map<string, T>();
+
   for (const record of records) {
     if (isPlatformStarted(record.builtinKey)) continue;
+
     const key = `${record.kind}:${record.name.toLowerCase()}`;
     const current = winners.get(key);
-    if (current === undefined || nameRank(record) < nameRank(current))
+    if (current === undefined || nameRank(record) < nameRank(current)) {
       winners.set(key, record);
+    }
   }
+
   return [...winners.values()];
 }
 
@@ -1210,11 +1271,13 @@ export function nameWinner<T extends NameCandidate>(
   name: string,
 ): T | null {
   const key = name.toLowerCase();
+
   const [winner] = nameWinners(
     [...records].filter(
       (record) => record.kind === kind && record.name.toLowerCase() === key,
     ),
   );
+
   return winner ?? null;
 }
 
@@ -1245,9 +1308,11 @@ export function contentParts(
   body: RecordBody | CreateLibraryBody,
 ): ContentPart[] {
   if (!isStartable(body)) return [];
+
   const { servers, model } = body.content;
   const own: ContentPart = { subagent: null, path: '', servers, model };
   if (body.kind === 'agent') return [own];
+
   return [
     own,
     ...body.content.subagents.map((subagent, index) => ({

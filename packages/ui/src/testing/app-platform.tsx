@@ -16,6 +16,7 @@ const TestLink = ({ href, onNavigate, onClick, ...props }: AppLinkProps) => (
     onClick={(event) => {
       onClick?.(event);
       if (event.defaultPrevented) return;
+
       event.preventDefault();
       onNavigate?.({ preventDefault: () => undefined });
     }}

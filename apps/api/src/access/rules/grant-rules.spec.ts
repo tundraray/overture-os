@@ -13,7 +13,9 @@ const modelAllow = (quotaUsd: number | null): GrantRuleInput => ({
   modelPurpose: 'chat',
   quotaUsd,
 });
+
 const ok: GrantRuleResult = { kind: 'ok' };
+
 const invalid = (
   reason:
     | 'deny_for_role'

@@ -68,13 +68,15 @@ function adminRightText(
   { t, locale }: { t: PageTranslator; locale: Locale },
 ): string {
   if (personal) return t('adminPersonal');
-  if (roles.length > 0)
+  if (roles.length > 0) {
     return t('adminByRole', {
       count: roles.length,
       roles: roles
         .map((role) => builtinRoleName(role.name, locale))
         .join(' · '),
     });
+  }
+
   return t('adminNone');
 }
 
@@ -117,9 +119,12 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
     if (
       isApiRequestError(error) &&
       error.code === IdentityErrorCode.USER_NOT_FOUND
-    )
+    ) {
       setGone(true);
-    else roles.reload();
+    } else {
+      roles.reload();
+    }
+
     return false;
   };
 
@@ -132,14 +137,16 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   ): Promise<void> {
     setFailure(null);
     setPending(place);
+
     try {
       await request();
       logger.info(`${logEvent}: saved`, { userId: id });
       if (doneText !== undefined) toast.success(doneText);
     } catch (error) {
       const refusal = describeRefusal(tErrors, error, { logEvent, logger });
-      if (showsText(error) && refusal !== null)
+      if (showsText(error) && refusal !== null) {
         setFailure({ place, text: refusal.text });
+      }
     } finally {
       setPending(null);
       user.reload();
@@ -152,6 +159,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
    */
   const track = async (request: () => Promise<unknown>): Promise<void> => {
     setFailure(null);
+
     try {
       await request();
     } catch (error) {
@@ -162,10 +170,11 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
     }
   };
 
-  if (gone || isNotFound(user.error))
+  if (gone || isNotFound(user.error)) {
     return <ThreadNotice variant="record-not-found" section="users" />;
+  }
 
-  if (user.data === undefined)
+  if (user.data === undefined) {
     return (
       <RecordPlaceholder
         section="users"
@@ -173,6 +182,7 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
         loadFailed={t('loadFailed')}
       />
     );
+  }
 
   const detail = user.data;
   const active = detail.status === 'active';
@@ -181,11 +191,14 @@ export function UserPage({ id, tab = 'tools' }: UserPageProps) {
   const everyone = roles.data?.find((role) => role.builtinKind === 'everyone');
   const ownRoles = detail.roles.filter((role) => role.id !== everyone?.id);
   const held = new Set(detail.roles.map((role) => role.id));
+
   const assignable = (roles.data ?? []).filter(
     (role) => !held.has(role.id) && role.builtinKind !== 'everyone',
   );
+
   const errorAt = (place: ActionPlace): ReactNode =>
     failure?.place === place ? failure.text : undefined;
+
   const busy = pending !== null;
 
   const roleRow = (role: AdminUserDetail['roles'][number]): DataTableRow => {

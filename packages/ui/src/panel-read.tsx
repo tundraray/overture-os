@@ -11,10 +11,12 @@ const SKELETON_DELAY_MS = 150;
 /** True once the skeleton is due: its wait since the component mounted is over. */
 export function useSkeletonDelay(): boolean {
   const [late, setLate] = useState(false);
+
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS);
     return () => clearTimeout(timer);
   }, []);
+
   return late;
 }
 

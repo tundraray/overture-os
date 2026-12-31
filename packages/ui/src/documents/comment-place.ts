@@ -20,6 +20,7 @@ export function placeAt(
   const part = text.slice(start, end);
   const quote = part.trim();
   if (quote === '') return null;
+
   const position = start + part.indexOf(quote);
   const quoteEnd = position + quote.length;
   return {
@@ -43,22 +44,28 @@ export function findPlace(
   { quote, before, after, position }: CommentPlace,
 ): TextSpan | null {
   let nearest: TextSpan | null = null;
+
   for (
     let start = text.indexOf(quote);
     start !== -1;
     start = text.indexOf(quote, start + 1)
   ) {
     const end = start + quote.length;
+
     const sameBefore =
       before === '' ? start === 0 : text.slice(0, start).endsWith(before);
+
     const sameAfter =
       after === '' ? end === text.length : text.startsWith(after, end);
+
     if (!sameBefore && !sameAfter) continue;
     if (
       nearest === null ||
       Math.abs(start - position) < Math.abs(nearest.start - position)
-    )
+    ) {
       nearest = { start, end };
+    }
   }
+
   return nearest;
 }

@@ -19,7 +19,9 @@ export function repeatsText(
   when: TrackerWhen | null,
 ): string {
   if (when === null) return t('rule.kind.once');
+
   const { rule } = when;
+
   switch (rule.kind) {
     case 'once':
     case 'daily':
@@ -29,8 +31,10 @@ export function repeatsText(
     case 'weekdays': {
       const days = DAYS.filter(([day]) => rule.days.includes(day));
       if (days.length === DAYS.length) return t('rule.kind.daily');
-      if (days.length === 5 && days.every(([day]) => day <= 5))
+      if (days.length === 5 && days.every(([day]) => day <= 5)) {
         return t('rule.workdays');
+      }
+
       return days.map(([, key]) => t(`rule.dayShort.${key}`)).join(', ');
     }
   }

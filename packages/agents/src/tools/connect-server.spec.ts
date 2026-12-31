@@ -22,6 +22,7 @@ describe('which decisions a card takes', () => {
     kind: AGENTS_CONNECT_CONFIRMATION,
     mode,
   });
+
   const question = { kind: AGENTS_QUESTION_CONFIRMATION, mode: null };
 
   it.each<
@@ -112,6 +113,7 @@ it.each([
       { server: 'tracker', url: 'https://tracker.example/mcp', note: '' },
     ],
   } as unknown as ToolCaller;
+
   const review = await tool.confirmation?.review?.({ server }, caller);
 
   expect(review).toMatchObject(

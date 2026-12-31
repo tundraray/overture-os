@@ -37,9 +37,11 @@ export function ActivateAttemptDialog({
   const tErrors = useTranslations('errors');
   const format = useFormatter();
   const quality = useQuality();
+
   const check = summary.attempts.find(
     ({ number }) => number === attempt.number,
   )?.check;
+
   const failed =
     check?.kind === 'critical_error' ||
     check?.kind === 'below_threshold' ||
@@ -50,9 +52,11 @@ export function ActivateAttemptDialog({
           baseVersion: view.baseVersion,
         })
       : null;
+
   const newSkills = attempt.texts.skills
     .filter((skill) => skill.draft === 'new')
     .map(({ name }) => t('skillName', { name }));
+
   return (
     <ConfirmDialog
       open={open}

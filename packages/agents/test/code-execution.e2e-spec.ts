@@ -72,6 +72,7 @@ async function openScene(
   const access = { [ownerId]: [LOGS_SERVER, BACKOFFICE_SERVER] };
   // First: a stale child build fails the test before anything is started.
   const children = new CodeRunChildren();
+
   const control = await createAgentsHarness({
     model: createScriptedModel(),
     fixture,
@@ -79,6 +80,7 @@ async function openScene(
     root: testRecord(CODE_RUN.name, { servers: CODE_RUN.servers }),
     runtimeConfig: { workers: false },
   });
+
   return {
     ownerId,
     fixture,
@@ -103,6 +105,7 @@ async function startAgent(scene: Scene, run: ScenarioRun): Promise<string> {
     prompt: run.task,
     description: run.description,
   });
+
   return agentId;
 }
 
@@ -113,6 +116,7 @@ async function runOf(scene: Scene, agentId: string) {
     (rows) => rows.length === 1,
     `the run_code call of agent ${agentId}`,
   );
+
   return run;
 }
 
@@ -144,11 +148,14 @@ async function killDuringCall(
       timeoutMs: STEP_MS,
     },
   );
+
   const { callId } = await runOf(scene, agentId);
+
   await child.until(async () => child.executorPids(callId).length > 0, {
     what: 'the executor start of the run in its log',
     timeoutMs: STEP_MS,
   });
+
   const pids = child.executorPids(callId);
 
   await child.kill();
@@ -159,6 +166,7 @@ async function killDuringCall(
     `executor processes ${pids.join(', ')} to exit with their API process`,
     EXECUTOR_EXIT_MS,
   );
+
   return pids;
 }
 
@@ -229,6 +237,7 @@ describe('a server restart in the middle of a run (killed process, second instan
       const scene = await openScene((latch) => [
         holdCall('get_trace', TRACE, latch),
       ]);
+
       try {
         const first = await scene.children.start(scene.scenario);
         const agentId = await startAgent(scene, READ_RUN);
@@ -238,6 +247,7 @@ describe('a server restart in the middle of a run (killed process, second instan
           tool: 'get_trace',
           count: 1,
         });
+
         const second = await scene.children.start(scene.scenario);
         await untilReported(scene, second, agentId, READ_RUN);
         await second.stop();
@@ -252,9 +262,11 @@ describe('a server restart in the middle of a run (killed process, second instan
         expect(await codeCallLines(scene, agentId)).toEqual([
           `1 ${LOGS_SERVER}/get_trace unknown`,
         ]);
+
         expect(await runLine(scene, agentId)).toBe(
           `run_code interrupted ${RESTARTED_RUN}`,
         );
+
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
         ).toEqual(historyOfRun(READ_RUN, 'tool_result: run_code interrupted'));
@@ -272,18 +284,23 @@ describe('a server restart in the middle of a run (killed process, second instan
       const scene = await openScene((latch) => [
         holdCall('create_incident_note', FIRST_NOTE, latch),
       ]);
+
       try {
         const first = await scene.children.start(scene.scenario);
         const agentId = await startAgent(scene, WRITE_RUN);
+
         const openRequests = async () =>
           (
             await scene.control.sessions.confirmations(agentId, scene.ownerId)
           ).filter((request) => request.status === 'open');
+
         await first.until(async () => (await openRequests()).length === 1, {
           what: 'the confirmation request of the write run',
           timeoutMs: STEP_MS,
         });
+
         const [request] = await openRequests();
+
         expect(
           await scene.control.sessions.resolveConfirmation({
             decisionId: request.decisionId,
@@ -297,6 +314,7 @@ describe('a server restart in the middle of a run (killed process, second instan
           tool: 'create_incident_note',
           count: 1,
         });
+
         const journalBeforeRestart = journalLines(scene);
         const second = await scene.children.start(scene.scenario);
         await untilReported(scene, second, agentId, WRITE_RUN);
@@ -306,20 +324,24 @@ describe('a server restart in the middle of a run (killed process, second instan
         const { callId } = await runOf(scene, agentId);
         expect(killedExecutors).toHaveLength(1);
         expect(second.executorPids(callId)).toEqual([]);
+
         expect(journalBeforeRestart).toEqual([
           'create_incident_note wait_for_file',
         ]);
+
         expect(journalLines(scene)).toEqual(journalBeforeRestart);
 
         // Then: the run ends "interrupted" and its sent call "outcome unknown"
         expect(await codeCallLines(scene, agentId)).toEqual([
           `1 ${BACKOFFICE_SERVER}/create_incident_note unknown`,
         ]);
+
         expect(await runLine(scene, agentId)).toBe(
           `run_code interrupted ${RESTARTED_RUN}\n\n` +
             'External changes of this script:\n' +
             `- unknown, mcp__${BACKOFFICE_SERVER}__create_incident_note: orderId=${FIRST_NOTE.orderId}`,
         );
+
         expect(
           historyLines(await historyOf(scene.control, agentId, scene.ownerId)),
         ).toEqual(historyOfRun(WRITE_RUN, 'tool_result: run_code interrupted'));

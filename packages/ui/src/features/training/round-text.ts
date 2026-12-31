@@ -28,8 +28,10 @@ export function checkText(
     'attempt' in side
       ? { kind: 'attempt', number: side.attempt }
       : { kind: 'version', number: side.version };
+
   const cost = (value: number | null) =>
     value === null ? t('undefined') : usd(value);
+
   switch (line.kind) {
     case 'passed':
       return t('passed', {
@@ -136,6 +138,7 @@ export function numbersLine(
 ): string {
   const cost = outcome.attempt.costPerSolved;
   if (cost === null) return t('numbersNone', { assessed: outcome.assessed });
+
   const saving = costSaving(outcome);
   const percent = saving === null ? 0 : Math.round(Math.abs(saving) * 100);
   return t('numbers', {

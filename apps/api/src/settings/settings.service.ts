@@ -79,12 +79,15 @@ export class SettingsService {
   ): Promise<SettingsChange<K>> {
     const startedAt = Date.now();
     const checked = parseSettingsValue(key, value);
+
     const change = await this.db.transaction(async () => {
       const before = await this.read(key);
+
       const after = storedOf(
         key,
         await this.rows.write({ key, value: checked, actorId }),
       );
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -93,8 +96,10 @@ export class SettingsService {
         after: after.value,
         outcome: 'ok',
       });
+
       return { before, after };
     });
+
     this.logger.info('settings updated', {
       actorId,
       key,
@@ -103,6 +108,7 @@ export class SettingsService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return change;
   }
 
@@ -116,17 +122,20 @@ export class SettingsService {
     value: SettingsValue<K>,
   ): Promise<boolean> {
     const checked = parseSettingsValue(key, value);
+
     const written = await this.rows.replaceIf({
       key,
       expected,
       value: checked,
     });
+
     this.logger.info('settings replaced by the service', {
       key,
       before: expected,
       after: checked,
       outcome: written ? 'ok' : 'changed_meanwhile',
     });
+
     return written;
   }
 }

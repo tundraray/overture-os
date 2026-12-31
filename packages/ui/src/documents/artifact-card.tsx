@@ -43,6 +43,7 @@ export function ArtifactCard({
   children?: ReactNode;
 }) {
   const lineId = useId();
+
   const body = (
     <>
       <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
@@ -82,6 +83,7 @@ export function ArtifactCard({
       </span>
     </>
   );
+
   const header =
     'flex h-[50px] w-full min-w-0 items-center gap-3 px-3 text-left touch:h-[54px]';
 

@@ -31,6 +31,7 @@ export function localTime(instant: Date, timeZone: string): string {
   const local = Temporal.Instant.fromEpochMilliseconds(
     instant.getTime(),
   ).toZonedDateTimeISO(timeZone);
+
   const time = local.toPlainTime().toString({ smallestUnit: 'minute' });
   return `${local.toPlainDate().toString()} ${time}, ${WEEKDAYS[local.dayOfWeek - 1]}`;
 }
@@ -41,10 +42,12 @@ export function timeLines(
   { paused, nextRunAt }: { paused: boolean; nextRunAt: Date | null },
 ): readonly [string, string] {
   const end = endDate === null ? '' : `, until ${endDate}`;
+
   const next =
     nextRunAt === null
       ? `none${paused ? ', paused' : ''}`
       : localTime(nextRunAt, timeZone);
+
   return [
     `rule: ${JSON.stringify(rule)} in ${timeZone}${end}`,
     `next run: ${next}`,
@@ -65,10 +68,13 @@ export function whenWith(
   { rule, timeZone, endDate }: NamedTime,
   newZone: string,
 ): TrackerWhen | null | undefined {
-  if (rule === undefined && timeZone === undefined && endDate === undefined)
+  if (rule === undefined && timeZone === undefined && endDate === undefined) {
     return undefined;
+  }
+
   const full = rule ?? saved?.rule;
   if (full === undefined) return null;
+
   return {
     rule: full,
     timeZone: timeZone ?? saved?.timeZone ?? newZone,
@@ -89,8 +95,10 @@ export function timeRefusalOf(error: unknown): ToolRefusal | undefined {
   if (
     !(error instanceof HttpException) ||
     errorCodeOf(error) !== 'TRACKER_TIME_INVALID'
-  )
+  ) {
     return undefined;
+  }
+
   const { reason } = ApiErrorSchema.parse(error.getResponse());
   return refused(TIME_REFUSALS[TrackerTimeInvalidReasonSchema.parse(reason)]);
 }

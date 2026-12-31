@@ -94,6 +94,7 @@ export function openTurn({
 
   function stop(end: CliEnd): void {
     if (finished || stopping.end) return;
+
     stopping.end = end;
     logger.info('cli turn stopping', { outcome: end.outcome });
     stopAsked.resolve();
@@ -111,11 +112,13 @@ export function openTurn({
   /** The reason of a failure the server knows; anything else stays in the log without its message. */
   function toFailure(error: unknown): CliFailure {
     if (error instanceof CliError) return error.failure;
+
     // The message may hold a path, a command line or a text of the program.
     const { name, code } = error as NodeJS.ErrnoException;
     logger.error('cli turn broken', { errorName: name, code });
     return { reason: 'cli_failed' };
   }
+
   const toEnd = (error: unknown): CliEnd => ({
     outcome: 'failed',
     ...toFailure(error),
@@ -130,11 +133,13 @@ export function openTurn({
       ...message,
       files: message.files.map((file) => {
         const name = names[file.id];
-        if (name === undefined)
+        if (name === undefined) {
           throw new CliError({
             reason: 'cli_failed',
             detail: `The file is not on this computer: ${file.name}`,
           });
+        }
+
         return { ...file, path: join(folder, file.id, name) };
       }),
     }));
@@ -144,18 +149,24 @@ export function openTurn({
   async function openPlace(): Promise<Place> {
     const source =
       start.projectId === null ? null : { projectId: start.projectId };
+
     const files = command.messages.flatMap((message) => message.files);
+
     const prepared = await preparePlace(
       { placeId, source, files },
       { userId, send, signal: stopSignal.signal, logger },
     );
-    if (prepared.status === 'file_not_saved')
+
+    if (prepared.status === 'file_not_saved') {
       throw new CliError({
         reason: 'cli_failed',
         detail: `${prepared.file} was not saved on this computer: ${prepared.reason}`,
       });
-    if (prepared.status !== 'ready')
+    }
+    if (prepared.status !== 'ready') {
       throw new CliError({ reason: prepared.status });
+    }
+
     return prepared.place;
   }
 
@@ -163,19 +174,24 @@ export function openTurn({
     await previous;
     const { folder, files } = await openPlace();
     const found = await findCli(adapter.program, folder, logger);
-    if (found.status !== 'found')
+    if (found.status !== 'found') {
       throw new CliError(notFound(found.status, adapter.program.name));
+    }
+
     const messages = withPaths(command.messages, files);
     const session = await readSession(userId, conversationId);
     stopProgram = found.cli.stop;
     if (stopping.end) throw new CliError({ reason: 'cli_failed' });
+
     await keepFolder(userId, placeId);
+
     logger.info('cli turn starting', {
       version: found.version,
       resumed: session !== undefined,
       compact: start.compact,
       actions: start.actions.length,
     });
+
     return adapter.start({
       ...found.cli.run,
       filesFolder: filesFolder(userId, placeId),
@@ -198,16 +214,20 @@ export function openTurn({
   async function live(): Promise<void> {
     const startedAt = Date.now();
     let own: CliEnd;
+
     try {
       const program = await Promise.race([
         running,
         stopAsked.promise.then(() => INTERRUPTED),
       ]);
-      if ('outcome' in program) own = program;
-      else {
+
+      if ('outcome' in program) {
+        own = program;
+      } else {
         logger.info('cli turn started', { durationMs: Date.now() - startedAt });
         taken.push(...command.messages.map(({ id }) => id));
         const ended = program.end.catch(toEnd);
+
         void stopAsked.promise
           .then(() => program.interrupt())
           .catch((error: unknown) =>
@@ -215,6 +235,7 @@ export function openTurn({
               errorName: (error as Error).name,
             }),
           );
+
         own = await Promise.race([
           ended,
           stopAsked.promise.then(() =>
@@ -225,12 +246,15 @@ export function openTurn({
     } catch (error) {
       own = toEnd(error);
     }
+
     await stopProgram();
     const end = finalEnd(own, stopping.end);
     finished = true;
     // A program that has started settles every message by its end; without it none was taken.
     if (taken.length > 0) await giving;
+
     feed.end(end, taken);
+
     logger.info('cli turn ended', {
       outcome: end.outcome,
       ...('reason' in end && { reason: end.reason }),
@@ -242,19 +266,23 @@ export function openTurn({
   function give(messages: CliTurn['messages']): void {
     const fresh = messages.filter(({ id }) => !given.has(id));
     for (const { id } of fresh) given.add(id);
+
     giving = giving.then(async () => {
       try {
         // A turn that did not start tells its own reason.
         const program = await running.catch(() => undefined);
         // The window may have added files to the place since the turn started.
         const names = (await readPlace(userId, placeId))?.files ?? {};
+
         for (const message of withPaths(fresh, names)) {
           const isTaken =
             program !== undefined &&
             !finished &&
             !stopping.end &&
             (await program.send(message)) === 'taken';
+
           if (isTaken) taken.push(message.id);
+
           logger.info('cli message given', {
             messageId: message.id,
             taken: isTaken,
@@ -285,8 +313,10 @@ export function openTurn({
       const gone = Promise.withResolvers<never>();
       const leave = () => gone.reject(signal.reason);
       signal.addEventListener('abort', leave);
+
       try {
         if (asked) stop(INTERRUPTED);
+
         give(messages);
         const end = await Promise.race([gone.promise, feed.over]);
         return { status: end === 'lost' ? 'turn_unknown' : 'ended' };
@@ -300,10 +330,12 @@ export function openTurn({
       stop({ outcome: 'interrupted', reason: 'desktop_closed' });
       await ended;
       feed.poke();
+
       await Promise.race([
         feed.over,
         delay(DELIVERY_MS, undefined, { ref: false }),
       ]);
+
       feed.giveUp();
     },
     /** Ends the program and tells nobody: the session of the employee is over. */
@@ -313,4 +345,5 @@ export function openTurn({
     },
   };
 }
+
 export type Turn = ReturnType<typeof openTurn>;

@@ -26,6 +26,7 @@ export function FilePage({ fileId }: { fileId: string }) {
   const t = useTranslations('space');
   const filter = useSpaceFilter();
   const { apiClient } = useShellServices();
+
   const file = useResource(
     async () => {
       const file = await spaceApi.file(fileId);
@@ -38,6 +39,7 @@ export function FilePage({ fileId }: { fileId: string }) {
     fileId,
     'space',
   );
+
   useReloadOnReconnect(file);
   return (
     <ItemPage resource={file}>
@@ -91,6 +93,7 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const openPdf = useOpenPdf();
+
   const line = (size: { width: number; height: number } | null): string =>
     [
       ...(file.access === 'owner' ? [] : [file.owner.name]),
@@ -98,7 +101,8 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
       ...(size === null ? [] : [t('dimensions', size)]),
       format.dateTime(new Date(file.createdAt), 'dayTime'),
     ].join(' · ');
-  if (file.kind === 'image' || file.kind === 'text')
+
+  if (file.kind === 'image' || file.kind === 'text') {
     return (
       <FileView
         shown={{ file, text }}
@@ -108,6 +112,8 @@ function Content({ file, text }: { file: FileItem; text: string | null }) {
         }
       />
     );
+  }
+
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-muted-foreground text-caption">{line(null)}</p>

@@ -103,13 +103,16 @@ export function formatDay(
 ): string {
   if (typeof at === 'string' && DAY_ONLY.test(at)) {
     const day = new Date(`${at}T00:00:00Z`);
+
     const thisYear =
       format.dateTime(day, { year: 'numeric', timeZone: 'UTC' }) ===
       format.dateTime(now, { year: 'numeric' });
+
     return format.dateTime(day, thisYear ? 'day' : 'dayOtherYear', {
       timeZone: 'UTC',
     });
   }
+
   const date = toDate(at);
   return format.dateTime(
     date,
@@ -146,16 +149,20 @@ const KILOBYTE = 1024;
  */
 export function formatFileSize(t: FormatsTranslator, bytes: number): string {
   if (bytes < KILOBYTE) return t('fileSize.bytes', { size: bytes });
-  if (bytes < MEGABYTE)
+  if (bytes < MEGABYTE) {
     return t('fileSize.kilobytes', { size: Math.round(bytes / KILOBYTE) });
+  }
+
   return t('fileSize.megabytes', { size: bytes / MEGABYTE });
 }
 
 /** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
 export function formatDuration(t: FormatsTranslator, ms: number): string {
   if (ms < 1000) return t('duration.underSecond');
+
   const seconds = Math.floor(ms / 1000);
   if (seconds < 60) return t('duration.seconds', { seconds });
+
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) {
     const rest = seconds % 60;
@@ -163,6 +170,7 @@ export function formatDuration(t: FormatsTranslator, ms: number): string {
       ? t('duration.minutes', { minutes })
       : t('duration.minutesSeconds', { minutes, seconds: rest });
   }
+
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest === 0
@@ -184,9 +192,11 @@ export function formatRecordModel(
   names?: ModelNames,
 ): string {
   if (modelId !== null) return formatModel(modelId, names);
+
   const defaultModel = names?.defaultModel;
   if (defaultModel === undefined) return t('defaultModel');
   if (defaultModel === null) return t('defaultModelUnset');
+
   return t('defaultModelNamed', { model: formatModel(defaultModel, names) });
 }
 
@@ -200,9 +210,11 @@ export function formatComingTime(
   const date = toDate(at);
   const time = format.dateTime(date, 'time');
   if (sameDay(format, date, now)) return t('todayAt', { time });
+
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (sameDay(format, date, tomorrow)) return t('tomorrowAt', { time });
+
   return format.dateTime(date, 'dayTime');
 }
 
@@ -219,8 +231,10 @@ export function formatTimeAgo(
   const minutes = Math.floor((now.getTime() - date.getTime()) / MINUTE_MS);
   if (minutes < 1) return t('ago.now');
   if (minutes < 60) return t('ago.minutes', { count: minutes });
-  if (sameDay(format, date, now))
+  if (sameDay(format, date, now)) {
     return t('ago.hours', { count: Math.floor(minutes / 60) });
+  }
+
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   return sameDay(format, date, yesterday)

@@ -266,6 +266,7 @@ function callUsage(usage: {
 /** A user message's content in the form `stream` sends it: a file part carries its bytes and name. */
 function userContent(content: string | readonly UserContentPart[]) {
   if (typeof content === 'string') return content;
+
   return content.map((part) =>
     part.type === 'text'
       ? part
@@ -309,6 +310,7 @@ function answerContent({
         : { providerOptions: providerMetadata }),
     }),
   );
+
   const callParts = toolCalls.map(
     ({ toolCallId, toolName, args }): AnswerContentPart => ({
       type: 'tool-call',
@@ -317,11 +319,15 @@ function answerContent({
       input: args,
     }),
   );
+
   // A provider refuses a text of spaces alone.
   const textParts = (text: string): AnswerContentPart[] =>
     text.trim() === '' ? [] : [{ type: 'text', text }];
-  if (parts === undefined)
+
+  if (parts === undefined) {
     return [...reasoningParts, ...textParts(content), ...callParts];
+  }
+
   let textFrom = 0;
   return parts.flatMap((part): AnswerContentPart[] => {
     switch (part.kind) {
@@ -393,6 +399,7 @@ function withCacheMark(
   cacheMark: ProviderOptions,
 ) {
   if (sent.role !== 'tool') return { ...sent, providerOptions: cacheMark };
+
   const last = sent.content.length - 1;
   return {
     ...sent,
@@ -420,6 +427,7 @@ function turnMessages(
       ? withCacheMark(sent, cacheMark)
       : sent;
   });
+
   return temporaryMessage === undefined
     ? history
     : [...history, turnMessage({ role: 'user', content: temporaryMessage })];
@@ -466,6 +474,7 @@ function turnTools(
       }),
     ]),
   );
+
   return toolReferences && tools.length > 0
     ? { [DEFERRED_PLACEHOLDER.id]: DEFERRED_PLACEHOLDER, ...sent }
     : sent;
@@ -488,11 +497,13 @@ function uniqueCallIds(
 ): TransformStream<ModelStreamPart, ModelStreamPart> {
   const taken = new Set(takenIds);
   const open = new Map<string, string[]>();
+
   const claim = (providerId: string): string => {
     const id = taken.has(providerId) ? newCallId() : providerId;
     taken.add(id);
     return id;
   };
+
   const withOwnId = (part: ModelStreamPart): ModelStreamPart => {
     switch (part.type) {
       case 'tool-input-start': {
@@ -514,6 +525,7 @@ function uniqueCallIds(
         return part;
     }
   };
+
   return new TransformStream({
     transform: (part, controller) => controller.enqueue(withOwnId(part)),
   });
@@ -533,6 +545,7 @@ function withUniqueCallIds(
       ? message.toolCalls.map(({ toolCallId }) => toolCallId)
       : [],
   );
+
   return {
     specificationVersion: model.specificationVersion,
     provider: model.provider,
@@ -598,41 +611,52 @@ async function readParts(
   const parts: AnswerPart[] = [];
   // The output keeps one reasoning part and one call per id, so an id has one place too.
   const placed = new Set<string>();
+
   const place = (kind: 'reasoning' | 'tool_call', id: string): void => {
     const key = `${kind}:${id}`;
     if (placed.has(key)) return;
+
     placed.add(key);
     parts.push({ kind });
   };
+
   let text = '';
+
   for await (const part of fullStream) {
-    if (part.type === 'reasoning-start') place('reasoning', part.payload.id);
-    else if (part.type === 'tool-call')
+    if (part.type === 'reasoning-start') {
+      place('reasoning', part.payload.id);
+    } else if (part.type === 'tool-call') {
       place('tool_call', part.payload.toolCallId);
+    }
     if (part.type === 'text-delta' && part.payload.text !== '') {
       const { length } = part.payload.text;
       const last = parts.at(-1);
-      if (last?.kind === 'text')
+      if (last?.kind === 'text') {
         parts[parts.length - 1] = {
           kind: 'text',
           length: last.length + length,
         };
-      else parts.push({ kind: 'text', length });
+      } else {
+        parts.push({ kind: 'text', length });
+      }
+
       text += part.payload.text;
       onText(part.payload.text);
-    } else if (part.type === 'reasoning-delta' && part.payload.text !== '')
+    } else if (part.type === 'reasoning-delta' && part.payload.text !== '') {
       onReasoning?.(part.payload.text);
-    else if (part.type === 'tool-call-input-streaming-start')
+    } else if (part.type === 'tool-call-input-streaming-start') {
       calls.set(part.payload.toolCallId, {
         toolName: part.payload.toolName,
         argsText: calls.get(part.payload.toolCallId)?.argsText,
       });
-    else if (part.type === 'tool-call-delta') {
+    } else if (part.type === 'tool-call-delta') {
       const { toolCallId, argsTextDelta } = part.payload;
       const known = calls.get(toolCallId);
       const tool = part.payload.toolName ?? known?.toolName;
-      if (tool !== undefined)
+      if (tool !== undefined) {
         onToolArgs?.({ callId: toolCallId, tool, text: argsTextDelta });
+      }
+
       calls.set(toolCallId, {
         toolName: known?.toolName,
         argsText: (known?.argsText ?? '') + argsTextDelta,
@@ -642,13 +666,16 @@ async function readParts(
       calls.get(part.payload.toolCallId)?.argsText === undefined &&
       part.payload.args !== undefined
     )
-      // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
+    // A provider that does not stream the arguments gives the whole call at once: its arguments are one part.
+    {
       onToolArgs?.({
         callId: part.payload.toolCallId,
         tool: part.payload.toolName,
         text: JSON.stringify(part.payload.args),
       });
+    }
   }
+
   return { text, parts, calls };
 }
 
@@ -723,6 +750,7 @@ export function createMastraTurnClient(): AgentTurnModelClient {
   return {
     async streamTurn(call, { signal, onText, onReasoning, onToolArgs }) {
       const adapter = providerAdapter(call.connection.kind);
+
       const agent = new Agent({
         id: `agent-${call.agentName}`,
         name: `Agent ${call.agentName}`,
@@ -740,7 +768,9 @@ export function createMastraTurnClient(): AgentTurnModelClient {
         tools: turnTools(call.tools, adapter.toolReferences),
         errorProcessorDefaults: false,
       });
+
       agent.__setLogger(noopLogger);
+
       const output = await agent.stream(turnMessages(call, adapter.cacheMark), {
         maxSteps: 1,
         modelSettings: {
@@ -753,11 +783,13 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           : { providerOptions: adapter.reasoningOptions }),
         abortSignal: signal,
       });
+
       const streamed = await readParts(output.fullStream, {
         onText,
         onReasoning,
         onToolArgs,
       });
+
       if (output.error !== undefined) {
         // Mastra still gives the usage the provider reported before the failure (build check A).
         // A usage that fails too is just absent: the provider's error is what the turn reports.
@@ -765,19 +797,22 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           callUsage,
           () => null,
         );
+
         const reported = usage !== null && hasTokens(usage) ? usage : null;
         // An error while the model wrote a tool call is its answer: the call comes back cut, the model reads the refusal and goes on.
         // So is the text of a stream closed without a finish reason: the model goes on from it.
         const toolCalls = cutToolCalls(streamed);
+
         const streamError =
           output.error instanceof Error
             ? output.error.message
             : String(output.error);
+
         const closed = streamError === STREAM_CLOSED_ERROR;
         if (
           (toolCalls.length > 0 || (closed && streamed.text !== '')) &&
           !signal.aborted
-        )
+        ) {
           return {
             finishReason: closed ? STREAM_CLOSED : 'error',
             text: streamed.text,
@@ -786,8 +821,11 @@ export function createMastraTurnClient(): AgentTurnModelClient {
             usage: reported ?? NO_USAGE,
             streamError,
           };
+        }
+
         throw new ProviderStreamError(output.error, reported);
       }
+
       const [text, reasoning, toolCalls, usage, finishReason] =
         await Promise.all([
           output.text,
@@ -796,17 +834,21 @@ export function createMastraTurnClient(): AgentTurnModelClient {
           output.usage,
           output.finishReason,
         ]);
+
       // Mastra ends a cancelled stream as an answer without usage; it is not one, so the cancel is thrown.
       if (finishReason === 'aborted') signal.throwIfAborted();
+
       // Mastra drops a call the stream was closed inside of; the tool step refuses it, so the model learns it did not run.
       const lostCalls = cutToolCalls(streamed).filter(
         ({ toolCallId }) =>
           !toolCalls.some(({ payload }) => payload.toolCallId === toolCallId),
       );
+
       const parts: AnswerPart[] = [
         ...streamed.parts,
         ...lostCalls.map(() => ({ kind: 'tool_call' as const })),
       ];
+
       return {
         finishReason,
         text,

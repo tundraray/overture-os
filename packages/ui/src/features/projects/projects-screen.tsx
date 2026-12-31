@@ -30,6 +30,7 @@ export function ProjectsScreen() {
   useEffect(() => {
     void projects.refresh();
   }, [projects]);
+
   useFocusPageTitle();
 
   return (
@@ -60,7 +61,7 @@ function ProjectList() {
   const { projects } = useShellServices();
   const { status, records } = useStore(projects);
 
-  if (records === null)
+  if (records === null) {
     return status === 'error' ? (
       <TabError
         text={tPanel('loadError')}
@@ -69,7 +70,8 @@ function ProjectList() {
     ) : (
       <LinkRowsSkeleton />
     );
-  if (records.size === 0)
+  }
+  if (records.size === 0) {
     return (
       <EmptyTable
         Icon={PROJECT_ICON}
@@ -77,6 +79,8 @@ function ProjectList() {
         description={t('emptyHint')}
       />
     );
+  }
+
   return (
     <ul aria-label={t('title')} className="flex flex-col">
       {[...records.values()].map((project) => (

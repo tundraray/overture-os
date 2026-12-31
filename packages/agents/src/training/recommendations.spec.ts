@@ -69,6 +69,7 @@ const SAME = { solved: 4, costPerSolved: 0.1 };
 
 const shown = (standing: Standing | null): string | null => {
   if (standing === null) return null;
+
   return standing.kind === 'recommended'
     ? standing.as.join('+')
     : standing.kind;
@@ -172,14 +173,17 @@ describe('roundRecommendations', () => {
       version: index + 4,
       outcome,
     }));
+
     const result = roundRecommendations({
       attempts,
       roundEnd: state.roundEnd ?? null,
       status: state.status ?? 'running',
       spentUsd: 1.5,
     });
+
     expect(result.standings.map(shown)).toEqual(standings);
     expect(result.payback).toBe(payback);
+
     expect(result.trainingRound?.recommended).toEqual(
       attempts.flatMap((attempt, index) =>
         result.standings[index]?.kind === 'recommended'

@@ -31,9 +31,11 @@ describe('the logged arguments of a tool that hides its text', () => {
     loggedArgs: ({ text }) => ({ textChars: text.length }),
     execute: async () => ({ kind: 'done', outcome: 'success', text: '' }),
   };
+
   const search = createSearchMemoryTool({
     search: { search: async () => '' },
   });
+
   const declaration: ToolDeclaration = {
     tools: ['note', search.name],
     servers: [],
@@ -42,6 +44,7 @@ describe('the logged arguments of a tool that hides its text', () => {
     listDelegation: false,
     scripts: [],
   };
+
   const listed = [
     sessionToolOf(tool, 'own', declaration),
     sessionToolOf(search, 'own', declaration),
@@ -69,6 +72,7 @@ describe('the logged arguments of a tool that hides its text', () => {
 // Catches: a shared server, a connected one, or one without a right offered for connection.
 describe('the servers an owner may connect', () => {
   const ALLOWED = 'search';
+
   function server(
     name: string,
     mode: string,
@@ -103,6 +107,7 @@ describe('the servers an owner may connect', () => {
       updatedAt: new Date(0),
     };
   }
+
   const allows = {
     kind: 'allowed' as const,
     allows: (tool: { tool: string }) => tool.tool === ALLOWED,

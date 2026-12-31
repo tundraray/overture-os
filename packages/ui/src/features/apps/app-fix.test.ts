@@ -62,6 +62,7 @@ describe('failureMessage', () => {
       statement: 'errors',
       call: 'mcp__logs__search_logs',
     });
+
   const HEAD =
     'Fix the app “Errors”.\n\nPlace: program statement errors, call mcp__logs__search_logs.\nError:\n';
 

@@ -9,6 +9,7 @@ import type { FixtureFiles } from './test-support';
 const fixtureMainPath: string = fileURLToPath(
   new URL('./main.ts', import.meta.url),
 );
+
 const LISTENING_LINE = /^fixture listening (\d+)$/m;
 const START_TIMEOUT_MS = 10_000;
 
@@ -65,6 +66,7 @@ export async function startFixtureProcess(
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
+
   const port = await listeningPort(child);
   const baseUrl = `http://127.0.0.1:${port}`;
   return {
@@ -81,22 +83,27 @@ function listeningPort(child: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
     let stdout = '';
     let stderr = '';
+
     const fail = (reason: string) => {
       clearTimeout(timer);
       child.kill();
+
       reject(
         new Error(
           `MCP fixture process did not start: ${reason}${stderr ? `\n${stderr}` : ''}`,
         ),
       );
     };
+
     const timer = setTimeout(
       () => fail(`no listening line within ${START_TIMEOUT_MS} ms`),
       START_TIMEOUT_MS,
     );
+
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf8');
     });
+
     child.stdout?.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
       const match = LISTENING_LINE.exec(stdout);
@@ -105,6 +112,7 @@ function listeningPort(child: ChildProcess): Promise<number> {
         resolve(Number(match[1]));
       }
     });
+
     child.once('error', (error) => fail(error.message));
     child.once('exit', (code) => fail(`exited with code ${code}`));
   });
@@ -114,6 +122,7 @@ function stopProcess(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) {
     return Promise.resolve();
   }
+
   return new Promise((resolve) => {
     child.once('exit', () => resolve());
     child.kill();
@@ -127,16 +136,20 @@ function fixtureControl(baseUrl: string): FixtureControl {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
+
     if (!response.ok) {
       throw new Error(
         `fixture control ${name} failed: ${response.status} ${await response.text()}`,
       );
     }
+
     return response;
   };
+
   const send = async (name: string, body: unknown): Promise<void> => {
     await post(name, body);
   };
+
   return {
     tokenLifetime: (seconds) => send('token-lifetime', { seconds }),
     revoke: (input) => send('revoke', input),
@@ -153,11 +166,13 @@ function fixtureControl(baseUrl: string): FixtureControl {
       const response = await fetch(
         `${baseUrl}/_control/stats?account=${encodeURIComponent(account)}`,
       );
+
       if (!response.ok) {
         throw new Error(
           `fixture control stats failed: ${response.status} ${await response.text()}`,
         );
       }
+
       return (await response.json()) as AccountStats;
     },
   };

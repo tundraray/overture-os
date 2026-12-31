@@ -21,6 +21,7 @@ export function OriginLabel({
 }) {
   const locale = LanguageSchema.parse(useLocale());
   if (byChat || confirmation.origin === null) return null;
+
   return (
     <RecordLabel
       origin={{

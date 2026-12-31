@@ -28,6 +28,7 @@ function useScreenProject(): string | null | undefined {
   if (route.kind === 'project') return pageShown ? route.projectId : null;
   if (routeThreadId === undefined) return null;
   if (view.kind === 'not-found' || view.kind === 'load-error') return null;
+
   return routeThreadId === mainRemoteId ? ofConversation : undefined;
 }
 
@@ -45,8 +46,10 @@ export function ProjectSidebarWatch() {
         projectId,
         ...describeApiError(error),
       });
+
       toast.error(t('settingFailed'));
     };
+
     settings.keepWith({
       saveMarked: async (id, marked) => {
         try {
@@ -65,6 +68,7 @@ export function ProjectSidebarWatch() {
               logger.warn('projects: settings of this computer not read', {
                 projectId: id,
               });
+
               return {};
             }
           },
@@ -78,12 +82,15 @@ export function ProjectSidebarWatch() {
   }, [settings, projectsOnComputer, logger, t]);
 
   const entered = useRef<string | null>(null);
+
   useEffect(() => {
     if (projectId === undefined || projectId === entered.current) return;
+
     entered.current = projectId;
     settings.enter(projectId);
     // The project's page reads the project itself and passes the settings on.
     if (projectId === null || onPage) return;
+
     projectsApi.get(projectId).then(
       ({ preferences }) => settings.receive(projectId, preferences),
       (error: unknown) =>
@@ -93,5 +100,6 @@ export function ProjectSidebarWatch() {
         }),
     );
   }, [projectId, onPage, settings, logger]);
+
   return null;
 }

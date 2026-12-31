@@ -59,11 +59,14 @@ it.each<[title: string, clipboard: Clipboard, saved: string, notices: number]>([
   ],
 ])('a paste of %s', async (_title, clipboard, saved, notices) => {
   let said = 0;
+
   const editor = await openEditor('Start\n\nold\n', () => {
     said += 1;
   });
+
   const { view } = editor;
   const { tr, doc } = view.state;
+
   view.dispatch(
     tr.setSelection(TextSelection.between(doc.resolve(8), doc.resolve(11))),
   );

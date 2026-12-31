@@ -156,6 +156,7 @@ export function subagentDefinition(
       `Run ${run.name} names ${name}, who is not in the team of deep agent version ${version.id}`,
     );
   }
+
   return {
     name: run.name,
     prompt:
@@ -187,10 +188,13 @@ export function subagentStart(
   deepAgent: RunStart,
   member: { readonly subagent: string; readonly name: string },
 ): RunStart | null {
-  if (deepAgent.version.kind !== 'deep_agent' || deepAgent.subagent !== null)
+  if (deepAgent.version.kind !== 'deep_agent' || deepAgent.subagent !== null) {
     return null;
+  }
+
   const found = teamMember(deepAgent.version.content, member.subagent);
   if (found === null) return null;
+
   return {
     version: deepAgent.version,
     name: member.name,

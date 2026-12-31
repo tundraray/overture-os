@@ -42,6 +42,7 @@ export async function trainingIdOf(
 ): Promise<string | null> {
   if (task.type === TRAINER_TASK_TYPE) return task.taskId;
   if (task.parentId === null) return null;
+
   return trainingIdOf(tasks, await tasks.get(task.parentId, agentOwner(task)));
 }
 
@@ -99,9 +100,12 @@ export function recordedMemoryCall(
   description: string,
 ): RecordedCall | null {
   if (memory.writes) return null;
+
   const verb =
     tool === REMEMBER_TOOL ? 'Saved' : tool === FORGET_TOOL ? 'Deleted' : null;
+
   if (verb === null) return null;
+
   return { kind: 'done', outcome: 'recorded', text: `${verb}: ${description}` };
 }
 
@@ -115,6 +119,7 @@ export function recordedMcpCall(
 ): RecordedCall | null {
   const { server, tool, readOnly } = call.tool.mcp;
   if (call.caller.trainingId === null || readOnly) return null;
+
   logger.info('mcp call recorded', {
     taskId: call.caller.agentId,
     rootId: call.caller.rootId,
@@ -124,6 +129,7 @@ export function recordedMcpCall(
     tool,
     server,
   });
+
   return {
     kind: 'done',
     outcome: 'recorded',

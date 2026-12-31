@@ -159,7 +159,7 @@ type FieldListProps = {
 export function ModelMenuList(props: MenuListProps) {
   const t = useTranslations('common.modelList');
   const { rows, selected, state } = props;
-  if (state === 'loading')
+  if (state === 'loading') {
     return (
       <div className="flex flex-col gap-1 p-1">
         {[0, 1, 2, 3].map((index) => (
@@ -167,7 +167,8 @@ export function ModelMenuList(props: MenuListProps) {
         ))}
       </div>
     );
-  if (state === 'error')
+  }
+  if (state === 'error') {
     return (
       <>
         <p className="px-2 py-[0.3125rem] text-caption text-destructive">
@@ -178,8 +179,11 @@ export function ModelMenuList(props: MenuListProps) {
         </DropdownMenuItem>
       </>
     );
+  }
+
   const view = modelListView({ rows, pinned: null, selected, query: '' });
   if (view.mode === 'search') return <SearchList {...props} />;
+
   return (
     <DropdownMenuRadioGroup
       value={selected ?? ''}
@@ -212,8 +216,10 @@ const rowName = (t: ListTranslator, row: ModelListRow): string =>
 
 /** The right side of a row: the reason of an unavailable row, else the provider when there are no groups. */
 function RowAside({ row, provider }: { row: ModelListRow; provider: boolean }) {
-  if (row.unavailable !== null)
+  if (row.unavailable !== null) {
     return <StateBadge state="off">{row.unavailable}</StateBadge>;
+  }
+
   return (
     <>
       {row.detail !== null && (
@@ -249,6 +255,7 @@ function SearchList({
   useEffect(() => {
     input.current?.focus();
   }, []);
+
   useFoundAnnouncement(query, foundCount(view));
 
   const item = (row: ModelListRow) => (
@@ -293,8 +300,9 @@ const searchProps = (query: string, setQuery: (query: string) => void) => ({
   inputValue: query,
   onInputValueChange: (value: string, details: { reason: string }): void => {
     // Choosing a row would put its label in the field; only typing changes it.
-    if (details.reason === 'input-change' || details.reason === 'input-clear')
+    if (details.reason === 'input-change' || details.reason === 'input-clear') {
       setQuery(value);
+    }
   },
   filter: null,
   autoHighlight: true,
@@ -319,8 +327,10 @@ export function useFoundAnnouncement(query: string, count: number): void {
   const announce = useContext(ModelSearchAnnouncer);
   const settled = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
   const announced = useRef('');
+
   useEffect(() => {
     if (settled === '' || settled === announced.current) return;
+
     announced.current = settled;
     announce?.(count);
   }, [settled, count, announce]);
@@ -364,6 +374,7 @@ function SearchRows({
   item: (row: ModelListRow) => ReactNode;
 }) {
   if (view.mode !== 'search') return null;
+
   return (
     <>
       {view.lead !== null && item(view.lead)}
@@ -382,6 +393,7 @@ function SearchRows({
 function NothingFound({ view }: { view: SearchView }) {
   const t = useTranslations('common.modelList');
   if (foundCount(view) > 0) return null;
+
   return <p className={SEARCH_EMPTY}>{t('nothing')}</p>;
 }
 
@@ -395,11 +407,14 @@ function ClosedValue({
   pinned,
 }: Pick<FieldListProps, 'rows' | 'selected' | 'pinned'>) {
   if (selected === null) return pinned?.label ?? null;
+
   const row = rows.find((candidate) => candidate.model === selected);
   if (row === undefined) return selected;
+
   const text = [row.name, modelProvider(row.model), row.detail]
     .filter((part) => part !== null)
     .join(' · ');
+
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span className="truncate">{text}</span>
@@ -416,7 +431,7 @@ function ClosedValue({
  */
 export function ModelFieldList(props: FieldListProps) {
   const t = useTranslations('common.modelList');
-  if (props.state === 'error')
+  if (props.state === 'error') {
     return (
       <div className="flex flex-col items-start gap-1">
         <p className="text-caption text-destructive">{t('loadFailed')}</p>
@@ -432,12 +447,15 @@ export function ModelFieldList(props: FieldListProps) {
         )}
       </div>
     );
+  }
+
   const view = modelListView({
     rows: props.rows,
     pinned: props.pinned,
     selected: props.selected,
     query: '',
   });
+
   return view.mode === 'search' ? (
     <FieldSearch {...props} />
   ) : (
@@ -520,6 +538,7 @@ function FieldSearch({
   const [query, setQuery] = useState('');
   const view = modelListView({ rows, pinned, selected, query });
   useFoundAnnouncement(query, foundCount(view));
+
   const item = (row: ModelListRow) => (
     <SearchItem
       key={row.model}
@@ -529,6 +548,7 @@ function FieldSearch({
       pending={false}
     />
   );
+
   return (
     <Combobox
       value={selected ?? (pinned === null ? null : PINNED)}

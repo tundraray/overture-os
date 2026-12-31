@@ -40,8 +40,10 @@ function recoloured(theme: ThemeRegistration): ThemeRegistration {
     name: LIGHT_THEME,
     tokenColors: theme.tokenColors?.map((rule) => {
       const colour = rule.settings.foreground?.toLowerCase();
+
       const replacement =
         colour === undefined ? undefined : LIGHT_RECOLOURED[colour];
+
       return replacement === undefined
         ? rule
         : { ...rule, settings: { ...rule.settings, foreground: replacement } };
@@ -59,10 +61,12 @@ async function createAnswerHighlighter(): Promise<HighlighterCore> {
     import('shiki/engine/javascript'),
     import('shiki/themes'),
   ]);
+
   const [light, dark] = await Promise.all([
     bundledThemes['github-light-default'](),
     bundledThemes['github-dark-default'](),
   ]);
+
   return createHighlighterCore({
     // The JavaScript engine needs no WebAssembly; `forgiving` skips the few patterns it cannot run instead of failing.
     engine: createJavaScriptRegexEngine({ forgiving: true }),
@@ -83,14 +87,18 @@ export async function highlighterFor(
   language: string,
 ): Promise<HighlighterCore | null> {
   highlighterPromise ??= createAnswerHighlighter();
+
   const [highlighter, { bundledLanguages }] = await Promise.all([
     highlighterPromise,
     import('shiki/langs'),
   ]);
+
   loadedHighlighter = highlighter;
   if (!isBundledLanguage(language, bundledLanguages)) return null;
-  if (!highlighter.getLoadedLanguages().includes(language))
+  if (!highlighter.getLoadedLanguages().includes(language)) {
     await highlighter.loadLanguage(bundledLanguages[language]);
+  }
+
   return highlighter;
 }
 
@@ -122,6 +130,7 @@ export function logNotColoured(
 
 function useHighlighter(language: string): HighlighterCore | null {
   const warn = useLogger().warn;
+
   const [loaded, setLoaded] = useState<{
     language: string;
     highlighter: HighlighterCore | null;
@@ -129,7 +138,9 @@ function useHighlighter(language: string): HighlighterCore | null {
 
   useEffect(() => {
     if (language === '' || readyFor(language) !== null) return;
+
     let current = true;
+
     highlighterFor(language).then(
       (highlighter) => {
         if (current) setLoaded({ language, highlighter });
@@ -138,6 +149,7 @@ function useHighlighter(language: string): HighlighterCore | null {
         logNotColoured(language, error, warn);
       },
     );
+
     return () => {
       current = false;
     };
@@ -159,10 +171,13 @@ function tokenStyle(
   const light = token.htmlStyle?.['--shiki-light'];
   const dark = token.htmlStyle?.['--shiki-dark'];
   const style: Record<string, string> = {};
-  if (light !== undefined && light.toLowerCase() !== base.light)
+  if (light !== undefined && light.toLowerCase() !== base.light) {
     style['--shiki-light'] = light;
-  if (dark !== undefined && dark.toLowerCase() !== base.dark)
+  }
+  if (dark !== undefined && dark.toLowerCase() !== base.dark) {
     style['--shiki-dark'] = dark;
+  }
+
   return Object.keys(style).length === 0 ? undefined : (style as CSSProperties);
 }
 
@@ -179,10 +194,12 @@ export function colouredLines(
     themes: { light: LIGHT_THEME, dark: DARK_THEME },
     defaultColor: false,
   });
+
   const base = {
     light: highlighter.getTheme(LIGHT_THEME).fg.toLowerCase(),
     dark: highlighter.getTheme(DARK_THEME).fg.toLowerCase(),
   };
+
   return tokens.map((line) =>
     line.map((token) => ({
       content: token.content,
@@ -204,6 +221,7 @@ export function HighlightedCode({
   language: string;
 }) {
   const highlighter = useHighlighter(language);
+
   const lines = useMemo(
     () =>
       highlighter === null ? null : colouredLines(highlighter, code, language),
@@ -211,6 +229,7 @@ export function HighlightedCode({
   );
 
   if (lines === null) return code;
+
   return lines.map((line, index) => (
     <Fragment key={index}>
       {index > 0 && '\n'}

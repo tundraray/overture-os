@@ -21,6 +21,7 @@ const folderOf = async (
   userId: string,
 ): Promise<string | null> => {
   if (placeId !== undefined) return placeOf(userId, placeId);
+
   return projectId === null
     ? null
     : (await readProject(userId, projectId)).folder;
@@ -32,13 +33,18 @@ async function runAction(
   { userId, send }: Employee,
 ): Promise<DesktopCommandResult> {
   const { action, args } = body;
-  if (!isProjectFolderAction(action))
+  if (!isProjectFolderAction(action)) {
     return { outcome: 'refused', reason: 'desktop_outdated' };
+  }
+
   const folder = await folderOf(body, userId);
-  if (folder === null)
+  if (folder === null) {
     return { outcome: 'refused', reason: 'folder_not_chosen' };
-  if (!(await folderOpens(folder)))
+  }
+  if (!(await folderOpens(folder))) {
     return { outcome: 'refused', reason: 'folder_unavailable' };
+  }
+
   return runFolderAction({ action, args }, { ...run, folder }, send);
 }
 

@@ -100,6 +100,7 @@ function PluginTab({
 } & TabPlugins) {
   const { common } = useMessages();
   const actions = plugins.data?.find((item) => item.appId === record.id);
+
   const plugin = useMemo(
     () =>
       actions === undefined || place === null
@@ -107,7 +108,9 @@ function PluginTab({
         : { actions, place, projectId },
     [actions, place, projectId],
   );
+
   if (place === null) return <TabLoading />;
+
   return (
     <TabState
       resource={{
@@ -195,6 +198,7 @@ function AppTabView({
 /** Shows the conversation's field with the focus in it: below 768 px the shelf covers it, so the shelf closes. */
 function showField(panel: ShellServices['panel'], logger: AppLogger): void {
   if (isMobileViewport() && panel.getState().open) panel.toggle();
+
   focusShellTarget('composer', logger);
 }
 

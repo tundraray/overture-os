@@ -71,6 +71,7 @@ function activityLines({ rootId, open, closed }: ToldActivities): string[] {
       /\s+/g,
       ' ',
     );
+
   return [
     ...open.map((activity) => line(activity, `: ${activity.goal}`)),
     ...(closed.length === 0 ? [] : ['Closed last:']),
@@ -141,6 +142,7 @@ export async function readLists(
   delivered: readonly NewHistoryEntry[],
 ): Promise<CurrentState> {
   const ownerId = agentOwner(ctx);
+
   const [tasks, activities, files, { agents, scripts }] = await Promise.all([
     agent.promptBlocks.taskList(ctx.taskId),
     agent.activities(ctx),
@@ -151,5 +153,6 @@ export async function readLists(
       agentId: ctx.taskId,
     }),
   ]);
+
   return { tasks, activities, files, agents, scripts };
 }

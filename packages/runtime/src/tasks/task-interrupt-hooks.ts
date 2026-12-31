@@ -37,6 +37,7 @@ export class TaskInterruptHooks {
         `Task interrupt hook "${name}" refused: "${this.registered.name}" is already registered`,
       );
     }
+
     this.registered = { name, hook };
   }
 

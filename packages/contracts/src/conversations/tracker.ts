@@ -183,6 +183,7 @@ const TrackerChatSchema = z.discriminatedUnion('deleted', [
     title: z.string().nullable(),
   }),
 ]);
+
 export type TrackerChat = z.infer<typeof TrackerChatSchema>;
 
 /** A row of the list. */

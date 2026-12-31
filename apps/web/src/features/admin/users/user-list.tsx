@@ -90,6 +90,7 @@ function rowOf(
   const roles = user.roles
     .map((role) => builtinRoleName(role.name, locale))
     .join(' · ');
+
   return {
     key: user.id,
     name: user.name,
@@ -121,10 +122,12 @@ export function UserList() {
   const locale = useLocale();
   const [query, setQuery] = useState('');
   const searched = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
+
   const list = usePagedResource(
     (cursor) => loadUsersPage(searched, cursor),
     searched,
   );
+
   const [creating, setCreating] = useState(false);
 
   const columns: readonly DataTableColumn[] = [

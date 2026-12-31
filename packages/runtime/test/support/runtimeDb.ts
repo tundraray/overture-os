@@ -77,6 +77,7 @@ export async function statusesOf(
     `SELECT task_id AS "taskId", status FROM app.runtime_tasks WHERE task_id = ANY($1::uuid[])`,
     [taskIds],
   );
+
   return new Map(rows.map((row) => [row.taskId, row.status]));
 }
 
@@ -88,6 +89,7 @@ export async function recoveriesOf(
     `SELECT task_id AS "taskId", recoveries FROM app.runtime_tasks WHERE task_id = ANY($1::uuid[])`,
     [taskIds],
   );
+
   return new Map(rows.map((row) => [row.taskId, row.recoveries]));
 }
 

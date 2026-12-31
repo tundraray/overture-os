@@ -29,8 +29,10 @@ type Fill =
   | { kind: 'share'; tokens: number; threshold: number; share: number };
 
 function fillOf(chat: Chat): Fill {
-  if (chat.contextTokens === null || chat.compactionThreshold === null)
+  if (chat.contextTokens === null || chat.compactionThreshold === null) {
     return chat.costUsd === 0 ? { kind: 'empty' } : { kind: 'compacted' };
+  }
+
   return {
     kind: 'share',
     tokens: chat.contextTokens,
@@ -65,6 +67,7 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const { fill, soon, percent, cost, tone } = meterOf(format, chat);
+
   const label =
     fill.kind === 'share'
       ? t('label', { percent, cost })
@@ -81,12 +84,14 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
       onOpenChange={(next, reason) => {
         // A press pins and unpins in `onClick`; a pinned card stays until Esc, a press outside or the button again.
         if (reason === 'trigger-press') return;
-        if (next) setOpen(true);
-        else if (
+        if (next) {
+          setOpen(true);
+        } else if (
           !pinned ||
           (reason !== 'trigger-hover' && reason !== 'trigger-blur')
-        )
+        ) {
           close();
+        }
       }}
       trigger={
         <Button
@@ -98,8 +103,9 @@ export const ChatMeter: FC<{ chat: Chat }> = ({ chat }) => {
         />
       }
       onClick={() => {
-        if (pinned) close();
-        else {
+        if (pinned) {
+          close();
+        } else {
           setPinned(true);
           setOpen(true);
         }
@@ -182,12 +188,15 @@ export const ConversationMeterLine: FC<{ chat: Chat | null }> = ({ chat }) => {
   const t = useTranslations('chat.meter');
   const format = useFormatter();
   if (chat === null) return <Skeleton className="mx-3 h-5 w-50" />;
+
   const { fill, soon, percent, cost, tone } = meterOf(format, chat);
   const model = formatModel(chat.model);
+
   const context =
     fill.kind === 'share'
       ? t('lineContext', { percent })
       : t(fill.kind === 'empty' ? 'lineEmpty' : 'lineCompacted');
+
   const label =
     fill.kind === 'share'
       ? t('lineLabel', { model, percent, cost })
@@ -195,6 +204,7 @@ export const ConversationMeterLine: FC<{ chat: Chat | null }> = ({ chat }) => {
           model,
           cost,
         });
+
   return (
     <div className="text-muted-foreground flex flex-col gap-1 px-3 text-caption">
       <p className="sr-only">{label}</p>

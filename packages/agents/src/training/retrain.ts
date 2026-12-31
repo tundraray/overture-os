@@ -76,13 +76,16 @@ export function createRetrainTool(deps: {
     async prepare({ caller }) {
       const row = await deps.trainingRows.find(caller.agentId);
       if (row?.agentId == null || row.description !== null) return null;
+
       const { trainingPastTasks } = await selfLearningSettings(
         deps.settingsRows,
       );
+
       const [tasks, last] = await Promise.all([
         roundTasks(deps, caller.ownerId, row.agentId, trainingPastTasks),
         deps.history.lastMessage(row.id),
       ]);
+
       return {
         tasks,
         goal:
@@ -93,40 +96,53 @@ export function createRetrainTool(deps: {
     },
     async execute({ caller, callId, prepared }) {
       const row = await deps.trainingRows.find(caller.agentId);
-      if (row === undefined)
+      if (row === undefined) {
         throw new Error(`Trainer ${caller.agentId} has no training row`);
+      }
+
       const refuse = (text: string): ToolRunResult => {
         logger.info('retrain refused', {
           trainingId: row.id,
           callId,
           reason: text,
         });
+
         return refused(text, 'not_allowed');
       };
-      if (row.description !== null || row.agentId === null)
+
+      if (row.description !== null || row.agentId === null) {
         return refuse('Only a training starts a new round.');
-      if ((row.roundEnds[row.round - 1] ?? null) === null)
+      }
+      if ((row.roundEnds[row.round - 1] ?? null) === null) {
         return refuse(
           'The review of this round is still running: a new round starts only after it ends.',
         );
+      }
+
       const agent = await deps.agentRows.findAny(row.agentId);
-      if (agent === undefined || agent.deletedAt !== null)
+      if (agent === undefined || agent.deletedAt !== null) {
         return refuse('The agent was deleted: no new round can start.');
+      }
       if (
         prepared == null ||
         prepared.tasks.baseReplays.length < ASSESSED_TASKS_MIN
-      )
+      ) {
         return refuse(
           `The agent has fewer than ${ASSESSED_TASKS_MIN} past tasks to replay: no new round can start.`,
         );
+      }
+
       const { tasks, goal } = prepared;
+
       await deps.trainingRows.startRound(row.id, {
         baseVersionId: agent.versionId,
         goal,
         baseReplays: tasks.baseReplays,
         roundEnds: [...row.roundEnds, null],
       });
+
       const pool = await deps.sessionTaskRows.list(row.id);
+
       await deps.sessionTaskRows.write(row.id, {
         written: POOL_TASKS,
         deleted: pool
@@ -134,6 +150,7 @@ export function createRetrainTool(deps: {
           .filter((number) => number > POOL_TASKS.length),
         lastNumber: POOL_TASKS.length,
       });
+
       logger.info('training round started', {
         trainingId: row.id,
         agentId: row.agentId,
@@ -146,6 +163,7 @@ export function createRetrainTool(deps: {
         reAskedTasks: tasks.reAsked,
         callId,
       });
+
       return done(
         `Round ${row.round + 1} started on version ${agent.version} with ${tasks.baseReplays.length} past tasks to replay.`,
       );

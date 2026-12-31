@@ -213,6 +213,7 @@ const grants = {
         ? [['roleId', holder.roleId]]
         : [['userId', holder.userId]],
     );
+
     return apiRequest({
       path: `${apiPath('grants')}?${params.toString()}`,
       schema: GrantListSchema,

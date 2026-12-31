@@ -138,10 +138,12 @@ export const ShellServicesContext = createContext<ShellServices | null>(null);
 /** The shell's live streams, announcer, feed stores and API client for the screens' components. */
 export function useShellServices(): ShellServices {
   const services = useContext(ShellServicesContext);
-  if (services === null)
+  if (services === null) {
     throw new Error(
       'useShellServices must be used inside ShellActionsProvider',
     );
+  }
+
   return services;
 }
 

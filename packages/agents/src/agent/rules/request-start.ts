@@ -103,11 +103,15 @@ function lastSent(
   const sent = new Map(
     start.sections.map(({ key, text }) => [key, { text, gone: false }]),
   );
+
   for (const entry of entries) {
     if (entry.kind !== 'platform_message') continue;
-    for (const { key, text, gone } of entry.content.sections)
+
+    for (const { key, text, gone } of entry.content.sections) {
       sent.set(key, { text, gone });
+    }
   }
+
   return sent;
 }
 
@@ -130,7 +134,7 @@ export function requestStateOf(input: {
   readonly now: CurrentRequest;
 }): RequestState {
   const { stored, now } = input;
-  if (stored === null)
+  if (stored === null) {
     return {
       kind: 'built',
       start: {
@@ -142,19 +146,27 @@ export function requestStateOf(input: {
       },
       change: null,
     };
+  }
+
   const sent = lastSent(stored, input.entries);
   const present = new Set(now.sections.map(({ key }) => key));
+
   const changed = now.sections
     .filter(({ key, text }) => sent.get(key)?.text !== text)
     .map((section) => ({ ...section, gone: false }));
+
   const vanished = [...sent]
     .filter(([key, { gone }]) => !gone && !present.has(key))
     .map(([key, { text }]) => ({ key, text: goneText(text), gone: true }));
+
   const sections = [...changed, ...vanished].sort(
     (a, b) => rankOf(a.key) - rankOf(b.key),
   );
-  if (sections.length === 0)
+
+  if (sections.length === 0) {
     return { kind: 'stored', start: stored, change: null };
+  }
+
   return {
     kind: 'stored',
     start: stored,

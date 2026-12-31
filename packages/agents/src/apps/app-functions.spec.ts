@@ -17,6 +17,7 @@ function silentLogger(): Logger {
     error: () => {},
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -25,6 +26,7 @@ function readThenWrite(): CodeRunner {
   return {
     run: async (request) => {
       const signal = new AbortController().signal;
+
       const answers: RequestAnswer[] = [
         await request.onRequest(
           {
@@ -45,6 +47,7 @@ function readThenWrite(): CodeRunner {
           signal,
         ),
       ];
+
       return {
         status: 'returned',
         value: JSON.stringify(answers.map((answer) => answer.kind)),
@@ -67,6 +70,7 @@ describe('AppFunctions', () => {
     'a $mode reads the store and writes $written records',
     async ({ mode, written, answers }) => {
       const list = vi.fn(() => Promise.resolve([]));
+
       const create = vi.fn(() =>
         Promise.resolve({
           id: 'r1',
@@ -74,6 +78,7 @@ describe('AppFunctions', () => {
           updatedAt: '2026-12-16T00:00:00.000Z',
         }),
       );
+
       const functions = new AppFunctions(
         readThenWrite(),
         { codeRun: { memoryMb: 64 } } as AgentsConfig,
@@ -89,6 +94,7 @@ describe('AppFunctions', () => {
         input: {},
         signal: new AbortController().signal,
       };
+
       const answer =
         mode === 'trial'
           ? (await functions.trial(run)).answer
@@ -110,6 +116,7 @@ describe('AppFunctions', () => {
             { op: 'search', id: 1, query: 'issues' },
             new AbortController().signal,
           );
+
           return {
             status: 'returned',
             value: JSON.stringify(answer.kind),
@@ -117,6 +124,7 @@ describe('AppFunctions', () => {
           };
         },
       };
+
       const functions = new AppFunctions(
         runner,
         { codeRun: { memoryMb: 64 } } as AgentsConfig,
@@ -125,6 +133,7 @@ describe('AppFunctions', () => {
         () => Promise.resolve(),
         silentLogger(),
       );
+
       const run = {
         scope: { appId: 'app-1', viewerId: 'user-1' },
         fn: { name: 'find', description: 'Finds tools', code: '' },
@@ -163,14 +172,20 @@ describe('AppFunctions', () => {
       { kind: 'failed', reason: 'transport_failure' },
       new Promise<never>(() => {}),
     ];
+
     const read: RequestAnswer[] = [];
+
     const runner: CodeRunner = {
       run: async (request) => {
         const call = (name: string, signal: AbortSignal) =>
           request.onRequest({ op: 'call', id: 1, name, args: {} }, signal);
+
         const open = new AbortController().signal;
-        for (let i = 0; i < 4; i += 1)
+
+        for (let i = 0; i < 4; i += 1) {
           read.push(await call('mcp__jira__search', open));
+        }
+
         await call('store_create', open);
         const stopped = new AbortController();
         void call('mcp__logs__search', stopped.signal);
@@ -184,6 +199,7 @@ describe('AppFunctions', () => {
         };
       },
     };
+
     const functions = new AppFunctions(
       runner,
       { codeRun: { memoryMb: 64 } } as AgentsConfig,
@@ -206,6 +222,7 @@ describe('AppFunctions', () => {
       { kind: 'value', value: { data: { issues: [1] } } },
       { kind: 'value', value: 'Unknown field sprnt' },
     ]);
+
     expect(trial).toEqual({
       answer: {
         kind: 'failed',

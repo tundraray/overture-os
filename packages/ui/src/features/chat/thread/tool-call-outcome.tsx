@@ -27,7 +27,9 @@ export function useWarnUnknownToolValue(): WarnUnknownToolValue {
     (field, value) => {
       const key = `${field}:${String(value)}`;
       if (warnedValues.has(key)) return;
+
       warnedValues.add(key);
+
       logger.warn('[web-feed] tool call carries a value outside the contract', {
         field,
         value: String(value),
@@ -69,8 +71,10 @@ export function libraryCallOf(
       typeof args === 'object' && args !== null
         ? Reflect.get(args, key)
         : undefined;
+
     return typeof value === 'string' ? value : '';
   };
+
   return toolName === START_AGENT_TOOL
     ? { name: arg('agent'), kind: 'agent' }
     : { name: arg('deepAgent'), kind: 'deep_agent' };

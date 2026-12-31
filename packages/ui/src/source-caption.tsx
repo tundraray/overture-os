@@ -26,6 +26,7 @@ export function sourceCaption(
       return inAgentChat ? t('caption.assignment') : null;
     case 'parent': {
       if (custom['fromConversation'] === true) return t('caption.fromChat');
+
       const sender = custom['senderDescription'];
       // The feed knows the sender's description only for an agent's parent; there is no other wording.
       return typeof sender === 'string'

@@ -47,17 +47,21 @@ export function ThemeSection({
 
   const choose = async (choice: ThemeChoice): Promise<void> => {
     const own = choice === ORGANIZATION_CHOICE ? null : choice;
+
     const applied = effectiveTheme({
       theme: own,
       organizationTheme: user.organizationTheme,
     });
+
     const order = ++latestChoice.current;
     setPending(choice);
     setFailed(false);
     applyTheme(applied);
+
     announcer
       .getState()
       .announce('account.theme.announced', { theme: t(`names.${applied}`) });
+
     try {
       await userApi.saveTheme(own);
       logger.info('account: theme saved', { theme: own });
@@ -68,8 +72,10 @@ export function ThemeSection({
         theme: own,
         ...describeApiError(cause),
       });
+
       const stored = currentUser.getState().user;
       if (stored !== null) applyTheme(effectiveTheme(stored));
+
       setPending(null);
       setFailed(true);
     }

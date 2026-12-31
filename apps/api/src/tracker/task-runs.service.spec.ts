@@ -25,6 +25,7 @@ async function passTwice(task: TrackerTaskRow, now: string) {
   const readAsDue = structuredClone(rows);
   const sent: string[] = [];
   const runs: NewTrackerTaskRunRow[] = [];
+
   const service = new TaskRunsService(
     transactionsOver(rows),
     {
@@ -58,6 +59,7 @@ async function passTwice(task: TrackerTaskRow, now: string) {
     clockAt(now),
     silentLogger,
   );
+
   await service.pass();
   await service.pass();
   return {

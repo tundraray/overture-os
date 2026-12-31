@@ -109,6 +109,7 @@ it('two servers have sections of their own, and a change of one changes its sect
     'Tools of server logs you may load with load_tools, by name:',
     'Tools of server wiki you may load with load_tools, by name:',
   ]);
+
   expect(
     after.filter(({ text }, index) => text !== before[index]?.text),
   ).toMatchObject([{ key: 'tools:wiki' }]);

@@ -15,6 +15,7 @@ export function exceedsFileLimit(
     typeof content === 'string'
       ? Buffer.byteLength(content, 'utf8')
       : content.byteLength;
+
   return size > fileLimitBytes(maxFileMb);
 }
 
@@ -86,6 +87,7 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true });
 /** Bytes that read as UTF-8 and hold no zero byte. */
 function isText(bytes: Uint8Array): boolean {
   if (bytes.includes(0)) return false;
+
   try {
     UTF8.decode(bytes);
     return true;
@@ -103,8 +105,10 @@ export function uploadedFileType(
   declaredType: string | undefined,
 ): { kind: FileKind; mediaType: string } {
   const signed = SIGNATURES.find((signature) => signature.matches(bytes));
-  if (signed !== undefined)
+  if (signed !== undefined) {
     return { kind: signed.kind, mediaType: signed.mediaType };
+  }
+
   return {
     kind: isText(bytes) ? 'text' : 'other',
     mediaType: declaredType || 'application/octet-stream',

@@ -112,18 +112,23 @@ async function readInput(): Promise<{
   providers: SeedProvider[];
 }> {
   const [password = '', anthropicKey = '', googleKey = ''] = await readLines(3);
+
   const providers: SeedProvider[] = [
     { name: 'anthropic', kind: 'anthropic', apiKey: anthropicKey },
     { name: 'google', kind: 'gemini', apiKey: googleKey },
   ];
+
   for (const { apiKey } of providers) rememberSecret(apiKey);
+
   for (const { name, apiKey } of providers) {
     // The message names the provider and the rule only: never the key or a part of it.
-    if (apiKey !== '' && apiKey.length < MODEL_PROVIDER_API_KEY_MIN_LENGTH)
+    if (apiKey !== '' && apiKey.length < MODEL_PROVIDER_API_KEY_MIN_LENGTH) {
       throw new Error(
         `The ${name} key is shorter than ${MODEL_PROVIDER_API_KEY_MIN_LENGTH} characters`,
       );
+    }
   }
+
   return { password, providers };
 }
 
@@ -137,13 +142,16 @@ function readArguments(): { login: string; api: string } {
     // Collected rather than rejected by parseArgs: its error message would echo a password typed here.
     allowPositionals: true,
   });
+
   if (positionals.length > 0) {
     throw new Error(
       'Positional arguments are not accepted; the password and the keys are read from standard input',
     );
   }
+
   const { login, api } = values;
   if (!login) throw new Error('--login is required');
+
   return { login, api };
 }
 
@@ -156,11 +164,13 @@ async function seedProvider(
   { name, kind, apiKey }: SeedProvider,
 ): Promise<void> {
   const keySet = apiKey !== '';
+
   const created = await session.request('POST', '/api/admin/model-providers', {
     name,
     kind,
     ...(keySet ? { apiKey } : {}),
   });
+
   if (created.status === 201) {
     logger.info('model provider seeded', {
       provider: name,
@@ -168,22 +178,27 @@ async function seedProvider(
       keySet,
       outcome: 'created',
     });
+
     return;
   }
   if (
     created.error?.errorCode !==
     ModelProviderErrorCode.MODEL_PROVIDER_NAME_TAKEN
-  )
+  ) {
     throw stepFailed(`Adding provider ${name}`, created);
+  }
   if (keySet) {
     const updated = await session.request(
       'PATCH',
       `/api/admin/model-providers/${name}`,
       { apiKey },
     );
-    if (updated.status !== 200)
+
+    if (updated.status !== 200) {
       throw stepFailed(`Setting the key of provider ${name}`, updated);
+    }
   }
+
   logger.info('model provider seeded', {
     provider: name,
     kind,
@@ -199,23 +214,30 @@ async function seedProvider(
 async function seedModelDefaults(session: AdminSession): Promise<void> {
   const read = await session.request('GET', '/api/admin/model-defaults');
   if (read.status !== 200) throw stepFailed('Reading model defaults', read);
+
   const current = ModelDefaultsSchema.parse(read.body);
+
   const wanted: UpdateModelDefaultsBody = {
     chatModel: current.chatModel ?? DEFAULT_CHAT_MODEL,
     embeddingModel: current.embeddingModel ?? DEFAULT_EMBEDDING_MODEL,
   };
+
   const unchanged =
     wanted.chatModel === current.chatModel &&
     wanted.embeddingModel === current.embeddingModel;
+
   if (!unchanged) {
     const written = await session.request(
       'PUT',
       '/api/admin/model-defaults',
       wanted,
     );
-    if (written.status !== 200)
+
+    if (written.status !== 200) {
       throw stepFailed('Setting model defaults', written);
+    }
   }
+
   logger.info('model defaults seeded', {
     ...wanted,
     outcome: unchanged ? 'skipped: chosen' : 'set',
@@ -232,8 +254,10 @@ async function seedModel(
   if (
     answer.status !== 201 &&
     answer.error?.errorCode !== AccessErrorCode.MODEL_ID_TAKEN
-  )
+  ) {
     throw stepFailed(`Adding model ${model.id}`, answer);
+  }
+
   logger.info('access model seeded', {
     model: model.id,
     outcome: answer.status === 201 ? 'created' : 'skipped: id taken',
@@ -243,10 +267,13 @@ async function seedModel(
 async function builtinRoleId(session: AdminSession): Promise<string> {
   const answer = await session.request('GET', '/api/admin/roles');
   if (answer.status !== 200) throw stepFailed('Reading roles', answer);
+
   const builtin = RoleListSchema.parse(answer.body).find(
     (role) => role.builtinKind === 'super_admin',
   );
+
   if (builtin === undefined) throw new Error('The built-in role is missing');
+
   return builtin.id;
 }
 
@@ -264,11 +291,14 @@ async function seedGrant(
     effect: 'allow',
     target: { kind: 'model', model },
   });
+
   if (
     answer.status !== 201 &&
     answer.error?.errorCode !== AccessErrorCode.GRANT_EXISTS
-  )
+  ) {
     throw stepFailed(`Granting ${model}`, answer);
+  }
+
   logger.info('access grant seeded', {
     roleId,
     model,
@@ -292,6 +322,7 @@ async function main(): Promise<void> {
   await seedModelDefaults(session);
   const roleId = await builtinRoleId(session);
   for (const model of CHAT_MODELS) await seedGrant(session, roleId, model.id);
+
   logger.info('seed:access finished', {
     login,
     providers: providers.map(({ name, apiKey }) => ({

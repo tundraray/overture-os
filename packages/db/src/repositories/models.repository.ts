@@ -25,6 +25,7 @@ export class ModelsRepository {
       .select()
       .from(models)
       .where(eq(models.id, id));
+
     return row;
   }
 
@@ -56,6 +57,7 @@ export class ModelsRepository {
       .values({ id, provider: modelProvider(id), ...columns })
       .onConflictDoNothing({ target: models.id })
       .returning();
+
     return row;
   }
 
@@ -66,7 +68,9 @@ export class ModelsRepository {
       .set({ ...columns, updatedAt: sql`now()` })
       .where(eq(models.id, id))
       .returning();
+
     if (row === undefined) throw new Error('models update returned no row');
+
     return row;
   }
 
@@ -76,6 +80,7 @@ export class ModelsRepository {
       .delete(models)
       .where(eq(models.id, id))
       .returning();
+
     return row;
   }
 }

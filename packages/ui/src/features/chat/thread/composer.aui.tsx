@@ -114,15 +114,18 @@ export const Composer: FC<{
   useSavedField(savedTarget);
   useSeedText(savedTarget);
   useAppendedText(savedTarget);
+
   // Only a conversation's field — a sub-agent's field and the edit field keep the arrow as it is.
   const lastOwn = useAuiState((s) =>
     textTarget === undefined ? null : lastOwnText(s.thread.messages),
   );
+
   const failure = useSendFailure(newThreadFailure, textTarget, savedTarget);
   const sendFailed = failure !== null;
   const failureId = useId();
   const noteId = useId();
   const materialNoteId = useId();
+
   const describedBy = [
     sendFailed && failureId,
     materialNote !== null && materialNoteId,
@@ -130,15 +133,18 @@ export const Composer: FC<{
   ]
     .filter(Boolean)
     .join(' ');
+
   // What disables today's library "Send" by the conversation's state; the text itself is checked by `canSend`.
   const threadBlocked = useAuiState(
     (s) =>
       s.thread.isDisabled ||
       (s.thread.isRunning && !s.thread.capabilities.queue),
   );
+
   const textSendable = useAuiState((s) => s.composer.canSend);
   // A message may go while its files upload — it waits in the tray; not with a failed tile.
   const uploadFailed = files.some((file) => file.status === 'failed');
+
   const sendDisabled =
     sendBlocked ||
     threadBlocked ||
@@ -166,6 +172,7 @@ export const Composer: FC<{
       const sent = quotedText(quote?.text, text);
       aui.composer.setText('');
       if (sent !== null) aui.composer.setQuote(undefined);
+
       aui.thread.append(sent ?? text);
     }
   };
@@ -214,8 +221,10 @@ export const Composer: FC<{
                   if (
                     clipboardData.getData('text/plain') !== '' ||
                     pasted.length === 0
-                  )
+                  ) {
                     return;
+                  }
+
                   event.preventDefault();
                   onAttach(pasted);
                 }
@@ -225,6 +234,7 @@ export const Composer: FC<{
           onKeyDown={(event) => {
             // The keys of an open list reach it after this handler: Enter and Tab choose instead of sending.
             mention?.onKeyDown(event);
+
             // With a queue the library sends Ctrl/⌘+Shift+Enter past the form (`composer.send` with `steer`), and the
             // form is what takes the chip, pills, files and quote: the combination submits the form like Enter. A prevented key
             // never reaches the library's own handler.
@@ -237,13 +247,15 @@ export const Composer: FC<{
               event.currentTarget.form?.requestSubmit();
               return;
             }
+
             const empty = aui.composer.getState().text === '';
             if (
               event.key === 'Backspace' &&
               onEmptyBackspace !== undefined &&
               empty
-            )
+            ) {
               onEmptyBackspace();
+            }
             // The empty field takes the last own message; the list is closed in an empty field.
             if (event.key === 'ArrowUp' && empty && lastOwn !== null) {
               event.preventDefault();
@@ -291,6 +303,7 @@ export const Composer: FC<{
       {below}
     </ComposerPrimitive.Root>
   );
+
   return mention === undefined ? (
     composer
   ) : (
@@ -313,23 +326,28 @@ const ComposerInterrupt: FC = () => {
   const feed = useFeed();
   const { executor } = useCli();
   const running = useAuiState((s) => s.thread.isRunning);
+
   const cardOpen = useFeedSelector(
     (state) => hasOwnOpenCard(state.view),
     false,
   );
+
   const focusField = useCallback(
     () => focusShellTarget(field, logger),
     [field, logger],
   );
+
   if (executor !== null) return <CliInterrupt onEnd={focusField} />;
-  if (running)
+  if (running) {
     return (
       <ComposerPrimitive.Cancel
         onClick={focusField}
         render={<ComposerInterruptButton label={t('interrupt')} />}
       />
     );
+  }
   if (feed === null || !cardOpen) return null;
+
   return (
     <ComposerInterruptButton
       type="button"

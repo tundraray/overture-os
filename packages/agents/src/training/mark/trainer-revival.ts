@@ -62,6 +62,7 @@ export async function openSpendWindow(
   const { trainingId, ownerId, spentUsd, trainingCapUsd } = window;
   const capUsd = spentUsd + trainingCapUsd;
   await deps.trainingRows.update(trainingId, { capUsd, cappedAt: null });
+
   deps.logger.info('trainer spend window opened', {
     trainingId,
     ownerId,
@@ -95,26 +96,33 @@ export async function admitTrainerRevival(
   },
 ): Promise<string | null> {
   const trainingId = trainer.taskId;
+
   const refused = (reason: string, text: string): string => {
     deps.logger.info('trainer revival refused', {
       trainingId,
       ownerId,
       reason,
     });
+
     return text;
   };
-  if (!terms.mayTrain)
+
+  if (!terms.mayTrain) {
     return refused(
       'training_forbidden',
       'The user no longer has the right to train their own agents, so the trainer cannot continue.',
     );
+  }
+
   const running = await deps.trainingRows.runningTestRun(ownerId);
-  if (running !== undefined)
+  if (running !== undefined) {
     return refused('test_run_running', testRunRunningText(running.title));
+  }
 
   const spentUsd = Number(
     await deps.modelCalls.sumTasks(runTasks(tree, trainingId)),
   );
+
   const last = await deps.history.lastMessage(chatId);
   if (
     last !== undefined &&
@@ -127,11 +135,15 @@ export async function admitTrainerRevival(
       spentUsd,
       trainingCapUsd: terms.trainingCapUsd,
     });
+
     return null;
   }
+
   const training = await deps.trainingRows.find(trainingId);
-  if (training === undefined)
+  if (training === undefined) {
     throw new Error(`Training ${trainingId} has no training row`);
+  }
+
   return trainer.status === 'completed' && spentUsd < training.capUsd
     ? null
     : refused(

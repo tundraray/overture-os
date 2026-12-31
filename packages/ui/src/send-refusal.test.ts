@@ -30,6 +30,7 @@ const refused = (
   });
 
 const TEST_RUN = { testRun: { id: 'run-1', title: 'Invoice triage' } };
+
 const RUNNING_LINK =
   '<a class="underline underline-offset-2" href="/chat/run-1">Invoice triage</a>';
 
@@ -148,6 +149,7 @@ describe('startRefusal', () => {
       reason,
       model: 'anthropic/claude-sonnet-5-5',
     });
+
     expect(startRefusal(t, error, context)).toEqual({ text, open: true });
   });
 });

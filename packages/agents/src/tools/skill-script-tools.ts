@@ -15,6 +15,7 @@ export function skillScriptTools(
         script,
         skillScriptToolName(recordId, script.name),
       );
+
       return {
         kind: 'own',
         name: tool.name,

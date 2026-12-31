@@ -19,18 +19,21 @@ const said = (seq: number, text: string): HistoryEntry => ({
     installationId: null,
   },
 });
+
 const failed = (seq: number, reason: string): HistoryEntry => ({
   seq,
   kind: 'event',
   createdAt,
   content: { event: 'failed', reason, model: null },
 });
+
 const interrupted = (seq: number): HistoryEntry => ({
   seq,
   kind: 'event',
   createdAt,
   content: { event: 'interrupted', reason: null, model: null },
 });
+
 const answer = (seq: number, text: string, calls = false): HistoryEntry => ({
   seq,
   kind: 'model_answer',
@@ -45,6 +48,7 @@ const answer = (seq: number, text: string, calls = false): HistoryEntry => ({
     firstTokenAt: null,
   },
 });
+
 const result = (seq: number, callId: string): HistoryEntry => ({
   seq,
   kind: 'tool_result',
@@ -69,12 +73,15 @@ const result = (seq: number, callId: string): HistoryEntry => ({
 const read = (entries: readonly HistoryEntry[]): string[] =>
   withoutRefusedMessages(entries).flatMap((entry) => {
     if (entry.kind === 'event') return [];
-    if (entry.kind === 'model_answer')
+    if (entry.kind === 'model_answer') {
       return [
         `${entry.content.text}${entry.content.reasoning?.length === 0 ? '' : '+'}`,
       ];
-    if (entry.kind === 'user_message' || entry.kind === 'tool_result')
+    }
+    if (entry.kind === 'user_message' || entry.kind === 'tool_result') {
       return [entry.content.text ?? ''];
+    }
+
     return [entry.kind];
   });
 

@@ -38,9 +38,11 @@ describe('NavRail — sidebar toggle', () => {
     await waitFor(() =>
       expect(toggle).toHaveAttribute('aria-expanded', 'false'),
     );
+
     expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     // The controlled card stays mounted; the rail with its sections stays reachable.
     expect(container.querySelector(`#${SIDEBAR_ID}`)).not.toBeNull();
+
     expect(
       within(screen.getByRole('navigation', { name: 'Sections' })).getByRole(
         'link',

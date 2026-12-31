@@ -32,8 +32,10 @@ describe('filesExceedExportLimit measures the files in base64 against the export
 it('exportedEntries leaves out platform messages, contexts and computers and keeps the numbers of the others', () => {
   const installationId = '9b2f6c1e-3d47-4a58-8e90-1f2a3b4c5d6e';
   const createdAt = new Date('2026-12-01T10:00:00.000Z');
+
   const row = (seq: number, kind: HistoryEntryKind, content = {}) =>
     ({ seq, kind, content, createdAt }) as HistoryEntry;
+
   expect(
     exportedEntries([
       row(1, 'task', { context: { now: 'x' }, installationId }),

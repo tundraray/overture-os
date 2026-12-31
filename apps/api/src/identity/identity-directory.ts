@@ -58,6 +58,7 @@ export class IdentityDirectory {
   /** Ids of the roles the user holds at the moment of the call, "All users" among them; none for an unknown user. */
   async rolesOf(userId: string): Promise<string[]> {
     if (!isUuid(userId)) return [];
+
     const roles = await this.roles.ofUser(userId);
     return roles.map((role) => role.id);
   }
@@ -65,6 +66,7 @@ export class IdentityDirectory {
   /** Whether the user is on; `false` for an unknown one. */
   async isActive(userId: string): Promise<boolean> {
     if (!isUuid(userId)) return false;
+
     const user = await this.users.findById(userId);
     return user?.status === UserStatusSchema.enum.active;
   }
@@ -100,6 +102,7 @@ export class IdentityDirectory {
       this.roles.names(ids.roleIds.filter(isUuid)),
       this.users.names(ids.userIds.filter(isUuid)),
     ]);
+
     return {
       roleIds: roles.map((role) => role.id),
       userIds: users.map((user) => user.id),

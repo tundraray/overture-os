@@ -56,6 +56,7 @@ export function cliSendOf(
   const cli = cliOf(view);
   const executor = chip?.cli ?? cli?.executor ?? startingCli;
   if (executor === null || computer === undefined) return undefined;
+
   const placeId = cli?.placeId ?? threadId;
   const { cliChoices, folders } = composerSeed.getState();
 
@@ -64,8 +65,10 @@ export function cliSendOf(
       const folder = await computer.placeOf(placeId);
       return { source: folder === null ? null : { folder }, folder };
     }
+
     const projectId = projectIdOfTarget(from);
     if (projectId !== null) return { source: { projectId }, folder: null };
+
     const folder = folders.get(from) ?? null;
     return { source: folder === null ? null : { folder }, folder };
   };
@@ -77,13 +80,17 @@ export function cliSendOf(
       (chip === undefined ? undefined : { model: null, effort: null }),
     prepare: async (files) => {
       if (chip === undefined && files.length === 0) return;
+
       const { source, folder } = await sourceOf();
+
       const place: PreparedPlace =
         source === null
           ? { status: 'folder_not_chosen' }
           : await computer.preparePlace(placeId, source, [...files]);
-      if (place.status !== 'ready')
+
+      if (place.status !== 'ready') {
         throw new PlaceError(place, executor, folder);
+      }
     },
   };
 }

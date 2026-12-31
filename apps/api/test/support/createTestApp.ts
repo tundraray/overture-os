@@ -111,6 +111,7 @@ export async function createTestApp(
   const embeddings = options.embeddings ?? createScriptedEmbeddings();
   const fixtureLog = createFixtureFiles('api-e2e');
   if (options.faults) fixtureLog.setFaults(options.faults(fixtureLog));
+
   const fixtureProcess =
     options.mcpServers === undefined
       ? undefined
@@ -122,14 +123,17 @@ export async function createTestApp(
       ? {}
       : { RUNTIME_STEP_MS: String(options.stepMs) }),
   });
+
   const log = options.captureLog ? captureConsole() : undefined;
   let app: INestApplication<App>;
+
   try {
     let builder = Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(AGENT_TURN_CLIENT)
       .useValue(model.turnClient)
       .overrideProvider(EMBEDDING_CLIENT)
       .useValue(embeddings.client);
+
     if (options.providerEndpoints !== undefined) {
       builder = builder
         .overrideProvider(GOOGLE_ISSUER_URL)
@@ -143,6 +147,7 @@ export async function createTestApp(
         .overrideProvider(PushSender)
         .useValue(options.pushSender);
     }
+
     const moduleRef = await builder.compile();
     const nestApp = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(nestApp);
@@ -163,6 +168,7 @@ export async function createTestApp(
     embeddings: app.get(AgentsEmbeddings),
     sessions: app.get(ViewOperations),
   };
+
   const close = async () => {
     try {
       await app.close();
@@ -172,6 +178,7 @@ export async function createTestApp(
       rmSync(fixtureLog.dir, { recursive: true, force: true });
     }
   };
+
   if (fixtureProcess !== undefined && options.mcpServers !== undefined) {
     try {
       await registerFixtureServers(
@@ -197,6 +204,7 @@ export async function createTestApp(
           'createTestApp started no fixture process: pass mcpServers',
         );
       }
+
       return fixtureProcess;
     },
     agents,
@@ -230,9 +238,11 @@ const CONSOLE_METHODS = ['debug', 'info', 'log', 'warn', 'error'] as const;
  */
 function captureConsole(): { lines: string[]; restore(): void } {
   const lines: string[] = [];
+
   const originals = CONSOLE_METHODS.map(
     (method) => [method, console[method]] as const,
   );
+
   for (const [method, original] of originals) {
     console[method] = (...args: unknown[]) => {
       lines.push(
@@ -240,9 +250,11 @@ function captureConsole(): { lines: string[]; restore(): void } {
           .map((arg) => (typeof arg === 'string' ? arg : inspect(arg)))
           .join(' '),
       );
+
       original.apply(console, args);
     };
   }
+
   return {
     lines,
     restore: () => {
@@ -256,7 +268,9 @@ function setEnv(values: Readonly<Record<string, string>>): () => void {
   const previous = Object.entries(values).map(
     ([name]) => [name, process.env[name]] as const,
   );
+
   Object.assign(process.env, values);
+
   return () => {
     for (const [name, value] of previous) {
       if (value === undefined) delete process.env[name];

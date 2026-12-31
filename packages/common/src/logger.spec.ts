@@ -26,10 +26,12 @@ rememberSecret(SECRET);
 function setup() {
   const memory = memorySink();
   const sentry = sentryDouble();
+
   const logger = createLogger({
     sinks: [memory, sentrySink(sentry)],
     minLevel: 'debug',
   });
+
   return { memory, sentry, logger };
 }
 
@@ -146,20 +148,25 @@ describe('logger redacts, expands and truncates before both sinks', () => {
         },
       },
     };
+
     expect(only(memory).fields).toEqual(expectedFields);
     expect(sentry.logger.error).toHaveBeenCalledTimes(1);
+
     expect(sentry.logger.error).toHaveBeenCalledWith(
       'step failed',
       expectedFields,
     );
+
     expect(sentry.captureException).toHaveBeenCalledTimes(1);
     const [captured, context] = sentry.captureException.mock.calls[0]!;
     expect(captured).toBeInstanceOf(Error);
+
     expect(captured).toMatchObject({
       name: 'Error',
       message: 'request failed [redacted]',
       stack: 'Error: request failed\n    at outer',
     });
+
     expect(context).toEqual({ extra: expectedFields });
   });
 
@@ -192,20 +199,25 @@ params: ${params.join(',')}`,
 
     const { fields } = only(memory);
     expect(JSON.stringify(fields)).not.toContain(param);
+
     expect(fields.error).toMatchObject({
       name: 'Error',
       message: `Failed query: ${query}`,
       cause: { message: 'deadlock detected' },
     });
+
     expect((fields.error as { stack: string }).stack).toContain(
       'logger.spec.ts',
     );
+
     const [captured] = sentry.captureException.mock.calls[0]!;
     expect(String((captured as Error).stack)).not.toContain(param);
+
     // The message as text: what Sentry's `beforeSend` cuts for an error the SDK captured by itself.
     expect(withoutQueryParamsText(failure.message)).toBe(
       `Failed query: ${query}`,
     );
+
     // The text kept on a task or shown to the model: the database's message only (A1).
     expect(errorText(failure)).toBe('deadlock detected');
   });

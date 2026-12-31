@@ -27,14 +27,17 @@ function commandCall(
   const [action, ...others] = commandActions;
   if (action !== undefined && others.length === 0) {
     const path = action.path ? shownPath(folder, action.path) : undefined;
-    if (action.type === 'read' && path !== undefined)
+    if (action.type === 'read' && path !== undefined) {
       return { name: 'cli_read', args: { path } };
-    if (action.type === 'search' && action.query)
+    }
+    if (action.type === 'search' && action.query) {
       return {
         name: 'cli_search',
         args: { query: action.query, ...(path !== undefined && { path }) },
       };
+    }
   }
+
   return {
     name: 'cli_command',
     args: { command: shown(plainCommand(command)) },
@@ -105,6 +108,7 @@ const contentText = (content: readonly unknown[]): string =>
 /** `output` — what the program printed, when the item itself does not carry it. */
 export function runningResult(item: RunningItem, output: string): CallResult {
   const outcome = OUTCOMES[item.status];
+
   switch (item.type) {
     case 'commandExecution':
       return {

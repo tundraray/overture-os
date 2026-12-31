@@ -41,18 +41,28 @@ export function useFocusAfterRemoval({
   useEffect(() => {
     const root = rootRef.current;
     if (!root || !removal || !groups) return;
+
     const listedIds = new Set(
       groups.flatMap((group) => group.entries.map((entry) => entry.id)),
     );
+
     const { ids, count, openId, neighbour } = removal;
     const remaining = ids.filter((id) => listedIds.has(id));
     if (ids.length - remaining.length < count) return;
+
     setRemoval(null);
-    if (openId !== undefined && ids.includes(openId) && !listedIds.has(openId))
+
+    if (
+      openId !== undefined &&
+      ids.includes(openId) &&
+      !listedIds.has(openId)
+    ) {
       focusShellTarget('composer', logger);
-    else if (remaining.length === 0 && neighbour?.isConnected)
+    } else if (remaining.length === 0 && neighbour?.isConnected) {
       neighbour.focus();
-    else focusTargetAmong(root, remaining)?.focus();
+    } else {
+      focusTargetAmong(root, remaining)?.focus();
+    }
   }, [rootRef, removal, groups, logger]);
 
   return (entries) => {

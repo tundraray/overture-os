@@ -69,6 +69,7 @@ function FailureText({
   const tFormats = useTranslations('formats');
   const format = useFormatter();
   const { executor, cli } = useCli();
+
   switch (reason) {
     case 'cli_sign_in':
       return t.rich('cli_sign_in', {

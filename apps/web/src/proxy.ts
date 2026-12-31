@@ -22,11 +22,14 @@ function escapedAddress({ nextUrl }: NextRequest): URL | undefined {
 export function proxy(request: NextRequest): NextResponse {
   const address = escapedAddress(request);
   if (address !== undefined) return NextResponse.redirect(address);
+
   const response = NextResponse.next();
+
   response.cookies.set(SENTRY_DSN_COOKIE, process.env.SENTRY_DSN ?? '', {
     path: '/',
     sameSite: 'lax',
   });
+
   return response;
 }
 

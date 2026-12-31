@@ -34,6 +34,7 @@ export async function mcpAnswer<T>(operation: Promise<T>): Promise<T> {
     return await operation;
   } catch (error) {
     if (!(error instanceof McpError)) throw error;
+
     throw apiError(
       STATUS_OF[error.code],
       error.code,

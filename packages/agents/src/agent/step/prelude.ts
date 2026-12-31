@@ -86,8 +86,10 @@ export async function turnVersionOf(
   if (
     followedRecord === null ||
     !messages.some(({ kind }) => kind === userMessage)
-  )
+  ) {
     return null;
+  }
+
   const { versionId } = await library.resolveBuiltin(followedRecord);
   return versionId === session.versionId ? null : library.version(versionId);
 }
@@ -138,6 +140,7 @@ function preludeEvents(plan: StepPlan): NewHistoryEntry[] {
   if (stop !== null) entries.push(stopEvent(stop.withParent));
   if (plan.continuation !== undefined) entries.push(CONTINUED_EVENT);
   if (plan.interrupted) entries.push(interruptedEvent(null));
+
   return entries;
 }
 
@@ -156,12 +159,14 @@ export async function preludeOf(
 ): Promise<StepPrelude | undefined> {
   const closing = closingCalls(plan);
   const events = preludeEvents(plan);
+
   const entries = [
     ...(await agent.callRecords.interruptedPreview(ctx.taskId, closing)),
     ...events,
   ];
 
   const clearsMark = session.interrupted && plan.otherMessages;
+
   const patch: SessionPatch = {
     ...(plan.continuation === undefined ? {} : CONTINUATION_PATCH),
     ...(clearsMark ? { interrupted: false } : {}),
@@ -171,6 +176,7 @@ export async function preludeOf(
       ? {}
       : { agentVersionId: plan.version.id, requestStart: null }),
   };
+
   if (entries.length === 0 && Object.keys(patch).length === 0) return undefined;
 
   return {
@@ -196,6 +202,7 @@ export function withPrelude(
 ): StepResult {
   const inner = result.commit;
   if (prelude === undefined || inner === undefined) return result;
+
   return {
     ...result,
     commit: async (effects) => {
@@ -220,6 +227,7 @@ export function interruptWait(
     'agent step finished',
     stepLogFields(ctx, 'interrupt', startedAt, 'wait'),
   );
+
   return {
     outcome: 'wait',
     commit: async () => {
@@ -244,6 +252,7 @@ export function parkedWait(
     'agent step finished',
     stepLogFields(ctx, 'parked', startedAt, 'wait'),
   );
+
   return withPrelude(
     agent,
     ctx,
@@ -273,7 +282,9 @@ export function continuationOf(
   const mark = input.messages
     .map(resumeMarkOf)
     .find((resume): resume is ResumeMark => resume !== undefined);
+
   if (mark !== undefined) return { stop: { withParent: mark.withParent } };
   if (input.session.closed) return { stop: null };
+
   return undefined;
 }

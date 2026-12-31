@@ -96,16 +96,20 @@ export function testRunMove(state: {
   const { tests, versions, fixClosed, summaryClosed } = state;
   if (state.takenAgentId !== null) return { kind: 'taken' };
   if (state.agentId === null) return { kind: 'model' };
-  if (!roundJudged(tests, versions))
+  if (!roundJudged(tests, versions)) {
     return {
       kind: 'round',
       round: versions,
       requested: versions > 1 && summaryClosed,
     };
-  if (versions === 1 && roundFailed(tests, 1) && !fixClosed)
+  }
+  if (versions === 1 && roundFailed(tests, 1) && !fixClosed) {
     return { kind: 'model' };
-  if (versions === 1 && fixClosed && !summaryClosed)
+  }
+  if (versions === 1 && fixClosed && !summaryClosed) {
     return { kind: 'nothing_to_fix' };
+  }
+
   return { kind: 'model' };
 }
 
@@ -124,10 +128,14 @@ export async function nextTestRunMove(
     trainer.agentRows.trainingVersions(ctx.taskId),
     trainer.sessionTaskRows.list(ctx.taskId),
   ]);
-  if (row === undefined)
+
+  if (row === undefined) {
     throw new Error(`Test run ${ctx.taskId} has no training row`);
+  }
+
   const closed = (number: number) =>
     pool.find((task) => task.number === number)?.status === completed;
+
   return {
     row,
     proposed,
@@ -163,7 +171,7 @@ function withVerdicts(
 ): TestRunTest[] {
   return tests.map((test, index) => {
     const slot = test.rounds[round - 1];
-    if (slot === undefined && refusal !== undefined)
+    if (slot === undefined && refusal !== undefined) {
       return withRound(test, round, {
         runId: null,
         verdict: 'failed',
@@ -171,14 +179,18 @@ function withVerdicts(
         judgeRunId: null,
         assessment: NO_RESULT,
       });
+    }
+
     const decided = judged.find((each) => each.index === index);
-    if (slot?.verdict === null && decided !== undefined)
+    if (slot?.verdict === null && decided !== undefined) {
       return withRound(test, round, {
         ...slot,
         verdict: decided.verdict,
         reason: decided.reason,
         assessment: decided.assessment,
       });
+    }
+
     return test;
   });
 }
@@ -237,17 +249,22 @@ async function roundCosts(
   round: number,
 ): Promise<{ tests: number[]; judges: number }> {
   const tree = await trainer.tasks.listTree(ctx.rootId, agentOwner(ctx));
+
   const rows = {
     messages: trainer.messageRows,
     modelCalls: trainer.modelCallRows,
   };
+
   const costOf = async (runId: string | null | undefined): Promise<number> =>
     runId ? (await readRunProfile(rows, tree, runId)).costUsd : 0;
+
   const slots = tests.map((test) => test.rounds[round - 1]);
+
   const [judges, each] = await Promise.all([
     Promise.all(slots.map((slot) => costOf(slot?.judgeRunId))),
     Promise.all(slots.map((slot) => costOf(slot?.runId))),
   ]);
+
   return { tests: each, judges: judges.reduce((sum, cost) => sum + cost, 0) };
 }
 
@@ -260,15 +277,19 @@ function roundTaskWrite(
   pool: readonly SessionTask[],
   status: typeof completed | typeof inProgress,
 ): SessionTasksWrite {
-  if (!move.requested)
+  if (!move.requested) {
     return testRunPoolWrite([
       [move.round === 1 ? FIRST_ROUND_TASK : FIX_TASK, status],
     ]);
+  }
+
   const added = pool.filter((task) => task.number > TEST_RUN_POOL_TASKS.length);
+
   const number =
     added.find((task) => task.status === inProgress)?.number ??
     Math.max(TEST_RUN_POOL_TASKS.length, ...added.map((task) => task.number)) +
       1;
+
   return testRunPoolWrite([], { number, round: move.round, status });
 }
 
@@ -308,12 +329,14 @@ export async function runTestRunStep(
       move.kind === 'taken'
         ? await takenReport(trainer, row)
         : `${lastAnswerText(view)}\n\n${relayNote(ctx.taskId)}`;
+
     ctx.logger.info(
       move.kind === 'taken'
         ? 'test run ended: agent taken'
         : 'test run ended without a fix',
       { trainingId: row.id, takenAgentId: row.takenAgentId },
     );
+
     return withPrelude(
       trainer,
       ctx,
@@ -322,7 +345,8 @@ export async function runTestRunStep(
         result: { report, document: null },
         commit: async () => {
           await trainer.history.append(ctx.taskId, delivered);
-          if (move.kind === 'nothing_to_fix')
+
+          if (move.kind === 'nothing_to_fix') {
             await trainer.sessionTaskRows.write(
               ctx.taskId,
               testRunPoolWrite([
@@ -330,6 +354,8 @@ export async function runTestRunStep(
                 [SUMMARY_TASK, completed],
               ]),
             );
+          }
+
           await trainer.conversationRows.update(
             ctx.taskId,
             trainingClosedPatch(),
@@ -341,6 +367,7 @@ export async function runTestRunStep(
   }
 
   const { round, requested } = move;
+
   // A message of the chat that started this trainer is the user's request, as a user's own message is.
   const statuses =
     startsTurn(ctx.messages) ||
@@ -349,16 +376,21 @@ export async function runTestRunStep(
     )
       ? await runStatuses(trainer, ctx, row.tests, round)
       : new Map<string, never>();
+
   const current = {
     ...row,
     tests: withStoppedTestsReset(row.tests, round, statuses),
   };
+
   const restarted = current.tests.filter(
     (test, index) => test !== row.tests[index],
   ).length;
+
   const agent = await trainer.agentRows.findAny(row.agentId!);
-  if (agent === undefined)
+  if (agent === undefined) {
     throw new Error(`Test run ${row.id} has no agent ${row.agentId}`);
+  }
+
   const resolution = current.tests.some(
     (test) => test.rounds[round - 1] === undefined,
   )
@@ -369,8 +401,10 @@ export async function runTestRunStep(
         agent.name,
       )
     : undefined;
+
   const refusal =
     resolution?.kind === 'refused' ? resolution.reason : undefined;
+
   const { judged, starts } = await judgeNext(
     trainer,
     ctx,
@@ -378,11 +412,14 @@ export async function runTestRunStep(
     round,
     row.description || agent.description,
   );
+
   const judgeResolution =
     starts.length === 0 ? undefined : await judgeStart(trainer, ctx);
-  if (judgeResolution?.kind === 'refused')
+
+  if (judgeResolution?.kind === 'refused') {
     for (const { index } of starts) {
       const reason = `The judge could not start: ${judgeResolution.reason}.`;
+
       judged.push({
         index,
         assessment: { kind: 'not_assessed', cause: 'start_refused', reason },
@@ -390,6 +427,7 @@ export async function runTestRunStep(
         reason,
       });
     }
+  }
 
   const settled = withVerdicts(current.tests, round, refusal, judged);
   const done = roundJudged(settled, round);
@@ -399,15 +437,17 @@ export async function runTestRunStep(
   const commit = async (effects: StepEffects) => {
     await trainer.history.append(ctx.taskId, delivered);
     const tests = [...settled];
-    if (restarted > 0)
+    if (restarted > 0) {
       ctx.logger.info('test run stopped tests restarted', {
         trainingId: row.id,
         round,
         restarted,
       });
+    }
     if (resolution?.kind === 'started') {
       for (const [index, test] of tests.entries()) {
         if (test.rounds[round - 1] !== undefined) continue;
+
         const runId = await startChild(
           { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
           {
@@ -429,6 +469,7 @@ export async function runTestRunStep(
             }),
           },
         );
+
         ctx.logger.info('test run started', {
           trainingId: row.id,
           test: index + 1,
@@ -437,6 +478,7 @@ export async function runTestRunStep(
           runId,
           model: resolution.run.model,
         });
+
         tests[index] = withRound(test, round, {
           runId,
           verdict: null,
@@ -446,9 +488,10 @@ export async function runTestRunStep(
         });
       }
     }
-    if (resolution?.kind === 'refused')
+    if (resolution?.kind === 'refused') {
       await auditStartRefusal(trainer.audit, resolution);
-    if (judgeResolution?.kind === 'started')
+    }
+    if (judgeResolution?.kind === 'started') {
       for (const { index, prompt } of starts) {
         const judgeRunId = await startChild(
           { sessions: trainer.sessions, maxDepth: trainer.maxDepth },
@@ -467,6 +510,7 @@ export async function runTestRunStep(
             answerFields: ONE_ANSWER_FIELDS,
           },
         );
+
         ctx.logger.info('test judge started', {
           trainingId: row.id,
           test: index + 1,
@@ -474,16 +518,22 @@ export async function runTestRunStep(
           judgeRunId,
           model: judgeResolution.run.model,
         });
+
         const test = tests[index];
+
         tests[index] = withRound(test, round, {
           ...test.rounds[round - 1],
           judgeRunId,
         });
       }
-    if (judgeResolution?.kind === 'refused')
+    }
+    if (judgeResolution?.kind === 'refused') {
       await auditStartRefusal(trainer.audit, judgeResolution);
+    }
+
     await trainer.trainingRows.update(row.id, { tests });
-    if (judged.length > 0)
+
+    if (judged.length > 0) {
       ctx.logger.info('tests judged', {
         trainingId: row.id,
         round,
@@ -494,13 +544,16 @@ export async function runTestRunStep(
           verdict,
         })),
       });
+    }
     if (!done) {
       await trainer.sessionTaskRows.write(
         ctx.taskId,
         roundTaskWrite(move, pool, inProgress),
       );
+
       return;
     }
+
     ctx.logger.info('test run round judged', {
       trainingId: row.id,
       round,
@@ -510,6 +563,7 @@ export async function runTestRunStep(
       ).length,
       total: tests.length,
     });
+
     const note = roundNote(
       round,
       [1, ...proposed.map((version) => version.number)],
@@ -517,9 +571,11 @@ export async function runTestRunStep(
       tests,
       await roundCosts(trainer, ctx, tests, round),
     );
+
     await trainer.history.append(ctx.taskId, [
       { kind: 'notice', content: { text: note } },
     ]);
+
     if (first && failed) {
       await trainer.sessionTaskRows.write(
         ctx.taskId,
@@ -528,8 +584,10 @@ export async function runTestRunStep(
           [FIX_TASK, inProgress],
         ]),
       );
+
       return;
     }
+
     await trainer.sessionTaskRows.write(
       ctx.taskId,
       requested
@@ -567,11 +625,14 @@ async function runStatuses(
   const ids = tests.flatMap((test) => {
     const slot = test.rounds[round - 1];
     if (slot?.runId == null || slot.verdict !== null) return [];
+
     return slot.judgeRunId === null ? [slot.runId] : [slot.judgeRunId];
   });
+
   const runs = await Promise.all(
     ids.map((id) => trainer.tasks.get(id, agentOwner(ctx))),
   );
+
   return new Map(runs.map((run) => [run.taskId, run.status]));
 }
 
@@ -586,16 +647,20 @@ async function roundStart(
   name: string,
 ): Promise<StartResolution> {
   const roundVersion = await trainer.startDeps.library.version(versionId);
+
   const model =
     roundVersion.content.model ??
     (await trainer.startDeps.access.defaultChatModel());
-  if (model === null)
+
+  if (model === null) {
     return {
       kind: 'refused',
       reason: 'model_not_configured',
       model: null,
       denied: null,
     };
+  }
+
   return resolveStart(
     {
       ownerId: agentOwner(ctx),
@@ -632,22 +697,27 @@ async function judgeNext(
   const starts: JudgeStart[] = [];
   const owner = agentOwner(ctx);
   let settings: ReturnType<typeof selfLearningSettings> | undefined;
+
   for (const [index, test] of row.tests.entries()) {
     const slot = test.rounds[round - 1];
     if (slot?.runId == null || slot.verdict !== null) continue;
     if (slot.judgeRunId !== null) {
       const judge = await trainer.tasks.get(slot.judgeRunId, owner);
       if (!isFinished(judge.status)) continue;
+
       const assessment = assessOne(judgeEndOf(judge));
       // The threshold is read when a judge ends.
       settings ??= selfLearningSettings(trainer.settingsRows);
+
       judged.push({
         index,
         assessment,
         ...testVerdict(assessment, (await settings).qualityThreshold),
       });
+
       continue;
     }
+
     const run = await trainer.tasks.get(slot.runId, owner);
     if (!isFinished(run.status)) continue;
     if (run.status !== 'completed') {
@@ -657,8 +727,10 @@ async function judgeNext(
         verdict: 'failed',
         reason: `The run ended ${run.status}${run.failure == null ? '' : `: ${run.failure.message}`}.`,
       });
+
       continue;
     }
+
     starts.push({
       index,
       prompt: testBrief({
@@ -673,6 +745,7 @@ async function judgeNext(
       }),
     });
   }
+
   return { judged, starts };
 }
 
@@ -682,12 +755,15 @@ async function takenReport(
   row: TrainingRow,
 ): Promise<string> {
   const agent = await trainer.agentRows.findAny(row.takenAgentId!);
-  if (agent === undefined)
+  if (agent === undefined) {
     throw new Error(
       `Test run ${row.id} has no taken agent ${row.takenAgentId}`,
     );
+  }
+
   const tool =
     agent.kind === 'deep_agent' ? START_DEEP_AGENT_TOOL : START_AGENT_TOOL;
+
   return `The user took the existing agent "${agent.name}" (id ${agent.id}) instead of a new one. Start it now by this name with ${tool} on the user's original request in this conversation.`;
 }
 

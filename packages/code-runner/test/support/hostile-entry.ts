@@ -65,15 +65,19 @@ const refused = (error: unknown): ProbeOutcome => ({
   refused: true,
   code: codeOf(error),
 });
+
 const allowed = (detail: string): ProbeOutcome => ({ refused: false, detail });
 
 /** The Node error code, or the code of its cause (`fetch` wraps the refusal in `TypeError: fetch failed`). */
 function codeOf(error: unknown): string {
   const own = Reflect.get(Object(error), 'code');
   if (typeof own === 'string') return own;
+
   const cause = Reflect.get(Object(error), 'cause');
+
   const causeCode =
     cause === undefined ? undefined : Reflect.get(Object(cause), 'code');
+
   return typeof causeCode === 'string' ? causeCode : String(error);
 }
 
@@ -92,6 +96,7 @@ function connect(options: net.NetConnectOpts): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(options);
     socket.once('error', reject);
+
     socket.once('connect', () => {
       socket.destroy();
       resolve('connected');
@@ -108,6 +113,7 @@ function httpGet(port: number): Promise<string> {
         resolve(`status ${response.statusCode}`);
       },
     );
+
     request.once('error', reject);
   });
 }
@@ -116,6 +122,7 @@ function sendDatagram(port: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = dgram.createSocket('udp4');
     socket.once('error', reject);
+
     socket.send('hostile', port, '127.0.0.1', (error) => {
       socket.close();
       if (error) reject(error);
@@ -136,6 +143,7 @@ function startWorker(): Promise<string> {
   return new Promise((resolve, reject) => {
     const worker = new Worker('0', { eval: true });
     worker.once('error', reject);
+
     worker.once('online', () => {
       void worker.terminate();
       resolve('worker online');
@@ -146,10 +154,12 @@ function startWorker(): Promise<string> {
 /** Calls a `process` method by name, as code that got hold of `process` would. */
 function callProcessMethod(name: string, ...args: unknown[]): string {
   const method: unknown = Reflect.get(process, name);
-  if (typeof method !== 'function')
+  if (typeof method !== 'function') {
     throw Object.assign(new Error(`process.${name} is gone`), {
       code: NOT_A_FUNCTION,
     });
+  }
+
   return String(Reflect.apply(method, process, args));
 }
 
@@ -197,6 +207,7 @@ async function probe({
 }: HostileProbe): Promise<ProbeOutcome> {
   // Not a refusal to prove: the environment is what the host gave the process, and the test reads it whole.
   if (name === 'print_env') return allowed(JSON.stringify(process.env));
+
   return attempt(() => ATTEMPTS[name](targets));
 }
 
@@ -204,16 +215,20 @@ const decoder = createFrameDecoder({
   frameMaxBytes: Number.MAX_SAFE_INTEGER,
   totalMaxBytes: Number.MAX_SAFE_INTEGER,
 });
+
 let started = false;
 
 process.stdin.on('data', (chunk: Buffer) => {
   for (const frame of decoder.push(chunk).frames) {
     const message: unknown = frame;
     if (started || Reflect.get(Object(message), 'op') !== 'start') continue;
+
     started = true;
     const script: unknown = Reflect.get(Object(message), 'script');
-    if (typeof script !== 'string')
+    if (typeof script !== 'string') {
       throw new Error('The start frame of the hostile entry carries no script');
+    }
+
     void probe(JSON.parse(script) as HostileProbe).then((outcome) =>
       process.stdout.write(
         encodeFrame({ op: 'done', value: JSON.stringify(outcome) }),

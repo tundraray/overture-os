@@ -92,6 +92,7 @@ function ImagePreview({
           }}
           onError={(e) => {
             if (typeof src === 'string') setErrorSrc(src);
+
             onError?.(e);
           }}
           {...props}

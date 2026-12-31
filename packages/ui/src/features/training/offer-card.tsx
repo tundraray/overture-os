@@ -29,6 +29,7 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('chat.testRun.offer');
   const tAgents = useTranslations('agents');
   const content = TrainerOfferCardSchema.safeParse(confirmation.content);
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     Pressed,
     DecisionRequest
@@ -38,8 +39,10 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
     logger.error('[web-feed] trainer offer card outside the contract', {
       decisionId: confirmation.decisionId,
     });
+
     return null;
   }
+
   const { agent, why } = content.data;
 
   const send = (which: Pressed): void => {
@@ -47,6 +50,7 @@ export function OfferCard({ confirmation, onDecide }: WaitingCardProps) {
       decisionId: confirmation.decisionId,
       action: which,
     });
+
     void decide(which, { approve: which === 'take' });
   };
 

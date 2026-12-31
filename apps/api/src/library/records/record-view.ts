@@ -239,14 +239,17 @@ function pluginFields(
   plugin: PluginParts | null,
   view: CompositionView,
 ): Pick<ViewFields, 'enabled' | 'composition' | 'missingRights'> {
-  if (record.body.kind !== 'plugin')
+  if (record.body.kind !== 'plugin') {
     return {
       enabled: null,
       composition: null,
       missingRights: missingRights(record.body, context),
     };
-  if (plugin === null)
+  }
+  if (plugin === null) {
     throw new Error(`plugin ${record.id} is shown without its composition`);
+  }
+
   const release = record.body.content;
   return {
     // Read through the panel condition only by an administrator it is not listed for: not on for him.
@@ -271,12 +274,15 @@ function audienceOf(
   canEdit: boolean,
 ): RecordAudience {
   const viewerRoles = new Set(context.roleIds);
+
   const roles = record.holders.roles.map((role) => ({
     ...role,
     member: viewerRoles.has(role.id),
   }));
+
   const whole = canEdit || context.scope === 'panel';
   if (!whole) return { roles: roles.filter((role) => role.member) };
+
   return {
     everyone: record.holders.everyone,
     roles,
@@ -292,9 +298,11 @@ function missingRights(body: RecordBody, context: ViewContext): MissingRight[] {
     const servers = part.servers.filter(
       (server) => server !== ALL_SERVERS && !usable.has(server),
     );
+
     // A `null` model lacks nothing here: the start checks the default chat model.
     const model =
       part.model === null || allowed.has(part.model) ? null : part.model;
+
     return servers.length > 0 || model !== null
       ? [{ subagent: part.subagent, servers, model }]
       : [];

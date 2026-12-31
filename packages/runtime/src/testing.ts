@@ -60,6 +60,7 @@ export function serveHarness(
 ): void {
   process.on('message', (message: HarnessMessage) => {
     if (message.kind !== 'stop') return;
+
     app.close().then(
       () => process.exit(0),
       (error: unknown) => {
@@ -68,7 +69,9 @@ export function serveHarness(
       },
     );
   });
+
   if (!process.send) throw new Error('The child process has no IPC channel');
+
   const ready: ChildMessage = { kind: 'ready' };
   process.send(ready);
 }
@@ -118,6 +121,7 @@ export class TestChild {
 
   constructor(options: TestChildOptions) {
     this.name = options.name;
+
     this.process = fork(options.entry, [], {
       cwd: options.cwd,
       execArgv: [...options.execArgv],
@@ -134,11 +138,14 @@ export class TestChild {
         ...options.env,
       },
     });
+
     if (this.process.stdout) this.read(this.process.stdout);
     if (this.process.stderr) this.read(this.process.stderr);
+
     this.process.on('message', (message: ChildMessage) => {
       if (message.kind === 'ready') this.readyValue = true;
     });
+
     this.exited = new Promise((resolve) => {
       this.process.on('exit', (code) => resolve(code));
     });
@@ -148,13 +155,16 @@ export class TestChild {
   private read(stream: Readable): void {
     const decoder = new StringDecoder('utf8');
     let pending = '';
+
     stream.on('data', (chunk: Buffer) => {
       const lines = (pending + decoder.write(chunk)).split('\n');
       pending = lines.pop() ?? '';
+
       for (const line of lines) {
         this.tail.push(line);
         this.line(line);
       }
+
       this.tail.splice(0, Math.max(this.tail.length - OUTPUT_TAIL_LINES, 0));
     });
   }
@@ -183,15 +193,18 @@ export class TestChild {
     options: { what: string; timeoutMs: number },
   ): Promise<number> {
     const startedAt = Date.now();
+
     for (;;) {
       if (await condition()) return Date.now() - startedAt;
-      if (!this.running)
+      if (!this.running) {
         throw this.failure(`exited while waiting for ${options.what}`);
+      }
       if (Date.now() - startedAt > options.timeoutMs) {
         throw this.failure(
           `did not reach ${options.what} within ${options.timeoutMs} ms`,
         );
       }
+
       await delay(POLL_MS);
     }
   }
@@ -205,6 +218,7 @@ export class TestChild {
     options: { what: string; timeoutMs: number },
   ): Promise<'condition' | 'exited'> {
     const startedAt = Date.now();
+
     for (;;) {
       if (await condition()) return 'condition';
       if (!this.running) return 'exited';
@@ -213,6 +227,7 @@ export class TestChild {
           `did not reach ${options.what} within ${options.timeoutMs} ms`,
         );
       }
+
       await delay(POLL_MS);
     }
   }
@@ -220,18 +235,23 @@ export class TestChild {
   /** Stops the child over IPC (steps in flight get `shutdown`) and waits for exit 0. */
   async stop(): Promise<void> {
     if (!this.running) return;
+
     const message: HarnessMessage = { kind: 'stop' };
     this.process.send(message);
+
     const code = await within(this.exited, STOP_MS, () =>
       this.failure(`did not stop within ${STOP_MS} ms`),
     );
-    if (code !== 0)
+
+    if (code !== 0) {
       throw this.failure(`stopped with exit code ${String(code)}`);
+    }
   }
 
   /** Kills the process outright, as a server that dies without shutdown, and waits for its end. */
   async kill(): Promise<void> {
     if (this.running) this.process.kill('SIGKILL');
+
     await this.exited;
   }
 
@@ -249,11 +269,13 @@ export async function within<T>(
   onTimeout: () => Error,
 ): Promise<T> {
   const controller = new AbortController();
+
   const timeout = delay(ms, undefined, { signal: controller.signal }).then(
     () => {
       throw onTimeout();
     },
   );
+
   try {
     return await Promise.race([promise, timeout]);
   } finally {

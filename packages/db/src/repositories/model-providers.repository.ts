@@ -36,12 +36,14 @@ export class ModelProvidersRepository {
       .select()
       .from(modelProviders)
       .where(eq(modelProviders.name, name));
+
     return row;
   }
 
   /** The registered providers among the names, in one query. */
   async findMany(names: readonly string[]): Promise<ModelProviderRow[]> {
     if (names.length === 0) return [];
+
     return this.db.client
       .select()
       .from(modelProviders)
@@ -65,6 +67,7 @@ export class ModelProvidersRepository {
       .values(provider)
       .onConflictDoNothing()
       .returning();
+
     return row;
   }
 
@@ -77,14 +80,19 @@ export class ModelProvidersRepository {
       .select()
       .from(modelProviders)
       .where(eq(modelProviders.name, name));
+
     if (before === undefined) return undefined;
+
     const [after] = await this.db.client
       .update(modelProviders)
       .set({ ...patch, updatedAt: new Date() })
       .where(eq(modelProviders.name, name))
       .returning();
-    if (after === undefined)
+
+    if (after === undefined) {
       throw new Error(`Model provider ${name} vanished during its update`);
+    }
+
     return { before, after };
   }
 
@@ -94,6 +102,7 @@ export class ModelProvidersRepository {
       .delete(modelProviders)
       .where(eq(modelProviders.name, name))
       .returning();
+
     return row;
   }
 }

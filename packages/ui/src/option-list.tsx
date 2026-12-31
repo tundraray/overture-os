@@ -58,8 +58,10 @@ const optionValue = (index: number): string => `o${index}`;
 
 const ROW =
   'flex min-w-0 items-start gap-3 rounded-md px-3 py-2 text-ui touch:min-h-10';
+
 const PICKABLE =
   'cursor-pointer hover:bg-state-hover has-data-checked:bg-state-active';
+
 const LOCKED = 'cursor-not-allowed text-subtle-foreground';
 
 /** The number plaque of a row: only under a precise pointer and from 768 px (question-card.md, parts 15 and «Узкий экран»). */
@@ -97,11 +99,14 @@ export function OptionList({
   const describedBy = (index: number) => `${id}-d${index}`;
   /** The row just picked flashes its fill once (question-card.md, «Вариант выбран»); «Other» is the row after the options. */
   const [flash, setFlash] = useState<number | null>(null);
+
   const flashOf = (index: number) => ({
     className: flash === index ? 'animate-option-flash' : undefined,
     onAnimationEnd: () => setFlash(null),
   });
+
   const chosenCount = selected.length + (other?.chosen === true ? 1 : 0);
+
   const full =
     multiple && maxSelected !== undefined && chosenCount >= maxSelected;
 
@@ -158,14 +163,17 @@ export function OptionList({
 
   if (multiple) {
     const toggle = (label: string, checked: boolean): void => {
-      if (checked)
+      if (checked) {
         setFlash(options.findIndex((option) => option.label === label));
+      }
+
       onSelectedChange(
         checked
           ? [...selected, label]
           : selected.filter((chosen) => chosen !== label),
       );
     };
+
     const otherLocked = full && other?.chosen !== true;
     return (
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -206,6 +214,7 @@ export function OptionList({
             aria-keyshortcuts={String(options.length + 1)}
             onCheckedChange={(next) => {
               if (next) setFlash(options.length);
+
               other?.onChosenChange(next);
             }}
           />,
@@ -218,12 +227,14 @@ export function OptionList({
   const chosenIndex = options.findIndex((option) =>
     selected.includes(option.label),
   );
+
   const value =
     other?.chosen === true
       ? OTHER
       : chosenIndex === -1
         ? null
         : optionValue(chosenIndex);
+
   return (
     <RadioGroup
       value={value}
@@ -234,8 +245,10 @@ export function OptionList({
           other?.onChosenChange(true);
           return;
         }
+
         const index = options.findIndex((_, at) => optionValue(at) === next);
         if (index === -1) return;
+
         setFlash(index);
         onSelectedChange([options[index].label]);
       }}

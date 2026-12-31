@@ -114,8 +114,10 @@ function callBudget(timeoutMs: number): CallBudget {
   let since = Date.now();
   let paused = 0;
   let timer: NodeJS.Timeout | undefined;
+
   const start = () => {
     since = Date.now();
+
     timer = setTimeout(
       () =>
         controller.abort(
@@ -124,12 +126,14 @@ function callBudget(timeoutMs: number): CallBudget {
       left,
     );
   };
+
   start();
   return {
     signal: controller.signal,
     pause: () => {
       paused += 1;
       if (paused > 1) return;
+
       clearTimeout(timer);
       left -= Date.now() - since;
     },
@@ -154,29 +158,36 @@ async function withConnection<T>(
 ): Promise<T> {
   const budget = callBudget(options.timeoutMs);
   const ended = new AbortController();
+
   const signal = AbortSignal.any(
     options.signal === undefined
       ? [budget.signal]
       : [budget.signal, options.signal],
   );
+
   const request: RequestOptions = {
     timeout: options.timeoutMs + (elicitation?.maxWaitMs ?? 0),
     signal,
   };
+
   const client = new Client(CLIENT_INFO, {
     capabilities: {
       extensions: UI_EXTENSION,
       ...(elicitation === undefined ? {} : { elicitation: { form: {} } }),
     },
   });
-  if (elicitation !== undefined)
+
+  if (elicitation !== undefined) {
     client.setRequestHandler('elicitation/create', async ({ params }) => {
       // Only the form mode is declared, so the SDK refuses a request by address before this handler.
-      if (params.mode === 'url')
+      if (params.mode === 'url') {
         throw new Error(
           'an undeclared url-mode elicitation reached the handler',
         );
+      }
+
       budget.pause();
+
       try {
         return await elicitation.answer(
           params,
@@ -186,9 +197,12 @@ async function withConnection<T>(
         budget.resume();
       }
     });
+  }
+
   const transport = new StreamableHTTPClientTransport(new URL(options.url), {
     authProvider: options.auth,
   });
+
   try {
     await client.connect(transport, request);
     return await use(client, request);

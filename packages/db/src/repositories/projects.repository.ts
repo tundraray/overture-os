@@ -55,7 +55,9 @@ export class ProjectsRepository {
       .insert(projects)
       .values({ ownerId, name })
       .returning({ id: projects.id });
+
     if (row === undefined) throw new Error('Project insert returned no row');
+
     return row.id;
   }
 
@@ -78,6 +80,7 @@ export class ProjectsRepository {
       })
       .from(projectPreferences)
       .where(ofUser(projectId, userId));
+
     return row;
   }
 
@@ -91,6 +94,7 @@ export class ProjectsRepository {
       sidebarOpen: sidebarOpen ?? null,
       sidebarWidth: sidebarWidth ?? null,
     };
+
     await this.db.client
       .insert(projectPreferences)
       .values({ projectId, userId, ...values })

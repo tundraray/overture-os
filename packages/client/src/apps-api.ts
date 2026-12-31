@@ -27,10 +27,13 @@ import { apiRequest } from './api-request';
 
 const appRoute = (appId: string): string =>
   `/api/apps/${encodeURIComponent(appId)}`;
+
 const collectionRoute = (appId: string, collection: string): string =>
   `${appRoute(appId)}/collections/${encodeURIComponent(collection)}`;
+
 const recordRoute = (appId: string, collection: string, id: string): string =>
   `${collectionRoute(appId, collection)}/${encodeURIComponent(id)}`;
+
 /** The route of a collection's records with the query of the list: `where` goes as its JSON text. */
 const listRoute = (
   appId: string,
@@ -40,6 +43,7 @@ const listRoute = (
   if (where !== undefined) params.set('where', JSON.stringify(where));
   if (orderBy !== undefined) params.set('orderBy', orderBy);
   if (order !== undefined) params.set('order', order);
+
   const route = collectionRoute(appId, collection);
   return params.size === 0 ? route : `${route}?${params.toString()}`;
 };

@@ -49,6 +49,7 @@ describe('behaviourProfile repeated calls', () => {
     ],
   ])('%s', (_, calls, expected) => {
     const { repeatedCalls } = behaviourProfile(calls, []);
+
     expect(
       repeatedCalls.map(({ conversation, times }) => ({ conversation, times })),
     ).toEqual(expected);

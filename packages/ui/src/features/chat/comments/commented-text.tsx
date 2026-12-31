@@ -50,15 +50,19 @@ export function CommentedText({
   useEffect(() => {
     setStarts(editor.comments.show(phrases));
   }, [editor, phrases, textVersion, setStarts]);
+
   useEffect(() => {
     editor.comments.select(markedId);
   }, [editor, markedId]);
+
   // After the marks: the phrase is where they say.
   useEffect(() => {
     if (goTo === null) return;
+
     const range = editor.comments.rangeOf(goTo.id);
     setGoTo(null);
     if (range === null) return;
+
     const { node } = editor.view.domAtPos(range.from, 1);
     const element = node instanceof Element ? node : node.parentElement;
     element?.scrollIntoView({ block: 'center' });
@@ -67,37 +71,50 @@ export function CommentedText({
 
   const onClick = ({ target }: MouseEvent): void => {
     const ids: string[] = [];
+
     let mark =
       target instanceof Element
         ? target.closest(`[${COMMENT_MARK_ATTRIBUTE}]`)
         : null;
+
     while (mark !== null) {
       const id = mark.getAttribute(COMMENT_MARK_ATTRIBUTE);
-      if (phrases.some((phrase) => phrase.id === id && phrase.marked))
+      if (phrases.some((phrase) => phrase.id === id && phrase.marked)) {
         ids.push(id ?? '');
+      }
+
       mark = mark.parentElement?.closest(`[${COMMENT_MARK_ATTRIBUTE}]`) ?? null;
     }
+
     // A selected phrase is on its way to a comment of its own.
-    if (ids.length === 0 || document.getSelection()?.isCollapsed === false)
+    if (ids.length === 0 || document.getSelection()?.isCollapsed === false) {
       return;
+    }
+
     const lengthOf = (id: string): number =>
       phrases.find((phrase) => phrase.id === id)?.quote.length ?? 0;
+
     ids.sort((a, b) => lengthOf(a) - lengthOf(b));
+
     if (openList !== null) {
       setPressed(ids);
       return;
     }
+
     const at = markedId === null ? -1 : ids.indexOf(markedId);
     comments.select(ids[(at + 1) % ids.length]);
   };
+
   const toComment = (id: string): void => {
     comments.select(id);
     openList?.();
     // The list is on the page only after the text gives way to it.
     requestAnimationFrame(() => comments.focusCard(id));
   };
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'F6' || comments.selectedId === null) return;
+
     event.preventDefault();
     toComment(comments.selectedId);
   };
@@ -110,6 +127,7 @@ export function CommentedText({
         start: (selected) => {
           const place = editor.comments.placeOf(selected);
           if (place === null) return;
+
           comments.startNew(place);
           openList?.();
         },

@@ -15,14 +15,17 @@ function parseAdminConnectReturn(
   params: URLSearchParams,
 ): AdminConnectReturn | null {
   if (params.get('connected') === '1') return 'connected';
+
   const error = params.get('error');
   if (error === 'connect_failed' || error === 'tools_failed') return error;
+
   return null;
 }
 
 /** Takes the outcome of a sign-in off the page's address. */
 export function dropConnectReturn(): void {
   const { pathname, search, hash } = window.location;
+
   // `null`, not the current state: Next's router takes an outside replace into its own address only when the
   // state lacks its marker, and otherwise puts the old query back on its next refresh (the language switch).
   window.history.replaceState(
@@ -38,6 +41,7 @@ function takeReturn<Outcome>(
 ): Outcome | null {
   const outcome = parse(new URLSearchParams(window.location.search));
   if (outcome !== null) dropConnectReturn();
+
   return outcome;
 }
 

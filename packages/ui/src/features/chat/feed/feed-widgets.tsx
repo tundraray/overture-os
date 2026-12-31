@@ -160,17 +160,22 @@ type AnyToolEntry = {
 /** A content card: its compact view, with «Открыть» opening the tab its entry names. */
 function CardView({ entry, data }: { entry: AnyCardEntry; data: unknown }) {
   const { Compact } = entry;
+
   const sourceKey = useFeedSelector(
     (state) => viewSourceKeyOf(state.view),
     null,
   );
+
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+
   const feed: CardFeed | null =
     sourceKey === null ? null : { source: sourceOfKey(sourceKey), threadId };
+
   // A card without a tab (an inherited document) has no «Открыть»; the name is only known on the press.
   const openTab = useOpenTab(
     feed === null ? null : (entry.tab(data, '', feed)?.kind ?? null),
   );
+
   return (
     <Compact
       data={data}
@@ -193,8 +198,10 @@ export function feedPartComponents(widgets: FeedWidgets) {
       by_name: Object.fromEntries(
         Object.values(FEED_PART).map((name) => {
           const entry = widgets[name];
-          if (entry.class === 'row')
+          if (entry.class === 'row') {
             return [name, entry.Row as DataMessagePartComponent];
+          }
+
           const card = entry as AnyCardEntry;
           return [
             name,
@@ -244,6 +251,7 @@ export function standsAlone(
 ): boolean {
   const entry = recordOf(tools, call.toolName);
   if (entry === undefined) return getMcpAppFromToolPart(call) !== undefined;
+
   return entry.class !== 'row' && viewDataOf(entry, call, feedKind) !== null;
 }
 
@@ -253,6 +261,7 @@ function toolView(entry: AnyToolEntry): ToolCallMessagePartComponent {
     const feedKind = useFeedSelector((state) => state.view?.kind ?? null, null);
     const data = viewDataOf(entry, call, feedKind);
     if (data === null) return <ToolFallback {...call} />;
+
     switch (entry.class) {
       case 'row':
         return <entry.Row data={data} call={call} />;

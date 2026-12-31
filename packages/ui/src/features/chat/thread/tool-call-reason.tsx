@@ -50,6 +50,7 @@ export function LibraryRefusalLine({
   const t = useTranslations('errors');
   const call = libraryCallOf(toolName, args);
   const live = useRecordNamed(call.kind, call.name);
+
   const refusal: RefusalText | null =
     live == null
       ? null
@@ -60,7 +61,9 @@ export function LibraryRefusalLine({
           recordId: live.id,
           own: live.mine,
         });
+
   if (refusal === null) return <ReasonParagraph {...refusalOf(t, artifact)} />;
+
   const { action } = refusal;
   return (
     <ReasonParagraph
@@ -94,13 +97,16 @@ export function useRecordToolTitle(
   artifact: unknown,
 ): string | null {
   const t = useTranslations('agents.recordTool');
+
   const recordId = IdSchema.safeParse(
     typeof args === 'object' && args !== null
       ? Reflect.get(args, 'recordId')
       : undefined,
   );
+
   const live = useLiveRecord(recordId.success ? recordId.data : null);
   if (toolName === LIST_RECORDS_TOOL) return t(LIST_RECORDS_TOOL);
+
   const name = textField(artifact, 'recordName') ?? live?.name ?? null;
   return name === null ? null : t(toolName, { name });
 }

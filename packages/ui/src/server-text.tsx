@@ -37,8 +37,10 @@ export function failedText(
   action: FailedAction,
   cause: unknown,
 ): ReactNode {
-  if (isApiRequestError(cause) && cause.kind === 'network')
+  if (isApiRequestError(cause) && cause.kind === 'network') {
     return t(`noConnection.${action}`);
+  }
+
   const text = cause instanceof Error ? cause.message : String(cause);
   return t.rich(`failed.${action}`, {
     text,

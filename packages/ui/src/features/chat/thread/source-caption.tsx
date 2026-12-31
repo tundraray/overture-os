@@ -13,10 +13,12 @@ import { useFeedSelector } from '../feed/feed-context';
 export const useSourceCaption = (): string | null => {
   const t = useTranslations('chat');
   const locale = LanguageSchema.parse(useLocale());
+
   const inAgentChat = useFeedSelector(
     (state) => state.view?.kind === 'agent',
     false,
   );
+
   return useAuiState((s) =>
     sourceCaption(t, locale, s.message.metadata.custom, inAgentChat),
   );
@@ -27,6 +29,7 @@ export function AssistantSource() {
   const t = useTranslations('chat');
   const assistant = useAssistant();
   if (assistant === null) return null;
+
   const { name, threadId } = assistant;
   return t.rich('caption.fromAssistant', {
     name,

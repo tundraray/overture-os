@@ -38,6 +38,7 @@ export function holdsExternalChange({
   return waiting.some(({ kind, payload }) => {
     if (kind === agentMessage) return inAssistant;
     if (kind !== userMessage) return false;
+
     const { trackerTaskId, fromAssistant } = MessageMarksSchema.parse(payload);
     return (
       fromAssistant === true || (inAssistant && trackerTaskId === undefined)
@@ -61,6 +62,7 @@ export class UnreadMessages {
   }: Pick<ToolCaller, 'agentId' | 'ownerId' | 'rootId'>): Promise<boolean> {
     const waiting = await this.inbox.listPending(agentId, ownerId);
     if (waiting.length === 0) return false;
+
     const root = await this.taskRows.find(rootId);
     return holdsExternalChange({
       inAssistant: root?.type === ASSISTANT_TASK_TYPE,

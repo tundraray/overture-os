@@ -15,6 +15,7 @@ export function useReloadOnThreadChange(
   reload: () => void,
 ): void {
   const { live } = useShellServices();
+
   const subscribe = useCallback(
     (request: () => void) =>
       threadId === null
@@ -28,5 +29,6 @@ export function useReloadOnThreadChange(
           ],
     [live, threadId],
   );
+
   useCoalescedReload(reload, subscribe);
 }

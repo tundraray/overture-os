@@ -72,6 +72,7 @@ function decodeUserCursor(cursor: string): UserListPosition {
   const { n, i } = decodeCursor(cursor, UserCursorSchema, () =>
     httpError('VALIDATION_FAILED', IdentityValidationReason.INVALID_CURSOR),
   );
+
   return { name: n, id: i };
 }
 
@@ -122,6 +123,7 @@ export class UsersService {
       query,
       UserStatusSchema.enum.active,
     );
+
     return {
       users: page.map(({ id, name, email }) => ({ id, name, email })),
       nextCursor,
@@ -134,12 +136,14 @@ export class UsersService {
   ): Promise<{ page: IdentityUserRow[]; nextCursor: string | null }> {
     const after =
       query.cursor === undefined ? undefined : decodeUserCursor(query.cursor);
+
     const rows = await this.users.page({
       search: query.query,
       after,
       status,
       limit: ADMIN_USER_PAGE_SIZE + 1,
     });
+
     return pageOf(
       rows,
       ADMIN_USER_PAGE_SIZE,
@@ -172,6 +176,7 @@ export class UsersService {
     const startedAt = Date.now();
     checkNewPassword(body.password);
     const passwordHash = await hashPassword(body.password);
+
     const user = await this.db
       .transaction(async () => {
         const created = await this.users.insertLocal({
@@ -180,6 +185,7 @@ export class UsersService {
           name: body.name,
           passwordHash,
         });
+
         await this.auditLog.record({
           kind: 'admin_change',
           actor: actorId,
@@ -195,20 +201,24 @@ export class UsersService {
           },
           outcome: 'ok',
         });
+
         return created;
       })
       .catch((error: unknown) => {
         const taken = takenField(error);
         if (taken === 'login') throw httpError('LOGIN_TAKEN');
         if (taken === 'email') throw httpError('EMAIL_TAKEN');
+
         throw error;
       });
+
     this.logger.info('local account created', {
       actorId,
       userId: user.id,
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return toAdminUserSummary(user, []);
   }
 
@@ -224,18 +234,23 @@ export class UsersService {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
     if (user.passwordHash === null) throw httpError('NOT_LOCAL_ACCOUNT');
+
     checkNewPassword(password);
     const passwordHash = await hashPassword(password);
+
     await this.db.transaction(async () => {
       await this.users.update(user.id, { passwordHash });
       await this.sessions.deleteOfUser(user.id);
+
       const target = {
         actor: actorId,
         objectType: 'user',
         objectId: user.id,
         outcome: 'ok',
       };
+
       await this.auditLog.record({ kind: 'password_reset', ...target });
+
       await this.auditLog.record({
         kind: 'admin_change',
         ...target,
@@ -243,6 +258,7 @@ export class UsersService {
         after: { password: PASSWORD_SET, sessionsEnded: true },
       });
     });
+
     this.logger.info('password reset by administrator', {
       actorId,
       userId: user.id,
@@ -259,8 +275,10 @@ export class UsersService {
   ): Promise<AdminUserDetail> {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
+
     await this.db.transaction(async () => {
       await this.users.update(user.id, { isAdmin: enabled });
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -271,6 +289,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info('personal admin right set', {
       actorId,
       userId: user.id,
@@ -279,6 +298,7 @@ export class UsersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return this.detail(user.id);
   }
 
@@ -298,6 +318,7 @@ export class UsersService {
    */
   async forgetPushDevice(endpoint: string): Promise<void> {
     await this.pushSubscriptions.deleteByEndpoint(endpoint);
+
     this.logger.info('push subscription deleted on sign-out', {
       outcome: 'ok',
     });
@@ -316,13 +337,16 @@ export class UsersService {
     const startedAt = Date.now();
     const user = await this.findOr404(userId);
     const disabling = status === UserStatusSchema.enum.disabled;
+
     await this.db.transaction(async () => {
       await this.users.update(user.id, { status });
+
       if (disabling) {
         await this.sessions.endLive(user.id, ENDED_BY_BLOCK);
         // a disabled user has no device subscriptions; enabling does not bring them back.
         await this.pushSubscriptions.deleteByUser(user.id);
       }
+
       await this.auditLog.record({
         kind: 'admin_change',
         actor: actorId,
@@ -333,6 +357,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info(disabling ? 'user blocked' : 'user unblocked', {
       actorId,
       userId: user.id,
@@ -341,6 +366,7 @@ export class UsersService {
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     const roles = await this.roles.ofUsers([user.id]);
     return toAdminUserSummary({ ...user, status }, roles);
   }
@@ -367,10 +393,13 @@ export class UsersService {
         IdentityValidationReason.WRONG_CURRENT_PASSWORD,
       );
     }
+
     checkNewPassword(body.newPassword);
     const passwordHash = await hashPassword(body.newPassword);
+
     await this.db.transaction(async () => {
       await this.users.update(userId, { passwordHash });
+
       await this.auditLog.record({
         kind: 'password_changed',
         actor: userId,
@@ -379,6 +408,7 @@ export class UsersService {
         outcome: 'ok',
       });
     });
+
     this.logger.info('own password changed', {
       userId,
       outcome: 'ok',
@@ -398,6 +428,7 @@ export class UsersService {
    */
   async setOwnInstructions(userId: string, text: string): Promise<void> {
     await this.users.update(userId, { instructions: text });
+
     this.logger.info('personal instructions saved', {
       userId,
       textChars: text.length,
@@ -415,6 +446,7 @@ export class UsersService {
       outcome: 'rejected',
       reason,
     });
+
     return httpError('VALIDATION_FAILED', reason);
   }
 
@@ -422,6 +454,7 @@ export class UsersService {
   async findOr404(userId: string): Promise<IdentityUserRow> {
     const user = isUuid(userId) ? await this.users.findById(userId) : undefined;
     if (user === undefined) throw httpError('USER_NOT_FOUND');
+
     return user;
   }
 }

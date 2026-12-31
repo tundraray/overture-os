@@ -40,17 +40,21 @@ export function ItemHeaderActions({
   onDownload,
 }: Common & { title: string }) {
   const t = useTranslations('space.menu');
+
   const download = {
     label: t('download'),
     Icon: DownloadIcon,
     run: onDownload,
   };
-  if (menu.length === 0)
+
+  if (menu.length === 0) {
     return (
       <Button variant="outline" size="sm" onClick={download.run}>
         {download.label}
       </Button>
     );
+  }
+
   return (
     <HeaderActions
       title={title}

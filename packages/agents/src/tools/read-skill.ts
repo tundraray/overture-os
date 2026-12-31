@@ -112,17 +112,23 @@ function skillOf(
 ): FoundSkill | null {
   const key = name.toLowerCase();
   const skills = caller.listed.filter((header) => header.kind === 'skill');
+
   const [chosen] = records
     .filter(
       (record) => record.kind === 'skill' && record.name.toLowerCase() === key,
     )
     .flatMap(({ id }) => skills.find((header) => header.id === id) ?? []);
+
   if (chosen !== undefined) return { header: chosen, foundBy: 'chosen' };
+
   const preloaded = caller.preloadedSkills.find(
     (skill) => skill.name.toLowerCase() === key,
   );
-  if (preloaded !== undefined)
+
+  if (preloaded !== undefined) {
     return { version: preloaded, foundBy: 'preloaded' };
+  }
+
   const winner = nameWinner(skills, 'skill', name);
   return winner === null ? null : { header: winner, foundBy: 'name' };
 }
@@ -134,6 +140,7 @@ async function versionOf(
 ): Promise<SkillVersion | undefined> {
   if (found === null) return undefined;
   if (found.foundBy === 'preloaded') return found.version;
+
   const [version] = await library.skills([found.header.versionId]);
   return version;
 }
@@ -150,6 +157,7 @@ function openedBy(
   const loaded = caller.loadedSkills.find(
     (skill) => skill.recordId === version.recordId,
   );
+
   return skillScriptTools(codeRun, [loaded ?? version])
     .filter(
       (tool) =>
@@ -180,6 +188,7 @@ export function createReadSkillTool(
     mode: 'outside',
     async execute({ args, caller, callId }) {
       const startedAt = Date.now();
+
       const ids = {
         agentId: caller.agentId,
         rootId: caller.rootId,
@@ -188,6 +197,7 @@ export function createReadSkillTool(
         name: args.name,
         part: args.part ?? null,
       };
+
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
       // The model copies the name out of a data envelope, where it stands escaped.
       const found = skillOf(caller, unescapeData(args.name), chosen);
@@ -197,24 +207,29 @@ export function createReadSkillTool(
           ...ids,
           reason: 'record_unavailable',
         });
+
         return refused(
           `There is no skill "${args.name}" in your catalogue.`,
           'record_unavailable',
         );
       }
+
       const { content } = version;
       const key = args.part?.toLowerCase();
+
       const part =
         key === undefined
           ? undefined
           : content.parts.find(
               (candidate) => candidate.name.toLowerCase() === key,
             );
+
       if (key !== undefined && part === undefined) {
         logger.info('skill read refused', {
           ...ids,
           reason: 'invalid_arguments',
         });
+
         const names = content.parts.map((candidate) => `"${candidate.name}"`);
         return refused(
           names.length === 0
@@ -222,8 +237,10 @@ export function createReadSkillTool(
             : `Skill "${version.name}" has no part "${args.part}". Its parts: ${names.join(', ')}.`,
         );
       }
+
       const text = part === undefined ? skillReading(version) : part.text;
       const tools = openedBy(deps.codeRun, caller, version);
+
       logger.info('skill read', {
         ...ids,
         skillId: version.recordId,
@@ -233,6 +250,7 @@ export function createReadSkillTool(
         opened: tools.map((tool) => tool.name),
         durationMs: Date.now() - startedAt,
       });
+
       return {
         kind: 'done',
         outcome: 'success',

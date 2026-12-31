@@ -60,6 +60,7 @@ function groupsOf(
     .sort((a, b) =>
       builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
     );
+
   const plugins = shown.filter((record) => record.kind === 'plugin');
   return {
     mine: shown.filter(

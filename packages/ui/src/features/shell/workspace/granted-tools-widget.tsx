@@ -52,8 +52,9 @@ export function GrantedToolsWidget({
   // A row that left takes its state along: the same tool allowed again starts clean.
   const shown = new Set(tools.map(keyOf));
   const kept = Object.entries(states).filter(([key]) => shown.has(key));
-  if (kept.length < Object.keys(states).length)
+  if (kept.length < Object.keys(states).length) {
     setStates(Object.fromEntries(kept));
+  }
 
   if (feed === null) return null;
 
@@ -68,9 +69,12 @@ export function GrantedToolsWidget({
   const revoke = async (granted: GrantedTool): Promise<void> => {
     const key = keyOf(granted);
     if (states[key] === 'busy') return;
+
     const setRow = (state: RowState): void =>
       setStates((all) => ({ ...all, [key]: state }));
+
     setRow('busy');
+
     try {
       await feed.revokeTool(granted);
     } catch {
@@ -78,7 +82,9 @@ export function GrantedToolsWidget({
       setRow(stillGranted(key) ? 'failed' : undefined);
       return;
     }
+
     setRow(undefined);
+
     announcer
       .getState()
       .announce('announce.toolRevoked', { tool: nameOf(granted) });
@@ -204,14 +210,18 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
     order.current = tools.map(keyOf);
     const held = focused.current;
     if (held === null || document.activeElement !== document.body) return;
+
     focused.current = null;
+
     const buttons = new Map(
       Array.from(
         ref.current?.querySelectorAll<HTMLElement>('[data-granted-tool]') ?? [],
         (row) => [row.dataset.grantedTool, row.querySelector('button')],
       ),
     );
+
     const isThere = (key: string): boolean => buttons.has(key);
+
     // From «N more» the nearest row is the last one; a row that only moved keeps the focus itself.
     const key =
       held === MORE
@@ -219,6 +229,7 @@ function useFocusOfGoneRow(tools: readonly GrantedTool[]) {
         : isThere(held)
           ? held
           : nearestSurvivingKey(before, held, isThere);
+
     const target = key === undefined ? null : buttons.get(key);
     (target ?? selectedPillElement())?.focus();
   }, [tools]);

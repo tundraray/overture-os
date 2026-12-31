@@ -20,6 +20,7 @@ export function leaveTo({
     navigate(address);
     return;
   }
+
   leaveThenGo(leaveGuard, () => {
     navigate(address);
     arrived?.();

@@ -45,7 +45,9 @@ export function AddressConfirmDialog({
       // Synchronous up to here: the new tab opens in the click and the browser does not block it.
       onConfirm={async () => {
         if (address === null) return;
+
         await openExternal(address);
+
         logger.info(`${source}: address opened`, {
           kind: address.kind,
           host: new URL(address.href, window.location.href).host,

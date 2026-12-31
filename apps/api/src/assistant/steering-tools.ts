@@ -61,11 +61,14 @@ const LinkSchema = z
   .describe(
     `The link of the conversation, /chat/{id}, as ${LIST_WORK_TOOL}, ${READ_WORK_TOOL} or a mention of the user writes it`,
   );
+
 const MessageArgsSchema = z.object({
   link: LinkSchema,
   message: ChatTextSchema.describe('The text of the message'),
 });
+
 const StopArgsSchema = z.object({ link: LinkSchema });
+
 const FollowArgsSchema = z.object({
   link: LinkSchema,
   follow: z.boolean().describe('true to follow, false to stop following'),
@@ -98,6 +101,7 @@ export class SteeringTools implements OnModuleInit {
     execute: async ({ args, caller, callId, installationId }) => {
       const target = await this.chatOf(args.link, caller);
       if ('kind' in target) return target;
+
       const sent = await this.chats
         .sendWithoutKey(
           target.rootId,
@@ -106,11 +110,15 @@ export class SteeringTools implements OnModuleInit {
           { fromAssistant: true },
         )
         .catch((error: unknown) => {
-          if (refusalOf(error) === 'conversation_closed')
+          if (refusalOf(error) === 'conversation_closed') {
             return NO_CONVERSATION;
+          }
+
           throw error;
         });
+
       if ('kind' in sent) return sent;
+
       this.logger.info('message passed to a conversation', {
         agentId: caller.agentId,
         callId,
@@ -118,6 +126,7 @@ export class SteeringTools implements OnModuleInit {
         messageId: sent.messageId,
         chars: args.message.length,
       });
+
       return done(
         `Accepted by ${nameOf(target)}, not read yet. You follow this conversation now.`,
       );
@@ -132,24 +141,30 @@ export class SteeringTools implements OnModuleInit {
     execute: async ({ args, caller, callId }) => {
       const target = await this.targetOf(args.link, caller);
       if ('kind' in target) return target;
+
       const { rootId, ownerId } = target;
       const unfinished = await this.tasks.listUnfinished([rootId], ownerId);
+
       const stoppedIds = new Set(
         await this.control.stop({ agentId: rootId, ownerId }),
       );
+
       await this.conversations.setFollowedByAssistant(rootId, false);
+
       const stopped = unfinished.filter(
         (task) =>
           stoppedIds.has(task.taskId) &&
           !isQuestion(task) &&
           !isRootAtRest(task),
       ).length;
+
       this.logger.info('conversation stopped', {
         agentId: caller.agentId,
         callId,
         conversationId: rootId,
         stopped,
       });
+
       return done(
         stopped === 0
           ? `Nothing was working in ${nameOf(target)}.`
@@ -167,10 +182,12 @@ export class SteeringTools implements OnModuleInit {
       execute: async ({ args, caller }) => {
         const target = await this.chatOf(args.link, caller);
         if ('kind' in target) return target;
+
         await this.conversations.setFollowedByAssistant(
           target.rootId,
           args.follow,
         );
+
         return done(
           `You ${args.follow ? 'follow' : 'do not follow'} ${nameOf(target)} now.`,
         );
@@ -201,16 +218,20 @@ export class SteeringTools implements OnModuleInit {
     address: string,
     { ownerId, attendance }: ToolCaller,
   ): Promise<RootSession | ToolRefusal> {
-    if (attendance.kind === 'tracker_task' && attendance.access !== 'full')
+    if (attendance.kind === 'tracker_task' && attendance.access !== 'full') {
       return refused(
         'This run was started by a task that may only read, so it does not act on other conversations. Say in your answer what you would do there.',
         'unattended',
       );
+    }
+
     const link = parsePath(address);
+
     const root =
       link?.kind === 'chat'
         ? await this.conversationOps.root(link.rootId, ownerId)
         : undefined;
+
     return root?.type === CHAT_TASK_TYPE || root?.type === CLI_AGENT_TASK_TYPE
       ? root
       : NO_CONVERSATION;

@@ -31,6 +31,7 @@ export type McpSignIn =
       failed: boolean;
       cancel: () => void;
     };
+
 /**
  * the card of an `agents.connect` decision in the waiting stack. A personal-token
  * server takes the token in the card's field: it lives only in the field's state and leaves it the moment «Connect» is
@@ -59,12 +60,14 @@ export function ConnectCardView({
   const [token, setToken] = useState('');
   const [sent, setSent] = useState<Pressed | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     Pressed,
     DecisionRequest
   >(onDecide);
 
   if (!content.success) return null;
+
   const { server, url, mode } = content.data;
   const empty = token === '';
   const pendingOAuth = 'pending' in oauth ? oauth.pending : signingIn;
@@ -80,12 +83,15 @@ export function ConnectCardView({
         ? { approve: false }
         : { approve: true, token: value },
     );
+
     if (taken && which === 'connect') {
       onConnected(server);
     }
   };
+
   const connect = (): void => {
     if (locked || empty) return;
+
     const typed = token;
     setToken('');
     void send('connect', typed);
@@ -199,6 +205,7 @@ export function ConnectCardView({
             busy={'begin' in oauth ? busy : locked}
             onClick={() => {
               if ('cancel' in oauth) oauth.cancel();
+
               void send('notNow');
             }}
           />

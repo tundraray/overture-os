@@ -177,6 +177,7 @@ export class DocumentsRepository {
       .insert(documents)
       .values(row)
       .returning({ id: documents.id, title: documents.title });
+
     return created!;
   }
 
@@ -203,6 +204,7 @@ export class DocumentsRepository {
         ),
       )
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
@@ -216,6 +218,7 @@ export class DocumentsRepository {
       .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.updatedAt, readUpdatedAt)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
@@ -229,6 +232,7 @@ export class DocumentsRepository {
       .set({ updatedAt: sql`now()` })
       .where(and(eq(documents.id, id), eq(documents.currentVersion, version)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
@@ -244,6 +248,7 @@ export class DocumentsRepository {
         ),
       )
       .limit(1);
+
     return row !== undefined;
   }
 
@@ -285,6 +290,7 @@ export class DocumentsRepository {
       })
       .from(documents)
       .where(eq(documents.id, documentId));
+
     return row?.text == null || row.authorId === null || row.at === null
       ? undefined
       : { text: row.text, authorId: row.authorId, at: row.at };
@@ -303,6 +309,7 @@ export class DocumentsRepository {
       })
       .where(and(eq(documents.id, documentId), eq(documents.proposalAt, at)))
       .returning({ id: documents.id });
+
     return rows.length > 0;
   }
 
@@ -333,6 +340,7 @@ export class DocumentsRepository {
         eq(documentVersions.version, version),
       ),
     );
+
     return row;
   }
 
@@ -347,6 +355,7 @@ export class DocumentsRepository {
         .from(documents)
         .$dynamic(),
     ).where(and(this.inNotepad(scope), eq(documents.id, id)));
+
     return row;
   }
 
@@ -367,6 +376,7 @@ export class DocumentsRepository {
     runId: string,
   ): Promise<Pick<DocumentRow, 'id' | 'title'> | undefined> {
     const lastContinued = sql`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${runId} and ${messages.kind} = ${HistoryEntryKindSchema.enum.event} and ${messages.content} ->> 'event' = ${HistoryEventSchema.enum.continued})`;
+
     const [row] = await this.db.client
       .select({ id: documents.id, title: documents.title })
       .from(documents)
@@ -379,6 +389,7 @@ export class DocumentsRepository {
       )
       .orderBy(...newestFirst)
       .limit(1);
+
     return row;
   }
 
@@ -410,6 +421,7 @@ export class DocumentsRepository {
         eq(documents.id, id),
       ),
     );
+
     return row;
   }
 
@@ -473,6 +485,7 @@ export class DocumentsRepository {
       .innerJoin(conversations, eq(conversations.id, documents.conversationId))
       .innerJoin(owner, eq(owner.id, conversations.ownerId))
       .where(eq(documents.id, id));
+
     return row;
   }
 
@@ -524,6 +537,7 @@ export class DocumentsRepository {
   /** The documents of the scope: the run's conversation, or every conversation whose task is in the tree. */
   private inNotepad(scope: NotepadScope) {
     if ('runId' in scope) return eq(documents.conversationId, scope.runId);
+
     return inArray(
       documents.conversationId,
       this.db.client
@@ -552,6 +566,7 @@ export class DocumentsRepository {
       .from(runConversation)
       .innerJoin(runVersion, eq(runVersion.id, runConversation.agentVersionId))
       .where(eq(runConversation.id, runId));
+
     return this.db.client
       .select({ id: conversations.id })
       .from(conversations)

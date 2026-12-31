@@ -21,6 +21,7 @@ export function ArrivingArea<T>({
 }) {
   const [shown, setShown] = useState(content);
   if (content !== null && content !== shown) setShown(content);
+
   return (
     <CollapsibleRoot open={content !== null}>
       <CollapsibleContent className="data-closed:animate-collapsible-up overflow-hidden [--tw-duration:var(--duration-fast)] motion-reduce:animate-none">

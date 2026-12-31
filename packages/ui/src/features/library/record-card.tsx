@@ -38,11 +38,14 @@ export function CardGrid({ children }: { children: ReactNode }) {
  */
 function useOpenFromCard(href: string) {
   const { navigate } = useAppPlatform();
+
   return (event: MouseEvent<HTMLLIElement>): void => {
     const target = event.target;
-    if (!(target instanceof Element) || !event.currentTarget.contains(target))
+    if (!(target instanceof Element) || !event.currentTarget.contains(target)) {
       return;
+    }
     if (target.closest('a, button, label, [role="switch"]') !== null) return;
+
     navigate(href);
   };
 }

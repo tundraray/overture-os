@@ -62,18 +62,24 @@ export function TrainingAttempts({
   const running = view.status === 'running';
   const preparing = running ? view.openAttempt : null;
   if (view.attempts.length === 0 && preparing === null) return null;
+
   return (
     <section className="flex flex-col gap-3">
       <h2 className={HEADING}>{t('list')}</h2>
       {view.attempts.map((attempt) => {
         const key = `${view.round}:${attempt.number}`;
+
         const line = summary.attempts.find(
           ({ number }) => number === attempt.number,
         );
+
         if (line === undefined) return null;
+
         const going = running && attempt.outcome === null;
+
         const open =
           opened[key] ?? (!running && attempt.number === summary.main);
+
         return (
           <AttemptBlock
             key={key}
@@ -122,9 +128,11 @@ function AttemptHead({
   label: AttemptLabel;
 }) {
   const t = useTranslations('library.attempt');
+
   const badge = (state: StateBadgeState, text: string) => (
     <StateBadge state={state}>{text}</StateBadge>
   );
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       {/* Focus lands here after the attempt is activated, as its button leaves. */}
@@ -296,9 +304,12 @@ function NumbersTable({ outcome }: { outcome: AttemptOutcome }) {
   const usd = useUsdAmount();
   const quality = useQuality();
   const { base, attempt } = outcome;
+
   const value = (number: number | null, show: (n: number) => string) =>
     number === null ? t('undefined') : show(number);
+
   const count = (number: number) => format.number(number);
+
   const diff = (
     before: number | null,
     after: number | null,
@@ -307,13 +318,17 @@ function NumbersTable({ outcome }: { outcome: AttemptOutcome }) {
       'more' | 'dearer' | 'slower',
     ],
   ): string[] => {
-    if (before === null || after === null || before === 0)
+    if (before === null || after === null || before === 0) {
       return [t('undefined')];
+    }
+
     const change = after / before - 1;
     const percent = Math.round(Math.abs(change) * 100);
     if (percent === 0) return [];
+
     return [t(`diff.${change < 0 ? less : more}`, { percent })];
   };
+
   const row = (
     key: NumbersRow,
     before: string,
@@ -324,6 +339,7 @@ function NumbersTable({ outcome }: { outcome: AttemptOutcome }) {
     name: t(`rows.${key}`),
     cells: [t('beforeAfter', { before, after }), ...difference],
   });
+
   const tokens = ['fewer', 'more'] as const;
   return (
     <section className="flex flex-col gap-1">
@@ -385,11 +401,14 @@ function pairOutcome(
   solved: boolean | undefined,
 ): AnswerOutcome {
   if (assessment === null) return null;
-  if (assessment.kind === 'not_assessed')
+  if (assessment.kind === 'not_assessed') {
     return { state: 'off', label: t('outcome.not_judged') };
-  if (assessment.kind === 'no_result' || assessment.critical.length > 0)
+  }
+  if (assessment.kind === 'no_result' || assessment.critical.length > 0) {
     return { state: 'failed', label: t('outcome.critical') };
+  }
   if (solved === undefined) return null;
+
   return solved
     ? { state: 'ok', label: t('outcome.solved') }
     : { state: 'off', label: t('outcome.not_solved') };
@@ -406,6 +425,7 @@ function AttemptTasks({
   const t = useTranslations('library.attempt');
   const usd = useUsdAmount();
   type Replay = TrainingView['tasks'][number]['replay'];
+
   const runOf = (replay: Replay, task: number, version: number) =>
     replay === null
       ? null
@@ -414,8 +434,10 @@ function AttemptTasks({
           label: t('replay'),
           name: t('replayName', { task, version }),
         };
+
   const side = (replay: Replay, show: (r: NonNullable<Replay>) => string) =>
     replay === null ? '—' : show(replay);
+
   return (
     <section className="flex flex-col gap-1">
       <h4 className={SUBHEADING}>{t('tasks')}</h4>

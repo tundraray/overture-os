@@ -12,14 +12,18 @@ const LAST_LENGTH = 2000;
 export function outputTail() {
   const chunks: Buffer[] = [];
   let size = 0;
+
   const read = (): Buffer =>
     Buffer.concat(chunks).subarray(-OUTPUT_LIMIT_BYTES);
+
   return {
     add: (chunk: Buffer): void => {
       chunks.push(chunk);
       size += chunk.length;
-      while (size - (chunks[0]?.length ?? 0) >= OUTPUT_LIMIT_BYTES)
+
+      while (size - (chunks[0]?.length ?? 0) >= OUTPUT_LIMIT_BYTES) {
         size -= chunks.shift()?.length ?? 0;
+      }
     },
     read,
     /** The last lines, for the message about a program that has failed. */
@@ -37,12 +41,15 @@ export function outputTail() {
 /** The code page of the Windows console. */
 async function consoleCodePage(): Promise<string | undefined> {
   if (process.platform !== 'win32') return undefined;
+
   const key = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage';
+
   const { stdout } = await promisify(execFile)(
     systemProgram('reg.exe'),
     ['query', key, '/v', 'OEMCP'],
     { windowsHide: true },
   );
+
   return /REG_SZ\s+(\d+)/.exec(stdout)?.[1];
 }
 
@@ -75,6 +82,7 @@ export async function readOutput(
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   let fallback: TextDecoder | undefined;
   let text = '';
+
   for (const line of linesOf(bytes)) {
     try {
       text += utf8.decode(line);
@@ -83,5 +91,6 @@ export async function readOutput(
       text += fallback.decode(line);
     }
   }
+
   return text.replaceAll('\0', '');
 }

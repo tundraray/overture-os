@@ -20,6 +20,7 @@ export function CliInterrupt({ onEnd }: { onEnd: () => void }) {
   const running = useAuiState((s) => s.thread.isRunning);
   const stopping = useFeedSelector((state) => state.stopping, false);
   const wasRunning = useRef(running);
+
   useLayoutEffect(() => {
     const ended = wasRunning.current && !running;
     wasRunning.current = running;
@@ -27,6 +28,7 @@ export function CliInterrupt({ onEnd }: { onEnd: () => void }) {
   }, [onEnd, running]);
 
   if (!running || feed === null) return null;
+
   return (
     <ComposerInterruptButton
       type="button"

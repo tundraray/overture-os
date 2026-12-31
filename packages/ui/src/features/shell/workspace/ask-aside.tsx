@@ -49,10 +49,12 @@ function useAskAside(): AskAside | null {
     setPending(false);
     // A refusal is logged and noticed by the fork; the tab does not open.
     if (branch === null) return false;
+
     // The conversation stays on screen: its re-read brings the header's count of branches.
     void feed?.load();
     // The quote waits under the branch's target and stands over its field when the tab opens; never in its text.
     composerSeed.put(branch.id, { quote });
+
     // The branch takes the beside conversation's tab in place; focus goes into its field on any width.
     panel.open(
       threadId,
@@ -60,6 +62,7 @@ function useAskAside(): AskAside | null {
       opener,
       'beside-composer',
     );
+
     announcer.getState().announce('announce.besideOpened');
     return true;
   };
@@ -97,8 +100,9 @@ export const AskAsideSelectionAction: FC = () => {
 
   const ask = async (): Promise<void> => {
     // The panel leaves with the selection; Esc on the tab row has no opener to return to.
-    if (await aside.ask(answerSeq, quote, null))
+    if (await aside.ask(answerSeq, quote, null)) {
       document.getSelection()?.removeAllRanges();
+    }
   };
 
   return (

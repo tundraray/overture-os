@@ -49,6 +49,7 @@ function droppedStatements(errors: readonly OpenUIError[]): string[] {
         error.severity !== 'warning',
     )
     .map((error) => error.statementId ?? error.component ?? error.code);
+
   return [...new Set(names)];
 }
 
@@ -80,6 +81,7 @@ export function AppView({
     dispatch('given');
     // The focus goes to the app's region, which the host draws around the screen.
     rootRef.current?.closest<HTMLElement>('section[aria-label]')?.focus();
+
     announcer
       .getState()
       .announce('apps.consent.running', { name: record.name });
@@ -131,6 +133,7 @@ function AppBody({
   const [log] = useState(createCallLog);
   const [sendGate] = useState(() => createSendGate({ mine }));
   const logger = useLogger();
+
   const client = useMemo(
     () =>
       appCallClient({
@@ -141,6 +144,7 @@ function AppBody({
       }),
     [appId, plugin, log, logger],
   );
+
   const [program, setProgram] = useState<ParseResult | null>(null);
   const [dropped, setDropped] = useState<string[]>([]);
   const unavailable = useStore(log, (state) => state.unavailable);
@@ -148,13 +152,17 @@ function AppBody({
   const pending = useStore(sendGate, (state) => state.pending);
 
   const goneForViewer = useEffectEvent(onUnavailable);
+
   useEffect(() => {
     if (unavailable) goneForViewer();
   }, [unavailable]);
+
   const askConsent = useEffectEvent(onConsentRequired);
+
   useEffect(() => {
     if (consentRequired) askConsent();
   }, [consentRequired]);
+
   // A waiting message leaves with the screen: its button stops waiting, and nothing is sent.
   useEffect(() => () => sendGate.getState().decline(), [sendGate]);
 
@@ -184,6 +192,7 @@ function AppBody({
       pending,
     ],
   );
+
   return (
     <AppScreenContext.Provider value={screen}>
       <Renderer.Root
@@ -195,12 +204,15 @@ function AppBody({
           const names = droppedStatements(errors);
           // The renderer reports on every parse; only a new set of dropped statements is logged.
           if (names.join() === dropped.join()) return;
+
           setDropped(names);
-          if (names.length > 0)
+
+          if (names.length > 0) {
             logger.warn('apps: statements not drawn', {
               appId,
               statements: names,
             });
+          }
         }}
       >
         <AppContentSlot />

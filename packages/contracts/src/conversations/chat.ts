@@ -174,6 +174,7 @@ export type ShownMentionRef = z.infer<typeof ShownMentionRefSchema>;
 /** The root conversation the mention leads to; `null` — a tracker task, or a closed mention that names none. */
 export function mentionedRootOf(ref: ShownMentionRef): string | null {
   if (ref.id === null || ref.kind === 'task') return null;
+
   return ref.kind === 'document' ? ref.threadId : ref.id;
 }
 
@@ -201,6 +202,7 @@ export function distinctMentionRefs<Ref extends MentionRef>(
 /** The reference of a mention, without its snapshot. */
 export function mentionRefOf(mention: Mention): ShownMentionRef {
   if (mention.id === null) return { kind: mention.kind, id: null };
+
   return mention.kind === 'document'
     ? { kind: mention.kind, id: mention.id, threadId: mention.threadId }
     : { kind: mention.kind, id: mention.id };
@@ -223,6 +225,7 @@ const MentionSnapshotShape = {
   text: z.string().nullable(),
   fileId: IdSchema.nullable(),
 };
+
 export const MentionSchema = z.union([
   z.discriminatedUnion('kind', [
     MentionRefSchema.options[0].extend(MentionSnapshotShape),
@@ -310,6 +313,7 @@ const ToolChoiceSchema = z.discriminatedUnion('kind', [
   PlanToolSchema,
   TrainerToolSchema,
 ]);
+
 export type ToolChoice = z.infer<typeof ToolChoiceSchema>;
 
 /** The `tools` of a request: each record once, plan mode and the trainer at most once each. */
@@ -350,6 +354,7 @@ export function choosesTrainer(
 /** A message's tool as a request names it. */
 export function toToolChoice(tool: MessageTool): ToolChoice {
   if (!('id' in tool)) return tool;
+
   return { kind: tool.kind === 'skill' ? 'skill' : 'agent', id: tool.id };
 }
 
@@ -361,6 +366,7 @@ const hasTextOrFiles = (body: {
   text: string;
   files?: readonly string[] | undefined;
 }): boolean => body.text !== '' || (body.files?.length ?? 0) > 0;
+
 const NEEDS_TEXT_OR_FILES = {
   message: 'A message needs text or files',
   path: ['text'],
@@ -964,13 +970,16 @@ const TURN_END_EVENTS: readonly HistoryEvent[] = [
  * both split history by it.
  */
 export function endsTurn(entry: TurnEndInput): boolean {
-  if (entry.kind === 'model_answer')
+  if (entry.kind === 'model_answer') {
     return (
       entry.content.toolCalls.length === 0 &&
       entry.content.parentCallId === undefined
     );
-  if (entry.kind === 'event')
+  }
+  if (entry.kind === 'event') {
     return TURN_END_EVENTS.includes(entry.content.event);
+  }
+
   return false;
 }
 

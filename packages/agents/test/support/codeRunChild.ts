@@ -140,6 +140,7 @@ function logRecordOf(line: string): LogRecord | undefined {
     ) {
       return undefined;
     }
+
     return value as LogRecord;
   } catch {
     return undefined;

@@ -15,6 +15,7 @@ async function sha256(text: string): Promise<string> {
     'SHA-256',
     new TextEncoder().encode(text),
   );
+
   return `'sha256-${btoa(String.fromCharCode(...new Uint8Array(digest)))}'`;
 }
 
@@ -45,9 +46,11 @@ describe('buildFrameDocument', () => {
     const head = [...doc.head.children];
 
     expect(head[0]?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
+
     expect(head[0]?.getAttribute('content')).toBe(
       "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:",
     );
+
     const second = head[1]?.getAttribute('content') ?? '';
     expect(head[1]?.getAttribute('http-equiv')).toBe('Content-Security-Policy');
     expect(second).toMatch(/^script-src( 'sha256-[A-Za-z0-9+/=]+')+$/);
@@ -55,12 +58,15 @@ describe('buildFrameDocument', () => {
     const executable = [...doc.querySelectorAll('script')].filter(
       (script) => script.getAttribute('type') !== 'application/json',
     );
+
     expect(executable.length).toBeGreaterThan(1);
+
     for (const script of executable) {
       const text = script.textContent ?? '';
       expect(text.startsWith(WEBRTC_DELETE)).toBe(true);
       expect(second).toContain(await sha256(text));
     }
+
     // A policy the model wrote lands in the body, where the browser does not read it.
     expect(
       doc.head.querySelectorAll('meta[http-equiv="Content-Security-Policy"]'),
@@ -74,6 +80,7 @@ describe('buildFrameDocument', () => {
         TOKENS,
       ),
     );
+
     expect(
       doc.querySelector('script[type="application/json"]')?.textContent,
     ).toBe('{"a":1}');

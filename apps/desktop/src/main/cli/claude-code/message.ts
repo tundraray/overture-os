@@ -18,11 +18,13 @@ async function blockOf({
   path,
 }: CliMessage['files'][number]): Promise<Block | undefined> {
   const read = () => readFile(path, 'base64');
-  if (mediaType === 'application/pdf')
+  if (mediaType === 'application/pdf') {
     return {
       type: 'document',
       source: { type: 'base64', media_type: mediaType, data: await read() },
     };
+  }
+
   const picture = PICTURES.find((type) => type === mediaType);
   return picture
     ? {
@@ -36,13 +38,16 @@ async function blockOf({
 export async function contentOf({ text, files }: CliMessage): Promise<Content> {
   const blocks: Block[] = [];
   const paths: string[] = [];
+
   for (const file of files) {
     const block = await blockOf(file);
     if (block) blocks.push(block);
     else paths.push(`@"${file.path}"`);
   }
+
   const whole = [text, paths.join('\n')].filter(Boolean).join('\n\n');
   // A command of the program itself is recognised only in a plain text.
   if (blocks.length === 0) return whole;
+
   return whole === '' ? blocks : [...blocks, { type: 'text', text: whole }];
 }

@@ -42,8 +42,10 @@ export const en = {
       },
       tasks: (names: readonly string[], more: number): string => {
         const quoted = names.map((name) => `“${name}”`).join(', ');
-        if (names.length + more === 1)
+        if (names.length + more === 1) {
           return `The task ${quoted} may use this server.`;
+        }
+
         return `Tasks that may use this server: ${quoted}${more === 0 ? '' : ` and ${more} more`}.`;
       },
     },

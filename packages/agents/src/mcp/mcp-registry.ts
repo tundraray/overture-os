@@ -197,8 +197,10 @@ function oauthFailureReason(
   error: unknown,
   otherwise: McpCheckFailureReason,
 ): McpCheckFailureReason {
-  if (error instanceof RegistrationRejectedError)
+  if (error instanceof RegistrationRejectedError) {
     return 'registration_rejected';
+  }
+
   const reason = transportFailureReason(error);
   return reason === 'connection_lost' || reason === 'timeout'
     ? CHECK_REASON_OF_FAILURE[reason]
@@ -214,6 +216,7 @@ function statusOf(
   tools: readonly McpTool[] | null,
 ): McpServerStatus {
   if (row.enabled) return 'enabled';
+
   return tools === null ? 'awaiting_admin_account' : 'disabled';
 }
 
@@ -310,6 +313,7 @@ function listedTool(row: McpServerRow, tool: string): McpTool {
       `MCP server ${row.name} does not list tool ${tool}`,
     );
   }
+
   return found;
 }
 
@@ -323,16 +327,20 @@ function withSetting(
   patch: UpdateMcpToolBody,
 ): McpToolSettings {
   const current = settings[tool] ?? {};
+
   const disabled =
     patch.enabled === undefined ? current.enabled === false : !patch.enabled;
+
   const readOnly =
     patch.readOnly === undefined
       ? current.readOnly
       : (patch.readOnly ?? undefined);
+
   const next: McpToolSetting = {
     ...(disabled ? { enabled: false } : {}),
     ...(readOnly === undefined ? {} : { readOnly }),
   };
+
   const { [tool]: _replaced, ...others } = settings;
   return Object.keys(next).length === 0 ? others : { ...others, [tool]: next };
 }
@@ -396,6 +404,7 @@ export class McpRegistry {
   async register(input: McpServerRegistration): Promise<McpServerWrite> {
     const startedAt = Date.now();
     const write = await this.registered(input);
+
     this.logger.info('mcp server registration done', {
       server: input.name,
       mode: input.mode,
@@ -404,6 +413,7 @@ export class McpRegistry {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return write;
   }
 
@@ -411,10 +421,13 @@ export class McpRegistry {
     input: McpServerRegistration,
   ): Promise<McpServerWrite> {
     const { name, url, mode, note = '' } = input;
-    if ((await this.mcpServerRows.find(name)) !== undefined)
+    if ((await this.mcpServerRows.find(name)) !== undefined) {
       throw nameTaken(name);
+    }
+
     this.requireSecureUrl(url);
     const checked = await this.checkedFieldsOf(input);
+
     const inserted = await this.db.transaction(async () => {
       const row = await this.mcpServerRows.insert({
         name,
@@ -423,6 +436,7 @@ export class McpRegistry {
         note,
         ...checked,
       });
+
       if (row === undefined) throw nameTaken(name);
       if (input.mode === 'token') {
         await this.accounts.storeToken({
@@ -432,8 +446,10 @@ export class McpRegistry {
           source: 'registration',
         });
       }
+
       return row;
     });
+
     return {
       view: viewOf(inserted),
       before: null,
@@ -446,29 +462,36 @@ export class McpRegistry {
     input: McpServerRegistration,
   ): Promise<Omit<NewMcpServerRow, 'name' | 'url' | 'mode' | 'note'>> {
     const { name, url } = input;
+
     switch (input.mode) {
       case 'shared': {
         const { sharedToken } = input;
         rememberSecret(sharedToken);
+
         const tools = await this.listChecked(
           name,
           url,
           bearer('shared', sharedToken),
         );
+
         return { enabled: true, tools, sharedToken };
       }
       case 'token': {
         rememberSecret(input.token);
+
         const tools = await this.listChecked(
           name,
           url,
           bearer('token', input.token),
         );
+
         return { enabled: true, tools };
       }
       case 'oauth':
-        if (input.oauthClientSecret !== undefined)
+        if (input.oauthClientSecret !== undefined) {
           rememberSecret(input.oauthClientSecret);
+        }
+
         return this.oauthClientOf(input);
     }
   }
@@ -488,6 +511,7 @@ export class McpRegistry {
       sharedTokenReplaced: patch.sharedToken !== undefined,
       noteLength: patch.note?.length,
     };
+
     const startedAt = Date.now();
     const row = await this.rowOf(name);
     if (patch.enabled === true && row.tools === null) {
@@ -503,23 +527,28 @@ export class McpRegistry {
           `MCP server ${name} is in mode ${row.mode} and has no shared token`,
         );
       }
+
       rememberSecret(patch.sharedToken);
+
       await this.listChecked(
         name,
         row.url,
         bearer('shared', patch.sharedToken),
       );
     }
+
     const result = await this.write(
       name,
       patch,
       patch.sharedToken !== undefined,
     );
+
     this.logger.info('mcp server update done', {
       ...fields,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -534,6 +563,7 @@ export class McpRegistry {
       actorId,
       'admin',
     );
+
     if (credentials.kind === 'server_gone') throw notFound(name);
     if (credentials.kind === 'auth_required') {
       throw new McpError(
@@ -541,12 +571,15 @@ export class McpRegistry {
         `MCP server ${name} needs the account of the current admin to read its tools`,
       );
     }
-    if (credentials.kind === 'failure')
+    if (credentials.kind === 'failure') {
       throw credentialsCheckFailed(credentials.reason);
+    }
+
     try {
       return await this.readTools(name, credentials.auth);
     } catch (error) {
       if (isRejectedToken(error)) await credentials.rejected();
+
       throw error;
     }
   }
@@ -569,6 +602,7 @@ export class McpRegistry {
     const after = tools.map((tool) => tool.tool);
     const added = difference(after, before);
     const newTools = stored === null ? [] : newToolsAfterRefresh(stored, tools);
+
     const write = await this.write(
       name,
       stored === null
@@ -576,11 +610,13 @@ export class McpRegistry {
         : { tools, newTools },
       false,
     );
+
     const result = {
       ...write,
       added,
       removed: difference(before, after),
     };
+
     this.logger.info('mcp server tools refresh done', {
       server: name,
       mode: auth.mode,
@@ -588,6 +624,7 @@ export class McpRegistry {
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -606,24 +643,33 @@ export class McpRegistry {
       enabled: patch.enabled,
       readOnly: patch.readOnly,
     };
+
     const startedAt = Date.now();
+
     const change = await this.db.transaction(async () => {
       const before = await this.mcpServerRows.find(name);
       if (before === undefined) throw notFound(name);
+
       listedTool(before, tool);
       const toolSettings = withSetting(before.toolSettings, tool, patch);
-      if (sameSetting(before.toolSettings[tool], toolSettings[tool]))
+      if (sameSetting(before.toolSettings[tool], toolSettings[tool])) {
         return { before, after: before, changed: false };
+      }
+
       const written = await this.mcpServerRows.update(name, { toolSettings });
       if (written === undefined) throw notFound(name);
+
       return { before, after: written.after, changed: true };
     });
+
     const after = listedTool(change.after, tool);
+
     this.logger.info('mcp tool update done', {
       ...fields,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       view: toolViewOf(after),
       before: toolAuditStateOf(listedTool(change.before, tool)),
@@ -638,19 +684,24 @@ export class McpRegistry {
    */
   async markToolsReviewed(name: string): Promise<McpToolsReview> {
     const startedAt = Date.now();
+
     const change = await this.db.transaction(async () => {
       const before = await this.mcpServerRows.find(name);
       if (before === undefined) throw notFound(name);
       if (before.newTools.length === 0) return { before, after: before };
+
       const written = await this.mcpServerRows.update(name, { newTools: [] });
       if (written === undefined) throw notFound(name);
+
       return { before, after: written.after };
     });
+
     this.logger.info('mcp tools review done', {
       server: name,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return {
       view: viewOf(change.after),
       before: { newTools: change.before.newTools },
@@ -666,6 +717,7 @@ export class McpRegistry {
     if (finished.outcome === 'connected' && request?.target === 'admin') {
       return this.completeAdminAccount(request.server, input.ownerId);
     }
+
     return {
       outcome: finished.outcome,
       server: request?.server ?? null,
@@ -683,26 +735,35 @@ export class McpRegistry {
     adminId: string,
   ): Promise<McpConnectResult> {
     const ended = { server, target: 'admin' as const, conversationId: null };
+
     const credentials = await this.accounts.credentialsFor(
       server,
       adminId,
       'admin',
     );
-    if (credentials.kind === 'server_gone')
+
+    if (credentials.kind === 'server_gone') {
       return { ...ended, outcome: 'connect_failed' };
-    if (credentials.kind !== 'ready')
+    }
+    if (credentials.kind !== 'ready') {
       return { ...ended, outcome: 'tools_failed' };
+    }
+
     const token = await credentials.auth.token();
     if (token === undefined) return { ...ended, outcome: 'tools_failed' };
+
     try {
       const change = await this.readTools(server, bearer('oauth', token));
       return { ...ended, outcome: 'connected', change };
     } catch (error) {
       if (!(error instanceof McpError)) throw error;
-      if (error.code === McpErrorCode.MCP_SERVER_CHECK_FAILED)
+      if (error.code === McpErrorCode.MCP_SERVER_CHECK_FAILED) {
         return { ...ended, outcome: 'tools_failed' };
-      if (error.code === McpErrorCode.MCP_SERVER_NOT_FOUND)
+      }
+      if (error.code === McpErrorCode.MCP_SERVER_NOT_FOUND) {
         return { ...ended, outcome: 'connect_failed' };
+      }
+
       throw error;
     }
   }
@@ -712,18 +773,22 @@ export class McpRegistry {
     const startedAt = Date.now();
     const row = await this.mcpServerRows.delete(name);
     if (row === undefined) throw notFound(name);
+
     const result = { before: auditStateOf(row, false), after: null };
+
     this.logger.info('mcp server removal done', {
       server: name,
       outcome: 'done',
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
   private async rowOf(name: string): Promise<McpServerRow> {
     const row = await this.mcpServerRows.find(name);
     if (row === undefined) throw notFound(name);
+
     return row;
   }
 
@@ -735,7 +800,9 @@ export class McpRegistry {
     const change = await this.db.transaction(async () =>
       this.mcpServerRows.update(name, patch),
     );
+
     if (change === undefined) throw notFound(name);
+
     return {
       view: viewOf(change.after),
       before: auditStateOf(change.before, false),
@@ -744,8 +811,9 @@ export class McpRegistry {
   }
 
   private requireSecureUrl(url: string | URL): void {
-    if (checkServerUrl(url, { allowHttp: this.allowHttp }) !== 'ok')
+    if (checkServerUrl(url, { allowHttp: this.allowHttp }) !== 'ok') {
       throw checkFailed('insecure_url');
+    }
   }
 
   /** The server's tools by name as listed, or the reason the listing failed. */
@@ -755,15 +823,18 @@ export class McpRegistry {
     auth: McpAuth,
   ): Promise<ListedMcpTool[]> {
     const { client, callTimeoutMs } = this;
+
     try {
       const listed = await client.listTools({
         url,
         auth,
         timeoutMs: callTimeoutMs,
       });
+
       const tools = listed
         .map((tool) => toMcpTool(name, tool))
         .sort((a, b) => a.tool.localeCompare(b.tool));
+
       // One record per listing about the declared result shapes (Logging),
       // measured by the same function the agent's step uses; the shape text and the schema stay out of the log.
       const shapes = tools.flatMap(({ tool, outputSchema }) =>
@@ -771,6 +842,7 @@ export class McpRegistry {
           ? []
           : [{ tool, ...shapeBlockOf(outputSchema) }],
       );
+
       this.logger.info('mcp server tools listed', {
         server: name,
         tools: tools.length,
@@ -783,15 +855,18 @@ export class McpRegistry {
           .filter(({ truncated }) => truncated)
           .map(({ tool }) => tool),
       });
+
       return tools;
     } catch (error) {
       const reason = listingFailureReason(error, auth.mode);
+
       this.logger.warn('mcp server did not list its tools', {
         server: name,
         mode: auth.mode,
         reason,
         error: failureName(error),
       });
+
       throw checkFailed(reason);
     }
   }
@@ -814,13 +889,16 @@ export class McpRegistry {
   > {
     const fetchFn = deadlineFetch(this.callTimeoutMs);
     const resourceMetadataUrl = await this.challengeOf(url, fetchFn);
-    if (resourceMetadataUrl !== undefined)
+    if (resourceMetadataUrl !== undefined) {
       this.requireSecureUrl(resourceMetadataUrl);
+    }
+
     const metadata = await this.discoverOAuthServer(
       url,
       resourceMetadataUrl,
       fetchFn,
     );
+
     if (oauthClientId !== undefined) {
       return {
         oauthServer: metadata,
@@ -832,7 +910,9 @@ export class McpRegistry {
       this.logger.warn('mcp server does not register OAuth clients', { url });
       throw checkFailed('oauth_not_supported');
     }
+
     this.requireSecureUrl(metadata.registration_endpoint);
+
     try {
       const client = await registerClient(metadata.issuer, {
         metadata,
@@ -845,8 +925,11 @@ export class McpRegistry {
         },
         fetchFn,
       });
-      if (client.client_secret !== undefined)
+
+      if (client.client_secret !== undefined) {
         rememberSecret(client.client_secret);
+      }
+
       return {
         oauthServer: metadata,
         oauthClientId: client.client_id,
@@ -863,6 +946,7 @@ export class McpRegistry {
     fetchFn: FetchLike,
   ): Promise<URL | undefined> {
     let response: Response;
+
     try {
       response = await fetchFn(url, {
         method: 'POST',
@@ -875,13 +959,18 @@ export class McpRegistry {
     } catch (error) {
       throw checkFailed(listingFailureReason(error, 'oauth'));
     }
+
     await response.body?.cancel();
-    if (response.status === 401)
+
+    if (response.status === 401) {
       return extractWWWAuthenticateParams(response).resourceMetadataUrl;
+    }
+
     this.logger.warn('mcp server did not ask for a token', {
       url,
       status: response.status,
     });
+
     throw checkFailed(response.ok ? 'oauth_not_supported' : 'not_mcp');
   }
 
@@ -892,6 +981,7 @@ export class McpRegistry {
     fetchFn: FetchLike,
   ): Promise<AuthorizationServerMetadata> {
     let info: OAuthServerInfo;
+
     try {
       info = await discoverOAuthServerInfo(url, {
         resourceMetadataUrl,
@@ -900,9 +990,12 @@ export class McpRegistry {
     } catch (error) {
       throw this.oauthCheckFailed(url, error, 'oauth_not_supported');
     }
+
     const metadata = info.authorizationServerMetadata;
+
     const announced =
       (info.resourceMetadata?.authorization_servers?.length ?? 0) > 0;
+
     if (
       !announced ||
       metadata === undefined ||
@@ -913,8 +1006,10 @@ export class McpRegistry {
         resourceMetadata: info.resourceMetadata !== undefined,
         authorizationServerMetadata: metadata !== undefined,
       });
+
       throw checkFailed('oauth_not_supported');
     }
+
     for (const address of [
       info.authorizationServerUrl,
       metadata.issuer,
@@ -923,6 +1018,7 @@ export class McpRegistry {
     ]) {
       this.requireSecureUrl(address);
     }
+
     return metadata;
   }
 
@@ -933,6 +1029,7 @@ export class McpRegistry {
     otherwise: McpCheckFailureReason,
   ): McpError {
     const reason = oauthFailureReason(error, otherwise);
+
     this.logger.warn('mcp server OAuth check failed', {
       url,
       reason,
@@ -940,6 +1037,7 @@ export class McpRegistry {
         ? { status: error.status }
         : { error: error instanceof Error ? error.name : String(error) }),
     });
+
     return checkFailed(reason);
   }
 }

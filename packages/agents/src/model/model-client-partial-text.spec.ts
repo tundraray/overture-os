@@ -57,18 +57,23 @@ function heldPort(
   return {
     async streamTurn(call, { onText, signal }) {
       const task = call.messages[0];
+
       const held =
         task?.role === 'user'
           ? callsByTask.get(userText(task.content))
           : undefined;
+
       if (held === undefined) throw new Error('No held call for this task');
+
       for (const part of held.parts) onText(part);
       await held.held.pass(signal);
+
       if (held.end === 'model_error') {
         const error = new Error('provider status 503');
         error.name = 'AI_APICallError';
         throw Object.assign(error, { statusCode: 503 });
       }
+
       return {
         finishReason: 'stop',
         text: held.parts.join(''),
@@ -88,6 +93,7 @@ function loggerDouble(): Logger {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -200,17 +206,20 @@ describe('ModelClient holds the text of a running agent call until the call ends
     ],
   ])('%s', async (_, row) => {
     const held = createLatch();
+
     const client = modelClientOver(
       heldPort(
         new Map([['agent-1', { parts: row.parts, end: row.end, held }]]),
       ),
     );
+
     const controller = new AbortController();
 
     const running = startCall(client, 'agent-1', {
       streamsText: row.streamsText,
       signal: controller.signal,
     });
+
     await held.reached();
     expect(textOf(client, 'agent-1')).toBe(row.whileRunning);
 
@@ -220,10 +229,12 @@ describe('ModelClient holds the text of a running agent call until the call ends
     } else {
       held.open();
     }
+
     const outcome = await running.then(
       (result) => result.kind,
       () => 'aborted' as const,
     );
+
     expect(outcome).toBe(row.result);
     expect(client.partialOf('agent-1')).toBeNull();
   });
@@ -231,6 +242,7 @@ describe('ModelClient holds the text of a running agent call until the call ends
   it('keeps the text of each of two running calls by its own task', async () => {
     const heldA = createLatch();
     const heldB = createLatch();
+
     const client = modelClientOver(
       heldPort(
         new Map([
@@ -253,6 +265,7 @@ describe('ModelClient holds the text of a running agent call until the call ends
         ]),
       ),
     );
+
     const signal = new AbortController().signal;
 
     const callA = startCall(client, 'agent-a', { streamsText: true, signal });
@@ -263,12 +276,15 @@ describe('ModelClient holds the text of a running agent call until the call ends
       'Answer A',
       'Answer B',
     ]);
+
     heldA.open();
     await callA;
+
     expect([textOf(client, 'agent-a'), textOf(client, 'agent-b')]).toEqual([
       '',
       'Answer B',
     ]);
+
     heldB.open();
     await callB;
   });
@@ -318,6 +334,7 @@ describe('ModelClient takes the time of the first part of any kind', () => {
   ])('%s', async (_, parts, firstTokenAt) => {
     const clock = movedClock();
     const held = createLatch();
+
     const port: AgentTurnModelClient = {
       async streamTurn(_call, { onText, onReasoning, onToolArgs, signal }) {
         for (const part of parts) {
@@ -326,6 +343,7 @@ describe('ModelClient takes the time of the first part of any kind', () => {
           else if (part.kind === 'reasoning') onReasoning?.('Thinking');
           else onToolArgs?.({ callId: 'call-1', tool: 'search', text: '{' });
         }
+
         await held.pass(signal);
         clock.set(END);
         return {
@@ -337,20 +355,25 @@ describe('ModelClient takes the time of the first part of any kind', () => {
         };
       },
     };
+
     const client = modelClientOver(port, clock);
 
     const running = startCall(client, 'agent-1', {
       streamsText: true,
       signal: new AbortController().signal,
     });
+
     await held.reached();
     const partial = client.partialOf('agent-1');
+
     expect(partial).toEqual({
       generationId: expect.any(String),
       text: 'Answer',
       firstTokenAt,
     });
+
     held.open();
+
     // The partial answer a stop writes and the stored answer are of one model call.
     expect(await running).toMatchObject({
       kind: 'answer',

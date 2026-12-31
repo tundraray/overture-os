@@ -128,7 +128,7 @@ export async function reportCheck(
 export const MCP_ARGS_SCHEMA = z.record(z.string(), z.unknown());
 
 /** The longest argument error a refusal's text carries. */
-const ARGUMENT_ERROR_MAX_CHARS = 1_000;
+const ARGUMENT_ERROR_MAX_CHARS = 1000;
 
 /** The most enumeration errors given their values: each takes over 50 characters, so later ones are cut off anyway. */
 const ENUM_ERRORS_MAX = 20;
@@ -153,6 +153,7 @@ const SERVER_ONLY_KEYWORDS = new Set([
   'patternProperties',
   'format',
 ]);
+
 /** Keywords whose keys are property or definition names, not keywords. */
 const NAME_MAP_KEYWORDS = new Set([
   'properties',
@@ -160,6 +161,7 @@ const NAME_MAP_KEYWORDS = new Set([
   'definitions',
   'dependentSchemas',
 ]);
+
 /** Keywords whose values are data, not subschemas. */
 const DATA_KEYWORDS = new Set(['const', 'enum', 'default', 'examples']);
 
@@ -167,19 +169,25 @@ const DATA_KEYWORDS = new Set(['const', 'enum', 'default', 'examples']);
 function withoutServerOnlyKeywords(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(withoutServerOnlyKeywords);
   if (typeof schema !== 'object' || schema === null) return schema;
+
   const copy: Record<string, unknown> = {};
+
   for (const [key, value] of Object.entries(schema)) {
     if (SERVER_ONLY_KEYWORDS.has(key)) continue;
-    if (DATA_KEYWORDS.has(key)) copy[key] = value;
-    else if (NAME_MAP_KEYWORDS.has(key) && isJsonObject(value)) {
+    if (DATA_KEYWORDS.has(key)) {
+      copy[key] = value;
+    } else if (NAME_MAP_KEYWORDS.has(key) && isJsonObject(value)) {
       copy[key] = Object.fromEntries(
         Object.entries(value).map(([name, subschema]) => [
           name,
           withoutServerOnlyKeywords(subschema),
         ]),
       );
-    } else copy[key] = withoutServerOnlyKeywords(value);
+    } else {
+      copy[key] = withoutServerOnlyKeywords(value);
+    }
   }
+
   return copy;
 }
 
@@ -195,26 +203,33 @@ function invalidMcpArgs(
 ): SchemaCheck {
   // The leading separator makes every error start the same way, the first one too.
   let text = `, ${errors}`.replaceAll(/, data(?=\/| must )/g, ', arguments');
+
   try {
     const validate = new Ajv({
       strict: false,
       validateSchema: false,
       allErrors: true,
     }).compile(schema);
+
     validate(args);
+
     const enumErrors = (validate.errors ?? [])
       .filter(({ keyword }) => keyword === 'enum')
       .slice(0, ENUM_ERRORS_MAX);
+
     for (const { instancePath, params } of enumErrors) {
       const values = (params.allowedValues as readonly unknown[])
         .map((value) => JSON.stringify(value))
         .join(', ');
+
       const rule = `, arguments${instancePath} must be`;
+
       text = text.replace(
         `${rule} equal to one of the allowed values`,
         () => `${rule} one of: ${values}`,
       );
     }
+
     return { kind: 'invalid', text: text.slice(2) };
   } catch (error) {
     return {
@@ -237,9 +252,11 @@ function checkMcpArgs(
     // A fresh engine per call, never a shared one: ajv resolves a schema with an `$id` by that `$id`, so two
     // tools declaring the same `$id` would have one server's calls checked against another server's schema.
     const validator = new AjvJsonSchemaValidator();
+
     const checkedSchema = withoutServerOnlyKeywords(
       schema,
     ) as McpTool['inputSchema'];
+
     const result = validator.getValidator(checkedSchema)(args);
     return result.valid
       ? { kind: 'valid' }
@@ -292,6 +309,7 @@ export function parseArgs(
   args: unknown,
 ): { readonly kind: 'parsed'; readonly args: unknown } | InvalidArguments {
   if (args === null) return invalidArguments(NOT_JSON_TEXT);
+
   const parsed = schema.safeParse(args);
   return parsed.success
     ? { kind: 'parsed', args: parsed.data }
@@ -314,32 +332,43 @@ export function checkCall(
   },
 ): CallCheck {
   const { sessionTools, caller } = scope;
+
   const listed = sessionTools.find(
     (candidate) => candidate.name === requested.toolName,
   );
-  if (listed === undefined)
+
+  if (listed === undefined) {
     return { kind: 'refused', reason: 'tool_not_in_definition' };
+  }
+
   const tool = procedureReadTool(listed, caller);
-  if (tool === null)
+  if (tool === null) {
     return {
       kind: 'refused',
       reason: 'tool_not_in_definition',
       text: PROCEDURE_READ_ONLY_TEXT,
       scopeDenied: true,
     };
+  }
+
   const parsed = parseArgs(
     isMcp(tool) ? MCP_ARGS_SCHEMA : tool.inputSchema,
     requested.args,
   );
+
   if (parsed.kind === 'refused') return parsed;
+
   const call: ResolvedCall = {
     callId: requested.callId,
     tool,
     args: parsed.args,
     caller,
   };
+
   if (!isMcp(tool)) return { kind: 'allowed', call };
+
   const schemaCheck = checkMcpArgs(tool.mcp.inputSchema, parsed.args);
+
   switch (schemaCheck.kind) {
     case 'valid':
       return { kind: 'allowed', call };

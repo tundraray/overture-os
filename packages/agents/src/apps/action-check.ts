@@ -66,13 +66,16 @@ export function namedAction(
 ): NamedAction | undefined {
   const pair = pluginActionPair(name);
   if (pair === null) return undefined;
+
   const tool = tools.filter(isAction).find((action) => action.name === name);
   if (tool !== undefined) return { pair, tool };
+
   const enabled = listed.some(
     ({ pluginActions }) =>
       pluginActions !== undefined &&
       pluginServer(pluginActions.key) === pair.server,
   );
+
   return enabled ? undefined : { pair, tool: null };
 }
 
@@ -110,10 +113,14 @@ export function checkAction({
 }: ActionCheckFacts): ActionVerdict {
   if (tool === null) return PLUGIN_OFF_REFUSAL;
   if (!projectOpen) return PROJECT_CLOSED_REFUSAL;
+
   const parsed = parseArgs(tool.inputSchema, args);
-  if (parsed.kind === 'refused')
+  if (parsed.kind === 'refused') {
     return { kind: 'refuse', reason: parsed.reason, text: parsed.text };
+  }
+
   const { declared } = tool.action;
+
   const planRefused =
     source.kind === 'model'
       ? planRefusal({
@@ -124,8 +131,11 @@ export function checkAction({
           proposesSteps: false,
         })
       : null;
+
   if (planRefused !== null) return { kind: 'refuse', ...planRefused };
-  if (source.kind !== 'button' && source.readOnlyRun && declared.changes)
+  if (source.kind !== 'button' && source.readOnlyRun && declared.changes) {
     return READ_ONLY_REFUSAL;
+  }
+
   return { kind: 'run', tool, args: parsed.args };
 }

@@ -15,6 +15,7 @@ const C = 'anthropic/c';
 let nextId = 0;
 const ROLE: GrantHolder = { kind: 'role', id: 'r1' };
 const PERSONAL: GrantHolder = { kind: 'user', id: 'u1' };
+
 function grant(
   effect: GrantEffect,
   target: GrantRowTarget,
@@ -24,17 +25,21 @@ function grant(
   nextId += 1;
   return { id: `g${nextId}`, holder, effect, target, quotaUsd };
 }
+
 const personal = (effect: GrantEffect, target: GrantRowTarget): GrantRow =>
   grant(effect, target, null, PERSONAL);
+
 const server = (name: string): GrantRowTarget => ({
   kind: 'server',
   server: name,
 });
+
 const tool = (serverName: string, toolName: string): GrantRowTarget => ({
   kind: 'tool',
   server: serverName,
   tool: toolName,
 });
+
 const model = (id: string): GrantRowTarget => ({ kind: 'model', model: id });
 
 type Question =
@@ -44,7 +49,7 @@ type Question =
   | { kind: 'allowedCatalogue'; catalogue: { id: string; name: string }[] };
 
 function ask(answer: EffectiveAccess, question: Question): unknown {
-  if (question.kind === 'tools')
+  if (question.kind === 'tools') {
     return question.registry.filter(
       (t) =>
         answer.tool(
@@ -52,9 +57,12 @@ function ask(answer: EffectiveAccess, question: Question): unknown {
           false,
         ).state === 'available',
     );
+  }
   if (question.kind === 'model') return answer.model(question.model);
-  if (question.kind === 'allowedCatalogue')
+  if (question.kind === 'allowedCatalogue') {
     return allowedCatalogue(answer, question.catalogue);
+  }
+
   return answer.allowedModels();
 }
 
@@ -62,6 +70,7 @@ const roleQuota50 = grant('allow', model(A), 50);
 const roleQuota20 = grant('allow', model(A), 20);
 const personalQuota30 = grant('allow', model(A), 30);
 const roleNoQuota = grant('allow', model(A));
+
 const quotaParts = (...rows: GrantRow[]) =>
   rows.map((row) => ({ grantId: row.id, quotaUsd: row.quotaUsd }));
 

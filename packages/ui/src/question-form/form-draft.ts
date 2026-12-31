@@ -78,15 +78,19 @@ function fieldValue(
 ): FormValue {
   if (draft === undefined) return null;
   if (field.kind === 'number' && typeof draft === 'string')
-    // Text that is not a number goes as it is and fails the check.
+  // Text that is not a number goes as it is and fails the check.
+  {
     return draft.trim() === '' ? null : (typedNumber(draft) ?? draft);
+  }
   if (typeof draft === 'string' || typeof draft === 'boolean') return draft;
+
   return [...draft];
 }
 
 /** The chosen labels of a step in the options' order; on a one-answer step "Other" replaces the option. */
 function choiceValue(step: ChoiceStep, draft: ChoiceDraft): string[] {
   if (!step.multiSelect && otherText(draft) !== null) return [];
+
   return step.options
     .map((option) => option.label)
     .filter((label) => draft.selected.includes(label));
@@ -106,18 +110,23 @@ function otherText(draft: ChoiceDraft): string | null {
 export function formAnswers(form: Form, draft: FormDraft): FormAnswers {
   const values: Record<string, FormValue> = {};
   const other: Record<string, string> = {};
+
   for (const step of form.steps) {
     if (step.kind !== 'choice') continue;
+
     const choice = draft.choices[step.id] ?? EMPTY_CHOICE;
     const labels = choiceValue(step, choice);
     if (labels.length > 0) values[step.id] = labels;
+
     const own = otherText(choice);
     if (own !== null) other[step.id] = own;
   }
+
   for (const field of formFields(form)) {
     const value = fieldValue(field, draft.fields[field.id]);
     if (!isFormValueEmpty(value)) values[field.id] = value;
   }
+
   return { values, other };
 }
 
@@ -148,6 +157,7 @@ export function draftViolations(
       stepIds(step).map((id) => [id, index] as const),
     ),
   );
+
   return formViolations(form, answers)
     .flatMap((violation) => {
       const step = stepOf.get(violation.id);

@@ -60,21 +60,26 @@ export function useSectionDeletion({
   sectionDeleteDialog: ReactNode;
 } {
   const t = useTranslations('shell');
+
   // The deletion outlives `sectionDeleteOpen` so the dialog keeps its text through the exit animation.
   const [sectionDeletion, setSectionDeletion] =
     useState<SectionDeletion | null>(null);
+
   const [sectionDeleteOpen, setSectionDeleteOpen] = useState(false);
   // Read by the dialog as it closes, when the list is already redrawn: the deleted section's first conversation,
   // the next stop after an empty one, or «⋯» of the section when it stays.
   const sectionDeletionRef = useRef<SectionDeletion | null>(null);
+
   const sectionDeleteFocus = useMemo(
     () => ({
       get current(): HTMLElement | null {
         const deletion = sectionDeletionRef.current;
         const root = rootRef.current;
         if (deletion === null || root === null) return null;
-        if (!deletion.deleted)
+        if (!deletion.deleted) {
           return sectionActionsOf(root, deletion.section.id);
+        }
+
         return deletion.firstEntryId === null
           ? deletion.next
           : linkOfRow(root, deletion.firstEntryId);
@@ -86,16 +91,19 @@ export function useSectionDeletion({
   const requestSectionDelete = (group: SectionGroup): void => {
     const root = rootRef.current;
     const own = root === null ? null : sectionActionsOf(root, group.section.id);
+
     const stops =
       root === null
         ? []
         : Array.from(root.querySelectorAll<HTMLElement>(LIST_STOP_SELECTOR));
+
     const deletion: SectionDeletion = {
       section: group.section,
       firstEntryId: group.entries[0]?.id ?? null,
       next: own === null ? null : (stops[stops.indexOf(own) + 1] ?? null),
       deleted: false,
     };
+
     sectionDeletionRef.current = deletion;
     setSectionDeletion(deletion);
     setSectionDeleteOpen(true);

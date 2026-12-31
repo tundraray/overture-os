@@ -90,6 +90,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
             WHERE a.kind IN ('agent', 'deep_agent') AND a.plugin_id IS NULL
             ORDER BY a.builtin_key NULLS LAST`,
         );
+
         return rows;
       });
 
@@ -103,6 +104,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
         ['trainer', expect.any(String)],
         [null, DEEP_RESEARCH_ID],
       ]);
+
       // Then: every agent is a built-in agent, not deleted, active in version 1 written by no person;
       //   deep-research has no "everyone" holder: a built-in record is in every list by being built in
       for (const agent of agents) {
@@ -114,6 +116,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
           everyone: agent.id !== DEEP_RESEARCH_ID,
         });
       }
+
       // Then: each agent with its active version passes the schema of its kind
       const parsed = agents.map((agent) =>
         CreateRecordBodySchema.safeParse({
@@ -123,6 +126,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
           content: agent.content,
         }),
       );
+
       expect(parsed.map((result) => result.error?.issues ?? [])).toEqual([
         [],
         [],
@@ -132,13 +136,16 @@ describe('data-model / agents: a freshly migrated database holds the default age
         [],
         [],
       ]);
+
       // Then: the default deep agent has its one subagent; the chat prompt no longer starts a record by its id
       const [, , chat, deepAgent] = parsed.map((result) => result.data);
+
       expect(
         deepAgent?.kind === 'deep_agent'
           ? deepAgent.content.subagents.map((subagent) => subagent.name)
           : deepAgent,
       ).toEqual(['researcher']);
+
       expect(chat?.kind === 'agent' ? chat.content.prompt : chat).not.toContain(
         'Start a record by its id',
       );
@@ -162,22 +169,28 @@ describe('data-model / agents: a freshly migrated database holds the default age
             WHERE p.builtin_key = $1 AND p.deleted_at IS NULL`,
           [SHIPPED_PLUGIN_KEY],
         );
+
         return rows;
       });
+
       expect(apps).toHaveLength(1);
       const { program, actions } = AppContentSchema.parse(apps[0]?.content);
 
       const { root, meta, queryStatements, mutationStatements } =
         shippedProgramParser.parse(program ?? '');
+
       expect(root?.typeName).toBe(APP_ROOT_COMPONENT);
+
       expect([meta.errors, meta.unresolved, meta.incomplete]).toEqual([
         [],
         [],
         false,
       ]);
+
       expect(mutationStatements).toEqual([]);
       expect(queryStatements).not.toEqual([]);
       const reading = actions.filter(({ changes }) => !changes);
+
       expect(reading.map(({ name }) => name)).toEqual(
         expect.arrayContaining(
           queryStatements.map(({ toolAST }) =>
@@ -185,6 +198,7 @@ describe('data-model / agents: a freshly migrated database holds the default age
           ),
         ),
       );
+
       expect(
         Object.fromEntries(
           actions.map(({ name, inputs }) => [
@@ -219,8 +233,10 @@ describe('data-model / agents: a freshly migrated database holds the default age
             WHERE p.kind = 'plugin'
             ORDER BY p.builtin_key`,
         );
+
         return rows;
       });
+
       expect(
         agents.map(({ key, content }) => [
           key,

@@ -46,14 +46,18 @@ const isCrashPoint = (value: string): value is CrashPoint =>
 function parseCrashAt(raw: string): CrashTarget {
   const invalid = (reason: string) =>
     new Error(`Invalid RUNTIME_CRASH_AT "${raw}": ${reason}`);
+
   const match = CRASH_AT_FORMAT.exec(raw);
   if (!match) throw invalid('expected <point>[:n]');
+
   const [, point, pass] = match;
   if (!isCrashPoint(point)) {
     throw invalid(`unknown point, expected one of ${CRASH_POINTS.join(', ')}`);
   }
+
   const passNumber = pass === undefined ? 1 : Number(pass);
   if (passNumber < 1) throw invalid('the pass number starts at 1');
+
   return { point, pass: passNumber };
 }
 
@@ -67,6 +71,7 @@ export class CrashPoints {
 
   constructor(private readonly options: CrashPointsOptions) {
     const { crashAt, nodeEnv } = options;
+
     this.target =
       nodeEnv !== 'production' && crashAt !== undefined
         ? parseCrashAt(crashAt)
@@ -85,6 +90,7 @@ export class CrashPoints {
   /** Marks one pass of `point`; exits when it is the configured pass of the configured point. */
   hit(point: CrashPoint): void {
     if (this.target?.point !== point) return;
+
     this.passes += 1;
     if (this.passes === this.target.pass) this.options.exit(CRASH_EXIT_CODE);
   }

@@ -75,10 +75,12 @@ const TASKS: readonly Task[] = [
 describe('ViewOperations.historyTree', () => {
   it("reads one tree for agent states, all decisions and the selected agent's scripts", async () => {
     const reads: string[] = [];
+
     const read = <T>(name: string, answer: T): Promise<T> => {
       reads.push(name);
       return Promise.resolve(answer);
     };
+
     const views = new ViewOperations(
       {
         getMany: (ids: string[]) =>
@@ -124,9 +126,11 @@ describe('ViewOperations.historyTree', () => {
       ['asking', 'awaiting_confirmation', null],
       ['queued', 'working', 'agent_limit'],
     ]);
+
     expect(confirmations).toMatchObject([
       { decisionId: 'question', agentId: 'asking', status: 'open' },
     ]);
+
     expect(scripts).toMatchObject([{ id: 'script', state: 'running' }]);
     expect(reads.sort()).toEqual(['interrupts', 'sessions', 'slots', 'tree']);
   });
@@ -162,8 +166,10 @@ function runViews(found: Task | null, origin: RunOrigin | null) {
     {} as never,
     {
       get: async () => {
-        if (found === null)
+        if (found === null) {
           throw new RuntimeError('TASK_NOT_FOUND', `Task ${RUN} not found`);
+        }
+
         return found;
       },
     } as never,
@@ -217,6 +223,7 @@ describe('ViewOperations.run', () => {
       .catch((error: unknown) => error);
 
     expect(refusal).toBeInstanceOf(AgentsError);
+
     expect(refusal).toMatchObject({
       code: 'RUN_NOT_FOUND',
       message: 'Deep agent run run is not found',

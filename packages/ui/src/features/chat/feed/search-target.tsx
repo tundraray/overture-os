@@ -65,6 +65,7 @@ export function useMessageMarkProps() {
 export function useSeqMarkProps(seq: number | null) {
   const mark = useContext(SearchMarkContext);
   if (seq === null) return {};
+
   return { 'data-seq': seq, ...markedProps(mark?.seq === seq) };
 }
 
@@ -97,9 +98,11 @@ const markOf = ({ seq, callId }: PlaceTarget): SearchMark =>
   callId === null ? { seq, callId: null } : { seq: null, callId };
 
 function selectorOf(mark: SearchMark): string | null {
-  if (mark.callId !== null)
+  if (mark.callId !== null) {
     return `[data-call-id="${CSS.escape(mark.callId)}"]`;
+  }
   if (mark.seq !== null) return `[data-seq="${mark.seq}"]`;
+
   return null;
 }
 
@@ -109,6 +112,7 @@ const firstDrawnSeq = (s: AssistantState): number | null => {
     const [seq] = messageSeqsOf(message);
     if (seq !== undefined) return seq;
   }
+
   return null;
 };
 
@@ -137,15 +141,19 @@ export function useFeedSearchMark(
   const feedStore = useFeed();
   const drawnFrom = useAuiState(firstDrawnSeq);
   const openings = useStore(feedTargets, (state) => state.openings);
+
   const view = useFeedSelector(
     (state): FeedView | null => (state.loaded ? state.view : null),
     null,
   );
+
   const drawn = useAuiState(
     (s) => !s.thread.isLoading && s.thread.messages.length > 0,
   );
+
   const source = viewSourceKeyOf(view);
   const [applied, setApplied] = useState<Applied | null>(null);
+
   // A match whose entry the feed is being opened around; `settled` — the reads ended without its window.
   const [jump, setJump] = useState<{
     applied: Applied;
@@ -158,9 +166,11 @@ export function useFeedSearchMark(
   let pending = jump;
   if (seen.source !== source || seen.openings !== openings) {
     setSeen({ source, openings });
+
     const replaced =
       applied !== null &&
       (applied.source !== source || applied.opening !== openings);
+
     if (replaced) setApplied(null);
     if (
       pending !== null &&
@@ -183,16 +193,20 @@ export function useFeedSearchMark(
   // Once the history is drawn, the feed takes its target now and whenever a new one is opened while it stays.
   useEffect(() => {
     if (view === null || !drawn || historyPending) return;
+
     const feedSource = sourceOf(view);
+
     const take = (): void => {
       const taken = feedTargets.take(feedSource, 'place');
       if (taken === null) return;
+
       const next: Applied = {
         mark: markOf(taken),
         target: taken,
         source: sourceKeyOf(feedSource),
         opening: feedTargets.getState().openings,
       };
+
       const { seq } = taken;
       const first = view.entries[0]?.seq;
       if (
@@ -204,32 +218,41 @@ export function useFeedSearchMark(
         setApplied(next);
         return;
       }
+
       setJump({ applied: next, seq, settled: false });
+
       // A failed read keeps the feed (logged by the store): the match is then opened as it is, found or not.
       void feedStore.openAt(seq).then(() => {
         const held = feedStore.getState().view?.entries[0]?.seq;
-        if (held === undefined || held > seq)
+        if (held === undefined || held > seq) {
           setJump((current) =>
             current?.applied === next ? { ...current, settled: true } : current,
           );
+        }
       });
     };
+
     take();
     return feedTargets.subscribe(take);
   }, [feedTargets, feedStore, view, drawn, historyPending]);
 
   const logger = useLogger();
   const logged = useRef<Applied | null>(null);
+
   useEffect(() => {
     if (applied === null) return;
+
     const selector = selectorOf(applied.mark);
+
     const element =
       selector === null
         ? null
         : (containerRef.current?.querySelector<HTMLElement>(selector) ?? null);
+
     if (logged.current !== applied) {
       logged.current = applied;
       const { kind, ...details } = applied.target.opener;
+
       logger.info('feed target opened', {
         opener: kind,
         ...details,
@@ -240,14 +263,19 @@ export function useFeedSearchMark(
       setApplied(null);
       return;
     }
+
     const feed = containerRef.current;
     if (feed === null) return;
+
     // An outline row keeps focus while the panel stays beside the feed; below 768 px the panel closed. The find bar
     // keeps focus in its field on every step.
     const { kind } = applied.target.opener;
+
     const keepsFocus =
       kind === 'find' || (kind === 'outline' && !isMobileViewport());
+
     if (!keepsFocus) element.focus({ preventScroll: true });
+
     return alignInUpperThird(element, feed);
   }, [applied, containerRef, logger]);
 
@@ -268,16 +296,23 @@ export function alignInUpperThird(
 ): () => void {
   const align = () =>
     element.scrollIntoView({ block: 'start', behavior: 'instant' });
+
   align();
   const observer = new ResizeObserver(align);
   observer.observe(feed);
   const gestures = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
   const stop = () => {
     observer.disconnect();
-    for (const gesture of gestures)
+
+    for (const gesture of gestures) {
       window.removeEventListener(gesture, stop, true);
+    }
   };
-  for (const gesture of gestures)
+
+  for (const gesture of gestures) {
     window.addEventListener(gesture, stop, { capture: true, passive: true });
+  }
+
   return stop;
 }

@@ -34,6 +34,7 @@ export function PreviousRuns({
   const now = useNow();
   const headingId = useId();
   const sectionRef = useRef<HTMLElement>(null);
+
   const list = usePagedResource(
     async (cursor) => {
       const { runs, nextCursor } = await trackerApi.runs(taskId, cursor);
@@ -42,6 +43,7 @@ export function PreviousRuns({
     taskId,
     'tracker',
   );
+
   // Reading again starts from the first page and would drop the rows opened after it.
   useReloadOnAnyChange(() => {
     if (!list.loadedMore) list.reload();
@@ -50,11 +52,14 @@ export function PreviousRuns({
   const runs = list.items.filter((run) => run.id !== lastRunId);
   // How many rows stood when "Show more" was pressed: focus goes to the first link after them.
   const shownBefore = useRef<number | null>(null);
+
   useEffect(() => {
     const before = shownBefore.current;
     if (before === null || runs.length <= before) return;
+
     shownBefore.current = null;
     const rows = Array.from(sectionRef.current?.querySelectorAll('li') ?? []);
+
     rows
       .slice(before)
       .map((row) => row.querySelector('a'))
@@ -63,6 +68,7 @@ export function PreviousRuns({
   }, [runs.length]);
 
   if (list.status === 'ready' && runs.length === 0) return null;
+
   return (
     <section
       ref={sectionRef}
@@ -133,13 +139,17 @@ function RunRow({ run, now }: { run: TrackerRun; now: Date }) {
   const format = useFormatter();
   const problem = useRunProblem()(run);
   const { conversation, answer, unread } = run;
+
   const outcome =
     problem ?? (answer === null ? t('noAnswer') : plainLine(answer.text));
+
   const text =
     conversation?.deleted === true
       ? t('chatDeletedMark', { text: outcome })
       : outcome;
+
   const time = formatListTime(format, run.at, now);
+
   const row = (
     <>
       <span className="sr-only">
@@ -171,8 +181,11 @@ function RunRow({ run, now }: { run: TrackerRun; now: Date }) {
       </span>
     </>
   );
-  if (conversation === null || conversation.deleted)
+
+  if (conversation === null || conversation.deleted) {
     return <PlainRow>{row}</PlainRow>;
+  }
+
   return (
     <LinkRow
       href={

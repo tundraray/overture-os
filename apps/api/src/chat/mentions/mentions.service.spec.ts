@@ -36,6 +36,7 @@ function stubLogger(): Logger {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -52,6 +53,7 @@ function service(): MentionsService {
           : undefined,
       ),
   } as unknown as ConversationOperations;
+
   const views = {
     history: () =>
       Promise.resolve([
@@ -70,12 +72,14 @@ function service(): MentionsService {
         },
       ] satisfies AgentHistoryEntry[]),
   } as unknown as ViewOperations;
+
   const documents = {
     findInNotepad: (_scope: unknown, id: number) =>
       Promise.resolve(
         id === 7 ? { title: 'Secret doc', text: SECRET } : undefined,
       ),
   } as unknown as DocumentsRepository;
+
   const trackerTasks = {
     findListed: (id: string, ownerId: string) =>
       Promise.resolve(
@@ -110,6 +114,7 @@ function service(): MentionsService {
           : undefined,
       ),
   } as unknown as TrackerTasksRepository;
+
   const taskReader = {
     read: (rows: readonly TrackerTaskListRow[]) =>
       Promise.resolve(
@@ -121,10 +126,12 @@ function service(): MentionsService {
         })),
       ),
   } as unknown as TaskReader;
+
   const files = {
     maxFileMb: () => Promise.resolve(10),
     upload: vi.fn(),
   } as unknown as ConversationFiles;
+
   return new MentionsService(
     views,
     conversationOps,
@@ -190,6 +197,7 @@ describe('MentionsService.snapshots: the owner check', () => {
     const { mentions, files } = await service().snapshots(ANNA, [ref]);
     const [mention] = mentions;
     expect(files).toEqual([]);
+
     if (title === null) {
       expect(mention).toEqual({
         ...ref,
@@ -197,8 +205,10 @@ describe('MentionsService.snapshots: the owner check', () => {
         text: null,
         fileId: null,
       });
+
       return;
     }
+
     expect(mention).toMatchObject({ ...ref, title, fileId: null });
     expect(mention?.text).toContain(SECRET);
   });

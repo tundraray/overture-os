@@ -49,9 +49,12 @@ function nextSelection(
     const range = order.slice(Math.min(from, to), Math.max(from, to) + 1);
     return { ids: new Set([...ids, ...range]), anchor: entryId };
   }
+
   const next = new Set(ids);
-  if (next.delete(entryId))
+  if (next.delete(entryId)) {
     return { ids: next, anchor: anchor === entryId ? null : anchor };
+  }
+
   next.add(entryId);
   return { ids: next, anchor: entryId };
 }
@@ -80,6 +83,7 @@ export function HistorySelectionProvider({
   const sendButtonRef = useRef<HTMLButtonElement>(null);
   const [selection, setSelection] = useState(NO_SELECTION);
   const [messaging, showMessage] = useState<MessageRecipients | null>(null);
+
   const session = useMemo(
     () => ({ selection, setSelection, showMessage, rootRef, sendButtonRef }),
     [selection],
@@ -98,8 +102,10 @@ export function HistorySelectionProvider({
             if (
               !root ||
               root.closest('[data-slot="sidebar-inner"][inert], [hidden]')
-            )
+            ) {
               return focusFallback();
+            }
+
             return sendButtonRef.current ?? focusTargetAmong(root, ids);
           },
         })}
@@ -126,21 +132,28 @@ export function HistorySelection({
   ) => ReactNode;
 }) {
   const session = useContext(SelectionContext);
-  if (!session)
+  if (!session) {
     throw new Error('HistorySelection requires HistorySelectionProvider');
+  }
+
   const { rootRef, sendButtonRef, selection, setSelection, showMessage } =
     session;
+
   const listed = (groups ?? []).flatMap((group) => group.entries);
   // A row gone from the list — deleted, or archived on another device — leaves the selection.
   const selectedEntries = listed.filter((entry) => selection.ids.has(entry.id));
+
   useEffect(() => {
     if (!groups) return;
+
     const listedIds = new Set(
       groups.flatMap((group) => group.entries.map((entry) => entry.id)),
     );
+
     setSelection((current) => {
       const remaining = [...current.ids].filter((id) => listedIds.has(id));
       if (remaining.length === current.ids.size) return current;
+
       const ids = new Set(remaining);
       return {
         ids,
@@ -149,6 +162,7 @@ export function HistorySelection({
       };
     });
   }, [groups, setSelection]);
+
   const select = (entryId: string, mode: 'toggle' | 'range'): void =>
     setSelection((current) =>
       nextSelection(

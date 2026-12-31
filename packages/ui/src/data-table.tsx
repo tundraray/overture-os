@@ -44,6 +44,7 @@ import { cn } from './utils';
 
 /** Matches `--duration-fast`, the collapse of a row that left. */
 const LEAVE_MS = 150;
+
 const SKELETON_WIDTHS = [
   'w-3/4',
   'w-1/2',
@@ -52,6 +53,7 @@ const SKELETON_WIDTHS = [
   'w-2/5',
   'w-3/5',
 ] as const;
+
 /** A row's expand button is skipped: focus after a departure goes to the row's link or action. */
 const FOCUSABLE = 'a[href], button:not(:disabled):not([data-row-expand])';
 
@@ -158,18 +160,21 @@ export function resourceTableState<T>(
   loadFailedText: string,
   toReady?: (data: T) => Omit<ReadyState, 'status'>,
 ): DataTableState {
-  if (resource.status === 'error')
+  if (resource.status === 'error') {
     return {
       status: 'error',
       message: loadFailedText,
       onRetry: resource.reload,
     };
+  }
   if (
     resource.status === 'loading' ||
     resource.data === undefined ||
     toReady === undefined
-  )
+  ) {
     return { status: 'loading' };
+  }
+
   return { status: 'ready', ...toReady(resource.data) };
 }
 
@@ -232,10 +237,12 @@ function rowsThatLeft(
   const staying = new Set(after.map((row) => row.key));
   const left: Leaving[] = [];
   let afterKey: string | null = null;
+
   for (const row of before) {
     if (staying.has(row.key)) afterKey = row.key;
     else left.push({ row, afterKey });
   }
+
   return left;
 }
 
@@ -246,21 +253,28 @@ function departureOf(
 ): Departure {
   const staying = new Set(after.map((row) => row.key));
   const index = before.findIndex((row) => row.key === first.row.key);
+
   const nextKey =
     before.slice(index + 1).find((row) => staying.has(row.key))?.key ?? null;
+
   return { nextKey, previousKey: first.afterKey };
 }
 
 function nextShown(shown: Shown, rows: readonly DataTableRow[]): Shown {
-  if (shown.rows === NO_ROWS || rows === NO_ROWS)
+  if (shown.rows === NO_ROWS || rows === NO_ROWS) {
     return { rows, leaving: [], departure: null };
+  }
+
   const left = rowsThatLeft(shown.rows, rows);
   // A row that is back while it still collapses is shown once, as the row it is now.
   const back = new Set(rows.map((row) => row.key));
+
   const stillLeaving = shown.leaving.some((entry) => back.has(entry.row.key))
     ? shown.leaving.filter((entry) => !back.has(entry.row.key))
     : shown.leaving;
+
   if (left.length === 0) return { ...shown, rows, leaving: stillLeaving };
+
   const leaving = prefersReducedMotion() ? [] : [...stillLeaving, ...left];
   return { rows, leaving, departure: departureOf(shown.rows, rows, left[0]) };
 }
@@ -268,13 +282,16 @@ function nextShown(shown: Shown, rows: readonly DataTableRow[]): Shown {
 /** The rows in display order, with the rows that are collapsing still in their places. */
 function displayRows(shown: Shown): { row: DataTableRow; leaving: boolean }[] {
   const display = shown.rows.map((row) => ({ row, leaving: false }));
+
   for (const { row, afterKey } of shown.leaving) {
     const index =
       afterKey === null
         ? -1
         : display.findIndex((entry) => entry.row.key === afterKey);
+
     display.splice(index + 1, 0, { row, leaving: true });
   }
+
   return display;
 }
 
@@ -286,6 +303,7 @@ export function focusTableRow(root: HTMLElement, key: string): boolean {
   const rows = root.querySelectorAll<HTMLElement>(
     `[data-row-key="${CSS.escape(key)}"]:not([data-leaving])`,
   );
+
   return Array.from(rows).some((row) => {
     const target = row.querySelector<HTMLElement>(FOCUSABLE);
     target?.focus();
@@ -302,13 +320,18 @@ function moveFocusAfterDeparture(
   logger: AppLogger,
 ): void {
   const active = document.activeElement;
+
   const lost =
     active === null ||
     active === document.body ||
     active.closest('[data-leaving]') !== null;
+
   if (!lost) return;
-  for (const key of [nextKey, previousKey])
+
+  for (const key of [nextKey, previousKey]) {
     if (key !== null && root !== null && focusTableRow(root, key)) return;
+  }
+
   focusShellTarget('page-title', logger);
 }
 
@@ -325,36 +348,43 @@ export function DataTable({
 }: DataTableProps) {
   const logger = useLogger();
   const rows = state.status === 'ready' ? state.rows : NO_ROWS;
+
   const [shown, setShown] = useState<Shown>({
     rows,
     leaving: [],
     departure: null,
   });
+
   if (shown.rows !== rows) setShown(nextShown(shown, rows));
 
   const rootRef = useRef<HTMLDivElement>(null);
   const { departure, leaving } = shown;
 
   useLayoutEffect(() => {
-    if (departure !== null)
+    if (departure !== null) {
       moveFocusAfterDeparture(rootRef.current, departure, logger);
+    }
   }, [departure, logger]);
 
   useEffect(() => {
     if (leaving.length === 0) return;
+
     const timer = window.setTimeout(
       () => setShown((current) => ({ ...current, leaving: [] })),
       LEAVE_MS,
     );
+
     return () => window.clearTimeout(timer);
   }, [leaving]);
 
-  if (state.status === 'loading')
+  if (state.status === 'loading') {
     return (
       <LoadingTable caption={caption} columns={columns} twoLines={twoLines} />
     );
-  if (state.status === 'error')
+  }
+  if (state.status === 'error') {
     return <LoadError message={state.message} onRetry={state.onRetry} />;
+  }
   if (
     state.rows.length === 0 &&
     state.noMatches === undefined &&
@@ -366,7 +396,9 @@ export function DataTable({
   const hasActions = state.rows.some(
     (row) => row.actions !== undefined && row.actions.length > 0,
   );
+
   const columnCount = columns.length + (hasActions ? 1 : 0);
+
   // A result line is as wide as the visible block (`100cqw`), so it wraps there instead of scrolling with the table.
   const hasResult = [...state.rows, ...leaving.map((entry) => entry.row)].some(
     (row) => row.result !== undefined,
@@ -438,12 +470,14 @@ function TwoLineRows({
   rows: readonly DataTableRow[];
   noMatches: string | undefined;
 }) {
-  if (rows.length === 0)
+  if (rows.length === 0) {
     return (
       <p className="py-2 text-ui text-muted-foreground @[45rem]:hidden">
         {noMatches}
       </p>
     );
+  }
+
   return (
     <ul
       aria-label={caption}
@@ -518,6 +552,7 @@ export function RecordAvatar({ Icon }: { Icon: LucideIcon }) {
 /** 8 px between cells, 12 px from the table's edges. */
 const headClass =
   'h-8 px-2 text-caption font-medium text-muted-foreground first:pl-3 last:pr-3';
+
 const cellClass = 'px-2 py-0 align-middle first:pl-3 last:pr-3';
 
 const alignClass = (column: DataTableColumn | undefined): string | undefined =>
@@ -620,17 +655,21 @@ function RowGroup({
   const t = useTranslations('admin.table');
   const [expanded, setExpanded] = useState(false);
   const textId = useId();
+
   const interactive =
     row.href !== undefined ||
     (row.actions !== undefined && row.actions.length > 0);
+
   const groupProps = {
     'data-row-key': row.key,
     'data-leaving': leaving ? '' : undefined,
     'aria-hidden': leaving ? true : undefined,
     inert: leaving,
   };
+
   const rowClass =
     'group/row h-9 border-border transition-[height] duration-(--duration-fast) hover:bg-transparent data-leaving:h-0 touch:h-10 touch:data-leaving:h-0';
+
   const columnCount = columns.length + (withActions ? 1 : 0);
   const lineUnder = row.result !== undefined || row.error !== undefined;
   const open = expanded && row.text !== undefined;
@@ -1062,6 +1101,7 @@ function LoadMore({ onLoadMore, loading, error }: DataTableMore) {
       </div>
     );
   }
+
   return (
     <div className="flex justify-center py-2">
       <Button

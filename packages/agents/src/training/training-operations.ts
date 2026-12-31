@@ -90,6 +90,7 @@ export class TrainingOperations {
     const { ownerId, agentId, baseVersion, capUsd } = request;
     const startedAt = Date.now();
     const result = await this.trainingStart(request);
+
     this.logger.info('agents.training.start answered', {
       ownerId,
       agentId,
@@ -99,6 +100,7 @@ export class TrainingOperations {
       ...result,
       durationMs: Date.now() - startedAt,
     });
+
     return result;
   }
 
@@ -124,16 +126,20 @@ export class TrainingOperations {
       agentId,
       pastTasks,
     );
-    if (tasks.baseReplays.length < ASSESSED_TASKS_MIN)
+
+    if (tasks.baseReplays.length < ASSESSED_TASKS_MIN) {
       return { kind: 'no_past_tasks' };
+    }
 
     const resolution = await this.starts.resolve(
       ownerId,
       { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
       null,
     );
-    if (resolution.kind === 'refused')
+
+    if (resolution.kind === 'refused') {
       return { kind: 'refused', reason: resolution.reason };
+    }
 
     const created = await this.starts.createAgent({
       task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
@@ -150,11 +156,13 @@ export class TrainingOperations {
           ownerId,
           title,
         );
+
         await this.sessionTaskRows.write(trainingId, {
           written: POOL_TASKS,
           deleted: [],
           lastNumber: POOL_TASKS.length,
         });
+
         await this.trainingRows.insert({
           id: trainingId,
           agentId,
@@ -164,6 +172,7 @@ export class TrainingOperations {
           baseReplays: tasks.baseReplays,
           roundEnds: [null],
         });
+
         await this.audit({
           kind: 'training_start',
           actor: ownerId,
@@ -174,6 +183,7 @@ export class TrainingOperations {
         });
       },
     });
+
     if (created !== null) {
       this.logger.info('training started', {
         ownerId,
@@ -186,15 +196,20 @@ export class TrainingOperations {
         failedTasks: tasks.failed,
         reAskedTasks: tasks.reAsked,
       });
+
       return { kind: 'started', trainingId: created.agentId };
     }
+
     const running = (await this.trainingRows.unfinishedOf(agentId)).find(
       (row) => row.description === null,
     );
-    if (running === undefined)
+
+    if (running === undefined) {
       throw new Error(
         `The trainer key of agent ${agentId} is taken, but no training of it runs`,
       );
+    }
+
     return { kind: 'running', trainingId: running.id };
   }
 }

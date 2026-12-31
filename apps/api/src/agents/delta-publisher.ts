@@ -47,6 +47,7 @@ export class DeltaPublisher implements OnModuleDestroy {
       delta.kind === 'tool_args'
         ? `${delta.agentId}:${delta.kind}:${delta.callId}`
         : `${delta.agentId}:${delta.kind}`;
+
     const window = this.windows.get(key);
     if (window === undefined || delta.offset === 0) {
       window?.cancel();
@@ -54,6 +55,7 @@ export class DeltaPublisher implements OnModuleDestroy {
       this.openWindow(key);
       return;
     }
+
     window.pending =
       window.pending === null
         ? delta
@@ -67,9 +69,11 @@ export class DeltaPublisher implements OnModuleDestroy {
 
   private openWindow(key: string): void {
     const window: AgentWindow = { pending: null, cancel: () => {} };
+
     window.cancel = this.deps.clock.setTimer(COALESCE_MS, () =>
       this.closeWindow(key, window),
     );
+
     this.windows.set(key, window);
   }
 
@@ -79,6 +83,7 @@ export class DeltaPublisher implements OnModuleDestroy {
       this.windows.delete(key);
       return;
     }
+
     this.send(window.pending);
     this.openWindow(key);
   }
@@ -86,6 +91,7 @@ export class DeltaPublisher implements OnModuleDestroy {
   private send(delta: TextDelta): void {
     const parts = notifyParts(delta);
     if (parts.length === 0) return;
+
     this.sending = this.sending
       .then(async () => {
         for (const part of parts) await this.deps.notify(part);
@@ -114,11 +120,13 @@ function notifyParts(delta: TextDelta): TextDelta[] {
     offset: delta.offset + delta.text.length,
     text: '',
   });
+
   const budget = MAX_PAYLOAD_BYTES - envelopeBytes;
   const parts: TextDelta[] = [];
   let offset = delta.offset;
   let piece = '';
   let pieceBytes = 0;
+
   for (const char of delta.text) {
     // The bytes the character takes inside a JSON string, escapes included.
     const charBytes = jsonBytes(char) - 2;
@@ -128,9 +136,11 @@ function notifyParts(delta: TextDelta): TextDelta[] {
       piece = '';
       pieceBytes = 0;
     }
+
     piece += char;
     pieceBytes += charBytes;
   }
+
   parts.push({ ...delta, offset, text: piece });
   return parts;
 }

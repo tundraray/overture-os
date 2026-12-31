@@ -34,6 +34,7 @@ const SearchCursorSchema = z.strictObject({
   i: z.string().min(1),
   l: z.literal(true).optional(),
 });
+
 type SearchCursor = z.infer<typeof SearchCursorSchema>;
 
 function toMatch(row: ConversationSearchRow): ConversationMatch {
@@ -90,6 +91,7 @@ export class ConversationSearchService {
         : decodeCursor(cursor, SearchCursorSchema, () =>
             httpError('INVALID_CURSOR'),
           );
+
     const input: ConversationSearchInput = {
       ownerId,
       query: q,
@@ -99,18 +101,22 @@ export class ConversationSearchService {
       archived: archived === 'true',
       threadId,
     };
+
     const { rows, loose } = await strictThenLoose(
       input,
       position === undefined,
       (attempt) => this.rows.search(attempt),
     );
-    if (loose)
+
+    if (loose) {
       this.logger.info('search answered by the loose query', {
         ownerId,
         loose: true,
         hasCursor: position !== undefined,
         count: Math.min(rows.length, SEARCH_PAGE_SIZE),
       });
+    }
+
     const { page, nextCursor } = pageOf(
       rows,
       SEARCH_PAGE_SIZE,
@@ -121,6 +127,7 @@ export class ConversationSearchService {
           ...(loose ? { l: true } : {}),
         }) satisfies SearchCursor,
     );
+
     return {
       matches: page.map(toMatch),
       nextCursor,

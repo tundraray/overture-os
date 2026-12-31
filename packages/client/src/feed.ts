@@ -63,6 +63,7 @@ export function createThreadFeed(
     switch (event.type) {
       case 'ready':
         if (feed.hasHistory()) feed.load();
+
         return;
       case 'change': {
         const { threadId: target, kind, agentId } = event.data;
@@ -70,6 +71,7 @@ export function createThreadFeed(
         if (kind === 'entries' && agentId !== threadId) return;
         if (kind === 'deleted') feed.deleted();
         else feed.load();
+
         return;
       }
       case 'delta':
@@ -115,6 +117,7 @@ export function turnTimes(
   let start: number | undefined;
   let firstToken: string | null | undefined;
   let last: number | undefined;
+
   for (const [index, entry] of entries.entries()) {
     if (
       entry.kind === 'task' ||
@@ -127,6 +130,7 @@ export function turnTimes(
           ? (entry.content.sentAt ?? entry.createdAt)
           : entry.createdAt,
       );
+
       firstToken = undefined;
       last = undefined;
       continue;
@@ -137,9 +141,12 @@ export function turnTimes(
     if (firstToken === undefined) firstToken = entry.content.firstTokenAt;
     if (!endsTurn(entry)) continue;
     if (last !== undefined) times.delete(last);
+
     const next = entries[index + 1];
     if (next?.kind === 'event' && STOP_EVENTS.has(next.content.event)) continue;
+
     last = entry.seq;
+
     times.set(entry.seq, {
       streamStartTime: start,
       ...(firstToken === null
@@ -148,6 +155,7 @@ export function turnTimes(
       totalStreamTime: Date.parse(entry.createdAt) - start,
     });
   }
+
   return times;
 }
 

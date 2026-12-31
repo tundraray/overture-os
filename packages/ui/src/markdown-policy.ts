@@ -12,6 +12,7 @@ export function linkPolicy(url: string | undefined): LinkPolicy {
   if (href === undefined) return { kind: 'unsafe' };
   if (href.startsWith('#')) return { kind: 'fragment', href };
   if (href.toLowerCase().startsWith('mailto:')) return { kind: 'mail', href };
+
   return { kind: 'new-tab', href };
 }
 

@@ -36,10 +36,12 @@ export class ScriptChanges {
   async after(text: string, run: CallKey): Promise<string> {
     const calls = await this.changesOf(run);
     if (calls.length === 0) return text;
+
     const list = [
       'External changes of this script:',
       ...calls.map((call) => this.lineOf(call)),
     ].join('\n');
+
     return text === '' ? list : `${text}\n\n${list}`;
   }
 
@@ -62,13 +64,17 @@ export class ScriptChanges {
               },
             ],
     );
+
     if (calls.length === 0) return [];
+
     const tools = await this.registry.declaredMcpTools([
       ...new Set(calls.map(({ server }) => server)),
     ]);
+
     const reading = new Set(
       tools.flatMap(({ name, mcp }) => (mcp.readOnly ? [name] : [])),
     );
+
     return calls.filter(
       ({ server, tool }) => !reading.has(mcpToolName(server, tool)),
     );
@@ -77,9 +83,11 @@ export class ScriptChanges {
   private lineOf(call: ChangingCall): string {
     const reason =
       call.refusalReason === null ? '' : ` (${call.refusalReason})`;
+
     const named = actionArguments(call, this.mask)
       .target.map(({ name, value }) => `${name}=${value}`)
       .join(', ');
+
     return `- ${call.outcome}${reason}, ${mcpToolName(call.server, call.tool)}${named === '' ? '' : `: ${named}`}`;
   }
 }

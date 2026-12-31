@@ -24,13 +24,17 @@ export const storableText = (text: string): string =>
  */
 export function holdsNul(value: unknown): boolean {
   const pending = [value];
+
   while (pending.length > 0) {
     const next = pending.pop();
     if (typeof next === 'string' && next.includes('\u0000')) return true;
-    if (typeof next === 'object' && next !== null)
-      for (const [key, nested] of Object.entries(next))
+    if (typeof next === 'object' && next !== null) {
+      for (const [key, nested] of Object.entries(next)) {
         pending.push(key, nested);
+      }
+    }
   }
+
   return false;
 }
 
@@ -54,6 +58,7 @@ export const storableJson = (value: unknown): string =>
     /\\(?:u0000|(ud[89a-f][0-9a-f]{2})|.)/g,
     (escape, loneSurrogate?: string) => {
       if (loneSurrogate !== undefined) return '\uFFFD';
+
       return escape === '\\u0000' ? '' : escape;
     },
   );

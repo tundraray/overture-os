@@ -49,22 +49,27 @@ export class ReadWorkTool implements OnModuleInit {
       execute: async ({ args: { link }, caller, callId }) => {
         const startedAt = Date.now();
         const { ownerId, agentId, attendance } = caller;
+
         const reading = await this.details.read({
           ownerId,
           trackerTaskId: trackerTaskIdOf(attendance),
           link,
         });
+
         const call = { ownerId, agentId, callId };
         if (reading === null) {
           this.logger.info('work item refused', {
             ...call,
             durationMs: Date.now() - startedAt,
           });
+
           return refused(
             `There is no such work item. Take the link from ${LIST_WORK_TOOL}.`,
           );
         }
+
         const text = workReadingText(reading);
+
         this.logger.info('work item read', {
           ...call,
           ...(reading.kind === 'item'
@@ -81,6 +86,7 @@ export class ReadWorkTool implements OnModuleInit {
           durationMs: Date.now() - startedAt,
           textChars: text.length,
         });
+
         return done(text);
       },
     };

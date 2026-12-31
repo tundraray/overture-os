@@ -22,12 +22,12 @@ const FORM_SECTIONS_MAX = 3;
 const FORM_SECTION_TITLE_MAX_LENGTH = 40;
 export const FORM_FIELD_LABEL_MAX_LENGTH = 60;
 export const FORM_FIELD_HINT_MAX_LENGTH = 200;
-export const FORM_TEXT_MAX_LENGTH = 2_000;
-export const FORM_MULTILINE_MAX_LENGTH = 4_000;
+export const FORM_TEXT_MAX_LENGTH = 2000;
+export const FORM_MULTILINE_MAX_LENGTH = 4000;
 const FORM_UNIT_MAX_LENGTH = 8;
 const FORM_SELECT_OPTIONS_MIN = 2;
 export const FORM_SELECT_OPTIONS_MAX = 50;
-export const FORM_OTHER_MAX_LENGTH = 2_000;
+export const FORM_OTHER_MAX_LENGTH = 2000;
 
 const FormIdSchema = z
   .string()
@@ -36,11 +36,13 @@ const FormIdSchema = z
   // Drafts and answers are objects by id, where such a name is found without being set.
   .refine((id) => !(id in Object.prototype), 'reserved name, take another id')
   .describe('Unique within the whole form');
+
 const HeaderSchema = z
   .string()
   .min(1)
   .max(FORM_STEP_HEADER_MAX_LENGTH)
   .describe('A one- or two-word label of the step');
+
 const DescriptionSchema = z.string().min(1).max(FORM_DESCRIPTION_MAX_LENGTH);
 const SelectedCountSchema = z.number().int().min(1);
 
@@ -121,10 +123,12 @@ export function fieldSettings<
   Format extends z.ZodType,
 >(b: FieldBounds<Required, Flag, Format>) {
   const base = { hint: b.hint, required: b.required };
+
   const dateBound = z
     .string()
     .optional()
     .describe('YYYY-MM-DD, or YYYY-MM-DDTHH:mm with time');
+
   return {
     base,
     text: {
@@ -214,6 +218,7 @@ const FieldSchema = z.discriminatedUnion('kind', [
     default: z.boolean().optional(),
   }),
 ]);
+
 export type FormField = z.infer<typeof FieldSchema>;
 
 const FieldsStepSchema = z.strictObject({
@@ -236,6 +241,7 @@ const FormStepSchema = z.discriminatedUnion('kind', [
   ChoiceStepSchema,
   FieldsStepSchema,
 ]);
+
 export type FormStep = z.infer<typeof FormStepSchema>;
 export type ChoiceStep = z.infer<typeof ChoiceStepSchema>;
 export type FieldsStep = z.infer<typeof FieldsStepSchema>;
@@ -260,6 +266,7 @@ const FormValueSchema = z.union([
   z.array(z.string()),
   z.null(),
 ]);
+
 export type FormValue = z.infer<typeof FormValueSchema>;
 
 /**
@@ -285,6 +292,7 @@ const FormViolationKindSchema = z.enum([
   'selection_count',
   'multiple_not_allowed',
 ]);
+
 export type FormViolationKind = z.infer<typeof FormViolationKindSchema>;
 
 /** One violation: the id of the step or field it belongs to, and its kind. */
@@ -308,6 +316,7 @@ export function isFormValueEmpty(
 
 function validDate(value: string, withTime: boolean): boolean {
   if (!(withTime ? DATE_TIME_PATTERN : DATE_PATTERN).test(value)) return false;
+
   const date = new Date(withTime ? `${value}:00Z` : `${value}T00:00:00Z`);
   return (
     !Number.isNaN(date.getTime()) &&
@@ -338,13 +347,16 @@ function selectionViolation(
 ): FormViolationKind | null {
   if (new Set(labels).size !== labels.length) return 'wrong_type';
   if (labels.some((label) => !options.includes(label))) return 'unknown_option';
+
   const count = labels.length + (limits.other ? 1 : 0);
   if (!limits.multi) return count > 1 ? 'multiple_not_allowed' : null;
   if (
     count < (limits.minSelected ?? 1) ||
     count > (limits.maxSelected ?? Number.POSITIVE_INFINITY)
-  )
+  ) {
     return 'selection_count';
+  }
+
   return null;
 }
 
@@ -357,28 +369,36 @@ function fieldValueViolation(
     case 'text':
     case 'multiline': {
       if (typeof value !== 'string') return 'wrong_type';
+
       const max =
         field.maxLength ??
         (field.kind === 'text'
           ? FORM_TEXT_MAX_LENGTH
           : FORM_MULTILINE_MAX_LENGTH);
+
       const min = field.kind === 'text' ? (field.minLength ?? 0) : 0;
       if (value.length < min || value.length > max) return 'out_of_range';
-      if (field.kind === 'text' && field.format === 'email')
+      if (field.kind === 'text' && field.format === 'email') {
         return EMAIL_PATTERN.test(value) ? null : 'bad_format';
-      if (field.kind === 'text' && field.format === 'url')
+      }
+      if (field.kind === 'text' && field.format === 'url') {
         return validUrl(value) ? null : 'bad_format';
+      }
+
       return null;
     }
     case 'number':
-      if (typeof value !== 'number' || !Number.isFinite(value))
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
         return 'wrong_type';
+      }
       if (field.integer && !Number.isInteger(value)) return 'not_integer';
       if (
         (field.min !== undefined && value < field.min) ||
         (field.max !== undefined && value > field.max)
-      )
+      ) {
         return 'out_of_range';
+      }
+
       return null;
     case 'date':
       if (typeof value !== 'string') return 'wrong_type';
@@ -387,11 +407,14 @@ function fieldValueViolation(
       if (
         (field.min !== undefined && value < field.min) ||
         (field.max !== undefined && value > field.max)
-      )
+      ) {
         return 'out_of_range';
+      }
+
       return null;
     case 'select':
       if (!Array.isArray(value)) return 'wrong_type';
+
       return selectionViolation(value, field.options, {
         multi: field.multi,
         minSelected: field.minSelected,
@@ -408,6 +431,7 @@ function fieldViolation(
   value: FormValue | undefined,
 ): FormViolationKind | null {
   if (isFormValueEmpty(value)) return field.required ? 'required' : null;
+
   return fieldValueViolation(field, value);
 }
 
@@ -418,8 +442,10 @@ function choiceViolation(
 ): FormViolationKind | null {
   if (other !== undefined && !step.allowOther) return 'unknown_id';
   if (isFormValueEmpty(value) && other === undefined) return null;
+
   const labels = isFormValueEmpty(value) ? [] : value;
   if (!Array.isArray(labels)) return 'wrong_type';
+
   return selectionViolation(
     labels,
     step.options.map((option) => option.label),
@@ -441,27 +467,40 @@ export function formViolations(
   answers: FormAnswers,
 ): FormViolation[] {
   const violations: FormViolation[] = [];
+
   const add = (id: string, kind: FormViolationKind | null) => {
     if (kind !== null) violations.push({ id, kind });
   };
+
   const fields = formFields(form);
   const choices = form.steps.filter((step) => step.kind === 'choice');
+
   const known = new Set([
     ...fields.map((field) => field.id),
     ...choices.map((step) => step.id),
   ]);
+
   const choiceIds = new Set(choices.map((step) => step.id));
-  for (const id of Object.keys(answers.values))
+
+  for (const id of Object.keys(answers.values)) {
     if (!known.has(id)) add(id, 'unknown_id');
-  for (const id of Object.keys(answers.other))
+  }
+
+  for (const id of Object.keys(answers.other)) {
     if (!choiceIds.has(id)) add(id, 'unknown_id');
-  for (const step of choices)
+  }
+
+  for (const step of choices) {
     add(
       step.id,
       choiceViolation(step, answers.values[step.id], answers.other[step.id]),
     );
-  for (const field of fields)
+  }
+
+  for (const field of fields) {
     add(field.id, fieldViolation(field, answers.values[field.id]));
+  }
+
   return violations;
 }
 
@@ -471,32 +510,41 @@ function formIssues(form: z.infer<typeof FormShapeSchema>): {
   readonly message: string;
 }[] {
   const issues: { path: (string | number)[]; message: string }[] = [];
+
   const ids = [
     ...form.steps.map((step) => step.id),
     ...formFields(form).map((field) => field.id),
   ];
-  if (new Set(ids).size !== ids.length)
+
+  if (new Set(ids).size !== ids.length) {
     issues.push({ path: ['steps'], message: 'ids of steps and fields repeat' });
-  if (formFields(form).length > FORM_FIELDS_MAX)
+  }
+  if (formFields(form).length > FORM_FIELDS_MAX) {
     issues.push({
       path: ['steps'],
       message: `at most ${FORM_FIELDS_MAX} fields in the whole form`,
     });
+  }
+
   for (const [stepIndex, step] of form.steps.entries()) {
     if (step.kind === 'choice') {
       const labels = step.options.map((option) => option.label);
-      if (new Set(labels).size !== labels.length)
+      if (new Set(labels).size !== labels.length) {
         issues.push({
           path: ['steps', stepIndex, 'options'],
           message: 'option labels repeat',
         });
-      if (boundsCrossed(step.minSelected, step.maxSelected))
+      }
+      if (boundsCrossed(step.minSelected, step.maxSelected)) {
         issues.push({
           path: ['steps', stepIndex, 'minSelected'],
           message: 'minSelected is above maxSelected',
         });
+      }
+
       continue;
     }
+
     for (const [sectionIndex, section] of step.sections.entries()) {
       for (const [fieldIndex, field] of section.fields.entries()) {
         const path = [
@@ -507,12 +555,14 @@ function formIssues(form: z.infer<typeof FormShapeSchema>): {
           'fields',
           fieldIndex,
         ];
+
         issues.push(
           ...fieldIssues(field).map((message) => ({ path, message })),
         );
       }
     }
   }
+
   return issues;
 }
 
@@ -523,15 +573,22 @@ function boundsCrossed(min: number | undefined, max: number | undefined) {
 /** What is wrong with one field's own settings: crossed bounds, repeated options, a default the field refuses. */
 function fieldIssues(field: FormField): string[] {
   const issues: string[] = [];
-  if (field.kind === 'text' && boundsCrossed(field.minLength, field.maxLength))
+  if (
+    field.kind === 'text' &&
+    boundsCrossed(field.minLength, field.maxLength)
+  ) {
     issues.push('minLength is above maxLength');
-  if (field.kind === 'number' && boundsCrossed(field.min, field.max))
+  }
+  if (field.kind === 'number' && boundsCrossed(field.min, field.max)) {
     issues.push('min is above max');
+  }
   if (field.kind === 'select') {
-    if (new Set(field.options).size !== field.options.length)
+    if (new Set(field.options).size !== field.options.length) {
       issues.push('options repeat');
-    if (boundsCrossed(field.minSelected, field.maxSelected))
+    }
+    if (boundsCrossed(field.minSelected, field.maxSelected)) {
       issues.push('minSelected is above maxSelected');
+    }
   }
   if (field.kind === 'date') {
     const format = field.withTime ? 'YYYY-MM-DDTHH:mm' : 'YYYY-MM-DD';
@@ -539,19 +596,22 @@ function fieldIssues(field: FormField): string[] {
       [field.min, field.max].some(
         (bound) => bound !== undefined && !validDate(bound, field.withTime),
       )
-    )
+    ) {
       issues.push(`min and max are dates ${format}`);
+    }
     if (
       field.min !== undefined &&
       field.max !== undefined &&
       field.min > field.max
-    )
+    ) {
       issues.push('min is after max');
+    }
   }
   if (field.default !== undefined && !isFormValueEmpty(field.default)) {
     const kind = fieldValueViolation(field, field.default);
     if (kind !== null) issues.push(`default: ${kind}`);
   }
+
   return issues;
 }
 
@@ -566,7 +626,8 @@ const FormShapeSchema = z.strictObject({
 
 /** The form, closed: ids unique across steps and fields, at most twelve fields, consistent bounds and defaults. */
 export const FormSchema = FormShapeSchema.superRefine((form, ctx) => {
-  for (const issue of formIssues(form))
+  for (const issue of formIssues(form)) {
     ctx.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+  }
 });
 export type Form = z.infer<typeof FormSchema>;

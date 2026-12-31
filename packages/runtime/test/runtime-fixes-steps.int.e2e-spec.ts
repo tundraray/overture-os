@@ -52,8 +52,10 @@ async function taskSeen(db: Db, taskId: string): Promise<TaskSeen> {
            (SELECT count(*)::int FROM app.runtime_inbox i
              WHERE i.recipient_id = t.task_id AND i.kind = ${INTERRUPT_KIND}) AS "interruptMessages"
       FROM app.runtime_tasks t WHERE t.task_id = ${taskId}`);
+
   const [row] = rows;
   if (row === undefined) throw new Error(`task ${taskId} has no row`);
+
   return row;
 }
 
@@ -76,8 +78,10 @@ function heldTaskHandler(
     type,
     inputSchema: z.record(z.string(), z.unknown()),
     async step(ctx: StepContext): Promise<StepResult> {
-      if (ctx.messages.some((message) => message.kind === INTERRUPT_KIND))
+      if (ctx.messages.some((message) => message.kind === INTERRUPT_KIND)) {
         return { outcome: 'wait' };
+      }
+
       await gates.of(ctx.taskId).pass(DEAF_SIGNAL);
       return {
         outcome: 'complete',
@@ -114,19 +118,25 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
       // Row A - Given: a hook that reads the task row in its call and writes its own row; a task held in its step
       const orderingType = uniqueType('int4-ordering');
       const orderingGates = createGateBook();
+
       const ordering = await createRuntimeHarness({
         handlers: [heldTaskHandler(orderingType, orderingGates)],
       });
+
       const hookName = `test.int4-hook-${orderingType}`;
       const calls: { input: TaskInterruptHookInput; seen: TaskSeen }[] = [];
+
       ordering.interruptHooks.register(hookName, async (input) => {
         calls.push({
           input,
           seen: await taskSeen(ordering.runtimeDb, input.taskId),
         });
+
         await writeHookRow(ordering.runtimeDb, input.taskId);
       });
+
       let orderingTaskId: string | undefined;
+
       try {
         const { taskId, attemptBefore } = await heldTask(
           ordering,
@@ -134,6 +144,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
           ownerId,
           orderingGates,
         );
+
         orderingTaskId = taskId;
 
         // When: the task is interrupted
@@ -155,6 +166,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
             },
           },
         ]);
+
         // Then: its row is committed with the interrupt
         expect((await handlerRowsOf([taskId])).map((row) => row.note)).toEqual([
           HOOK_NOTE,
@@ -162,6 +174,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
 
         // When: the held step answers late; Then: the fence rejects it, and only the hook's row is there
         orderingGates.of(taskId).open();
+
         await waitFor(
           async () =>
             ordering.logs.filter(
@@ -173,6 +186,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
           (records) => records.length === 1,
           'the late step result to be rejected',
         );
+
         expect((await handlerRowsOf([taskId])).map((row) => row.note)).toEqual([
           HOOK_NOTE,
         ]);
@@ -184,25 +198,33 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
             async () => {},
           ),
         ).toThrow(/already registered/);
+
         expect(ordering.interruptHooks.current()?.name).toBe(hookName);
       } finally {
-        if (orderingTaskId !== undefined)
+        if (orderingTaskId !== undefined) {
           orderingGates.of(orderingTaskId).open();
+        }
+
         await ordering.close();
       }
 
       // Row B - Given: a hook that writes its row and then throws; a task held in its step
       const throwingType = uniqueType('int4-throwing');
       const throwingGates = createGateBook();
+
       const throwing = await createRuntimeHarness({
         handlers: [heldTaskHandler(throwingType, throwingGates)],
       });
+
       const throwingName = `test.int4-throwing-${throwingType}`;
+
       throwing.interruptHooks.register(throwingName, async (input) => {
         await writeHookRow(throwing.runtimeDb, input.taskId);
         throw new Error('the interrupt hook broke');
       });
+
       let throwingTaskId: string | undefined;
+
       try {
         const { taskId, attemptBefore } = await heldTask(
           throwing,
@@ -210,6 +232,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
           ownerId,
           throwingGates,
         );
+
         throwingTaskId = taskId;
 
         // When: the task is interrupted
@@ -225,6 +248,7 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
         expect(seen.attempt).toBe(attemptBefore + 1);
         expect(seen.interruptMessages).toBe(1);
         expect(await handlerRowsOf([taskId])).toEqual([]);
+
         // Then: one warn record names the hook and the task
         expect(
           throwing.logs
@@ -240,8 +264,10 @@ describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
             })),
         ).toEqual([{ level: 'warn', hook: throwingName, taskId }]);
       } finally {
-        if (throwingTaskId !== undefined)
+        if (throwingTaskId !== undefined) {
           throwingGates.of(throwingTaskId).open();
+        }
+
         await throwing.close();
       }
     },

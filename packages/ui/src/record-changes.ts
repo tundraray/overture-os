@@ -67,15 +67,19 @@ export function changedFields(
 ): ChangedField[] {
   const changed: ChangedField[] = [];
   if (before.name !== after.name) changed.push({ field: 'name' });
-  if (before.description !== after.description)
+  if (before.description !== after.description) {
     changed.push({ field: 'description' });
-  if (before.kind === 'agent' && after.kind === 'agent')
+  }
+  if (before.kind === 'agent' && after.kind === 'agent') {
     changed.push(...agentChanges(before.content, after.content));
+  }
   if (before.kind === 'deep_agent' && after.kind === 'deep_agent') {
     changed.push(...deepAgentChanges(before.content, after.content));
   }
-  if (before.kind === 'skill' && after.kind === 'skill')
+  if (before.kind === 'skill' && after.kind === 'skill') {
     changed.push(...skillChanges(before.content, after.content));
+  }
+
   return changed;
 }
 
@@ -117,8 +121,10 @@ function deepAgentChanges(
   const before = new Map(
     previous.subagents.map((subagent) => [subagent.name, subagent]),
   );
+
   const after = new Set(next.subagents.map((subagent) => subagent.name));
   const subagents: ChangedField[] = [];
+
   for (const subagent of next.subagents) {
     const old = before.get(subagent.name);
     if (old === undefined) {
@@ -127,25 +133,31 @@ function deepAgentChanges(
         subagent: subagent.name,
         change: 'new',
       });
+
       continue;
     }
+
     const fields = subagentChanges(old, subagent);
-    if (fields.length > 0)
+    if (fields.length > 0) {
       subagents.push({
         field: 'subagent',
         subagent: subagent.name,
         change: 'changed',
         fields,
       });
+    }
   }
+
   for (const subagent of previous.subagents) {
-    if (!after.has(subagent.name))
+    if (!after.has(subagent.name)) {
       subagents.push({
         field: 'subagent',
         subagent: subagent.name,
         change: 'removed',
       });
+    }
   }
+
   return [
     ...scalarChanges([['prompt', previous.prompt === next.prompt]]),
     ...listChange('servers', previous.servers, next.servers),
@@ -169,6 +181,7 @@ function subagentChanges(previous: Subagent, next: Subagent): SubagentField[] {
     ['maxTurns', previous.maxTurns === next.maxTurns],
     ['maxRuns', previous.maxRuns === next.maxRuns],
   ];
+
   return checks.filter(([, same]) => !same).map(([field]) => field);
 }
 
@@ -183,6 +196,7 @@ function listChange(
   next: readonly string[],
 ): ChangedField[] {
   if (sameSet(previous, next)) return [];
+
   const removed = previous.filter((value) => !next.includes(value));
   return [removed.length > 0 ? { field, removed } : { field }];
 }

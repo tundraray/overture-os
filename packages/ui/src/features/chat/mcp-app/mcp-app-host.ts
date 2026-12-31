@@ -42,6 +42,7 @@ export async function fetchThroughApi(
     body: jsonBodyOf(init),
     schema: McpAppAnswerSchema,
   });
+
   return Response.json(answer);
 }
 
@@ -77,8 +78,10 @@ export function useMcpAppHostContext(): McpAppHostContext | undefined {
     readThemeSnapshot,
     serverSnapshot,
   );
+
   return useMemo(() => {
     if (snapshot === '') return undefined;
+
     const [mode, ...values] = snapshot.split('\n');
     return {
       theme: mode === 'dark' ? 'dark' : 'light',

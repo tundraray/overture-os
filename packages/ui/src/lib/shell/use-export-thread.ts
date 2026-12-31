@@ -24,6 +24,7 @@ export function useExportThread(): (
   const t = useTranslations('shell.export');
   const { exportFailure } = useThreadTransferErrors();
   const { apiClient } = useShellServices();
+
   return async (threadId, title) => {
     try {
       await apiClient.exportThread(
@@ -38,6 +39,7 @@ export function useExportThread(): (
         threadId,
         ...describeApiError(error),
       });
+
       toast.error(exportFailure(error));
     }
   };

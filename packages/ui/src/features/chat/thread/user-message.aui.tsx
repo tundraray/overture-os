@@ -55,8 +55,10 @@ function useSenderTask() {
   const sentBy = useAuiState(
     (s): unknown => s.message.metadata.custom['trackerTaskId'],
   );
+
   return useFeedSelector(({ view }) => {
     if (view?.kind !== 'thread' || view.trackerTask?.id === sentBy) return null;
+
     return view.trackerTasks.find(({ id }) => id === sentBy) ?? null;
   }, null);
 }
@@ -65,6 +67,7 @@ function useSenderTask() {
 const UserMessageFiles: FC<{ files: readonly FileSummary[] }> = ({ files }) => {
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
   if (files.length === 0 || threadId === null) return null;
+
   return <MessageFiles files={files} threadId={threadId} />;
 };
 
@@ -72,20 +75,24 @@ export const UserMessage: FC = () => {
   const { TaskBrief, UserMessageBody = PlainUserMessageBody } = useContext(
     ThreadComponentsContext,
   );
+
   const isTask = useAuiState((s) => feedKindOf(s) === 'task');
   const tools = useMessageTools();
   // The chips of the records the message was sent with.
   const records = chosenRecords(tools);
   const senderTask = useSenderTask();
+
   const fromAssistant = useAuiState(
     (s) => s.message.metadata.custom['fromAssistant'] === true,
   );
+
   // A message for the trainer carries the action chip, without «✕».
   const testRun = choosesTrainer(tools);
   // A deep agent's task reads as its brief.
   const Brief = isTask ? TaskBrief : undefined;
   const t = useTranslations('chat');
   const sourceCaptionText = useSourceCaption();
+
   const caption = Brief ? (
     t('caption.brief')
   ) : fromAssistant ? (
@@ -93,6 +100,7 @@ export const UserMessage: FC = () => {
   ) : (
     sourceCaptionText
   );
+
   const markProps = useMessageMarkProps();
   const files = useMessageFiles();
   const mentions = useMessageMentions();
@@ -167,6 +175,7 @@ const UserActionBar: FC = () => {
   const { UserActions, MessageLink, UserTrailingActions } = useContext(
     ThreadComponentsContext,
   );
+
   const visibility = useActionBarVisibility();
   return (
     // Hidden while the feed's own agent works, as the reply's.

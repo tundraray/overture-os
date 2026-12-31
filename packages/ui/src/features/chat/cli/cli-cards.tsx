@@ -27,10 +27,12 @@ import { cliCallOf } from './cli-call';
 import { EditDiffs, editDiffsOf } from './cli-edit-diffs';
 
 const ALLOW_ONCE: DecisionRequest = { approve: true };
+
 const ALLOW_UNTIL_REPLY_ENDS: DecisionRequest = {
   approve: true,
   forSession: true,
 };
+
 const DECLINE: DecisionRequest = { approve: false };
 
 /** What a CLI wants to be allowed: the action, its target, the comparison of an edit, and why. */
@@ -48,10 +50,12 @@ function PermissionCard({
 }: WaitingCardProps & { permission: CliPermission }) {
   const t = useTranslations('agents.cli');
   const tDecision = useTranslations('agents.decision');
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'once' | 'reply' | 'decline',
     DecisionRequest
   >(onDecide);
+
   const { subject, target, reason, session } = permission;
   const action = t(`subject.${subject}`);
   const files = useEditedFiles(confirmation);
@@ -140,15 +144,19 @@ function useEditedFiles({ tool, args }: Confirmation) {
 export function CliPlanCard({ confirmation, onDecide }: WaitingCardProps) {
   const t = useTranslations('agents.cli');
   const tDecision = useTranslations('agents.decision');
+
   const executor = useFeedSelector(
     ({ view }) => cliExecutorOf(view, confirmation.agentId),
     null,
   );
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'accept' | 'decline',
     DecisionRequest
   >(onDecide);
+
   if (confirmation.kind !== AGENTS_CLI_PLAN_CONFIRMATION) return null;
+
   const cli = cliNameOf(executor);
   const title = t('planTitle', { cli });
   return (

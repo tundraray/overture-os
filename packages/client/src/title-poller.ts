@@ -5,7 +5,7 @@ import type { ShellStatusStore } from './shell-status-store';
 import type { ThreadsApiClient } from './threads-api-client';
 
 /** At most one GET /api/threads/:id per interval. */
-const TITLE_POLL_INTERVAL_MS = 1_000;
+const TITLE_POLL_INTERVAL_MS = 1000;
 /** The poll stops once this window after the call has elapsed. */
 const TITLE_POLL_WINDOW_MS = 15_000;
 
@@ -42,14 +42,17 @@ export function createTitlePollStream({
   const hasAssistantAnswer = messages.some(
     (message) => message.role === 'assistant',
   );
+
   if (!hasAssistantAnswer) return createAssistantStream(() => {});
 
   const { api, status, logger } = deps;
   return createAssistantStream(async (controller) => {
     const deadline = Date.now() + TITLE_POLL_WINDOW_MS;
+
     const poll = async (): Promise<void> => {
       for (;;) {
         const startedAt = Date.now();
+
         try {
           const thread = await api.getThread(remoteId);
           if (thread.title !== null) {
@@ -58,17 +61,22 @@ export function createTitlePollStream({
           }
         } catch (error) {
           if (isApiRequestError(error) && error.kind === 'not_found') return;
+
           logger.warn('[web-shell] title poll request failed', {
             remoteId,
             ...describeApiError(error),
           });
         }
+
         const nextAt = startedAt + TITLE_POLL_INTERVAL_MS;
         if (nextAt >= deadline) return;
+
         await delay(Math.max(0, nextAt - Date.now()));
       }
     };
+
     status.getState().setTitleWaiting(remoteId, true);
+
     try {
       await poll();
     } finally {

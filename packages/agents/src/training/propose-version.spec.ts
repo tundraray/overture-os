@@ -102,7 +102,9 @@ function attempt(
     pairs: [],
     activatedAt: null,
   };
+
   if (versionId === null) return { ...common, versionId, outcome: null };
+
   return assessed
     ? { ...common, versionId, outcome: {} as AttemptOutcome }
     : { ...common, versionId, outcome: null };
@@ -132,18 +134,22 @@ function proposalTool(
       number: 2,
     }),
   );
+
   const insertDraft = vi.fn(async (_draft: { name: string }) => ({
     id: DRAFT.recordId,
     versionId: DRAFT.firstVersion,
   }));
+
   const update = vi.fn(
     async (_id: string, _patch: { attempts: Attempt[] }) => undefined,
   );
+
   const findVersion = vi.fn(async (id: string) => ({
     kind: 'deep_agent',
     number: id === 'base' ? 1 : 3,
     content: id === 'base' ? base : { ...base, prompt: 'Attempt 1 prompt' },
   }));
+
   const tool = createProposeVersionTool({
     trainingRows: {
       find: async () => ({
@@ -174,6 +180,7 @@ function proposalTool(
     },
     logger: createLogger({ sinks: [], minLevel: 'error' }),
   } as unknown as Parameters<typeof createProposeVersionTool>[0]);
+
   const propose = (change: Record<string, unknown>) =>
     tool.execute({
       args: tool.argsSchema.parse({ hypothesis, ...change }),
@@ -186,10 +193,12 @@ function proposalTool(
       effects: {} as StepEffects,
       prepared: undefined,
     });
+
   /** The content of the trained agent's version the proposal wrote. */
   const proposal = () =>
     createVersion.mock.calls.find(([input]) => input.agentId === 'agent')?.[0]
       .content;
+
   return { tool, propose, createVersion, insertDraft, update, proposal };
 }
 
@@ -206,10 +215,12 @@ describe('procedure proposals', () => {
     'keeps the intended list when %s',
     async (_, change, expected) => {
       const { propose, createVersion } = proposalTool();
+
       expect(await propose(change)).toMatchObject({
         kind: 'done',
         outcome: 'success',
       });
+
       expect(createVersion).toHaveBeenCalledOnce();
       const saved = createVersion.mock.calls[0]?.[0].content;
       expect(saved?.procedures).toEqual(expected);
@@ -218,6 +229,7 @@ describe('procedure proposals', () => {
 
   it('refuses a proposal that leaves an invalid procedure reference', async () => {
     const { propose, createVersion, update } = proposalTool();
+
     const result = await propose({
       procedures: [
         {
@@ -226,10 +238,12 @@ describe('procedure proposals', () => {
         },
       ],
     });
+
     expect(result).toMatchObject({
       kind: 'refused',
       reason: 'invalid_arguments',
     });
+
     expect(createVersion).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -260,10 +274,12 @@ describe('attempt proposals', () => {
     ],
   ] as const)('refuses when %s', async (_, attempts, change, refusal) => {
     const { propose, createVersion, update } = proposalTool(attempts);
+
     expect(await propose(change)).toMatchObject({
       kind: 'refused',
       text: expect.stringMatching(refusal),
     });
+
     expect(createVersion).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -278,11 +294,14 @@ describe('attempt proposals', () => {
         firstAssessed,
         openSecond,
       ]);
+
       expect(await propose(change)).toMatchObject({ kind: 'done' });
+
       expect(createVersion.mock.calls[0]?.[0]).toMatchObject({
         content: { prompt },
         hypothesis,
       });
+
       expect(update).toHaveBeenCalledWith('training', {
         attempts: [firstAssessed, { ...openSecond, versionId: 'proposal' }],
       });
@@ -324,6 +343,7 @@ function attachable(
 // Catches: a base pair moving to a newer version, an unnamed pair staying, an unattachable skill being attached.
 describe('skill proposals', () => {
   const tone = SKILL.toneBase;
+
   const world: SkillWorld = {
     attachable: [
       attachable(SKILL.tone, 'Tone'),
@@ -376,17 +396,20 @@ describe('skill proposals', () => {
       [openSecond],
       world,
     );
+
     expect(await propose({ skills })).toMatchObject({
       kind: 'refused',
       reason: 'invalid_arguments',
       text: refusal,
     });
+
     expect(createVersion).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
 
   it('refuses a sixth skill', async () => {
     const names = ['A', 'B', 'C', 'D', 'E', 'F'];
+
     const { propose, createVersion } = proposalTool([openSecond], {
       attachable: names.map((name, index) =>
         attachable(
@@ -396,11 +419,13 @@ describe('skill proposals', () => {
       ),
       listed: [],
     });
+
     expect(await propose({ skills: names })).toMatchObject({
       kind: 'refused',
       reason: 'invalid_arguments',
       text: expect.stringMatching(/skills/),
     });
+
     expect(createVersion).not.toHaveBeenCalled();
   });
 });
@@ -423,6 +448,7 @@ function trainedAgent(mine: boolean): RecordHeader {
 // Catches: a draft written for a colleague's agent, a colleague's skill changed, the limit of five bypassed.
 describe('draft skill proposals', () => {
   const tone = SKILL.toneBase;
+
   const own: SkillWorld = {
     attachable: [],
     listed: [
@@ -432,6 +458,7 @@ describe('draft skill proposals', () => {
       { ...header({ recordId: uuid(35) }, 'Helper', true), kind: 'agent' },
     ],
   };
+
   const colleagues: SkillWorld = {
     ...own,
     listed: [trainedAgent(false), ...own.listed.slice(1)],
@@ -477,9 +504,11 @@ describe('draft skill proposals', () => {
     'pins the drafts when %s',
     async (_, world, draftSkills, pins, skills) => {
       const { propose, proposal } = proposalTool([openSecond], world);
+
       expect(await propose({ draftSkills, skills })).toMatchObject({
         kind: 'done',
       });
+
       expect(proposal()?.skills).toEqual(pins);
     },
   );
@@ -489,13 +518,16 @@ describe('draft skill proposals', () => {
       [openSecond],
       own,
     );
+
     await propose({ draftSkills: [draft('Tone'), draft('Checklist')] });
+
     expect(createVersion).toHaveBeenCalledWith({
       agentId: tone.recordId,
       content: { text: 'Follow Tone', parts: [], scripts: [] },
       trainingId: 'training',
       hypothesis: null,
     });
+
     expect(insertDraft).toHaveBeenCalledWith({
       ownerId: 'owner',
       name: 'Checklist',
@@ -547,10 +579,12 @@ describe('draft skill proposals', () => {
       [openSecond],
       world,
     );
+
     expect(await propose({ draftSkills })).toMatchObject({
       kind: 'refused',
       text: expect.stringMatching(refusal),
     });
+
     expect(createVersion).not.toHaveBeenCalled();
     expect(insertDraft).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
@@ -567,6 +601,7 @@ describe('test run proposals', () => {
     description: 'Sorts orders out',
     tests: [{ rounds: [{ verdict: 'passed' }] }],
   };
+
   const training = {
     id: 'training',
     agentId: 'agent',
@@ -593,10 +628,12 @@ describe('test run proposals', () => {
       id: 'proposal',
       number: 2,
     }));
+
     const insertDraft = vi.fn(async () => ({
       id: DRAFT.recordId,
       versionId: DRAFT.firstVersion,
     }));
+
     const tool = createProposeVersionTool({
       trainingRows: {
         find: async () => testRun,
@@ -619,6 +656,7 @@ describe('test run proposals', () => {
       library: { skills: async () => [], attachableSkills: async () => [] },
       logger: createLogger({ sinks: [], minLevel: 'error' }),
     } as unknown as Parameters<typeof createProposeVersionTool>[0]);
+
     expect(
       await tool.execute({
         args: tool.argsSchema.parse({ hypothesis, ...change }),
@@ -635,6 +673,7 @@ describe('test run proposals', () => {
       kind: 'refused',
       text: expect.stringMatching(refusal),
     });
+
     expect(createVersion).not.toHaveBeenCalled();
     expect(insertDraft).not.toHaveBeenCalled();
   });

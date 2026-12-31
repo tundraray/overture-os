@@ -20,6 +20,7 @@ export async function readEntry(
     const entry = page.entries.find((candidate) => candidate.seq === seq);
     return entry === undefined ? null : { entry, inherited: false };
   }
+
   const view = await api.getConversation(source.threadId, query);
   const entry = view.entries.find((candidate) => candidate.seq === seq);
   const inheritedThrough = view.thread.forkedFrom?.throughSeq ?? 0;

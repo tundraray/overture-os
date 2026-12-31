@@ -56,6 +56,7 @@ const CHILD_MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
 function readScenario(): ChildScenario {
   const raw = process.env[CHILD_SCENARIO_ENV];
   if (!raw) throw new Error(`${CHILD_SCENARIO_ENV} is not set`);
+
   return JSON.parse(raw) as ChildScenario;
 }
 
@@ -65,6 +66,7 @@ function readScenario(): ChildScenario {
  */
 function scenarioModel(servers: ScenarioServers): ScriptedModel {
   const model = createScriptedModel();
+
   for (const run of [readRun(servers), writeRun(servers)]) {
     model.script({ task: run.task }, [], {
       thereafter: (messages) =>
@@ -73,19 +75,23 @@ function scenarioModel(servers: ScenarioServers): ScriptedModel {
           : { calls: [{ tool: RUN_CODE_TOOL, args: run.args }] },
     });
   }
+
   return model;
 }
 
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error('DATABASE_URL is not set');
+
   const logger = createLogger({
     sinks: [consoleSink()],
     minLevel: 'info',
   });
+
   const scenario = readScenario();
   // Steps read the version their task input names; the child's double holds none and reads it from the database.
   const library = createLibraryDouble();
+
   const app = await Test.createTestingModule({
     imports: [
       ...runtimeModules(
@@ -119,6 +125,7 @@ async function main(): Promise<void> {
     .overrideProvider(EMBEDDING_CLIENT)
     .useValue(createScriptedEmbeddings().client)
     .compile();
+
   library.useDatabase(app.get<Database>(DATABASE));
   // The registrations of `onModuleInit`, then the workers start.
   await app.init();
@@ -133,5 +140,6 @@ main().catch((error: unknown) => {
   }).error('code-run child failed', {
     error,
   });
+
   process.exit(1);
 });

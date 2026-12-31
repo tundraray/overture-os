@@ -86,8 +86,10 @@ function tokens(value: unknown): number | null {
 function pricePerMillion(value: unknown): number | null {
   const perToken =
     typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+
   if (typeof perToken !== 'number' || !Number.isFinite(perToken)) return null;
   if (perToken < 0) return null;
+
   return Number((perToken * PER_MILLION).toPrecision(PRICE_PRECISION));
 }
 
@@ -140,15 +142,19 @@ function supported(capability: unknown): boolean {
 /** The effort levels Anthropic marks supported; without any, a thinking model gets the standard levels. */
 function anthropicLevels(capabilities: unknown): ModelReasoningLevel[] {
   const effort = field(capabilities, 'effort');
+
   const levels = ModelReasoningLevelSchema.options.filter((level) =>
     supported(field(effort, level)),
   );
+
   if (levels.length > 0) return levels;
+
   return supported(field(capabilities, 'thinking')) ? [...STANDARD_LEVELS] : [];
 }
 
 function dateMs(value: unknown): number | null {
   if (typeof value !== 'string') return null;
+
   const ms = Date.parse(value);
   return Number.isNaN(ms) ? null : ms;
 }
@@ -160,6 +166,7 @@ export function readAnthropicPage(
 ): ModelsPage | null {
   const data = arrayField(body, 'data');
   if (data === null) return null;
+
   const models = readItems(
     data,
     (item, name) => {
@@ -178,10 +185,12 @@ export function readAnthropicPage(
     },
     (item) => providerModelName(provider, field(item, 'id')),
   );
+
   const next =
     field(body, 'has_more') === true
       ? nonEmptyText(field(body, 'last_id'))
       : null;
+
   return { models, next };
 }
 
@@ -192,6 +201,7 @@ export function readGeminiPage(
 ): ModelsPage | null {
   const data = arrayField(body, 'models');
   if (data === null) return null;
+
   const models = readItems(
     data,
     (item, name) => {
@@ -207,6 +217,7 @@ export function readGeminiPage(
           },
         };
       }
+
       return {
         createdAt: null,
         model: chatModel(provider, name, {
@@ -232,6 +243,7 @@ export function readGeminiPage(
       );
     },
   );
+
   return { models, next: nonEmptyText(field(body, 'nextPageToken')) };
 }
 
@@ -243,6 +255,7 @@ function openAICompatibleLevels(item: unknown): ModelReasoningLevel[] {
   const reasoning = field(item, 'reasoning');
   const efforts = arrayField(reasoning, 'supported_efforts');
   if (efforts !== null) return ascendingLevels(efforts);
+
   const parameters = arrayField(item, 'supported_parameters') ?? [];
   return parameters.includes('reasoning') || reasoning === true
     ? [...STANDARD_LEVELS]
@@ -253,6 +266,7 @@ function openAICompatibleLevels(item: unknown): ModelReasoningLevel[] {
 function openAICompatibleToolCalling(item: unknown): boolean {
   const parameters = arrayField(item, 'supported_parameters');
   if (parameters !== null) return parameters.includes('tools');
+
   const toolCall = field(item, 'tool_call');
   return typeof toolCall === 'boolean' ? toolCall : UNREPORTED.toolCalling;
 }
@@ -268,12 +282,15 @@ export function readOpenAICompatiblePage(
 ): ModelsPage | null {
   const data = arrayField(body, 'data');
   if (data === null) return null;
+
   const models = readItems(
     data,
     (item, name) => {
       const created = field(item, 'created');
+
       const modalities =
         arrayField(field(item, 'architecture'), 'input_modalities') ?? [];
+
       const pricing = field(item, 'pricing');
       return {
         createdAt: typeof created === 'number' ? created * 1000 : null,
@@ -309,6 +326,7 @@ export function readOpenAICompatiblePage(
     },
     (item) => providerModelName(provider, field(item, 'id')),
   );
+
   return { models, next: null };
 }
 
@@ -317,8 +335,10 @@ export function newestFirst(
   listed: readonly ListedModel[],
 ): ProviderModelView[] {
   const dated = listed.every((entry) => entry.createdAt !== null);
+
   const ordered = dated
     ? [...listed].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
     : listed;
+
   return ordered.map((entry) => entry.model);
 }

@@ -40,6 +40,7 @@ type Match = (target: GrantRowTarget) => boolean;
 export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
   const allows = rows.filter((row) => row.effect === 'allow');
   const denies = rows.filter((row) => row.effect === 'deny');
+
   const allowed = (match: Match) =>
     allows.some((row) => match(row.target)) &&
     !denies.some((row) => match(row.target));
@@ -47,15 +48,18 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
   const personal = serverLevels(
     rows.filter((row) => row.holder.kind === 'user'),
   );
+
   const roleIds = new Set(
     rows.flatMap((row) => (row.holder.kind === 'role' ? [row.holder.id] : [])),
   );
+
   const roles = [...roleIds].map((id) => ({
     id,
     levels: serverLevels(
       rows.filter((row) => row.holder.kind === 'role' && row.holder.id === id),
     ),
   }));
+
   const levelOn = (levels: ReadonlyMap<string, ServerLevel>, server: string) =>
     levels.get(server) ?? NO_LEVEL;
 
@@ -66,9 +70,11 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
 
   function model(id: string): ModelAccess {
     if (!allowed(modelMatch(id))) return { allowed: false };
+
     const parts = allows
       .filter((row) => modelMatch(id)(row.target))
       .map((row) => ({ grantId: row.id, quotaUsd: row.quotaUsd }));
+
     return {
       allowed: true,
       quotaUsd: sumQuotas(parts.map((part) => part.quotaUsd)),
@@ -91,6 +97,7 @@ export function effectiveAccess(rows: readonly GrantRow[]): EffectiveAccess {
       const ids = allows.flatMap((row) =>
         row.target.kind === 'model' ? [row.target.model] : [],
       );
+
       return [...new Set(ids)].filter((id) => allowed(modelMatch(id)));
     },
   };
@@ -111,9 +118,11 @@ export function allowedCatalogue<Model extends { readonly id: string }>(
 /** Quotas are in cents, so the sum is rounded to the cent against float drift. */
 function sumQuotas(quotas: readonly (number | null)[]): number | null {
   if (quotas.some((quota) => quota === null)) return null;
+
   const cents = quotas.reduce<number>(
     (sum, quota) => sum + Math.round((quota ?? 0) * 100),
     0,
   );
+
   return cents / 100;
 }

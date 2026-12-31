@@ -31,6 +31,7 @@ export const isAccepted = (
 /** "✕" is leaving with its row: focus goes to the next row's one, else the previous one's. */
 function focusNeighbour({ currentTarget }: MouseEvent<HTMLElement>): void {
   const row = currentTarget.closest('li');
+
   (row?.nextElementSibling ?? row?.previousElementSibling)
     ?.querySelector('button')
     ?.focus();
@@ -55,13 +56,16 @@ export function RecipientRows({
   const t = useTranslations('shell.thread');
   const listRef = useRef<HTMLUListElement>(null);
   const [scrolls, setScrolls] = useState(false);
+
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list !== null) setScrolls(list.scrollHeight > list.clientHeight);
   }, [rows]);
+
   const ordered = [...rows].sort(
     (a, b) => Number(isAccepted(a)) - Number(isAccepted(b)),
   );
+
   return (
     <ul
       ref={listRef}
@@ -108,12 +112,14 @@ export function RecipientRows({
 function RecipientMark({ row }: { row: Recipient | AnsweredRecipient }) {
   const t = useTranslations('shell.thread.send');
   const tStatus = useTranslations('agents.status');
-  if ('refusal' in row)
+  if ('refusal' in row) {
     return row.refusal === null ? (
       <StateBadge state="ok">{t('sent')}</StateBadge>
     ) : (
       <StateBadge state="failed">{t('notSent')}</StateBadge>
     );
+  }
+
   return row.state === 'waiting_for_you' ? (
     <span className="shrink-0">
       <span className="sr-only">{tStatus('awaiting_confirmation')}</span>

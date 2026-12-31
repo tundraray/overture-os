@@ -72,12 +72,15 @@ export function RecordPage({ id }: RecordPageProps) {
   const created = useCreatedHandoff(recordPath(id));
   useLibraryListRead();
 
-  if (isNotFound(record.error))
+  if (isNotFound(record.error)) {
     return <ThreadNotice variant="library-not-found" />;
-  if (record.status === 'error')
+  }
+  if (record.status === 'error') {
     return (
       <ThreadNotice variant="library-load-error" onRetry={record.reload} />
     );
+  }
+
   return (
     <PageContainer variant="narrow">
       {record.data === undefined ? (
@@ -103,19 +106,24 @@ function RecordBody({
   created: boolean;
 }) {
   // A plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
-  if (record.kind === 'plugin')
+  if (record.kind === 'plugin') {
     return <PluginPage plugin={record} reload={reload} />;
+  }
   // An app has a page of its own; the record page does not show it.
-  if (record.kind === 'app')
+  if (record.kind === 'app') {
     return <ThreadNotice variant="library-not-found" />;
+  }
   // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor, a
   // deep agent in its card; company records change only in the panel. A plugin's record without `canEdit` is read like
   // any record the viewer does not edit.
   if (record.canEdit && (record.mine || record.plugin !== null)) {
-    if (record.kind === 'deep_agent')
+    if (record.kind === 'deep_agent') {
       return <OwnDeepAgentPage record={record} />;
+    }
+
     return <EditorPage start={{ saved: record }} created={created} />;
   }
+
   return <RecordView record={record} />;
 }
 
@@ -164,11 +172,13 @@ function EditorPage({
   const choices = useChoices();
   const models = useMyModels();
 
-  if (choices.status === 'error')
+  if (choices.status === 'error') {
     return (
       <ThreadNotice variant="library-load-error" onRetry={choices.reload} />
     );
+  }
   if (choices.data === undefined) return <RecordSkeleton />;
+
   return (
     <RecordEditor
       mode="user"
@@ -220,19 +230,23 @@ function RecordView({ record }: { record: ShownRecord }) {
   const { use, unavailable } = useRecordInChat(record, name);
   const isCli = cliExecutorOfRecord(record) !== null;
   const recipient = recipientNote(record);
+
   const missingModel = record.missingRights.find(
     (right) => right.subagent === null && right.model !== null,
   )?.model;
+
   const models = useMyModels();
   const choices = useChoices();
   const modelNames = modelNamesOf(models.data, choices.data);
   // `missingRights` names only models without a right; a model of a provider that does not work is the viewer's own.
   const ownModel = record.kind === 'skill' ? null : record.content.model;
+
   const brokenReason =
     ownModel === null
       ? null
       : (models.data?.models.find((row) => row.model === ownModel)
           ?.unavailableReason ?? null);
+
   // A company record changes only in the panel: an administrator gets the way there.
   const inPanel = useAdminRight() === 'admin' && record.author === null;
 
@@ -376,10 +390,13 @@ function LaunchHint({ record }: { record: RecordDetail }) {
   const records = useStore(libraryIndex, (state) => state.records);
   const t = useTranslations('library');
   if (record.mine) return <>{t('editor.launchHint', { kind: record.kind })}</>;
+
   const namesakes = namesakesOf(record, records);
-  if (namesakes.some((other) => other.mine))
+  if (namesakes.some((other) => other.mine)) {
     return <>{t('recordPage.ownNamesake', { kind: record.kind })}</>;
+  }
   if (namesakes.length > 0) return <>{t('recordPage.severalNamesakes')}</>;
+
   return <>{t('recordPage.colleagueHint', { kind: record.kind })}</>;
 }
 
@@ -388,6 +405,7 @@ function namesakesOf(
   records: ReadonlyMap<string, RecordSummary> | null,
 ): RecordSummary[] {
   if (records === null) return [];
+
   const name = record.name.toLowerCase();
   return [...records.values()].filter(
     (other) =>
@@ -424,6 +442,7 @@ function ModelHint({
 }) {
   const t = useTranslations('library.recordPage');
   if (models.status === 'loading') return null;
+
   const none = models.data?.models.length === 0;
   return (
     <Hint>

@@ -16,6 +16,7 @@ export function useReloadOnAnyChange(
 ): void {
   const { live } = useShellServices();
   const threadIds = entriesOf.join(' ');
+
   const subscribe = useCallback(
     (request: () => void) => [
       live.onChange({ kinds: ['state', 'summary', 'deleted'] }, request),
@@ -35,5 +36,6 @@ export function useReloadOnAnyChange(
     ],
     [live, threadIds],
   );
+
   useCoalescedReload(reload, subscribe);
 }

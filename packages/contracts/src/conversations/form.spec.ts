@@ -171,6 +171,7 @@ const choice = (id: string, extra: Record<string, unknown> = {}) => ({
   options: [{ label: 'A' }, { label: 'B' }],
   ...extra,
 });
+
 const fields = (...list: Record<string, unknown>[]) => ({
   kind: 'fields',
   id: 'details',
@@ -178,6 +179,7 @@ const fields = (...list: Record<string, unknown>[]) => ({
   title: 'Details',
   sections: [{ fields: list }],
 });
+
 const text = (id: string) => ({ kind: 'text', id, label: id });
 
 // a form the agent sends is closed beyond the shape of its parts. Catches a form accepted although
@@ -254,6 +256,7 @@ describe('FormSchema', () => {
     ],
   ])('refuses %s', (_, steps, message) => {
     const parsed = FormSchema.safeParse({ steps });
+
     expect(parsed.error?.issues.map((issue) => issue.message)).toEqual([
       message,
     ]);

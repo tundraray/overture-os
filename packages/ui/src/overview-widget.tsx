@@ -26,8 +26,10 @@ export function itemsOfResource<D, T>(
   resource: Resource<D>,
   itemsOf: (data: D) => readonly T[],
 ): WidgetItems<T> {
-  if (resource.data !== undefined)
+  if (resource.data !== undefined) {
     return { status: 'ready', items: itemsOf(resource.data) };
+  }
+
   return resource.status === 'error'
     ? { status: 'error', retry: resource.reload }
     : { status: 'loading' };
@@ -102,9 +104,10 @@ export function OverviewWidget<T>({
   children: (items: readonly T[]) => ReactNode;
 }) {
   const t = useTranslations('shell.panel');
-  if (widget.status === 'loading')
+  if (widget.status === 'loading') {
     return <WidgetLoading Icon={Icon} tone={tone} heading={heading} />;
-  if (widget.status === 'error')
+  }
+  if (widget.status === 'error') {
     return (
       <WidgetFrame>
         <HeadingLine Icon={Icon} tone={tone} heading={heading} />
@@ -116,8 +119,11 @@ export function OverviewWidget<T>({
         </div>
       </WidgetFrame>
     );
+  }
+
   const { items } = widget;
   if (items.length === 0) return null;
+
   const countText = count?.(items);
   return (
     <WidgetFrame>
@@ -237,6 +243,7 @@ function HeadingButton({
 function WidgetLoading(heading: Heading) {
   const late = useSkeletonDelay();
   if (!late) return null;
+
   return (
     <WidgetFrame>
       <HeadingLine {...heading} />

@@ -11,9 +11,11 @@ import { useFeedSelector } from '../feed/feed-context';
  */
 export function useIsUnstarted(target: SeedTarget | null): boolean {
   const assistant = useIsAssistant(target);
+
   const empty = useFeedSelector(
     (state) => state.loaded && state.view === null,
     false,
   );
+
   return target !== null && (isNewChatTarget(target) || (assistant && empty));
 }

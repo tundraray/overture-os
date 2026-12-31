@@ -61,6 +61,7 @@ export function chatRecordOf(
 ): ChatRecord | null {
   const body = shownBody(record);
   if (!isStartable(body) && body.kind !== 'app') return null;
+
   return {
     ...recordHeader(record, viewerId),
     kind: body.kind,
@@ -76,6 +77,7 @@ function ownershipOf(
 ): RecordOwnership {
   if (record.plugin !== null) return 'plugin';
   if (record.ownerId === null) return 'system';
+
   return record.ownerId === viewerId ? 'own' : 'shared_with_you';
 }
 
@@ -110,6 +112,7 @@ export function recordListText(
     '',
     ...serverLines(servers),
   ];
+
   return cutLines(lines, maxChars);
 }
 
@@ -128,13 +131,17 @@ function serverLines(servers: readonly UsableServer[]): string[] {
 function cutLines(lines: readonly string[], maxChars: number): string {
   const whole = lines.join('\n');
   if (whole.length <= maxChars) return whole;
+
   const kept: string[] = [];
   let length = 0;
+
   for (const line of lines) {
     if (length + line.length + 1 > maxChars) break;
+
     kept.push(line);
     length += line.length + 1;
   }
+
   const left = lines.length - kept.length;
   return `${kept.join('\n')}\n[cut: ${left} more lines are not shown, the answer is limited to ${maxChars} characters]`;
 }
@@ -172,6 +179,7 @@ function splitFlag(body: ChatBody): {
     const { skills: _skills, ...content } = body.content;
     return { selfLearning: null, content };
   }
+
   const { selfLearning, skills: _skills, ...content } = body.content;
   return { selfLearning, content };
 }

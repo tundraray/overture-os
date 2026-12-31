@@ -44,19 +44,24 @@ export function ActionCard({
   const tChat = useTranslations('chat');
   const { tools } = useMessages();
   const { title, args: argLabels } = useCallLabels(confirmation);
+
   const { pressed, busy, failed, decide } = useDecisionSend<
     'approve' | 'allow' | 'reject',
     DecisionRequest
   >(onDecide);
+
   // The server takes the third answer only for an MCP tool: a code run and an agent's script come without a server.
   const allowsInConversation =
     kind === AGENTS_TOOL_CONFIRMATION && server !== null;
+
   const toolTitle = server === null ? undefined : confirmation.toolTitle;
   const runContent = runCodeContentOf(confirmation);
+
   const runCode = runCodeView(
     { tool, server, args, scriptCode: runContent?.script?.code },
     tools,
   );
+
   const deletionRows = deletionRowsOf(confirmation, argLabels ?? {});
   return (
     <WaitingCard

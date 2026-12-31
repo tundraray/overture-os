@@ -45,6 +45,7 @@ const isPlaceOf =
   (group: ThreadGroup): boolean => {
     if (request.place === 'pinned') return group.kind === 'pinned';
     if (request.place === 'dates') return group.kind === 'date';
+
     return group.kind === 'section' && group.section.id === request.sectionId;
   };
 
@@ -57,20 +58,29 @@ type FocusWhenPlaced = {
 /** ↑/↓ — previous/next thread link across group boundaries, Home/End — first/last; other keys are left alone. */
 function moveFocusBetweenLinks(event: KeyboardEvent<HTMLElement>): void {
   const target = event.target;
-  if (!(target instanceof HTMLElement) || !target.matches(THREAD_LINK_SELECTOR))
+  if (
+    !(target instanceof HTMLElement) ||
+    !target.matches(THREAD_LINK_SELECTOR)
+  ) {
     return;
+  }
+
   const links = Array.from(
     event.currentTarget.querySelectorAll<HTMLElement>(THREAD_LINK_SELECTOR),
   );
+
   const index = links.indexOf(target);
   const last = links.length - 1;
+
   const nextIndex = {
     ArrowDown: Math.min(index + 1, last),
     ArrowUp: Math.max(index - 1, 0),
     Home: 0,
     End: last,
   }[event.key];
+
   if (nextIndex === undefined) return;
+
   event.preventDefault();
   links[nextIndex]?.focus();
 }
@@ -89,11 +99,14 @@ export function HistoryGroups({
 }) {
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
+
   // "New section": the conversation the field's section is made for.
   const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
     null,
   );
+
   const focusWhenPlaced = useRef<FocusWhenPlaced | null>(null);
+
   const { requestSectionDelete, sectionDeleteDialog } = useSectionDeletion({
     rootRef,
     deleteSection: places.deleteSection,
@@ -104,10 +117,13 @@ export function HistoryGroups({
     const pending = focusWhenPlaced.current;
     const root = rootRef.current;
     if (pending === null || root === null) return;
+
     const group = groups.find((candidate) =>
       candidate.entries.some((entry) => entry.id === pending.entryId),
     );
+
     if (group === undefined || !pending.into(group)) return;
+
     focusWhenPlaced.current = null;
     linkOfRow(root, pending.entryId)?.focus();
   }, [groups]);
@@ -121,9 +137,12 @@ export function HistoryGroups({
     request: ThreadPlaceRequest,
   ): Promise<void> => {
     if (entry.remoteId === undefined) return;
+
     focusWhenPlaced.current = { entryId: entry.id, into: isPlaceOf(request) };
-    if (!(await places.place(entry.remoteId, request)))
+
+    if (!(await places.place(entry.remoteId, request))) {
       focusWhenPlaced.current = null;
+    }
   };
 
   const createSectionWith = async (
@@ -132,14 +151,18 @@ export function HistoryGroups({
   ): Promise<void> => {
     setNewSectionFor(null);
     if (entry.remoteId === undefined) return;
+
     const before = new Set(sections.map((section) => section.id));
+
     focusWhenPlaced.current = {
       entryId: entry.id,
       into: (group) =>
         group.kind === 'section' && !before.has(group.section.id),
     };
-    if (!(await places.createSectionWith(entry.remoteId, name)))
+
+    if (!(await places.createSectionWith(entry.remoteId, name))) {
       focusWhenPlaced.current = null;
+    }
   };
 
   const cancelNewSection = (entry: ThreadListEntry): void => {
@@ -154,8 +177,10 @@ export function HistoryGroups({
     const index = sections.findIndex(
       (section) => section.id === group.section.id,
     );
+
     const insert =
       drag?.kind === 'section' && drag.gap !== null ? drag.gap : null;
+
     return {
       first: index === 0,
       last: index === sections.length - 1,
@@ -192,6 +217,7 @@ export function HistoryGroups({
 
   // The new section's field closes the block of sections, before the date groups.
   const fieldAt = groups.findIndex((group) => group.kind === 'date');
+
   const newSectionField =
     newSectionFor === null ? null : (
       <div className="px-2 pt-3">
@@ -254,6 +280,7 @@ function ListGroup({
   section: SectionControls | null;
 }) {
   const t = useTranslations('shell');
+
   const dragProps =
     group.kind === 'section' && section !== null
       ? {
@@ -261,6 +288,7 @@ function ListGroup({
           [SECTION_DROP_TARGET_ATTRIBUTE]: section.dropTarget ? '' : undefined,
         }
       : {};
+
   return (
     <>
       {before}

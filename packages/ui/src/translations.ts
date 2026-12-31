@@ -49,6 +49,7 @@ const en = {
   formats: enFormats,
   shell: enShell,
 };
+
 const ru: typeof en = {
   projects: ruProjects,
   space: ruSpace,

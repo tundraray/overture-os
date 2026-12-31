@@ -40,8 +40,11 @@ export function pinSkills(
     const pin =
       attachable.find((skill) => skill.recordId === recordId) ??
       previous.find((skill) => skill.recordId === recordId);
-    if (pin === undefined)
+
+    if (pin === undefined) {
       throw new Error(`skill ${recordId} is neither attachable nor kept`);
+    }
+
     return { recordId, versionId: pin.versionId };
   });
 }
@@ -56,8 +59,10 @@ export function pinnedContent(
   previous: RecordBody | null,
 ): RecordBody['content'] {
   if (!isStartable(body)) return body.content;
+
   const kept =
     previous !== null && isStartable(previous) ? previous.content.skills : [];
+
   const skills = pinSkills(body.content.skills, attachable, kept);
   return body.kind === 'agent'
     ? { ...body.content, executor: 'model', skills }

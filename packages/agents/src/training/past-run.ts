@@ -37,6 +37,7 @@ export function firstPhrase(text: string): string {
   const [first = ''] = taskQuestion(text)
     .trim()
     .split(/(?<=[.!?])\s|\n/u);
+
   return first.slice(0, FIRST_PHRASE_MAX);
 }
 
@@ -58,6 +59,7 @@ function hidesRecord(call: {
   readonly args: unknown;
 }): boolean {
   if (isMemorySearch(call)) return true;
+
   const { args } = call;
   return (
     call.server === null &&
@@ -93,8 +95,10 @@ export async function pastRun(
   conversation: string,
 ) {
   const row = await deps.conversationRows.find(conversation);
-  if (row === undefined)
+  if (row === undefined) {
     throw new Error(`Past task ${conversation} has no conversation`);
+  }
+
   const task = await deps.tasks.get(conversation, row.ownerId);
   return { row, task };
 }
@@ -117,13 +121,17 @@ export function answerOf(task: {
  */
 async function callsOf(history: PastRunDeps['history'], runId: string) {
   const entries = await history.after(runId, 0);
+
   const origins = new Map(
     foldCalls(entries).map(({ callId, origin }) => [callId, origin]),
   );
+
   return entries.flatMap((entry) => {
     if (entry.kind !== 'tool_result') return [];
+
     const { callId, tool, server, args, outcome, refusalReason, text } =
       entry.content;
+
     const origin = origins.get(callId);
     const hidden = hidesRecord({ tool, server, args });
     const rejected = rejectedByCheck(refusalReason);
@@ -240,6 +248,7 @@ export async function profiledCalls(
       foldCalls(await history.after(id, 0)),
     ),
   );
+
   return folded.flat().flatMap(({ callId, tool, server, args, result }) =>
     result === null ||
     hidesRecord({ tool, server, args }) ||

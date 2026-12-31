@@ -43,6 +43,7 @@ describe('a shipped plugin in the list of a user (findVisible)', () => {
       'INSERT INTO app.identity_users (email, login) VALUES ($1, $2) RETURNING id',
       [`${login}@test.local`, login],
     );
+
     return { id: rows[0].id, active: true, roleIds: [] };
   }
 
@@ -53,13 +54,19 @@ describe('a shipped plugin in the list of a user (findVisible)', () => {
       ['app', plugin.appId],
       ['skill', plugin.skillId],
     ] as const;
+
     const listed = new Set(
       (await repository.findVisible(viewer)).map(({ id }) => id),
     );
+
     const read: string[] = [];
-    for (const [label, id] of records)
-      if ((await repository.findVisible(viewer, id)).length > 0)
+
+    for (const [label, id] of records) {
+      if ((await repository.findVisible(viewer, id)).length > 0) {
         read.push(label);
+      }
+    }
+
     return {
       listed: records.flatMap(([label, id]) => (listed.has(id) ? [label] : [])),
       read,
@@ -72,10 +79,12 @@ describe('a shipped plugin in the list of a user (findVisible)', () => {
     const holder = await newViewer('holder');
     const colleague = await newViewer('colleague');
     const pluginOnly = { listed: ['plugin'], read: ['plugin'] };
+
     const whole = {
       listed: ['plugin', 'app', 'skill'],
       read: ['plugin', 'app', 'skill'],
     };
+
     expect(await seenBy(holder)).toEqual(pluginOnly);
 
     await repository.enablePlugin(holder.id, plugin.pluginId);

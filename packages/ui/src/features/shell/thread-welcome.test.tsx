@@ -46,6 +46,7 @@ function WelcomeHarness({ adapter }: { adapter: ChatModelAdapter }) {
 function lastUserText(options: ChatModelRunOptions): string {
   const last = options.messages.at(-1);
   if (last?.role !== 'user') return '';
+
   return last.content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('');
@@ -55,28 +56,34 @@ describe('ShellWelcome + welcome suggestions', () => {
   it('shows the greeting and four suggestions; clicking one sends its joined text at once', async () => {
     const user = userEvent.setup();
     const run = vi.fn<(options: ChatModelRunOptions) => void>();
+
     const adapter: ChatModelAdapter = {
       async run(options) {
         run(options);
         return { content: [{ type: 'text', text: 'Done.' }] };
       },
     };
+
     render(<WelcomeHarness adapter={adapter} />);
 
     expect(screen.getByText('How can I help?')).toBeInTheDocument();
+
     expect(
       screen.getByText(
         'Ask a question, request a text or a breakdown of a task.',
       ),
     ).toBeInTheDocument();
+
     const suggestions = screen.getByRole('group', { name: 'Suggestions' });
     const cards = within(suggestions).getAllByRole('button');
+
     expect(cards.map((card) => card.textContent)).toEqual([
       'Draft a meeting plan for kicking off a new project',
       'Write an email to a client about a deadline change',
       'Explain in simple words what OKRs are and how to set them',
       'Suggest ideas for a team-building event for 15 people',
     ]);
+
     expect(suggestions).not.toHaveTextContent('>');
 
     await user.click(
@@ -87,9 +94,11 @@ describe('ShellWelcome + welcome suggestions', () => {
 
     expect(await screen.findByText('Done.')).toBeInTheDocument();
     expect(run).toHaveBeenCalledOnce();
+
     expect(lastUserText(run.mock.calls[0][0])).toBe(
       'Explain in simple words what OKRs are and how to set them',
     );
+
     expect(screen.queryByText('How can I help?')).toBeNull();
   });
 });

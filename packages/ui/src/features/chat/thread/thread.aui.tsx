@@ -168,6 +168,7 @@ const ThreadRoot: FC<{
     FeedHeader,
     Feed,
   } = useContext(ThreadComponentsContext);
+
   const training = useThreadTraining();
   const t = useTranslations('chat');
   const feedRef = useRef<HTMLDivElement>(null);
@@ -178,18 +179,23 @@ const ThreadRoot: FC<{
   // The column takes files where a composer with tiles stands — the seeded one, or a trainer's while it takes a
   // message.
   const attach = useAttachFiles(seedTarget);
+
   const trainer =
     training !== null && isTrainerConversation(training) ? training : null;
+
   const takesFiles = useTakesMessages();
   // The training line in a training.
   const trainerPlaceholder = t('training.placeholder');
+
   const windowStart = useFeedSelector(
     (state) => (state.view === null ? null : windowStartOf(state.view)),
     null,
   );
+
   const dividerSeq = useAuiState((s) =>
     newDividerSeq(s.thread.messages, unread, windowStart),
   );
+
   useOpenOnNewDivider({
     feedRef,
     unread,
@@ -198,13 +204,16 @@ const ThreadRoot: FC<{
     mark,
     historyPending,
   });
+
   // A quote goes over the field only where the seeded composer stands — the conversation and the beside one.
   const cliClosed = useCliClosed();
+
   const takesQuote =
     seedTarget !== undefined &&
     !DeletedNotice &&
     training === null &&
     cliClosed === null;
+
   const placement = useThreadComposerPlacement();
 
   return (
@@ -382,9 +391,11 @@ function useOpenOnNewDivider({
 }): void {
   const alignedFor = useRef<UnreadRange | null>(null);
   const openedWith = useRef<{ range: UnreadRange; start: number | null }>(null);
+
   useEffect(() => {
-    if (unread !== null && openedWith.current?.range !== unread)
+    if (unread !== null && openedWith.current?.range !== unread) {
       openedWith.current = { range: unread, start: windowStart };
+    }
     if (
       unread === null ||
       dividerSeq === null ||
@@ -392,12 +403,17 @@ function useOpenOnNewDivider({
       historyPending ||
       alignedFor.current === unread ||
       openedWith.current?.start !== windowStart
-    )
+    ) {
       return;
+    }
+
     const feed = feedRef.current;
+
     const divider =
       feed?.querySelector<HTMLElement>(NEW_DIVIDER_SELECTOR) ?? null;
+
     if (feed === null || divider === null) return;
+
     alignedFor.current = unread;
     return alignInUpperThird(divider, feed);
   }, [feedRef, unread, dividerSeq, windowStart, mark, historyPending]);
@@ -407,6 +423,7 @@ const ThreadMessage: FC = () => {
   const role = useAuiState((s) => s.message.role);
   const isFeedPart = useAuiState((s) => feedKindOf(s) === 'part');
   const dividerSeq = useContext(NewDividerContext);
+
   const afterDivider = useAuiState(
     (s) => dividerSeq !== null && messageSeqsOf(s.message).includes(dividerSeq),
   );
@@ -418,7 +435,9 @@ const ThreadMessage: FC = () => {
   ) : (
     <AssistantMessage />
   );
+
   if (!afterDivider) return message;
+
   return (
     <>
       <NewDivider className={UPPER_THIRD_CLASS} />
@@ -439,8 +458,10 @@ const nextFocusable = (start: Element) => {
     const target = element.matches(FOCUSABLE_SELECTOR)
       ? element
       : element.querySelector(FOCUSABLE_SELECTOR);
+
     if (target instanceof HTMLElement) return target;
   }
+
   return null;
 };
 
@@ -455,11 +476,14 @@ const ThreadLoadEarlier: FC = () => {
   const aui = useAui();
   const { announcer } = useShellServices();
   const loading = useAuiState((s) => s.thread.isLoadingEarlier);
+
   const failed =
     useFeedSelector((state) => state.earlierFailed, false) && !loading;
+
   const visible = useAuiState(
     (s) => s.thread.hasEarlier || s.thread.isLoadingEarlier,
   );
+
   const slotRef = useRef<HTMLDivElement>(null);
   const focusedRef = useRef<Element | null>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
@@ -471,9 +495,11 @@ const ThreadLoadEarlier: FC = () => {
     const focused = focusedRef.current;
     const slot = slotRef.current;
     if (visible || !focused || focused.isConnected || !slot) return;
+
     focusedRef.current = null;
     const active = document.activeElement;
     if (active && active !== document.body) return;
+
     // The focus moves to the first loaded entry without scrolling: the feed has just been held in place.
     nextFocusable(slot)?.focus({ preventScroll: true });
   }, [visible]);
@@ -485,6 +511,7 @@ const ThreadLoadEarlier: FC = () => {
       return;
     }
     if (!loading || !retriedRef.current) return;
+
     retriedRef.current = false;
     slotRef.current?.querySelector<HTMLElement>(LOAD_EARLIER_SELECTOR)?.focus();
   }, [failed, loading]);
@@ -493,7 +520,7 @@ const ThreadLoadEarlier: FC = () => {
     if (loading) announcer.getState().announce('announce.loadingEarlier');
   }, [loading, announcer]);
 
-  if (failed)
+  if (failed) {
     return (
       <div
         ref={slotRef}
@@ -515,6 +542,7 @@ const ThreadLoadEarlier: FC = () => {
         </Button>
       </div>
     );
+  }
 
   return (
     <div

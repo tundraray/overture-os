@@ -34,14 +34,17 @@ export const NO_LEVEL: ServerLevel = { level: 'none', marks: [] };
 export function levelOf(rows: readonly LevelRow[]): ServerLevel {
   const has = (effect: GrantEffect, kind: McpGrantRowTarget['kind']) =>
     rows.some((row) => row.effect === effect && row.target.kind === kind);
+
   if (has('deny', 'server')) return { level: 'denied', marks: [] };
   if (has('allow', 'server')) return { level: 'all', marks: [] };
   if (has('allow', 'server_read')) return { level: 'read', marks: [] };
+
   const marks = rows.flatMap((row) =>
     row.target.kind === 'tool'
       ? [{ tool: row.target.tool, effect: row.effect }]
       : [],
   );
+
   return marks.length === 0 ? NO_LEVEL : { level: 'pick', marks };
 }
 
@@ -72,13 +75,16 @@ export function serverLevels(
   rows: readonly GrantRow[],
 ): Map<string, ServerLevel> {
   const byServer = new Map<string, LevelRow[]>();
+
   for (const { effect, target } of rows) {
     if (target.kind === 'model') continue;
+
     byServer.set(target.server, [
       ...(byServer.get(target.server) ?? []),
       { effect, target },
     ]);
   }
+
   return new Map(
     [...byServer].map(([server, serverRows]) => [server, levelOf(serverRows)]),
   );
@@ -90,5 +96,6 @@ export function roleLevelOf(
   { level, marks }: ServerLevel,
 ): RoleCoverageLevel {
   if (level === 'denied') throw new Error(`role ${roleId} holds a server deny`);
+
   return { roleId, level, picked: marks.map((mark) => mark.tool) };
 }

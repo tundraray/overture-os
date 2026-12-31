@@ -89,6 +89,7 @@ export function RoleList() {
     rows: visibleRows(data, { query, locale, t }),
     noMatches: query.trim() === '' ? undefined : t('noMatches'),
   }));
+
   const columns: readonly DataTableColumn[] = [
     { header: t('role') },
     { header: t('memberCount'), align: 'end' },

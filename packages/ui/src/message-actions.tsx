@@ -61,6 +61,7 @@ export function TurnTimeCaption({
   const t = useTranslations('chat.turnTime');
   const tFormats = useTranslations('formats');
   if (time?.totalStreamTime === undefined || running) return null;
+
   const total = formatDuration(tFormats, time.totalStreamTime);
   return (
     <span
@@ -145,12 +146,14 @@ export function MessageLinkAction({ copy }: { copy: () => Promise<boolean> }) {
 function selectionIn(root: Element | null): string | null {
   const selection = document.getSelection();
   if (root === null || selection === null || selection.isCollapsed) return null;
+
   const inside = (node: Node | null) =>
     node !== null &&
     root.contains(node) &&
     (node instanceof Element ? node : node.parentElement)?.closest(
       '[data-message-id]',
     ) === root;
+
   const text = selection.toString().trim();
   return text !== '' &&
     inside(selection.anchorNode) &&
@@ -216,14 +219,17 @@ export function ComposerQuote({
 export function BranchAction({ branch }: { branch: () => Promise<unknown> }) {
   const t = useTranslations('chat.branch');
   const [pending, setPending] = useState(false);
+
   async function run() {
     setPending(true);
+
     try {
       await branch();
     } finally {
       setPending(false);
     }
   }
+
   return (
     <TooltipIconButton
       tooltip={t('fromHere')}

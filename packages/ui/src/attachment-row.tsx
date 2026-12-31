@@ -16,30 +16,36 @@ function useCutEdges(
   count: number,
 ) {
   const [edges, setEdges] = useState({ start: false, end: false });
+
   useEffect(() => {
     // The scrolling element is the row's child; the row itself carries the fade.
     const element = row.current?.firstElementChild;
     if (!(element instanceof HTMLElement)) return;
+
     const measure = () => {
       const { scrollLeft, scrollWidth, clientWidth } = element;
       const start = scrollLeft > 0;
       const end = scrollLeft + clientWidth < scrollWidth - 1;
+
       setEdges((current) =>
         current.start === start && current.end === end
           ? current
           : { start, end },
       );
     };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     element.addEventListener('scroll', measure, { passive: true });
+
     return () => {
       observer.disconnect();
       element.removeEventListener('scroll', measure);
     };
   }, [row, count]);
+
   return edges;
 }
 
@@ -61,10 +67,13 @@ export const AttachmentRow: FC<{
   const remove = (index: number) => {
     const tile = files[index];
     if (tile === undefined) return;
+
     const next = files[index + 1];
     removeFile(tile.key);
+
     const button =
       next === undefined ? undefined : removeButtons.current.get(next.key);
+
     if (button === undefined) focusField();
     else button.focus();
   };

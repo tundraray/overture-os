@@ -32,7 +32,7 @@ export const desktopLogin = (
   confirmedUserId: string,
 ): DesktopAuthorizeBody => ({
   confirmedUserId,
-  port: 49152,
+  port: 49_152,
   state: 's'.repeat(43),
   challenge: createHash('sha256').update(VERIFIER).digest('base64url'),
 });
@@ -44,14 +44,18 @@ export async function issueDesktopProof(
   installationId: string,
 ): Promise<DesktopExchangeBody> {
   const login = desktopLogin(web.id);
+
   const { callbackUrl } = await expectBody(
     apiRequest(app, web, 'post', '/auth/desktop/authorize', login),
     200,
     DesktopAuthorizationSchema,
   );
+
   const callback = new URL(callbackUrl);
-  if (callback.searchParams.get('state') !== login.state)
+  if (callback.searchParams.get('state') !== login.state) {
     throw new Error('The callback lost the state of the sign-in');
+  }
+
   return DesktopExchangeBodySchema.parse({
     code: callback.searchParams.get('code'),
     redirectUri: callback.origin + callback.pathname,
@@ -71,6 +75,7 @@ export async function signInDesktop(
   web: Session,
 ): Promise<DesktopSession> {
   const installationId = randomUUID();
+
   const opened = await apiRequest(
     app,
     null,
@@ -78,8 +83,11 @@ export async function signInDesktop(
     '/auth/desktop/exchange',
     await issueDesktopProof(app, web, installationId),
   );
-  if (opened.status !== 204)
+
+  if (opened.status !== 204) {
     throw new Error(`The desktop sign-in answered ${opened.status}`);
+  }
+
   return {
     id: web.id,
     cookie: sessionCookieOf(opened.headers['set-cookie']),
@@ -135,16 +143,19 @@ export async function openDesktop(
 ): Promise<FakeDesktop> {
   const api = chatApi(app, session);
   const actions: ActionCommand[] = [];
+
   const answer: FakeDesktop['answer'] = async ({ commandId }, result) =>
     api.raw('post', `/desktop/commands/${commandId}/result`, result);
 
   const turns: CliTurn[] = [];
   const answers: CliAnswer[] = [];
+
   /** What the program of each reported turn waits for; `ended` — the server has its end. */
   const programs = new Map<
     string,
     { requests: readonly CliRequest[]; ended: boolean }
   >();
+
   let turnsRead = 0;
   let posts: Promise<unknown> = Promise.resolve();
 
@@ -160,12 +171,14 @@ export async function openDesktop(
         requests: programs.get(turnId)?.requests ?? [],
       }),
     );
+
     posts = sent.catch(() => undefined);
     return sent;
   };
 
   const sayEnded = (command: DesktopCommand) =>
     answer(command, { outcome: 'success', value: { status: 'ended' } });
+
   /** The last command of each turn. */
   const attached = new Map<string, DesktopCommand>();
 
@@ -190,10 +203,12 @@ export async function openDesktop(
       case 'cli_answer': {
         const { turnId, requestId } = command.body;
         const program = programs.get(turnId);
-        if (program !== undefined)
+        if (program !== undefined) {
           program.requests = program.requests.filter(
             (request) => request.requestId !== requestId,
           );
+        }
+
         answers.push(command.body);
         void answer(command, { outcome: 'success', value: 'accepted' });
       }
@@ -209,9 +224,11 @@ export async function openDesktop(
         if (type === 'command') take(DesktopCommandSchema.parse(data));
       },
     );
+
     await opened.next('ready');
     return opened;
   }
+
   let stream = await open();
 
   return {
@@ -226,7 +243,9 @@ export async function openDesktop(
         (found) => found !== undefined,
         `the command ${action} on the computer`,
       );
+
       if (command === undefined) throw new Error(`No command ${action}`);
+
       return command;
     },
     stopped: ({ commandId }) =>
@@ -248,27 +267,33 @@ export async function openDesktop(
             turnsRead += 1;
             if (next !== undefined && matches(next)) return next;
           }
+
           return undefined;
         },
         (found) => found !== undefined,
         'the next command about a turn',
       );
+
       if (turn === undefined) throw new Error('No command about a turn');
+
       return turn;
     },
     async report(turn, { events, requests }) {
       const program = { requests, ended: false };
       programs.set(turn.turnId, program);
+
       const taken = await waitFor(
         () => post(turn, events),
         ({ status }) => status !== 409,
         'a step that takes the events',
       );
+
       if (taken.status === 200 && events.at(-1)?.kind === 'end') {
         program.ended = true;
         const command = attached.get(turn.turnId);
         if (command !== undefined) await sayEnded(command);
       }
+
       return taken;
     },
     giveUp({ turnId }) {

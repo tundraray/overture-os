@@ -30,6 +30,7 @@ export function ChatFrame({
   ...props
 }: ChatFrameProps) {
   const { scrolled, onScroll } = useScrolled();
+
   const dock = useRender({
     render: footer,
     props: {
@@ -42,6 +43,7 @@ export function ChatFrame({
       ),
     },
   });
+
   const content = useRender({
     render: viewport,
     props: {
@@ -63,6 +65,7 @@ export function ChatFrame({
       ),
     },
   });
+
   return (
     <div
       {...props}

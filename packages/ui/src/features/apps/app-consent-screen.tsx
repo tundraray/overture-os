@@ -41,21 +41,27 @@ export function AppConsentScreen({
 
   const confirm = async (): Promise<void> => {
     if (saving) return;
+
     setSaving(true);
     setFailed(false);
+
     try {
       await appsApi.consent(record.id, record.version);
     } catch (error) {
       const { status, code } = describeApiError(error);
       const fields = { appId: record.id, status, code };
       // A version changed meanwhile (409) or a closed app is a refusal; anything else is a failure.
-      if (status !== undefined && status < 500)
+      if (status !== undefined && status < 500) {
         logger.warn('apps: consent refused', fields);
-      else logger.error('apps: consent not saved', { ...fields, error });
+      } else {
+        logger.error('apps: consent not saved', { ...fields, error });
+      }
+
       setFailed(true);
       setSaving(false);
       return;
     }
+
     onGiven();
   };
 

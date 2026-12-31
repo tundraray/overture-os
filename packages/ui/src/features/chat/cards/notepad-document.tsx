@@ -43,6 +43,7 @@ export function useThreadDocuments(
   const { apiClient } = useShellServices();
   const unstarted = useIsUnstarted(threadId);
   const startedId = unstarted ? null : threadId;
+
   const documents = useResource(
     () =>
       startedId === null
@@ -51,6 +52,7 @@ export function useThreadDocuments(
     startedId ?? '',
     'documents',
   );
+
   useReloadOnThreadChange(startedId, documents.reload);
   return documents;
 }
@@ -71,9 +73,11 @@ export function DocumentCompact({
 }) {
   const controls = usePanelControls();
   const threadId = useFeedSelector((state) => feedThreadIdOf(state.view), null);
+
   /** The number of a document this conversation holds. */
   const ownId =
     data.documentId === null || data.inherited ? null : data.documentId;
+
   const added = useFeedSelector(
     (state) =>
       ownId !== null && state.view?.kind === 'thread'
@@ -81,6 +85,7 @@ export function DocumentCompact({
         : null,
     null,
   );
+
   // The list is first read once the document has its number, so a new document is never missing from an older read.
   const listThreadId = ownId === null ? null : threadId;
   const listed = useThreadDocuments(listThreadId).data?.documents;
@@ -116,12 +121,13 @@ export function DocumentsTab({
     <DocumentsListBody
       documents={documents}
       onOpen={({ id, title }, button) => {
-        if (threadId !== null)
+        if (threadId !== null) {
           panel.open(
             threadId,
             { kind: 'document', documentId: id, name: title },
             button,
           );
+        }
       }}
     />
   );
@@ -135,12 +141,15 @@ export function DocumentTab(
   const place = useStore(panel, (state) => state.place);
   // Another conversation with the same document opens it anew: an earlier version read in one is not on screen in the other.
   const visit = useStore(panel, (state) => state.visit);
+
   const onShown = useCallback(
     (shown: ShownDocument | null) =>
       panel.showDocument(place, documentId, shown),
     [panel, place, documentId],
   );
+
   const t = useTranslations('agents.documents');
+
   // A document of a trainer's conversation is not in Space: it has no page to share or delete it on.
   const inSpace = useFeedStoreSelector(
     useConversationFeed(),
@@ -148,6 +157,7 @@ export function DocumentTab(
     // A new chat's panel holds only documents opened from their project.
     true,
   );
+
   return (
     <DocumentTabBody
       key={visit}

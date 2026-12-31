@@ -24,6 +24,7 @@ const USAGE: CallUsage = {
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
 };
+
 const NO_INPUT_USAGE: CallUsage = {
   inputTokens: 0,
   outputTokens: 320,
@@ -66,9 +67,11 @@ const ANTHROPIC_TOOLS_BODY = JSON.stringify({
     message: 'tools.0.custom.input_schema: JSON schema is invalid',
   },
 });
+
 const OTHER_BAD_REQUEST_BODY = JSON.stringify({
   error: { message: 'max_tokens: 99999999 > 64000' },
 });
+
 const KEY_BODY = JSON.stringify({
   error: { type: 'authentication_error', message: 'invalid x-api-key' },
 });
@@ -77,6 +80,7 @@ function apiCallError(status: number | null, body: string | undefined): Error {
   const error = new Error(
     `provider rejected the request (${status ?? 'network'})`,
   );
+
   error.name = 'AI_APICallError';
   return Object.assign(
     error,
@@ -93,9 +97,12 @@ function seamDouble(
     async streamTurn() {
       const attempt = attempts[calls.count];
       calls.count += 1;
-      if (attempt === undefined)
+
+      if (attempt === undefined) {
         throw new Error(`No attempt ${calls.count} in the seam double`);
+      }
       if ('status' in attempt) throw apiCallError(attempt.status, attempt.body);
+
       return {
         finishReason: 'stop',
         text: 'ok',
@@ -140,6 +147,7 @@ function loggerDouble(): Logger & { warn: ReturnType<typeof vi.fn> } {
     error: vi.fn(),
     child: () => logger,
   };
+
   return logger;
 }
 
@@ -310,12 +318,14 @@ describe('a provider rejection is a named reason after one request, with its led
     const ledgerRows: ModelCallRecord[] = [];
     const audits: AuditRecord[] = [];
     const logger = loggerDouble();
+
     const clock: Clock = {
       now: () => new Date(0),
       setTimer: () => {
         throw new Error('ModelClient sets no timer');
       },
     };
+
     const client = createModelClient({
       turnClient: seamDouble(row.attempts, calls),
       ledger: {
@@ -358,20 +368,24 @@ describe('a provider rejection is a named reason after one request, with its led
       result.kind === 'model_error'
         ? `model_error ${result.reason} ${result.statusCode}`
         : result.kind;
+
     expect(outcome).toBe(row.outcome);
     expect(calls.count).toBe(row.providerCalls);
     expect(ledgerRows).toHaveLength(row.ledgerRows);
     expect(audits).toEqual([]);
+
     if (row.log !== null) {
       const logged = logger.warn.mock.calls.filter(
         ([message]) => message === row.log?.message,
       );
+
       expect(logged.at(-1)?.[1]).toMatchObject(row.log.fields);
     }
   });
 
   it('completeText without a default chat model rejects with model_not_configured before any call', async () => {
     const calls = { count: 0 };
+
     const client = createModelClient({
       turnClient: seamDouble([{ usage: USAGE }], calls),
       ledger: { record: async () => ({ callId: 'model-call-1', costUsd: 0 }) },
@@ -396,6 +410,7 @@ describe('a provider rejection is a named reason after one request, with its led
       name: 'ModelNotConfiguredError',
       reason: 'model_not_configured',
     });
+
     expect(calls.count).toBe(0);
   });
 });

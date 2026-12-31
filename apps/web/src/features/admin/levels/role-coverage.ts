@@ -43,6 +43,7 @@ export function roleGives(
   { level, marks }: RoleLevelValue,
 ): { n: number; total: number } | null {
   if (tools === null) return null;
+
   const n = tools.filter(
     (tool) =>
       toolCoverage({
@@ -52,6 +53,7 @@ export function roleGives(
         personal: { level: 'none', marks: [] },
       }).state === 'available',
   ).length;
+
   return n === 0 ? null : { n, total: tools.length };
 }
 
@@ -65,7 +67,9 @@ export function rolePickStart(
 ): readonly string[] {
   const listed = tools ?? [];
   if (from === 'all') return listed.map((tool) => tool.name);
-  if (from === 'read')
+  if (from === 'read') {
     return listed.filter((tool) => tool.readOnly).map((tool) => tool.name);
+  }
+
   return [];
 }

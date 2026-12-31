@@ -107,6 +107,7 @@ describe('access texts', () => {
       models: row === null ? [] : [row],
       startModel: null,
     };
+
     expect(quotaRowOf(models, 'anthropic/claude-sonnet-5-5', at)).toEqual(
       expected,
     );

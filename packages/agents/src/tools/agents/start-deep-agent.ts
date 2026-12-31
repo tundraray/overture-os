@@ -34,6 +34,7 @@ const StartDeepAgentArgsSchema = DeepAgentBriefSchema.extend({
   ),
   files: CHILD_FILES_ARG,
 });
+
 export type StartDeepAgentArgs = z.infer<typeof StartDeepAgentArgsSchema>;
 
 /** The start procedure resolves the deep agent's version and model on behalf of the user with `StartDeps`. */
@@ -112,6 +113,7 @@ export function createStartDeepAgentTool(
     async prepare({ callId, args, caller }) {
       const startedAt = Date.now();
       const chosen = await deps.history.answeredRecords(caller.agentId, callId);
+
       const resolution = await resolveNamedStart(
         {
           ownerId: caller.ownerId,
@@ -124,11 +126,13 @@ export function createStartDeepAgentTool(
         },
         deps,
       );
+
       const files = await deps.files.givenBy(caller.agentId, args.files ?? []);
       return { resolution, chosen, files, startedAt };
     },
     async execute({ callId, args, caller, effects, prepared }) {
       const { resolution, chosen, files } = prepared;
+
       // Logged as `start_agent` logs a start; the brief stays out.
       const entry = {
         ownerId: caller.ownerId,
@@ -140,15 +144,18 @@ export function createStartDeepAgentTool(
         resolution,
         startedAt: prepared.startedAt,
       };
+
       if (files === undefined) return refuseMissingFile(logger, entry);
       // Only an agent works in a CLI: such a name comes as one of the other kind.
-      if (resolution.kind === 'cli' || resolution.kind === 'plugin_off')
+      if (resolution.kind === 'cli' || resolution.kind === 'plugin_off') {
         throw new Error(`Deep agent ${args.deepAgent} resolved to a CLI`);
-      if (resolution.kind === 'other_kind')
+      }
+      if (resolution.kind === 'other_kind') {
         return refuseStart(logger, entry, {
           reason: 'not_allowed',
           text: AGENT_NAME_TEXT,
         });
+      }
       if (resolution.kind === 'refused') {
         await auditStartRefusal(deps.audit, resolution);
         return refuseStart(logger, entry, resolution);
@@ -156,15 +163,18 @@ export function createStartDeepAgentTool(
 
       const { run } = resolution;
       const brief = briefJson(args);
+
       const agentId = await startChild(
         deps,
         { effects, caller, callId },
         { run, prompt: brief, description: args.question, files },
       );
+
       logger.info(
         'agents start done',
         startLogFields({ ...entry, agentId, refusal: null }),
       );
+
       return {
         kind: 'done',
         outcome: 'success',

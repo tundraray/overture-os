@@ -29,6 +29,7 @@ const CHAT: CatalogModel = {
   main: false,
   enabled: true,
 };
+
 const EMBEDDING: CatalogModel = {
   id: 'google/gemini-embedding-001',
   name: 'Gemini embedding',
@@ -150,12 +151,14 @@ describe('a new model takes the catalogue defaults, and an update sets, erases o
     prices: CHAT.prices,
     longContext: null,
   } as const;
+
   const LIMITED: CatalogModel = {
     ...CHAT,
     contextWindowTokens: 200_000,
     maxOutputTokens: 64_000,
     description: 'Fast',
   };
+
   it.each<Row>([
     {
       name: 'a chat model without the new fields is enabled, calls tools, reads no PDF and does not reason',

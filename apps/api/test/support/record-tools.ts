@@ -52,18 +52,21 @@ export function reportCall(text: string): ScriptedToolCall {
 function chatContent(
   body: RecordBody | CreateRecordBody,
 ): Record<string, unknown> {
-  if (body.kind === 'skill' || body.kind === 'plugin' || body.kind === 'app')
+  if (body.kind === 'skill' || body.kind === 'plugin' || body.kind === 'app') {
     throw new Error(`The chat never sends a ${body.kind}`);
+  }
   if (body.kind === 'agent') {
     const { skills: _skills, ...content } = body.content;
     return content;
   }
+
   const {
     selfLearning: _selfLearning,
     scripts: _scripts,
     skills: _skills,
     ...content
   } = body.content;
+
   return content;
 }
 
@@ -106,6 +109,7 @@ export function pendingCardOf(
       candidate.kind === LIBRARY_RECORD_CONFIRMATION &&
       candidate.status === 'open',
   );
+
   return decision === undefined
     ? undefined
     : { decision, card: LibraryRecordCardSchema.parse(decision.content) };
@@ -180,12 +184,15 @@ export async function startDeepAgentInChat(
     ],
     { thereafter: { text: 'Accepted.' } },
   );
+
   const { id: threadId } = await api.createThread();
+
   await api.send(
     threadId,
     run.chatTask,
     run.projectId === undefined ? {} : { projectId: run.projectId },
   );
+
   const waiting = await waitFor(
     () => api.history(threadId),
     (view) =>
@@ -196,11 +203,15 @@ export async function startDeepAgentInChat(
       ),
     `the brief of ${run.record.name}`,
   );
+
   const brief = waiting.decisions.find(
     (decision) => decision.kind === AGENTS_BRIEF_CONFIRMATION,
   );
+
   if (brief === undefined) throw new Error('no brief');
+
   await api.decide(brief.decisionId, { approve: true });
+
   const running = await waitFor(
     () => api.history(threadId),
     (view) =>
@@ -209,12 +220,15 @@ export async function startDeepAgentInChat(
       ),
     `the deep agent ${run.record.name}`,
   );
+
   const deepAgent = treeOf(running.agents).find(
     (agent) =>
       agent.origin?.recordId === run.record.id &&
       agent.origin.subagent === null,
   );
+
   if (deepAgent === undefined) throw new Error('no deep agent');
+
   return { threadId, deepAgentId: deepAgent.agentId };
 }
 

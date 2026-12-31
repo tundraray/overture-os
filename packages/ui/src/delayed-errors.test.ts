@@ -13,6 +13,7 @@ import { testTranslator } from './test-support';
 const t = testTranslator('chat');
 
 const CHIP = { id: 'r1', kind: 'agent', name: 'Log review' } as const;
+
 const of = (
   tools: DelayedMessage['tools'],
   screen: DelayedMessage['screen'] = null,

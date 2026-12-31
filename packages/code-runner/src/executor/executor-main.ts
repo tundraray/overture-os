@@ -24,11 +24,14 @@ if (coreRoot === undefined || variantRoot === undefined) {
     'The executor needs the QuickJS core and variant roots as arguments',
   );
 }
+
 const entryOf = (root: string): string =>
   pathToFileURL(path.join(root, 'dist', 'index.mjs')).href;
+
 const core = (await import(
   /* webpackIgnore: true */ entryOf(coreRoot)
 )) as typeof import('quickjs-emscripten-core');
+
 const quickJs = await core.newQuickJSWASMModuleFromVariant(
   import(/* webpackIgnore: true */ entryOf(variantRoot)),
 );
@@ -53,7 +56,9 @@ const take = (message: HostMessage): void => {
     return;
   }
   if (started) return;
+
   started = true;
+
   void runScript({
     script: message.script,
     input: message.input,
@@ -77,5 +82,6 @@ process.stdin.on('data', (chunk: Buffer) => {
   for (const frame of decoded.frames) take(frame as HostMessage);
   if (decoded.violation !== undefined) process.exit(1);
 });
+
 // The API process is gone: leave as soon as QuickJS yields control to the event loop.
 process.stdin.on('end', () => process.exit(0));

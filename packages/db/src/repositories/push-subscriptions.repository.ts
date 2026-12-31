@@ -45,6 +45,7 @@ export class PushSubscriptionsRepository {
           eq(pushSubscriptions.endpoint, endpoint),
         ),
       );
+
     return row;
   }
 

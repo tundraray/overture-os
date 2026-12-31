@@ -124,11 +124,13 @@ export class AgentControlService {
   /** open decision requests across all the owner's conversations. */
   async awaiting(ownerId: string): Promise<AwaitingCount> {
     const roots = await this.conversations.roots(ownerId);
+
     const open = await this.taskRows.listWaitingOfType(
       ownerId,
       QUESTION_TASK_TYPE,
       roots.map(({ rootId }) => rootId),
     );
+
     return { count: open.length };
   }
 
@@ -141,7 +143,9 @@ export class AgentControlService {
   ): Promise<AgentPageView> {
     const task = await this.seenAgentTask(requestedAgentId, ownerId);
     if (task.parentId === null) throw agentNotFound();
+
     const agentId = task.taskId;
+
     const [
       { agents: views, confirmations, scripts },
       window,
@@ -167,14 +171,18 @@ export class AgentControlService {
       this.conversations.find(agentId),
       this.delayedRows.listOfConversation(agentId, ownerId),
     ]);
+
     const view = views.find((candidate) => candidate.agentId === agentId);
     if (view === undefined || conversation === undefined) throw agentNotFound();
+
     // design v1.2 (A-2): the parent's description, unless the parent is the conversation's root.
     const parent = views.find(
       (candidate) => candidate.agentId === view.parentId,
     );
+
     const parentDescription =
       parent?.parentId == null ? undefined : parent.description;
+
     return {
       agent: {
         ...toAgentView(view),
@@ -221,21 +229,26 @@ export class AgentControlService {
   ): Promise<InheritedHistory> {
     const { forkedFrom } = await this.agent(agentId, ownerId);
     if (forkedFrom === null) return { entries: [], nextAfterSeq: null };
+
     const page = await this.views.history({
       agentId: forkedFrom.agentId,
       ownerId,
       afterSeq,
       limit: HISTORY_PAGE_SIZE,
     });
+
     const entries: HistoryEntry[] = page
       .filter((entry) => entry.seq <= forkedFrom.throughSeq)
       .map(toHistoryEntry);
+
     const last = page.at(-1);
+
     // A full page that ends before the fork point has more to read; anything else is read through.
     const more =
       nextAfterSeqOf(page) !== null &&
       last !== undefined &&
       last.seq < forkedFrom.throughSeq;
+
     return { entries, nextAfterSeq: more ? last.seq : null };
   }
 
@@ -268,11 +281,13 @@ export class AgentControlService {
   ): Promise<SendMessageResponse> {
     const sent = await this.db.transaction(async () => {
       if (!(await this.sendKeys.claim(ownerId, sendKey))) return undefined;
+
       return this.sendWithoutKey(agentId, ownerId, {
         ...message,
         installationId,
       });
     });
+
     this.logger.info('agent send', {
       sendKey,
       ownerId,
@@ -280,6 +295,7 @@ export class AgentControlService {
       outcome: sent === undefined ? 'repeat' : 'new',
       fileIds: message.files ?? [],
     });
+
     return { messageId: sent?.messageId ?? null };
   }
 
@@ -302,12 +318,15 @@ export class AgentControlService {
   ): Promise<{ readonly messageId: string }> {
     await this.agent(agentId, ownerId);
     const withCli = (await this.conversations.find(agentId))?.cli != null;
-    if (!withCli && (fileIds !== undefined || cli !== undefined))
+    if (!withCli && (fileIds !== undefined || cli !== undefined)) {
       throw httpError('VALIDATION_FAILED');
+    }
+
     await this.cliAccess.check(agentId, installationId);
     const files = await this.files.ownSummaries(ownerId, fileIds ?? []);
     if (files === undefined) throw httpError('FILE_NOT_FOUND');
     if (cli !== undefined) await this.conversations.update(agentId, { cli });
+
     return this.control.send({ agentId, ownerId, text, files, installationId });
   }
 
@@ -326,12 +345,15 @@ export class AgentControlService {
    */
   async stop(agentId: string, ownerId: string): Promise<StopResponse> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     const task = await asAgent(this.seenTask(agentId, ownerId));
     if (
       task.parentId === null &&
       (await this.trainings.find(agentId)) === undefined
-    )
+    ) {
       throw agentNotFound();
+    }
+
     return { stopped: await this.control.stop({ agentId, ownerId }) };
   }
 
@@ -364,7 +386,9 @@ export class AgentControlService {
     installationId: string | null,
   ): Promise<DecisionResponse> {
     if (!isUuid(decisionId)) throw httpError('DECISION_NOT_FOUND');
+
     await this.seenTask(decisionId, ownerId);
+
     const outcome = await mcpAnswer(
       this.control.resolveConfirmation({
         decisionId,
@@ -387,6 +411,7 @@ export class AgentControlService {
           : { forSession: decision.forSession }),
       }),
     );
+
     switch (outcome.outcome) {
       case 'not_mcp_card':
       case 'not_question_card':
@@ -426,12 +451,14 @@ export class AgentControlService {
   ): Promise<McpAppResponse> {
     await this.seenAgentTask(agentId, ownerId);
     if (request.method === 'resources/list') return { resources: [] };
+
     const scope: McpAppScope = {
       ownerId,
       server: request.params.serverId,
       source: { kind: 'widget', agentId },
     };
-    if (request.method === 'tools/call')
+
+    if (request.method === 'tools/call') {
       return mcpAppToolResult(
         await this.mcpApps.callTool(scope, {
           tool: request.params.name,
@@ -439,6 +466,8 @@ export class AgentControlService {
         }),
         mcpToolName(scope.server, request.params.name),
       );
+    }
+
     return mcpAppResourceResult(
       await this.mcpApps.readResource(scope, request.params.uri),
     );
@@ -457,14 +486,17 @@ export class AgentControlService {
    */
   private async seenTask(taskId: string, ownerId: string): Promise<Task> {
     const task = await this.taskControl.get(taskId, ownerId);
-    if ((await this.conversationOps.root(task.rootId, ownerId)) === undefined)
+    if ((await this.conversationOps.root(task.rootId, ownerId)) === undefined) {
       throw new RuntimeError('TASK_NOT_FOUND', `Task ${taskId} not found`);
+    }
+
     return task;
   }
 
   /** The task of an agent in a conversation the owner sees, its root included. */
   private seenAgentTask(agentId: string, ownerId: string): Promise<Task> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     return agentTask(
       { get: (id, owner) => this.seenTask(id, owner) },
       agentId,
@@ -478,12 +510,15 @@ export class AgentControlService {
     ownerId: string,
   ): Promise<AgentsAgentView> {
     if (!isUuid(agentId)) throw agentNotFound();
+
     const view = await this.views.get(agentId, ownerId);
     if (
       view.parentId === null ||
       (await this.conversationOps.root(view.rootId, ownerId)) === undefined
-    )
+    ) {
       throw agentNotFound();
+    }
+
     return view;
   }
 }

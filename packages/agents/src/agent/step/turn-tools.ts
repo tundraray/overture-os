@@ -59,21 +59,25 @@ export async function assembleTurnTools(
   const own = ownToolsOf(agent.ownTools, agent.kindOwnTools, declaration);
   const external = await agent.registry.toolsFor(agentOwner(ctx), declaration);
   const declaresServers = declaration.servers.length > 0;
+
   const loads =
     agent.usesPluginActions ||
     declaresServers ||
     agent.definition.skills.length > 0 ||
     external.tools.some(isDeferred);
+
   const reaching: AgentTool[] = [
     ...(loads ? [loadToolsTool] : []),
     ...(declaresServers ? [agent.ownTools.connectServer] : []),
   ];
+
   const tools = [
     ...runtime,
     ...own,
     ...external.tools,
     ...reaching.map((tool) => sessionToolOf(tool, 'own', declaration)),
   ];
+
   ctx.logger.info('turn tools assembled', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -90,6 +94,7 @@ export async function assembleTurnTools(
     connectable: external.connectable.map(({ server }) => server),
     durationMs: Date.now() - startedAt,
   });
+
   return { tools, connectable: external.connectable };
 }
 
@@ -159,6 +164,7 @@ export async function projectOpenTo(
     [ctx.rootId],
     agentOwner(ctx),
   );
+
   return closed.length === 0;
 }
 
@@ -186,6 +192,7 @@ export async function stepToolsOf(
 ): Promise<StepTools> {
   const startedAt = Date.now();
   const listed = await agent.library.listVisible(agentOwner(ctx));
+
   const skills = await stepSkills(
     agent,
     agent.definition.skills,
@@ -193,26 +200,34 @@ export async function stepToolsOf(
     listed,
     agentOwner(ctx),
   );
+
   const { codeRun } = agent.ownTools;
   const actions = actionToolsOf(agent, listed);
   const projectOpen = actions.length === 0 || (await projectOpenTo(agent, ctx));
+
   const baseTools = [
     ...turn.tools,
     ...skillScriptTools(codeRun, skills.loaded),
   ];
+
   const tools = [...baseTools, ...actions];
+
   const candidates = candidateTools(
     projectOpen ? tools : baseTools,
     agent.caller,
   );
+
   const preloaded = new Set(skills.preloaded.map(({ id }) => id));
+
   const readScripts = new Set(
     skillScriptTools(
       codeRun,
       skills.loaded.filter(({ id }) => !preloaded.has(id)),
     ).map((tool) => tool.name),
   );
+
   const candidateNames = new Set(candidates.map((tool) => tool.name));
+
   ctx.logger.info('step list read', {
     agentId: ctx.taskId,
     rootId: ctx.rootId,
@@ -232,6 +247,7 @@ export async function stepToolsOf(
       .filter((name) => !candidateNames.has(name)),
     durationMs: Date.now() - startedAt,
   });
+
   return {
     listed,
     skills,

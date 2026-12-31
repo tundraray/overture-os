@@ -142,16 +142,20 @@ export class ThreadsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<ThreadSummary> {
     const ownerId = req.user.id;
+
     const form = await receiveForm(
       req,
       res,
       { maxFileMb: MAX_FILE_MB_MAX, fields: 1 },
       this.logger,
     );
+
     const titleSuffix = ImportTitleSuffixSchema.safeParse(
       form.fields.titleSuffix,
     );
+
     if (!titleSuffix.success) throw httpError('VALIDATION_FAILED');
+
     return this.conversations.importConversation(
       ownerId,
       form.file.buffer,

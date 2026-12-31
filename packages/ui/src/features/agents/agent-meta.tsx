@@ -23,14 +23,18 @@ import { RecordLabel, useLiveRecord } from '../library/record-label';
 export function AgentMeta({ agent }: { agent: AgentPageView['agent'] }) {
   const record = runRecord(agent);
   const openAgent = useOpenAgent();
+
   const trainerId = useFeedSelector(
     (state) => state.view?.training?.trainingId ?? null,
     null,
   );
+
   const line = (
     <AgentMetaLine agent={agent} openAgent={openAgent} trainerId={trainerId} />
   );
+
   if (record === null) return line;
+
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {line}

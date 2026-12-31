@@ -52,8 +52,9 @@ export function planCopy(input: CopyInput): CopyPlan {
     TEXTS[input.language].recordCopy.suffix,
     input.takenNames,
   );
+
   const { body } = input;
-  if (!isStartable(body))
+  if (!isStartable(body)) {
     return {
       name,
       body,
@@ -62,40 +63,54 @@ export function planCopy(input: CopyInput): CopyPlan {
       removedAgents: [],
       removedSkills: [],
     };
+  }
+
   const removedServers: CopyPlan['removedServers'] = [];
   const replacedModels: CopyPlan['replacedModels'] = [];
+
   const copyPart = (part: ContentPart): CopiedPart => {
     const servers = copyServers(part.servers, input.usableServers);
+
     const removed = part.servers.filter(
       (server) => server !== ALL_SERVERS && !servers.includes(server),
     );
-    if (removed.length > 0)
+
+    if (removed.length > 0) {
       removedServers.push({ subagent: part.subagent, servers: removed });
+    }
     // `null` runs on the default chat model at the start, so it is copied as is.
     if (part.model === null) return { servers, model: null };
+
     const model = replaceModel(part.model, input);
-    if (model !== part.model)
+    if (model !== part.model) {
       replacedModels.push({
         subagent: part.subagent,
         from: part.model,
         to: model,
       });
+    }
+
     return { servers, model };
   };
 
   const [own, ...subagentParts] = contentParts(body).map(copyPart);
-  if (own === undefined)
+  if (own === undefined) {
     throw new Error('a record content without its own part');
+  }
+
   const visibleSkills = new Set(
     input.attachableSkills.map((skill) => skill.recordId),
   );
+
   const sourceSkills = pinnedRecordIds(body.content.skills);
   const removedSkills = sourceSkills.filter((id) => !visibleSkills.has(id));
+
   const skills = pinSkills(
     sourceSkills.filter((id) => visibleSkills.has(id)),
     input.attachableSkills,
     [],
   );
+
   let copy: RecordBody;
   let removedAgents: string[] = [];
   if (body.kind === 'agent') {
@@ -106,12 +121,16 @@ export function planCopy(input: CopyInput): CopyPlan {
     copy = { kind: 'agent', content: { ...content, ...own, agents, skills } };
   } else {
     const { content } = body;
+
     const subagents = content.subagents.map((subagent, index) => {
       const part = subagentParts[index];
-      if (part === undefined)
+      if (part === undefined) {
         throw new Error(`subagent ${subagent.name} without its content part`);
+      }
+
       return { ...subagent, ...part };
     });
+
     copy = {
       kind: 'deep_agent',
       content: { ...content, ...own, subagents, skills },
@@ -139,6 +158,7 @@ function copyServers(
   usable: readonly string[],
 ): string[] {
   if (servers.includes(ALL_SERVERS)) return [...usable];
+
   const usableSet = new Set(usable);
   return servers.filter((server) => usableSet.has(server));
 }
@@ -155,8 +175,10 @@ export function replaceModel(
   }: Pick<CopyInput, 'allowedModels' | 'defaultModel'>,
 ): string {
   if (allowedModels.includes(model)) return model;
-  if (defaultModel !== null && allowedModels.includes(defaultModel))
+  if (defaultModel !== null && allowedModels.includes(defaultModel)) {
     return defaultModel;
+  }
+
   return allowedModels[0] ?? model;
 }
 
@@ -168,8 +190,10 @@ function copyName(
 ): string {
   const withSuffix = (suffix: string) =>
     `${name.slice(0, RECORD_NAME_MAX_LENGTH - suffix.length).trimEnd()}${suffix}`;
+
   const first = withSuffix(copySuffix);
   if (!isNameTaken(first, takenNames)) return first;
+
   for (let n = FIRST_NUMBERED_COPY; ; n += 1) {
     const candidate = withSuffix(`${copySuffix} ${n}`);
     if (!isNameTaken(candidate, takenNames)) return candidate;

@@ -36,13 +36,16 @@ export function useDocumentTitle(title: string | undefined): void {
       const next = prefix + page;
       if (document.title !== next) document.title = next;
     };
+
     apply();
     const observer = new MutationObserver(apply);
+
     observer.observe(document.head, {
       childList: true,
       subtree: true,
       characterData: true,
     });
+
     return () => observer.disconnect();
   }, [title, prefix]);
 }

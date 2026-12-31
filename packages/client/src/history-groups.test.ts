@@ -206,6 +206,7 @@ describe('groupThreads — pinned and sections', () => {
 describe('adjacentThread — the order Alt+↑ / Alt+↓ walk', () => {
   const now = local(2026, 10, 30, 15);
   const at = (hours: number) => local(2026, 10, 30, hours);
+
   // Drawn order: p (pinned), s (section), d1, d2 (today, by activity).
   const groups = groupThreads(
     [

@@ -30,10 +30,12 @@ describe('task-tracker web', () => {
       title: 'Payments',
       forkCount: 1,
     });
+
     let trackerTask: { id: string; title: string } | null = {
       id: TASK_ID,
       title: 'Fix the payment',
     };
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([thread]))),
       http.get(`${API}/api/threads/${THREAD_ID}`, () =>
@@ -49,15 +51,19 @@ describe('task-tracker web', () => {
         }),
       ),
     );
+
     const view = renderWithRuntime({ pathname: `/chat/${THREAD_ID}` });
 
     const caption = await screen.findByRole('link', {
       name: 'From task “Fix the payment”',
     });
+
     expect(caption).toHaveAttribute('href', `/tasks/${TASK_ID}`);
+
     const forks = await screen.findByRole('button', {
       name: 'Forks of this chat: 1',
     });
+
     expect(
       caption.compareDocumentPosition(forks) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -68,21 +74,26 @@ describe('task-tracker web', () => {
         `${API}/api/events?watch=thread%3A${THREAD_ID}`,
       ),
     );
+
     trackerTask = { id: TASK_ID, title: 'Fix the refunds' };
     view.live.emit('change', { threadId: THREAD_ID, kind: 'summary' });
+
     expect(
       await screen.findByRole('link', {
         name: 'From task “Fix the refunds”',
       }),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('link', { name: /Fix the payment/ })).toBeNull();
 
     // The task was deleted: the view names none, the caption goes and the other actions stay
     trackerTask = null;
     view.live.emit('change', { threadId: THREAD_ID, kind: 'summary' });
+
     await waitFor(() =>
       expect(screen.queryByRole('link', { name: /^From task/ })).toBeNull(),
     );
+
     expect(forks).toBeInTheDocument();
   });
 
@@ -112,11 +123,14 @@ describe('task-tracker web', () => {
           unread: false,
         },
       });
+
     const answers: (() => Response)[] = [
       () => HttpResponse.json(task('Fails on 3DS')),
       () => new HttpResponse(null, { status: 500 }),
     ];
+
     let reads = 0;
+
     server.use(
       threadListHandler(() => HttpResponse.json(threadList([]))),
       http.get(`${API}/api/tracker/tasks`, () => HttpResponse.json([])),
@@ -126,6 +140,7 @@ describe('task-tracker web', () => {
         return answer?.() ?? HttpResponse.json(task('Fails on 3DS and SBP'));
       }),
     );
+
     const view = renderWithRuntime({ pathname: `/tasks/${TASK_ID}` });
     expect(await screen.findByText('Fails on 3DS')).toBeInTheDocument();
     await waitFor(() => expect(view.live.current()).toBeDefined());
@@ -133,9 +148,11 @@ describe('task-tracker web', () => {
     // The stream reconnects: the re-read fails
     view.live.emit('ready', {});
     await waitFor(() => expect(reads).toBe(2));
+
     expect(
       await screen.findByText("Couldn't load the task"),
     ).toBeInTheDocument();
+
     expect(screen.getByText('Fails on 3DS')).toBeInTheDocument();
 
     // The next signal reads again (no sooner than a second after the last) and shows the change

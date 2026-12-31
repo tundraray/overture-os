@@ -68,11 +68,13 @@ const IdSchema = z.uuid();
 /** Any non-empty password: length rules are the service's `weak_password`, so the reason reaches the client. */
 const PasswordSchema = z.string().min(1);
 const RoleNameSchema = z.string().trim().min(1).max(ROLE_NAME_MAX_LENGTH);
+
 const ProviderNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(PROVIDER_NAME_MAX_LENGTH);
+
 /** An opaque page cursor of a request. */
 export const CursorSchema = z.string().min(1).max(512);
 
@@ -83,6 +85,7 @@ export const SessionSourceSchema = z.enum(['web', 'desktop']);
 export type SessionSource = z.infer<typeof SessionSourceSchema>;
 
 const DesktopTokenSchema = z.base64url().length(43);
+
 const DesktopLoopbackUrlSchema = z.url({
   protocol: /^http$/,
   hostname: /^127\.0\.0\.1$/,
@@ -94,7 +97,7 @@ export function desktopRedirectUri(port: number): string {
 }
 
 export const DesktopLoginQuerySchema = z.strictObject({
-  port: z.int().min(1).max(65535),
+  port: z.int().min(1).max(65_535),
   state: DesktopTokenSchema,
   challenge: DesktopTokenSchema,
 });
@@ -160,6 +163,7 @@ export function levelAllows({
 }): boolean {
   const level = threadLevel ?? userLevel;
   if (level === 'off') return false;
+
   return level === 'all' || event !== 'answer';
 }
 
@@ -466,7 +470,7 @@ export type UpdateProviderBody = z.infer<typeof UpdateProviderBodySchema>;
 export const IDLE_MINUTES_MIN = 15;
 export const IDLE_MINUTES_MAX = 1440;
 export const ABSOLUTE_MINUTES_MIN = 60;
-export const ABSOLUTE_MINUTES_MAX = 43200;
+export const ABSOLUTE_MINUTES_MAX = 43_200;
 
 /** Public address without `/api`: `https://…` or `http://localhost…`, no path. */
 export const PublicUrlSchema = z.string().refine(isPublicUrl, {
@@ -483,9 +487,12 @@ export function isHttpsOrLocalhost(url: URL): boolean {
 
 function isPublicUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
+
   const url = new URL(value);
+
   const noPath =
     url.pathname === '/' && !value.endsWith('/') && !url.search && !url.hash;
+
   return isHttpsOrLocalhost(url) && noPath && !url.username && !url.password;
 }
 
@@ -538,7 +545,9 @@ export function nextPath(next: unknown): string {
     !next.startsWith('/') ||
     next.startsWith('//') ||
     Array.from(next).some(isAmbiguous)
-  )
+  ) {
     return '/';
+  }
+
   return next;
 }

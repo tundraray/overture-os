@@ -27,6 +27,7 @@ const LOGS_TOOLS = [
   `mcp__${LOGS_SERVER}__get_trace`,
   `mcp__${LOGS_SERVER}__search_logs`,
 ];
+
 const GET_TRACE = `mcp__${LOGS_SERVER}__get_trace`;
 /** A `backoffice` tool: the definition names every server, the user has no right to this one. */
 const GET_ORDER = `mcp__${BACKOFFICE_SERVER}__get_order`;
@@ -41,6 +42,7 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
       const prompt = 'Read the payment trace';
       const fixture = createFixtureFiles('deferred-tools');
       const model = createScriptedModel();
+
       const script = model.script({ task: prompt }, [
         {
           calls: [
@@ -53,12 +55,14 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
         { calls: [{ tool: GET_TRACE, args: TRACE }] },
         { text: 'The trace is read' },
       ]);
+
       const harness = await createAgentsHarness({
         model,
         fixture,
         access: { [ownerId]: [LOGS_SERVER] },
         root: testRecord('reader', { servers: ['*'] }),
       });
+
       try {
         // When: the agent loads two tools, then calls the loaded one
         const { agentId } = await harness.sessions.start({
@@ -66,15 +70,18 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
           prompt,
           description: 'reader',
         });
+
         await script.called(3);
         await waitForTaskStatus(harness, agentId, ownerId, 'waiting');
         const [first, second] = script.calls;
 
         // Then: the first request has `load_tools` and no MCP tool; the lists of tools to load name those of `logs` only
         expect(first?.toolNames).toContain(LOAD_TOOLS_TOOL);
+
         expect(
           first?.toolNames.filter((name) => name.startsWith('mcp__')),
         ).toEqual([]);
+
         expect(first && catalogueOf(first)).toEqual(LOGS_TOOLS);
 
         // Then: the result reads the loaded tool's schema, and the name without a right as a tool that is not there
@@ -82,8 +89,10 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
           second?.messages ?? [],
           first?.toolCallIds[0],
         );
+
         expect(loadResult).toContain(`Tool ${GET_TRACE}\n`);
         expect(loadResult).toContain('Arguments (JSON Schema): {');
+
         // The result reaches the model inside a data block, where quotes are escaped.
         expect(loadResult).toContain(
           `There is no tool &quot;${GET_ORDER}&quot; among the tools available to you.`,
@@ -93,16 +102,19 @@ describe('deferred-tools / agents - MCP tools are shown as a catalogue and loade
         expect(
           second?.toolNames.filter((name) => name.startsWith('mcp__')),
         ).toEqual([GET_TRACE]);
+
         expect(second?.toolSchemas[GET_TRACE]).toMatchObject({
           properties: { traceId: { type: 'string' } },
           required: expect.arrayContaining(['traceId']),
         });
+
         expect(second && catalogueOf(second)).toEqual(LOGS_TOOLS);
 
         // Then: the call of the loaded tool reached the server once, and the history holds the load and the call
         expect(
           fixtureCallsOf(fixture.callLog, { tool: 'get_trace', args: TRACE }),
         ).toHaveLength(1);
+
         expect(
           historyLines(await historyOf(harness, agentId, ownerId)),
         ).toEqual([

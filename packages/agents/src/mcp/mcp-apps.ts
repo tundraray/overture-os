@@ -117,8 +117,10 @@ export class McpApps {
         outcome: 'refused',
         reason: 'no_access',
       });
+
       return { kind: 'refused', reason: 'no_access' };
     }
+
     const answer = await sendToMcp(this.accounts, scope, (connection) =>
       this.client.readResource({
         ...connection,
@@ -126,16 +128,17 @@ export class McpApps {
         uri,
       }),
     );
+
     const read = resourceOf(answer, uri);
     const durationMs = Date.now() - startedAt;
-    if (answer.kind === 'auth_required' || answer.kind === 'failure')
+    if (answer.kind === 'auth_required' || answer.kind === 'failure') {
       this.logger.warn('mcp app resource read failed', {
         ...fields,
         outcome: 'failed',
         reason: answer.kind === 'failure' ? answer.reason : answer.kind,
         durationMs,
       });
-    else
+    } else {
       this.logger.info('mcp app resource read', {
         ...fields,
         outcome: read.kind === 'result' ? 'success' : read.kind,
@@ -143,6 +146,8 @@ export class McpApps {
         htmlChars: read.kind === 'result' ? read.result.html.length : null,
         durationMs,
       });
+    }
+
     return read;
   }
 
@@ -158,8 +163,10 @@ export class McpApps {
   ): Promise<McpAppToolAnswer> {
     const startedAt = Date.now();
     const verdict = mcpAppCallVerdict(await this.serverOf(scope), call.tool);
-    if (verdict.kind === 'refused')
+    if (verdict.kind === 'refused') {
       return this.refuseCall(scope, call, verdict.reason);
+    }
+
     const answer = await sendToMcp(this.accounts, scope, (connection) =>
       this.client.callTool({
         ...connection,
@@ -167,15 +174,20 @@ export class McpApps {
         request: { name: call.tool, arguments: call.args },
       }),
     );
-    if (answer.kind === 'server_gone')
+
+    if (answer.kind === 'server_gone') {
       return this.refuseCall(scope, call, 'no_access');
+    }
+
     const outcome = callOutcomeOf(answer);
+
     await this.audit(
       callAuditRecord(scope, call.tool, this.masked(call.args), {
         kind: 'sent',
         outcome,
       }),
     );
+
     this.logger.info('mcp app tool call finished', {
       ...scope,
       tool: call.tool,
@@ -183,8 +195,11 @@ export class McpApps {
       reason: answer.kind === 'failure' ? answer.reason : null,
       durationMs: Date.now() - startedAt,
     });
-    if (answer.kind !== 'result')
+
+    if (answer.kind !== 'result') {
       return { kind: 'failed', reason: failureReasonOf(answer) };
+    }
+
     const { content, structuredContent, isError } = answer.result;
     return {
       kind: 'result',
@@ -214,12 +229,14 @@ export class McpApps {
         reason,
       }),
     );
+
     this.logger.info('mcp app tool call refused', {
       ...scope,
       tool: call.tool,
       outcome: 'refused',
       reason,
     });
+
     return { kind: 'refused', reason };
   }
 
@@ -234,6 +251,7 @@ export class McpApps {
       this.mcpServerRows.find(scope.server),
       this.access.tools(scope.ownerId),
     ]);
+
     return { row, access };
   }
 }
@@ -255,7 +273,7 @@ function callAuditRecord(
 ): AuditRecord {
   const object = `${scope.server}/${tool}`;
   const actor = scope.ownerId;
-  if (scope.source.kind === 'widget')
+  if (scope.source.kind === 'widget') {
     return ending.kind === 'refused'
       ? {
           kind: 'access_denied',
@@ -272,12 +290,15 @@ function callAuditRecord(
           objectId: object,
           outcome: ending.outcome,
         };
+  }
+
   const app = {
     actor,
     objectType: 'app',
     objectId: `${scope.source.appId}/${object}`,
     after: maskedArgs,
   } as const;
+
   return ending.kind === 'refused'
     ? {
         ...app,
@@ -293,6 +314,7 @@ function callOutcomeOf(
   answer: McpAnswer<{ readonly isError?: boolean }>,
 ): McpAppToolCallEntry['outcome'] {
   if (answer.kind !== 'result') return failureReasonOf(answer);
+
   return answer.result.isError === true ? 'tool_error' : 'success';
 }
 
@@ -308,14 +330,19 @@ function resourceOf(
   answer: McpAnswer<ReadResourceResult> | { readonly kind: 'server_gone' },
   uri: string,
 ): McpAppAnswer<McpAppResource> {
-  if (answer.kind === 'server_gone')
+  if (answer.kind === 'server_gone') {
     return { kind: 'refused', reason: 'no_access' };
-  if (answer.kind !== 'result')
+  }
+  if (answer.kind !== 'result') {
     return { kind: 'failed', reason: failureReasonOf(answer) };
+  }
+
   const content = answer.result.contents.find(
     (candidate) => candidate.mimeType === MCP_APP_MIME_TYPE,
   );
+
   if (content === undefined) return { kind: 'not_app_resource' };
+
   const meta = ResourceUiMetaSchema.safeParse(content._meta);
   return {
     kind: 'result',

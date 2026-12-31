@@ -151,7 +151,7 @@ const SETTINGS = {
     key: 'tool_result_settings' as const,
     value: {
       storeFromChars: 50_000,
-      previewChars: 2_000,
+      previewChars: 2000,
       readMaxTokens: 25_000,
     },
     updatedAt: null,
@@ -169,6 +169,7 @@ const historyTool = createReadAgentHistoryTool({
     after: async (agentId) => {
       // The history of an agent that is not the reader's descendant is never read.
       if (agentId !== 'grandchild') throw new Error(`read ${agentId}`);
+
       return [
         entry(1, {
           kind: 'agent_message',

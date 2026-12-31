@@ -14,12 +14,14 @@ const COMMAND = 'item/commandExecution/requestApproval';
 const PROJECT = resolve('/project');
 const OUTSIDE = resolve('/other/b.txt');
 const files = { read: null, write: ['C:\\other'] };
+
 const access = {
   threadId: 'main',
   itemId: 'a1',
   reason: null,
   permissions: { network: { enabled: true }, fileSystem: files },
 };
+
 const command = { threadId: 'main', itemId: 'c1', command: 'npm test' };
 
 /** The cards, and what the program is answered to the reply; no reply — it stops waiting. */
@@ -30,6 +32,7 @@ async function take(
 ): Promise<{ answers: object[]; cards: CliPermission[] }> {
   const answers: object[] = [];
   const cards: CliPermission[] = [];
+
   const requests = openRequests({
     run: {
       folder: PROJECT,
@@ -37,6 +40,7 @@ async function take(
       ask: (request, withdrawn) =>
         new Promise((resolve, reject) => {
           if (request.kind !== 'permission') return;
+
           cards.push(request);
           if (reply) resolve(reply);
           else withdrawn.addEventListener('abort', () => reject(new Error()));
@@ -57,9 +61,11 @@ async function take(
       onEnd: () => {},
     }),
   });
+
   requests.noteEdit('e1', [join(PROJECT, 'a.txt'), OUTSIDE]);
   const taken = requests.take(7, method, params);
   if (!reply) requests.resolved(7);
+
   await taken;
   return { answers, cards };
 }

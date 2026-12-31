@@ -69,10 +69,12 @@ export function PaletteDialog({
 }) {
   const t = useTranslations('shell.palette');
   const pending = useRef<(() => void) | null>(null);
+
   const run = (action: () => void) => {
     pending.current = action;
     close();
   };
+
   return (
     <DialogPrimitive.Root
       open={open}
@@ -83,10 +85,12 @@ export function PaletteDialog({
           back();
           return;
         }
+
         close();
       }}
       onOpenChangeComplete={(isOpen) => {
         if (isOpen) return;
+
         const action = pending.current;
         pending.current = null;
         action?.();
@@ -100,6 +104,7 @@ export function PaletteDialog({
           onKeyDown={(event) => {
             // Ctrl/⌘+K is the window's own key to close it; the shell's handler leaves it while it is open.
             if (matchShortcut(event.nativeEvent) !== 'palette') return;
+
             event.preventDefault();
             close();
           }}
@@ -141,25 +146,32 @@ export function PaletteList({
   choose: (option: PaletteChoice) => void;
 }) {
   const t = useTranslations('shell');
+
   const now = useNow(),
     spoken = useSpokenShortcut(),
     inputRef = useRef<HTMLInputElement>(null);
+
   // The first row is chosen on opening and on each step (command-palette.md, States); `Combobox` highlights it only
   // after typing, so the field gets the ↓ it would get from the keyboard — once per step: a second ↓ (the effect run
   // again, as Strict Mode does) would move to the second row. A name step opens with its text selected.
   const highlightedStep = useRef<PaletteStep | null | undefined>(undefined);
+
   useEffect(() => {
     const input = inputRef.current;
     if (input === null || highlightedStep.current === step) return;
+
     highlightedStep.current = step;
+
     input.dispatchEvent(
       new globalThis.KeyboardEvent('keydown', {
         key: 'ArrowDown',
         bubbles: true,
       }),
     );
-    if (step?.kind === 'rename' || step?.kind === 'section-name')
+
+    if (step?.kind === 'rename' || step?.kind === 'section-name') {
       input.select();
+    }
   }, [step]);
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
@@ -195,9 +207,11 @@ export function PaletteList({
     if (step?.kind === 'move') {
       const { threadId } = step;
       const folded = foldForMatch(stepText.trim());
+
       const matching = sections.filter((section) =>
         foldForMatch(section.name).includes(folded),
       );
+
       return (
         <>
           {matching.map((section) => (
@@ -235,7 +249,7 @@ export function PaletteList({
         </>
       );
     }
-    if (step !== null)
+    if (step !== null) {
       return (
         <Combobox.Item value={{ kind: 'save' }} className={ROW}>
           <CheckIcon aria-hidden />
@@ -248,17 +262,21 @@ export function PaletteList({
           </span>
         </Combobox.Item>
       );
+    }
 
     const nothing =
       shown.length === 0 &&
       (!searching ||
         (search.status === 'ready' && search.matches.length === 0));
-    if (nothing)
+
+    if (nothing) {
       return (
         <p className="flex h-16 items-center justify-center text-caption text-muted-foreground">
           {t('palette.nothingFound')}
         </p>
       );
+    }
+
     return (
       <>
         {shown.map((group) => (
@@ -344,8 +362,9 @@ export function PaletteList({
         if (
           details.reason === 'input-change' ||
           details.reason === 'input-clear'
-        )
+        ) {
           onInputValue(value);
+        }
       }}
       filter={null}
       autoHighlight
@@ -407,9 +426,11 @@ function PaletteMatch({
 }) {
   const { title, date, project, where, name } = useMatchText(match, now);
   const snippet = match.snippet === null ? '' : plainLine(match.snippet.text);
+
   const detail = [project ?? '', where ?? '', snippet]
     .filter((part) => part !== '')
     .join(' · ');
+
   return (
     <Combobox.Item
       value={{ kind: 'match', match, position }}

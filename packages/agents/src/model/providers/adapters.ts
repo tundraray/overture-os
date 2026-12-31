@@ -157,15 +157,18 @@ function textField(value: unknown, name: string): string {
  */
 function errorText(body: string): ProviderErrorText {
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(body);
   } catch {
     parsed = null;
   }
+
   const error =
     typeof parsed === 'object' && parsed !== null && 'error' in parsed
       ? parsed.error
       : parsed;
+
   return {
     message: textField(error, 'message'),
     param: textField(error, 'param'),
@@ -197,9 +200,11 @@ function pageRequest(
   parameters: Readonly<Record<string, string | null>>,
 ): CheckRequest {
   const url = new URL(check.url);
+
   for (const [name, value] of Object.entries(parameters)) {
     if (value !== null) url.searchParams.set(name, value);
   }
+
   return { url: url.toString(), headers: check.headers };
 }
 

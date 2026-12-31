@@ -64,7 +64,9 @@ async function storedOf(db: Database, id: string): Promise<Stored> {
     .select(STORED_COLUMNS)
     .from(conversations)
     .where(eq(conversations.id, id));
+
   if (row === undefined) throw new Error(`No conversation ${id}`);
+
   return row;
 }
 
@@ -76,6 +78,7 @@ async function activeVersionOf(
 ): Promise<string> {
   const record = await library.resolve(viewerId, recordId);
   if (record === null) throw new Error(`Record ${recordId} is not visible`);
+
   return record.versionId;
 }
 
@@ -89,9 +92,13 @@ async function firstChildOf(
     (rows) => rows.some((row) => row.childTaskId !== null),
     `a child of agent ${agentId}`,
   );
-  for (const { callId, childTaskId } of calls)
-    if (childTaskId !== null)
+
+  for (const { callId, childTaskId } of calls) {
+    if (childTaskId !== null) {
       return { childId: childTaskId, startCallId: callId };
+    }
+  }
+
   throw new Error(`agent ${agentId} started no child`);
 }
 
@@ -130,6 +137,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
         const library = createLibraryDouble();
         const helperId = library.add(testRecord('helper', { model: null }));
         const model = createScriptedModel();
+
         model.script(
           { task: 'Start the helper' },
           [
@@ -148,21 +156,25 @@ describe('data-model / agents: a child takes its model, version, name and parent
           ],
           { thereafter: { text: 'noted' } },
         );
+
         const helper = model.script({ task: 'Helper task' }, [], {
           thereafter: { text: 'helper report' },
         });
+
         const harness = await createAgentsHarness({
           model,
           library,
           access: {},
           root: testRecord('chat', { model: MODEL_A, tools: ['start_agent'] }),
         });
+
         try {
           const { agentId: rootId } = await harness.sessions.start({
             ownerId,
             prompt: 'Start the helper',
             description: 'chat on A',
           });
+
           const { childId, startCallId } = await firstChildOf(harness, rootId);
           await waitForTaskStatus(harness, childId, ownerId, 'completed');
 
@@ -174,6 +186,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
             parentId: rootId,
             startCallId,
           };
+
           expect(await storedOf(harness.db, childId)).toEqual(stored);
           expect(helper.calls[0]?.model).toBe(MODEL_A);
 
@@ -182,6 +195,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
             agentId: childId,
             ownerId,
           });
+
           expect(await storedOf(harness.db, restartedId)).toEqual(stored);
         } finally {
           await harness.close();
@@ -191,6 +205,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
       // Rows "root", "team member" and "task outside the team": a chat without a model of its own starts a deep agent on model B
       {
         const library = createLibraryDouble();
+
         const deepAgentId = library.add(
           testDeepAgent('incident team', {
             prompt: 'You run the incident team.',
@@ -207,7 +222,9 @@ describe('data-model / agents: a child takes its model, version, name and parent
             scripts: [],
           }),
         );
+
         const model = createScriptedModel();
+
         model.script(
           { task: 'Start the team' },
           [
@@ -226,6 +243,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
           ],
           { thereafter: { text: 'noted' } },
         );
+
         model.script(
           { task: 'Run the team' },
           [
@@ -245,15 +263,19 @@ describe('data-model / agents: a child takes its model, version, name and parent
           ],
           { thereafter: { text: 'team done' } },
         );
+
         const scout = model.script({ task: 'Scout task' }, [
           { text: 'scout report' },
         ]);
+
         const writer = model.script({ task: 'Writer task' }, [
           { text: 'writer report' },
         ]);
+
         const outsider = model.script({ task: 'Outsider task' }, [
           { text: 'outsider report' },
         ]);
+
         const harness = await createAgentsHarness({
           model,
           library,
@@ -261,17 +283,21 @@ describe('data-model / agents: a child takes its model, version, name and parent
           root: testRecord('chat', { model: null }),
           deepAgentStarter: true,
         });
+
         try {
           const { agentId: rootId } = await harness.sessions.start({
             ownerId,
             prompt: 'Start the team',
             description: 'chat on the system model',
           });
+
           const { childId: deepId, startCallId } = await firstChildOf(
             harness,
             rootId,
           );
+
           await waitForTaskStatus(harness, deepId, ownerId, 'completed');
+
           const deepVersion = await activeVersionOf(
             library,
             ownerId,
@@ -280,6 +306,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
 
           // Then (root): the conversation stands on the active version of `chat` and the system model, without a parent or a starting call
           const chat = await library.resolveBuiltin('chat');
+
           expect(await storedOf(harness.db, rootId)).toMatchObject({
             model: TEST_MODEL_DEFAULT,
             agentVersionId: chat.versionId,
@@ -300,12 +327,16 @@ describe('data-model / agents: a child takes its model, version, name and parent
           // Then (team): the member without a model takes B, the member with C keeps C, the name outside the team is general-purpose
           // under that name; every one stands on the deep agent's version under its `task` call and makes its first call on its stored model
           const children = await childrenOf(harness.db, deepId);
+
           const taskCallIds = (await toolCallRowsOf(harness.db, deepId))
             .filter((call) => call.tool === 'task')
             .map((call) => call.callId);
+
           expect(taskCallIds).toHaveLength(3);
+
           const named = (name: string) =>
             children.find((child) => child.name === name);
+
           expect([named('scout'), named('writer'), named('outsider')]).toEqual([
             {
               name: 'scout',
@@ -332,6 +363,7 @@ describe('data-model / agents: a child takes its model, version, name and parent
               startCallId: taskCallIds[2],
             },
           ]);
+
           expect(
             [scout, writer, outsider].map((script) => script.calls[0]?.model),
           ).toEqual([MODEL_B, MODEL_C, MODEL_B]);

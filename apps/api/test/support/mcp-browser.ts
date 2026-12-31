@@ -27,6 +27,7 @@ function locationOf(response: Response): string {
       `Expected a 302 redirect, got ${response.status}: ${response.text}`,
     );
   }
+
   return location;
 }
 
@@ -51,8 +52,10 @@ export async function authorize(
   options: { readonly account?: string } = {},
 ): Promise<OAuthReturn> {
   const target = new URL(url);
-  if (options.account !== undefined)
+  if (options.account !== undefined) {
     target.searchParams.set('fixture_account', options.account);
+  }
+
   const answer = await fetch(target, { redirect: 'manual' });
   const location = answer.headers.get('location');
   if (answer.status !== 302 || location === null) {
@@ -60,6 +63,7 @@ export async function authorize(
       `The authorization address answered ${answer.status}: ${await answer.text()}`,
     );
   }
+
   const returned = new URL(location);
   const back = returned.searchParams;
   const param = (name: keyof OAuthReturn) => back.get(name) ?? undefined;
@@ -83,6 +87,7 @@ export function returnTo(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
+
   return apiRequest(
     app,
     session,

@@ -85,6 +85,7 @@ export class CodeCallsRepository {
   /** Writes the open row of a call; the caller writes it through the step's `guard`. */
   async open(call: NewCodeCall): Promise<void> {
     const { taskId, ...row } = call;
+
     await this.db.client
       .insert(codeCalls)
       .values({ ...row, conversationId: taskId });
@@ -105,6 +106,7 @@ export class CodeCallsRepository {
       })
       .where(and(byKey(call), isNull(codeCalls.outcome)))
       .returning({ seq: codeCalls.seq });
+
     return closed.length > 0;
   }
 
@@ -120,6 +122,7 @@ export class CodeCallsRepository {
   /** The external calls of the runs, those of one run in the order its script made them. */
   async externalOfRuns(runs: readonly CallKey[]): Promise<ExternalCallOfRun[]> {
     if (runs.length === 0) return [];
+
     return this.db.client
       .select({
         taskId: codeCalls.conversationId,

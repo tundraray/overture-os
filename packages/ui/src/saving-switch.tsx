@@ -79,6 +79,7 @@ export function SavingSwitch({
 
   async function save(next: boolean): Promise<void> {
     setError(null);
+
     if (next && confirmOn !== undefined) {
       confirmOn();
       return;
@@ -87,12 +88,15 @@ export function SavingSwitch({
       confirmOff();
       return;
     }
+
     setTarget(next);
     setSaving(true);
+
     try {
       await onSave(next);
     } catch (cause) {
       setTarget(null);
+
       setError(
         describeRefusal(tErrors, cause, { logEvent, logger })?.text ?? null,
       );
@@ -102,6 +106,7 @@ export function SavingSwitch({
   }
 
   const shown = target ?? checked;
+
   const describedBy = [
     hint === undefined ? null : hintId,
     error === null ? null : errorId,

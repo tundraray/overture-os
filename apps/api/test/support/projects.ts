@@ -55,5 +55,6 @@ export async function agentDocument(
       authorId: agentId,
     }),
   );
+
   return String(id);
 }

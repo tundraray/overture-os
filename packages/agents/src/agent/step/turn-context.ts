@@ -24,10 +24,13 @@ function turnZoneOf(input: {
   readonly userZone: string | null;
   readonly systemZone: string;
 }): { readonly timeZone: string; readonly zoneSource: ZoneSource } {
-  if (input.taskZone !== null)
+  if (input.taskZone !== null) {
     return { timeZone: input.taskZone, zoneSource: 'task' };
-  if (input.userZone !== null)
+  }
+  if (input.userZone !== null) {
     return { timeZone: input.userZone, zoneSource: 'user' };
+  }
+
   return { timeZone: input.systemZone, zoneSource: 'system' };
 }
 
@@ -45,19 +48,23 @@ export function turnContextOf(input: {
   readonly name: string;
 }): TurnContext {
   const { timeZone, zoneSource } = turnZoneOf(input);
+
   const today = Temporal.Instant.fromEpochMilliseconds(input.now.getTime())
     .toZonedDateTimeISO(timeZone)
     .startOfDay();
+
   const zone =
     zoneSource === 'system'
       ? `${timeZone}, UTC${today.offset}, the server's: the user's time zone is unknown`
       : `${timeZone}, UTC${today.offset}`;
+
   const lines = [
     'Turn context:',
     `Today is ${WEEKDAYS[today.dayOfWeek - 1]}, ${today.toPlainDate().toString()}.`,
     `Time zone: ${zone}. Message times from here on are in this time zone.`,
     ...(input.name === '' ? [] : [`The user's name is ${input.name}.`]),
   ];
+
   return { block: lines.join('\n'), timeZone, zoneSource };
 }
 

@@ -13,6 +13,7 @@ import { openTranslator } from './translator';
 
 const logger = createLogger({ sinks: [], minLevel: 'debug' });
 const input = { command: 'npm test' };
+
 const rule = (ruleContent: string, more: object = {}): PermissionUpdate => ({
   type: 'addRules',
   rules: [{ toolName: 'Bash', ruleContent }],
@@ -20,11 +21,13 @@ const rule = (ruleContent: string, more: object = {}): PermissionUpdate => ({
   destination: 'localSettings',
   ...more,
 });
+
 const folder: PermissionUpdate = {
   type: 'addDirectories',
   directories: ['/shared'],
   destination: 'session',
 };
+
 const edits: PermissionUpdate = {
   type: 'setMode',
   mode: 'acceptEdits',
@@ -42,13 +45,16 @@ async function ask(
     requestId: 'request-1',
     suggestions,
   };
+
   const heard: unknown[] = [];
+
   const translator = openTranslator({
     folder: '/project',
     emit: (event) => heard.push(event),
     write: () => {},
     signInsShown: [],
   });
+
   const answer = answerRequests(
     {
       folder: '/project',
@@ -60,7 +66,9 @@ async function ask(
     },
     translator,
   );
+
   const result = await answer('Bash', input, options);
+
   // The program tells of the call itself only now.
   translator.take({
     type: 'assistant',
@@ -70,11 +78,13 @@ async function ask(
     },
     parent_tool_use_id: null,
   } as Parameters<typeof translator.take>[0]);
+
   return { heard, result };
 }
 
 it('tells of a call once and before its request', async () => {
   const { heard } = await ask({ kind: 'allow' });
+
   expect(heard).toMatchObject([
     { kind: 'answer', calls: [{ callId: 'call-1', name: 'cli_command' }] },
     { kind: 'permission', callId: 'call-1', target: 'npm test' },
@@ -116,6 +126,7 @@ it.each<{
   async ({ suggestions, session, updates }) => {
     const { heard, result } = await ask({ kind: 'allow_session' }, suggestions);
     expect(heard[1]).toMatchObject({ session });
+
     expect(result).toEqual({
       behavior: 'allow',
       updatedInput: input,

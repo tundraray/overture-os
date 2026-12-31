@@ -75,8 +75,10 @@ function holdersByRecord(
   shares: readonly AgentShareRow[],
 ): Map<string, StoredHolders> {
   const result = new Map<string, StoredHolders>();
+
   for (const row of shares) {
     const current = result.get(row.agentId) ?? NO_HOLDERS;
+
     result.set(row.agentId, {
       everyone: current.everyone || row.everyone,
       roleIds:
@@ -89,6 +91,7 @@ function holdersByRecord(
           : [...current.userIds, row.userId],
     });
   }
+
   return result;
 }
 

@@ -16,7 +16,7 @@ export const THREAD_TITLE_MAX_LENGTH = 200;
 export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
 
 /** Max length of a chat message after trimming. */
-export const CHAT_MESSAGE_MAX_LENGTH = 20000;
+export const CHAT_MESSAGE_MAX_LENGTH = 20_000;
 /** The text of a chat message: also the instruction of a task, which is sent as one. */
 export const ChatTextSchema = z
   .string()
@@ -499,6 +499,7 @@ export function parseDocumentLine(
 ): { readonly id: number; readonly title: string } | null {
   const match = DOCUMENT_LINE.exec(answer);
   if (match === null) return null;
+
   return { id: Number(match[1]), title: match[2] ?? '' };
 }
 

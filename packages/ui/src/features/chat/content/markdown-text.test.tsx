@@ -29,6 +29,7 @@ describe('MarkdownText link and image policy', () => {
     const link = await screen.findByRole('link', {
       name: /^s ?\(opens in a new tab\)$/,
     });
+
     expect(link).toHaveAttribute('href', 'https://example.com');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -41,6 +42,7 @@ describe('MarkdownText link and image policy', () => {
     const link = await screen.findByRole('link', {
       name: /^Image: a ?\(opens in a new tab\)$/,
     });
+
     expect(link).toHaveAttribute('href', 'https://img.test/a.png');
     expect(link).toHaveAttribute('target', '_blank');
     expect(screen.queryByRole('img')).toBeNull();
@@ -52,6 +54,7 @@ describe('MarkdownText link and image policy', () => {
     expect(
       await screen.findByText('[Image unavailable: a]'),
     ).toBeInTheDocument();
+
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });

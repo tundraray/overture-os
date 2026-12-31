@@ -23,11 +23,13 @@ export const EMPTY = '—';
 
 /** One value of an arguments or result object at `path`, as the user reads it; the items of a list are numbered. */
 function formatValue(value: unknown, labels: Labels, path: string): RowValue {
-  if (value === null || value === undefined || value === '')
+  if (value === null || value === undefined || value === '') {
     return { kind: 'text', text: EMPTY };
-  if (typeof value === 'boolean')
+  }
+  if (typeof value === 'boolean') {
     return { kind: 'message', key: value ? 'values.yes' : 'values.no' };
-  if (Array.isArray(value))
+  }
+  if (Array.isArray(value)) {
     return {
       kind: 'rows',
       rows: value.map((item: unknown, index) => ({
@@ -36,9 +38,12 @@ function formatValue(value: unknown, labels: Labels, path: string): RowValue {
         value: formatValue(item, labels, path),
       })),
     };
-  if (typeof value === 'object')
+  }
+  if (typeof value === 'object') {
     return { kind: 'rows', rows: objectRows(value, labels, `${path}.`) };
+  }
   if (typeof value === 'string') return { kind: 'text', text: value };
+
   return {
     kind: 'text',
     text:
@@ -77,8 +82,10 @@ export function valueRows(
   value: unknown,
   labels: Labels = {},
 ): ValueRow[] | null {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return null;
+  }
+
   return objectRows(value, labels, '');
 }
 

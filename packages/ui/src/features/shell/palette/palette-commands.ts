@@ -121,14 +121,17 @@ export type PaletteContext = {
 export function commandKey(command: PaletteCommand): string {
   if (command.kind === 'view') return `view:${command.view}`;
   if (command.kind === 'setting') return `setting:${command.label}`;
-  if (command.kind === 'go')
+  if (command.kind === 'go') {
     return `go:${typeof command.target === 'string' ? command.target : `admin:${command.target.admin}`}`;
+  }
+
   return command.kind;
 }
 
 /** Where a "Go to" command leads. */
 export function goTargetPath(target: GoTarget): string {
   if (typeof target !== 'string') return adminPath(target.admin);
+
   switch (target) {
     case 'chats':
       return '/';
@@ -162,8 +165,10 @@ function threadCommandKinds({
   // An archived conversation keeps its place until it is restored: no pin and no section.
   if (!archived && !assistant) kinds.push(pinned ? 'unpin' : 'pin', 'move');
   if (!assistant) kinds.push(archived ? 'restore' : 'archive', 'rename');
+
   kinds.push('export', 'copy-link');
   if (compactable) kinds.push('compact');
+
   return kinds;
 }
 
@@ -181,6 +186,7 @@ export function paletteGroups({
           kind,
           threadId: thread.id,
         }));
+
   const general: PaletteCommand[] = [
     { kind: 'new-chat' },
     { kind: 'import' },
@@ -194,8 +200,10 @@ export function paletteGroups({
     { kind: 'shortcuts' },
     { kind: 'tour' },
   ];
+
   const views: PaletteCommand[] =
     panel === null ? [] : panel.views.map((view) => ({ kind: 'view', view }));
+
   const goTo: PaletteCommand[] = [
     ...RAIL_TARGETS.map((target) => ({ kind: 'go', target }) as const),
     ...(admin
@@ -204,9 +212,11 @@ export function paletteGroups({
         )
       : []),
   ];
+
   const settings: PaletteCommand[] = SETTINGS_INDEX.filter(
     (entry) => admin || !entry.admin,
   ).map((entry) => ({ kind: 'setting', label: entry.label }));
+
   const groups: PaletteGroup[] = [
     { id: 'thread', commands: threadCommands },
     { id: 'general', commands: general },
@@ -214,6 +224,7 @@ export function paletteGroups({
     { id: 'goTo', commands: goTo },
     { id: 'settings', commands: settings },
   ];
+
   return groups.filter((group) => group.commands.length > 0);
 }
 
@@ -228,6 +239,7 @@ export function filterGroups(
 ): PaletteGroup[] {
   const folded = foldForMatch(query.trim());
   if (folded === '') return groups.filter((group) => group.commands.length > 0);
+
   return groups
     .map((group) => ({
       id: group.id,

@@ -47,11 +47,13 @@ export function CommentForm({
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<SendRefusal | null>(null);
+
   const error = stale
     ? 'textChanged'
     : refusal === 'textChanged'
       ? null
       : refusal;
+
   const trimmed = text.trim();
   const quoteId = `${id}-quote`;
   const errorId = `${id}-error`;
@@ -63,11 +65,13 @@ export function CommentForm({
 
   async function send(): Promise<void> {
     if (sending || stale || trimmed === '') return;
+
     setSending(true);
     setRefusal(null);
     setRefusal(await onSend(trimmed));
     setSending(false);
   }
+
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape' && trimmed === '') {
@@ -75,6 +79,7 @@ export function CommentForm({
       onCancel();
     }
     if (event.key !== 'Enter' || event.shiftKey || !isFinePointer()) return;
+
     event.preventDefault();
     void send();
   };

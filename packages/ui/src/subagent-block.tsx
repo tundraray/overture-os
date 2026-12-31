@@ -56,6 +56,7 @@ export type LaunchCall = LaunchData & {
 /** A string argument of the call; undefined when it has none. */
 function argOf(args: unknown, key: string): string | undefined {
   if (typeof args !== 'object' || args === null) return undefined;
+
   const value: unknown = Reflect.get(args, key);
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
@@ -74,6 +75,7 @@ const pendingNameOf = (args: unknown, toolName: string): string =>
 function delegationStatus(nodes: readonly AgentNode[]): AgentStatusView {
   if (nodes.some(subtreeWaits)) return 'awaiting_confirmation';
   if (nodes.some((node) => isActive(node.status))) return 'working';
+
   return nodes.some((node) => node.status === 'completed')
     ? 'completed'
     : 'failed';
@@ -105,8 +107,10 @@ export function LaunchBlock({
 }) {
   const t = useTranslations('agents'),
     tFormats = useTranslations('formats');
+
   const format = useFormatter(),
     locale = LanguageSchema.parse(useLocale());
+
   const to = feedAgent ?? t('report.to');
 
   const items = useMemo((): BlockItem[] => {
@@ -121,6 +125,7 @@ export function LaunchBlock({
         formatDuration(tFormats, report.durationMs),
         formatListTime(format, report.createdAt),
       ].join(' · ');
+
       const name = agentDescription(node, locale);
       return {
         kind: 'handoff',
@@ -152,6 +157,7 @@ export function LaunchBlock({
         const nodes = launchNodesOf(tree, agentIds).filter(
           (node) => node !== null,
         );
+
         const count = agentIds.length;
         if (nodes.length < count) {
           const name = pendingNameOf(args, toolName);
@@ -177,12 +183,15 @@ export function LaunchBlock({
         if (count > 1) {
           const [first] = nodes;
           const subagent = first?.origin?.subagent ?? first?.name ?? '';
+
           const done = nodes.filter(
             (node) => node.status === 'completed',
           ).length;
+
           const failed = nodes.filter(
             (node) => node.status === 'failed',
           ).length;
+
           const active = nodes.some((node) => isActive(node.status));
           return [
             {
@@ -218,12 +227,15 @@ export function LaunchBlock({
             },
           ];
         }
+
         return nodes.map((node): BlockItem => {
           const key = `${callId}:${node.agentId}`;
           const name = agentDescription(node, locale);
+
           const report = reports.find(
             ({ agentId }) => agentId === node.agentId,
           );
+
           return {
             item:
               node.status === 'completed' && report !== undefined
@@ -252,13 +264,17 @@ export function LaunchBlock({
 
   const ended = items.every(({ active }) => !active);
   const wasEnded = useRef(ended);
+
   const announce = useEffectEvent(() => {
     for (const { ended } of items) if (ended) onAnnounce?.(ended);
   });
+
   useEffect(() => {
     if (ended && !wasEnded.current) announce();
+
     wasEnded.current = ended;
   }, [ended]);
+
   const agents = calls.reduce((sum, call) => sum + call.agentIds.length, 0);
 
   return (

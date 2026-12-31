@@ -29,8 +29,10 @@ function accessLines(
   folder: string,
 ): string {
   const lines = entries?.map(({ access, path }) => {
-    if (path.type === 'path')
+    if (path.type === 'path') {
       return `${access}: ${shownPath(folder, path.path)}`;
+    }
+
     return path.type === 'glob_pattern'
       ? `${access}: ${path.pattern}`
       : `${access}: ${Object.values(path.value).filter(Boolean).join(' ')}`;
@@ -38,6 +40,7 @@ function accessLines(
     ...(read ?? []).map((path) => `read: ${shownPath(folder, path)}`),
     ...(write ?? []).map((path) => `write: ${shownPath(folder, path)}`),
   ];
+
   return lines.join('\n');
 }
 
@@ -71,11 +74,13 @@ export function openRequests({
   ): Promise<CliReply | undefined> {
     try {
       const given = await ask(request, withdrawn);
+
       logger.info('codex request answered', {
         id,
         callId: request.callId,
         answer: given.kind,
       });
+
       return given;
     } catch {
       // The log of the turn tells which of the two it was.
@@ -96,6 +101,7 @@ export function openRequests({
     asked.add(callId);
     translator.openCall(threadId, callId, row);
     const subagentTask = translator.task(threadId);
+
     const given = await reply(
       id,
       {
@@ -107,17 +113,21 @@ export function openRequests({
       },
       withdrawn,
     );
+
     // The program itself closes only the rows of its own items.
-    if (isOwn)
+    if (isOwn) {
       translator.closeCall(
         callId,
         given ? (isAllowed(given) ? 'success' : 'refused') : 'interrupted',
       );
+    }
+
     return given;
   }
 
   const decisionOf = ({ kind }: CliReply) => {
     if (kind === 'allow') return { decision: 'accept' };
+
     return {
       decision: kind === 'allow_session' ? 'acceptForSession' : 'decline',
     };
@@ -131,12 +141,15 @@ export function openRequests({
     const { networkApprovalContext, additionalPermissions } = params;
     const command = plainCommand(params.command ?? '');
     const files = additionalPermissions?.fileSystem;
+
     const opened = [
       files && accessLines(files, folder),
       additionalPermissions?.network?.enabled ? 'network' : null,
     ];
+
     const session =
       params.availableDecisions?.includes('acceptForSession') ?? false;
+
     const given = await askPermission(
       id,
       params,
@@ -156,6 +169,7 @@ export function openRequests({
       withdrawn,
       { name: 'cli_command', args: { command: shown(command) } },
     );
+
     return given && decisionOf(given);
   }
 
@@ -165,6 +179,7 @@ export function openRequests({
     withdrawn: AbortSignal,
   ): Promise<object | undefined> {
     const { itemId, reason, grantRoot } = params;
+
     const given = await askPermission(
       id,
       params,
@@ -177,6 +192,7 @@ export function openRequests({
       withdrawn,
       { name: 'cli_edit', args: { files: [] } },
     );
+
     return given && decisionOf(given);
   }
 
@@ -187,14 +203,17 @@ export function openRequests({
   ): Promise<object | undefined> {
     const { threadId, itemId, reason, permissions } = params;
     const { fileSystem, network } = permissions;
+
     const target = [
       fileSystem && accessLines(fileSystem, folder),
       network?.enabled ? 'network' : null,
     ]
       .filter(Boolean)
       .join('\n');
+
     // No item stands behind this request, so its card has a row of its own.
     asked.add(itemId);
+
     const given = await askPermission(
       id,
       { threadId, itemId },
@@ -210,6 +229,7 @@ export function openRequests({
         args: { title: 'request_permissions', data: target },
       },
     );
+
     return (
       given && {
         permissions: isAllowed(given) ? permissions : {},
@@ -232,6 +252,7 @@ export function openRequests({
       ...question,
       options: options ?? [],
     }));
+
     const form = formOf(asking);
     const none = { answers: {} };
     if (!form) {
@@ -240,8 +261,10 @@ export function openRequests({
         { kind: 'unknown_request', title: 'requestUserInput' },
         'refused',
       );
+
       return none;
     }
+
     translator.openCall(threadId, itemId, {
       name: 'cli_question',
       args: {
@@ -249,15 +272,18 @@ export function openRequests({
         waits: isBlocking,
       },
     });
+
     if (!isBlocking) {
       translator.closeCall(itemId, 'success');
       return none;
     }
+
     const given = await reply(
       id,
       { kind: 'question', callId: itemId, questions: form },
       withdrawn,
     );
+
     if (!given) {
       translator.closeCall(itemId, 'interrupted');
       return undefined;
@@ -266,6 +292,7 @@ export function openRequests({
       translator.closeCall(itemId, 'refused');
       return none;
     }
+
     translator.closeCall(itemId, 'success');
     const answers = answersOf(asking, given.answers);
     return {
@@ -295,6 +322,7 @@ export function openRequests({
         return onQuestions(id, params, withdrawn);
       case 'mcpServer/elicitation/request': {
         const { threadId, serverName, message, title } = params;
+
         translator.notice(
           threadId,
           {
@@ -304,6 +332,7 @@ export function openRequests({
           },
           'refused',
         );
+
         return { action: 'decline', content: null, _meta: null };
       }
     }
@@ -322,14 +351,17 @@ export function openRequests({
       const request = ProgramRequestSchema.safeParse({ method, params }).data;
       if (!request) {
         const { threadId = '' } = (params ?? {}) as { threadId?: string };
+
         translator.notice(
           threadId,
           { kind: 'unknown_request', title: method },
           'refused',
         );
+
         program.refuse(id);
         return;
       }
+
       const withdrawn = new AbortController();
       waiting.set(id, withdrawn);
       const answer = await answerTo(id, request, withdrawn.signal);

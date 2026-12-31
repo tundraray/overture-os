@@ -67,8 +67,10 @@ export const NO_RESULT: Assessment = { kind: 'no_result' };
 
 /** A finished judge's task as the rules read it. */
 export function judgeEndOf(judge: Task): JudgeEnd {
-  if (judge.status === 'completed')
+  if (judge.status === 'completed') {
     return { completed: true, report: reportOf(judge.result) };
+  }
+
   return {
     completed: false,
     failure:
@@ -90,6 +92,7 @@ interface RunMarks {
 function fieldsOf(report: string): Record<string, string> | null {
   const parsed = jsonObjectOf(report.trim());
   if (parsed === null) return null;
+
   const entries = Object.entries(parsed);
   return entries.every(([, value]) => typeof value === 'string')
     ? Object.fromEntries(
@@ -103,13 +106,18 @@ function marksOf(
   prefix: string,
 ): RunMarks | null {
   const scores: RunMarks['scores'] = {};
+
   for (const dimension of DIMENSIONS) {
     const value = fields[`${prefix}${dimension}`];
-    if (value === NOT_APPLICABLE) scores[dimension] = NOT_APPLICABLE;
-    else if (value !== undefined && /^[0-4]$/.test(value))
+    if (value === NOT_APPLICABLE) {
+      scores[dimension] = NOT_APPLICABLE;
+    } else if (value !== undefined && /^[0-4]$/.test(value)) {
       scores[dimension] = Number(value);
-    else return null;
+    } else {
+      return null;
+    }
   }
+
   const critical = fields[`${prefix}critical`];
   const assessable = fields[`${prefix}assessable`];
   const reason = fields[`${prefix}reason`];
@@ -119,8 +127,10 @@ function marksOf(
     (assessable !== 'yes' && assessable !== 'no') ||
     reason === undefined ||
     reason === ''
-  )
+  ) {
     return null;
+  }
+
   return {
     scores,
     critical: critical.toLowerCase() === NO_CRITICAL ? [] : [critical],
@@ -134,25 +144,31 @@ function assessmentOf(
   marks: RunMarks,
   counted: readonly QualityDimension[],
 ): Assessment {
-  if (!marks.assessable)
+  if (!marks.assessable) {
     return {
       kind: 'not_assessed',
       cause: 'insufficient_data',
       reason: marks.reason,
     };
+  }
+
   const scores: Partial<Record<QualityDimension, number>> = {};
+
   for (const dimension of counted) {
     const score = marks.scores[dimension];
     if (typeof score === 'number') scores[dimension] = score;
   }
+
   const values = Object.values(scores);
   // No dimension applies: nothing to assess the answer by.
-  if (values.length === 0)
+  if (values.length === 0) {
     return {
       kind: 'not_assessed',
       cause: 'insufficient_data',
       reason: marks.reason,
     };
+  }
+
   return {
     kind: 'assessed',
     scores,
@@ -198,11 +214,13 @@ export function assessPair(
     const none = notAssessed(judge);
     return { base: none, attempt: none };
   }
+
   const counted = DIMENSIONS.filter(
     (dimension) =>
       first.scores[dimension] !== NOT_APPLICABLE &&
       second.scores[dimension] !== NOT_APPLICABLE,
   );
+
   const [attempt, base] = attemptFirst ? [first, second] : [second, first];
   return {
     base: assessmentOf(base, counted),
@@ -234,7 +252,7 @@ export function testVerdict(
   assessment: Assessment,
   threshold: number,
 ): { verdict: TestVerdict; reason: string } {
-  if (assessment.kind === 'not_assessed')
+  if (assessment.kind === 'not_assessed') {
     return {
       verdict: 'unchecked',
       reason:
@@ -242,17 +260,22 @@ export function testVerdict(
           ? `Not enough data: ${assessment.reason}`
           : assessment.reason,
     };
+  }
+
   const { quality, critical } = countedAnswer(assessment);
-  if (critical.length > 0)
+  if (critical.length > 0) {
     return {
       verdict: 'failed',
       reason: `Critical error: ${critical.join('; ')}`,
     };
-  if (quality < threshold)
+  }
+  if (quality < threshold) {
     return {
       verdict: 'failed',
       reason: `Quality ${quality.toFixed(2)} is below the threshold ${threshold}.`,
     };
+  }
+
   return {
     verdict: 'passed',
     reason: assessment.kind === 'assessed' ? assessment.reason : '',

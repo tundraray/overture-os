@@ -57,10 +57,12 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const listScrollTop = useRef(0);
+
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest<HTMLElement>(
       '[data-sidebar="content"]',
     );
+
     if (scroller === null || scroller === undefined) return;
     if (active) {
       listScrollTop.current = scroller.scrollTop;
@@ -81,6 +83,7 @@ export function ConversationSearch({ children }: { children: ReactNode }) {
     if (event.key === 'ArrowDown') {
       const first = resultLinksOf(rootRef.current)[0];
       if (first === undefined) return;
+
       event.preventDefault();
       first.focus();
     }
@@ -143,6 +146,7 @@ function statusKey(
 ): 'searching' | 'found' | 'empty' | null {
   if (state.status === 'loading' || state.loadingMore) return 'searching';
   if (state.status !== 'ready') return null;
+
   return state.matches.length > 0 ? 'found' : 'empty';
 }
 
@@ -150,6 +154,7 @@ function statusKey(
 function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
   const t = useTranslations('shell.search');
   const now = useNow();
+
   const {
     status,
     matches,
@@ -158,9 +163,11 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     loadMoreFailed,
     openedKey,
   } = state;
+
   const announced = statusKey(state);
   const logger = useLogger();
   const { isMobile, setOpenMobile } = useSidebar();
+
   // A match in a message or a tool result: the feed focuses its target. A title match opens its conversation as usual,
   // like a conversation link.
   const focusAfterOpen = (
@@ -170,14 +177,18 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
     if (isMobile) {
       setOpenMobile(false);
       if (match.place === 'title') focusShellTarget('page-title', logger);
+
       return;
     }
     if (match.place !== 'title' || event.detail === 0) return;
+
     focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger);
   };
+
   const onListKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
     const links = resultLinksOf(rootRef.current);
     const index = links.indexOf(target);
     if (index === -1) return;
@@ -186,14 +197,18 @@ function SearchMatches({ store, rootRef, state }: SearchMatchesProps) {
       rootRef.current?.querySelector('input')?.focus();
       return;
     }
+
     const last = links.length - 1;
+
     const nextIndex = {
       ArrowDown: Math.min(index + 1, last),
       ArrowUp: index - 1,
       Home: 0,
       End: last,
     }[event.key];
+
     if (nextIndex === undefined) return;
+
     event.preventDefault();
     links[nextIndex]?.focus();
   };

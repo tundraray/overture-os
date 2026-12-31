@@ -31,24 +31,33 @@ export function parseImportFile(
   | { readonly kind: 'file'; readonly file: ExportFile }
   | { readonly kind: 'invalid'; readonly reason: ImportInvalidReason } {
   let json: unknown;
+
   try {
     json = JSON.parse(text);
   } catch {
     return { kind: 'invalid', reason: 'not_json' };
   }
+
   // An export never holds U+0000: the database takes none.
   if (holdsNul(json)) return { kind: 'invalid', reason: 'not_export_file' };
+
   const parsed = exportFileOf(json);
-  if (parsed === null || !parsed.success)
+  if (parsed === null || !parsed.success) {
     return { kind: 'invalid', reason: 'not_export_file' };
-  if (hasRepeats(callIdsOf(parsed.data.entries)))
+  }
+  if (hasRepeats(callIdsOf(parsed.data.entries))) {
     return { kind: 'invalid', reason: 'repeated_call' };
+  }
+
   const files = [];
+
   for (const file of parsed.data.files) {
     const name = FileNameSchema.safeParse(file.name);
     if (!name.success) return { kind: 'invalid', reason: 'file_name' };
+
     files.push({ ...file, name: name.data });
   }
+
   return { kind: 'file', file: { ...parsed.data, files } };
 }
 
@@ -58,8 +67,10 @@ export function parseImportFile(
  */
 function callIdsOf(entries: readonly ExportEntry[]): string[] {
   return entries.flatMap(({ kind, content }) => {
-    if (kind === 'model_answer')
+    if (kind === 'model_answer') {
       return content.toolCalls.map(({ callId }) => callId);
+    }
+
     return kind === 'procedure_operation' || kind === 'action_call'
       ? [content.call.callId]
       : [];
@@ -75,6 +86,7 @@ function exportFileOf(json: unknown) {
     return ExportFileSchema.safeParse(json);
   } catch (error) {
     if (error instanceof RangeError) return null;
+
     throw error;
   }
 }
@@ -115,6 +127,7 @@ export function importedEntries(
           parts: _parts,
           ...content
         } = entry.content;
+
         return { ...entry, content };
       }
       default:
@@ -150,6 +163,7 @@ export function importedTitle(
   mark: string,
 ): string {
   if (sourceTitle === null || sourceTitle === '') return '';
+
   return `${sourceTitle} ${mark}`.slice(0, THREAD_TITLE_MAX_LENGTH);
 }
 
@@ -167,6 +181,7 @@ export function withNewFileIds<T>(
   ids: ReadonlyMap<string, string>,
 ): T {
   if (ids.size === 0) return value;
+
   return JSON.parse(
     JSON.stringify(value).replaceAll(UUID, (id) => ids.get(id) ?? id),
   ) as T;
@@ -182,8 +197,10 @@ export function withNewReportDocuments(
   ids: ReadonlyMap<number, number>,
 ): ExportEntry[] {
   return entries.map((entry) => {
-    if (entry.kind !== 'child_report' || entry.content.document === null)
+    if (entry.kind !== 'child_report' || entry.content.document === null) {
       return entry;
+    }
+
     const { document } = entry.content;
     return {
       ...entry,

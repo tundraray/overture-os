@@ -83,6 +83,7 @@ function isLocalHttp(issuer: URL): boolean {
 /** The library's error without anything the provider sent: its class, code and own message. */
 function describeError(error: unknown): Record<string, unknown> {
   if (!(error instanceof Error)) return { errorName: typeof error };
+
   return {
     errorName: error.name,
     errorCode: (error as { code?: unknown }).code,
@@ -121,13 +122,16 @@ export class OidcSignIn {
     const row = isUuid(providerId)
       ? await this.providers.find(providerId)
       : undefined;
+
     const provider = row === undefined ? undefined : toProvider(row);
     if (
       provider === undefined ||
       !provider.enabled ||
       !isComplete(provider.type, provider.options)
-    )
+    ) {
       return undefined;
+    }
+
     const { id, type, version, options } = provider;
     return {
       id,
@@ -146,29 +150,36 @@ export class OidcSignIn {
    */
   async start(providerId: string, next: string): Promise<StartedSignIn> {
     const provider = await this.findSignInProvider(providerId);
-    if (provider === undefined)
+    if (provider === undefined) {
       return {
         ok: false,
         reason: 'provider_unavailable',
         detail: 'not_enabled',
       };
+    }
+
     const publicUrl = await this.settings.savedPublicUrl();
-    if (publicUrl === null)
+    if (publicUrl === null) {
       return {
         ok: false,
         reason: 'provider_unavailable',
         detail: 'public_url_unset',
       };
+    }
+
     const config = await this.configOf(provider);
-    if (config === undefined)
+    if (config === undefined) {
       return {
         ok: false,
         reason: 'provider_unavailable',
         detail: 'discovery_failed',
       };
+    }
+
     const state = client.randomState();
     const nonce = client.randomNonce();
     const codeVerifier = client.randomPKCECodeVerifier();
+
     const loginRequestId = await issueLoginRequest(
       this.providers,
       this.logger,
@@ -180,6 +191,7 @@ export class OidcSignIn {
         next,
       },
     );
+
     const authorizationUrl = client.buildAuthorizationUrl(config, {
       redirect_uri: redirectUriOf(publicUrl, providerId),
       scope: SIGN_IN_SCOPES,
@@ -188,6 +200,7 @@ export class OidcSignIn {
       state,
       nonce,
     });
+
     return { ok: true, authorizationUrl, state, loginRequestId };
   }
 
@@ -197,10 +210,12 @@ export class OidcSignIn {
    */
   async finish(callback: ReturnFromProvider): Promise<FinishedSignIn> {
     const state = callback.query.get('state');
+
     const loginRequest =
       state === null
         ? undefined
         : await this.providers.consumeProviderLogin(state);
+
     const refuse = (
       reason: ProviderRefusal,
       detail: string,
@@ -210,31 +225,46 @@ export class OidcSignIn {
       reason,
       detail,
     });
-    if (loginRequest === undefined)
+
+    if (loginRequest === undefined) {
       return refuse('failed', 'request_not_found');
-    if (loginRequest.providerId !== callback.providerId)
+    }
+    if (loginRequest.providerId !== callback.providerId) {
       return refuse('failed', 'provider_mismatch');
-    if (callback.loginState !== loginRequest.state)
+    }
+    if (callback.loginState !== loginRequest.state) {
       return refuse('failed', 'state_mismatch');
-    if (loginRequest.expiresAt.getTime() <= Date.now())
+    }
+    if (loginRequest.expiresAt.getTime() <= Date.now()) {
       return refuse('failed', 'request_expired');
+    }
+
     const provider = await this.findSignInProvider(loginRequest.providerId);
-    if (provider === undefined)
+    if (provider === undefined) {
       return refuse('provider_unavailable', 'not_enabled');
+    }
+
     const providerError = callback.query.get('error');
-    if (providerError !== null)
+    if (providerError !== null) {
       return providerError === ACCESS_DENIED
         ? refuse('cancelled', 'access_denied')
         : refuse('failed', 'provider_error');
+    }
+
     const publicUrl = await this.settings.savedPublicUrl();
-    if (publicUrl === null)
+    if (publicUrl === null) {
       return refuse('provider_unavailable', 'public_url_unset');
+    }
+
     const config = await this.configOf(provider);
-    if (config === undefined)
+    if (config === undefined) {
       return refuse('provider_unavailable', 'discovery_failed');
+    }
+
     const currentUrl = new URL(redirectUriOf(publicUrl, provider.id));
     currentUrl.search = callback.query.toString();
     let claims: client.IDToken | undefined;
+
     try {
       const tokens = await client.authorizationCodeGrant(config, currentUrl, {
         pkceCodeVerifier: loginRequest.codeVerifier,
@@ -242,6 +272,7 @@ export class OidcSignIn {
         expectedNonce: loginRequest.nonce,
         idTokenExpected: true,
       });
+
       claims = tokens.claims();
     } catch (error) {
       this.logger.warn('provider code exchange failed', {
@@ -250,12 +281,19 @@ export class OidcSignIn {
         outcome: 'failed',
         ...describeError(error),
       });
+
       return refuse('failed', 'token_check_failed');
     }
+
     // The account is found by the email: one the provider says nobody confirmed could be anyone's.
     // Some providers send the claim as a string.
-    if (claims?.email_verified === false || claims?.email_verified === 'false')
+    if (
+      claims?.email_verified === false ||
+      claims?.email_verified === 'false'
+    ) {
       return refuse('no_email', 'email_not_verified');
+    }
+
     return {
       ok: true,
       loginRequestId: loginRequest.id,
@@ -277,17 +315,21 @@ export class OidcSignIn {
       cached = { version: provider.version, config: this.discover(provider) };
       this.configs.set(provider.id, cached);
     }
+
     try {
       return await cached.config;
     } catch (error) {
-      if (this.configs.get(provider.id) === cached)
+      if (this.configs.get(provider.id) === cached) {
         this.configs.delete(provider.id);
+      }
+
       this.logger.warn('provider discovery failed', {
         providerId: provider.id,
         version: provider.version,
         outcome: 'failed',
         ...describeError(error),
       });
+
       return undefined;
     }
   }
@@ -296,10 +338,14 @@ export class OidcSignIn {
     provider: SignInProvider,
   ): Promise<client.Configuration> {
     const startedAt = Date.now();
+
     const issuerUrl =
       provider.type === 'google' ? this.googleIssuer : provider.issuer;
+
     if (issuerUrl === undefined) throw new Error('the provider has no issuer');
+
     const issuer = new URL(issuerUrl);
+
     const config = await client.discovery(
       issuer,
       provider.clientId,
@@ -310,12 +356,14 @@ export class OidcSignIn {
         timeout: ISSUER_TIMEOUT_SECONDS,
       },
     );
+
     this.logger.info('provider configuration discovered', {
       providerId: provider.id,
       version: provider.version,
       outcome: 'ok',
       durationMs: Date.now() - startedAt,
     });
+
     return config;
   }
 }

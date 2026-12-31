@@ -90,11 +90,13 @@ const NOT_FOUND = (errorCode: string) =>
 function serveConversation(initial: readonly OwnDocument[]) {
   const docs = new Map(initial.map((doc) => [doc.id, doc]));
   const writes: string[] = [];
+
   let answer: (write: string) => Response = () =>
     HttpResponse.json(
       { statusCode: 500, message: 'unexpected' },
       { status: 500 },
     );
+
   const view = conversationView({
     thread: THREAD,
     entries: [
@@ -108,12 +110,14 @@ function serveConversation(initial: readonly OwnDocument[]) {
       ),
     ],
   });
+
   const recorded = async (request: Request, path: string) => {
     const text = await request.text();
     const write = `${request.method} ${path}${text === '' ? '' : ` ${text}`}`;
     writes.push(write);
     return answer(write);
   };
+
   server.use(
     threadListHandler(() => HttpResponse.json(threadList([THREAD]))),
     http.get(`${API}/api/threads/${THREAD_ID}`, () =>
@@ -147,6 +151,7 @@ function serveConversation(initial: readonly OwnDocument[]) {
       ),
     ),
   );
+
   return {
     writes,
     set(id: number, patch: Partial<OwnDocument>): OwnDocument {
@@ -167,20 +172,25 @@ function serveConversation(initial: readonly OwnDocument[]) {
 async function renderConversation() {
   const live = createTestLiveSource();
   const user = userEvent.setup();
+
   renderWithRuntime({
     pathname: `/chat/${THREAD_ID}`,
     media: DESKTOP,
     liveSource: live,
   });
+
   await screen.findByText('Plan the migration');
+
   await waitFor(() =>
     expect(live.current()?.url).toBe(
       `${API}/api/events?watch=thread%3A${THREAD_ID}`,
     ),
   );
+
   /** The live `documents` event of the conversation, as the API sends it after a write. */
   const documentsChanged = (): void =>
     live.emit('change', { threadId: THREAD_ID, kind: 'documents' });
+
   return { user, documentsChanged };
 }
 
@@ -219,6 +229,7 @@ async function typeText(
   const editor = await within(tabBody()).findByRole('textbox', {
     name: 'Document text',
   });
+
   editor.focus();
   await user.keyboard('{Control>}a{/Control}');
   await user.paste(text);
@@ -235,6 +246,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       document({ id: 7, title: 'Plan', text: 'Plan text.' }),
       document({ id: 8, title: 'Notes', text: 'Notes text.' }),
     ]);
+
     const { user } = await renderConversation();
 
     // Both cards open their tabs; each tab gets its own edit
@@ -247,13 +259,17 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     // back to Plan, then the panel hidden and shown — the draft is the same
     await user.click(within(panel()).getByRole('tab', { name: 'Plan' }));
     expect(field().textContent).toBe('Plan text, mine.');
+
     const toggle = screen
       .getAllByRole('button', { name: /^(Open|Hide) panel$/ })
       .find((button) => button.hasAttribute('aria-expanded'));
+
     if (toggle === undefined) throw new Error('no panel button');
+
     await user.click(toggle);
     expect(screen.queryByRole('complementary', { name: 'Panel' })).toBeNull();
     await user.click(toggle);
+
     expect(
       await within(panel()).findByRole('textbox', { name: 'Document text' }),
     ).toHaveTextContent('Plan text, mine.');
@@ -271,17 +287,22 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     const notesPill = within(panel()).getByRole('tab', { name: 'Notes' });
     const close = notesPill.parentElement?.querySelector('button[aria-hidden]');
     if (!(close instanceof HTMLElement)) throw new Error('no × on the pill');
+
     await user.click(close);
     const notesAsked = await screen.findByRole('alertdialog');
+
     expect(notesAsked).toHaveTextContent(
       'Your changes to “Notes” will be lost.',
     );
+
     await user.click(
       within(notesAsked).getByRole('button', { name: 'Leave without saving' }),
     );
+
     await waitFor(() =>
       expect(pills()).toEqual(['Overview', 'Plan (selected)']),
     );
+
     expect(field().textContent).toBe('Plan text, mine.');
   });
 
@@ -290,6 +311,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
     ]);
+
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
     await typeText(user, 'Line one, mine.');
@@ -306,9 +328,11 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     await user.keyboard('{Delete}');
     const asked = await screen.findByRole('alertdialog');
     expect(asked).toHaveTextContent('Your changes to “Plan” will be lost.');
+
     await user.click(
       within(asked).getByRole('button', { name: 'Leave without saving' }),
     );
+
     // The last tab closed: the panel stays open on Overview.
     await waitFor(() => expect(pills()).toEqual(['Overview (selected)']));
   });
@@ -318,16 +342,20 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
     ]);
+
     server.use(
       http.get(`${API}/api/space`, () =>
         HttpResponse.json({ items: [], total: 0, nextCursor: null }),
       ),
     );
+
     const user = userEvent.setup();
+
     const { router, setPathname } = renderWithRuntime({
       pathname: '/space/documents/7',
       media: DESKTOP,
     });
+
     const text = await screen.findByRole('textbox', { name: 'Document text' });
     text.focus();
     await user.keyboard('{Control>}a{/Control}');
@@ -360,6 +388,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
     ]);
+
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
     const save = () => within(tabBody()).findByRole('button', { name: 'Save' });
@@ -367,54 +396,67 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     // one character over the limit — the error over the save row, the caret in the text, no request
     await typeText(user, 'x'.repeat(DOCUMENT_MAX_CHARS + 1));
     await user.click(await save());
+
     expect(
       await within(tabBody()).findByText(
         /^Shorten the text by 1 character: a document can hold up to/,
       ),
     ).toBeInTheDocument();
+
     expect(field()).toHaveFocus();
     expect(conversation.writes).toEqual([]);
 
     await typeText(user, 'Line one, mine.');
+
     conversation.set(7, {
       version: 2,
       writer: 'Research',
       text: 'Line one.\nLine two.',
       updatedAt: fixtureTime(20),
     });
+
     documentsChanged();
+
     expect(
       await within(tabBody()).findByText(
         /^The document changed while you were editing: Research.*When you save/,
       ),
     ).toBeInTheDocument();
+
     expect(field().textContent).toBe('Line one, mine.');
     await user.click(await save());
+
     expect(
       await within(tabBody()).findByText(
         /^The document changed while you were editing: Research.*Which text/,
       ),
     ).toBeInTheDocument();
+
     expect(conversation.writes).toEqual([]);
 
     // «Show difference» puts the comparison in place of the text, «Back to editing» returns
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Show difference' }),
     );
+
     expect(
       within(tabBody()).getByRole('heading', {
         name: 'What changes if you keep your edit',
       }),
     ).toBeInTheDocument();
+
     expect(
       within(tabBody()).queryByRole('textbox', { name: 'Document text' }),
     ).toBeNull();
+
     expect(
       within(tabBody()).queryByRole('button', { name: 'Show difference' }),
     ).toBeNull();
+
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Back to editing' }),
     );
+
     expect(
       within(tabBody()).getByRole('button', { name: 'Show difference' }),
     ).toHaveFocus();
@@ -426,10 +468,13 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       text: 'Line one.\nLine three.',
       updatedAt: fixtureTime(30),
     });
+
     documentsChanged();
+
     await within(tabBody()).findByText(
       /^The document changed while you were editing: Analyst/,
     );
+
     conversation.answer(() =>
       HttpResponse.json(
         conversation.set(7, {
@@ -440,6 +485,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         }),
       ),
     );
+
     // By keyboard: without a layout the panel's resize handle takes the focus of any press of the pointer.
     within(tabBody()).getByRole('button', { name: 'Keep mine' }).focus();
     await user.keyboard('{Enter}');
@@ -447,33 +493,43 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     expect(await within(tabBody()).findByText('Saved')).toBeInTheDocument();
     expect(field()).toHaveFocus();
     expect(field().textContent).toBe('Line one, mine.');
+
     expect(
       within(tabBody()).queryByRole('button', { name: 'Save' }),
     ).toBeNull();
+
     expect(conversation.writes).toEqual([
       'PUT /7 {"text":"Line one, mine.","expectedVersion":3}',
     ]);
 
     // «Take current» puts the saved text into the editor, and the save row leaves
     await typeText(user, 'Line one, mine again.');
+
     conversation.set(7, {
       version: 5,
       writer: 'Research',
       person: null,
       text: 'Line five.',
     });
+
     documentsChanged();
+
     await within(tabBody()).findByText(
       /^The document changed while you were editing: Research.*When you save/,
     );
+
     await user.click(await save());
+
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Take current' }),
     );
+
     await waitFor(() => expect(field().textContent).toBe('Line five.'));
+
     expect(
       within(tabBody()).queryByRole('button', { name: 'Save' }),
     ).toBeNull();
+
     expect(conversation.writes).toHaveLength(1);
   });
 
@@ -487,10 +543,13 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         person: 'Anna',
       }),
     ]);
+
     const { user, documentsChanged } = await renderConversation();
+
     const card = await screen.findByRole('button', {
       name: 'Open “Plan” in panel',
     });
+
     expect(card).toHaveTextContent('Document · v2');
 
     // the agent's proposal arrives — the card says so without a reload
@@ -499,37 +558,48 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       at: fixtureTime(40),
       afterSave: true,
     };
+
     conversation.set(7, {
       proposal,
       proposalText: 'Line one.\nLine two.\nLine three.',
     });
+
     documentsChanged();
+
     await waitFor(() =>
       expect(card).toHaveTextContent('Suggestion awaits your decision'),
     );
 
     // the block and the comparison count the same lines
     await openCard(user, 'Plan');
+
     const block = await within(tabBody()).findByRole('region', {
       name: "Agent's suggestion",
     });
+
     expect(block).toHaveTextContent('Lines added: 2, removed: 0');
+
     expect(block).toHaveTextContent(
       'The document was saved after this suggestion',
     );
+
     await user.click(
       within(block).getByRole('button', { name: 'Review changes' }),
     );
+
     expect(tabBody()).toHaveTextContent('Lines added: 2, removed: 0');
 
     // saved after the proposal — «Accept» asks first, and «Take suggestion» accepts from the version on screen
     await user.click(within(tabBody()).getByRole('button', { name: 'Accept' }));
+
     expect(
       await within(tabBody()).findByText(
         'The document was saved after this suggestion. Which text should stay?',
       ),
     ).toBeInTheDocument();
+
     expect(conversation.writes).toEqual([]);
+
     conversation.answer(() =>
       HttpResponse.json(
         conversation.set(7, {
@@ -542,17 +612,23 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         }),
       ),
     );
+
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Take suggestion' }),
     );
+
     const versionsButton = await within(tabBody()).findByRole('button', {
       name: 'Versions',
     });
+
     await waitFor(() => expect(versionsButton).toHaveFocus());
+
     expect(conversation.writes).toEqual([
       `POST /7/proposal/accept {"expectedVersion":2,"expectedProposalAt":"${fixtureTime(40)}"}`,
     ]);
+
     documentsChanged();
+
     await waitFor(() =>
       expect(card).not.toHaveTextContent('Suggestion awaits your decision'),
     );
@@ -561,17 +637,22 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       proposal: { ...proposal, afterSave: false, at: fixtureTime(50) },
       proposalText: 'Line one.',
     });
+
     documentsChanged();
+
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Review changes' }),
     );
+
     conversation.set(7, { proposal: null, proposalText: null });
     documentsChanged();
+
     expect(
       await within(tabBody()).findByText(
         'This suggestion is gone: it was already accepted or rejected',
       ),
     ).toBeInTheDocument();
+
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Back to document' }),
     );
@@ -580,20 +661,26 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       proposal: { ...proposal, afterSave: false, at: fixtureTime(60) },
       proposalText: 'Line zero.',
     });
+
     documentsChanged();
+
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Review changes' }),
     );
+
     conversation.answer(() => NOT_FOUND('PROPOSAL_NOT_FOUND'));
     await user.click(within(tabBody()).getByRole('button', { name: 'Reject' }));
+
     expect(
       await within(tabBody()).findByText(
         'This suggestion is gone: it was already accepted or rejected',
       ),
     ).toBeInTheDocument();
+
     expect(
       within(tabBody()).queryByRole('button', { name: 'Accept' }),
     ).toBeNull();
+
     expect(conversation.writes.at(-1)).toBe(
       `POST /7/proposal/reject {"expectedProposalAt":"${fixtureTime(60)}"}`,
     );
@@ -602,6 +689,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
   it('requires a new decision when a suggestion changes during partial acceptance', async () => {
     const at = fixtureTime(40);
     const original = 'One.\nMiddle.\nThree.';
+
     const conversation = serveConversation([
       document({
         id: 7,
@@ -614,46 +702,59 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         proposalText: 'First.\nMiddle.\nThird.',
       }),
     ]);
+
     const { user } = await renderConversation();
     await openCard(user, 'Plan');
+
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Review changes' }),
     );
+
     await user.click(
       within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
     );
+
     const updatedAt = fixtureTime(50);
+
     conversation.answer(() => {
       conversation.set(7, {
         proposal: { writer: 'Research', at: updatedAt, afterSave: false },
         proposalText: 'New first.\nMiddle.\nNew third.',
       });
+
       return HttpResponse.json(
         { statusCode: 409, message: 'Conflict', errorCode: 'PROPOSAL_CHANGED' },
         { status: 409 },
       );
     });
+
     await user.click(
       within(tabBody()).getByRole('button', {
         name: 'Accept selected: 1 of 2',
       }),
     );
+
     await within(tabBody()).findByText(
       /The suggestion changed while you were reading it/,
     );
+
     expect(conversation.writes).toEqual([
       `PUT /7 ${JSON.stringify({ text: 'First.\nMiddle.\nThree.', expectedVersion: 2, expectedProposalAt: at })}`,
     ]);
+
     expect(
       within(tabBody()).getByRole('checkbox', { name: 'Keep change 2 of 2' }),
     ).toBeChecked();
+
     conversation.answer(() =>
       HttpResponse.json(
         conversation.set(7, { proposal: null, proposalText: null }),
       ),
     );
+
     await user.click(within(tabBody()).getByRole('button', { name: 'Reject' }));
     await within(tabBody()).findByRole('button', { name: 'Versions' });
+
     expect(conversation.writes.at(-1)).toBe(
       `POST /7/proposal/reject ${JSON.stringify({ expectedProposalAt: updatedAt })}`,
     );
@@ -674,6 +775,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         text: 'Third.',
       }),
     ]);
+
     const versions = [
       {
         version: 3,
@@ -700,6 +802,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         revertedFrom: null,
       },
     ];
+
     server.use(
       http.get(`${DOCUMENTS}/7/versions`, () =>
         HttpResponse.json({ versions }),
@@ -708,6 +811,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         HttpResponse.json({ ...versions[2], text: 'First.' }),
       ),
     );
+
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
 
@@ -715,9 +819,11 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Versions' }),
     );
+
     const rows = await within(tabBody()).findAllByRole('button', {
       name: /^Open version from/,
     });
+
     expect(
       rows.map((row) => row.textContent?.split(' · ').slice(0, 2).join(' · ')),
     ).toEqual([
@@ -725,6 +831,7 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
       'Suggestion accepted · Research, decided by Anna',
       'Created · Main chat',
     ]);
+
     await user.click(rows[2]!);
     expect(await within(tabBody()).findByText('First.')).toBeInTheDocument();
 
@@ -732,32 +839,41 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
     conversation.answer(() =>
       HttpResponse.json(conversation.set(7, { version: 4, text: 'First.' })),
     );
+
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Restore this version' }),
     );
+
     const versionsButton = await within(tabBody()).findByRole('button', {
       name: 'Versions',
     });
+
     await waitFor(() => expect(versionsButton).toHaveFocus());
     await waitFor(() => expect(field()).toHaveTextContent('First.'));
+
     expect(conversation.writes).toEqual([
       'POST /7/revert {"version":1,"expectedVersion":3}',
     ]);
 
     conversation.set(7, { readOnly: true });
     documentsChanged();
+
     expect(
       await within(tabBody()).findByText(
         "Read only: documents can't be edited in this conversation",
       ),
     ).toBeInTheDocument();
+
     expect(
       within(tabBody()).queryByRole('textbox', { name: 'Document text' }),
     ).toBeNull();
+
     expect(within(tabBody()).getByText('First.')).toBeInTheDocument();
+
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Versions' }),
     );
+
     await user.click(
       (
         await within(tabBody()).findAllByRole('button', {
@@ -765,7 +881,9 @@ describe('document co-editing: web integration (jsdom + MSW)', () => {
         })
       )[2]!,
     );
+
     await within(tabBody()).findByText('First.');
+
     expect(
       within(tabBody()).queryByRole('button', { name: 'Restore this version' }),
     ).toBeNull();

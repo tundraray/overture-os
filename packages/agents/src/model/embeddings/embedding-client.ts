@@ -61,26 +61,32 @@ export function createEmbeddingClient(): EmbeddingClient {
       signal,
     }) {
       const embeddings = providerAdapter(connection.kind).embeddings;
-      if (embeddings === null)
+      if (embeddings === null) {
         throw new Error(
           `Provider kind ${connection.kind} serves no embedding models`,
         );
+      }
+
       const timeout = AbortSignal.timeout(EMBEDDING_REQUEST_TIMEOUT_MS);
       const providerOptions = embeddings.providerOptions(inputType, dimensions);
+
       try {
         const result = await embeddings.model(connection, modelName).doEmbed({
           values: [...texts],
           abortSignal: AbortSignal.any([signal, timeout]),
           ...(providerOptions === undefined ? {} : { providerOptions }),
         });
+
         const tokens = result.usage?.tokens;
         return {
           vectors: result.embeddings,
           inputTokens: tokens !== undefined && tokens > 0 ? tokens : null,
         };
       } catch (error) {
-        if (timeout.aborted && !signal.aborted)
+        if (timeout.aborted && !signal.aborted) {
           throw new EmbeddingTimeoutError();
+        }
+
         throw error;
       }
     },

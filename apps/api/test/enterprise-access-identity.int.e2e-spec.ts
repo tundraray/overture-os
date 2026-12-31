@@ -130,14 +130,17 @@ function registeredRoutes(): RegisteredRoute[] {
   const express = harness.app.getHttpAdapter().getInstance() as {
     router: { stack: RouterLayer[] };
   };
+
   return express.router.stack.flatMap(({ route }) =>
     route === undefined
       ? []
       : Object.keys(route.methods).map((method) => {
-          if (!isMethod(method))
+          if (!isMethod(method)) {
             throw new Error(
               `Route ${route.path} has method ${method} the walk does not know`,
             );
+          }
+
           return { method, path: route.path };
         }),
   );
@@ -174,6 +177,7 @@ function requestWithOrigin(
   const test = request(apiOrigin(harness.app))[method](`/api${path}`);
   if (session !== null) test.set('cookie', session.cookie);
   if (origin !== undefined) test.set('origin', origin);
+
   return test.send(body);
 }
 
@@ -181,6 +185,7 @@ async function countUsers(): Promise<number> {
   const { rows } = await harness.pool.query<{ count: string }>(
     'SELECT count(*) FROM app.identity_users',
   );
+
   return Number(rows[0]?.count);
 }
 
@@ -204,6 +209,7 @@ async function auditRows(kind: string, actor: string): Promise<AuditRow[]> {
        FROM app.audit_events WHERE kind = $1 AND actor = $2 ORDER BY at, id`,
     [kind, actor],
   );
+
   return rows;
 }
 
@@ -240,6 +246,7 @@ function cookiesOf(response: Response): string {
   // Typed as one string, but node gives `set-cookie` as a list.
   const setCookie: string | string[] | undefined =
     response.headers['set-cookie'];
+
   return [setCookie ?? []]
     .flat()
     .map((header) => header.split(';')[0])
@@ -267,17 +274,21 @@ async function withGoogleProvider(
   providerAdmin: ProviderAdminRequest = providerAdminRequest,
 ): Promise<void> {
   const previous = await getSettings();
+
   const limits = {
     idleMinutes: previous.idleMinutes,
     absoluteMinutes: previous.absoluteMinutes,
   };
+
   let providerId: string | undefined;
+
   try {
     await expectBody(
       putSettings({ publicUrl: apiOrigin(harness.app), ...limits }),
       200,
       SignInSettingsSchema,
     );
+
     const created = await expectBody(
       providerAdmin('post', '', {
         type: 'google',
@@ -290,13 +301,16 @@ async function withGoogleProvider(
       201,
       ProviderViewSchema,
     );
+
     providerId = created.id;
     createdProviderIds.add(created.id);
+
     await expectBody(
       providerAdmin('patch', `/${providerId}`, { enabled: true }),
       200,
       ProviderViewSchema,
     );
+
     await work(providerId);
   } finally {
     if (providerId !== undefined) {
@@ -306,6 +320,7 @@ async function withGoogleProvider(
         ProviderViewSchema,
       );
     }
+
     await expectBody(
       putSettings({ publicUrl: previous.publicUrl, ...limits }),
       200,
@@ -334,11 +349,14 @@ async function goToProvider(
     'get',
     `/auth/sign-in/${providerId}?next=${encodeURIComponent(next)}`,
   );
+
   expect(started.status).toBe(302);
+
   const callback = await provider.authorize(
     String(started.headers.location),
     answer,
   );
+
   return { callback, loginCookie: cookiesOf(started) };
 }
 
@@ -350,6 +368,7 @@ function returnFromProvider(
   const test = request(callback.origin).get(
     `${callback.pathname}${callback.search}`,
   );
+
   return cookie === undefined ? test : test.set('cookie', cookie);
 }
 
@@ -368,11 +387,13 @@ async function signInThroughProvider(
   expect(returned.status).toBe(302);
   expect(returned.headers.location).toBe(`${frontendOrigin()}${next}`);
   const cookie = sessionCookieOf(returned.headers['set-cookie']);
+
   const me = await expectBody(
     apiRequest(harness.app, { cookie }, 'get', '/auth/me'),
     200,
     CurrentUserSchema,
   );
+
   return tracked({ id: me.id, cookie });
 }
 
@@ -390,8 +411,10 @@ async function textColumnsHolding(
         AND udt_name IN ('text', 'varchar', 'bpchar', 'json', 'jsonb', '_text', '_varchar')
       ORDER BY table_name, column_name`,
   );
+
   const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
   const holding: string[] = [];
+
   for (const { table, column } of columns) {
     const { rows } = await harness.pool.query<{ found: boolean }>(
       `SELECT EXISTS (
@@ -400,8 +423,10 @@ async function textColumnsHolding(
        ) AS found`,
       [values],
     );
+
     if (rows[0]?.found) holding.push(`${table}.${column}`);
   }
+
   return holding;
 }
 
@@ -412,9 +437,11 @@ function expectProviderRefusal(
   reason: SignInError,
 ): void {
   expect(answer.status).toBe(302);
+
   expect(answer.headers.location).toBe(
     `${frontendOrigin()}/login?error=${reason}&provider=${providerId}`,
   );
+
   expect(
     cookiesOf(answer)
       .split('; ')
@@ -428,6 +455,7 @@ async function sessionRowsOf(userId: string): Promise<number> {
     'SELECT count(*) FROM app.identity_sessions WHERE user_id = $1',
     [userId],
   );
+
   return Number(rows[0]?.count);
 }
 
@@ -447,28 +475,34 @@ async function buttonsOf(providerIds: readonly string[]) {
     200,
     ProviderButtonListSchema,
   );
+
   return buttons.filter((button) => providerIds.includes(button.id));
 }
 
 describe('enterprise-access / identity - integration (real AppModule + real Postgres + in-process OIDC issuer)', () => {
   beforeAll(async () => {
     provider = await startTestProvider();
+
     harness = await createTestApp({
       workers: true,
       providerEndpoints: { google: provider.issuer },
       captureLog: true,
     });
+
     admin = tracked(
       await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`),
     );
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     agentsRole = await allowRole(harness.app, admin, {
       name: 'identity-agents',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
   }, TEST_TIMEOUT_MS);
 
@@ -477,20 +511,24 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       await restoreBuiltins?.();
       await restoreModels?.();
     } finally {
-      if (harness !== undefined)
+      if (harness !== undefined) {
         await removeRunRows(harness.pool, {
           models: [DEFAULT_MODEL],
           roles: agentsRole === undefined ? [] : [agentsRole.id],
         });
+      }
+
       // Only the rows this run made: their sessions, role assignments and sign-in requests go by cascade.
       await harness?.pool.query(
         'DELETE FROM app.identity_users WHERE id = ANY($1::uuid[])',
         [[...createdUserIds]],
       );
+
       await harness?.pool.query(
         'DELETE FROM app.identity_providers WHERE id = ANY($1::uuid[])',
         [[...createdProviderIds]],
       );
+
       await harness?.close();
       await provider?.close();
     }
@@ -505,15 +543,18 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       // only `x-user-id`; Then: 401 AUTH_REQUIRED, and all open routes are registered.
       const routes = registeredRoutes();
       const publicKeys: readonly string[] = PUBLIC_ROUTES;
+
       expect(
         routes
           .map(routeKey)
           .filter((key) => publicKeys.includes(key))
           .sort(),
       ).toEqual([...PUBLIC_ROUTES].sort());
+
       const closedRoutes = routes.filter(
         (route) => !publicKeys.includes(routeKey(route)),
       );
+
       expect(closedRoutes.map(routeKey)).toEqual(
         expect.arrayContaining([
           'GET /api/auth/me',
@@ -521,9 +562,12 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           'PUT /api/admin/settings/sign-in',
         ]),
       );
+
       const leaks: string[] = [];
+
       for (const route of closedRoutes) {
         const path = concretePath(route);
+
         const answers = [
           await apiRequest(app, null, route.method, path),
           await apiRequest(app, null, route.method, path).set(
@@ -531,6 +575,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             admin.id,
           ),
         ];
+
         for (const answer of answers) {
           const errorCode = (answer.body as { errorCode?: unknown }).errorCode;
           if (answer.status !== 401 || errorCode !== 'AUTH_REQUIRED') {
@@ -540,14 +585,17 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           }
         }
       }
+
       expect(leaks).toEqual([]);
 
       // Row 1 - the open routes answer without a session, and none of them creates an account
       const usersBefore = await countUsers();
       expect((await apiRequest(app, null, 'get', '/health')).status).toBe(200);
+
       expect(
         (await apiRequest(app, null, 'get', '/auth/providers')).status,
       ).toBe(200);
+
       await expectRefusal(
         apiRequest(app, null, 'post', '/auth/password', {
           login: `e2e-nobody-${randomUUID()}`,
@@ -556,37 +604,47 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         401,
         'INVALID_CREDENTIALS',
       );
+
       const unknownProvider = randomUUID();
+
       const started = await apiRequest(
         app,
         null,
         'get',
         `/auth/sign-in/${unknownProvider}`,
       );
+
       expect(started.status).toBe(302);
+
       expect(started.headers.location).toBe(
         `${frontendOrigin()}/login?error=provider_unavailable&provider=${unknownProvider}`,
       );
+
       const returned = await apiRequest(
         app,
         null,
         'get',
         `/auth/oauth/${unknownProvider}/callback?code=c&state=s`,
       );
+
       expect(returned.status).toBe(302);
+
       expect(returned.headers.location).toBe(
         `${frontendOrigin()}/login?error=failed&provider=${unknownProvider}`,
       );
+
       expect(await countUsers()).toBe(usersBefore);
 
       // Row 2 - Given: a user without the right; When: he calls an @AdminOnly route;
       // Then: 403 ADMIN_REQUIRED and an `access_denied` audit row with him and the route
       const user = await createUser(app, admin);
+
       await expectRefusal(
         apiRequest(app, user, 'get', ADMIN_ROUTE),
         403,
         'ADMIN_REQUIRED',
       );
+
       expect(await auditRows('access_denied', user.id)).toEqual([
         expect.objectContaining({
           objectType: 'route',
@@ -595,8 +653,10 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           reason: 'admin_required',
         }),
       ]);
+
       // And: so does every closed `/api/admin/**` route of the router's list but the ones open to every user
       const openToUser: string[] = [];
+
       for (const route of closedRoutes.filter(({ path }) =>
         path.startsWith('/api/admin/'),
       )) {
@@ -606,10 +666,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           route.method,
           concretePath(route),
         );
+
         const errorCode = (answer.body as { errorCode?: unknown }).errorCode;
-        if (answer.status !== 403 || errorCode !== 'ADMIN_REQUIRED')
+        if (answer.status !== 403 || errorCode !== 'ADMIN_REQUIRED') {
           openToUser.push(routeKey(route));
+        }
       }
+
       expect(openToUser).toEqual(ADMIN_ROUTES_OPEN_TO_USERS);
 
       // Row 3 - Given: a role with the admin right; When: the administrator assigns it and
@@ -621,7 +684,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         201,
         RoleSummarySchema,
       );
+
       const roleRef = { id: role.id, name: role.name };
+
       try {
         await expectBody(
           apiRequest(app, admin, 'patch', `/admin/roles/${role.id}`, {
@@ -630,6 +695,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           200,
           RoleSummarySchema,
         );
+
         const assigned = await expectBody(
           apiRequest(
             app,
@@ -640,13 +706,16 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           200,
           AdminUserDetailSchema,
         );
+
         expect(assigned.adminRight).toEqual({
           personal: false,
           roles: [roleRef],
         });
+
         // 2 (the identity half): the rights check reads the assignment at its next call, no cache.
         const directory = app.get(IdentityDirectory);
         expect(await directory.rolesOf(user.id)).toContain(role.id);
+
         await expectBody(
           apiRequest(app, user, 'get', ADMIN_ROUTE),
           200,
@@ -663,11 +732,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           200,
           AdminUserDetailSchema,
         );
+
         await expectRefusal(
           apiRequest(app, user, 'get', ADMIN_ROUTE),
           403,
           'ADMIN_REQUIRED',
         );
+
         expect(await directory.rolesOf(user.id)).not.toContain(role.id);
 
         // The user's creation is an `admin_change` on him too, with no `before`.
@@ -677,6 +748,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             row.objectId === user.id &&
             row.before !== null,
         );
+
         expect(roleChanges).toEqual([
           expect.objectContaining({
             before: { roles: [] },
@@ -701,6 +773,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       // Row 4 - Given: a valid cookie; When: a changing request comes with a foreign, an empty or no
       // `Origin`; Then: 403 ORIGIN_REJECTED and nothing is created
       const refusedRole = `e2e-cross-site-${randomUUID()}`;
+
       for (const origin of ['https://evil.example', '', undefined]) {
         await expectRefusal(
           requestWithOrigin(admin, 'post', '/admin/roles', origin, {
@@ -710,11 +783,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           'ORIGIN_REJECTED',
         );
       }
+
       const roles = await expectBody(
         apiRequest(app, admin, 'get', '/admin/roles'),
         200,
         RoleListSchema,
       );
+
       expect(roles.map((listed) => listed.name)).not.toContain(refusedRole);
 
       // Row 4 (login CSRF) - Given: no cookie and valid credentials; When: a foreign page posts them to
@@ -723,7 +798,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         login: `e2e-csrf-${randomUUID()}`,
         password: 'e2e-password-12',
       };
+
       const target = await createUser(app, admin, credentials);
+
       const forged = await requestWithOrigin(
         null,
         'post',
@@ -731,25 +808,31 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         'https://evil.example',
         credentials,
       );
+
       await expectRefusal(forged, 403, 'ORIGIN_REJECTED');
       expect(forged.headers['set-cookie']).toBeUndefined();
+
       const { rows: targetSessions } = await pool.query(
         'SELECT 1 FROM app.identity_sessions WHERE user_id = $1',
         [target.id],
       );
+
       expect(targetSessions).toHaveLength(1);
 
       // Row 5 - Given: a signed-in user; When: he signs out; Then: his old cookie gets 401
       // AUTH_REQUIRED; a sign-out without a session is still 204
       const leaving = await createUser(app, admin);
+
       expect(
         (await apiRequest(app, leaving, 'post', '/auth/sign-out')).status,
       ).toBe(204);
+
       await expectRefusal(
         apiRequest(app, leaving, 'get', '/auth/me'),
         401,
         'AUTH_REQUIRED',
       );
+
       expect(
         (await apiRequest(app, null, 'post', '/auth/sign-out')).status,
       ).toBe(204);
@@ -760,28 +843,34 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       const pastAbsolute = await createUser(app, admin);
       const pastIdle = await createUser(app, admin);
       const withinLimits = await createUser(app, admin);
+
       await ageSession(pool, pastAbsolute.cookie, {
         createdMinutesAgo: 1441,
         lastSeenMinutesAgo: 1,
       });
+
       await ageSession(pool, pastIdle.cookie, {
         createdMinutesAgo: 600,
         lastSeenMinutesAgo: 481,
       });
+
       await ageSession(pool, withinLimits.cookie, {
         createdMinutesAgo: 1430,
         lastSeenMinutesAgo: 470,
       });
+
       await expectRefusal(
         apiRequest(app, pastAbsolute, 'get', '/auth/me'),
         401,
         'AUTH_REQUIRED',
       );
+
       await expectRefusal(
         apiRequest(app, pastIdle, 'get', '/auth/me'),
         401,
         'AUTH_REQUIRED',
       );
+
       await expectBody(
         apiRequest(app, withinLimits, 'get', '/auth/me'),
         200,
@@ -794,39 +883,48 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       const anya = await createUser(app, admin, { name: 'Anna' });
       const anyaAge = { createdMinutesAgo: 120, lastSeenMinutesAgo: 60 };
       await ageSession(pool, anya.cookie, anyaAge);
+
       await expectBody(
         apiRequest(app, anya, 'get', '/auth/me'),
         200,
         CurrentUserSchema,
       );
+
       // The check above recorded a fresh request time (her only session): move it back.
       const { rows: seen } = await pool.query<{ fresh: boolean }>(
         `SELECT last_seen_at > now() - interval '5 minutes' AS fresh
            FROM app.identity_sessions WHERE user_id = $1`,
         [anya.id],
       );
+
       expect(seen).toEqual([{ fresh: true }]);
       await ageSession(pool, anya.cookie, anyaAge);
+
       try {
         const shortened = {
           publicUrl: previous.publicUrl,
           idleMinutes: 30,
           absoluteMinutes: 61,
         };
+
         const saved = await expectBody(
           putSettings(shortened),
           200,
           SignInSettingsSchema,
         );
+
         expect(saved).toMatchObject(shortened);
+
         const settingsChanges = (
           await auditRows('admin_change', admin.id)
         ).filter((row) => row.objectType === 'sign_in_settings');
+
         expect(settingsChanges.at(-1)).toMatchObject({
           before: { publicUrl: previous.publicUrl, ...DEFAULT_LIMITS },
           after: shortened,
           outcome: 'ok',
         });
+
         await expectRefusal(
           apiRequest(app, anya, 'get', '/auth/me'),
           401,
@@ -838,6 +936,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           400,
           'VALIDATION_FAILED',
         );
+
         expect(await getSettings()).toMatchObject({
           idleMinutes: 30,
           absoluteMinutes: 61,
@@ -859,6 +958,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
     async () => {
       const { app, pool } = harness;
       const web = await createUser(app, admin);
+
       const authorize = (session: Pick<Session, 'cookie'>) =>
         apiRequest(
           app,
@@ -867,10 +967,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           '/auth/desktop/authorize',
           desktopLogin(web.id),
         );
+
       const issue = () => issueDesktopProof(app, web, randomUUID());
       const path = '/auth/desktop/exchange';
+
       const exchange = (body: object) =>
         apiRequest(app, null, 'post', path, body);
+
       const refused = async (body: object) => {
         const response = await exchange(body);
         await expectRefusal(response, 401, 'AUTH_REQUIRED');
@@ -880,43 +983,55 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       await expectRefusal(authorize(admin), 409, 'ACCOUNT_CHANGED');
       const proof = await issue();
       expect(proof.redirectUri).toBe('http://127.0.0.1:49152/callback');
+
       await expectRefusal(
         requestWithOrigin(null, 'post', path, undefined, proof),
         403,
         'ORIGIN_REJECTED',
       );
+
       await refused({
         ...proof,
         redirectUri: 'http://127.0.0.1:49153/callback',
       });
+
       await refused({ ...proof, verifier: 'w'.repeat(43) });
       const opened = await exchange(proof);
       expect(opened.status).toBe(204);
       const desktop = { cookie: sessionCookieOf(opened.headers['set-cookie']) };
       await refused(proof);
       await expectRefusal(authorize(desktop), 401, 'AUTH_REQUIRED');
+
       const me = (session: Pick<Session, 'cookie'>) =>
         apiRequest(app, session, 'get', '/auth/me');
+
       expect((await expectBody(me(desktop), 200, CurrentUserSchema)).id).toBe(
         web.id,
       );
+
       expect(
         (await apiRequest(app, desktop, 'post', '/auth/sign-out')).status,
       ).toBe(204);
+
       await expectRefusal(me(desktop), 401, 'AUTH_REQUIRED');
+
       expect((await expectBody(me(web), 200, CurrentUserSchema)).id).toBe(
         web.id,
       );
 
       const expired = await issue();
+
       await pool.query(
         'UPDATE app.identity_login_requests SET expires_at = now() WHERE user_id = $1',
         [web.id],
       );
+
       await refused(expired);
       const blocked = await issue();
+
       const changeStatus = (action: 'block' | 'unblock') =>
         apiRequest(app, admin, 'post', `/admin/users/${web.id}/${action}`);
+
       expect((await changeStatus('block')).status).toBe(200);
       await refused(blocked);
       expect((await changeStatus('unblock')).status).toBe(200);
@@ -949,6 +1064,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         201,
         AdminUserSummarySchema,
       );
+
       expect(created).toMatchObject({
         login,
         name: 'Boris',
@@ -956,13 +1072,16 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         status: 'active',
         roles: [],
       });
+
       createdUserIds.add(created.id);
       const boris = await signInWithPassword(app, login, initialPassword);
+
       const me = await expectBody(
         apiRequest(app, boris, 'get', '/auth/me'),
         200,
         CurrentUserSchema,
       );
+
       expect(me).toEqual({
         id: created.id,
         email,
@@ -983,12 +1102,14 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         tourDone: false,
         assistant: { threadId: expect.any(String), name: null },
       });
+
       expect(me.id.startsWith('system:')).toBe(false);
 
       // Row 2 - When: an unknown login and Boris with a wrong password;
       // Then: the same 401 INVALID_CREDENTIALS body, and each attempt is audited with its real reason
       const unknownBefore = (await auditRows('sign_in_rejected', 'system'))
         .length;
+
       const unknownAnswer = await apiRequest(
         app,
         null,
@@ -996,6 +1117,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         '/auth/password',
         { login: unknownLogin, password: initialPassword },
       );
+
       const wrongAnswer = await apiRequest(
         app,
         null,
@@ -1006,9 +1128,11 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           password: wrongPassword,
         },
       );
+
       await expectRefusal(unknownAnswer, 401, 'INVALID_CREDENTIALS');
       expect(wrongAnswer.status).toBe(401);
       expect(wrongAnswer.body).toEqual(unknownAnswer.body);
+
       expect(
         (await auditRows('sign_in_rejected', 'system')).slice(unknownBefore),
       ).toEqual([
@@ -1019,6 +1143,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           at: expect.any(Date),
         }),
       ]);
+
       expect(await auditRows('sign_in_rejected', boris.id)).toEqual([
         expect.objectContaining({
           objectType: 'user',
@@ -1044,7 +1169,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         errorCode: 'VALIDATION_FAILED',
         reason: 'wrong_current_password',
       });
+
       await expectSignInRefused(login, changedPassword, 'INVALID_CREDENTIALS');
+
       const borisElsewhere = await signInWithPassword(
         app,
         login,
@@ -1056,6 +1183,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           email: `e2e-provider-only-${randomUUID()}@example.test`,
           name: 'Provider Only',
         });
+
         await expect(
           expectError(
             apiRequest(app, providerOnly, 'post', '/auth/password/change', {
@@ -1078,12 +1206,15 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           })
         ).status,
       ).toBe(204);
+
       await expectBody(
         apiRequest(app, borisElsewhere, 'get', '/auth/me'),
         200,
         CurrentUserSchema,
       );
+
       await expectSignInRefused(login, initialPassword, 'INVALID_CREDENTIALS');
+
       const borisChanged = await signInWithPassword(
         app,
         login,
@@ -1105,6 +1236,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           )
         ).status,
       ).toBe(204);
+
       for (const session of [boris, borisElsewhere, borisChanged]) {
         await expectRefusal(
           apiRequest(app, session, 'get', '/auth/me'),
@@ -1112,6 +1244,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           'AUTH_REQUIRED',
         );
       }
+
       await expectSignInRefused(login, changedPassword, 'INVALID_CREDENTIALS');
       const borisWorking = await signInWithPassword(app, login, resetPassword);
 
@@ -1123,6 +1256,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
       harness.model.completeText({ text: 'Boris conversation' });
       const task = `INT-2: Boris's task ${randomUUID()}`;
       const modelHeld = createLatch();
+
       const chatScript = harness.model.script(
         { task },
         [
@@ -1142,31 +1276,39 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         ],
         { thereafter: { text: 'INT-2: a model call after the block' } },
       );
+
       const borisChat = chatApi(app, borisWorking);
       const thread = await borisChat.createThread();
+
       try {
         await borisChat.send(thread.id, task);
         await modelHeld.reached();
         const rootId = (await borisChat.history(thread.id)).chat.rootAgentId;
-        if (rootId === null)
+        if (rootId === null) {
           throw new Error('the conversation row did not get the root id');
+        }
 
         const modelCallsAtBlock = harness.model.calls.length;
+
         const blocked = await expectBody(
           apiRequest(app, admin, 'post', `/admin/users/${boris.id}/block`),
           200,
           AdminUserSummarySchema,
         );
+
         expect(blocked).toMatchObject({ id: boris.id, status: 'disabled' });
+
         const statusChanges = (
           await auditRows('admin_change', admin.id)
         ).filter((row) => row.objectId === boris.id && row.before !== null);
+
         expect(statusChanges.at(-1)).toMatchObject({
           objectType: 'user',
           before: { status: 'active' },
           after: { status: 'disabled', sessionsEnded: true },
           outcome: 'ok',
         });
+
         await expectRefusal(
           apiRequest(app, borisWorking, 'get', '/auth/me'),
           401,
@@ -1175,15 +1317,18 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
         // The call in flight finishes only now, after the block.
         modelHeld.open();
+
         const failed = await waitFor(
           () => harness.agents.sessions.get(rootId, boris.id),
           (agent) => agent.status !== 'working',
           "Boris's agent to end after the block",
         );
+
         expect([failed.status, failed.failureReason]).toEqual([
           'failed',
           'owner_disabled',
         ]);
+
         expect(chatScript.calls).toHaveLength(1);
         expect(harness.model.calls).toHaveLength(modelCallsAtBlock);
 
@@ -1212,25 +1357,32 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         200,
         AdminUserSummarySchema,
       );
+
       expect(unblocked.status).toBe('active');
+
       await expectRefusal(
         apiRequest(app, borisWorking, 'get', '/auth/me'),
         401,
         'AUTH_REQUIRED',
       );
+
       const borisBack = chatApi(
         app,
         await signInWithPassword(app, login, resetPassword),
       );
+
       expect(
         (await borisBack.listThreads()).threads.map((listed) => listed.id),
       ).toContain(thread.id);
+
       const afterBlock = await borisBack.history(thread.id);
+
       expect([
         afterBlock.chat.status,
         afterBlock.chat.failureReason,
         afterBlock.agents,
       ]).toEqual(['failed', 'owner_disabled', []]);
+
       expect(
         afterBlock.entries.map((entry) =>
           entry.kind === 'model_answer'
@@ -1244,6 +1396,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         'model_answer: start_agent',
         'event: failed owner_disabled',
       ]);
+
       expect(chatScript.calls).toHaveLength(1);
 
       // Row 8 - no password used above is in any text column of an `app` table, in the audit or
@@ -1254,23 +1407,29 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         resetPassword,
         wrongPassword,
       ];
+
       // The scan does find a value that is stored: Boris's login.
       expect(await textColumnsHolding([login])).toContain(
         'identity_users.login',
       );
+
       expect(await textColumnsHolding(passwords)).toEqual([]);
+
       expect(
         harness.log.filter((line) =>
           passwords.some((password) => line.includes(password)),
         ),
       ).toEqual([]);
+
       const { rows: stored } = await harness.pool.query<{
         passwordHash: string;
       }>(
         'SELECT password_hash AS "passwordHash" FROM app.identity_users WHERE id = $1',
         [boris.id],
       );
+
       expect(stored[0]?.passwordHash.startsWith('$argon2id$')).toBe(true);
+
       const passwordChanges = (
         await auditRows('admin_change', admin.id)
       ).filter(
@@ -1278,6 +1437,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           row.objectId === boris.id &&
           (row.after as { password?: unknown } | null)?.password !== undefined,
       );
+
       expect(passwordChanges).toEqual([
         expect.objectContaining({
           before: null,
@@ -1288,6 +1448,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           after: { password: 'password_changed', sessionsEnded: true },
         }),
       ]);
+
       expect(await auditRows('password_changed', boris.id)).toEqual([
         expect.objectContaining({
           objectId: boris.id,
@@ -1296,6 +1457,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           outcome: 'ok',
         }),
       ]);
+
       expect(await auditRows('password_reset', admin.id)).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ objectId: boris.id, outcome: 'ok' }),
@@ -1319,6 +1481,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
       /** Every answer of the provider administration (`withGoogleProvider` too), for the secrets scan (row 12). */
       const adminAnswers: Response[] = [];
+
       const providerAdmin: ProviderAdminRequest = async (
         method,
         path,
@@ -1328,8 +1491,10 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         adminAnswers.push(answer);
         return answer;
       };
+
       /** The sessions provider sign-ins opened, for the token scan (row 12). */
       const providerSessions: Session[] = [];
+
       const signIn = async (
         ...args: Parameters<typeof signInThroughProvider>
       ): Promise<Session> => {
@@ -1337,6 +1502,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         providerSessions.push(session);
         return session;
       };
+
       /** The `sign_in_rejected` rows written without a user for one provider. */
       const anonymousRejections = async (providerId: string) =>
         (await auditRows('sign_in_rejected', 'system')).filter(
@@ -1347,25 +1513,31 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
       // Rule 11 of the plan: the developer's own settings come back at the end.
       const previous = await getSettings();
+
       const limits = {
         idleMinutes: previous.idleMinutes,
         absoluteMinutes: previous.absoluteMinutes,
       };
+
       let oktaId: string | undefined;
+
       try {
         await expectBody(
           putSettings({ publicUrl: null, ...limits }),
           200,
           SignInSettingsSchema,
         );
+
         const okta = await expectBody(
           providerAdmin('post', '', { type: 'oidc', name: oktaName }),
           201,
           ProviderViewSchema,
         );
+
         oktaId = okta.id;
         createdProviderIds.add(okta.id);
         expect((await getSettings()).publicUrl).toBe(frontendOrigin());
+
         expect(okta).toEqual({
           id: okta.id,
           type: 'oidc',
@@ -1378,11 +1550,13 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             scopes: 'openid email profile',
           },
         });
+
         await expectRefusal(
           providerAdmin('patch', `/${okta.id}`, { enabled: true }),
           409,
           'PROVIDER_INCOMPLETE',
         );
+
         await expect(
           expectError(
             providerAdmin('patch', `/${okta.id}`, {
@@ -1398,16 +1572,19 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           errorCode: 'PROVIDER_CHECK_FAILED',
           reason: 'unreachable',
         });
+
         const unchanged = await expectBody(
           providerAdmin('get', `/${okta.id}`),
           200,
           ProviderViewSchema,
         );
+
         expect(unchanged.options).toEqual({
           clientId: null,
           issuer: null,
           clientSecretSet: false,
         });
+
         const configured = await expectBody(
           providerAdmin('patch', `/${okta.id}`, {
             options: {
@@ -1419,6 +1596,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           200,
           ProviderViewSchema,
         );
+
         expect(configured).toMatchObject({
           enabled: false,
           complete: true,
@@ -1432,17 +1610,20 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         // Row 2 - a disabled provider has no button; once enabled, the buttons are the enabled
         // ones in creation order with the administrator's names
         expect(await buttonsOf([okta.id])).toEqual([]);
+
         await expectBody(
           providerAdmin('patch', `/${okta.id}`, { enabled: true }),
           200,
           ProviderViewSchema,
         );
+
         await withGoogleProvider(async (googleId) => {
           const google = await expectBody(
             providerAdmin('get', `/${googleId}`),
             200,
             ProviderViewSchema,
           );
+
           expect(await buttonsOf([okta.id, googleId])).toEqual([
             { id: okta.id, name: oktaName, type: 'oidc' },
             { id: googleId, name: google.name, type: 'google' },
@@ -1453,6 +1634,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           // name and email, a server UUID, no roles and no admin right, and a `sign_in` audit row
           // The test issuer takes the answer in a request header, so the claims are ASCII.
           const next = '/chat?from=int-3';
+
           const firstSignIns: { providerId: string; groups?: unknown }[] = [
             { providerId: googleId, groups: 'Super-administrators' },
             {
@@ -1461,14 +1643,18 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             },
             { providerId: okta.id },
           ];
+
           for (const { providerId, groups } of firstSignIns) {
             const email = `e2e-first-${randomUUID()}@example.test`;
+
             const newcomer = await signIn(
               providerId,
               { email, name: 'New User', groups },
               next,
             );
+
             expect(newcomer.id.startsWith('system:')).toBe(false);
+
             await expect(
               expectBody(
                 apiRequest(app, newcomer, 'get', '/auth/me'),
@@ -1495,12 +1681,14 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               tourDone: false,
               assistant: { threadId: expect.any(String), name: null },
             });
+
             expect(await userDetail(newcomer.id)).toMatchObject({
               login: null,
               status: 'active',
               roles: [],
               adminRight: { personal: false, roles: [] },
             });
+
             expect(await auditRows('sign_in', newcomer.id)).toEqual([
               expect.objectContaining({
                 after: { method: 'provider', providerId },
@@ -1509,6 +1697,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               }),
             ]);
           }
+
           // The last sign-in went through «Okta»: its token call carried the settings saved in row 1.
           expect(provider.tokenCalls.at(-1)).toEqual({
             clientId: firstClientId,
@@ -1519,10 +1708,12 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           // through `google` and through `oidc` (the email in capitals); Then: the same account, the same
           // conversations, and the role the administrator gave is still hers
           const anyaEmail = `anna-${randomUUID()}@company.ru`;
+
           const anyaLocal = await createUser(app, admin, {
             name: 'Anna',
             email: anyaEmail,
           });
+
           // A conversation exists from its first message, which needs a right on the chat's model: a personal one
           await grantTo(
             app,
@@ -1533,12 +1724,16 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               target: { kind: 'model', model: DEFAULT_MODEL },
             },
           );
+
           const anyaFirst = 'INT-3 row 4: the first message of Anna';
+
           harness.model.script({ task: anyaFirst }, [], {
             thereafter: { text: 'INT-3 row 4: an answer' },
           });
+
           const anyaThread = await chatApi(app, anyaLocal).createThread();
           await chatApi(app, anyaLocal).send(anyaThread.id, anyaFirst);
+
           const role = await expectBody(
             apiRequest(app, admin, 'post', '/admin/roles', {
               name: `e2e-analysts-${randomUUID()}`,
@@ -1546,6 +1741,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             201,
             RoleSummarySchema,
           );
+
           try {
             await expectBody(
               apiRequest(
@@ -1557,18 +1753,22 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               200,
               AdminUserDetailSchema,
             );
+
             const throughProviders = [
               [googleId, anyaEmail],
               [okta.id, anyaEmail.toUpperCase()],
             ] as const;
+
             for (const [providerId, email] of throughProviders) {
               const anya = await signIn(providerId, { email, name: 'Anya' });
               expect(anya.id).toBe(anyaLocal.id);
+
               expect(
                 (await chatApi(app, anya).listThreads()).threads.map(
                   (listed) => listed.id,
                 ),
               ).toContain(anyaThread.id);
+
               expect((await userDetail(anya.id)).roles).toEqual([
                 { id: role.id, name: role.name },
               ]);
@@ -1591,35 +1791,44 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             email: `e2e-replay-${randomUUID()}@example.test`,
             name: 'Replay',
           });
+
           const firstReturn = await returnFromProvider(
             accepted,
             accepted.loginCookie,
           );
+
           expect(firstReturn.status).toBe(302);
+
           const replayCookie = sessionCookieOf(
             firstReturn.headers['set-cookie'],
           );
+
           const replayer = await expectBody(
             apiRequest(app, { cookie: replayCookie }, 'get', '/auth/me'),
             200,
             CurrentUserSchema,
           );
+
           providerSessions.push(
             tracked({ id: replayer.id, cookie: replayCookie }),
           );
+
           expectProviderRefusal(
             await returnFromProvider(accepted, accepted.loginCookie),
             okta.id,
             'failed',
           );
+
           expect(await sessionRowsOf(replayer.id)).toBe(1);
 
           // Row 6 - the callback without the `aos_login` cookie (another browser) -> `failed`
           const usersBefore = await countUsers();
+
           const foreign = await goToProvider(okta.id, {
             email: `e2e-foreign-${randomUUID()}@example.test`,
             name: 'Foreign Browser',
           });
+
           expectProviderRefusal(
             await returnFromProvider(foreign, undefined),
             okta.id,
@@ -1631,6 +1840,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             email: `e2e-stale-${randomUUID()}@example.test`,
             name: 'Stale Request',
           });
+
           const moved = await pool.query(
             `UPDATE app.identity_login_requests
                 SET created_at = now() - interval '11 minutes',
@@ -1638,7 +1848,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               WHERE state = $1`,
             [stale.callback.searchParams.get('state')],
           );
+
           expect(moved.rowCount).toBe(1);
+
           expectProviderRefusal(
             await returnFromProvider(stale, stale.loginCookie),
             okta.id,
@@ -1647,24 +1859,29 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
 
           // Row 8 - an ID token without an email -> `no_email`, and no account was made by rows 6-8
           const noEmail = await goToProvider(okta.id, { name: 'No Email' });
+
           expectProviderRefusal(
             await returnFromProvider(noEmail, noEmail.loginCookie),
             okta.id,
             'no_email',
           );
+
           // An email the provider says nobody confirmed opens nobody's account: the replayer's own email -> `no_email`
           const unconfirmed = await goToProvider(okta.id, {
             email: replayer.email,
             emailVerified: false,
             name: 'Unconfirmed Email',
           });
+
           expectProviderRefusal(
             await returnFromProvider(unconfirmed, unconfirmed.loginCookie),
             okta.id,
             'no_email',
           );
+
           expect(await sessionRowsOf(replayer.id)).toBe(1);
           expect(await countUsers()).toBe(usersBefore);
+
           // each refusal is audited with the method, the provider, the time and the reason, and nothing else
           expect(await anonymousRejections(okta.id)).toEqual(
             ['failed', 'failed', 'failed', 'no_email', 'no_email'].map(
@@ -1685,14 +1902,17 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             200,
             ProviderViewSchema,
           );
+
           expect(await buttonsOf([okta.id, googleId])).toEqual([
             { id: okta.id, name: oktaName, type: 'oidc' },
           ]);
+
           expectProviderRefusal(
             await apiRequest(app, null, 'get', `/auth/sign-in/${googleId}`),
             googleId,
             'provider_unavailable',
           );
+
           expect(await anonymousRejections(googleId)).toEqual([
             expect.objectContaining({
               after: { method: 'provider', providerId: googleId },
@@ -1704,9 +1924,11 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
           // Row 10 (provider half) - a user blocked before he signs in, with a normal ID token
           // -> `account_disabled`, no session, the refusal audited on him
           const blockedEmail = `e2e-blocked-${randomUUID()}@example.test`;
+
           const blocked = await createUser(app, admin, {
             email: blockedEmail,
           });
+
           await expect(
             expectBody(
               apiRequest(
@@ -1719,11 +1941,14 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               AdminUserSummarySchema,
             ),
           ).resolves.toMatchObject({ status: 'disabled' });
+
           const blockedSessions = await sessionRowsOf(blocked.id);
+
           const blockedAtProvider = await goToProvider(okta.id, {
             email: blockedEmail,
             name: 'Blocked',
           });
+
           expectProviderRefusal(
             await returnFromProvider(
               blockedAtProvider,
@@ -1732,7 +1957,9 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             okta.id,
             'account_disabled',
           );
+
           expect(await sessionRowsOf(blocked.id)).toBe(blockedSessions);
+
           expect(await auditRows('sign_in_rejected', blocked.id)).toEqual([
             expect.objectContaining({
               objectType: 'user',
@@ -1754,6 +1981,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             200,
             ProviderViewSchema,
           );
+
           expect(edited).toMatchObject({
             enabled: true,
             complete: true,
@@ -1763,19 +1991,23 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
               clientSecretSet: true,
             },
           });
+
           await signIn(okta.id, {
             email: `e2e-after-edit-${randomUUID()}@example.test`,
             name: 'After Edit',
           });
+
           expect(provider.tokenCalls.at(-1)).toEqual({
             clientId: secondClientId,
             clientSecret: secondSecret,
           });
+
           const oktaChanges = (
             await auditRows('admin_change', admin.id)
           ).filter(
             (row) => row.objectType === 'provider' && row.objectId === okta.id,
           );
+
           expect(oktaChanges.at(-1)).toMatchObject({
             before: { clientId: firstClientId },
             after: { clientId: secondClientId, clientSecret: 'secret_changed' },
@@ -1787,6 +2019,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
         // or in the log, and no session token in the log; the scan does find the secrets where they are
         // kept as they are and nowhere else - the audit included - and the tokens nowhere (hashes only)
         const holdsSecret = (text: string) => text.includes(SECRET_MARK);
+
         expect(
           adminAnswers
             .filter((answer) =>
@@ -1796,15 +2029,18 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             )
             .map((answer) => answer.status),
         ).toEqual([]);
+
         const tokens = providerSessions.map((session) =>
           session.cookie.slice(`${SESSION_COOKIE}=`.length),
         );
+
         expect(
           harness.log.filter(
             (line) =>
               holdsSecret(line) || tokens.some((token) => line.includes(token)),
           ),
         ).toEqual([]);
+
         expect(await textColumnsHolding([SECRET_MARK, ...tokens])).toEqual([
           'identity_providers.options',
         ]);
@@ -1819,6 +2055,7 @@ describe('enterprise-access / identity - integration (real AppModule + real Post
             ProviderViewSchema,
           );
         }
+
         await expectBody(
           putSettings({ publicUrl: previous.publicUrl, ...limits }),
           200,

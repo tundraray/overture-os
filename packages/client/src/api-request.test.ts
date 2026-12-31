@@ -169,6 +169,7 @@ describe('apiRequest: error answers', () => {
         setUnauthorizedHandler((code) => events.push(`handler:${code}`));
         setAdminRequiredHandler(() => events.push('admin-handler'));
       }
+
       server.use(
         http.post(`${API}/api/thing`, () =>
           HttpResponse.json(body, { status }),
@@ -189,6 +190,7 @@ describe('apiRequest: error answers', () => {
       );
 
       expect(events).toEqual(expected.events);
+
       expect(error).toMatchObject({
         name: 'ApiRequestError',
         ...expected.error,
@@ -212,6 +214,7 @@ class TestXmlHttpRequest extends EventTarget {
 
   send(body: FormData): void {
     const { method, url } = this.target;
+
     fetch(url, { method, body, signal: this.aborting.signal })
       .then(async (response) => {
         this.responseText = await response.text();
@@ -219,8 +222,9 @@ class TestXmlHttpRequest extends EventTarget {
         this.dispatchEvent(new Event('load'));
       })
       .catch(() => {
-        if (!this.aborting.signal.aborted)
+        if (!this.aborting.signal.aborted) {
           this.dispatchEvent(new Event('error'));
+        }
       });
   }
 
@@ -286,12 +290,15 @@ describe('uploadFile: error answers', () => {
     vi.stubGlobal('XMLHttpRequest', TestXmlHttpRequest);
     const events: string[] = [];
     setUnauthorizedHandler((code) => events.push(`handler:${code}`));
+
     server.use(
       http.post(`${API}/api/files`, async () => {
         if (answer === null) await delay('infinite');
+
         return HttpResponse.json(answer?.body, { status: answer?.status });
       }),
     );
+
     const controller = new AbortController();
 
     const upload = uploadFile({
@@ -299,7 +306,9 @@ describe('uploadFile: error answers', () => {
       signal: controller.signal,
       onProgress: () => {},
     });
+
     if (answer === null) setTimeout(() => controller.abort(), 10);
+
     const error = await upload.then(
       () => undefined,
       (reason: unknown) => {
@@ -319,6 +328,7 @@ describe('uploadFile: error answers', () => {
 describe('apiRequest: a FormData body', () => {
   it('goes as multipart with its parts, not as JSON', async () => {
     let received: Record<string, unknown> | undefined;
+
     server.use(
       http.post(`${API}/api/import`, async ({ request }) => {
         const type = request.headers.get('content-type');
@@ -327,6 +337,7 @@ describe('apiRequest: a FormData body', () => {
         return HttpResponse.json({});
       }),
     );
+
     const body = new FormData();
     body.append('titleSuffix', '(import)');
 

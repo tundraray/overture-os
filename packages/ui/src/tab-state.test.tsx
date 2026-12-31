@@ -80,6 +80,7 @@ describe('TabState', () => {
     );
 
     expect(screen.getByText(text)).toBeInTheDocument();
+
     expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual(
       button === null ? [] : [button],
     );

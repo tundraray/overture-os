@@ -75,9 +75,10 @@ export function ForksMenuItems({
   const t = useTranslations('shell.forks');
   const tThread = useTranslations('shell.thread');
   const format = useFormatter();
-  if (forks.status === 'loading')
+  if (forks.status === 'loading') {
     return <p className={MENU_LINE}>{t('loading')}</p>;
-  if (forks.status === 'error')
+  }
+  if (forks.status === 'error') {
     return (
       <>
         <p className={MENU_LINE}>{t('loadFailed')}</p>
@@ -86,6 +87,8 @@ export function ForksMenuItems({
         </DropdownMenuItem>
       </>
     );
+  }
+
   return forks.data?.threads.map((fork) => (
     <DropdownMenuItem
       key={fork.id}

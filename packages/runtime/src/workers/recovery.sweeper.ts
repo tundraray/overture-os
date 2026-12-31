@@ -69,6 +69,7 @@ export class RecoverySweeper {
     @Inject(RunningTaskRegistry) private readonly running: RunningTaskRegistry,
   ) {
     this.logger = runtimeLogger.child({ worker: 'sweeper' });
+
     this.loop = new WorkerLoop({
       name: 'sweeper',
       periodMs: config.reaperMs,
@@ -91,11 +92,15 @@ export class RecoverySweeper {
   private async sweep(): Promise<boolean> {
     const types = this.handlers.types();
     if (types.length === 0) return false;
+
     const claimed = await this.taskRows.listRunning(types);
+
     for (const task of claimed) {
-      if (!this.running.isRunning(task.taskId, task.attempt))
+      if (!this.running.isRunning(task.taskId, task.attempt)) {
         await this.recover(task);
+      }
     }
+
     return false;
   }
 
@@ -105,21 +110,25 @@ export class RecoverySweeper {
   }): Promise<void> {
     const { db, logger, crashPoints, config } = this;
     const startedAt = Date.now();
+
     const recovery = await withTxRetry(
       { db, logger, operation: 'sweeper.recover', taskId: lost.taskId },
       () => this.recoverIn(lost),
     );
+
     const fields = {
       taskId: lost.taskId,
       attempt: lost.attempt,
       durationMs: Date.now() - startedAt,
     };
+
     switch (recovery.kind) {
       case 'skipped':
         logger.debug('lost step not recovered: it was written meanwhile', {
           ...fields,
           outcome: 'skipped',
         });
+
         return;
       case 'requeued':
         logger.warn(
@@ -135,12 +144,16 @@ export class RecoverySweeper {
             outcome: 'requeued',
           },
         );
+
         crashPoints.hit('sweeper.after-requeue');
         return;
       case 'exhausted':
         this.ender.cutOff(recovery.ended.stopped, 'stopped');
-        for (const record of recovery.ended.ends.map(taskEndLog))
+
+        for (const record of recovery.ended.ends.map(taskEndLog)) {
           logger[record.level]('task ended', record.fields);
+        }
+
         logger.error('task failed: its step was lost too many times', {
           ...fields,
           ...taskLogFields(recovery.ended.row),
@@ -150,6 +163,7 @@ export class RecoverySweeper {
           outcome: 'failed',
           stoppedIds: recovery.ended.stopped.map((task) => task.taskId),
         });
+
         return;
     }
   }
@@ -159,17 +173,20 @@ export class RecoverySweeper {
     attempt: number;
   }): Promise<Recovery> {
     const { tasks, inbox, config } = this;
+
     const task = await tasks.hold({
       taskId: lost.taskId,
       from: [running],
       attempt: lost.attempt,
     });
+
     if (!task) return { kind: 'skipped' };
 
     if (task.recoveries >= config.maxRecoveries) {
       // Which messages the last lost step was handed is not known here: every pending one goes with
       // the failure, and only a message written after this end revives the task.
       const pending = await inbox.loadPending(task.taskId);
+
       const ended = await this.ender.end(task, {
         status: failed,
         failure: {
@@ -181,6 +198,7 @@ export class RecoverySweeper {
         delivers: pending.map(toStepMessage),
         cause: 'recovery',
       });
+
       return { kind: 'exhausted', ended };
     }
 
@@ -190,6 +208,7 @@ export class RecoverySweeper {
       fields: { recoveries: task.recoveries + 1 },
       fence: true,
     });
+
     return { kind: 'requeued', row };
   }
 }

@@ -23,6 +23,7 @@ export function canUseInChat(
   if (record.kind === 'app') return false;
   if (isPlatformStarted(record.builtinKey)) return false;
   if (!record.mine && !record.offerInChat) return false;
+
   return !record.missingRights.some(
     (right) => right.subagent === null && Boolean(right.model),
   );
@@ -57,8 +58,10 @@ export const withChips = (
 ): readonly SeedChip[] => {
   const records = chips.filter(isRecordChip);
   const addedRecords = added.filter(isRecordChip);
-  if (records.length < chips.length || addedRecords.length < added.length)
+  if (records.length < chips.length || addedRecords.length < added.length) {
     return added;
+  }
+
   return [
     ...records,
     ...addedRecords.filter(

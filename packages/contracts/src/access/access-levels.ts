@@ -70,6 +70,7 @@ function covers(
   if (level === 'all') return true;
   if (level === 'read') return tool.readOnly;
   if (level === 'pick') return picked.includes(tool.tool);
+
   return false;
 }
 
@@ -81,24 +82,31 @@ function covers(
 export function toolCoverage(input: CoverageInput): ToolCoverage {
   const { tool, personal } = input;
   if (!tool.enabled) return { state: 'disabled', sources: [] };
-  if (input.superAdmin)
+  if (input.superAdmin) {
     return { state: 'available', sources: [{ kind: 'super_admin' }] };
+  }
+
   const roleSources: AccessSource[] = input.roles
     .filter((role) => covers(role.level, role.picked, tool))
     .map((role) => ({ kind: 'role', roleId: role.roleId }));
+
   const deniedPersonally =
     personal.level === 'denied' ||
     (personal.level === 'pick' &&
       personal.marks.some(
         (mark) => mark.tool === tool.tool && mark.effect === 'deny',
       ));
+
   if (deniedPersonally) return { state: 'denied', sources: roleSources };
+
   const personallyPicked = personal.marks
     .filter((mark) => mark.effect === 'allow')
     .map((mark) => mark.tool);
+
   const sources: AccessSource[] = covers(personal.level, personallyPicked, tool)
     ? [...roleSources, { kind: 'personal' }]
     : roleSources;
+
   return { state: sources.length === 0 ? 'none' : 'available', sources };
 }
 

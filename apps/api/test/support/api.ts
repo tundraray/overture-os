@@ -63,6 +63,7 @@ export async function expectBody<T>(
       `Expected ${status}, got ${answered.status}: ${JSON.stringify(answered.body)}`,
     );
   }
+
   return schema.parse(answered.body);
 }
 
@@ -146,6 +147,7 @@ export function chatApi(app: INestApplication<App>, session: Session): ChatApi {
     path: string,
     body?: object,
   ): Promise<Response> => apiRequest(app, session, method, path, body);
+
   const ok = <T>(
     status: number,
     schema: z.ZodType<T>,

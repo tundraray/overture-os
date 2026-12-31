@@ -31,10 +31,12 @@ export const MessageLinkButton: FC = () => {
   const { announcer } = useShellServices();
   const logger = useLogger();
   const seq = useAuiState(linkSeqOf);
+
   const threadId = useFeedSelector(
     (state) => (state.view?.kind === 'thread' ? state.view.threadId : null),
     null,
   );
+
   if (seq === null || threadId === null) return null;
 
   const copy = async (): Promise<boolean> => {
@@ -42,8 +44,10 @@ export const MessageLinkButton: FC = () => {
       toast.error(t('copyFailed'));
       return false;
     }
+
     announcer.getState().announce('announce.linkCopied');
     return true;
   };
+
   return <MessageLinkAction copy={copy} />;
 };

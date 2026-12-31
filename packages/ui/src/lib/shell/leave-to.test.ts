@@ -10,6 +10,7 @@ it('asks about unsaved changes only when the address takes the place of the scre
   leaveGuard.hold('doc', { kind: 'document', title: 'Report' });
   const navigate = vi.fn();
   const arrived = vi.fn();
+
   const go = (address: string) =>
     leaveTo({
       platform: { navigate, opensHere: (path) => path === '/chat/plan' },

@@ -78,7 +78,9 @@ export function WhatsNewButton({
     setOpen(true);
     const newest = recentEntries(NEWS_ENTRIES)[0];
     if (unseen.length === 0 || newest === undefined) return;
+
     currentUser.setNewsSeen(newest.id);
+
     userApi.saveNewsSeen(newest.id).then(
       () => logger.info('whats new: seen saved', { newsSeenId: newest.id }),
       (error: unknown) =>

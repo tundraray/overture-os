@@ -16,10 +16,12 @@ export interface ListedAction {
 /** The pair a plugin's action is known by to the audit, read from its tool name; `null` — another tool. */
 export function pluginActionPair(toolName: string): ToolPair | null {
   if (!toolName.startsWith(PLUGIN_ACTION_TOOL_PREFIX)) return null;
+
   // A plugin's key holds no double underscore, an action's name may.
   const [key, ...action] = toolName
     .slice(PLUGIN_ACTION_TOOL_PREFIX.length)
     .split('__');
+
   const name = action.join('__');
   return key === undefined || key === '' || name === ''
     ? null

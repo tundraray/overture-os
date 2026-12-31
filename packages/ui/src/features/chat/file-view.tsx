@@ -52,13 +52,16 @@ export function FileView({
   const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const [failed, setFailed] = useState(false);
   const loading = text === null && imageSize === null;
+
   useEffect(() => {
     if (loading) return;
+
     const { id: fileId, kind, size } = file;
     logger.info('[web-files] file shown', { fileId, kind, size });
   }, [loading, file, logger]);
 
   if (failed) return failure;
+
   return (
     <>
       {loading && <TabLoading label={t('tab.opening')} />}
@@ -76,11 +79,13 @@ export function FileView({
             onLoad={setImageSize}
             onError={() => {
               const { id: fileId, kind, size } = file;
+
               logger.warn('[web-files] picture did not load', {
                 fileId,
                 kind,
                 size,
               });
+
               setFailed(true);
             }}
           />
@@ -113,10 +118,12 @@ function Picture({
   const src = fileContentUrl(file.id);
   const [enlarged, setEnlarged] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+
   const enlarge = (event: MouseEvent<HTMLElement>): void => {
     opener.current = event.currentTarget;
     setEnlarged(true);
   };
+
   return (
     <>
       <div className="flex items-center gap-1 py-2">
@@ -161,6 +168,7 @@ function Picture({
 function FileText({ file, text }: { file: FileSummary; text: string }) {
   const t = useTranslations('chat.files.tab');
   const tFormats = useTranslations('formats');
+
   const note =
     file.size > TEXT_PREVIEW_BYTES ? (
       <p className="text-muted-foreground flex items-start gap-1 text-caption">
@@ -168,6 +176,7 @@ function FileText({ file, text }: { file: FileSummary; text: string }) {
         {t('truncated', { size: formatFileSize(tFormats, file.size) })}
       </p>
     ) : null;
+
   return (
     <div className="flex flex-col gap-3">
       {note}

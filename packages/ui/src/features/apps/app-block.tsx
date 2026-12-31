@@ -61,13 +61,17 @@ export function useBlockState(
   const outcomes = useStore(log, (state) => state.outcomes);
   const [shown, setShown] = useState(false);
   const id = sourceId(bindSource);
+
   const component =
     sources === null || id === undefined ? undefined : sources.components[id];
+
   const queries = (component?.queries ?? []).map((name) => {
     const query = sources?.queries[name];
     const call = query?.toolName;
+
     const outcome =
       call === undefined ? undefined : outcomes[callKey(call, query?.args)];
+
     return {
       loading: query?.loading ?? false,
       outcome:
@@ -79,9 +83,11 @@ export function useBlockState(
           ?.refreshAST != null,
     };
   });
+
   const values = Object.entries(component?.props ?? {})
     .filter(([, prop]) => prop.queries.length > 0)
     .map(([prop]) => props[prop]);
+
   // The preview runs no query: a block with data stands as its skeleton.
   const state: BlockState =
     queries.length === 0
@@ -89,6 +95,7 @@ export function useBlockState(
       : client === null
         ? { kind: 'loading' }
         : blockState({ queries, values, shown });
+
   // The data stays on a re-read once it was shown; after a failure the next read loads afresh.
   const nextShown =
     state.kind === 'data' || state.kind === 'empty'
@@ -96,7 +103,9 @@ export function useBlockState(
       : state.kind === 'loading'
         ? shown
         : false;
+
   if (nextShown !== shown) setShown(nextShown);
+
   return state;
 }
 
@@ -115,6 +124,7 @@ function BlockSkeleton({
   still: boolean;
 }) {
   const pulse = still && 'animate-none';
+
   switch (shape) {
     case 'row':
       return <Skeleton className={cn('h-16', pulse)} />;
@@ -207,6 +217,7 @@ function StateView({
   onRetry: () => void;
 }) {
   const t = useTranslations('apps');
+
   switch (state.kind) {
     case 'empty':
       return <StateLine Icon={InboxIcon} text={t('block.noData')} />;
@@ -279,17 +290,22 @@ export function Block({
       : state.kind === 'empty'
         ? t('block.noData')
         : failureReason(t, state);
+
   useEffect(() => {
     if (!retrying.current || state.kind === 'loading') return;
+
     retrying.current = false;
-    if (settledText !== null)
+
+    if (settledText !== null) {
       announcer.getState().announce('apps.block.announce', {
         text: settledText,
       });
+    }
   }, [announcer, settledText, state.kind]);
 
   const reloading =
     (state.kind === 'data' || state.kind === 'empty') && state.reloading;
+
   return (
     <div
       {...bindSource?.()}

@@ -13,7 +13,7 @@ export interface TaskFailure {
 }
 
 /** Bound of a failure message the runtime writes; it travels in the parent's notice. */
-const FAILURE_MESSAGE_MAX = 2_000;
+const FAILURE_MESSAGE_MAX = 2000;
 
 /** A failed query gives only the database's message, never the query or its params (`errorText`). */
 export const failureMessage = (error: unknown): string =>
@@ -83,6 +83,7 @@ export type TaskChange =
 function targetStatus(change: TaskChange): TaskStatus | undefined {
   if (change.kind === 'claim') return running;
   if (change.kind === 'wait') return waiting;
+
   return change.status;
 }
 
@@ -104,11 +105,14 @@ export function assertAllowed(
       `Guarded write of running task ${guard.taskId} needs its attempt`,
     );
   }
+
   const target = targetStatus(change);
   if (target === undefined) return;
+
   const illegal = guard.from.filter(
     (from) => !ALLOWED_TARGETS[from].includes(target),
   );
+
   if (illegal.length > 0) {
     throw new Error(
       `Illegal task transition ${illegal.join(', ')} → ${target} (task ${guard.taskId})`,

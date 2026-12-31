@@ -22,6 +22,7 @@ import { enErrors as errorMessages } from './translations';
 type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 type AgentsTranslator = ReturnType<typeof useTranslations<'agents'>>;
+
 const RECORD_CHANGE_TOOLS: ReadonlySet<string> = new Set<ChatRecordTool>([
   CREATE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
@@ -36,6 +37,7 @@ export function refusalText(
   if (model !== null && hasMessage(errorMessages.refusalWithModel, reason)) {
     return t(`refusalWithModel.${reason}`, { model: formatModel(model) });
   }
+
   return hasMessage(errorMessages.refusal, reason)
     ? t(`refusal.${reason}`)
     : null;
@@ -51,6 +53,7 @@ export function actionReasonText(
   plugin: string,
 ): string {
   if (reason === null) return t('platformRefusal');
+
   return hasMessage(errorMessages.actionUnavailable, reason)
     ? t(`actionUnavailable.${reason}`, { plugin })
     : (refusalText(t, reason, null) ?? t('platformRefusal'));
@@ -68,6 +71,7 @@ export function refusalReasonOf(artifact: unknown): ToolRefusalReason | null {
   const reason = ToolRefusalReasonSchema.safeParse(
     field(artifact, 'refusalReason'),
   );
+
   return reason.success ? reason.data : null;
 }
 
@@ -79,8 +83,10 @@ const isReportedUnknown = (outcome: CallOutcome, artifact: unknown): boolean =>
 
 export function refusalOf(t: ErrorsTranslator, artifact: unknown): ReasonLine {
   const reason = refusalReasonOf(artifact);
+
   const text =
     reason === null ? null : refusalText(t, reason, refusedModel(artifact));
+
   return { content: text ?? t('platformRefusal') };
 }
 
@@ -105,13 +111,17 @@ function actionReasonLine(
     plugin,
   }: { outcome: CallOutcome; artifact: unknown; plugin: string },
 ): ReasonLine | null {
-  if (outcome === 'refused')
+  if (outcome === 'refused') {
     return { content: actionReasonText(t, refusalReasonOf(artifact), plugin) };
-  if (isReportedUnknown(outcome, artifact))
+  }
+  if (isReportedUnknown(outcome, artifact)) {
     return { content: tChat('tool.localAction.unknown') };
+  }
+
   const interruption = ToolInterruptionSchema.safeParse(
     field(artifact, 'interruption'),
   ).data;
+
   return interruption === 'stopped' || interruption === 'timed_out'
     ? { content: tChat(`tool.localAction.${interruption}`) }
     : null;
@@ -143,8 +153,9 @@ export function reasonLine(
     renderAccountLink?: (children: ReactNode) => ReactNode;
   },
 ): ReasonLine | null {
-  if (plugin !== null)
+  if (plugin !== null) {
     return actionReasonLine(t, tChat, { outcome, artifact, plugin });
+  }
 
   if (server !== null && isReportedUnknown(outcome, artifact)) {
     return { content: tChat('tool.unknownAction') };
@@ -152,10 +163,12 @@ export function reasonLine(
 
   if (outcome === 'refused' && toolName === CONNECT_SERVER_TOOL) {
     const reason = refusalReasonOf(artifact);
-    if (reason === 'unattended')
+    if (reason === 'unattended') {
       return { content: tChat('tool.connectUnattended') };
-    if (reason === 'no_access')
+    }
+    if (reason === 'no_access') {
       return { content: tChat('tool.connectNoAccess') };
+    }
   }
 
   if (outcome === 'refused' && refusalReasonOf(artifact) === 'unattended') {
@@ -174,6 +187,7 @@ export function reasonLine(
     const interruption = RunInterruptionSchema.safeParse(
       field(artifact, 'interruption'),
     ).data;
+
     return interruption === undefined
       ? null
       : { content: tChat(`tool.interruption.${interruption}`) };
@@ -190,12 +204,14 @@ export function reasonLine(
       ),
     };
   }
+
   return null;
 }
 
 /** A result that is JSON text reads as its value; any other result stays as it is. */
 export function parsedResult(result: unknown): unknown {
   if (typeof result !== 'string') return result;
+
   try {
     const value: unknown = JSON.parse(result);
     return value;

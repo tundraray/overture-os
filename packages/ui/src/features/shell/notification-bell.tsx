@@ -38,9 +38,11 @@ export function NotificationBell({
   const counts = useStore(notificationCentre, (state) => state.counts);
   const total = attentionTotal(counts) ?? 0;
   let name = t('title');
-  if (total > 0)
+  if (total > 0) {
     name =
       total > 99 ? t('bellOverLimit') : t('bellWithCount', { count: total });
+  }
+
   const rail = variant === 'rail';
   return (
     <Tooltip>

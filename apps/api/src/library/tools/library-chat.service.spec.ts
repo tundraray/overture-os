@@ -21,14 +21,18 @@ const own = {
   body: { kind: 'deep_agent' },
   holders: NOBODY,
 } as const;
+
 const ownShared = { ...own, holders: { ...NOBODY, users: [BORIS] } };
+
 // The user holds the colleague's record: still not his to change.
 const colleagues = {
   ...own,
   ownerId: COLLEAGUE,
   holders: { ...NOBODY, users: [{ id: USER, name: 'Anna' }] },
 };
+
 const ownInPlugin = { ...own, plugin: { id: 'plugin-1' } };
+
 const builtin = {
   ...own,
   ownerId: null,
@@ -48,6 +52,7 @@ describe('chatScope', () => {
     ['a built-in record, an administrator', builtin, true, 'allowed'],
   ] as const)('%s', (_case, record, isAdmin, expected) => {
     const scope = chatScope(record, { isAdmin, viewer: { id: USER } });
+
     expect(scope.outcome === 'refused' ? scope.refusal : scope.outcome).toBe(
       expected,
     );
@@ -93,6 +98,7 @@ describe('chat create of a system record', () => {
     ['save', 'an administrator', true, 'not_found'],
   ] as const)('%s: %s', async (step, _case, isAdmin, expected) => {
     const context = contextOf(isAdmin);
+
     const result =
       step === 'review'
         ? await service.reviewChatChange(context, {
@@ -112,6 +118,7 @@ describe('chat create of a system record', () => {
             },
             previous: null,
           } as unknown as LibraryRecordCard);
+
     expect(result.outcome === 'refused' ? result.refusal : result.outcome).toBe(
       expected,
     );

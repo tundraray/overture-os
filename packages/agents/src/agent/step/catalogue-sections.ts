@@ -75,6 +75,7 @@ export function catalogueSections({
 }): StateSection[] {
   const has = (name: string): boolean =>
     candidates.some((tool) => tool.name === name);
+
   const records = (
     key: string,
     tool: string,
@@ -91,6 +92,7 @@ export function catalogueSections({
           lines: names.map((line) => `- ${line}`),
         })
       : [];
+
   return [
     ...records(
       'start:agents',

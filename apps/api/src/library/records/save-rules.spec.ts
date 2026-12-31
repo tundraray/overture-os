@@ -93,6 +93,7 @@ const user: SaveChoices = {
   visibleAgentIds: [AGENT_SEEN],
   attachableSkills: [{ recordId: SKILL_SEEN, versionId: V2 }],
 };
+
 const admin: SaveChoices = {
   scope: 'system',
   registryServers: ['sentry', 'gmail', 'jira'],
@@ -129,12 +130,14 @@ function save(fields: Partial<SaveInput>): SaveInput {
 }
 
 const allowed: SaveDecision = { kind: 'allowed' };
+
 const refused = (reason: string, path: string, values: string[]) => ({
   kind: 'refused',
   reason,
   path,
   values,
 });
+
 const nameTaken = (reason: string, name: string) => ({
   kind: 'name_taken',
   reason,
@@ -398,6 +401,7 @@ describe('save pins: the attachable version for each chosen skill, the previous 
       attachable,
       previous === null ? null : pinning(previous),
     );
+
     expect(content).toEqual(expect.objectContaining({ skills: expected }));
   });
 });

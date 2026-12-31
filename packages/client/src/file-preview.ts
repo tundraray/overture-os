@@ -9,22 +9,28 @@ export async function readFilePrefix(
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+
   while (total < limit) {
     const { done, value } = await reader.read();
     if (done) break;
+
     chunks.push(value);
     total += value.byteLength;
   }
+
   // The bytes held are final: the cancel stops the transfer, and its completion is not waited for — a fetch layer may
   // settle it only when the source closes.
   if (total >= limit) void reader.cancel();
+
   const bytes = new Uint8Array(Math.min(total, limit));
   let at = 0;
+
   for (const chunk of chunks) {
     const part = chunk.subarray(0, bytes.byteLength - at);
     bytes.set(part, at);
     at += part.byteLength;
   }
+
   return bytes;
 }
 

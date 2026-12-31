@@ -34,9 +34,11 @@ const sendFile: AppPlatform['uploadFile'] = async ({
   onProgress,
 }) => {
   const id = crypto.randomUUID();
+
   const stop = window.desktop.onUploadProgress((uploadId, percent) => {
     if (uploadId === id) onProgress(percent);
   });
+
   try {
     return await uploadFile({
       file,
@@ -58,11 +60,13 @@ function DesktopLink({
   ...props
 }: AppLinkProps) {
   const { navigate } = useAppPlatform();
+
   const follow = () => {
     let stopped = false;
     onNavigate?.({ preventDefault: () => (stopped = true) });
     if (!stopped) navigate(href);
   };
+
   return (
     <a
       {...props}
@@ -70,12 +74,14 @@ function DesktopLink({
       onClick={(event) => {
         onClick?.(event);
         if (event.defaultPrevented) return;
+
         event.preventDefault();
         follow();
       }}
       onAuxClick={(event) => {
         onAuxClick?.(event);
         if (event.defaultPrevented || event.button !== 1) return;
+
         event.preventDefault();
         follow();
       }}
@@ -86,6 +92,7 @@ function DesktopLink({
 /** The dot on the taskbar icon. */
 function TaskbarMark({ count }: { count: number }) {
   const label = useTranslations('shell.thread.state')('waiting_for_you');
+
   useEffect(() => {
     window.desktop
       .setAttention({ count, label })
@@ -93,6 +100,7 @@ function TaskbarMark({ count }: { count: number }) {
         logger.error('attention dot not changed', { error }),
       );
   }, [count, label]);
+
   return null;
 }
 
@@ -102,12 +110,14 @@ function useTabSearch(tabs: WindowTabs): URLSearchParams {
     tabs,
     (state) => new URL(activeAddress(state), location.origin).search,
   );
+
   return useMemo(() => new URLSearchParams(search), [search]);
 }
 
 /** The screen's name goes on the tab of its path. */
 function useTabName(tabs: WindowTabs, name: string | undefined): void {
   const path = useStore(tabs, (state) => pathOf(activeAddress(state)));
+
   useEffect(() => {
     if (name !== undefined) tabs.rename(path, name);
   }, [tabs, path, name]);
@@ -173,23 +183,29 @@ export function DesktopAppPlatform({
 
   const { base, openPath, openLink } = useMemo(() => {
     const navigate: AppPlatform['navigate'] = (target, options) => {
-      if (!opensInTab(target))
+      if (!opensInTab(target)) {
         window.desktop
           .openInBrowser(target)
           .catch((error: unknown) =>
             logger.error('page not opened', { path: pathOf(target), error }),
           );
-      else if (options?.replace) tabs.move(tabs.getState().active, target);
-      else tabs.open(target);
+      } else if (options?.replace) {
+        tabs.move(tabs.getState().active, target);
+      } else {
+        tabs.open(target);
+      }
     };
+
     const openPath = (path: string) =>
       leaveThenGo(services.leaveGuard, () => navigate(path));
+
     const openLink = async (href: string) => {
       const url = new URL(href, location.origin);
       const path = url.pathname + url.search + url.hash;
       if (url.origin === location.origin && opensInTab(path)) openPath(path);
       else await window.desktop.openInBrowser(url.href);
     };
+
     return {
       base: {
         ...DESKTOP_WINDOW,
@@ -208,10 +224,12 @@ export function DesktopAppPlatform({
   }, [tabs, services, changeUser]);
 
   const readAddress = useCallback(() => address, [address]);
+
   const platform = useMemo<AppPlatform>(
     () => ({ ...base, address: readAddress }),
     [base, readAddress],
   );
+
   const connections = useMcpConnections({
     tabs,
     store: services.mcpConnections,

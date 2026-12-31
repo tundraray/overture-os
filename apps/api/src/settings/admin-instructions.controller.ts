@@ -45,11 +45,13 @@ export class AdminInstructionsController {
     @Req() req: AuthedRequest,
   ): Promise<OrganisationInstructions> {
     const actorId = req.user.id;
+
     const { after } = await this.settings.write(
       ORGANISATION_INSTRUCTIONS,
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

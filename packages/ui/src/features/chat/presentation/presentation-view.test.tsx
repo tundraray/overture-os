@@ -33,7 +33,9 @@ describe('visual report renderer', () => {
       },
       { server: null, state: 'done', outcome: 'success' },
     );
+
     if (spec === null) throw new Error('valid report has no spec');
+
     render(
       <PresentationView data={spec} call={{ toolCallId: 'report-call' }} />,
     );
@@ -41,10 +43,13 @@ describe('visual report renderer', () => {
     expect(
       screen.getByRole('heading', { name: 'Execution report' }),
     ).toBeInTheDocument();
+
     expect(screen.getByText('12')).toBeInTheDocument();
+
     expect(
       screen.getByRole('progressbar', { name: 'Completion' }),
     ).toHaveAttribute('value', '3');
+
     expect(screen.getByRole('img', { name: 'Latency' })).toBeInTheDocument();
     expect(screen.getByText('Unknown')).toBeInTheDocument();
   });
@@ -82,19 +87,26 @@ describe('visual report renderer', () => {
         },
       ],
     });
+
     if (spec === null) throw new Error('valid report has no spec');
+
     render(<ReportView spec={spec} />);
 
     expect(screen.getByRole('img', { name: 'Share' })).toBeInTheDocument();
     expect(screen.getByText('Runtime')).toBeInTheDocument();
+
     expect(
       screen.getByRole('rowheader', { name: 'Week 1' }).parentElement,
     ).toHaveTextContent('3');
+
     await userEvent.click(screen.getByRole('button', { name: 'Price' }));
+
     const table = screen
       .getByRole('columnheader', { name: 'Price' })
       .closest('table');
+
     if (table === null) throw new Error('no table');
+
     expect(
       within(table)
         .getAllByRole('row')
@@ -132,9 +144,11 @@ describe('report fragment of a document', () => {
     render(
       <ReportFence code={code} components={components} language="report" />,
     );
+
     expect(screen.queryByRole('heading', { name: 'Weekly' }) !== null).toBe(
       drawn,
     );
+
     expect(screen.queryByText(code) !== null).toBe(!drawn);
   });
 });

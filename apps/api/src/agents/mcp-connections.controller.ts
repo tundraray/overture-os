@@ -81,10 +81,12 @@ function returnPage({
   if (server === null) return userConnectFailed(null);
   if (target !== 'admin') {
     if (outcome !== 'connected') return userFailurePage(server, conversationId);
+
     return conversationId === null
       ? accountPage({ connected: server })
       : conversationPage(conversationId, { connected: server });
   }
+
   switch (outcome) {
     case 'connected':
       return adminServerPage(server, { connected: '1' });
@@ -138,6 +140,7 @@ export class McpConnectionsController {
     const ownerId = req.user.id;
     const publicUrl = await this.settings.savedPublicUrl();
     const decision = single(query.decision);
+
     const started =
       publicUrl === null
         ? ({ kind: 'refused', conversationId: null } as const)
@@ -150,6 +153,7 @@ export class McpConnectionsController {
               ...(decision === undefined ? {} : { decision }),
             }),
           );
+
     res.redirect(
       302,
       started.kind === 'redirect'
@@ -173,6 +177,7 @@ export class McpConnectionsController {
     @Res() res: Response,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     const result = await mcpAnswer(
       this.registry.finishConnect({
         ownerId,
@@ -184,6 +189,7 @@ export class McpConnectionsController {
         error: single(query.error),
       }),
     );
+
     await this.mcpAdmin.auditConnectReturn(ownerId, result);
     res.redirect(302, returnPage(result));
   }
@@ -200,6 +206,7 @@ export class McpConnectionsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     const ownerId = req.user.id;
+
     await mcpAnswer(
       this.accounts.saveToken({
         ownerId,

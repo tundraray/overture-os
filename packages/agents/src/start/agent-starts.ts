@@ -92,10 +92,12 @@ export class AgentStarts {
     return this.db.transaction(async () => {
       const taskId = await this.tasks.create({ ...task, input });
       if (taskId === null) return null;
+
       await this.sessions.ensureSession(
         { taskId, ownerId: task.ownerId, parentId: task.parentId ?? null },
         start,
       );
+
       await after?.(taskId);
       return { agentId: taskId };
     });
@@ -118,8 +120,11 @@ export class AgentStarts {
         providers: this.providers,
       },
     );
-    if (resolution.kind === 'refused')
+
+    if (resolution.kind === 'refused') {
       await auditStartRefusal(this.audit, resolution);
+    }
+
     return resolution;
   }
 
@@ -138,6 +143,7 @@ export class AgentStarts {
     const startedAt = Date.now();
     const { parentId, callerModel } = place;
     const resolution = await this.resolve(ownerId, source, callerModel);
+
     const entry = {
       ownerId,
       parentId,
@@ -145,6 +151,7 @@ export class AgentStarts {
       resolution,
       startedAt,
     };
+
     if (resolution.kind === 'refused') {
       this.logger.info(
         'agents start refused',
@@ -155,6 +162,7 @@ export class AgentStarts {
           refusal: resolution.reason,
         }),
       );
+
       throw new AgentsError(
         'START_REFUSED',
         `A start from source ${source.kind} is refused: ${resolution.reason}`,
@@ -163,6 +171,7 @@ export class AgentStarts {
         },
       );
     }
+
     return {
       run: resolution.run,
       done: (agentId, rootId) =>
@@ -205,6 +214,7 @@ export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
     entry.resolution?.kind === 'started' || entry.resolution?.kind === 'cli'
       ? entry.resolution.run
       : null;
+
   return {
     ownerId: entry.ownerId,
     rootId: entry.rootId,

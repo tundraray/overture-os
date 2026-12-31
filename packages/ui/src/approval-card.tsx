@@ -122,6 +122,7 @@ export function ApprovalActions({
   elsewhere?: boolean;
 }) {
   const reasonId = useId();
+
   const propsOf = (answer: ApprovalAnswer) => ({
     ...answer,
     busy,
@@ -131,6 +132,7 @@ export function ApprovalActions({
       onClick: () => undefined,
     }),
   });
+
   return (
     <>
       <ApprovalButton variant="default" {...propsOf(allowOnce)} />

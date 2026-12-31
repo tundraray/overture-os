@@ -48,6 +48,7 @@ const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 const GENERATED_TITLE = 'Conversation title';
 /** The window of a history read, as a literal: the contract of the route. */
 const WINDOW = 100;
+
 /** The kinds a feed never shows (design Terms: shown entry). */
 const SERVICE_KINDS = [
   'tool_confirmation',
@@ -71,18 +72,23 @@ function startHelper(description: string, prompt: string) {
 function liveLines(events: readonly SseEvent[], threadId: string): string[] {
   return events.flatMap((event) => {
     if (event.type !== 'change' && event.type !== 'attention') return [];
+
     const parsed = LiveEventSchema.parse({
       type: event.type,
       data: event.data,
     });
-    if (parsed.type === 'change' && parsed.data.threadId === threadId)
+
+    if (parsed.type === 'change' && parsed.data.threadId === threadId) {
       return [
         ['change', parsed.data.kind, parsed.data.agentId]
           .filter((part) => part !== undefined)
           .join(' '),
       ];
-    if (parsed.type === 'attention' && parsed.data.threadId === threadId)
+    }
+    if (parsed.type === 'attention' && parsed.data.threadId === threadId) {
       return [`attention ${parsed.data.event}`];
+    }
+
     return [];
   });
 }
@@ -116,6 +122,7 @@ type WindowQuery = { beforeSeq: number } | { afterSeq: number } | undefined;
 
 function windowQuery(query: WindowQuery): string {
   if (query === undefined) return '';
+
   return 'beforeSeq' in query
     ? `?beforeSeq=${query.beforeSeq}`
     : `?afterSeq=${query.afterSeq}`;
@@ -177,16 +184,21 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     harness.model.completeText({ text: GENERATED_TITLE });
     admin = await seedSuperAdmin(harness.app, `e2e-admin-${randomUUID()}`);
     users.push(admin.id);
+
     restoreModels = await useRunModels(harness.app, admin, {
       chat: { id: DEFAULT_MODEL, ...HAIKU_TEST_PRICES },
     });
+
     restoreBuiltins = await pointBuiltinsAt(harness.app, admin, DEFAULT_MODEL);
+
     const role = await allowRole(harness.app, admin, {
       name: 'live-feed',
       models: [DEFAULT_MODEL],
       servers: [],
     });
+
     roleId = role.id;
+
     user = async (fields) => {
       const session = await createUser(harness.app, admin, fields);
       users.push(session.id);
@@ -197,7 +209,9 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
   afterAll(async () => {
     if (harness === undefined) return;
+
     for (const opened of streams) opened.close();
+
     try {
       try {
         await restoreBuiltins?.();
@@ -223,6 +237,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     harness.model.script({ task: first }, [], {
       thereafter: { text: `Answer to: ${first}` },
     });
+
     const { id } = await api.createThread();
     await api.send(id, first);
     await untilLine(on, id, 'attention answer');
@@ -239,18 +254,22 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const tabs = [await stream(a), await stream(a)];
       const [tab] = tabs;
       if (tab === undefined) throw new Error('no stream of A');
+
       const other = await stream(b);
 
       // Row A "answer": entries of the root, state, then exactly one `attention answer` with no text, on both tabs
       const answerThread = await answered(apiA, tab, 'LF-INT-1 A: a question');
+
       for (const one of tabs) {
         await untilLine(one, answerThread, 'attention answer');
         const lines = liveLines(one.events, answerThread);
         expect(lines).toContain(`change entries ${answerThread}`);
         expect(lines).toContain('change state');
+
         expect(lines.filter((line) => line.startsWith('attention'))).toEqual([
           'attention answer',
         ]);
+
         expect(
           one.events.find((event) => event.type === 'attention')?.data,
         ).toEqual({ threadId: answerThread, event: 'answer' });
@@ -260,6 +279,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const rootTask = 'LF-INT-1 B: start the helper';
       const helperTask = 'LF-INT-1 B: the helper assignment';
       const rootHeld = createLatch();
+
       harness.model.script(
         { task: rootTask },
         [
@@ -268,6 +288,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         ],
         { thereafter: { text: 'Report noted.' } },
       );
+
       harness.model.script(
         { task: helperTask },
         [
@@ -295,42 +316,55 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         ],
         { thereafter: { text: 'Helper done.' } },
       );
+
       const { id: helperThread } = await apiA.createThread();
+
       try {
         await apiA.send(helperThread, rootTask);
         await untilLine(tab, helperThread, 'attention decision');
+
         // The decision arrived while the root is still working: its held call has not answered
         expect(
           liveLines(tab.events, helperThread).filter((line) =>
             line.startsWith('attention'),
           ),
         ).toEqual(['attention decision']);
+
         const asking = await apiA.history(helperThread);
+
         const card = asking.decisions.find(
           (decision) => decision.kind === AGENTS_QUESTION_CONFIRMATION,
         );
+
         if (card === undefined) throw new Error("no card of A's helper");
+
         expect(card.agentId).not.toBe(helperThread);
+
         expect(await apiA.decide(card.decisionId, { approve: true })).toEqual({
           outcome: 'resolved',
         });
+
         await waitFor(
           () => apiA.history(helperThread),
           (view) => view.agents[0]?.status === 'completed',
           'the helper to finish',
         );
+
         rootHeld.open();
         // The root answers its held call, then the helper's report: two answers of the root
         await untilLine(tab, helperThread, 'attention answer', 2);
+
         for (const one of tabs) {
           await untilLine(one, helperThread, 'attention answer', 2);
           const lines = liveLines(one.events, helperThread);
+
           // The helper's own answer gave no attention: only the decision and the root's two answers
           expect(lines.filter((line) => line.startsWith('attention'))).toEqual([
             'attention decision',
             'attention answer',
             'attention answer',
           ]);
+
           expect(lines).toContain(`change entries ${card.agentId}`);
           expect(lines).toContain(`change entries ${helperThread}`);
         }
@@ -340,9 +374,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
       // Row C "failure": the root's model call fails and the turn ends
       const failingTask = 'LF-INT-1 C: the provider fails';
+
       harness.model.script({ task: failingTask }, [], {
         thereafter: modelError(),
       });
+
       const { id: failedThread } = await apiA.createThread();
       await apiA.send(failedThread, failingTask);
       await untilLine(tab, failedThread, 'attention failure');
@@ -351,29 +387,37 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const cutTask = 'LF-INT-1 D: interrupted with text';
       const nextTask = 'LF-INT-1 D: the next message';
       const textHeld = createLatch();
+
       harness.model.script({ task: cutTask }, [
         { text: ['Partial ', 'answer'], latchAfterText: textHeld },
       ]);
+
       harness.model.script({ task: nextTask }, [], {
         thereafter: { text: 'Whole answer.' },
       });
+
       const { id: cutThread } = await apiA.createThread();
+
       try {
         await apiA.send(cutThread, cutTask);
         await textHeld.reached();
+
         expect(await apiA.interrupt(cutThread)).toEqual({
           outcome: 'interrupted',
         });
+
         const cut = await waitFor(
           () => apiA.history(cutThread),
           (view) => view.chat.status === 'interrupted',
           'the interrupted chat',
         );
+
         expect(
           cut.entries.flatMap((entry) =>
             entry.kind === 'model_answer' ? [entry.content.text] : [],
           ),
         ).toEqual(['Partial answer']);
+
         await apiA.send(cutThread, nextTask);
         await untilLine(tab, cutThread, 'attention answer');
       } finally {
@@ -385,20 +429,25 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
       for (const one of tabs) {
         await untilLine(one, cutThread, 'attention answer');
+
         // Row C: one failure, no answer
         expect(
           liveLines(one.events, failedThread).filter((line) =>
             line.startsWith('attention'),
           ),
         ).toEqual(['attention failure']);
+
         // Row D: the interrupt's partial answer gave entries and no attention; the only answer is the later one
         const lines = liveLines(one.events, cutThread);
+
         expect(lines.filter((line) => line.startsWith('attention'))).toEqual([
           'attention answer',
         ]);
+
         expect(lines).toContain(`change entries ${cutThread}`);
         expect(threadsOn(one).has(ownThread)).toBe(false);
       }
+
       // B's stream carried B's conversation only
       expect(threadsOn(other)).toEqual(new Set([ownThread]));
     },
@@ -415,6 +464,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const tabs = [await stream(a), await stream(a)];
       const [tab] = tabs;
       if (tab === undefined) throw new Error('no stream of A');
+
       const other = await stream(b);
 
       // Row B "generated title": the first message's title reaches the list
@@ -428,14 +478,18 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
 
       // Row C "mark-read": the mark, then a rename; the mark's summary comes first, then the rename's
       const marks = tabs.map((one) => liveLines(one.events, kept).length);
+
       expect(
         (await apiA.raw('put', `/threads/${kept}/seen`, { throughSeq: 2 }))
           .status,
       ).toBe(204);
+
       expect((await apiA.history(kept)).seenThroughSeq).toBe(2);
       await apiA.renameThread(kept, 'LF-INT-2 renamed twice');
+
       for (const [index, one] of tabs.entries()) {
         await untilLine(one, kept, 'change summary', 4);
+
         expect(liveLines(one.events, kept).slice(marks[index])).toEqual([
           'change summary',
           'change summary',
@@ -446,15 +500,19 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const rootTask = 'LF-INT-2 D: start the helper';
       const helperTask = 'LF-INT-2 D: the helper assignment';
       const helperHeld = createLatch();
+
       harness.model.script(
         { task: rootTask },
         [{ calls: [startHelper('LF busy helper', helperTask)] }],
         { thereafter: { text: 'Helper started.' } },
       );
+
       harness.model.script({ task: helperTask }, [
         { text: 'never answered', latch: helperHeld },
       ]);
+
       const { id: doomed } = await apiA.createThread();
+
       try {
         await apiA.send(doomed, rootTask);
         await helperHeld.reached();
@@ -463,15 +521,20 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         // is on the tabs before the rename's summary
         await untilLine(tab, doomed, 'change summary');
         await apiA.renameThread(doomed, 'LF-INT-2 doomed');
-        for (const one of tabs)
+
+        for (const one of tabs) {
           await untilLine(one, doomed, 'change summary', 2);
+        }
+
         const before = tabs.map((one) => liveLines(one.events, doomed).length);
 
         await apiA.deleteThread(doomed);
         // A later write of the test's own: the stop signals of the deleted tree committed before it
         await apiA.renameThread(kept, 'LF-INT-2 renamed thrice');
+
         for (const [index, one] of tabs.entries()) {
           await untilLine(one, kept, 'change summary', 5);
+
           expect(liveLines(one.events, doomed).slice(before[index])).toEqual([
             'change deleted',
           ]);
@@ -493,13 +556,16 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
+
       const record = await createRecord(
         harness.app,
         a,
         agentBody(recordName('LF-INT-3 record'), { model: DEFAULT_MODEL }),
       );
+
       const rootTask = 'LF-INT-3: read the record and start the helper';
       const helperTask = 'LF-INT-3: the helper assignment';
+
       harness.model.script(
         { task: rootTask },
         [
@@ -512,11 +578,14 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         ],
         { thereafter: { text: 'Noted.' } },
       );
+
       harness.model.script({ task: helperTask }, [], {
         thereafter: { text: 'Helper done.' },
       });
+
       const { id: threadId } = await api.createThread();
       await api.send(threadId, rootTask);
+
       const settled = await waitFor(
         () => api.history(threadId),
         (view) =>
@@ -527,6 +596,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
           view.entries.at(-1)?.kind === 'model_answer',
         'the first turn to settle',
       );
+
       const helperId = settled.agents[0]?.agentId ?? '';
 
       /** The seqs of the shown records of a history, read by the test's own query. */
@@ -535,14 +605,17 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
           'SELECT seq FROM app.messages WHERE conversation_id = $1 AND kind <> ALL($2::text[]) ORDER BY seq',
           [conversationId, SERVICE_KINDS],
         );
+
         return rows.map((row) => row.seq);
       };
+
       /** Appends shown messages, each after a service record, until the history shows `total` records. */
       const seedTo = async (
         conversationId: string,
         total: number,
       ): Promise<number[]> => {
         const real = await shownSeqs(conversationId);
+
         await harness.pool.query(
           `INSERT INTO app.messages (conversation_id, seq, kind, content, call_id)
            SELECT $1, (SELECT max(seq) FROM app.messages WHERE conversation_id = $1) + g,
@@ -556,19 +629,24 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
              FROM generate_series(1, $2::int) g`,
           [conversationId, (total - real.length) * 2],
         );
+
         return shownSeqs(conversationId);
       };
+
       const shown = await seedTo(threadId, 230);
       expect(shown).toHaveLength(230);
 
       // Row A "walk back": three windows tile the 230 shown records once each, in order
       const last = await threadWindow(api, threadId);
+
       const middle = await threadWindow(api, threadId, {
         beforeSeq: last.entries[0]?.seq ?? -1,
       });
+
       const first = await threadWindow(api, threadId, {
         beforeSeq: middle.entries[0]?.seq ?? -1,
       });
+
       expect(
         [last, middle, first].map((view) => [
           view.entries.length,
@@ -580,6 +658,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         [WINDOW, true, null],
         [30, false, null],
       ]);
+
       expect([...seqsOf(first), ...seqsOf(middle), ...seqsOf(last)]).toEqual(
         shown,
       );
@@ -599,6 +678,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
           entry.kind === 'tool_result' &&
           entry.content.tool === READ_RECORD_TOOL,
       )?.seq;
+
       expect(readSeq).toBeLessThan(last.entries[0]?.seq ?? -1);
       expect(last.focus).toMatchObject({ recordId: record.id, action: 'read' });
 
@@ -606,9 +686,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const helperShown = await seedTo(helperId, 130);
       expect(helperShown).toHaveLength(130);
       const helperLast = await agentWindow(api, helperId);
+
       const helperFirst = await agentWindow(api, helperId, {
         beforeSeq: helperLast.entries[0]?.seq ?? -1,
       });
+
       expect(
         [helperLast, helperFirst].map((view) => [
           view.entries.length,
@@ -618,6 +700,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         [WINDOW, true],
         [30, false],
       ]);
+
       expect([...seqsOf(helperFirst), ...seqsOf(helperLast)]).toEqual(
         helperShown,
       );
@@ -636,9 +719,11 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       const one = chatApi(harness.app, sessionOne);
       const two = chatApi(harness.app, sessionTwo);
       const secondTab = await stream(sessionTwo);
+
       const myLevel = async (api: ChatApi) =>
         (await expectBody(api.raw('get', '/auth/me'), 200, CurrentUserSchema))
           .notificationLevel;
+
       /** The conversation's level in the three reads that carry it, as the second session sees them. */
       const levelsOf = async (threadId: string) => [
         (await two.getThread(threadId)).notificationLevel,
@@ -646,13 +731,16 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
           ?.notificationLevel,
         (await two.history(threadId)).thread.notificationLevel,
       ];
+
       const threadId = await answered(
         one,
         secondTab,
         'LF-INT-4: a conversation',
       );
+
       // A write of the test's own, so the summary of the generated title is behind
       await untilLine(secondTab, threadId, 'change summary');
+
       const setThreadLevel = (level: string | null) =>
         one.raw('put', `/threads/${threadId}/notification-level`, { level });
 
@@ -663,6 +751,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
       // Row B "conversation level": written in one session, read in the other, with a summary for its tab
       expect((await setThreadLevel('decisions_and_failures')).status).toBe(204);
       await untilLine(secondTab, threadId, 'change summary', 2);
+
       expect(await levelsOf(threadId)).toEqual([
         'decisions_and_failures',
         'decisions_and_failures',
@@ -674,8 +763,10 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         (await one.raw('put', '/auth/me/notification-level', { level: 'off' }))
           .status,
       ).toBe(204);
+
       expect(await myLevel(two)).toBe('off');
       expect(await myLevel(chatApi(harness.app, bystander))).toBe('all');
+
       expect((await two.getThread(threadId)).notificationLevel).toBe(
         'decisions_and_failures',
       );
@@ -685,11 +776,14 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         setThreadLevel('sometimes'),
         one.raw('put', '/auth/me/notification-level', { level: 'sometimes' }),
         one.raw('put', '/auth/me/notification-level', { level: null }),
-      ])
+      ]) {
         expect((await expectError(refused, 400)).errorCode).toBe(
           'VALIDATION_FAILED',
         );
+      }
+
       expect(await myLevel(two)).toBe('off');
+
       expect((await two.getThread(threadId)).notificationLevel).toBe(
         'decisions_and_failures',
       );

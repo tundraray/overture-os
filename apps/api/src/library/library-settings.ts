@@ -39,6 +39,7 @@ export class LibrarySettingsService {
       body,
       actorId,
     );
+
     return settingsResponse(after);
   }
 }

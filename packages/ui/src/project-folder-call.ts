@@ -66,6 +66,7 @@ export function folderResultOf(
     const ended = PROJECT_FOLDER_ACTIONS.run_program.value.safeParse(
       parsedResult(result),
     );
+
     return ended.success
       ? { kind: 'program', ...ended.data }
       : { kind: 'text', text: result };
@@ -74,10 +75,13 @@ export function folderResultOf(
   if (isCallOf('write_file', tool)) return { kind: 'edit' };
   if (isCallOf('read_file', tool)) return { kind: 'text', text: result };
   if (!isCallOf('find_files', tool)) return null;
+
   const found = PROJECT_FOLDER_ACTIONS.find_files.value.safeParse(
     parsedResult(result),
   );
+
   if (!found.success) return null;
+
   return {
     kind: 'found',
     lines: found.data.files.map(({ path, match }) =>

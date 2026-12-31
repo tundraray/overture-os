@@ -23,10 +23,13 @@ export function useReloadOnReconnect(
   }: { edited?: boolean; enabled?: boolean } = {},
 ): void {
   const { live, leaveGuard } = useShellServices();
+
   useEffect(() => {
     if (loadedMore || !enabled) return;
+
     return live.onReady(() => {
       if (edited && isHeld(leaveGuard.getState(), SCREEN_EDIT)) return;
+
       reload();
     });
   }, [live, leaveGuard, reload, loadedMore, edited, enabled]);

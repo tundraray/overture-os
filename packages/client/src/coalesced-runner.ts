@@ -38,12 +38,14 @@ export function createCoalescedRunner(
     timer = null;
     const next = queued;
     if (next === null) return;
+
     queued = null;
     start().then(next.resolve, next.reject);
   }
 
   function schedule(): void {
     if (timer !== null) return;
+
     const wait = waitMs();
     if (wait <= 0) launchQueued();
     else timer = setTimeout(launchQueued, wait);
@@ -56,10 +58,12 @@ export function createCoalescedRunner(
         queued = Promise.withResolvers<void>();
         if (!running) schedule();
       }
+
       return queued.promise;
     },
     cancel: () => {
       if (timer !== null) clearTimeout(timer);
+
       timer = null;
       queued?.resolve();
       queued = null;

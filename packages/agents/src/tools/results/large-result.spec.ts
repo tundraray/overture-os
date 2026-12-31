@@ -12,9 +12,9 @@ import {
 // Expected values are literals counted by hand.
 
 /** A one-line JSON answer of 4 500 characters, as MCP servers send them. */
-const ONE_LINE_JSON = `{${'x'.repeat(4_498)}}`;
+const ONE_LINE_JSON = `{${'x'.repeat(4498)}}`;
 /** 'a' ×1999, then an emoji (a surrogate pair) across the 2 000-character line cap. */
-const PAIR_ON_LINE_CAP = `${'a'.repeat(1_999)}😀b`;
+const PAIR_ON_LINE_CAP = `${'a'.repeat(1999)}😀b`;
 const FOUR_LINES = 'a\nb\nc\nd\n';
 
 /** The wrapper of `text` under `call-7` with a preview of `previewChars`. */
@@ -94,11 +94,11 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
   });
 
   it.each([
-    ['a one-line JSON of 4 500 characters', ONE_LINE_JSON, [2_000, 2_000, 500]],
+    ['a one-line JSON of 4 500 characters', ONE_LINE_JSON, [2000, 2000, 500]],
     [
       'a surrogate pair on the line cap stays in the next line',
       PAIR_ON_LINE_CAP,
-      [1_999, 3],
+      [1999, 3],
     ],
     [
       'a line ends after its line break, an empty line included',
@@ -172,18 +172,24 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
     const text = `head\n${ONE_LINE_JSON}\n${PAIR_ON_LINE_CAP}\nжжж\ntail`;
     let joined = '';
     let offset = 1;
+
     for (;;) {
       const page = pageOf(text, { offset, maxTokens: 600 });
-      if (page.kind !== 'page')
+      if (page.kind !== 'page') {
         throw new Error(`offset ${offset} is past the end`);
+      }
+
       joined += page.text.slice(page.text.indexOf('\n') + 1);
       if (page.lastLine === page.totalLines) break;
+
       offset = page.lastLine + 1;
     }
+
     expect(joined).toBe(text);
   });
 
   const LOG = 'Billing ok\nauth failed\nBILLING failed\nbilling retry\n';
+
   it.each([
     [
       'case-insensitive matches with their line numbers',
@@ -215,9 +221,11 @@ describe('a stored result is replaced by the wrapper and read in exact parts', (
 
   it('search shows at most 100 matching lines', () => {
     const found = searchOf('x\n'.repeat(150), 'X', { maxTokens: 100_000 });
+
     expect(found.kind === 'found' && found.text.split('\n')[0]).toBe(
       '[100 of 150 matching lines; refine the pattern to see the rest]',
     );
+
     expect(found).toMatchObject({ total: 150, shown: 100 });
   });
 

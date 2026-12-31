@@ -40,13 +40,16 @@ function readArguments(): Arguments {
     // Collected rather than rejected by parseArgs: its error message would echo a password typed here.
     allowPositionals: true,
   });
+
   if (positionals.length > 0) {
     throw new Error(
       'Positional arguments are not accepted; the password is read from standard input',
     );
   }
+
   const { login, api, fixture } = values;
   if (!login) throw new Error('--login is required');
+
   return { login, api, fixture };
 }
 
@@ -70,6 +73,7 @@ async function redirectOf(step: string, response: Response): Promise<URL> {
   if (response.status !== 302 || location === null) {
     throw await failure(step, response);
   }
+
   return new URL(location);
 }
 
@@ -83,9 +87,12 @@ async function register(
     '/api/admin/mcp-servers',
     server,
   );
+
   if (answer.status === 201) return true;
-  if (answer.error?.errorCode === McpErrorCode.MCP_SERVER_NAME_TAKEN)
+  if (answer.error?.errorCode === McpErrorCode.MCP_SERVER_NAME_TAKEN) {
     return false;
+  }
+
   throw stepFailed(`Registering ${server.name}`, answer);
 }
 
@@ -107,20 +114,24 @@ async function connectAdminAccount(
       redirect: 'manual',
     }),
   );
+
   const callback = await redirectOf(
     'Fixture authorization',
     await fetch(authorization, { redirect: 'manual' }),
   );
+
   // The session cookie goes only to the API: an authorization server that returns elsewhere fails the run.
   if (callback.origin !== new URL(api).origin) {
     throw new Error(
       `Fixture authorization returned to ${callback.origin}, not to the API`,
     );
   }
+
   const landing = await redirectOf(
     'OAuth return',
     await fetch(callback, { headers: { cookie }, redirect: 'manual' }),
   );
+
   if (landing.searchParams.get('connected') !== '1') {
     const error = landing.searchParams.get('error') ?? 'no connected=1';
     throw new Error(`Connecting the account on ${server} failed: ${error}`);
@@ -137,12 +148,14 @@ async function main(): Promise<void> {
   const { login, api, fixture } = readArguments();
   const password = await readPassword();
   const session = await signIn(api, login, password);
+
   for (const server of fixtureServers(fixture)) {
     const startedAt = Date.now();
     const created = await register(session, server);
     if (created && server.mode === 'oauth') {
       await connectAdminAccount(api, session.cookie, server.name);
     }
+
     logger.info(
       created ? 'MCP server seeded' : 'MCP server skipped: name taken',
       {

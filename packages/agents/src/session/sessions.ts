@@ -239,6 +239,7 @@ export function toRootSession(row: RootConversationRow): RootSession {
   if (row.title === null || row.updatedAt === null) {
     throw new Error(`Session ${row.rootId} is not a root session`);
   }
+
   return {
     rootId: row.rootId,
     ownerId: row.ownerId,
@@ -350,9 +351,11 @@ export class Sessions {
     const { taskId, ownerId } = task;
     const { run } = start;
     const root = task.parentId === null;
+
     const firstRun = root
       ? false
       : !(await this.rows.ranBefore(ownerId, run.version.agentId, taskId));
+
     await this.rows.create(
       {
         id: taskId,
@@ -407,18 +410,22 @@ export class Sessions {
   ): Promise<ReasoningLevel> {
     if (task.parentId !== null) {
       const parent = await this.rows.find(task.parentId);
-      if (parent === undefined)
+      if (parent === undefined) {
         throw new Error(
           `Session ${task.taskId} has no parent ${task.parentId}`,
         );
+      }
+
       return ReasoningLevelSchema.parse(parent.reasoning);
     }
     if (start.reasoning !== undefined) return start.reasoning;
+
     const verdict = await this.access.model(
       task.ownerId,
       start.run.model,
       task.ownerId,
     );
+
     return verdict.kind === 'allowed'
       ? recommendedReasoningLevel(verdict.reasoningLevels)
       : ReasoningLevelSchema.enum.off;

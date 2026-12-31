@@ -40,8 +40,10 @@ export function visibleAnchor(name: TourStepName): HTMLElement | null {
       box.bottom > 0 &&
       box.left < window.innerWidth &&
       box.top < window.innerHeight
-    )
+    ) {
       return element;
+    }
   }
+
   return null;
 }

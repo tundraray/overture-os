@@ -41,14 +41,18 @@ export function useDesktopConnectReturn(
     const { pathname, search } = window.location;
     const outcome = mcpConnectReturnOf(new URLSearchParams(search));
     if (outcome === null) return;
+
     const request = takeDesktopConnect(pathname, outcome);
     if (request === null) return;
+
     dropConnectReturn();
+
     void desktopReturnAddress(request, outcome.kind).then((address) => {
       if (address === null) {
         mcpConnections.signInEnded(request.server, outcome.kind);
         return;
       }
+
       logger.info('mcp connect returned to desktop', outcome);
       window.location.replace(address);
     });
@@ -65,22 +69,28 @@ const ConnectReturnContext = createContext<string | null>(null);
 function useChatConnectReturn(): string | null {
   const t = useTranslations('account.connections');
   const [failed, setFailed] = useState<string | null>(null);
+
   // An effect event: a change of the interface language must not take the address again.
   const applyReturn = useEffectEvent((outcome: McpConnectReturn) => {
     logger.info('chat: mcp connect returned', {
       kind: outcome.kind,
       server: outcome.server,
     });
-    if (outcome.kind === 'connected')
+
+    if (outcome.kind === 'connected') {
       toast.success(t('connectedNotice', { server: outcome.server }));
-    else setFailed(outcome.server);
+    } else {
+      setFailed(outcome.server);
+    }
   });
+
   useEffect(() => {
     const outcome = takeConnectReturn();
     // The address is read and cleaned once after mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (outcome !== null) applyReturn(outcome);
   }, []);
+
   return failed;
 }
 

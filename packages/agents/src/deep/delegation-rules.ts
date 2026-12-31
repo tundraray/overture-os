@@ -182,6 +182,7 @@ function formOf({ call, args }: DelegationCall): CallForm | RefusedDelegation {
       `items: ${items.length} items, more than the limit of ${AWAITED_CHILDREN_MAX} items in one call.`,
     );
   }
+
   return { kind: 'list', instruction, items };
 }
 
@@ -195,23 +196,29 @@ function filedForm(
   visible: readonly FileSummary[],
 ): DelegationForm | RefusedDelegation {
   const callFiles = args.files ?? [];
+
   const notFound = refusal(
     call,
     'invalid_arguments',
     'file_not_found',
     FILE_NOT_FOUND,
   );
+
   if (form.kind === 'single') {
     const files = givenFiles(visible, callFiles);
     return files === undefined ? notFound : { ...form, files };
   }
+
   const items: DelegationItem[] = [];
+
   for (const item of form.items) {
     const own = typeof item === 'string' ? [] : item.files;
     const files = givenFiles(visible, [...callFiles, ...own]);
     if (files === undefined) return notFound;
+
     items.push({ text: itemText(item), files });
   }
+
   return { kind: 'list', instruction: form.instruction, items };
 }
 
@@ -232,29 +239,38 @@ function repeatedField(fields: readonly AnswerField[]): string | undefined {
 export function decideDelegations(input: DelegationInput): DelegationDecision {
   const accepted: AcceptedDelegation[] = [];
   const refused: RefusedDelegation[] = [];
+
   const memberOf = (name: string): DelegationTeamMember => {
     const member =
       input.team.find((candidate) => candidate.name === name) ??
       input.team.find(
         (candidate) => candidate.name === GENERAL_PURPOSE_SUBAGENT,
       );
-    if (member === undefined)
+
+    if (member === undefined) {
       throw new Error(`The team has no ${GENERAL_PURPOSE_SUBAGENT}`);
+    }
+
     return member;
   };
+
   const singleRuns = new Map<string, number>();
+
   for (const [name, runs] of input.singleRuns) {
     const member = memberOf(name).name;
     singleRuns.set(member, (singleRuns.get(member) ?? 0) + runs);
   }
+
   let tasksStarted = 0;
 
   for (const call of input.calls) {
     const decision = decideOne(call);
-    if ('reason' in decision) refused.push(decision);
-    else {
+    if ('reason' in decision) {
+      refused.push(decision);
+    } else {
       accepted.push(decision);
       tasksStarted += taskCountOf(decision.form);
+
       if (decision.form.kind === 'single') {
         singleRuns.set(
           decision.subagent,
@@ -263,6 +279,7 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
       }
     }
   }
+
   return { accepted, refused };
 
   function decideOne(
@@ -278,12 +295,15 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
         'A subagent here would be deeper than agents may go.',
       );
     }
+
     const member = memberOf(name);
     const subagent = member.name;
     const given = formOf(delegated);
     if ('reason' in given) return given;
+
     const form = filedForm(delegated, given, input.visibleFiles);
     if ('reason' in form) return form;
+
     const runs = singleRuns.get(subagent) ?? 0;
     if (form.kind === 'single' && runs >= member.maxRuns) {
       return refusal(
@@ -293,6 +313,7 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
         `subagentType: ${subagent} got ${runs} single assignments, the most it may get (${member.maxRuns}); give the work to another subagent.`,
       );
     }
+
     const answerFields = args.answerFields ?? [];
     const repeated = repeatedField(answerFields);
     if (repeated !== undefined) {
@@ -311,6 +332,7 @@ export function decideDelegations(input: DelegationInput): DelegationDecision {
         `items: the task calls of one answer start at most ${AWAITED_CHILDREN_MAX} subagents together; this one would make ${tasksStarted + taskCountOf(form)}.`,
       );
     }
+
     return {
       call,
       subagent,
@@ -341,12 +363,14 @@ export interface SubagentEnd {
 export function subagentEnd(
   finished: ChildFinishedPayload | undefined,
 ): SubagentEnd {
-  if (finished === undefined)
+  if (finished === undefined) {
     return {
       status: 'running',
       answer: null,
       line: 'The subagent is still running; its report will arrive as a message.',
     };
+  }
+
   switch (finished.status) {
     case 'completed':
       return {
@@ -385,23 +409,29 @@ function cell(text: string): string {
 /** A cell cut to `max` characters, the cut marked. */
 function cutCell(text: string, max: number): string {
   if (text.length <= max) return text;
+
   return max <= 0 ? '' : `${text.slice(0, max - 1)}…`;
 }
 
 /** A field's value as a cell reads it: a string as is, anything else as JSON. */
 function valueText(value: unknown): string {
   if (value === undefined || value === null) return '';
+
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 /** The answer's cells: the whole answer, or the value of each field of its JSON object. */
 function answerCells(row: TableRow, fields: readonly string[]): string[] {
   if (fields.length === 0) return [cell(row.answer ?? row.line ?? '')];
-  if (row.answer === null)
+  if (row.answer === null) {
     return [...fields.map(() => ''), cell(row.line ?? '')];
+  }
+
   const values = jsonObjectOf(row.answer);
-  if (values !== null)
+  if (values !== null) {
     return [...fields.map((field) => cell(valueText(values[field]))), ''];
+  }
+
   // Not an object of the fields: the whole answer stands in the first field's cell.
   return [cell(row.answer), ...fields.slice(1).map(() => ''), ''];
 }
@@ -432,6 +462,7 @@ export function resultTable(input: {
   readonly maxChars: number;
 }): { readonly text: string; readonly full: string; readonly cut: boolean } {
   const { rows, answerFields, callId, maxChars } = input;
+
   const header = [
     '#',
     'Item',
@@ -440,12 +471,15 @@ export function resultTable(input: {
       ? ['Answer or reason']
       : [...answerFields.map(cell), 'Reason']),
   ];
+
   const lead = (row: TableRow, index: number, item: string) => [
     String(index + 1),
     item,
     row.status,
   ];
+
   const answers = rows.map((row) => answerCells(row, answerFields));
+
   const full = render(
     header,
     rows.map((row, index) => [
@@ -453,10 +487,12 @@ export function resultTable(input: {
       ...(answers[index] ?? []),
     ]),
   );
+
   if (full.length <= maxChars) return { text: full, full, cut: false };
 
   const footer = `The table is cut to ${maxChars} characters: each answer is shortened. Read the full table with read_tool_result (callId "${callId}").`;
   const items = rows.map((row) => cutCell(cell(row.item), CUT_ITEM_MAX_CHARS));
+
   const skeleton = render(
     header,
     rows.map((row, index) => [
@@ -464,13 +500,16 @@ export function resultTable(input: {
       ...(answers[index] ?? []).map(() => ''),
     ]),
   );
+
   const cells = answers.reduce((sum, row) => sum + row.length, 0);
+
   const share = Math.max(
     0,
     Math.floor(
       (maxChars - skeleton.length - footer.length - 1) / Math.max(1, cells),
     ),
   );
+
   const table = render(
     header,
     rows.map((row, index) => [
@@ -478,5 +517,6 @@ export function resultTable(input: {
       ...(answers[index] ?? []).map((text) => cutCell(text, share)),
     ]),
   );
+
   return { text: `${table}\n${footer}`, full, cut: true };
 }

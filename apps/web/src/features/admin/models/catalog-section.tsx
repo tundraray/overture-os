@@ -66,10 +66,13 @@ function removeBodyOf(
   defaults: ModelDefaults | undefined,
 ): string {
   const body = t('catalog.removeBody');
-  if (defaults?.chatModel === model.id)
+  if (defaults?.chatModel === model.id) {
     return `${body} ${t('catalog.defaultChat')}`;
-  if (defaults?.embeddingModel === model.id)
+  }
+  if (defaults?.embeddingModel === model.id) {
     return `${body} ${t('catalog.defaultEmbedding')}`;
+  }
+
   return body;
 }
 
@@ -90,6 +93,7 @@ function offConsequence(
 ): string | null {
   if (defaults?.chatModel === model.id) return t('catalog.offChat');
   if (defaults?.embeddingModel === model.id) return t('catalog.offEmbedding');
+
   return null;
 }
 
@@ -131,12 +135,15 @@ export function CatalogSection({
       if (
         !isApiRequestError(error) ||
         error.code !== AccessErrorCode.MODEL_NOT_FOUND
-      )
+      ) {
         throw error;
+      }
+
       logger.warn('admin: model remove: already gone', describeApiError(error));
     } finally {
       reloadAll();
     }
+
     toast.success(t('catalog.removed'));
   };
 
@@ -156,6 +163,7 @@ export function CatalogSection({
     const missing =
       providers !== undefined &&
       modelUnavailableReason(model.id, providers) === 'provider_missing';
+
     return (
       <span key="provider" className="flex items-center gap-2">
         <Truncated text={model.provider} />
@@ -172,12 +180,14 @@ export function CatalogSection({
    */
   const tokensCell = (key: string, tokens: number | null | undefined) => {
     if (tokens === undefined) return '—';
-    if (tokens === null)
+    if (tokens === null) {
       return (
         <span key={key} className="text-muted-foreground">
           {t('catalog.noWindow')}
         </span>
       );
+    }
+
     return format.number(tokens);
   };
 

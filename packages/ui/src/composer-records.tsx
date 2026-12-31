@@ -76,6 +76,7 @@ export function useRecordCommands(
   const t = useTranslations('chat.composer');
   const tLibrary = useTranslations('library');
   const format = useFormatter();
+
   const createAgent: ComposerCommand = {
     key: 'createAgent',
     icon: WandSparklesIcon,
@@ -83,7 +84,9 @@ export function useRecordCommands(
     hint: t('createAgentHint'),
     run: () => template(tLibrary('screen.template')),
   };
+
   if (user?.trainOwn !== true) return [createAgent];
+
   return [
     createAgent,
     {
@@ -122,6 +125,7 @@ export function useComposerRecords(
   const locale = useLocale();
   const { common } = useMessages();
   const tLibrary = useTranslations('library');
+
   const cliOf = (record: RecordSummary): ChatRecordRow['cli'] => {
     const executor = cliExecutorOfRecord(record);
     return executor === null
@@ -132,6 +136,7 @@ export function useComposerRecords(
           unavailable: cliUnavailable(executor),
         };
   };
+
   const rows = [...records].filter(canUseInChat).map((record) => {
     const cli = cliOf(record);
     return {
@@ -152,6 +157,7 @@ export function useComposerRecords(
       manual: !record.offerInChat,
     };
   });
+
   return {
     agents: rows.filter((row) => isStartableKind(row.chip.kind)),
     skills: rows.filter((row) => row.chip.kind === 'skill'),

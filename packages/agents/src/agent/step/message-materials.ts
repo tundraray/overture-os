@@ -30,8 +30,10 @@ function snapshotText(
   snapshot: { readonly text: string | null; readonly fileId: string | null },
   files: readonly FileSummary[],
 ): string {
-  if (snapshot.text !== null)
+  if (snapshot.text !== null) {
     return `[${named}; ${what}:]\n${envelope(source, MODEL_AUTHOR, snapshot.text)}`;
+  }
+
   const file = files.find((candidate) => candidate.id === snapshot.fileId);
   return `[${named}; ${what} is the file "${escapeData(file?.name ?? '')}" (id ${snapshot.fileId ?? ''}): read it with read_file before answering]`;
 }
@@ -41,12 +43,15 @@ export function mentionText(
   mention: Mention,
   files: readonly FileSummary[],
 ): string {
-  if (mention.title === null)
+  if (mention.title === null) {
     return `[The user mentioned a ${mention.kind} that is unavailable to them: nothing of it is known]`;
+  }
+
   const address =
     mention.kind === 'conversation' && mention.id !== null
       ? ` (${threadPath(mention.id)})`
       : '';
+
   return snapshotText(
     {
       named: `The user mentioned the ${mention.kind} "${escapeData(mention.title)}"${address}`,
@@ -67,7 +72,9 @@ export function openMaterialText({
   files,
 }: Pick<UserMessageEntry['content'], 'context' | 'files'>): string | null {
   if (context === null) return null;
+
   const { screen } = context;
+
   switch (screen.kind) {
     case 'thread':
       return null;
@@ -99,8 +106,10 @@ export function hiddenMaterialSection(
   written: UserMessageEntry | null,
   entries: readonly HistoryEntry[],
 ): StateSection[] {
-  if (written === null || entries.some((entry) => entry.seq === written.seq))
+  if (written === null || entries.some((entry) => entry.seq === written.seq)) {
     return [];
+  }
+
   const text = openMaterialText(written.content);
   return text === null
     ? []

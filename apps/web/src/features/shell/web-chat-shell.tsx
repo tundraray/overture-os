@@ -89,6 +89,7 @@ export function WebChatShell({
 function OtherUserWatch() {
   const { currentUser } = useShellServices();
   const { onSessionEnd } = useAppPlatform();
+
   useEffect(
     () =>
       watchOtherUser({
@@ -100,6 +101,7 @@ function OtherUserWatch() {
       }),
     [currentUser, onSessionEnd],
   );
+
   return null;
 }
 
@@ -124,25 +126,32 @@ function ProjectSidebarCookie({
   const path = useAppPath();
   const id = useStore(settings, (state) => state.projectId);
   const { marked } = useStore(settings, projectSidebarOf);
+
   useEffect(() => {
     if (drawnWith === null || userId === undefined) return;
+
     const { projects } = settings.getState();
     if (
       drawnWith.userId !== userId &&
       projects[drawnWith.id]?.marked === drawnWith.marked
-    )
+    ) {
       settings.receive(drawnWith.id, {});
+    }
   }, [drawnWith, userId, settings]);
+
   useEffect(() => {
     if (id === null || userId === undefined) return;
     if (Object.keys(marked).length === 0) return;
+
     const value = encodeURIComponent(JSON.stringify({ userId, id, marked }));
     const secure = location.protocol === 'https:' ? '; secure' : '';
     document.cookie = `${SIDEBAR_PROJECT_COOKIE}=${value}; path=${path}; samesite=lax${secure}`;
+
     return () => {
       document.cookie = `${SIDEBAR_PROJECT_COOKIE}=; path=${path}; max-age=0`;
     };
   }, [userId, id, marked, path]);
+
   return null;
 }
 

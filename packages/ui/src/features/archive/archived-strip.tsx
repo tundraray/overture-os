@@ -19,6 +19,7 @@ export function ArchivedStrip() {
         : null,
     null,
   );
+
   return threadId === null ? null : (
     <Strip key={threadId} threadId={threadId} />
   );

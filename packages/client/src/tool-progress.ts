@@ -21,9 +21,12 @@ export type ToolResult = Extract<
   /** The call's script still runs in the background (`withScript`). */
   background?: true;
 };
+
 function withScript(result: ToolResult, script: BackgroundScript): ToolResult {
-  if (script.state === 'running')
+  if (script.state === 'running') {
     return { ...result, text: null, output: null, background: true };
+  }
+
   const { outcome, text, output, interruption } = script;
   return { ...result, outcome, text, output, interruption };
 }
@@ -33,20 +36,26 @@ export function decisionsByCallOf(
   ownerId: string,
 ): Map<string, Confirmation> {
   const byCall = new Map<string, Confirmation>();
-  for (const decision of decisions)
+
+  for (const decision of decisions) {
     if (
       decision.agentId === ownerId &&
       byCall.get(decision.callId)?.status !== 'open'
-    )
+    ) {
       byCall.set(decision.callId, decision);
+    }
+  }
+
   return byCall;
 }
 
 function approvalOf(decision: Confirmation) {
   const id = decision.decisionId;
   if (decision.status === 'open') return { id };
-  if (decision.status === 'cancelled')
+  if (decision.status === 'cancelled') {
     return { id, resolution: 'cancelled' as const };
+  }
+
   return { id, approved: decision.resolution?.approve === true };
 }
 
@@ -55,15 +64,20 @@ export function toolResultsOf(
   scripts: readonly BackgroundScript[],
 ) {
   const results = new Map<string, ToolResult>();
+
   for (const entry of entries) {
-    if (entry.kind === 'tool_result')
+    if (entry.kind === 'tool_result') {
       results.set(entry.content.callId, entry.content);
+    }
   }
+
   for (const script of scripts) {
     const result = results.get(script.callId);
-    if (result !== undefined)
+    if (result !== undefined) {
       results.set(script.callId, withScript(result, script));
+    }
   }
+
   return results;
 }
 
@@ -76,6 +90,7 @@ function permissionDecisionOf(
   const resolution = decision?.resolution ?? null;
   if (resolution === null) return undefined;
   if (!resolution.approve) return 'rejected';
+
   return resolution.forSession === true ? 'reply' : 'once';
 }
 
@@ -86,11 +101,14 @@ export function toolProgress(
   fileNames: ReadonlyMap<string, string>,
 ) {
   const outcome = result?.outcome ?? null;
+
   // An approved edit carries the arguments the call actually ran with.
   const approvedAnswer =
     decision?.resolution?.approve === true ? decision.resolution : null;
+
   const ranArgs = approvedAnswer === null ? call.args : approvedAnswer.args;
   const file = result?.file ?? null;
+
   const artifact = {
     // The answer entry may mark a call done before the feed has read its result: until then the call still runs.
     state:
@@ -123,6 +141,7 @@ export function toolProgress(
     startedAt: result?.startedAt ?? null,
     finishedAt: result?.finishedAt ?? null,
   } as const;
+
   return {
     callId: call.callId,
     toolName: call.tool,
@@ -157,6 +176,7 @@ export function draftToolProgress({ callId, tool, args }: DraftCall) {
 /** A string field of an unknown value. */
 export function stringField(value: unknown, key: string): string | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
+
   const field: unknown = Reflect.get(value, key);
   return typeof field === 'string' && field !== '' ? field : undefined;
 }
@@ -168,6 +188,7 @@ function fileNameOf(
 ): string | null {
   if (savesFile(call)) return stringField(call.args, 'name') ?? null;
   if (call.server !== null || call.tool !== READ_FILE_TOOL) return null;
+
   const fileId = stringField(call.args, 'fileId');
   return fileId === undefined ? null : (fileNames.get(fileId) ?? null);
 }
@@ -177,6 +198,7 @@ export function fileNamesOf(
   entries: readonly HistoryEntry[],
 ): Map<string, string> {
   const names = new Map<string, string>();
+
   for (const entry of entries) {
     const files =
       entry.kind === 'task' || entry.kind === 'user_message'
@@ -184,7 +206,9 @@ export function fileNamesOf(
         : entry.kind === 'tool_result' && entry.content.file !== null
           ? [entry.content.file]
           : [];
+
     for (const file of files) names.set(file.id, file.name);
   }
+
   return names;
 }

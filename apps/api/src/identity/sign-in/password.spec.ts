@@ -9,6 +9,7 @@ function policyAnswer(password: string): string {
     return 'accepted';
   } catch (error) {
     if (!(error instanceof HttpException)) throw error;
+
     return (error.getResponse() as { reason: string }).reason;
   }
 }
@@ -30,13 +31,17 @@ describe('password policy and argon2id round trip', () => {
     expect(hash).toMatch(
       /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]+$/,
     );
+
     expect(hash).not.toContain('correct horse battery');
+
     await expect(verifyPassword('correct horse battery', hash)).resolves.toBe(
       true,
     );
+
     await expect(verifyPassword('correct horse batterz', hash)).resolves.toBe(
       false,
     );
+
     await expect(verifyPassword('correct horse battery', null)).resolves.toBe(
       false,
     );

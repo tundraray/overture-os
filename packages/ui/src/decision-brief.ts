@@ -43,11 +43,13 @@ export const pickText = (value: BriefText): BriefText => ({
  */
 export function briefOf(confirmation: Confirmation): Brief | null {
   if (confirmation.kind !== AGENTS_BRIEF_CONFIRMATION) return null;
+
   const args = BriefArgsSchema.safeParse(confirmation.args);
   const content = BriefSchema.safeParse(confirmation.content);
   if (!args.success || !content.success) {
     return null;
   }
+
   return {
     deepAgent: args.data.deepAgent,
     files: args.data.files,
