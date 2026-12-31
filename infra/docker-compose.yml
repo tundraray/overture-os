@@ -17,7 +17,7 @@ services:
       timeout: 5s
       retries: 30
 
-  # The API only checks migrations at start and refuses pending ones, so they run first, once.
+  # The API does not apply migrations, so they run first, once.
   migrate:
     image: ghcr.io/tundraray/overture-os/api:latest
     command: ['node', 'dist/migrate-cli.js']
