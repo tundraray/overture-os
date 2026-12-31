@@ -1,6 +1,6 @@
 'use client';
 
-import { MoreHorizontalIcon } from 'lucide-react';
+import { MoreHorizontalIcon, PencilIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -44,6 +44,7 @@ import { useResource, type Resource } from '../../use-resource';
 import { LastRun } from './last-run';
 import { PreviousRuns } from './previous-runs';
 import { repeatsText } from './rule-text';
+import { TaskDialog } from './task-dialog';
 import { zoneLabel } from './time-rule-field';
 import { TaskStateLabel } from './tracker-status';
 import { useNextRunText } from './use-next-run-text';
@@ -81,6 +82,7 @@ export function TaskPane({
   const titleId = useId();
   const menuRef = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const change = useTaskChange(task.id, onChanged);
   useAnnounceAnswer(task);
 
@@ -126,6 +128,14 @@ export function TaskPane({
             onRename={() => setRenaming(true)}
             onDeleted={onDeleted}
           />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('edit')}
+            onClick={() => setEditing(true)}
+          >
+            <PencilIcon aria-hidden />
+          </Button>
           {after}
         </div>
         <TaskTime task={task} />
@@ -144,6 +154,12 @@ export function TaskPane({
           )}
         </>
       )}
+      <TaskDialog
+        task={task}
+        open={editing}
+        onOpenChange={setEditing}
+        onSaved={onChanged}
+      />
     </section>
   );
 }

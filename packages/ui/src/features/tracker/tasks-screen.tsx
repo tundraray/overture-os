@@ -1,11 +1,11 @@
 'use client';
 
-import { ArrowLeftIcon, XIcon } from 'lucide-react';
+import { ArrowLeftIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { trackerApi } from '@overture-os/client';
-import { TRACKER_PATH } from '@overture-os/contracts';
+import { TRACKER_PATH, trackerTaskPath } from '@overture-os/contracts';
 
 import { isNotFound } from '../../admin-errors';
 import { useAppPlatform, useLogger } from '../../app-platform';
@@ -30,6 +30,7 @@ import { useResource } from '../../use-resource';
 import { cn } from '../../utils';
 
 import { StateFilter, type StateChoice } from './state-filter';
+import { TaskDialog } from './task-dialog';
 import { TaskPane, useLiveTask } from './task-pane';
 import { TaskTable } from './task-table';
 
@@ -43,6 +44,7 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
   const { navigate } = useAppPlatform();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<StateChoice>('all');
+  const [adding, setAdding] = useState(false);
   const q = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
   const list = useResource(() => trackerApi.list(q), q, 'tracker');
   useReloadOnAnyChange(list.reload);
@@ -87,12 +89,35 @@ export function TasksScreen({ taskId }: { taskId: string | null }) {
             )}
             <div
               className={cn(
-                taskId !== null && 'hidden md:@[46rem]/header:block',
+                'flex items-center gap-2',
+                taskId !== null && 'hidden md:@[46rem]/header:flex',
               )}
             >
               <StateFilter value={filter} onChange={setFilter} />
+              <Button
+                size="sm"
+                aria-label={t('add')}
+                className="px-2"
+                onClick={() => setAdding(true)}
+              >
+                <PlusIcon aria-hidden />
+                {taskId === null && (
+                  <span className="hidden md:@[46rem]/header:inline">
+                    {t('add')}
+                  </span>
+                )}
+              </Button>
             </div>
           </PageHeader>
+          <TaskDialog
+            task={null}
+            open={adding}
+            onOpenChange={setAdding}
+            onSaved={(id) => {
+              list.reload();
+              navigate(trackerTaskPath(id));
+            }}
+          />
           <div className={cn(taskId === null && '@3xl/page:hidden')}>
             {search}
           </div>

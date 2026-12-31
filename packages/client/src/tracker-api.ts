@@ -5,6 +5,7 @@ import {
   TrackerTaskViewSchema,
   type TrackerNextRunResponse,
   type TrackerRunsPage,
+  type TrackerTaskCreateBody,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskView,
@@ -32,6 +33,13 @@ export const trackerApi = {
     }),
   get: (id: string): Promise<TrackerTaskView> =>
     apiRequest({ path: taskRoute(id), schema: TrackerTaskViewSchema }),
+  create: (body: TrackerTaskCreateBody): Promise<TrackerTaskView> =>
+    apiRequest({
+      path: TASKS_ROUTE,
+      method: 'POST',
+      body,
+      schema: TrackerTaskViewSchema,
+    }),
   /** Changes only the fields of `patch`. */
   change: (id: string, patch: TrackerTaskPatchBody): Promise<TrackerTaskView> =>
     apiRequest({

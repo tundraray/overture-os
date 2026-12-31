@@ -16,6 +16,7 @@
     "next": "Next run",
     "repeats": "Repeats",
     "search": "Search tasks",
+    "add": "Add",
     "filter": "Show: {item}",
     "all": "All",
     "rowRest": ", {state}, {repeats}{unread, select, true {, new answer} other {}}",
@@ -31,6 +32,7 @@
     "pause": "Pause",
     "resume": "Resume",
     "rename": "Rename",
+    "edit": "Edit",
     "delete": "Delete",
     "close": "Close",
     "back": "Back to list",
@@ -50,6 +52,22 @@
     "deleteConfirm": "Delete",
     "deleted": "Task deleted"
   },
+  "form": {
+    "createTitle": "New task",
+    "editTitle": "Edit task",
+    "instruction": "What to do",
+    "instructionRequired": "Say what to do.",
+    "more": "More",
+    "agent": "Agent",
+    "defaultAgent": "Default",
+    "agentGone": "{name} · unavailable",
+    "agentUnavailable": "You don't have access to “{name}” — pick another agent.",
+    "newChatPerRun": "New chat for each run",
+    "reply": "Where to reply",
+    "ownChat": "In the task's chat",
+    "create": "Create",
+    "save": "Save"
+  },
   "run": {
     "last": "Last run",
     "previous": "Previous runs",
@@ -68,9 +86,11 @@
   "rule": {
     "label": "When",
     "kind": {
+      "now": "Now",
+      "none": "No time",
       "once": "Once",
       "daily": "Every day",
-      "weekdays": "On weekdays",
+      "weekdays": "Days of the week",
       "every_hours": "Every N hours"
     },
     "at": "at",
@@ -99,22 +119,30 @@
     },
     "next": "Next run: {at}",
     "noNext": "Next run: —",
+    "end": {
+      "label": "Until",
+      "never": "No end",
+      "date": "Until a date"
+    },
     "zoneLabel": "Time zone",
     "zoneSearch": "Find a time zone…",
-    "zoneNotFound": "No time zone found",
+    "zoneNotFound": "Time zone not found",
     "workdays": "On weekdays",
     "everyHours": "{hours, plural, =1 {Every hour} other {Every # hours}}"
   },
   "timeErrors": {
-    "past": "This time has passed — choose a future one.",
-    "noDays": "Choose at least one day.",
-    "time": "Enter the time as HH:MM, from 00:00 to 23:59.",
-    "hours": "Enter a whole number of hours from 1 to {max, number}."
+    "past": "That time has passed — pick a future one.",
+    "noDays": "Pick at least one day.",
+    "time": "Enter time as HH:MM, from 00:00 to 23:59.",
+    "hours": "Enter a whole number of hours from 1 to {max, number}.",
+    "noSuchDate": "There is no such date — pick another one.",
+    "noRuns": "There are no runs before that day — pick a later one.",
+    "unknownZone": "This time zone doesn't work here — pick another one."
   },
   "access": {
     "label": "Access",
     "read": "Read only",
-    "readHint": "The agent searches and reads. It makes no writes — tickets, emails, data changes — and says so in its reply.",
+    "readHint": "The agent searches and reads. It doesn't make changes — tickets, emails, data — and says so in its answer.",
     "full": "Full access",
     "fullHint": "The agent makes changes without asking you, within your permissions.",
     "consent": "I understand: at the set time the agent creates and changes records on my behalf — tickets, emails, data in systems — without asking. It may also act on text it read in an email or a ticket.",

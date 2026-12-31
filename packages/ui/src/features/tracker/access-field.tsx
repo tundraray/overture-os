@@ -10,8 +10,6 @@ import {
 
 import { AdminRadioField } from '../../admin-form';
 import { Checkbox } from '../../checkbox';
-import { CAPTION } from '../../documents/form-parts';
-import { cn } from '../../utils';
 
 export type AccessFieldProps = {
   value: TrackerAccess;
@@ -20,8 +18,8 @@ export type AccessFieldProps = {
   onChange: (access: TrackerAccess, consent: boolean) => void;
   /** Takes focus when the form is saved without the consent. */
   consentRef: RefObject<HTMLButtonElement | null>;
-  /** The id of the line that asks for the consent: the form's save button is described by it. */
-  consentHintId: string;
+  /** The saved record has full access already: no consent is asked. */
+  granted: boolean;
   disabled: boolean;
 };
 
@@ -31,7 +29,7 @@ export function AccessField({
   consent,
   onChange,
   consentRef,
-  consentHintId,
+  granted,
   disabled,
 }: AccessFieldProps) {
   const t = useTranslations('tracker.access');
@@ -48,7 +46,7 @@ export function AccessField({
           disabled,
         }))}
       />
-      {value === 'full' && (
+      {value === 'full' && !granted && (
         <label className="flex animate-in items-start gap-2 rounded-md border border-border bg-card p-2 text-ui text-foreground fade-in-0 duration-(--duration-fast)">
           <Checkbox
             ref={consentRef}
@@ -59,11 +57,6 @@ export function AccessField({
           />
           <span>{t('consent')}</span>
         </label>
-      )}
-      {value === 'full' && !consent && (
-        <p id={consentHintId} className={cn(CAPTION, 'text-muted-foreground')}>
-          {t('consentHint')}
-        </p>
       )}
     </div>
   );
