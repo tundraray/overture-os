@@ -20,6 +20,7 @@ import { useRefusalText } from '../tracker/use-run-problem';
 
 import { ActivityDetails } from './activity-details';
 import { ActivityStatusText } from './activity-status-text';
+import { awaitedRunOf } from './awaited-run';
 import { StatusFilter, type StatusChoice } from './status-filter';
 
 /**
@@ -159,24 +160,22 @@ function ActivityList({
   );
 }
 
-/** The status with the next run of one in progress, then the pause and why the last run did not start. */
-function RowState({
-  activity: { status, time },
-}: {
-  activity: ActivitySummary;
-}) {
+/** The next run the activity waits for or its status, then the pause and why the last run did not start. */
+function RowState({ activity }: { activity: ActivitySummary }) {
   const t = useTranslations('shell.panel.activity');
   const tState = useTranslations('tracker.state');
   const refusalText = useRefusalText();
   const format = useFormatter();
+  const { status, time } = activity;
   if (time === null) return <ActivityStatusText status={status} />;
-  const { nextRunAt, paused, lastRefusal } = time;
+  const { paused, lastRefusal } = time;
+  const awaitedRun = awaitedRunOf(activity);
   return (
     <>
-      {status === 'in_progress' && nextRunAt !== null ? (
-        t('scheduled', { time: formatListTime(format, nextRunAt) })
-      ) : (
+      {awaitedRun === null ? (
         <ActivityStatusText status={status} />
+      ) : (
+        t('scheduled', { time: formatListTime(format, awaitedRun) })
       )}
       {paused && ` · ${tState('paused')}`}
       {lastRefusal !== null && (
@@ -206,7 +205,11 @@ function ActivityRow({
       className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-1.5 text-left focus-inset hover:bg-state-hover"
     >
       <span className="flex h-5 shrink-0 items-center">
-        <TrackerStatusGlyph status={activity.status} />
+        <TrackerStatusGlyph
+          status={
+            awaitedRunOf(activity) === null ? activity.status : 'scheduled'
+          }
+        />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-baseline gap-2">

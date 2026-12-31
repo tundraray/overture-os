@@ -49,7 +49,9 @@ async function callIn(attendance: Attendance) {
     runner: new ToolRunner(callRecords as never, {} as never, {} as never),
     callRecords,
     caller: { ownerId: 'anna', rootId: 'chat-1', attendance: { kind: 'user' } },
-    input: { trackerTaskId: startedBy },
+    input: {
+      grantingTaskIds: startedBy === undefined ? undefined : [startedBy],
+    },
     definition: { skills: [] },
     library: { listVisible: async () => [] },
     ownTools: {},

@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
 import {
   AgentMessageKindSchema,
@@ -8,16 +7,12 @@ import {
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, type StepMessage } from '@overture-os/runtime';
 
+import { MessageMarksSchema } from '../session/message-marks';
+
 import type { ToolCaller } from './tool';
 
 const { user_message: userMessage, agent_message: agentMessage } =
   AgentMessageKindSchema.enum;
-
-/** The marks of a queued user's message that say whose words it holds. */
-const MessageMarksSchema = z.object({
-  trackerTaskId: z.string().optional(),
-  fromAssistant: z.literal(true).optional(),
-});
 
 /** What the model reads for an external change that was not sent. */
 export const UNREAD_MESSAGE_REFUSAL = {

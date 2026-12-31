@@ -52,6 +52,7 @@ const DESCRIPTION = [
   'With a rule the goal comes into this conversation as a message at that time, and you do it and answer here. Use it when the user asks you to remind them, to check something again and again or to report here; other work at a time is a task of the user.',
   RULE_FORMS,
   'At its time you only read. An activity with a repeated rule stays in_progress between its runs; done, failed and cancelled remove its time.',
+  'A closed activity runs again only when update names both a rule and the status in_progress.',
   'delete removes an activity with its entries after the user confirms it on a card; what the entries link to stays.',
   'links names what the entry is about, by its address or by the id a tool gave you. The result says how many links are kept: one to nothing the user can open is left out.',
 ].join('\n');

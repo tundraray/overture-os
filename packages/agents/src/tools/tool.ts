@@ -57,10 +57,10 @@ export type Attendance =
       readonly kind: 'tracker_task';
       /** The tracker task whose message started the turn, or the subagent's own start; it grants the calls it sends. */
       readonly trackerTaskId: string;
-      /** Its access level, read by its id and the owner: `read` for a deleted or another's task, and when `mixed`. */
+      /** Its access level, read by its id and the owner: `read` for a deleted or another's task, and in a turn of several tasks. */
       readonly access: TrackerAccess;
-      /** The turn holds messages of other tasks too. */
-      readonly mixed?: true;
+      /** The other tasks whose run the turn is too. */
+      readonly mixedWith?: readonly string[];
     }
   | { readonly kind: 'nobody' };
 
@@ -72,16 +72,21 @@ export interface TurnWork {
 }
 
 /**
- * What a subagent or a background script started by the caller carries: all the tasks its turn works for, and the one
- * whose access holds there; of tasks mixed in one turn none has it.
+ * What a subagent or a background script started by the caller carries: all the tasks its turn works for, and those
+ * whose run the turn is.
  */
 export function inheritedWork({
   attendance,
   trackerTaskIds,
 }: TurnWork): TrackerWork {
   return {
-    ...(attendance.kind === 'tracker_task' && attendance.mixed !== true
-      ? { trackerTaskId: attendance.trackerTaskId }
+    ...(attendance.kind === 'tracker_task'
+      ? {
+          grantingTaskIds: [
+            attendance.trackerTaskId,
+            ...(attendance.mixedWith ?? []),
+          ],
+        }
       : {}),
     ...(trackerTaskIds.length === 0
       ? {}

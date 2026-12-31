@@ -213,6 +213,7 @@ export class TrackerService {
     source: ChangeSource,
   ): Promise<TrackerTaskView> {
     await this.db.transaction(async () => {
+      await this.hold(id);
       const row = await this.owned(id, ownerId);
       const { task } = row;
       const { title, instruction, agentId, access, newChatPerRun } = patch;
@@ -250,6 +251,7 @@ export class TrackerService {
   ): Promise<TrackerTaskRow> {
     const { when, paused } = change;
     return this.db.transaction(async () => {
+      await this.hold(id);
       const activity = await this.ownedActivity(id, ownerId);
       await this.changeAccess(activity, change, 'chat_tool');
       await this.tasks.change(id, {
@@ -532,6 +534,11 @@ export class TrackerService {
       await this.announce(ownerId, await this.tasks.conversationIds([id]));
       return true;
     });
+  }
+
+  /** Keeps a due term of the task from being claimed between the read of its time and the write. */
+  private async hold(id: string): Promise<void> {
+    if (isUuid(id)) await this.tasks.hold(id);
   }
 
   /** The owner's task; 404 `TRACKER_TASK_NOT_FOUND` otherwise. */

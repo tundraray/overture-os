@@ -27,6 +27,7 @@ import { useNextRunText } from '../tracker/use-next-run-text';
 import { useRefusalText } from '../tracker/use-run-problem';
 
 import { ActivityStatusText } from './activity-status-text';
+import { awaitedRunOf } from './awaited-run';
 import { FeedEvent } from './feed-event';
 
 /** One activity under "Back to list", read-only: the user replies and corrects in the conversation. */
@@ -82,12 +83,14 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
         <h2 className="text-heading font-semibold wrap-break-word">
           {data.title}
         </h2>
-        <p className="flex items-center gap-1 text-caption text-muted-foreground">
-          <TrackerStatusGlyph status={data.status} />
-          <span>
-            <ActivityStatusText status={data.status} />
-          </span>
-        </p>
+        {awaitedRunOf(data) === null && (
+          <p className="flex items-center gap-1 text-caption text-muted-foreground">
+            <TrackerStatusGlyph status={data.status} />
+            <span>
+              <ActivityStatusText status={data.status} />
+            </span>
+          </p>
+        )}
         {data.time !== null && <TimeLines time={data.time} />}
       </div>
       <p className="text-ui whitespace-pre-wrap wrap-break-word text-foreground">

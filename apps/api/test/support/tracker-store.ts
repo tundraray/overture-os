@@ -116,6 +116,7 @@ export function trackerOver(rows: TrackerTaskRow[]) {
         }
       );
     },
+    hold: async (id: string) => rows.find((row) => row.id === id),
     update: async (id: string, ownerId: string, change: TrackerTaskChange) => {
       const row = task(id, ownerId);
       if (row !== undefined) assignNamed(row, change);

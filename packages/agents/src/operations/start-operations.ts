@@ -271,7 +271,7 @@ export class StartOperations {
             restartStart,
             // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. It works for the
             // same tracker tasks, but the user restarts it himself, so it has no permission of theirs.
-            { ...agentTaskInputOf(task.input), trackerTaskId: undefined },
+            { ...agentTaskInputOf(task.input), grantingTaskIds: undefined },
           );
     started.done(created.agentId, task.rootId);
     return created;

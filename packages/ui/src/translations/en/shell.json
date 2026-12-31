@@ -387,7 +387,7 @@
         "cancelled": "Cancelled"
       },
       "filter": "Show",
-      "scheduled": "In progress · next run {time}",
+      "scheduled": "Next run {time}",
       "hideScheduled": "Hide scheduled",
       "hint": "To reply or correct something, write in the conversation",
       "empty": "No activities yet. They appear when you give the assistant something to do",

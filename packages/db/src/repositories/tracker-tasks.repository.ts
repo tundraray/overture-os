@@ -227,7 +227,7 @@ export class TrackerTasksRepository {
 
   /**
    * Writes the row of a task or an activity without changing it and returns it fresh: the first write of a claim of a
-   * due term, so claims of one row go one after the other.
+   * due term and of an edit, so those of one row go one after the other.
    */
   async hold(id: string): Promise<TrackerTaskRow | undefined> {
     const [row] = await this.db.client

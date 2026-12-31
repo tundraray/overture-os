@@ -26,6 +26,7 @@ import {
 
 import { AGENTS_LOGGER } from '../agents.tokens';
 
+import { MessageMarksSchema } from './message-marks';
 import { resumeOf } from './resume';
 import { isQuestion, TrackerWorkSchema } from './task-tree';
 
@@ -68,7 +69,7 @@ function isWorkFinished(
     if (kind !== userMessage && kind !== CHILD_FINISHED_KIND) return false;
     if (trackerTaskId === undefined) return true;
     if (kind === userMessage)
-      return TrackerWorkSchema.parse(payload).trackerTaskId === trackerTaskId;
+      return MessageMarksSchema.parse(payload).trackerTaskId === trackerTaskId;
     const ended = ChildFinishedPayloadSchema.parse(payload).taskId;
     return started.some(({ taskId }) => taskId === ended);
   };

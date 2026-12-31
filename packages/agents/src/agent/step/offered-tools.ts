@@ -73,7 +73,7 @@ export async function messageMarksOf(
 /**
  * Who answers the step's cards and the tracker tasks its turn works for (`tasksOfTurn`). Nobody answers when the agent's
  * own caller says so (a training, a nightly review); in a turn a task opened at its time that task does, at the level
- * read now by its id and the owner, `read` when the turn has messages of another one too; the user otherwise.
+ * read now by its id and the owner, `read` when the turn is a run of another one too; the user otherwise.
  */
 export async function turnWorkOf(
   agent: Pick<
@@ -96,7 +96,7 @@ export async function turnWorkOf(
       kind: 'tracker_task',
       trackerTaskId,
       ...(others.length > 0
-        ? { access: TrackerAccessSchema.enum.read, mixed: true }
+        ? { access: TrackerAccessSchema.enum.read, mixedWith: others }
         : {
             access: await agent.promptBlocks.taskAccess(
               trackerTaskId,

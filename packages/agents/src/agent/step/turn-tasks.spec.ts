@@ -59,8 +59,8 @@ interface Case {
   readonly history?: readonly NewHistoryEntry[];
   readonly delivered?: readonly NewHistoryEntry[];
   readonly taskId?: string;
-  /** The tracker task in the input of the subagent or the script. */
-  readonly startedBy?: string;
+  /** The tracker tasks whose run started the subagent or the script, in its input. */
+  readonly startedBy?: readonly string[];
   /** Every tracker task that input names. */
   readonly worksFor?: readonly string[];
   readonly expected: object;
@@ -71,6 +71,13 @@ const NIGHT = {
   kind: 'tracker_task',
   trackerTaskId: 'night',
   access: 'full',
+};
+
+const MIXED = {
+  kind: 'tracker_task',
+  trackerTaskId: 'night',
+  access: 'read',
+  mixedWith: ['hourly'],
 };
 
 /** The access of the tracker tasks of `user-1`, all full; a deleted task is absent. */
@@ -104,7 +111,7 @@ async function workOf(given: Case) {
     createdAt: AT,
   }));
   const input = {
-    ...(startedBy === undefined ? {} : { trackerTaskId: startedBy }),
+    ...(startedBy === undefined ? {} : { grantingTaskIds: startedBy }),
     ...(worksFor === undefined ? {} : { trackerTaskIds: worksFor }),
   };
   const agent = {
@@ -173,12 +180,27 @@ describe("a task's permission", () => {
     {
       name: 'only reads when tasks mix in one turn',
       history: [message('night'), answer(1), message('hourly')],
-      expected: {
-        kind: 'tracker_task',
-        trackerTaskId: 'night',
-        access: 'read',
-        mixed: true,
-      },
+      expected: MIXED,
+    },
+    {
+      name: 'only reads in a subagent of a turn of two tasks',
+      taskId: SUBAGENT,
+      startedBy: ['night', 'hourly'],
+      expected: MIXED,
+    },
+    {
+      name: 'only reads in the turn the report of that subagent starts',
+      history: [message('night'), message('hourly'), END],
+      delivered: [report],
+      startedBy: ['night', 'hourly'],
+      expected: MIXED,
+    },
+    {
+      name: "only reads once the report of another task's subagent comes to the turn",
+      history: [message('night'), answer(1), result],
+      delivered: [report],
+      startedBy: ['hourly'],
+      expected: MIXED,
     },
     {
       name: 'only reads once the task is deleted',
@@ -193,7 +215,7 @@ describe("a task's permission", () => {
       name: 'holds in the turn the report of its subagent starts',
       history: [message('night'), END],
       delivered: [report],
-      startedBy: 'night',
+      startedBy: ['night'],
       expected: NIGHT,
     },
     {
@@ -205,7 +227,7 @@ describe("a task's permission", () => {
     {
       name: 'holds in the turn the end of its background script starts, also once that end is written',
       history: [message('night'), END, scriptEnd, answer(1), result],
-      startedBy: 'night',
+      startedBy: ['night'],
       expected: NIGHT,
     },
     {
@@ -217,7 +239,7 @@ describe("a task's permission", () => {
     {
       name: 'holds in the subagent its turn started',
       taskId: SUBAGENT,
-      startedBy: 'night',
+      startedBy: ['night'],
       expected: NIGHT,
     },
     {
@@ -250,12 +272,15 @@ describe('what an agent started in the turn carries', () => {
     {
       name: "the task of its turn and that task's permission",
       history: [message('night'), answer(1)],
-      expected: { trackerTaskId: 'night', trackerTaskIds: ['night'] },
+      expected: { grantingTaskIds: ['night'], trackerTaskIds: ['night'] },
     },
     {
-      name: 'both tasks of one turn and no permission',
+      name: 'both tasks of one turn and the permission of both',
       history: [message('night'), message('hourly'), answer(1)],
-      expected: { trackerTaskIds: ['night', 'hourly'] },
+      expected: {
+        grantingTaskIds: ['night', 'hourly'],
+        trackerTaskIds: ['night', 'hourly'],
+      },
     },
     {
       name: "a task whose message came in the middle of the user's turn, without its permission",

@@ -12,8 +12,8 @@ import {
  * turn.
  */
 export const TrackerWorkSchema = z.object({
-  /** The task whose permission the turn that started it had: it holds here until the user writes in the root. */
-  trackerTaskId: z.string().min(1).optional(),
+  /** The tasks whose run the turn that started it was: the work here and the turn its report opens are theirs too. */
+  grantingTaskIds: z.array(z.string().min(1)).optional(),
   /** Every task it works for: a run of one ends only when it has ended. */
   trackerTaskIds: z.array(z.string().min(1)).optional(),
 });

@@ -117,11 +117,25 @@ async function carriedBy(
   );
 }
 
+/** The tasks whose run these entries bring to the turn: the senders of its messages and what its reporters carry. */
+const grantingOf = (
+  entries: readonly NewHistoryEntry[],
+  carried: ReadonlyMap<string, TrackerWork>,
+): string[] => {
+  const taskIds = entries.flatMap((entry) => [
+    senderOf(entry),
+    ...reportersOf([entry]).flatMap(
+      (reporter) => carried.get(reporter)?.grantingTaskIds,
+    ),
+  ]);
+  return [...new Set(taskIds.filter((taskId) => taskId !== undefined))];
+};
+
 /** The tracker tasks of a turn. */
 export interface TurnTasks {
   /**
-   * The tasks whose run the turn is, the one that opened it first; empty — the user attends. The permission of the
-   * first holds to the end of the turn, whoever writes in it, and in a subagent started there.
+   * The tasks whose run the turn is, the one that opened it first; empty — the user attends. They stay to the end of
+   * the turn, whoever writes in it, and in a subagent started there.
    */
   readonly granting: readonly string[];
   /** Every task the turn works for: by its messages and by what ended in it. */
@@ -135,11 +149,8 @@ export async function tasksOfTurn(
   delivered: readonly NewHistoryEntry[],
 ): Promise<TurnTasks> {
   if (ctx.taskId !== ctx.rootId) {
-    const { trackerTaskId, trackerTaskIds = [] } = agent.input;
-    return {
-      granting: trackerTaskId === undefined ? [] : [trackerTaskId],
-      workingFor: trackerTaskIds,
-    };
+    const { grantingTaskIds = [], trackerTaskIds = [] } = agent.input;
+    return { granting: grantingTaskIds, workingFor: trackerTaskIds };
   }
   const written = [
     ...(await writtenTurn(agent.history, ctx.rootId)),
@@ -157,12 +168,10 @@ export async function tasksOfTurn(
 
   const turn = fromMessageAtRest(written);
   const opener = turn.find(({ kind }) => OPENING_KINDS.has(kind));
-  const [reporter] = opener === undefined ? [] : reportersOf([opener]);
-  const opened =
-    reporter === undefined
-      ? senderOf(opener)
-      : carried.get(reporter)?.trackerTaskId;
-  if (opened === undefined) return { granting: [], workingFor };
-  const senders = turn.flatMap((entry) => senderOf(entry) ?? []);
-  return { granting: [...new Set([opened, ...senders])], workingFor };
+  const openedByTask =
+    opener !== undefined && grantingOf([opener], carried).length > 0;
+  return {
+    granting: openedByTask ? grantingOf(turn, carried) : [],
+    workingFor,
+  };
 }

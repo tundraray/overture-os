@@ -20,8 +20,7 @@ export function procedureReadTool(
 
   // Only the platform's own read tools and its local task list are admitted.
   if (tool.kind === 'external') return null;
-  const { confirmation, attendedOnly, readOnly } = tool.tool;
-  if (attendedOnly === true) return null;
+  const { confirmation, readOnly } = tool.tool;
   if (tool.kind === 'own' && tool.name === RUN_CODE_TOOL) {
     const reading = confirmation?.withoutCard;
     if (reading?.argsSchema === undefined) return null;
