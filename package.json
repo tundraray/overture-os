@@ -16,6 +16,7 @@
     "db:up": "docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d postgres",
     "prepare": "husky",
     "db:generate": "pnpm --filter @overture-os/db db:generate",
+    "db:docs": "pnpm --filter @overture-os/db db:docs",
     "db:migrate": "pnpm --filter api db:migrate"
   },
   "keywords": [],
