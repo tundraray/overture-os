@@ -1,55 +1,61 @@
+import { createECDH, randomBytes } from 'node:crypto';
+import { EventEmitter } from 'node:events';
+import https from 'node:https';
+import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendNotification, WebPushError } from 'web-push';
 
 import { PushSender } from './push-sender';
 
-vi.mock('web-push', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('web-push')>()),
-  sendNotification: vi.fn(),
-}));
-
-const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/x';
-
-const refused = (statusCode: number): WebPushError =>
-  new WebPushError(
-    'Received unexpected response code',
-    statusCode,
-    {},
-    '',
-    ENDPOINT,
-  );
+const sender = new PushSender();
+const keys = sender.generateKeys();
+const browser = createECDH('prime256v1');
 
 const send = () =>
-  new PushSender().send({
-    subscription: { endpoint: ENDPOINT, p256dh: 'p256dh', auth: 'auth' },
+  sender.send({
+    subscription: {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/x',
+      p256dh: browser.generateKeys('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+    },
     payload: {} as Parameters<PushSender['send']>[0]['payload'],
-    keys: { publicKey: 'public', privateKey: 'private' },
+    keys,
   });
 
+/** Replaces the network: the request ends with the status code of the push service or with a network error. */
+function pushServiceAnswers(answer: number | Error): void {
+  vi.spyOn(https, 'request').mockImplementation(((
+    _options: unknown,
+    onResponse: (response: Readable) => void,
+  ) => {
+    const request = new EventEmitter();
+
+    return Object.assign(request, {
+      write: () => true,
+      end: () => {
+        if (answer instanceof Error) {
+          request.emit('error', answer);
+          return;
+        }
+
+        onResponse(
+          Object.assign(Readable.from([]), { statusCode: answer, headers: {} }),
+        );
+      },
+    });
+  }) as unknown as typeof https.request);
+}
+
 afterEach(() => {
-  vi.mocked(sendNotification).mockReset();
+  vi.restoreAllMocks();
 });
 
 // Catches: a subscription dropped on a passing failure, or kept though the push service no longer has it.
 describe('the answer of the push service decides the outcome of a push', () => {
-  it('201 -> sent', async () => {
-    vi.mocked(sendNotification).mockResolvedValue({
-      statusCode: 201,
-      body: '',
-      headers: {},
-    });
-
-    expect(await send()).toEqual({
-      outcome: 'sent',
-      statusCode: 201,
-      errorCode: null,
-    });
-  });
-
   it.each([
-    ['404', refused(404), 'gone', 404, null],
-    ['410', refused(410), 'gone', 410, null],
-    ['500', refused(500), 'unreachable', 500, null],
+    ['201 -> sent', 201, 'sent', 201, null],
+    ['404', 404, 'gone', 404, null],
+    ['410', 410, 'gone', 410, null],
+    ['500', 500, 'unreachable', 500, null],
     [
       'a network error',
       Object.assign(new Error('getaddrinfo ENOTFOUND fcm.googleapis.com'), {
@@ -59,8 +65,8 @@ describe('the answer of the push service decides the outcome of a push', () => {
       null,
       'ENOTFOUND',
     ],
-  ])('%s', async (_case, error, outcome, statusCode, errorCode) => {
-    vi.mocked(sendNotification).mockRejectedValue(error);
+  ])('%s', async (_case, answer, outcome, statusCode, errorCode) => {
+    pushServiceAnswers(answer);
 
     expect(await send()).toEqual({ outcome, statusCode, errorCode });
   });
