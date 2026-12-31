@@ -13,15 +13,17 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { AppLink } from '../../app-platform';
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { Chip } from '../../chip';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { pluginName } from '../../plugin-action';
-import { StateBadge } from '../../state-badge';
-import type { LibraryTranslator } from '../../translators';
-import { cn } from '../../utils';
+import { Chip, StateBadge } from '../../elements';
+import {
+  AppLink,
+  builtinName,
+  builtinRoleName,
+  cn,
+  pluginName,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { sharedWithViewer } from './record-rules';
 

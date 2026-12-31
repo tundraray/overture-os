@@ -16,7 +16,10 @@ import {
 } from '@overture-os/contracts';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import type { ProjectFileChoice, ProjectsOnComputer } from '../../app-platform';
+import type {
+  ProjectFileChoice,
+  ProjectsOnComputer,
+} from '../../lib/app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
 import {
   act,

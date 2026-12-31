@@ -15,7 +15,7 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { useAppPath } from '../../app-platform';
+import { useAppPath } from '../index';
 
 import { selectMainItem } from './main-thread';
 import {

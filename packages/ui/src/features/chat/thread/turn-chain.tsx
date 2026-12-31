@@ -16,13 +16,13 @@ import {
   ActivitySummary,
   awaits,
   eventOf,
+  RunActivitySteps,
   STEP_LINES,
   turnEndOf,
-} from '../../../activity-summary';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { RunActivitySteps } from '../../../run-activity';
-import type { LaunchCall } from '../../../subagent-block';
-import { field } from '../../../tool-outcome';
+} from '../../../elements';
+import { field } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import type { LaunchCall } from '../../../shared';
 import { SubagentBlock } from '../cards/subagent-block';
 import { useFeedSelector } from '../feed/feed-context';
 import { standsAlone } from '../feed/feed-widgets';

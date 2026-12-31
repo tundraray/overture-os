@@ -7,16 +7,10 @@ import { useStore } from 'zustand';
 import { projectPath } from '@overture-os/client';
 import type { Project } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { EmptyTable } from '../../data-table';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { LinkRow, LinkRowsSkeleton } from '../../link-row';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { TabError } from '../../panel-read';
-import { PROJECT_ICON } from '../../project-icon';
+import { Button, EmptyTable, PageContainer, TabError } from '../../elements';
+import { PROJECT_ICON, useAppPlatform } from '../../lib';
+import { useFocusPageTitle, useShellServices } from '../../lib/shell';
+import { LinkRow, LinkRowsSkeleton, PageHeader } from '../../shared';
 
 import { NewProjectDialog } from './new-project-dialog';
 

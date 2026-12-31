@@ -17,8 +17,8 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { appCallClient } from './app-call-client';
 import { consentGate, openedGate } from './app-consent';

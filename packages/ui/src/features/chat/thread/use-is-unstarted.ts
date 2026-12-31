@@ -2,7 +2,7 @@
 
 import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
+import { useIsAssistant } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 /**

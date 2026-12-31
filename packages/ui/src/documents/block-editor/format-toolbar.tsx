@@ -21,9 +21,8 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { TextPopover } from '../../popover';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { cn } from '../../utils';
+import { TextPopover, TooltipIconButton } from '../../elements';
+import { cn } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import { useCommentAction } from './comment-action';

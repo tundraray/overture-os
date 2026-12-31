@@ -4,12 +4,12 @@ import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import type {
-  NotificationPermissionState,
-  PushDeviceState,
-} from '../../lib/shell/notifications';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { noSubscription } from '../../no-subscription';
+import { noSubscription } from '../../lib';
+import {
+  useShellServices,
+  type NotificationPermissionState,
+  type PushDeviceState,
+} from '../../lib/shell';
 
 /** What the browser says about itself: the user agent, touch points and whether it runs as the installed app. */
 export type BrowserTraits = {

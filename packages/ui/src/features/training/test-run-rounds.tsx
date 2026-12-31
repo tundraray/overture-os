@@ -6,8 +6,7 @@ import { useTranslations } from 'use-intl';
 import { recordPath } from '@overture-os/client';
 import type { TestRunView, TestVerdict } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import type { StateBadgeState } from '../../state-badge';
+import { Button, type StateBadgeState } from '../../elements';
 import { DefinitionView } from '../library/definition-view';
 import { RecordLabel } from '../library/record-label';
 

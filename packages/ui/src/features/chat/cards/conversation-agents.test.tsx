@@ -12,14 +12,14 @@ import {
   conversationView,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { Toaster } from '../../../elements/toaster';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   render,
   screen,
   ShellServicesProvider,
   waitFor,
 } from '../../../test-support';
-import { Toaster } from '../../../toaster';
 import { FeedProvider } from '../feed/feed-context';
 
 import { ConversationAgents } from './conversation-agents';

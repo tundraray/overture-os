@@ -18,14 +18,9 @@ import {
   type PushOutcome,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { RadioGroupItem } from '../../radio-group';
-import { cn } from '../../utils';
+import { Button, Label, RadioGroupItem } from '../../elements';
+import { cn, settingsHeading, useAppPlatform } from '../../lib';
+import { useEnableNotifications, useShellServices } from '../../lib/shell';
 
 import { ChoiceGroup, focusChecked } from './choice-group';
 import { useDeviceLine, useDeviceLineText } from './device-line';

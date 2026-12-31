@@ -32,8 +32,8 @@ import { $prose } from '@milkdown/kit/utils';
 import { shallow } from 'zustand/shallow';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { followLink, type LinkOpener } from '../../answer-link';
-import { linkPolicy } from '../../markdown-policy';
+import { followLink, type LinkOpener } from '../../elements';
+import { linkPolicy } from '../../lib';
 
 import { emptyParagraphAt, insertBlock, type InsertKind } from './insert-block';
 

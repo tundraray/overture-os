@@ -6,11 +6,11 @@ import { recordCardOf } from '@overture-os/client';
 import type { DecisionRequest } from '@overture-os/contracts';
 
 import {
+  StateBadge,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../../card-parts';
-import { StateBadge } from '../../../../state-badge';
+} from '../../../../elements';
 
 import { ActionCard } from './action-card';
 import { ApproveReject, SendFailed, useCallLabels } from './decision-parts';

@@ -2,9 +2,7 @@
 
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../../button';
-import { Segments } from '../../../segments';
-import { Skeleton } from '../../../skeleton';
+import { Button, Segments, Skeleton } from '../../../elements';
 
 import { CommentCard, Quote } from './comment-card';
 import { CommentForm } from './comment-form';

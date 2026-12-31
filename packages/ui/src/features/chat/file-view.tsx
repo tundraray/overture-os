@@ -13,11 +13,8 @@ import { useTranslations } from 'use-intl';
 import { fileContentUrl, TEXT_PREVIEW_BYTES } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { EnlargedImage } from '../../enlarged-image';
-import { formatFileSize } from '../../formats';
-import { TabLoading } from '../../tab-state';
+import { Button, EnlargedImage, TabLoading } from '../../elements';
+import { formatFileSize, useLogger } from '../../lib';
 
 import { DocumentMarkdown } from './content/document-markdown';
 import { useFileDownload } from './open-file';

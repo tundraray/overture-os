@@ -4,8 +4,8 @@ import { useAuiState } from '@assistant-ui/react';
 
 import { isCliReplyFailure } from '@overture-os/client';
 
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { ReplyError } from '../../../reply-error';
+import { useShellServices } from '../../../lib/shell';
+import { ReplyError } from '../../../shared';
 import { CliReplyError } from '../cli/cli-reply-error';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 

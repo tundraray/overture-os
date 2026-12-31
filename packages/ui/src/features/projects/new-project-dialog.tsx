@@ -7,10 +7,9 @@ import { useTranslations } from 'use-intl';
 import { describeApiError, projectsApi } from '@overture-os/client';
 import { THREAD_TITLE_MAX_LENGTH, type Project } from '@overture-os/contracts';
 
-import { AdminTextField } from '../../admin-form';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  AdminTextField,
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
@@ -18,9 +17,9 @@ import {
   DialogHeader,
   DialogTitle,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
+} from '../../elements';
+import { useLogger } from '../../lib';
+import { useFollowUp, useShellServices } from '../../lib/shell';
 
 /** "New project": one name; the form mounts with the open window, so every open starts empty. */
 export function NewProjectDialog({

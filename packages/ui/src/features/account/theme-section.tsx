@@ -12,13 +12,13 @@ import {
   type CurrentUserStore,
 } from '@overture-os/client';
 
-import { useAppPlatform } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
 import {
   ORGANIZATION_CHOICE,
   ThemePicker,
   type ThemeChoice,
-} from '../../theme-picker';
+} from '../../elements';
+import { useAppPlatform } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 /**
  * The user's own theme: the checked card is the user's own theme of the store, "Same as organization" while it is

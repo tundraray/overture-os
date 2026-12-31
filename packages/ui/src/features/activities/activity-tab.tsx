@@ -6,15 +6,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { assistantApi, dateGroups } from '@overture-os/client';
 import type { ActivitySummary } from '@overture-os/contracts';
 
-import { formatListTime } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { TabError } from '../../panel-read';
-import { Switch } from '../../switch';
-import { TabLoading, TabReloadError } from '../../tab-state';
-import { useNow } from '../../use-now';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import { Switch, TabError, TabLoading, TabReloadError } from '../../elements';
+import {
+  cn,
+  formatListTime,
+  useNow,
+  useResource,
+  type Resource,
+} from '../../lib';
+import { useReloadOnAnyChange, useShellServices } from '../../lib/shell';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 import { useRefusalText } from '../tracker/use-run-problem';
 

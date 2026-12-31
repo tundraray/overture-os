@@ -7,9 +7,8 @@ import { useTranslations } from 'use-intl';
 import { describeApiError, type ChatApi } from '@overture-os/client';
 import type { HistoryEntry } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { cn } from '../../utils';
+import { cn, useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 /** A message of the parent's history as the block shows it; `caption` is a `chat.caption` key. */
 type InheritedMessage = {

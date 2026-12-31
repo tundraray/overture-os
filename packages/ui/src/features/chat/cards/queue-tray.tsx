@@ -7,15 +7,14 @@ import { useLocale, useTranslations } from 'use-intl';
 import type { Tray, TrayEntry } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { agentDescription } from '../../../builtin-name';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   entryText,
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
-} from '../../../message-tray';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import { agentDescription, cn } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { AssistantSource } from '../thread/source-caption';
 
 const countUser = (entries: readonly TrayEntry[]): number =>

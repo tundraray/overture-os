@@ -8,9 +8,8 @@ import { useStore } from 'zustand';
 
 import { parseShellRoute } from '@overture-os/client';
 
-import { useAppPath } from '../../app-platform';
-import type { EditDrafts } from '../../documents/edit-drafts';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useAppPath } from '../../lib';
+import { useShellServices, type EditDrafts } from '../../lib/shell';
 
 /**
  * The notices of cancelled edits of documents. They stand in the shell, not in the document's view, so an edit can be

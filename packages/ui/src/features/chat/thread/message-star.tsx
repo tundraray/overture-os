@@ -7,7 +7,7 @@ import { useTranslations } from 'use-intl';
 
 import { feedSeqOf, isOwnTextMessage } from '@overture-os/client';
 
-import { StarAction } from '../../../message-actions';
+import { StarAction } from '../../../elements';
 import { useFeed } from '../feed/feed-context';
 
 import { messageTextOf } from './to-main-chat';

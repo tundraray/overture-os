@@ -5,8 +5,8 @@ import { useState, type FC } from 'react';
 
 import { canFork, selectThreadId } from '@overture-os/client';
 
-import { AskAsideAction, AskAsideSelection } from '../../../beside-chat';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { AskAsideAction, AskAsideSelection } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 import { useFeed, useFeedSelector } from '../../chat/feed/feed-context';
 import { toolFreeSeqOf } from '../../chat/thread/message.aui';
 import { useSelectedFragment } from '../../chat/thread/selection-actions';

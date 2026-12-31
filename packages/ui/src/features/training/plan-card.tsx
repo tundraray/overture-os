@@ -9,17 +9,17 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ApprovalButton } from '../../approval-card';
 import {
+  ApprovalButton,
   ErrorLine,
+  Textarea,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../card-parts';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Textarea } from '../../textarea';
+} from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 type Pressed = 'confirm' | 'change';
 

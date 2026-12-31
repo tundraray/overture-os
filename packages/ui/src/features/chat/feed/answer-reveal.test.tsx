@@ -8,7 +8,8 @@ import {
 } from '@overture-os/client';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   act,
@@ -16,7 +17,6 @@ import {
   ShellServicesProvider,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { Thread } from '../thread/thread.aui';
 
 import { FeedProvider } from './feed-context';

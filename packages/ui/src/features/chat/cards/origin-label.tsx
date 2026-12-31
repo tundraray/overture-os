@@ -5,7 +5,7 @@ import { useLocale } from 'use-intl';
 import { recordPath } from '@overture-os/client';
 import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
 
-import { builtinName } from '../../../builtin-name';
+import { builtinName } from '../../../lib';
 import { RecordLabel } from '../../library/record-label';
 
 /**

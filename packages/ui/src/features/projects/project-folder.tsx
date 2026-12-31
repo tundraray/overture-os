@@ -3,10 +3,8 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { ProjectsOnComputer } from '../../app-platform';
-import { FolderRow } from '../../folder-row';
-import { TabError } from '../../panel-read';
-import { useResource } from '../../use-resource';
+import { FolderRow, TabError } from '../../elements';
+import { useResource, type ProjectsOnComputer } from '../../lib';
 
 /** The employee's folder of the project on this computer: chosen in the system's window and kept at once. */
 export function ProjectFolder({

@@ -5,9 +5,8 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { LanguageSchema, threadPath } from '@overture-os/contracts';
 
-import { useAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
-import { CAPTION_LINK, sourceCaption } from '../../../source-caption';
+import { useAssistant } from '../../../lib/shell';
+import { CAPTION_LINK, ShellLink, sourceCaption } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 
 export const useSourceCaption = (): string | null => {

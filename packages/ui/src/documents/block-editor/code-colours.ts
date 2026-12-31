@@ -7,13 +7,13 @@ import {
 } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 
-import type { AppLogger } from '../../app-platform';
 import {
   colouredLines,
   highlighterFor,
   logNotColoured,
   readyFor,
-} from '../../code-highlight';
+} from '../../elements';
+import type { AppLogger } from '../../lib';
 
 const key = new PluginKey<DecorationSet>('codeColours');
 

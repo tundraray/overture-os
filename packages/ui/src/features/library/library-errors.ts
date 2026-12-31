@@ -14,10 +14,8 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { modelNotStarted, providerNotStarted } from '../../send-refusal';
-import { failedText } from '../../server-text';
-import type { ErrorsTranslator } from '../../translators';
+import { failedText, isNotFound, type ErrorsTranslator } from '../../lib';
+import { modelNotStarted, providerNotStarted } from '../../shared';
 
 /**
  * Texts of the library's errors and refusals and where each one shows. Screens keep no refusal texts of their own; each

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import type { SendRefusal, TrackerRun } from '@overture-os/contracts';
 
-import { failureReasonText } from '../../agent-format';
+import { failureReasonText } from '../../lib';
 
 /** Why a chat did not take a run, “Didn't start: the agent is unavailable”. */
 export function useRefusalText(): (refusal: SendRefusal) => string {

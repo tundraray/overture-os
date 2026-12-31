@@ -15,12 +15,9 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { useCliUnavailable } from '../../cli-readiness';
-import type { CliUnavailable } from '../../composer-records';
-import { leaveThenGo } from '../../documents/leave-guard';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { focusShellTarget, useAppPlatform } from '../../lib';
+import { leaveThenGo, useShellServices } from '../../lib/shell';
+import { useCliUnavailable, type CliUnavailable } from '../../shared';
 
 /** A screen's own navigation that respects unsaved changes: the shell's `leaveThenGo` bound to its `leaveGuard`. */
 export function useLeaveThenGo(): (go: () => void) => void {

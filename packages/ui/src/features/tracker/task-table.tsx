@@ -8,15 +8,14 @@ import {
   type TrackerTaskSummary,
 } from '@overture-os/contracts';
 
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ConversationStateGlyph } from '../../conversation-state';
 import {
+  ConversationStateGlyph,
   DataTable,
   resourceTableState,
   type DataTableRow,
-} from '../../data-table';
-import { TRACKER_ICON } from '../../tracker-icon';
-import type { Resource } from '../../use-resource';
+} from '../../elements';
+import { TRACKER_ICON, type Resource } from '../../lib';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { repeatsText } from './rule-text';
 import { TaskStateLabel } from './tracker-status';

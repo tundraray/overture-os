@@ -13,9 +13,9 @@ import {
   fixtureTime,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import type { ThreadComponents } from '../thread/thread-context';
 import { Thread } from '../thread/thread.aui';

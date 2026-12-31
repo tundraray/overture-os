@@ -30,26 +30,30 @@ import {
   type ShellStatusState,
 } from '@overture-os/client';
 
-import { Announcer } from '../../announcer';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { ConversationFind } from '../../conversation-find';
-import { focusShellTarget, type FocusTarget } from '../../focus';
-import { ChatTasksContext, type ChatTasks } from '../../lib/shell/chat-tasks';
+import { Announcer, ConversationFind, WorkspaceLayout } from '../../elements';
 import {
+  focusShellTarget,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+  type FocusTarget,
+} from '../../lib';
+import {
+  ChatTasksContext,
   useChatPlace,
   useConversationFeed,
   useMainViewState,
   usePlaceView,
-} from '../../lib/shell/main-view-state';
-import {
+  usePluginActions,
   useShellServices,
   useShellStatus,
+  type ChatTasks,
   type ShellServices,
-} from '../../lib/shell/shell-services';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
-import { PageHeaderSlotProvider } from '../../page-header';
-import { useAttentionNotifications } from '../../use-attention-notifications';
-import { WorkspaceLayout } from '../../workspace-panel';
+} from '../../lib/shell';
+import {
+  PageHeaderSlotProvider,
+  useAttentionNotifications,
+} from '../../shared';
 import { useThreadDocuments } from '../chat/cards/notepad-document';
 import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
 import { ProjectSidebarWatch } from '../projects/project-sidebar';

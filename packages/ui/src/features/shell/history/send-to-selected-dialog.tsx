@@ -24,30 +24,29 @@ import {
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../../dialog';
-import { FormError, FormNote } from '../../../form-feedback';
-import { noteThreadMessageAccepted } from '../../../lib/shell/message-accepted';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
+  FormError,
+  FormNote,
   isAccepted,
   RecipientRows,
+  Textarea,
+  useIsMobile,
   type AnsweredRecipient,
   type Recipient,
-} from '../../../recipient-rows';
-import { sendRefusalText } from '../../../send-refusal';
-import { failedText } from '../../../server-text';
-import { useApplePlatform } from '../../../shell-shortcuts';
-import { useIsMobile } from '../../../sidebar';
-import { Textarea } from '../../../textarea';
+} from '../../../elements';
+import { failedText, useApplePlatform, useLogger } from '../../../lib';
+import {
+  noteThreadMessageAccepted,
+  useShellServices,
+} from '../../../lib/shell';
+import { sendRefusalText } from '../../../shared';
 
 /** While editing the text lives in the saved draft; from the first send on it stays as it was sent. */
 type Stage =

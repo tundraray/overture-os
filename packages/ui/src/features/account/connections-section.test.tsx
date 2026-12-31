@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mcpConnectUrl } from '@overture-os/client';
 import type { McpConnection } from '@overture-os/contracts';
 
-import type { AppPlatform } from '../../app-platform';
+import { Toaster } from '../../elements/toaster';
+import type { AppPlatform } from '../../lib/app-platform';
 import {
   render,
   screen,
@@ -16,7 +17,6 @@ import {
   within,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
-import { Toaster } from '../../toaster';
 
 import { ConnectionsSection } from './connections-section';
 

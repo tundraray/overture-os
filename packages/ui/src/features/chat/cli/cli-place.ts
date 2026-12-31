@@ -13,7 +13,7 @@ import type {
   PreparedPlace,
 } from '@overture-os/contracts';
 
-import type { CliOnComputer } from '../../../app-platform';
+import type { CliOnComputer } from '../../../lib';
 
 type RefusedPlace = Exclude<PreparedPlace, { status: 'ready' }>;
 

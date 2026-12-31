@@ -5,12 +5,14 @@ import { useTranslations } from 'use-intl';
 
 import { isPageRoute, parseShellRoute } from '@overture-os/client';
 
-import { useAppPath } from '../../app-platform';
-import { selectMainItem } from '../../lib/shell/main-thread';
-import { useMainViewState } from '../../lib/shell/main-view-state';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { APP_NAME, pageTitle } from '../../page-title';
-import { useDocumentTitle } from '../../use-document-title';
+import { APP_NAME, pageTitle } from '../../elements';
+import { useAppPath } from '../../lib';
+import {
+  selectMainItem,
+  useConversationName,
+  useMainViewState,
+} from '../../lib/shell';
+import { useDocumentTitle } from '../../shared';
 
 /**
  * The browser tab title, which the Next route announcer reads. `/` → "New chat — Overture OS"; a missing chat → "Chat

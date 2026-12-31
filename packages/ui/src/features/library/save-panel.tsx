@@ -11,10 +11,9 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../button';
-import { CAPTION } from '../../documents/form-parts';
-import { useSavedShown } from '../../documents/use-saved-shown';
-import { cn } from '../../utils';
+import { useSavedShown } from '../../documents';
+import { Button, CAPTION } from '../../elements';
+import { cn } from '../../lib';
 
 import type { RecordFormStatus } from './use-record-form';
 

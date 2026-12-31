@@ -10,12 +10,14 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { isMaterialClosed } from '../../../send-refusal';
-import { useThreadTransferErrors } from '../../../thread-transfer-errors';
+import {
+  focusShellTarget,
+  useAppPlatform,
+  useLogger,
+  useThreadTransferErrors,
+} from '../../../lib';
+import { useBesideTab, useShellServices } from '../../../lib/shell';
+import { isMaterialClosed } from '../../../shared';
 
 /**
  * Forks a conversation: the branch, or null after a refusal, which is logged and shown as the

@@ -20,15 +20,18 @@ import {
 } from '@overture-os/client';
 import { threadPath, TRACKER_PATH } from '@overture-os/contracts';
 
-import { useAppPath, useLogger } from '../../app-platform';
-import { ConversationStateMark } from '../../conversation-state';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { useAssistant } from '../../lib/shell/use-assistant';
-import { ShellLink } from '../../shell-link';
-import { RAIL_BUTTON, SidebarToggle, useSidebar } from '../../sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import {
+  ConversationStateMark,
+  RAIL_BUTTON,
+  SidebarToggle,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+  useSidebar,
+} from '../../elements';
+import { focusShellTarget, useAppPath, useLogger } from '../../lib';
+import { useAdminRight, useAssistant, useShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { NotificationBell } from './notification-bell';
 import { sectionOf, SECTIONS } from './section-list';

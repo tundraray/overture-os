@@ -18,7 +18,8 @@ import {
   currentUser,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -30,7 +31,6 @@ import {
   screen,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
 

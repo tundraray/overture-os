@@ -5,11 +5,10 @@ import { useTranslations } from 'use-intl';
 
 import { appsApi, describeApiError } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { ApprovalButton } from '../../approval-card';
-import { ErrorLine } from '../../card-parts';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { ApprovalButton, ErrorLine } from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 import { RecordSource } from '../library/record-label';
 
 import type { AppRecord } from './app-read';

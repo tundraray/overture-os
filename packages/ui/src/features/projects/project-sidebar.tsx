@@ -10,12 +10,9 @@ import {
   projectsApi,
 } from '@overture-os/client';
 
-import { useAppPath, useAppPlatform } from '../../app-platform';
-import {
-  useMainViewState,
-  usePlaceView,
-} from '../../lib/shell/main-view-state';
-import { useSidebar } from '../../sidebar';
+import { useSidebar } from '../../elements';
+import { useAppPath, useAppPlatform } from '../../lib';
+import { useMainViewState, usePlaceView } from '../../lib/shell';
 
 import { useConversationProject } from './use-conversation-project';
 

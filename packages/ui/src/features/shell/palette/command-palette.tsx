@@ -13,16 +13,18 @@ import {
   type PanelTab,
 } from '@overture-os/client';
 
-import { useAppPath } from '../../../app-platform';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { useMainViewState } from '../../../lib/shell/main-view-state';
-import { useShellActions } from '../../../lib/shell/shell-actions';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAdminRight } from '../../../lib/shell/use-admin-right';
-import { useAdminTitles } from '../../../lib/shell/use-admin-titles';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { useShownSearch } from '../../../lib/shell/use-shown-search';
-import { useSidebar } from '../../../sidebar';
+import { useSidebar } from '../../../elements';
+import { useAppPath } from '../../../lib';
+import {
+  useAdminRight,
+  useAdminTitles,
+  useIsAssistant,
+  useMainViewState,
+  useShellActions,
+  useShellServices,
+  useShownSearch,
+  type ChatTasks,
+} from '../../../lib/shell';
 import { useThreadDocuments } from '../../chat/cards/notepad-document';
 import { FeedProvider, useFeedSelector } from '../../chat/feed/feed-context';
 import { useShellDialog } from '../shell-actions-provider';

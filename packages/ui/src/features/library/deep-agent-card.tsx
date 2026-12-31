@@ -20,20 +20,22 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageHeader } from '../../page-header';
+} from '../../elements';
+import { builtinName } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { AgentsField, useFieldCandidates } from './agent-fields';
 import { AgentScripts } from './agent-script';

@@ -20,7 +20,7 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   act,
   createTestShellServices,

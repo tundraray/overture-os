@@ -3,8 +3,8 @@
 import {
   useConversationFeed,
   useMainViewState,
-} from '../../lib/shell/main-view-state';
-import { useShellServices } from '../../lib/shell/shell-services';
+  useShellServices,
+} from '../../lib/shell';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 
 /**

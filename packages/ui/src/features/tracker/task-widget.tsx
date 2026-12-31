@@ -5,7 +5,6 @@ import { useTranslations } from 'use-intl';
 import { trackerApi, type FeedView } from '@overture-os/client';
 import type { TrackerTaskSummary } from '@overture-os/contracts';
 
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
 import {
   itemsOfResource,
   OverviewList,
@@ -14,9 +13,9 @@ import {
   RowLine,
   rowName,
   type WidgetItems,
-} from '../../overview-widget';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { useResource } from '../../use-resource';
+} from '../../elements';
+import { TRACKER_ICON, useResource } from '../../lib';
+import { useReloadOnAnyChange } from '../../lib/shell';
 import { usePanelControls } from '../chat/cards/compact-card';
 import { useOpenTab } from '../chat/feed/feed-context';
 

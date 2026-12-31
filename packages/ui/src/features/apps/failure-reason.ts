@@ -1,4 +1,4 @@
-import type { AppsTranslator } from '../../translators';
+import type { AppsTranslator } from '../../lib';
 
 import type { CallFailure, FailureCause } from './call-outcome';
 

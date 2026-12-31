@@ -16,15 +16,15 @@ import {
   historyEntry,
 } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
-import { WaitingFrameContext } from '../../../card-parts';
+import { WaitingFrameContext } from '../../../elements/card-parts';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellActionsContext,
   type ShellActions,
 } from '../../../lib/shell/shell-actions';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { QuestionCard } from '../cards/question-card';
 import {
   FeedProvider,

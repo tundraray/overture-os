@@ -9,11 +9,14 @@ import type {
   TrainingView,
 } from '@overture-os/contracts';
 
-import { TrainingStatusLabel } from '../../agent-status';
-import { Button } from '../../button';
-import { formatDuration } from '../../formats';
-import { DisclosureButton } from '../../script-toggle';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
+import {
+  Button,
+  DisclosureButton,
+  StateBadge,
+  TrainingStatusLabel,
+  type StateBadgeState,
+} from '../../elements';
+import { formatDuration } from '../../lib';
 
 import { PairScores, type AnswerOutcome } from './answer-scores';
 import type {

@@ -1,7 +1,7 @@
 'use client';
 
-import { isNotFound } from '../../admin-errors';
-import { TabState } from '../../tab-state';
+import { TabState } from '../../elements';
+import { isNotFound } from '../../lib';
 
 import { TaskPane, useLiveTask } from './task-pane';
 

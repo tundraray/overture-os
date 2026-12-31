@@ -19,10 +19,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   MENU_ROW,
-} from '../../../dropdown-menu';
-import type { NotificationPermissionState } from '../../../lib/shell/notifications';
-import { ShellLink } from '../../../shell-link';
-import { useMediaQuery } from '../../../use-media-query';
+} from '../../../elements';
+import { useMediaQuery } from '../../../lib';
+import type { NotificationPermissionState } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 
 /** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {

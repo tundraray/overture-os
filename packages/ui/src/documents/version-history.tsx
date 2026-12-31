@@ -3,9 +3,8 @@
 import type { ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Skeleton } from '../skeleton';
-import { StateBadge } from '../state-badge';
-import { cn } from '../utils';
+import { Skeleton, StateBadge } from '../elements';
+import { cn } from '../lib';
 
 /**
  * The parts every version history draws the same (design-system version-history.md): the list frame, the Caption

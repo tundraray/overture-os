@@ -4,8 +4,8 @@ import { useAuiState } from '@assistant-ui/react';
 import { useLayoutEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { ComposerInterruptButton } from '../../../chat';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { ComposerInterruptButton } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 /**

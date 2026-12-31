@@ -3,10 +3,8 @@
 import { useAui, type QuoteInfo } from '@assistant-ui/react';
 import { createContext } from 'react';
 
-import { useLogger } from '../../../app-platform';
-import { focusShellTarget, shellTargetElement } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 /**
  * What a feed puts into its field without sending. `quote` puts a quote over it: a given quote replaces the field's;

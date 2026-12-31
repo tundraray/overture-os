@@ -22,18 +22,18 @@ import {
 } from '@overture-os/client';
 import type { ProjectView } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { LinkRowsSkeleton } from '../../link-row';
-import { PageHeader, useTitleOnTab } from '../../page-header';
-import { TabError } from '../../panel-read';
-import { useSidebar } from '../../sidebar';
-import { ThreadTitleField } from '../../thread-title-field';
-import { isFinePointer } from '../../use-media-query';
-import { useResource, type Resource } from '../../use-resource';
+import { TabError, ThreadTitleField, useSidebar } from '../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  isNotFound,
+  useAppPlatform,
+  useLogger,
+  useResource,
+  type Resource,
+} from '../../lib';
+import { useReloadOnAnyChange, useShellServices } from '../../lib/shell';
+import { LinkRowsSkeleton, PageHeader, useTitleOnTab } from '../../shared';
 
 import { ProjectActions } from './project-actions';
 import { ProjectFolder } from './project-folder';

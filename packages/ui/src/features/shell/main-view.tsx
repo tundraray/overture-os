@@ -9,17 +9,21 @@ import {
   parseShellRoute,
 } from '@overture-os/client';
 
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { lazyScreen, PageLoadError, WidePageLoading } from '../../lazy-screen';
+import { lazyScreen, PageLoadError, WidePageLoading } from '../../elements';
+import {
+  focusShellTarget,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+} from '../../lib';
 import {
   useChatPlace,
   useConversationFeed,
   useMainViewState,
-} from '../../lib/shell/main-view-state';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { DeletedNotice, ThreadNotice } from '../../thread-notice';
+  useShellActions,
+  useShellServices,
+} from '../../lib/shell';
+import { DeletedNotice, ThreadNotice } from '../../shared';
 import { ArchivedStrip } from '../archive/archived-strip';
 import { FeedProvider } from '../chat/feed/feed-context';
 import {

@@ -10,10 +10,9 @@ import {
   type ThreadListItem,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { ConversationStateLabel } from '../../conversation-state';
-import { formatListTime } from '../../formats';
-import { ButtonRow, LinkRow } from '../../link-row';
+import { Button, ConversationStateLabel } from '../../elements';
+import { formatListTime } from '../../lib';
+import { ButtonRow, LinkRow } from '../../shared';
 import { useOpenTab } from '../chat/feed/feed-context';
 
 /** Rows shown at first and added by each "Show more". */

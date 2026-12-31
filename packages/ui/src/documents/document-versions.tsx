@@ -15,12 +15,9 @@ import {
   type DocumentVersionsView,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../app-platform';
-import { Button } from '../button';
-import { useShellServices } from '../lib/shell/shell-services';
-import { TabError } from '../panel-read';
-import { TabLoading } from '../tab-state';
-import { useResource } from '../use-resource';
+import { Button, TabError, TabLoading } from '../elements';
+import { useLogger, useResource } from '../lib';
+import { useShellServices } from '../lib/shell';
 
 import { isAccessLost, isReadOnly } from './document-access';
 import { useReloadDocument, useRetryRead } from './document-parts';

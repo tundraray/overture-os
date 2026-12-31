@@ -15,14 +15,13 @@ import type {
   ThreadDocumentsView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../admin-errors';
-import { useAppPlatform } from '../app-platform';
-import { Button } from '../button';
-import { formatListTime } from '../formats';
-import { PanelReadError } from '../panel-read';
-import { Skeleton } from '../skeleton';
-import { TabState } from '../tab-state';
-import type { Resource } from '../use-resource';
+import { Button, PanelReadError, Skeleton, TabState } from '../elements';
+import {
+  formatListTime,
+  isNotFound,
+  useAppPlatform,
+  type Resource,
+} from '../lib';
 
 import { ArrivingArea } from './arriving-area';
 import { ArtifactCard, type ArtifactCardLine } from './artifact-card';

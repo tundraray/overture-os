@@ -12,16 +12,14 @@ import {
   ComboboxSearchItem,
   ComboboxSearchPopup,
   ComboboxTrigger,
-} from '../combobox';
-import { Segments } from '../segments';
-import {
+  Segments,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../select';
-import { cn } from '../utils';
+} from '../elements';
+import { cn } from '../lib';
 
 import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 

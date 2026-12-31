@@ -6,12 +6,15 @@ import { useTranslations } from 'use-intl';
 import type { PanelTab } from '@overture-os/client';
 import type { ThreadFile } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { FileName } from '../../conversation-file';
-import { useFileLine } from '../../conversation-files';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { TabClosed, TabLoading } from '../../tab-state';
-import { useResource } from '../../use-resource';
+import {
+  Button,
+  FileName,
+  TabClosed,
+  TabLoading,
+  useFileLine,
+} from '../../elements';
+import { useResource } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { FileView } from './file-view';
 import { useFileDownload } from './open-file';

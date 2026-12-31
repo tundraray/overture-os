@@ -11,12 +11,14 @@ import {
   type VersionSkill,
 } from '@overture-os/contracts';
 
-import { TaskStatusGlyph } from '../../agent-status';
-import { formatRecordModel } from '../../formats';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { ProcedureDefinitionView } from '../../procedure-definition';
-import { DisclosureButton } from '../../script-toggle';
-import { StateBadge } from '../../state-badge';
+import {
+  DisclosureButton,
+  ProcedureDefinitionView,
+  StateBadge,
+  TaskStatusGlyph,
+} from '../../elements';
+import { formatRecordModel } from '../../lib';
+import { useTaskSubject } from '../../lib/shell';
 import { AgentScriptChange } from '../library/agent-script-change';
 import { SkillContentView } from '../library/definition-view';
 

@@ -10,8 +10,8 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { PresentBlock } from '@overture-os/contracts';
 
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { cn } from '../../../utils';
+import { cn } from '../../../lib';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { useCallMarkProps } from '../feed/search-target';
 
 import { PresentationChart } from './presentation-chart';

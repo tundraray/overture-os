@@ -7,9 +7,8 @@ import { useStore } from 'zustand';
 import { parseShellRoute } from '@overture-os/client';
 import { ACTIVITY_PARAM, AGENT_PARAM } from '@overture-os/contracts';
 
-import { useAppPath, useAppPlatform } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useIsAssistant } from '../../lib/shell/use-assistant';
+import { useAppPath, useAppPlatform } from '../../lib';
+import { useIsAssistant, useShellServices } from '../../lib/shell';
 
 /**
  * A conversation's address that names a sub-agent or an activity opens its tab and drops the parameter, without waiting

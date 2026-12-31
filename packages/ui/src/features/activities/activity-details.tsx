@@ -12,14 +12,10 @@ import type {
   ActivityView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { Button } from '../../button';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { TabError } from '../../panel-read';
-import { ShellLink } from '../../shell-link';
-import { TabLoading, TabReloadError } from '../../tab-state';
-import { useResource, type Resource } from '../../use-resource';
-import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
+import { Button, TabError, TabLoading, TabReloadError } from '../../elements';
+import { isNotFound, useResource, type Resource } from '../../lib';
+import { useReloadOnAnyChange } from '../../lib/shell';
+import { PANEL_TAB_ICON, ShellLink } from '../../shared';
 import { repeatsText } from '../tracker/rule-text';
 import { RunProblem } from '../tracker/run-problem';
 import { TaskStateLabel, TrackerStatusGlyph } from '../tracker/tracker-status';

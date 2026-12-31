@@ -1,49 +1,13 @@
 'use client';
 
-import type { ComponentType, ReactNode } from 'react';
-
-import { isNotFound } from '../admin-errors';
-import { useShellServices } from '../lib/shell/shell-services';
-import { useReloadOnReconnect } from '../lib/shell/use-reload-on-reconnect';
-import { useReloadOnThreadChange } from '../lib/shell/use-reload-on-thread-change';
-import type { Resource } from '../use-resource';
-
-import type { BlockEditor } from './block-editor/block-editor';
-
-export type CommentTextProps = {
-  editor: BlockEditor;
-  textVersion: number | string;
-  blocked: string | null;
-  children: ReactNode;
-};
-export type DocumentComments = {
-  count: number;
-  wrapText: (
-    props: CommentTextProps,
-    openList: (() => void) | null,
-  ) => ReactNode;
-  list: (
-    handTo: string | null,
-    onQuote: () => void,
-    onCancel: () => void,
-  ) => ReactNode;
-};
-export type CommentOptions = {
-  documentId: number;
-  enabled: boolean;
-  liveThreadId: string | null;
-  updatedAt: string | undefined;
-  onTextChanged: () => void;
-};
-/** What a document draws of the chat: the shell gives it, the chat stands above the documents. */
-export type DocumentParts = {
-  Markdown: ComponentType<{ text: string }>;
-  CodeHeader: ComponentType<{
-    language: string | undefined;
-    readCode: () => string | undefined;
-  }>;
-  useCommentsUI: (options: CommentOptions) => DocumentComments;
-};
+import { isNotFound, type Resource } from '../lib';
+import {
+  useReloadOnReconnect,
+  useReloadOnThreadChange,
+  useShellServices,
+  type CommentTextProps,
+  type DocumentComments,
+} from '../lib/shell';
 
 /**
  * Reads again on the changes of the conversation `threadId`, and on every opening of the live stream without one,

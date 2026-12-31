@@ -18,11 +18,8 @@ import {
   type AppStoreRecord,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { Checkbox } from '../../checkbox';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { Button, Checkbox, ConfirmDialog, FormError } from '../../elements';
+import { useShellServices } from '../../lib/shell';
 
 import { isActionPlan, mutationOf, useNotSavedText } from './app-controls';
 import { useAppScreen } from './app-screen-context';

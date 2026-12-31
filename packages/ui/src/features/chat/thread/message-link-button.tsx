@@ -7,10 +7,9 @@ import { useTranslations } from 'use-intl';
 
 import { feedSeqOf, messagePath } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { copyLink } from '../../../lib/shell/copy-link';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { MessageLinkAction } from '../../../message-actions';
+import { MessageLinkAction } from '../../../elements';
+import { useLogger } from '../../../lib';
+import { copyLink, useShellServices } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { toolFreeSeqOf } from './message.aui';

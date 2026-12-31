@@ -9,14 +9,13 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../../button';
-import type { BlockEditor } from '../../../documents/block-editor/block-editor';
 import {
   COMMENT_MARK_ATTRIBUTE,
   CommentActionContext,
-} from '../../../documents/block-editor/comment-action';
-import { textPlace } from '../../../documents/block-editor/text-place';
-import { TextPopover } from '../../../popover';
+  textPlace,
+  type BlockEditor,
+} from '../../../documents/block-editor';
+import { Button, TextPopover } from '../../../elements';
 
 import type { Comments } from './use-comments';
 

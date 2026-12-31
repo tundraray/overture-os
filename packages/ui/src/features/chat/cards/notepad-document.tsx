@@ -15,24 +15,30 @@ import {
 } from '@overture-os/client';
 import type { ThreadDocumentsView } from '@overture-os/contracts';
 
-import { buttonVariants } from '../../../button';
 import {
   DocumentCard,
   DocumentsListBody,
   DocumentTabBody,
-} from '../../../documents/conversation-documents';
-import { useConversationFeed } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { ShellLink } from '../../../shell-link';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
-import { useResource, type Resource } from '../../../use-resource';
-import { cn } from '../../../utils';
+} from '../../../documents';
+import {
+  buttonVariants,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../../elements';
+import { cn, useResource, type Resource } from '../../../lib';
+import {
+  useConversationFeed,
+  useReloadOnThreadChange,
+  useShellServices,
+  type OpenCard,
+} from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 import { ArrivingMarkdown } from '../content/document-markdown';
 import { useFeedSelector, useFeedStoreSelector } from '../feed/feed-context';
 import { useIsUnstarted } from '../thread/use-is-unstarted';
 
-import { usePanelControls, type OpenCard } from './compact-card';
+import { usePanelControls } from './compact-card';
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 

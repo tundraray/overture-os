@@ -24,36 +24,36 @@ import {
   type Form,
 } from '@overture-os/contracts';
 
-import { ApprovalButton, ElsewhereReason } from '../../../approval-card';
-import { Button } from '../../../button';
 import {
-  useDecisionSend,
-  WaitingCard,
-  WaitingFrameContext,
-  type WaitingCardProps,
-} from '../../../card-parts';
-import { KeyPlate } from '../../../key-plate';
-import { FormBody, type FormKind } from '../../../question-form/form-body';
-import {
-  draftViolations,
-  formAnswers,
-  initialDraft,
-  stepIds,
-  type FieldDraft,
-  type FormDraft,
-} from '../../../question-form/form-draft';
-import { FormSheet } from '../../../question-form/form-sheet';
-import { useFormSteps } from '../../../question-form/use-form-steps';
-import { useViolationText } from '../../../question-form/violation-text';
-import { useIsMobile } from '../../../sidebar';
-import {
+  ApprovalButton,
+  Button,
+  ElsewhereReason,
+  KeyPlate,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../../tooltip';
-import { useWaitingAsker, useWaitingTitle } from '../../../use-waiting-title';
-import { cn } from '../../../utils';
+  useDecisionSend,
+  useIsMobile,
+  WaitingCard,
+  WaitingFrameContext,
+  type WaitingCardProps,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import {
+  draftViolations,
+  formAnswers,
+  FormBody,
+  FormSheet,
+  initialDraft,
+  stepIds,
+  useFormSteps,
+  useViolationText,
+  type FieldDraft,
+  type FormDraft,
+  type FormKind,
+} from '../../../question-form';
+import { useWaitingAsker, useWaitingTitle } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { OriginLabel } from './origin-label';

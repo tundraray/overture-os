@@ -4,9 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { TrainingView } from '@overture-os/contracts';
 
-import { FormWarning } from '../../admin-form';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
+import { ConfirmDialog, FormError, FormWarning } from '../../elements';
 import { describeLibraryError } from '../library/library-errors';
 
 import type { RoundSummary } from './round-summary';

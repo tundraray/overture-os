@@ -11,10 +11,9 @@ import {
 } from '@overture-os/client';
 import type { HistoryEntry } from '@overture-os/contracts';
 
-import { isNotFound } from '../../../admin-errors';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TabState } from '../../../tab-state';
-import { useResource, type Resource } from '../../../use-resource';
+import { TabState } from '../../../elements';
+import { isNotFound, useResource, type Resource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { MarkdownText, preprocessMath } from '../content/markdown-text';
 
 import {

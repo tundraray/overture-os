@@ -8,14 +8,14 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ApprovalButton } from '../../approval-card';
 import {
+  ApprovalButton,
   ErrorLine,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../card-parts';
+} from '../../elements';
+import { useLogger } from '../../lib';
 import { RecordLabel } from '../library/record-label';
 
 type Pressed = 'take' | 'create';

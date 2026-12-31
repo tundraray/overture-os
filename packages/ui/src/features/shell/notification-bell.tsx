@@ -7,14 +7,17 @@ import { useStore } from 'zustand';
 
 import { attentionTotal, NOTIFICATIONS_PATH } from '@overture-os/client';
 
-import { buttonVariants } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { RailBadge } from '../../rail-badge';
-import { ShellLink } from '../../shell-link';
-import { RAIL_BUTTON } from '../../sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { cn } from '../../utils';
+import {
+  buttonVariants,
+  RAIL_BUTTON,
+  RailBadge,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../elements';
+import { cn } from '../../lib';
+import { useShellServices, type TourStepName } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 /**
  * mounted once in the shell, it keeps the notification centre current — the bell's number and the screen's rows

@@ -27,22 +27,23 @@ import {
   viewSourceKeyOf,
 } from '@overture-os/client';
 
-import { AnswerRoot, ChatMessageRow } from '../../../chat';
-import { CopyTextButton } from '../../../copy-text-button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAssistant } from '../../../lib/shell/use-assistant';
 import {
   actionVisibility,
   AnswerFooter,
+  AnswerRoot,
+  AnswerSourcesContext,
+  ChatMessageRow,
   MessageActions,
   QuoteAction,
   TurnTimeCaption,
-} from '../../../message-actions';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { SourceCaption } from '../../../source-caption';
-import { AnswerSourcesContext } from '../../../source-link';
-import { outcomeOf } from '../../../tool-outcome';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import { cn, outcomeOf } from '../../../lib';
+import { useAssistant, useShellServices } from '../../../lib/shell';
+import {
+  CopyTextButton,
+  SEARCH_MARK_CLASS,
+  SourceCaption,
+} from '../../../shared';
 import { MarkdownText } from '../content/markdown-text';
 import { sourcesBefore } from '../content/source-link';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';

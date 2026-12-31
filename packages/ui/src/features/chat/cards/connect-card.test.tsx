@@ -9,9 +9,9 @@ import {
 } from '@overture-os/contracts';
 import { agentPageView, confirmation } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
-import { WaitingFrameContext } from '../../../card-parts';
-import { ConnectCardView } from '../../../connect-card';
+import { WaitingFrameContext } from '../../../elements/card-parts';
+import { ConnectCardView } from '../../../elements/connect-card';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { render, screen, ShellServicesProvider } from '../../../test-support';
 import { FeedProvider } from '../feed/feed-context';
 

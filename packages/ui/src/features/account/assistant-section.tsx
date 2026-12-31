@@ -11,11 +11,9 @@ import {
 } from '@overture-os/client';
 import { ASSISTANT_NAME_MAX_LENGTH } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { Button, Input, Label } from '../../elements';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 /**
  * The name the user gives the assistant, saved by the button; an empty field brings the default back. The menu, the

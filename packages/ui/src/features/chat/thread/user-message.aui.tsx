@@ -18,18 +18,19 @@ import {
 
 import {
   ChatMessageRow,
+  Chip,
+  MessageActions,
   UserMessageContent,
   UserMessageRoot,
-} from '../../../chat';
-import { Chip } from '../../../chip';
-import { TEST_RUN_ICON } from '../../../composer-records';
-import { MessageActions } from '../../../message-actions';
+  UserText,
+} from '../../../elements';
 import {
   SEARCH_MARK_USER_BUBBLE_CLASS,
+  SourceCaption,
+  TaskCaption,
+  TEST_RUN_ICON,
   UPPER_THIRD_CLASS,
-} from '../../../search-result';
-import { SourceCaption, TaskCaption } from '../../../source-caption';
-import { UserText } from '../../../user-text';
+} from '../../../shared';
 import { RecordLabel } from '../../library/record-label';
 import { useMessageFiles } from '../conversation-file';
 import { MessageFiles } from '../feed-image';

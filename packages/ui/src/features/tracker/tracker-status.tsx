@@ -14,8 +14,8 @@ import { useTranslations } from 'use-intl';
 
 import type { ActivityStatus, TrackerTaskState } from '@overture-os/contracts';
 
-import { FadeSlot } from '../../status-glyph';
-import { cn } from '../../utils';
+import { FadeSlot } from '../../elements';
+import { cn } from '../../lib';
 
 /** A state of a task of the user or a status of an activity of the assistant. */
 type ShownStatus = TrackerTaskState | ActivityStatus;

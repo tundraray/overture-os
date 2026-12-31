@@ -36,49 +36,44 @@ import {
   type SkillPart,
 } from '@overture-os/contracts';
 
-import { FormWarning } from '../../admin-form';
-import { Button } from '../../button';
-import { Checkbox } from '../../checkbox';
-import { Chip } from '../../chip';
 import {
+  Button,
+  CAPTION,
+  Checkbox,
+  Chip,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '../../collapsible-root';
-import {
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { CAPTION } from '../../documents/form-parts';
-import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from '../../field';
-import { isWholeIn } from '../../form-rules';
-import { formatRecordModel } from '../../formats';
-import { Input } from '../../input';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { ModelFieldList } from '../../model-list';
+  FormWarning,
+  Input,
+  Label,
+  ModelFieldList,
+  Skeleton,
+  StateBadge,
+  Switch,
+  Textarea,
+} from '../../elements';
 import {
+  cn,
+  formatRecordModel,
+  isWholeIn,
   modelListRow,
   modelOptions,
+  useResource,
   type ModelOption,
-} from '../../model-options';
-import { Skeleton } from '../../skeleton';
-import { StateBadge } from '../../state-badge';
-import { Switch } from '../../switch';
-import { Textarea } from '../../textarea';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+} from '../../lib';
+import { useReloadOnReconnect, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { SkillScripts } from './agent-script';
 import { RecordLabel } from './record-label';

@@ -12,20 +12,17 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { AppLink, useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { cn } from '../../utils';
+  PageContainer,
+} from '../../elements';
+import { AppLink, builtinName, cn, useAppPlatform } from '../../lib';
+import { useFocusPageTitle, useShellServices } from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { LibraryCard } from './library-card';
 import { NewPluginDialog, useMayLeadPlugins } from './plugin-dialogs';

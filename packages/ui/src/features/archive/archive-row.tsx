@@ -10,28 +10,26 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  Button,
+  CopyThreadLinkItem,
+  DeleteThreadItem,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { focusShellTarget } from '../../focus';
-import { formatListTime } from '../../formats';
-import { useCopyThreadLink } from '../../lib/shell/use-copy-thread-link';
-import { useExportThread } from '../../lib/shell/use-export-thread';
-import { MarkedTextView } from '../../marked-text';
-import { useProjectOfMatch, useWhere } from '../../search-result';
-import { ShellLink } from '../../shell-link';
-import {
-  CopyThreadLinkItem,
-  DeleteThreadItem,
   ExportThreadItem,
-} from '../../thread-menu-items';
-import { isFinePointer } from '../../use-media-query';
-import { cn } from '../../utils';
+  MarkedTextView,
+} from '../../elements';
+import {
+  cn,
+  focusShellTarget,
+  formatListTime,
+  isFinePointer,
+  useLogger,
+} from '../../lib';
+import { useCopyThreadLink, useExportThread } from '../../lib/shell';
+import { ShellLink, useProjectOfMatch, useWhere } from '../../shared';
 
 /** Holds the conversation id on a row: the screen finds a row's link by it after a restore or a deletion. */
 export const ARCHIVE_ROW_ATTRIBUTE = 'data-archive-row';

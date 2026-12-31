@@ -34,16 +34,14 @@ import {
   viewSourceKeyOf,
 } from '@overture-os/client';
 
+import { Button, Skeleton, TooltipIconButton } from '../../../elements';
 import {
   offeredAddressOf,
+  toolCallNaming,
+  useLogger,
   type OfferedAddress,
-} from '../../../address-confirm';
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { Skeleton } from '../../../skeleton';
-import { toolCallNaming } from '../../../tool-outcome';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { AddressConfirmDialog } from '../content/address-confirm';
 import { useFeedSelector, useOpenTab } from '../feed/feed-context';
 import {

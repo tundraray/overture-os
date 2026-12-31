@@ -15,7 +15,7 @@ import {
 import {
   WaitingFrameContext,
   type WaitingCardProps,
-} from '../../../card-parts';
+} from '../../../elements/card-parts';
 import { render, ShellServicesProvider, within } from '../../../test-support';
 import { ToolFallback } from '../thread/tool-fallback.aui';
 

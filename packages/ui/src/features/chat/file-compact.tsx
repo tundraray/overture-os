@@ -5,8 +5,8 @@ import { useTranslations } from 'use-intl';
 import { feedThreadIdOf } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { fileExtension, fileKindIcon } from '../../conversation-file';
-import { formatFileSize } from '../../formats';
+import { fileExtension, fileKindIcon } from '../../elements';
+import { formatFileSize } from '../../lib';
 
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';

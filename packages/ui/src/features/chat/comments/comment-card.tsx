@@ -10,18 +10,17 @@ import {
   type DocumentComment,
 } from '@overture-os/contracts';
 
-import { Button } from '../../../button';
-import { ConfirmDialog } from '../../../confirm-dialog';
 import {
+  Button,
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../../dropdown-menu';
-import { FormError } from '../../../form-feedback';
-import { formatListTime } from '../../../formats';
-import { ShellLink } from '../../../shell-link';
-import { cn } from '../../../utils';
+  FormError,
+} from '../../../elements';
+import { cn, formatListTime } from '../../../lib';
+import { ShellLink } from '../../../shared';
 
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';

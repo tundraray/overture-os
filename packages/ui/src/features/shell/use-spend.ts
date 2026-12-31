@@ -5,7 +5,7 @@ import { useStore } from 'zustand';
 
 import type { SpendState } from '@overture-os/client';
 
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useShellServices } from '../../lib/shell';
 
 /** the month's spend, read the first time the shell's user block mounts. */
 export function useSpend(): SpendState {

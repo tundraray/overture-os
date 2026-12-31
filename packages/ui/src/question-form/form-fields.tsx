@@ -11,10 +11,8 @@ import {
   type FormField,
 } from '@overture-os/contracts';
 
-import { Checkbox } from '../checkbox';
-import { Input } from '../input';
-import { Textarea } from '../textarea';
-import { cn } from '../utils';
+import { Checkbox, Input, Textarea } from '../elements';
+import { cn } from '../lib';
 
 import { DateField } from './date-field';
 import { FIELD_SURFACE, type FieldInputProps } from './field-input';

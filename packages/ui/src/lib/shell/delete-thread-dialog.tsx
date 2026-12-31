@@ -20,8 +20,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '../../alert-dialog';
-import { useLogger } from '../../app-platform';
+} from '../../elements';
+import { useLogger } from '../index';
 
 import { useShellServices } from './shell-services';
 

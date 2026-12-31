@@ -12,7 +12,8 @@ import {
 } from '@overture-os/client';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -24,7 +25,6 @@ import {
   renderHook,
   waitFor,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import { FeedProvider } from '../feed/feed-context';
 import { useFeedRuntime } from '../feed/use-feed-runtime';
 

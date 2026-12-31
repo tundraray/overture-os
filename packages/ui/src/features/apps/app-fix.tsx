@@ -4,8 +4,8 @@ import { useTranslations } from 'use-intl';
 
 import { quoteLines } from '@overture-os/client';
 
-import { Button } from '../../button';
-import type { AppsTranslator } from '../../translators';
+import { Button } from '../../elements';
+import type { AppsTranslator } from '../../lib';
 
 import { useAppScreen } from './app-screen-context';
 import type { CallFailure, FailureCause, PlacedFailure } from './call-outcome';

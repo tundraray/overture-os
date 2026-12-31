@@ -5,16 +5,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { spaceApi, spacePath } from '@overture-os/client';
 import type { FileItem } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { formatFileSize } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { useResource } from '../../use-resource';
+import { Button, PageContainer } from '../../elements';
+import { formatFileSize, useAppPlatform, useResource } from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnReconnect,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 import { FileView } from '../chat/file-view';
 import { useFileDownload, useOpenPdf } from '../chat/open-file';
 

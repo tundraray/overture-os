@@ -6,8 +6,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { libraryApi, recordPath } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { builtinName } from '../../../../builtin-name';
-import { useResource } from '../../../../use-resource';
+import { builtinName, useResource } from '../../../../lib';
 import { RecordLabel } from '../../../library/record-label';
 import { useRecordNamed } from '../launch-context';
 

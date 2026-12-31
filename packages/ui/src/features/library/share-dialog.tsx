@@ -19,42 +19,41 @@ import {
   type RoleList,
 } from '@overture-os/contracts';
 
-import { builtinName, builtinRoleName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormError,
+  FormNote,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError, FormNote } from '../../form-feedback';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
-import { Skeleton } from '../../skeleton';
-import type { LibraryTranslator } from '../../translators';
+  Skeleton,
+} from '../../elements';
 import {
+  builtinName,
+  builtinRoleName,
+  cn,
   useDebouncedValue,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  useResource,
+  type LibraryTranslator,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { describeLibraryError } from './library-errors';
 import { useRecordAction } from './record-action';

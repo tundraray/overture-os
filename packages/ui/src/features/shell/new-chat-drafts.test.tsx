@@ -12,8 +12,9 @@ import {
 import type { ProjectView } from '@overture-os/contracts';
 import { currentUser, threadSummary } from '@overture-os/contracts/testing';
 
-import { PageHeaderSlotProvider } from '../../page-header';
-import { SidebarProvider } from '../../sidebar';
+import { SidebarProvider } from '../../elements/sidebar';
+import { TooltipProvider } from '../../elements/tooltip';
+import { PageHeaderSlotProvider } from '../../shared/page-header';
 import {
   createTestLiveSource,
   createTestShellServices,
@@ -23,7 +24,6 @@ import {
   waitFor,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing';
-import { TooltipProvider } from '../../tooltip';
 
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { MainView } from './main-view';

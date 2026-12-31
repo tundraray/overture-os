@@ -14,7 +14,7 @@ import {
   NarrowPageLoading,
   PageLoadError,
   WidePageLoading,
-} from '../../lazy-screen';
+} from '../../elements';
 
 /*
  * Every section screen is its own chunk, loaded on the first visit, so a conversation opens without their code. The

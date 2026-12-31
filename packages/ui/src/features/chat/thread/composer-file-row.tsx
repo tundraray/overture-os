@@ -9,11 +9,9 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { AttachmentLines, AttachmentRow } from '../../../attachment-row';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { AttachmentLines, AttachmentRow } from '../../../elements';
+import { focusShellTarget, useAppPlatform, useLogger } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 /** «Attach» for the files of one choice, paste or drop; the composer then announces them once. */
 export type AttachAction = (files: readonly File[]) => void;

@@ -4,11 +4,9 @@ import { ArrowLeft, ChevronsUpDown, Info, LoaderCircle } from 'lucide-react';
 import { useId, useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../button';
-import { Checkbox } from '../checkbox';
-import { cn } from '../utils';
+import { Button, CAPTION, Checkbox, FormChoice, FormError } from '../elements';
+import { cn } from '../lib';
 
-import { CAPTION, FormChoice, FormError } from './form-parts';
 import type { DiffLine, LineDiff } from './line-diff';
 
 /** The decision the proposal variant «Предложение» carries. */

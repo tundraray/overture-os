@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, expect, it } from 'vitest';
 
+import { Toaster } from '../../elements/toaster';
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   act,
@@ -11,7 +12,6 @@ import {
   waitFor,
 } from '../../test-support';
 import { openEditor, TestAppPlatform, typeAfter } from '../../testing';
-import { Toaster } from '../../toaster';
 
 import { CancelledEdits } from './cancelled-edits';
 

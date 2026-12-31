@@ -10,20 +10,15 @@ import {
 import {
   ApprovalActions,
   ApprovalCardSummary,
-} from '../../../../approval-card';
-import {
-  useDecisionSend,
-  WaitingCard,
-  type WaitingCardProps,
-} from '../../../../card-parts';
-import {
   CanCallList,
   deletionRowsOf,
   runCodeContentOf,
-} from '../../../../decision-call';
-import { runCodeView } from '../../../../run-code';
-import { valueRows } from '../../../../value-row-format';
-import { ValueRows } from '../../../../value-rows';
+  useDecisionSend,
+  ValueRows,
+  WaitingCard,
+  type WaitingCardProps,
+} from '../../../../elements';
+import { runCodeView, valueRows } from '../../../../lib';
 import { OriginLabel } from '../origin-label';
 
 import { APPROVE, REJECT, SendFailed, useCallLabels } from './decision-parts';

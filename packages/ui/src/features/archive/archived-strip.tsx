@@ -4,10 +4,9 @@ import { ArchiveIcon, Loader2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusShellTarget } from '../../focus';
-import { useRestoreFromArchive } from '../../lib/shell/use-restore-from-archive';
+import { Button } from '../../elements';
+import { focusShellTarget, useLogger } from '../../lib';
+import { useRestoreFromArchive } from '../../lib/shell';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 /** Above the composer of an archived conversation: «Restore». */

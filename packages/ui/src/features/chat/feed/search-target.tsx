@@ -21,10 +21,9 @@ import {
   type FeedView,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { isMobileViewport } from '../../../sidebar';
-import { useOpenTarget } from '../../../use-open-target';
+import { isMobileViewport } from '../../../elements';
+import { useLogger, useOpenTarget } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 import { useFeed, useFeedSelector } from './feed-context';
 

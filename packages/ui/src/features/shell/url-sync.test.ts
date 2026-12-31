@@ -7,7 +7,7 @@ import {
   projectTarget,
 } from '@overture-os/client';
 
-import type { AppPlatform } from '../../app-platform';
+import type { AppPlatform } from '../../lib/app-platform';
 
 import { syncUrlWithThread } from './url-sync';
 

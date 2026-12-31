@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ToolSource } from '@overture-os/contracts';
 
-import { AnswerSourcesContext } from '../../../source-link';
+import { AnswerSourcesContext } from '../../../elements/source-link';
 import { render, screen } from '../../../test-support';
 
 import { MarkdownText } from './markdown-text';

@@ -35,41 +35,40 @@ import {
 } from '@overture-os/client';
 import type { NotificationLevel } from '@overture-os/contracts';
 
-import { useAppPath, useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
-import { ChatHistoryEmpty, ChatHistoryError } from '../../../chat-sidebar';
-import { focusAfterNewChat } from '../../../focus';
+import {
+  Button,
+  ChatHistoryEmpty,
+  ChatHistoryError,
+  HistoryGroups,
+  Skeleton,
+  type RowPlace,
+  type SelectionActions,
+} from '../../../elements';
 import {
   actionsButtonOf,
+  focusAfterNewChat,
   focusTargetAfterRemoval,
   focusTargetAmong,
   rowsOf,
   THREAD_LINK_SELECTOR,
   THREAD_ROW_ATTRIBUTE,
-} from '../../../history-focus';
-import { HistoryGroups } from '../../../history-groups';
+  useAppPath,
+  useLoadOnView,
+  useLogger,
+  useNow,
+} from '../../../lib';
 import {
-  HistorySelection,
-  type RowSelection,
-} from '../../../history-selection';
-import { DeleteThreadDialog } from '../../../lib/shell/delete-thread-dialog';
-import {
+  DeleteThreadDialog,
   useAccess,
+  useEnableNotifications,
+  useRestoreFromArchive,
   useShellServices,
   useShellStatus,
-} from '../../../lib/shell/shell-services';
-import { useEnableNotifications } from '../../../lib/shell/use-enable-notifications';
-import {
-  useRestoreFromArchive,
   useUnarchiveThread,
-} from '../../../lib/shell/use-restore-from-archive';
-import type { RowPlace } from '../../../move-to-section-menu';
-import type { SelectionActions } from '../../../selection-bar';
-import { Skeleton } from '../../../skeleton';
-import { useLoadOnView } from '../../../use-load-on-view';
-import { useNow } from '../../../use-now';
+} from '../../../lib/shell';
 import { useOpenBranch } from '../../chat/thread/use-open-branch';
 
+import { HistorySelection, type RowSelection } from './history-selection';
 import { ThreadHistoryItem } from './thread-history-item';
 import { useArchivedNotice, useArchiveThread } from './use-archive-thread';
 import { useFocusAfterRemoval } from './use-focus-after-removal';

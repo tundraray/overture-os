@@ -11,13 +11,13 @@ import { useTranslations } from 'use-intl';
 
 import { threadPath } from '@overture-os/contracts';
 
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useShellActions } from '../../lib/shell/shell-actions';
+} from '../../elements';
+import { useShellActions } from '../../lib/shell';
 import { MenuTrigger } from '../library/record-card';
 
 import { useOwnerActions, type OwnItem } from './item-actions';

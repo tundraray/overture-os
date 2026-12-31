@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
 
-import { HistorySelectionProvider } from '../../../history-selection';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
-import { SidebarProvider } from '../../../sidebar';
+import { SidebarProvider } from '../../../elements/sidebar';
+import { Toaster } from '../../../elements/toaster';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../lib/sidebar-width';
 import {
   render,
   screen,
@@ -14,10 +15,9 @@ import {
   waitFor,
   within,
 } from '../../../test-support';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 
+import { HistorySelectionProvider } from './history-selection';
 import { SendToSelectedDialog } from './send-to-selected-dialog';
 import { ThreadHistoryItem } from './thread-history-item';
 import {

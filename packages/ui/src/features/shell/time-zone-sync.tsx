@@ -11,7 +11,7 @@ import {
   type LiveStore,
 } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
+import { useLogger } from '../../lib';
 
 /**
  * The server stamps every step with the user's zone, and only the app knows it. Once the user is read and the zone the

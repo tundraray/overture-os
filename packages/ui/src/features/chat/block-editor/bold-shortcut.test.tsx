@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 
-import { BlockEditorView } from '../../../documents/block-editor/block-editor-view';
-import { useSidebarShortcut } from '../../../shell-shortcuts';
-import { SidebarProvider, useSidebar } from '../../../sidebar';
+import { BlockEditorView } from '../../../documents/block-editor-view';
+import { SidebarProvider, useSidebar } from '../../../elements/sidebar';
+import { useSidebarShortcut } from '../../../lib/shell-shortcuts';
 import {
   fireEvent,
   render,

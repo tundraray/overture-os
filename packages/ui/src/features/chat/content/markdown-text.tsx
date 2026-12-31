@@ -21,16 +21,25 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
-import { useLogger } from '../../../app-platform';
-import { HighlightedCode, type MarkdownWarning } from '../../../code-highlight';
-import { CodeHeading, MarkdownBody } from '../../../markdown';
-import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
-import { linkPolicy } from '../../../markdown-policy';
-import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
-import { SourceMark } from '../../../source-link';
-import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
-import { cn } from '../../../utils';
+import {
+  ACTION_BUTTON_CLASS,
+  AnswerLink,
+  AnswerLinkContext,
+  CodeHeading,
+  CopyAction,
+  HighlightedCode,
+  MarkdownBody,
+  SourceMark,
+  useCopyToClipboard,
+  type MarkdownWarning,
+} from '../../../elements';
+import {
+  cn,
+  LINK_CLASS,
+  linkPolicy,
+  UNSAFE_LINK_CLASS,
+  useLogger,
+} from '../../../lib';
 
 type MarkdownTextProps = {
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];

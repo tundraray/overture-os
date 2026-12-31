@@ -15,30 +15,31 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 
-import { orderAgents, withNested } from '../../../agent-tree';
-import { ForksOverview } from '../../../conversation-forks';
-import { ConversationMeterLine } from '../../../conversation-meter';
+import {
+  ConversationMeterLine,
+  ForksOverview,
+  grantedToolItems,
+  itemsOfResource,
+  itemsOfView,
+  OverviewWidget,
+  PANEL_BESIDE_QUERY,
+  PlanCompact,
+  PREVIEW_ITEMS,
+  widgetHidden,
+  type WidgetItems,
+} from '../../../elements';
+import { usePlanTodos, useShellServices } from '../../../lib/shell';
 import {
   AgentsWidget,
   DelayedWidget,
   DocumentsWidget,
   FilesWidget,
+  orderAgents,
+  PANEL_TAB_ICON,
+  ShellLink,
   WaitingWidget,
-} from '../../../conversation-overview';
-import { usePlanTodos } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
-  grantedToolItems,
-  itemsOfResource,
-  itemsOfView,
-  OverviewWidget,
-  PREVIEW_ITEMS,
-  widgetHidden,
-  type WidgetItems,
-} from '../../../overview-widget';
-import { PlanCompact } from '../../../plan';
-import { ShellLink } from '../../../shell-link';
-import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
+  withNested,
+} from '../../../shared';
 import { FileOpenTarget } from '../../chat/conversation-file';
 import {
   useFeedRetry,
@@ -51,7 +52,6 @@ import { TaskWidget, userTasksOf } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
 
 import { GrantedToolsWidget } from './granted-tools-widget';
-import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';
 
 const TASKS_VIEW: PanelTab = { kind: 'tasks' };

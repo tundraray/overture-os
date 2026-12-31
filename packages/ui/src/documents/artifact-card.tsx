@@ -8,9 +8,8 @@
 import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
-import { cn } from '../utils';
-
-import { ShimmerLabel } from './form-parts';
+import { ShimmerLabel } from '../elements';
+import { cn } from '../lib';
 
 /** The line under the title: the artifact's meta line, or "Writing…" with the count while it is written. */
 export type ArtifactCardLine =

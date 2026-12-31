@@ -9,8 +9,8 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { AgentMetaLine } from '../../agent-meta-line';
-import { builtinName } from '../../builtin-name';
+import { builtinName } from '../../lib';
+import { AgentMetaLine } from '../../shared';
 import { ChangedAfterRun, runRecord } from '../chat/cards/launch-context';
 import { useFeedSelector, useOpenAgent } from '../chat/feed/feed-context';
 import { RecordLabel, useLiveRecord } from '../library/record-label';

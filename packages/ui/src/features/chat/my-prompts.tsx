@@ -13,25 +13,30 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { describeApiError } from '@overture-os/client';
 import type { PromptHistoryRow } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ComposerActionRow } from '../../composer-add-menu';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
-import { formatListTime } from '../../formats';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { MarkedTextView } from '../../marked-text';
-import { STAR_ICON_CLASS } from '../../message-actions';
-import { Segments } from '../../segments';
-import { Skeleton } from '../../skeleton';
 import {
+  Button,
+  ComposerActionRow,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  MarkedTextView,
+  Segments,
+  Skeleton,
+  STAR_ICON_CLASS,
+} from '../../elements';
+import {
+  cn,
+  formatListTime,
   useDebouncedValue,
+  useLoadOnView,
+  useLogger,
+  usePagedResource,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useLoadOnView } from '../../use-load-on-view';
-import { usePagedResource, type PagedResource } from '../../use-resource';
-import { cn } from '../../utils';
+  type PagedResource,
+} from '../../lib';
+import { useConversationName, useShellServices } from '../../lib/shell';
 
 /**
  * «Мои промпты»: the user's sent texts, starred first, searched by the server; a chosen row's text goes to the

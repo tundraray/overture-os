@@ -21,21 +21,24 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { failedText } from '../../server-text';
-import type { LibraryTranslator } from '../../translators';
+  FormError,
+} from '../../elements';
+import {
+  builtinName,
+  failedText,
+  useAppPlatform,
+  useLogger,
+  type LibraryTranslator,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';

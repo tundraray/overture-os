@@ -4,9 +4,8 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 
 import { createFeedStore, isFocusInPanel } from '@overture-os/client';
 
-import { announcerWhile } from '../../../announcer-store';
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { announcerWhile, useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 import { FeedProvider } from './feed-context';
 

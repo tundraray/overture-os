@@ -12,11 +12,8 @@ import { useTranslations } from 'use-intl';
 
 import { typedHref } from '@overture-os/client';
 
-import { AnswerLink } from '../../answer-link';
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { linkPolicy } from '../../markdown-policy';
-import { TextPopover } from '../../popover';
+import { AnswerLink, Button, Input, TextPopover } from '../../elements';
+import { linkPolicy } from '../../lib';
 
 import type { BlockEditor } from './block-editor';
 import type { LinkCard as OpenLinkCard } from './text-menus';

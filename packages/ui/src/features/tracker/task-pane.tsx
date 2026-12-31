@@ -18,28 +18,34 @@ import type {
   TrackerTaskView,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { RecordAvatar } from '../../data-table';
 import {
+  Button,
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { shellTargetElement } from '../../focus';
-import { FormError } from '../../form-feedback';
-import { formatComingTime, formatDay } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { failedText } from '../../server-text';
-import { TabReloadError } from '../../tab-state';
-import { ThreadTitleField } from '../../thread-title-field';
-import { useResource, type Resource } from '../../use-resource';
+  FormError,
+  RecordAvatar,
+  TabReloadError,
+  ThreadTitleField,
+} from '../../elements';
+import {
+  failedText,
+  formatComingTime,
+  formatDay,
+  isNotFound,
+  shellTargetElement,
+  useLogger,
+  useResource,
+  type Resource,
+} from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnAnyChange,
+  useShellServices,
+} from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { LastRun } from './last-run';
 import { PreviousRuns } from './previous-runs';

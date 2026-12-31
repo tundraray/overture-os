@@ -6,16 +6,15 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { OutlineRow, ThreadOutlineResponse } from '@overture-os/contracts';
 
-import { formatListTime } from '../../../formats';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { TabError, useSkeletonDelay } from '../../../panel-read';
-import { plainLine } from '../../../plain-line';
-import { Segments } from '../../../segments';
-import { isMobileViewport } from '../../../sidebar';
-import { Skeleton } from '../../../skeleton';
-import { useResource } from '../../../use-resource';
-import { cn } from '../../../utils';
+import {
+  isMobileViewport,
+  Segments,
+  Skeleton,
+  TabError,
+  useSkeletonDelay,
+} from '../../../elements';
+import { cn, formatListTime, plainLine, useResource } from '../../../lib';
+import { useReloadOnThreadChange, useShellServices } from '../../../lib/shell';
 
 const EMPTY_OUTLINE: ThreadOutlineResponse = { rows: [] };
 

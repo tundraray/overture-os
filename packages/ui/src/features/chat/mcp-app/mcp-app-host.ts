@@ -11,7 +11,7 @@ import {
   McpAppToolResultSchema,
 } from '@overture-os/contracts';
 
-import { subscribeThemeChange } from '../../../theme-change';
+import { subscribeThemeChange } from '../../../lib';
 
 /** The route every request of a widget in the agent's conversation goes to (chat-forms, «Операции»). */
 export const mcpAppsPath = (agentId: string): string =>

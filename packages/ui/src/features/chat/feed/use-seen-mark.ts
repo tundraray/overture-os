@@ -11,7 +11,7 @@ import {
   type UnreadRange,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
+import { useLogger } from '../../../lib';
 
 type Opened = { feed: FeedStore; range: UnreadRange };
 

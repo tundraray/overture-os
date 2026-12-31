@@ -28,15 +28,20 @@ import {
   type UnreadRange,
 } from '@overture-os/client';
 
-import { Button } from '../../../button';
-import { ChatFeed, ChatFrame } from '../../../chat';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { UPPER_THIRD_CLASS } from '../../../search-result';
-import { Skeleton } from '../../../skeleton';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { cn } from '../../../utils';
+import {
+  Button,
+  ChatFeed,
+  ChatFrame,
+  Skeleton,
+  TooltipIconButton,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import {
+  useBesideTab,
+  useShellServices,
+  useThreadTaken,
+} from '../../../lib/shell';
+import { UPPER_THIRD_CLASS } from '../../../shared';
 import { NewDivider } from '../cards/event-line';
 import { CliClosed, useCliClosed } from '../cli/cli-closed';
 import { CliCompacting } from '../cli/cli-lines';

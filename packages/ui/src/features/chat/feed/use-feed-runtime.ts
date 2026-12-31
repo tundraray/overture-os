@@ -59,15 +59,18 @@ import {
   type Screen,
 } from '@overture-os/contracts';
 
-import type { AppLogger, CliOnComputer } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import type { ShellServices } from '../../../lib/shell/shell-services';
-import { noSubscription } from '../../../no-subscription';
+import {
+  focusShellTarget,
+  noSubscription,
+  type AppLogger,
+  type CliOnComputer,
+} from '../../../lib';
+import type { FeedWidgets, ShellServices } from '../../../lib/shell';
 import { cliSendOf, isFolderError, PlaceError } from '../cli/cli-place';
 import { isQuoteInfo } from '../quote';
 import { stepsFirst, turnPathOf } from '../thread/turn-chain';
 
-import { standsAlone, type FeedWidgets } from './feed-widgets';
+import { standsAlone } from './feed-widgets';
 
 /** A part of a message's content as the feed gives it. */
 type TurnContentPart = Exclude<ThreadMessageLike['content'], string>[number];

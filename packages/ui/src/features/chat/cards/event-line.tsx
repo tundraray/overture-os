@@ -30,21 +30,25 @@ import {
 } from '@overture-os/contracts';
 
 import {
+  AgentStatus,
+  Button,
+  HistoryMark,
+  MarkLine,
+  QuotaFailureLine,
+  quotaRowOf,
+  type MarkEvent,
+} from '../../../elements';
+import {
+  cn,
   failureReasonText,
+  formatListTime,
   providerFailureHint,
   providerFailureText,
-} from '../../../agent-format';
-import { AgentStatus } from '../../../agent-status';
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
-import { formatListTime } from '../../../formats';
-import { HistoryMark, MarkLine, type MarkEvent } from '../../../history-mark';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useConversationName } from '../../../lib/shell/use-assistant';
-import { QuotaFailureLine, quotaRowOf } from '../../../quota-failure';
-import { ShellLink } from '../../../shell-link';
-import { useResource } from '../../../use-resource';
-import { cn } from '../../../utils';
+  useLogger,
+  useResource,
+} from '../../../lib';
+import { useConversationName, useShellServices } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useTakesMessages } from '../thread/thread-context';

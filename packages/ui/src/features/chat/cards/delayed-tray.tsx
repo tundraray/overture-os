@@ -12,24 +12,26 @@ import { useFormatter, useTranslations } from 'use-intl';
 import type { FeedStore } from '@overture-os/client';
 import type { DelayedMessage } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import {
-  delayedActionErrorText,
-  delayedReasonText,
-} from '../../../delayed-errors';
-import { focusShellTarget } from '../../../focus';
-import { formatComingTime } from '../../../formats';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useAnnounceRefusals } from '../../../lib/shell/use-announce-refusals';
 import {
   entryText,
   MessageTray,
+  TooltipIconButton,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
-} from '../../../message-tray';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import {
+  cn,
+  delayedActionErrorText,
+  delayedReasonText,
+  focusShellTarget,
+  formatComingTime,
+  useLogger,
+} from '../../../lib';
+import {
+  useAnnounceRefusals,
+  useComposerFocusTarget,
+  useShellServices,
+} from '../../../lib/shell';
 import { useFeed } from '../feed/feed-context';
 
 /** Marks a row's «Send now»: focus goes there after a delete (message-queue.md, Accessibility «Отложено»). */

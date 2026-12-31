@@ -7,11 +7,9 @@ import { useStore } from 'zustand';
 import { userApi, type CurrentUserStore } from '@overture-os/client';
 import { LanguageSchema, type Language } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { settingsHeading } from '../../focus';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { RadioGroupItem } from '../../radio-group';
+import { Label, RadioGroupItem } from '../../elements';
+import { settingsHeading, useAppPlatform } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { ChoiceGroup } from './choice-group';
 

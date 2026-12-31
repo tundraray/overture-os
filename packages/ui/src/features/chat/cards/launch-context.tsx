@@ -11,9 +11,8 @@ import type {
   RunOrigin,
 } from '@overture-os/contracts';
 
-import { useChatPlace } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { StateBadge } from '../../../state-badge';
+import { StateBadge } from '../../../elements';
+import { useChatPlace, useShellServices } from '../../../lib/shell';
 import { changedAfterRun, recordNamed } from '../../library/record-rules';
 import { useFeedSelector } from '../feed/feed-context';
 

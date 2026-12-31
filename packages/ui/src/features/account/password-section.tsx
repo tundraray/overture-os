@@ -12,11 +12,8 @@ import {
 } from '@overture-os/client';
 import { IdentityValidationReason } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { FieldGroup } from '../../field';
-import { settingsHeading } from '../../focus';
-import { PasswordField } from '../../password-field';
+import { Button, FieldGroup, PasswordField } from '../../elements';
+import { settingsHeading, useLogger } from '../../lib';
 
 /** A field's message, kept as its key so a language change redraws it. */
 type FieldError = 'wrongCurrent' | 'currentRequired' | 'weak';

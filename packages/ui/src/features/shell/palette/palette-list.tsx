@@ -15,15 +15,21 @@ import { useTranslations } from 'use-intl';
 import type { SearchState } from '@overture-os/client';
 import type { ConversationMatch } from '@overture-os/contracts';
 
-import { DIALOG_OVERLAY, DialogPopup } from '../../../dialog';
-import { foldForMatch } from '../../../fold-for-match';
-import { KeyPlate } from '../../../key-plate';
-import { matchShortcut } from '../../../keyboard-shortcuts';
-import { plainLine } from '../../../plain-line';
-import { useMatchText } from '../../../search-result';
-import { ShortcutKeys, useSpokenShortcut } from '../../../shortcut-help';
-import { useNow } from '../../../use-now';
-import { cn } from '../../../utils';
+import {
+  DIALOG_OVERLAY,
+  DialogPopup,
+  KeyPlate,
+  ShortcutKeys,
+  useSpokenShortcut,
+} from '../../../elements';
+import {
+  cn,
+  foldForMatch,
+  matchShortcut,
+  plainLine,
+  useNow,
+} from '../../../lib';
+import { useMatchText } from '../../../shared';
 
 import {
   commandIcon,

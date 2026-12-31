@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { currentUser } from '@overture-os/contracts/testing';
 
-import type { AppPlatform } from '../../app-platform';
+import { Toaster } from '../../elements/toaster';
+import type { AppPlatform } from '../../lib/app-platform';
 import type { NotificationPermissionState } from '../../lib/shell/notifications';
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
@@ -15,7 +16,6 @@ import {
   waitFor,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
-import { Toaster } from '../../toaster';
 
 import { NotificationsSection } from './notifications-section';
 

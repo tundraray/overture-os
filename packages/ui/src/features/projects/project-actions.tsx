@@ -7,8 +7,8 @@ import { useStore } from 'zustand';
 
 import { projectsApi, projectSidebarOf } from '@overture-os/client';
 
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -17,9 +17,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../../dropdown-menu';
-import { FormNote } from '../../form-feedback';
-import { useSidebar } from '../../sidebar';
+  FormNote,
+  useSidebar,
+} from '../../elements';
 import { ItemAudienceDialog } from '../library/item-audience-dialog';
 
 /** The project's actions in its header: only the owner opens it to colleagues and renames it; the marks are anyone's. */

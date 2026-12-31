@@ -13,13 +13,9 @@ import { useTranslations } from 'use-intl';
 import { cliNameOf } from '@overture-os/client';
 import type { CliExecutor, CliState } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { CLI_COMMANDS } from '../../cli-commands';
-import { GuideLink } from '../../cli-guide-link';
-import { useCliReadiness } from '../../cli-readiness';
-import { CopyTextButton } from '../../copy-text-button';
-import { cn } from '../../utils';
+import { Button, GuideLink } from '../../elements';
+import { CLI_COMMANDS, cn, useAppPlatform } from '../../lib';
+import { CopyTextButton, useCliReadiness } from '../../shared';
 
 type Look = { Icon: LucideIcon; tone: string; spinning?: boolean };
 

@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../../button';
+import { Button } from '../../../elements';
 
 import { ComposerPlacementContext } from './composer-placement';
 

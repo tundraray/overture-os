@@ -6,8 +6,8 @@ import { useStore } from 'zustand';
 import { appsApi, libraryApi } from '@overture-os/client';
 import type { RecordDetail } from '@overture-os/contracts';
 
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useResource, type Resource } from '../../use-resource';
+import { useResource, type Resource } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 import { useLiveRecord } from '../library/record-label';
 
 /**

@@ -6,7 +6,7 @@ import { useStore } from 'zustand';
 
 import { WORKSPACE_ID } from '@overture-os/client';
 
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useShellServices } from '../../../lib/shell';
 
 /**
  * "Progress and outcome" of the header and of every test run card: opens the conversation's tab «Test» or «Training»

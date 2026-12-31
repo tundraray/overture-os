@@ -12,11 +12,10 @@ import {
 } from '@overture-os/client';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
 
-import { orderAgents } from '../../../agent-tree';
-import { useAppPlatform } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsMobile } from '../../../sidebar';
-import { useWaitingStack } from '../../../waiting-stack';
+import { useIsMobile } from '../../../elements';
+import { useAppPlatform } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { orderAgents, useWaitingStack } from '../../../shared';
 import { ConversationAgents } from '../cards/conversation-agents';
 import { DelayedTray } from '../cards/delayed-tray';
 import { QueueTray } from '../cards/queue-tray';

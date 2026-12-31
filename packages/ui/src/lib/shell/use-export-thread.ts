@@ -5,8 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import { describeApiError, exportFileName } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { useThreadTransferErrors } from '../../thread-transfer-errors';
+import { useLogger, useThreadTransferErrors } from '../index';
 
 import { useShellServices } from './shell-services';
 import { useConversationName } from './use-assistant';

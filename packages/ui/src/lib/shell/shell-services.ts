@@ -29,10 +29,10 @@ import type {
 } from '@overture-os/client';
 import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
 
-import type { AnnouncerStore } from '../../announcer-store';
-import type { EditDrafts } from '../../documents/edit-drafts';
-import type { LeaveGuard } from '../../documents/leave-guard';
+import type { AnnouncerStore } from '../index';
 
+import type { EditDrafts } from './edit-drafts';
+import type { LeaveGuard } from './leave-guard';
 import type { NotificationsStore } from './notifications';
 import type { ShellSlots } from './shell-slots';
 

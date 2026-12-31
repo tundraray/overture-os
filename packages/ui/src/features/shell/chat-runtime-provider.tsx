@@ -20,12 +20,13 @@ import {
   type LiveTarget,
 } from '@overture-os/client';
 
-import { useAppPath, useAppPlatform } from '../../app-platform';
-import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
+import { useAppPath, useAppPlatform } from '../../lib';
 import {
+  mainItemOf,
+  selectMainItem,
   useShellServices,
   type ShellServices,
-} from '../../lib/shell/shell-services';
+} from '../../lib/shell';
 import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
 
 import { ShellActionsProvider } from './shell-actions-provider';

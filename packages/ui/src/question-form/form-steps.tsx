@@ -10,10 +10,8 @@ import {
   type FormAnswers,
 } from '@overture-os/contracts';
 
-import { Button } from '../button';
-import { OptionList } from '../option-list';
-import { Textarea } from '../textarea';
-import { cn } from '../utils';
+import { Button, OptionList, Textarea } from '../elements';
+import { cn } from '../lib';
 
 import { useAnswerRows } from './answer-text';
 import { FIELD_SURFACE } from './field-input';

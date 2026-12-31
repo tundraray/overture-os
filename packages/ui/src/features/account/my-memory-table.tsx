@@ -4,10 +4,9 @@ import { useTranslations } from 'use-intl';
 
 import { memoryApi } from '@overture-os/client';
 
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { MemoryTable } from '../../memory-table';
-import { useResource } from '../../use-resource';
+import { useResource } from '../../lib';
+import { useReloadOnReconnect, useReloadOnThreadChange } from '../../lib/shell';
+import { MemoryTable } from '../../shared';
 
 /**
  * The table of «My memory»: the signed-in user's records with delete, history and revert, the

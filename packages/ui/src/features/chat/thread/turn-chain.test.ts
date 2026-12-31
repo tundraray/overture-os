@@ -5,7 +5,7 @@ import {
   chainDurationOf,
   goingStepOf,
   turnEndOf,
-} from '../../../activity-summary';
+} from '../../../elements/activity-summary';
 
 import { stepsFirst, turnPathOf } from './turn-chain';
 

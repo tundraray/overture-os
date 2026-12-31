@@ -5,12 +5,9 @@ import { useMessages, useTranslations } from 'use-intl';
 
 import type { PluginActions } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { CAPTION } from '../../documents/form-parts';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
-import { pluginActionTitle } from '../../plugin-action';
-import { Skeleton } from '../../skeleton';
-import { cn } from '../../utils';
+import { Button, CAPTION, Skeleton } from '../../elements';
+import { cn, pluginActionTitle } from '../../lib';
+import { usePluginActions } from '../../lib/shell';
 
 /**
  * The actions of a shipped plugin on its page: the title, and «makes changes» at an action that does.

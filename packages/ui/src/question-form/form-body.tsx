@@ -5,10 +5,8 @@ import { useTranslations } from 'use-intl';
 
 import type { Form, FormAnswers } from '@overture-os/contracts';
 
-import { ErrorLine } from '../card-parts';
-import { QuestionFlow, type FlowStep } from '../question-flow';
-import { useHeightFollow } from '../use-height-follow';
-import { cn } from '../utils';
+import { ErrorLine, QuestionFlow, type FlowStep } from '../elements';
+import { cn, useHeightFollow } from '../lib';
 
 import { isStepAnswered, type FieldDraft, type FormDraft } from './form-draft';
 import { FieldsStepBody } from './form-fields';

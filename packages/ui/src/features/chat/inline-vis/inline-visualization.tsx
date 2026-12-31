@@ -23,31 +23,25 @@ import { useTranslations } from 'use-intl';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
-import {
-  offeredAddressOf,
-  type OfferedAddress,
-} from '../../../address-confirm';
-import { useAppPlatform } from '../../../app-platform';
-import { Button } from '../../../button';
-import { FenceCaption } from '../../../fence-caption';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { StatusGlyph } from '../../../status-glyph';
-import { subscribeThemeChange } from '../../../theme-change';
-import { cn } from '../../../utils';
+import { Button, FenceCaption, StatusGlyph } from '../../../elements';
 import {
   buildFrameDocument,
+  cn,
   ERROR_TEXT_LIMIT,
-  FRAME_SANDBOX,
-  readFrameMessage,
-  readThemeTokens,
-  type FrameMessage,
-  type TokensMessage,
-} from '../../../visualization-document';
-import {
   fenceTitle,
+  FRAME_SANDBOX,
   INLINE_VIS_LANGUAGE,
   MERMAID_LANGUAGE,
-} from '../../../visualization-fence';
+  offeredAddressOf,
+  readFrameMessage,
+  readThemeTokens,
+  subscribeThemeChange,
+  useAppPlatform,
+  type FrameMessage,
+  type OfferedAddress,
+  type TokensMessage,
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { AddressConfirmDialog } from '../content/address-confirm';
 import { PlainCodeBlock, useMarkdownWriting } from '../content/markdown-text';
 import { useFenceInText } from '../content/use-fence-in-text';

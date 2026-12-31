@@ -23,11 +23,9 @@ import {
   type PanelTabKind,
 } from '@overture-os/client';
 
-import { useAppPath } from '../../../app-platform';
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { noSubscription } from '../../../no-subscription';
-import type { OpenAgent } from '../../../subagent-row';
+import { noSubscription, useAppPath } from '../../../lib';
+import { useBesideTab, useShellServices } from '../../../lib/shell';
+import type { OpenAgent } from '../../../shared';
 
 const FeedContext = createContext<FeedStore | null>(null);
 

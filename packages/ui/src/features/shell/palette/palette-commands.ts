@@ -33,9 +33,7 @@ import {
 } from '@overture-os/client';
 import { ACCOUNT_PATH, TRACKER_PATH } from '@overture-os/contracts';
 
-import { foldForMatch } from '../../../fold-for-match';
-import type { Shortcut } from '../../../keyboard-shortcuts';
-import { PROJECT_ICON } from '../../../project-icon';
+import { foldForMatch, PROJECT_ICON, type Shortcut } from '../../../lib';
 
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 

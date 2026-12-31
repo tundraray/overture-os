@@ -16,18 +16,16 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { Chip } from '../../../chip';
-import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
-import { focusShellTarget } from '../../../focus';
+import { Chip, FieldPill, mentionKey } from '../../../elements';
+import { focusShellTarget, useLogger } from '../../../lib';
 import {
+  selectMainItem,
   useBesideTab,
   useComposerFocusTarget,
-} from '../../../lib/shell/beside-tab';
-import { selectMainItem } from '../../../lib/shell/main-thread';
-import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { FieldPill, mentionKey } from '../../../mention-pill';
+  useShellServices,
+  useThreadTaken,
+} from '../../../lib/shell';
+import { CLI_ICON, TEST_RUN_ICON } from '../../../shared';
 import { RecordLabel } from '../../library/record-label';
 import {
   CliBlocked,

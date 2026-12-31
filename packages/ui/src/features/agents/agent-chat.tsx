@@ -24,14 +24,22 @@ import type {
   DeepAgentRunView,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { BRIEF_PARTS } from '../../decision-brief';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { pageColumn } from '../../page-column';
-import { SessionTaskList, useAgentTasks } from '../../session-task-list';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
-import type { Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import {
+  pageColumn,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../elements';
+import {
+  BRIEF_PARTS,
+  cn,
+  useAppPlatform,
+  useLogger,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { SessionTaskList, useAgentTasks } from '../../shared';
 import {
   FeedRuntimeProvider,
   useFeed,

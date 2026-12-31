@@ -21,7 +21,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from '../../dropdown-menu';
+} from '../../elements';
 
 import type { BlockEditor } from './block-editor';
 import {

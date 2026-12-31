@@ -13,9 +13,9 @@ import {
 import {
   changedFields,
   type ChangedField,
+  type LibraryTranslator,
   type RecordField,
-} from '../../record-changes';
-import type { LibraryTranslator } from '../../translators';
+} from '../../lib';
 
 /**
  * Rules of the web: pure decisions over data the caller has already

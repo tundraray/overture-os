@@ -12,14 +12,15 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { ApprovalActions, ApprovalCardSummary } from '../../../approval-card';
 import {
+  ApprovalActions,
+  ApprovalCardSummary,
   ErrorLine,
+  RowList,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../card-parts';
-import { RowList } from '../../../value-rows';
+} from '../../../elements';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { useFeedSelector } from '../feed/feed-context';
 

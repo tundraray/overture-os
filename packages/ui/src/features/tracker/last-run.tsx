@@ -7,11 +7,10 @@ import { useFormatter, useNow, useTranslations } from 'use-intl';
 import { describeApiError, messagePath } from '@overture-os/client';
 import { threadPath, type TrackerRun } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { ConversationStateLabel } from '../../conversation-state';
-import { formatTimeAgo } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { ShellLink } from '../../shell-link';
+import { ConversationStateLabel } from '../../elements';
+import { formatTimeAgo, useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { FoldedAnswer } from './folded-answer';
 import { RunProblem } from './run-problem';

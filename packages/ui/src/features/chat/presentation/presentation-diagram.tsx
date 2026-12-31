@@ -8,7 +8,7 @@ import {
   type PresentBlock,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
+import { useLogger } from '../../../lib';
 
 import { withoutExternalImages } from './diagram-source';
 

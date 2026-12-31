@@ -6,23 +6,20 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { documentPath, spacePath } from '@overture-os/client';
 import type { Document } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { BlockFieldRoom } from '../../documents/block-editor/block-field-room';
 import {
   isBeingWritten,
   isEditable,
   takesComments,
-} from '../../documents/document-access';
-import {
   useCopyText,
   useDocumentView,
   Writing,
   type DocumentView,
-} from '../../documents/document-view';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
+} from '../../documents';
+import { BlockFieldRoom } from '../../documents/block-editor';
+import { Button, PageContainer } from '../../elements';
+import { useAppPlatform } from '../../lib';
+import { useSpaceFilter } from '../../lib/shell';
+import { PageHeader } from '../../shared';
 
 import { saveDocumentText } from './item-actions';
 import { ItemHeaderActions, OwnerHeaderActions } from './item-header';

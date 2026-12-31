@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import { agentPageView, fixtureId } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../announcer-store';
+import { createAnnouncerStore } from '../../lib/announcer-store';
 import {
   render,
   screen,

@@ -12,7 +12,7 @@ import {
   recordSummary,
 } from '@overture-os/contracts/testing';
 
-import { changedFields } from '../../record-changes';
+import { changedFields } from '../../lib/record-changes';
 import { testTranslator } from '../../test-support';
 
 import {

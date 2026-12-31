@@ -7,7 +7,7 @@ import { useTranslations } from 'use-intl';
 
 import { describeApiError } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
+import { useLogger } from '../index';
 
 import { useShellServices } from './shell-services';
 

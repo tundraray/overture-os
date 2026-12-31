@@ -10,13 +10,9 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { LanguageSchema, type RecordSummary } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinDescription } from '../../builtin-name';
-import { Button } from '../../button';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { DropdownMenuTrigger } from '../../dropdown-menu';
-import { Skeleton } from '../../skeleton';
-import { cn } from '../../utils';
+import { Button, DropdownMenuTrigger, Skeleton } from '../../elements';
+import { builtinDescription, cn, useAppPlatform } from '../../lib';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { RecordLabel } from './record-label';
 

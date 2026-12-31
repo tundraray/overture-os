@@ -19,11 +19,10 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { useIsomorphicLayoutEffect } from '../../../use-isomorphic-layout-effect';
-import { useSecondsSince } from '../../../use-seconds-since';
-import { cn } from '../../../utils';
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn, useIsomorphicLayoutEffect, useSecondsSince } from '../../../lib';
 import { MarkdownText } from '../content/markdown-text';
 
 /** The row disclosure (foundations, Motion: 200 ms). */

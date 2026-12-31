@@ -2,7 +2,7 @@ import { useAuiState } from '@assistant-ui/react';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useMemo } from 'react';
 
-import { isClosedFence } from '../../../visualization-fence';
+import { isClosedFence } from '../../../lib';
 
 import { preprocessMath } from './markdown-text';
 

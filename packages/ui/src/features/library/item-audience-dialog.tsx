@@ -13,7 +13,6 @@ import {
   type Language,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
 import {
   Dialog,
   DialogContent,
@@ -21,10 +20,9 @@ import {
   DialogHeader,
   DialogTitle,
   FULL_SCREEN_DIALOG,
-} from '../../dialog';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { LibraryTranslator } from '../../translators';
-import { useResource } from '../../use-resource';
+} from '../../elements';
+import { useLogger, useResource, type LibraryTranslator } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { describeLibraryError } from './library-errors';
 import {

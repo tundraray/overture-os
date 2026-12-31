@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { BesideTabContext, useBesideOpener } from '../../lib/shell/beside-tab';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { TabError } from '../../panel-read';
-import { TabClosed } from '../../tab-state';
+import { TabClosed, TabError } from '../../elements';
+import {
+  BesideTabContext,
+  useBesideOpener,
+  useShellServices,
+} from '../../lib/shell';
 import { AgentFeedProvider } from '../chat/feed/agent-feed-provider';
 import { useFeedRetry, useFeedSelector } from '../chat/feed/feed-context';
 

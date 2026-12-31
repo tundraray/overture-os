@@ -14,7 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
+} from '../../elements';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
 
 export type StatusChoice = 'all' | ActivityStatus;

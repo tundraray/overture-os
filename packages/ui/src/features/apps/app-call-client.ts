@@ -12,7 +12,7 @@ import {
   type AppStoreOperation,
 } from '@overture-os/contracts';
 
-import type { AppLogger } from '../../app-platform';
+import type { AppLogger } from '../../lib';
 
 import type { CallLog } from './call-log';
 import { failedCall, succeededCall } from './call-outcome';

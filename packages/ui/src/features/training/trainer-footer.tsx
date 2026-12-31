@@ -4,12 +4,9 @@ import { SquareIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { trainingStatusKey } from '../../agent-status';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TrainerFooterProps } from '../../lib/shell/shell-slots';
+import { Button, trainingStatusKey } from '../../elements';
+import { focusShellTarget, useLogger } from '../../lib';
+import { useShellServices, type TrainerFooterProps } from '../../lib/shell';
 import { useFeed } from '../chat/feed/feed-context';
 import { ModelPicker } from '../chat/thread/model-picker';
 

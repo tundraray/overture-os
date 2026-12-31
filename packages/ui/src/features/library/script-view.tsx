@@ -5,9 +5,8 @@ import { useTranslations } from 'use-intl';
 
 import type { Script, SkillScript } from '@overture-os/contracts';
 
-import { CAPTION } from '../../documents/form-parts';
-import { CodeLines, DisclosureButton } from '../../script-toggle';
-import { cn } from '../../utils';
+import { CAPTION, CodeLines, DisclosureButton } from '../../elements';
+import { cn } from '../../lib';
 
 import { ScriptHead, scriptParts } from './agent-script-change';
 

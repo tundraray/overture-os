@@ -16,21 +16,33 @@ import { useStore } from 'zustand';
 import type { EditableDocument, ShownDocument } from '@overture-os/client';
 import type { Document } from '@overture-os/contracts';
 
-import { isNotFound } from '../admin-errors';
-import { useLogger, type AppLogger } from '../app-platform';
-import { Button } from '../button';
-import { useShellServices } from '../lib/shell/shell-services';
-import { useFollowUp } from '../lib/shell/use-follow-up';
-import { PanelReadError } from '../panel-read';
-import { TabReloadError } from '../tab-state';
-import { useCopyToClipboard } from '../use-copy-to-clipboard';
-import { useResource, type Resource } from '../use-resource';
+import {
+  Button,
+  PanelReadError,
+  TabReloadError,
+  useCopyToClipboard,
+} from '../elements';
+import {
+  isNotFound,
+  useLogger,
+  useResource,
+  type AppLogger,
+  type Resource,
+} from '../lib';
+import {
+  isHeld,
+  useFollowUp,
+  useShellServices,
+  type EditDraft,
+} from '../lib/shell';
 
-import type { BlockEditor } from './block-editor/block-editor';
-import { BlockEditorView } from './block-editor/block-editor-view';
-import { BlockFieldRoom } from './block-editor/block-field-room';
-import { BLOCK_KIND_NAMES } from './block-editor/block-kinds';
-import { TouchToolbar } from './block-editor/touch-toolbar';
+import {
+  BLOCK_KIND_NAMES,
+  BlockFieldRoom,
+  TouchToolbar,
+  type BlockEditor,
+} from './block-editor';
+import { BlockEditorView } from './block-editor-view';
 import { isEditable, isReadOnly, takesComments } from './document-access';
 import { DocumentEditor, type LostAccess } from './document-editor';
 import {
@@ -45,8 +57,6 @@ import {
   type HistoryView,
   type VersionMode,
 } from './document-versions';
-import type { EditDraft } from './edit-drafts';
-import { isHeld } from './leave-guard';
 
 /** From this width of the document the comments stand in a column beside the text. */
 const COLUMN_FROM_PX = 880;

@@ -12,9 +12,8 @@ import {
   type RecordKind,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { callTime } from '../../../tool-outcome';
+import { callTime, useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** Values outside the built contract, each warned about once per page. */
 const warnedValues = new Set<string>();

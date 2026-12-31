@@ -13,10 +13,9 @@ import {
   type MentionRef,
 } from '@overture-os/contracts';
 
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { useAccess, useShellServices } from '../../../lib/shell/shell-services';
-import { MessagePillsView } from '../../../mention-pill';
-import { ShellLink } from '../../../shell-link';
+import { MessagePillsView } from '../../../elements';
+import { useAccess, useBesideTab, useShellServices } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 
 const MessageMentionsSchema = z.array(
   z.object({

@@ -4,8 +4,8 @@ import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import type { FC } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { FenceCaption } from '../../../fence-caption';
-import { fenceTitle } from '../../../visualization-fence';
+import { FenceCaption } from '../../../elements';
+import { fenceTitle } from '../../../lib';
 import { PlainCodeBlock } from '../content/markdown-text';
 import { useFenceInText } from '../content/use-fence-in-text';
 

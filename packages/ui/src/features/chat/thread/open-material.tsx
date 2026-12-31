@@ -12,10 +12,8 @@ import {
   type SeedTarget,
 } from '@overture-os/client';
 
-import { Chip } from '../../../chip';
-import { fileKindIcon } from '../../../conversation-file';
-import { isHeld } from '../../../documents/leave-guard';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { Chip, fileKindIcon } from '../../../elements';
+import { isHeld, useShellServices } from '../../../lib/shell';
 
 /** The document or file of the panel that the field of `target` offers to send. */
 export function useOpenMaterial(target: SeedTarget): OpenMaterial | null {

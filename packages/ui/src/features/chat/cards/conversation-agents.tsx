@@ -8,23 +8,25 @@ import { useTranslations } from 'use-intl';
 import type { RunningScript } from '@overture-os/client';
 import type { AgentNode } from '@overture-os/contracts';
 
-import { agentStatusGlyph } from '../../../agent-status';
-import { AgentTreeSection } from '../../../agent-tree';
-import { useLogger } from '../../../app-platform';
-import { Button } from '../../../button';
-import { focusShellTarget } from '../../../focus';
-import { formatRunMinutes } from '../../../formats';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { prefersReducedMotion } from '../../../motion';
-import { StatusGlyph } from '../../../status-glyph';
 import {
+  agentStatusGlyph,
+  Button,
+  StatusGlyph,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../../tooltip';
-import { useSecondsSince } from '../../../use-seconds-since';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import {
+  cn,
+  focusShellTarget,
+  formatRunMinutes,
+  prefersReducedMotion,
+  useLogger,
+  useSecondsSince,
+} from '../../../lib';
+import { useComposerFocusTarget } from '../../../lib/shell';
+import { AgentTreeSection } from '../../../shared';
 import { useFeed, useOpenAgent } from '../feed/feed-context';
 
 /** A script that ended dissolves in 150 ms. */

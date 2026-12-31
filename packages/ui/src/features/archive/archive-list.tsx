@@ -6,10 +6,8 @@ import { useTranslations } from 'use-intl';
 import type { SearchState, SearchStore } from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 
-import { ReadError } from '../../read-error';
-import { ShowMoreButton } from '../../show-more-button';
-import { Skeleton } from '../../skeleton';
-import type { PagedResource } from '../../use-resource';
+import { ReadError, ShowMoreButton, Skeleton } from '../../elements';
+import type { PagedResource } from '../../lib';
 
 import { ARCHIVE_LINK_SELECTOR } from './archive-row';
 

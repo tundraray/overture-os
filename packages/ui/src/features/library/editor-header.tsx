@@ -14,14 +14,15 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { Button, buttonVariants } from '../../button';
 import {
+  Button,
+  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { ShellLink } from '../../shell-link';
+} from '../../elements';
+import { builtinName } from '../../lib';
+import { ShellLink } from '../../shared';
 
 import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';

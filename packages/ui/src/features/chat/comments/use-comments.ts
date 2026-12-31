@@ -14,14 +14,21 @@ import {
   type DocumentComment,
 } from '@overture-os/contracts';
 
-import type { AnnouncementKey } from '../../../announcer-store';
-import { useLogger } from '../../../app-platform';
-import type { CommentPhrase } from '../../../documents/block-editor/comment-marks';
-import type { CommentPlace } from '../../../documents/comment-place';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useReloadOnReconnect } from '../../../lib/shell/use-reload-on-reconnect';
-import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
-import { useResource, type Resource } from '../../../use-resource';
+import type {
+  CommentPhrase,
+  CommentPlace,
+} from '../../../documents/block-editor';
+import {
+  useLogger,
+  useResource,
+  type AnnouncementKey,
+  type Resource,
+} from '../../../lib';
+import {
+  useReloadOnReconnect,
+  useReloadOnThreadChange,
+  useShellServices,
+} from '../../../lib/shell';
 
 export type CommentsFilter = 'open' | 'resolved';
 

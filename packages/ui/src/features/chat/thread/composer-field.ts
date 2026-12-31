@@ -18,10 +18,13 @@ import {
   type SendFailure,
 } from '@overture-os/client';
 
-import { useBesideTab } from '../../../lib/shell/beside-tab';
-import { mainItemOf, selectMainItem } from '../../../lib/shell/main-thread';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { sendRefusalText } from '../../../send-refusal';
+import {
+  mainItemOf,
+  selectMainItem,
+  useBesideTab,
+  useShellServices,
+} from '../../../lib/shell';
+import { sendRefusalText } from '../../../shared';
 import { isFolderError, PlaceError } from '../cli/cli-place';
 import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';

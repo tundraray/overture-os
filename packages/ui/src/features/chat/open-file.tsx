@@ -6,8 +6,8 @@ import { useTranslations } from 'use-intl';
 import { describeApiError } from '@overture-os/client';
 import type { FileKind, FileSummary } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
+import { useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { useOpenTab } from './feed/feed-context';
 

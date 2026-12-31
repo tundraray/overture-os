@@ -8,21 +8,26 @@ import { useStore } from 'zustand';
 import { appPath, recordPath } from '@overture-os/client';
 import type { PluginActions } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useLogger, type AppLogger } from '../../app-platform';
-import { buttonVariants } from '../../button';
-import { focusShellTarget } from '../../focus';
 import {
-  useShellServices,
-  type ShellServices,
-} from '../../lib/shell/shell-services';
-import { pluginName } from '../../plugin-action';
-import { ShellLink } from '../../shell-link';
-import { isMobileViewport } from '../../sidebar';
-import { TabLoading, TabState } from '../../tab-state';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import type { Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  buttonVariants,
+  isMobileViewport,
+  TabLoading,
+  TabState,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../elements';
+import {
+  cn,
+  focusShellTarget,
+  isNotFound,
+  pluginName,
+  useLogger,
+  type AppLogger,
+  type Resource,
+} from '../../lib';
+import { useShellServices, type ShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import { AppRead, type AppRecord } from './app-read';
 import type { ToChat, ToField } from './app-screen-context';

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 
 import type { PresentBlock } from '@overture-os/contracts';
 
-import { cn } from '../../../utils';
+import { cn } from '../../../lib';
 
 import { STATUS_TONE } from './presentation-tone';
 

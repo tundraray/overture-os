@@ -9,17 +9,16 @@ import { useStore } from 'zustand';
 import { fileContentUrl, WORKSPACE_ID } from '@overture-os/client';
 import { FileSummarySchema, type FileSummary } from '@overture-os/contracts';
 
-import { FileDownload } from '../../conversation-file';
-import { ConversationFileRow } from '../../conversation-files';
-import { formatFileSize } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
 import {
+  ConversationFileRow,
+  FileDownload,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../tooltip';
-import { cn } from '../../utils';
+} from '../../elements';
+import { cn, formatFileSize } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { useOpenFile } from './open-file';
 

@@ -31,37 +31,40 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { FormWarning } from '../../admin-form';
-import { AppLink, useLogger } from '../../app-platform';
-import { builtinDescription, builtinName } from '../../builtin-name';
-import { Button, buttonVariants } from '../../button';
 import {
+  Button,
+  buttonVariants,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { CAPTION } from '../../documents/form-parts';
-import {
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { FormError } from '../../form-feedback';
-import { formatDay } from '../../formats';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { PageHeader } from '../../page-header';
-import { SavingSwitch } from '../../saving-switch';
-import { failedText } from '../../server-text';
-import { ShellLink } from '../../shell-link';
-import { StateBadge } from '../../state-badge';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  FormError,
+  FormWarning,
+  Input,
+  SavingSwitch,
+  StateBadge,
+} from '../../elements';
+import {
+  AppLink,
+  builtinDescription,
+  builtinName,
+  cn,
+  failedText,
+  formatDay,
+  useLogger,
+  useResource,
+} from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, RECORD_KIND_ICON, ShellLink } from '../../shared';
 
 import { validateRecordText } from './agent-fields';
 import { CliProgram } from './cli-program';

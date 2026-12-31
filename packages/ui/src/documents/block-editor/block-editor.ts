@@ -47,12 +47,12 @@ import {
 } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import type { AppLogger } from '../../app-platform';
-import { matchShortcut } from '../../keyboard-shortcuts';
 import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
-} from '../../markdown-classes';
+  matchShortcut,
+  type AppLogger,
+} from '../../lib';
 
 import { assembleMarkdown } from './assemble-markdown';
 import { readVerbatim } from './block-kinds';

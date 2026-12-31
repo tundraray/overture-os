@@ -1,4 +1,4 @@
-import type { AppLogger } from '../../app-platform';
+import type { AppLogger } from '../index';
 
 /**
  * Puts the full address of an in-app `path` on the clipboard. A failure is logged and answers false: the caller shows

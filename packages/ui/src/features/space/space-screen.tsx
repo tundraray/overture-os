@@ -12,16 +12,15 @@ import {
   type SpaceItem,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { Button } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { Segments } from '../../segments';
-import { usePagedResource } from '../../use-resource';
+import { Button, PageContainer, Segments } from '../../elements';
+import { useAppPlatform, usePagedResource } from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader } from '../../shared';
 import { CardGrid } from '../library/record-card';
 import { LoadingGroups, RecordGroup } from '../library/record-group';
 import { useInChat } from '../library/use-in-chat';

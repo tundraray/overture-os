@@ -1,6 +1,6 @@
 import type { CurrentUser } from '@overture-os/contracts';
 
-import type { TourStepName } from '../../lib/shell/tour-step';
+import type { TourStepName } from '../../lib/shell';
 
 /**
  * The tour's steps in order; each name is the `data-tour` anchor of its element and the key of its title and text under

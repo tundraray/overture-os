@@ -12,18 +12,21 @@ import {
   type ThreadListItem,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { ConversationStateGlyph } from '../../conversation-state';
-import { formatListTime } from '../../formats';
-import { nearestSurvivingKey } from '../../history-focus';
-import { useAccess, useShellServices } from '../../lib/shell/shell-services';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { PageContainer } from '../../page-container';
-import { ReadError } from '../../read-error';
-import { ShellLink } from '../../shell-link';
-import { ShowMoreButton } from '../../show-more-button';
-import { Skeleton } from '../../skeleton';
-import { useNow } from '../../use-now';
+import {
+  Button,
+  ConversationStateGlyph,
+  PageContainer,
+  ReadError,
+  ShowMoreButton,
+  Skeleton,
+} from '../../elements';
+import { formatListTime, nearestSurvivingKey, useNow } from '../../lib';
+import {
+  useAccess,
+  useConversationName,
+  useShellServices,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 /** The groups of the centre in screen order. */
 const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;

@@ -2,10 +2,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
-import {
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '../../visualization-fence';
+import { INLINE_VIS_LANGUAGE, MERMAID_LANGUAGE } from '../../lib';
 
 /** The kinds of a text block, in the order of the menu that turns one into another. */
 export const TEXT_KINDS = [

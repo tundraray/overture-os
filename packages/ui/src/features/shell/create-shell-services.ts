@@ -57,19 +57,19 @@ import {
   announcerWhile,
   createAnnouncerStore,
   type AnnouncerStore,
-} from '../../announcer-store';
-import type { AppLogger } from '../../app-platform';
-import { createEditDrafts } from '../../documents/edit-drafts';
-import { createLeaveGuard } from '../../documents/leave-guard';
-import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
-import type { NotificationsStore } from '../../lib/shell/notifications';
-import type {
-  Handoff,
-  HandoffState,
-  ShellServices,
-  ThreadFeeds,
-} from '../../lib/shell/shell-services';
-import type { ShellSections } from '../../lib/shell/shell-slots';
+  type AppLogger,
+} from '../../lib';
+import {
+  createEditDrafts,
+  createLeaveGuard,
+  noteThreadMessageAccepted,
+  type Handoff,
+  type HandoffState,
+  type NotificationsStore,
+  type ShellSections,
+  type ShellServices,
+  type ThreadFeeds,
+} from '../../lib/shell';
 import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
 
 import { createShellSlots } from './shell-slots';

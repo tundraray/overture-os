@@ -12,18 +12,16 @@ import {
 } from '@overture-os/client';
 import { threadPath, type SpaceItem } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { fileKindIcon } from '../../conversation-file';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { formatFileSize, formatListTime } from '../../formats';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { ShellLink } from '../../shell-link';
-import { StateBadge } from '../../state-badge';
+  fileKindIcon,
+  StateBadge,
+} from '../../elements';
+import { formatFileSize, formatListTime, useAppPlatform } from '../../lib';
+import { useSpaceFilter } from '../../lib/shell';
+import { RECORD_KIND_ICON, ShellLink } from '../../shared';
 import { useAppOwnerActions, type OwnApp } from '../apps/app-owner-actions';
 import { useFileDownload } from '../chat/open-file';
 import { GridCard, MenuTrigger } from '../library/record-card';

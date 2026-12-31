@@ -24,12 +24,15 @@ import {
 } from '@overture-os/client';
 import { toToolChoice, type ForkRequest } from '@overture-os/contracts';
 
-import { FILE_LINE_CLASS } from '../../../attachment-row';
-import { Button } from '../../../button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { FieldPill, mentionKey } from '../../../mention-pill';
-import { Textarea } from '../../../textarea';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
+import {
+  Button,
+  FieldPill,
+  FILE_LINE_CLASS,
+  mentionKey,
+  Textarea,
+  TooltipIconButton,
+} from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 import { useMessageFiles } from '../conversation-file';
 import { useFeedSelector } from '../feed/feed-context';
 

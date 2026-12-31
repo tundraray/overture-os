@@ -19,19 +19,16 @@ import {
 } from '@overture-os/client';
 import { threadPath, type ConversationMatch } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { SEARCH_RESULT_ATTRIBUTE, SearchResult } from '../../search-result';
-import { ShellLink } from '../../shell-link';
-import { useSidebar } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { isFinePointer } from '../../use-media-query';
-import { useNow } from '../../use-now';
+import { Button, Input, Skeleton, useSidebar } from '../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  THREAD_LINK_ATTRIBUTE,
+  useLogger,
+  useNow,
+} from '../../lib';
+import { useShellServices, useShownSearch } from '../../lib/shell';
+import { SEARCH_RESULT_ATTRIBUTE, SearchResult, ShellLink } from '../../shared';
 
 const SEARCH_RESULT_SELECTOR = `[${SEARCH_RESULT_ATTRIBUTE}]`;
 

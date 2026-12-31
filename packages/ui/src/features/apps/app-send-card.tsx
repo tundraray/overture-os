@@ -3,11 +3,14 @@
 import { useEffect, useRef } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { AgentStatus } from '../../agent-status';
-import { ApprovalButton } from '../../approval-card';
-import { ErrorLine, useDecisionSend } from '../../card-parts';
-import { formatListTime } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
+import {
+  AgentStatus,
+  ApprovalButton,
+  ErrorLine,
+  useDecisionSend,
+} from '../../elements';
+import { formatListTime } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 import { RecordSource } from '../library/record-label';
 
 import type { AppRecord } from './app-read';

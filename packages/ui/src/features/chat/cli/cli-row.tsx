@@ -12,15 +12,18 @@ import {
   type Form,
 } from '@overture-os/contracts';
 
-import { CLI_COMMANDS } from '../../../cli-commands';
-import { CopyTextButton } from '../../../copy-text-button';
-import { CutLine, FolderResultView } from '../../../folder-result-view';
-import { PlanCompact } from '../../../plan';
-import { codeRow } from '../../../project-folder-call';
-import { field } from '../../../tool-outcome';
-import { parsedResult, ReasonParagraph } from '../../../tool-reason';
-import { flatRows, type ValueRow } from '../../../value-row-format';
-import { RowList, ValueRows } from '../../../value-rows';
+import {
+  codeRow,
+  CutLine,
+  FolderResultView,
+  parsedResult,
+  PlanCompact,
+  ReasonParagraph,
+  RowList,
+  ValueRows,
+} from '../../../elements';
+import { CLI_COMMANDS, field, flatRows, type ValueRow } from '../../../lib';
+import { CopyTextButton } from '../../../shared';
 import { QuestionReceipt } from '../cards/question-receipt';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { ReasoningBody, ReasoningRoot } from '../thread/reasoning.aui';

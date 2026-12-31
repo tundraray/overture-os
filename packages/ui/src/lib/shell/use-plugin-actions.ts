@@ -3,7 +3,7 @@
 import { pluginActionsApi } from '@overture-os/client';
 import type { PluginActions } from '@overture-os/contracts';
 
-import { useResource, type Resource } from '../../use-resource';
+import { useResource, type Resource } from '../index';
 
 import { useReloadOnReconnect } from './use-reload-on-reconnect';
 

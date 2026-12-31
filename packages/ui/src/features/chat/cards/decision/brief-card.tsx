@@ -11,21 +11,21 @@ import { useTranslations } from 'use-intl';
 
 import type { DecisionRequest } from '@overture-os/contracts';
 
-import { ApprovalButton } from '../../../../approval-card';
 import {
+  ApprovalButton,
+  Textarea,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../../card-parts';
+} from '../../../../elements';
 import {
   BRIEF_PARTS,
   briefOf,
   pickText,
   type BriefField,
   type BriefText,
-} from '../../../../decision-brief';
-import { Textarea } from '../../../../textarea';
+} from '../../../../lib';
 
 import { ActionCard } from './action-card';
 import { BriefRecordLabel, SelfLearningNote } from './decision-brief';

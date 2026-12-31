@@ -6,10 +6,9 @@ import { useTranslations } from 'use-intl';
 import { feedThreadIdOf } from '@overture-os/client';
 import { McpConnectCardSchema } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import type { WaitingCardProps } from '../../../card-parts';
-import { ConnectCardView } from '../../../connect-card';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { ConnectCardView, type WaitingCardProps } from '../../../elements';
+import { useAppPlatform, useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { OriginLabel } from './origin-label';

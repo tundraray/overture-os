@@ -6,23 +6,23 @@ import { useLocale, useTranslations } from 'use-intl';
 import { spacePath } from '@overture-os/client';
 import { LanguageSchema } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { Button } from '../../button';
 import {
+  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { Skeleton } from '../../skeleton';
-import { ThreadNotice } from '../../thread-notice';
-import type { Resource } from '../../use-resource';
+  PageContainer,
+  Skeleton,
+} from '../../elements';
+import { isNotFound, type Resource } from '../../lib';
+import {
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellActions,
+  useShellServices,
+  useSpaceFilter,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 import { MenuTrigger } from '../library/record-card';
 import { RecordLabelRest } from '../library/record-label';
 import { RollbackRecordDialog } from '../library/rollback-record-dialog';

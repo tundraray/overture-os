@@ -10,7 +10,7 @@ import {
   type FormField,
 } from '@overture-os/contracts';
 
-import type { Formatter } from '../formats';
+import type { Formatter } from '../lib';
 
 /**
  * A form date by the language's rules, the month a word (foundations.md, Language & Formats): «15 дек. 2026 г.», with

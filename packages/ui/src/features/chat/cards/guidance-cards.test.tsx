@@ -12,7 +12,7 @@ import {
 } from '@overture-os/contracts';
 import { confirmation } from '@overture-os/contracts/testing';
 
-import { WaitingFrameContext } from '../../../card-parts';
+import { WaitingFrameContext } from '../../../elements/card-parts';
 import {
   fireEvent,
   render,

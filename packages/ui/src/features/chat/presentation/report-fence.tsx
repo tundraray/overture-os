@@ -5,7 +5,7 @@ import type { FC } from 'react';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
-import { jsonOf } from '../../../documents/report-fence-title';
+import { jsonOf } from '../../../documents';
 import { PlainCodeBlock } from '../content/markdown-text';
 
 import { reportSpec } from './presentation-spec';

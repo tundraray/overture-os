@@ -22,15 +22,22 @@ import {
 } from '@overture-os/client';
 import type { McpConnection } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button, buttonVariants } from '../../button';
-import { settingsHeading } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Skeleton } from '../../skeleton';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
-import { TokenField } from '../../token-field';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+import {
+  Button,
+  buttonVariants,
+  Skeleton,
+  StateBadge,
+  TokenField,
+  type StateBadgeState,
+} from '../../elements';
+import {
+  cn,
+  settingsHeading,
+  useAppPlatform,
+  useLogger,
+  useResource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 type Load =
   | { status: 'loading' }

@@ -4,8 +4,7 @@ import type { FC } from 'react';
 
 import type { SeedTarget } from '@overture-os/client';
 
-import { ChatMeter } from '../../../conversation-meter';
-import { Skeleton } from '../../../skeleton';
+import { ChatMeter, Skeleton } from '../../../elements';
 import { useFeedSelector } from '../feed/feed-context';
 import { pickerPlace } from '../model-choice';
 

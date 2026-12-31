@@ -9,9 +9,9 @@ import {
   type Assessment,
 } from '@overture-os/contracts';
 
-import { DisclosureButton } from '../../script-toggle';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
 import {
+  DisclosureButton,
+  StateBadge,
   Table,
   TableBody,
   TableCaption,
@@ -19,8 +19,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '../../table';
-import { cn } from '../../utils';
+  type StateBadgeState,
+} from '../../elements';
+import { cn } from '../../lib';
 import { useOpenAgent } from '../chat/feed/feed-context';
 
 /** The outcome the caller decided for the answer; `null` — the answer still waits for its assessment. */

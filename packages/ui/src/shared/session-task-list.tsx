@@ -1,0 +1,284 @@
+'use client';
+
+import { ArrowUpRight, ListTodo } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import type {
+  AgentTasksView,
+  DelegationStatus,
+  DelegationView,
+} from '@overture-os/contracts';
+
+import {
+  Button,
+  DelegationStatusGlyph,
+  PlanCompact,
+  Skeleton,
+} from '../elements';
+import { cn, useResource, type Resource } from '../lib';
+import {
+  usePlanTodos,
+  useReloadOnThreadChange,
+  useShellServices,
+} from '../lib/shell';
+
+import type { OpenAgent } from './subagent-row';
+
+/** Skeleton rows of the loading state and their widths. */
+const SKELETON_ROWS = ['w-11/12', 'w-3/4', 'w-5/6', 'w-2/3', 'w-4/5', 'w-1/2'];
+
+/** The list of a session that has none yet: a conversation before its root is known. */
+const NO_TASKS: AgentTasksView = { tasks: [], delegations: [] };
+
+/** The summary's order of statuses. */
+const SUMMARY_ORDER: readonly DelegationStatus[] = [
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+];
+
+/** The widest subagent column. */
+const SUBAGENT_COLUMN_MAX = '10rem';
+
+/**
+ * A session's tasks and delegations (`GET /api/agents/:agentId/tasks`), read on open and again on every live change
+ * of its conversation: new rows and statuses show without a reload. A null
+ * `agentId` — the session is not known yet — reads as an empty list without a request.
+ */
+export function useAgentTasks(
+  agentId: string | null,
+  threadId: string | null,
+): Resource<AgentTasksView> {
+  const { apiClient } = useShellServices();
+
+  const tasks = useResource(
+    () =>
+      agentId === null
+        ? Promise.resolve(NO_TASKS)
+        : apiClient.getAgentTasks(agentId),
+    agentId ?? '',
+    'agents',
+  );
+
+  useReloadOnThreadChange(agentId === null ? null : threadId, tasks.reload);
+  return tasks;
+}
+
+/**
+ * «panel» — the diagram panel: the conversation's tasks only, always by the narrow rules; «page» — the plan in a deep
+ * agent's chat: its tasks and, under them, its delegations. `awaitingAgents` — the subagents waiting for a decision,
+ * from the agent tree: the route's row lacks it; `onOpenAgent` opens a delegation's subagent.
+ */
+export type SessionTaskListProps = { tasks: Resource<AgentTasksView> } & (
+  | { layout: 'panel' }
+  | {
+      layout: 'page';
+      awaitingAgents: ReadonlySet<string>;
+      onOpenAgent: OpenAgent;
+    }
+);
+
+/**
+ * The task list: the tasks variant — one session's tasks, all of them, drawn by the plan element; on the page, variant
+ * "Delegations" under it. Read-only: the agent keeps the list, the user asks the chat to change it.
+ */
+export function SessionTaskList(props: SessionTaskListProps) {
+  const { tasks } = props;
+  const t = useTranslations('agents.tasks');
+  const planTodos = usePlanTodos();
+
+  if (tasks.status === 'loading') return <TaskListSkeleton />;
+  if (tasks.status === 'error' || tasks.data === undefined) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-foreground text-ui">{t('loadError')}</p>
+        <Button variant="outline" size="sm" onClick={tasks.reload}>
+          {t('retry')}
+        </Button>
+      </div>
+    );
+  }
+
+  const items = tasks.data.tasks;
+  const delegations = props.layout === 'page' ? tasks.data.delegations : [];
+  if (items.length === 0 && delegations.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 p-6 text-center">
+        <ListTodo aria-hidden className="text-muted-foreground size-6" />
+        <h3 className="text-foreground text-heading font-semibold">
+          {t('emptyTitle')}
+        </h3>
+        <p className="text-muted-foreground max-w-xs text-body">
+          {t('emptyHint')}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="@container flex flex-col">
+      {items.length > 0 && (
+        <PlanCompact todos={planTodos(items)} maxVisibleTodos={items.length} />
+      )}
+      {props.layout === 'page' && delegations.length > 0 && (
+        <DelegationSection
+          delegations={delegations}
+          awaitingAgents={props.awaitingAgents}
+          onOpenAgent={props.onOpenAgent}
+        />
+      )}
+    </div>
+  );
+}
+
+type DelegationSectionProps = {
+  delegations: readonly DelegationView[];
+  awaitingAgents: ReadonlySet<string>;
+  onOpenAgent: OpenAgent;
+};
+
+/**
+ * The delegations variant: the heading with the count, the summary of non-zero statuses, then one row per subagent or
+ * list item in the route's order.
+ */
+function DelegationSection({
+  delegations,
+  awaitingAgents,
+  onOpenAgent,
+}: DelegationSectionProps) {
+  const t = useTranslations('agents.delegations');
+
+  const summary = SUMMARY_ORDER.map((status) => ({
+    status,
+    count: delegations.filter((delegation) => delegation.status === status)
+      .length,
+  }))
+    .filter(({ count }) => count > 0)
+    .map(({ status, count }) => t(`summary.${status}`, { count }))
+    .join(' · ');
+
+  // The subagent column is as wide as the longest name, up to 160 px.
+  const longestName = Math.max(
+    ...delegations.map((delegation) => delegation.subagent.length),
+  );
+
+  const subagentWidth = `min(${SUBAGENT_COLUMN_MAX}, ${longestName + 1}ch)`;
+
+  return (
+    <section className="flex flex-col pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-1 pb-1">
+        <h3 className="text-foreground text-heading font-semibold">
+          {t('title', { count: delegations.length })}
+        </h3>
+        <p className="text-muted-foreground text-caption leading-5">
+          {summary}
+        </p>
+      </div>
+      <ul
+        aria-label={t('listLabel')}
+        className="divide-border flex flex-col divide-y"
+        style={{ ['--subagent-width' as string]: subagentWidth }}
+      >
+        {delegations.map((delegation, index) => (
+          <DelegationRow
+            // A delegation has no id of its own: the route's order is stable, and a subagent runs one item.
+            key={`${delegation.agentId}-${index}`}
+            delegation={delegation}
+            awaiting={
+              delegation.status === 'running' &&
+              awaitingAgents.has(delegation.agentId)
+            }
+            onOpen={onOpenAgent}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * One delegation: status icon, subagent and item, then the status in words with the start of the answer or the
+ * failure's reason. The whole row opens the subagent's chat.
+ */
+function DelegationRow({
+  delegation,
+  awaiting,
+  onOpen,
+}: {
+  delegation: DelegationView;
+  awaiting: boolean;
+  onOpen: OpenAgent;
+}) {
+  const t = useTranslations('agents.delegations');
+  const tAgents = useTranslations('agents');
+
+  const status = awaiting
+    ? tAgents('status.awaiting_confirmation')
+    : tAgents(`delegationStatus.${delegation.status}`);
+
+  const outcome =
+    delegation.status === 'completed'
+      ? delegation.answer
+      : delegation.status === 'failed'
+        ? delegation.reason
+        : null;
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={(event) =>
+          onOpen(
+            { agentId: delegation.agentId, name: delegation.item },
+            event.currentTarget,
+          )
+        }
+        aria-label={t('rowLabel', {
+          subagent: delegation.subagent,
+          item: delegation.item,
+          status,
+        })}
+        className="grid w-full grid-cols-[1rem_var(--subagent-width)_minmax(0,1fr)_1.25rem] items-center gap-x-2 rounded-md px-1 py-1 text-left focus-inset hover:bg-state-hover touch:min-h-10"
+      >
+        <DelegationStatusGlyph status={delegation.status} awaiting={awaiting} />
+        <span className="text-foreground min-w-0 truncate text-ui font-medium">
+          {delegation.subagent}
+        </span>
+        <span className="text-foreground min-w-0 truncate text-ui">
+          {delegation.item}
+        </span>
+        <span className="col-start-4 row-start-1 flex size-5 items-center justify-center justify-self-end">
+          <ArrowUpRight
+            aria-hidden
+            className="text-muted-foreground size-3.5"
+          />
+        </span>
+        <span
+          className={cn(
+            'text-muted-foreground col-start-3 row-start-2 min-w-0 text-caption',
+            delegation.status === 'completed'
+              ? 'line-clamp-2 wrap-break-word'
+              : 'truncate',
+          )}
+        >
+          {outcome === null ? status : `${status} · ${outcome}`}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Loading: six 32 px rows of different widths. */
+function TaskListSkeleton() {
+  const t = useTranslations('agents.tasks');
+  return (
+    <div role="status" aria-label={t('loading')} className="flex flex-col">
+      {SKELETON_ROWS.map((width) => (
+        <div key={width} className="flex h-8 items-center">
+          <Skeleton className={cn('h-4', width)} />
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -10,17 +10,16 @@ import {
   type ChipRecord,
 } from '@overture-os/contracts';
 
-import { Button } from '../../../button';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
-import { textField } from '../../../tool-outcome';
 import {
+  Button,
   ReasonParagraph,
   refusalOf,
   refusalReasonOf,
   refusedModel,
-} from '../../../tool-reason';
-import { cn } from '../../../utils';
+} from '../../../elements';
+import { cn, textField } from '../../../lib';
+import { useIsAssistant } from '../../../lib/shell';
+import { ShellLink } from '../../../shared';
 import {
   describeRefusal,
   type RefusalText,

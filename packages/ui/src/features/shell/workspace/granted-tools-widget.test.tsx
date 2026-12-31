@@ -5,7 +5,7 @@ import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
 import { conversationView } from '@overture-os/contracts/testing';
 
-import { createAnnouncerStore } from '../../../announcer-store';
+import { createAnnouncerStore } from '../../../lib/announcer-store';
 import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
   createTestShellServices,

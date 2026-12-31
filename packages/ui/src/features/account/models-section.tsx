@@ -11,14 +11,15 @@ import {
   type MyModels,
 } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { settingsHeading } from '../../focus';
-import { formatMonth, formatQuota, utcMonthOf } from '../../formats';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useIsMobile } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { StateBadge } from '../../state-badge';
-import { useResource } from '../../use-resource';
+import { Button, Skeleton, StateBadge, useIsMobile } from '../../elements';
+import {
+  formatMonth,
+  formatQuota,
+  settingsHeading,
+  useResource,
+  utcMonthOf,
+} from '../../lib';
+import { useReloadOnReconnect } from '../../lib/shell';
 
 const EMPTY_VALUE = '—';
 

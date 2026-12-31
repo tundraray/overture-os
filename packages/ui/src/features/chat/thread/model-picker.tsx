@@ -5,10 +5,10 @@ import { useStore } from 'zustand';
 
 import { isBusy, models, type SeedTarget } from '@overture-os/client';
 
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../model-picker';
-import { modelChoiceFailureText } from '../../../send-refusal';
-import { useResource } from '../../../use-resource';
+import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../elements';
+import { useResource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import { modelChoiceFailureText } from '../../../shared';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { pickerPlace } from '../model-choice';
 

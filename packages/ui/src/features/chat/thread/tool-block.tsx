@@ -23,48 +23,51 @@ import {
   type ProcedureCallView,
 } from '@overture-os/contracts';
 
-import { AppLink } from '../../../app-platform';
-import { diffFileEdit, type LineDiff } from '../../../documents/line-diff';
-import { DiffSummary, FileEdit } from '../../../documents/text-diff';
-import { FolderResultView } from '../../../folder-result-view';
-import { hasMessage } from '../../../has-message';
-import { pluginName } from '../../../plugin-action';
+import {
+  diffFileEdit,
+  DiffSummary,
+  FileEdit,
+  type LineDiff,
+} from '../../../documents';
 import {
   codeRow,
   commandOf,
+  DETAIL_BLOCK_CLASS,
+  FadeSlot,
   fileEditOf,
   folderResultOf,
-} from '../../../project-folder-call';
-import { NO_RUN_VALUE, runCodeView } from '../../../run-code';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { SourceChips } from '../../../source-link';
-import { FadeSlot, StatusGlyph } from '../../../status-glyph';
-import {
-  DETAIL_BLOCK_CLASS,
-  TIMELINE_ROW_CLASS,
-  TimelineChevron,
-} from '../../../timeline-row';
-import {
-  callTime,
-  connectServerOf,
-  field,
-  MemoryArgsSchema,
-  notepadTitle,
-  OUTCOME_LOOK,
-  outcomeOf,
-  RecordedSchema,
-  textField,
-  toolCallNaming,
-  type CallOutcome,
-} from '../../../tool-outcome';
-import {
+  FolderResultView,
   parsedResult,
   reasonLine,
   ReasonParagraph,
-} from '../../../tool-reason';
-import { cn } from '../../../utils';
-import { flatRows, valueRows } from '../../../value-row-format';
-import { ValueRows } from '../../../value-rows';
+  SourceChips,
+  StatusGlyph,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+  ValueRows,
+} from '../../../elements';
+import {
+  AppLink,
+  callTime,
+  cn,
+  connectServerOf,
+  field,
+  flatRows,
+  hasMessage,
+  MemoryArgsSchema,
+  NO_RUN_VALUE,
+  notepadTitle,
+  OUTCOME_LOOK,
+  outcomeOf,
+  pluginName,
+  RecordedSchema,
+  runCodeView,
+  textField,
+  toolCallNaming,
+  valueRows,
+  type CallOutcome,
+} from '../../../lib';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { toolSourceOf } from '../content/source-link';
 import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
 

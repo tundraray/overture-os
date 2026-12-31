@@ -28,21 +28,27 @@ import {
   type ThreadDocumentsView,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { agentDescription } from '../../../builtin-name';
-import { fileKindIcon } from '../../../conversation-file';
-import { isHeld } from '../../../documents/leave-guard';
-import { focusShellTarget } from '../../../focus';
-import { formatListTime } from '../../../formats';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { pluginName } from '../../../plugin-action';
-import { SessionTaskList } from '../../../session-task-list';
-import { useKeyboardInset } from '../../../use-keyboard-inset';
-import type { Resource } from '../../../use-resource';
-import { selectedPillElement } from '../../../workspace-panel';
-import { WorkspaceTabs } from '../../../workspace-tabs';
+import {
+  fileKindIcon,
+  selectedPillElement,
+  WorkspaceTabs,
+} from '../../../elements';
+import {
+  agentDescription,
+  focusShellTarget,
+  formatListTime,
+  pluginName,
+  useKeyboardInset,
+  useLogger,
+  type Resource,
+} from '../../../lib';
+import {
+  isHeld,
+  useIsAssistant,
+  useShellServices,
+  type ChatTasks,
+} from '../../../lib/shell';
+import { PANEL_TAB_ICON, SessionTaskList } from '../../../shared';
 import { MyMemoryTable } from '../../account/my-memory-table';
 import { ActivityTab } from '../../activities/activity-tab';
 import { AgentTab } from '../../agents/agent-tab';
@@ -60,7 +66,6 @@ import { RunTab } from '../../training/run-tab';
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
-import { PANEL_TAB_ICON } from './panel-tab-icons';
 import { FocusSchema } from './schema-panel';
 
 /** What the tabs of the conversation on screen read besides their params. */

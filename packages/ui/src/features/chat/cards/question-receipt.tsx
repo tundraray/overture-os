@@ -15,12 +15,13 @@ import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '../../../collapsible-root';
-import { useAnswerRows } from '../../../question-form/answer-text';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { StatusGlyph } from '../../../status-glyph';
-import { TIMELINE_ROW_CLASS, TimelineChevron } from '../../../timeline-row';
-import { cn } from '../../../utils';
+  StatusGlyph,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../elements';
+import { cn } from '../../../lib';
+import { useAnswerRows } from '../../../question-form';
+import { SEARCH_MARK_CLASS } from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
 import { useCallTime } from '../thread/tool-call-outcome';

@@ -7,27 +7,31 @@ import { useTranslations } from 'use-intl';
 import { trackerApi } from '@overture-os/client';
 import { TRACKER_PATH, trackerTaskPath } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { focusTableRow } from '../../data-table';
-import { focusShellTarget } from '../../focus';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAnnounceRefusals } from '../../lib/shell/use-announce-refusals';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { ListWithRecord } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { SearchField } from '../../search-field';
-import { Skeleton } from '../../skeleton';
-import { TabReloadError } from '../../tab-state';
-import { ThreadNotice } from '../../thread-notice';
 import {
+  Button,
+  focusTableRow,
+  ListWithRecord,
+  SearchField,
+  Skeleton,
+  TabReloadError,
+} from '../../elements';
+import {
+  cn,
+  focusShellTarget,
+  isNotFound,
+  useAppPlatform,
   useDebouncedValue,
+  useLogger,
   USER_SEARCH_DELAY_MS,
-} from '../../use-debounced-value';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  useResource,
+} from '../../lib';
+import {
+  useAnnounceRefusals,
+  useFocusPageTitle,
+  useReloadOnAnyChange,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 
 import { StateFilter, type StateChoice } from './state-filter';
 import { TaskDialog } from './task-dialog';

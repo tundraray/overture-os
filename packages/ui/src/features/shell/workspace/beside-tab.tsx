@@ -12,24 +12,28 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { BesideHeading } from '../../../beside-chat';
-import { leaveThenGo } from '../../../documents/leave-guard';
-import { focusShellTarget } from '../../../focus';
+import {
+  BesideHeading,
+  TabClosed,
+  TabError,
+  type GoneItem,
+} from '../../../elements';
+import {
+  focusShellTarget,
+  isFinePointer,
+  useAppPlatform,
+  useLogger,
+} from '../../../lib';
 import {
   BesideTabContext,
+  ChatTasksContext,
+  leaveThenGo,
+  useAssistant,
   useBesideOpener,
-} from '../../../lib/shell/beside-tab';
-import { ChatTasksContext } from '../../../lib/shell/chat-tasks';
-import {
   useShellServices,
   useShellStatus,
-} from '../../../lib/shell/shell-services';
-import { useAssistant } from '../../../lib/shell/use-assistant';
-import { TabError } from '../../../panel-read';
-import { TabClosed, type GoneItem } from '../../../tab-state';
-import { CopyTyped } from '../../../thread-notice';
-import { isFinePointer } from '../../../use-media-query';
+} from '../../../lib/shell';
+import { CopyTyped } from '../../../shared';
 import {
   FeedProvider,
   FeedRuntimeProvider,

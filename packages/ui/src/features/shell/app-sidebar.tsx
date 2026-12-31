@@ -11,26 +11,35 @@ import {
   PROJECTS_PATH,
 } from '@overture-os/client';
 
-import { useAppPath, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ChatSidebar, SidebarNavigation } from '../../chat-sidebar';
-import { focusShellTarget } from '../../focus';
-import { THREAD_LINK_ATTRIBUTE } from '../../history-focus';
-import { HistorySelectionProvider } from '../../history-selection';
-import { offerShown } from '../../lib/shell/notifications';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { useEnableNotifications } from '../../lib/shell/use-enable-notifications';
-import { PROJECT_ICON } from '../../project-icon';
-import { ShellLink } from '../../shell-link';
-import { Sidebar, useSidebar } from '../../sidebar';
-import { SidebarContent } from '../../sidebar-menu';
-import { useMediaQuery } from '../../use-media-query';
-import { USER_MENU_ATTRIBUTE } from '../../user-menu';
+import {
+  Button,
+  ChatSidebar,
+  Sidebar,
+  SidebarContent,
+  SidebarNavigation,
+  USER_MENU_ATTRIBUTE,
+  useSidebar,
+} from '../../elements';
+import {
+  focusShellTarget,
+  PROJECT_ICON,
+  THREAD_LINK_ATTRIBUTE,
+  useAppPath,
+  useLogger,
+  useMediaQuery,
+} from '../../lib';
+import {
+  offerShown,
+  useAdminRight,
+  useEnableNotifications,
+  useShellActions,
+  useShellServices,
+  type TourStepName,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 import { ConversationSearch } from '../search/conversation-search';
 
+import { HistorySelectionProvider } from './history/history-selection';
 import { ImportThreadAction } from './history/import-thread';
 import { SendToSelectedDialog } from './history/send-to-selected-dialog';
 import { ThreadHistoryList } from './history/thread-history-list';

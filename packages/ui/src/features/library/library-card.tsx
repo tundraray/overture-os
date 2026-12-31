@@ -19,16 +19,14 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { useCliUnavailable } from '../../cli-readiness';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-} from '../../dropdown-menu';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { type LibraryTranslator } from '../../translators';
+} from '../../elements';
+import { builtinName, useAppPlatform, type LibraryTranslator } from '../../lib';
+import { useAdminRight } from '../../lib/shell';
+import { useCliUnavailable } from '../../shared';
 
 import { useCopyRecord } from './copy-record';
 import { DeleteRecordDialog } from './delete-record-dialog';

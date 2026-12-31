@@ -7,11 +7,14 @@ import { useTranslations } from 'use-intl';
 
 import { describeApiError, threadImportSizeRefusal } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { SidebarMenuAction } from '../../../sidebar-menu';
-import { useThreadTransferErrors } from '../../../thread-transfer-errors';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
+import {
+  SidebarMenuAction,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../../elements';
+import { useLogger, useThreadTransferErrors } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** The button by "New chat" that opens the file choice. */
 export function ImportThreadAction({ onClick }: { onClick: () => void }) {

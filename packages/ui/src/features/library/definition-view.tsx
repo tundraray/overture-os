@@ -19,7 +19,7 @@ import {
   DefinitionRow,
   type DefinitionMarks,
   type DefinitionRecordLabel,
-} from '../../agent-definition-view';
+} from '../../elements';
 
 import { useDefinitionRecordLabel } from './definition-record-label';
 import type { RecipientNote } from './record-rules';

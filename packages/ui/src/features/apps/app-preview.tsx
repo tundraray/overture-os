@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 
 import { libraryApi, type AppPreviewSource } from '@overture-os/client';
 
-import { useResource } from '../../use-resource';
+import { useResource } from '../../lib';
 
 import { appComponentLibrary } from './app-library';
 import { AppScreenContext } from './app-screen-context';

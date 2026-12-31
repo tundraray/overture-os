@@ -5,8 +5,8 @@ import { useLocale } from 'use-intl';
 
 import { LanguageSchema, type AgentNode } from '@overture-os/contracts';
 
-import { agentDescription } from '../../../builtin-name';
-import { LaunchBlock, type LaunchCall } from '../../../subagent-block';
+import { agentDescription } from '../../../lib';
+import { LaunchBlock, type LaunchCall } from '../../../shared';
 import { DocumentMarkdown } from '../content/document-markdown';
 import { useFeed, useFeedSelector, useOpenAgent } from '../feed/feed-context';
 

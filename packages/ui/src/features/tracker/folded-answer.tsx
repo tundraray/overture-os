@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
+import { Button } from '../../elements';
+import { cn } from '../../lib';
 import { DocumentMarkdown } from '../chat/content/document-markdown';
 
 /** The height a folded answer keeps; the same as `max-h-80`. */

@@ -10,7 +10,10 @@ import {
 } from '@overture-os/contracts';
 import { confirmation, fixtureId } from '@overture-os/contracts/testing';
 
-import { WaitingFrameContext, type WaitingCardProps } from '../../card-parts';
+import {
+  WaitingFrameContext,
+  type WaitingCardProps,
+} from '../../elements/card-parts';
 import { render, screen, ShellServicesProvider } from '../../test-support';
 
 import { OfferCard } from './offer-card';

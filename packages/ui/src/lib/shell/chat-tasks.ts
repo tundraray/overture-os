@@ -12,8 +12,8 @@ import {
   type SessionTaskView,
 } from '@overture-os/contracts';
 
-import type { PlanTodo } from '../../plan';
-import type { Resource } from '../../use-resource';
+import type { PlanTodo } from '../../elements';
+import type { Resource } from '../index';
 
 /** The conversation's own task list as the panel's tab «Plan», its menu «+» and the feed's plan card read it. */
 export type ChatTasks = {

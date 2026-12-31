@@ -13,7 +13,7 @@ import {
   type RecordKind,
 } from '@overture-os/contracts';
 
-import { useLogger, type AppLogger } from '../../app-platform';
+import { useLogger, type AppLogger } from '../../lib';
 
 /**
  * Every change of a record the web makes; `release`, `restore` and `enable` are a plugin's, `rollback` is a plugin's

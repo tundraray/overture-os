@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { TooltipProvider } from '../../elements/tooltip';
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   createTestShellServices,
@@ -18,7 +19,6 @@ import {
   testTranslator,
   within,
 } from '../../test-support';
-import { TooltipProvider } from '../../tooltip';
 import { ShellWelcome } from '../chat/thread/shell-welcome';
 import { Thread } from '../chat/thread/thread.aui';
 

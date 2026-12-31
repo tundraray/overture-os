@@ -23,33 +23,30 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { Button } from '../../button';
 import {
+  Button,
+  CAPTION,
   Combobox,
   ComboboxDropdown,
   ComboboxInput,
   ComboboxOption,
-} from '../../combobox';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { FormError } from '../../form-feedback';
-import { Input } from '../../input';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { Textarea } from '../../textarea';
-import { cn } from '../../utils';
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormError,
+  Input,
+  Textarea,
+} from '../../elements';
+import { builtinName, cn, useAppPlatform } from '../../lib';
+import { leaveTo, useFollowUp, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
 
 import { validateRecordText } from './agent-fields';
 import { describeLibraryError } from './library-errors';

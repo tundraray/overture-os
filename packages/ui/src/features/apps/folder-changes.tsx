@@ -24,17 +24,25 @@ import {
   type ChangedFile,
 } from '@overture-os/contracts';
 
-import { useAppPlatform, type ProjectsOnComputer } from '../../app-platform';
-import { Button } from '../../button';
-import { fileKindIcon, FileName } from '../../conversation-file';
-import { FolderName, FolderRow } from '../../folder-row';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { mayChangeFiles } from '../../project-folder-call';
-import { failedText } from '../../server-text';
-import { Skeleton } from '../../skeleton';
-import { StatusGlyph } from '../../status-glyph';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+import {
+  Button,
+  fileKindIcon,
+  FileName,
+  FolderName,
+  FolderRow,
+  mayChangeFiles,
+  Skeleton,
+  StatusGlyph,
+} from '../../elements';
+import {
+  cn,
+  failedText,
+  useAppPlatform,
+  useResource,
+  type ProjectsOnComputer,
+  type Resource,
+} from '../../lib';
+import { useShellServices } from '../../lib/shell';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 import { sourceId, StateLine, useBlockState } from './app-block';

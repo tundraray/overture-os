@@ -6,17 +6,19 @@ import { useTranslations } from 'use-intl';
 import { fileContentUrl } from '@overture-os/client';
 import type { FileSummary } from '@overture-os/contracts';
 
-import { FileName, MessageAttachments } from '../../conversation-file';
-import { EnlargedImage } from '../../enlarged-image';
-import { formatFileSize } from '../../formats';
-import { ImageFilename, ImagePreview, ImageRoot } from '../../image';
 import {
+  EnlargedImage,
+  FileName,
+  ImageFilename,
+  ImagePreview,
+  ImageRoot,
+  MessageAttachments,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '../../tooltip';
-import { cn } from '../../utils';
+} from '../../elements';
+import { cn, formatFileSize } from '../../lib';
 
 import { FileOpenTarget } from './conversation-file';
 import { useThreadFiles } from './files-tab';

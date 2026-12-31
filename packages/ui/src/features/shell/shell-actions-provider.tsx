@@ -24,24 +24,29 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { openConversationFind } from '../../conversation-find';
-import { leaveThenGo } from '../../documents/leave-guard';
-import { focusAfterNewChat, focusShellTarget } from '../../focus';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { mainItemOf } from '../../lib/shell/main-thread';
 import {
+  isMobileViewport,
+  ModelSearchAnnouncer,
+  openConversationFind,
+  selectedPillElement,
+} from '../../elements';
+import {
+  focusAfterNewChat,
+  focusShellTarget,
+  isFinePointer,
+  useAppPath,
+  useAppPlatform,
+  useLogger,
+} from '../../lib';
+import {
+  leaveThenGo,
+  leaveTo,
+  mainItemOf,
   ShellActionsContext,
-  type ShellActions,
-} from '../../lib/shell/shell-actions';
-import {
   ShellServicesContext,
+  type ShellActions,
   type ShellServices,
-} from '../../lib/shell/shell-services';
-import { ModelSearchAnnouncer } from '../../model-list';
-import { isMobileViewport } from '../../sidebar';
-import { isFinePointer } from '../../use-media-query';
-import { selectedPillElement } from '../../workspace-panel';
+} from '../../lib/shell';
 
 import { ThreadImportInput } from './history/import-thread';
 

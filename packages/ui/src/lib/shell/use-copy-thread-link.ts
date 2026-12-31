@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 
 import { threadPath } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
+import { useLogger } from '../index';
 
 import { copyLink } from './copy-link';
 

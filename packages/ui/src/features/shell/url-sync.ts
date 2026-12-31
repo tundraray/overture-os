@@ -8,7 +8,7 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import type { AppPlatform } from '../../app-platform';
+import type { AppPlatform } from '../../lib';
 
 export type UrlSyncInput = {
   /** Settled remote id of the active thread; undefined for a new, not yet created thread. */

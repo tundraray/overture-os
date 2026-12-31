@@ -7,12 +7,8 @@ import {
   type LibraryRecordCard,
 } from '@overture-os/contracts';
 
-import { AgentDefinitionView } from '../../../../agent-definition-view';
-import {
-  changedFields,
-  type RecordDefinition,
-} from '../../../../record-changes';
-import { StateBadge } from '../../../../state-badge';
+import { AgentDefinitionView, StateBadge } from '../../../../elements';
+import { changedFields, type RecordDefinition } from '../../../../lib';
 import { useDefinitionRecordLabel } from '../../../library/definition-record-label';
 import { RecordLabel } from '../../../library/record-label';
 

@@ -20,13 +20,10 @@ import type {
   RecordKind,
 } from '@overture-os/contracts';
 
-import { formatListTime } from '../../../formats';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { PanelReadError } from '../../../panel-read';
-import { useAgentTasks } from '../../../session-task-list';
-import { ShellLink } from '../../../shell-link';
-import { Skeleton } from '../../../skeleton';
-import { useResource } from '../../../use-resource';
+import { PanelReadError, Skeleton } from '../../../elements';
+import { formatListTime, useResource } from '../../../lib';
+import type { ChatTasks } from '../../../lib/shell';
+import { ShellLink, useAgentTasks } from '../../../shared';
 import {
   useFeedSelector,
   useFeedStoreSelector,

@@ -6,9 +6,8 @@ import { useEffect, useState, type FC } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { Button } from '../../../button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { Button, TooltipIconButton } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 
 import {
   SELECTION_ACTION_CLASS,

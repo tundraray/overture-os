@@ -11,28 +11,33 @@ import {
   TRAINING_GOAL_MAX,
 } from '@overture-os/contracts';
 
-import { AdminTextField } from '../../admin-form';
-import { TrainingStatusLabel } from '../../agent-status';
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  AdminTextField,
+  Button,
+  CAPTION,
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { formatListTime } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TrainingBlockProps } from '../../lib/shell/shell-slots';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { ShellLink } from '../../shell-link';
-import { useResource } from '../../use-resource';
-import { cn } from '../../utils';
+  FormError,
+  TrainingStatusLabel,
+} from '../../elements';
+import {
+  cn,
+  formatListTime,
+  useAppPlatform,
+  useLogger,
+  useResource,
+} from '../../lib';
+import {
+  useFollowUp,
+  useReloadOnReconnect,
+  useShellServices,
+  type TrainingBlockProps,
+} from '../../lib/shell';
+import { ShellLink } from '../../shared';
 import { describeLibraryError } from '../library/library-errors';
 
 /** Three lines of the goal at first, growing with its text up to eight. */

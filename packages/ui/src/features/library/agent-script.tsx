@@ -23,15 +23,17 @@ import {
   AdminRadioField,
   AdminSelectField,
   AdminTextField,
-} from '../../admin-form';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { FormError } from '../../form-feedback';
-import { Textarea } from '../../textarea';
-import { cn } from '../../utils';
+  Button,
+  CAPTION,
+  ConfirmDialog,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormError,
+  Textarea,
+} from '../../elements';
+import { cn, useLogger } from '../../lib';
 
 import { schemaText } from './agent-script-change';
 import { describeLibraryError, type LibraryErrorText } from './library-errors';

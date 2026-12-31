@@ -24,11 +24,9 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { Button } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Skeleton } from '../../skeleton';
-import { StatusGlyph } from '../../status-glyph';
-import { cn } from '../../utils';
+import { Button, Skeleton, StatusGlyph } from '../../elements';
+import { cn } from '../../lib';
+import { useShellServices } from '../../lib/shell';
 
 import { FixFailureButton } from './app-fix';
 import { useAppScreen } from './app-screen-context';

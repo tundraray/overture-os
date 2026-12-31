@@ -5,7 +5,7 @@ import type { FC } from 'react';
 
 import { canFork, feedSeqOf, selectThreadId } from '@overture-os/client';
 
-import { BranchAction } from '../../../message-actions';
+import { BranchAction } from '../../../elements';
 import { useFeedSelector } from '../../chat/feed/feed-context';
 import { toolFreeSeqOf } from '../../chat/thread/message.aui';
 import { useOpenBranch } from '../../chat/thread/use-open-branch';

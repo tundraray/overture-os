@@ -27,37 +27,43 @@ import {
   type ThreadForksResponse,
 } from '@overture-os/contracts';
 
-import { useAppPath } from '../../app-platform';
-import { Button, buttonVariants } from '../../button';
-import { CliName } from '../../cli-name';
-import { ConversationFindButton } from '../../conversation-find';
-import { ForksMenu, ForksMenuItems } from '../../conversation-forks';
-import { ShimmerLabel } from '../../documents/form-parts';
-import { WINDOW_TABS_ATTRIBUTE } from '../../focus';
-import { selectMainItem } from '../../lib/shell/main-thread';
 import {
+  Button,
+  buttonVariants,
+  ConversationFindButton,
+  ForksMenu,
+  ForksMenuItems,
+  ShellHeader,
+  ShimmerLabel,
+  Skeleton,
+  Tooltip,
+  TooltipContent,
+  TooltipIconButton,
+  TooltipTrigger,
+  useSidebar,
+} from '../../elements';
+import {
+  cn,
+  PROJECT_ICON,
+  TRACKER_ICON,
+  useAppPath,
+  useResource,
+  WINDOW_TABS_ATTRIBUTE,
+  type Resource,
+} from '../../lib';
+import {
+  selectMainItem,
   useConversationFeed,
+  useConversationName,
   useMainViewState,
-  type PlaceView,
-} from '../../lib/shell/main-view-state';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import {
+  useProjectName,
+  useShellActions,
   useShellServices,
   useShellStatus,
-} from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useConversationName } from '../../lib/shell/use-assistant';
-import { useProjectName } from '../../lib/shell/use-project-name';
-import { PageHeaderSlot } from '../../page-header';
-import { PROJECT_ICON } from '../../project-icon';
-import { ShellLink } from '../../shell-link';
-import { ShellHeader, useSidebar } from '../../sidebar';
-import { Skeleton } from '../../skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
-import { TooltipIconButton } from '../../tooltip-icon-button';
-import { TRACKER_ICON } from '../../tracker-icon';
-import { useResource, type Resource } from '../../use-resource';
-import { cn } from '../../utils';
+  type PlaceView,
+  type TourStepName,
+} from '../../lib/shell';
+import { CliName, PageHeaderSlot, ShellLink } from '../../shared';
 import { useFeedStoreSelector } from '../chat/feed/feed-context';
 import { useConversationProject } from '../projects/use-conversation-project';
 

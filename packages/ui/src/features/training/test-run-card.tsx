@@ -6,9 +6,9 @@ import { useTranslations } from 'use-intl';
 import type { TestRunCardPartData } from '@overture-os/client';
 import type { TrainingStatus } from '@overture-os/contracts';
 
-import { trainingStatusKey } from '../../agent-status';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
+import { trainingStatusKey } from '../../elements';
+import { useTaskSubject, type OpenCard } from '../../lib/shell';
+import { CompactCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 /**

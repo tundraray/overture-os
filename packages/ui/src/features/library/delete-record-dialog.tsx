@@ -12,14 +12,9 @@ import {
 } from '@overture-os/client';
 import type { RecordKind, RecordSummary } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import { shellTargetElement } from '../../focus';
-import { FormError } from '../../form-feedback';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { failedText } from '../../server-text';
+import { ConfirmDialog, FormError } from '../../elements';
+import { failedText, shellTargetElement, useAppPlatform } from '../../lib';
+import { SCREEN_EDIT, useFollowUp, useShellServices } from '../../lib/shell';
 
 import { useRecordAction } from './record-action';
 

@@ -6,15 +6,11 @@ import { useTranslations } from 'use-intl';
 import type { AppBuildData } from '@overture-os/client';
 import type { RecordSummary } from '@overture-os/contracts';
 
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { ArrivingArea } from '../../documents/arriving-area';
-import { lazyScreen } from '../../lazy-screen';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
-  CompactCard,
-  type CompactCardState,
-  type OpenCard,
-} from '../chat/cards/compact-card';
+import { ArrivingArea } from '../../documents';
+import { lazyScreen } from '../../elements';
+import { useShellServices, type OpenCard } from '../../lib/shell';
+import { RECORD_KIND_ICON } from '../../shared';
+import { CompactCard, type CompactCardState } from '../chat/cards/compact-card';
 import { useLiveRecord } from '../library/record-label';
 
 /**

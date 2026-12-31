@@ -13,18 +13,20 @@ import {
 } from '@overture-os/client';
 import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
 
-import { builtinName } from '../../builtin-name';
-import { buttonVariants } from '../../button';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { MemoryTable } from '../../memory-table';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { RecordPlaceholder } from '../../record-placeholder';
-import { ShellLink } from '../../shell-link';
-import { ThreadNotice } from '../../thread-notice';
-import { useResource } from '../../use-resource';
+import { buttonVariants, PageContainer } from '../../elements';
+import { builtinName, useResource } from '../../lib';
+import {
+  useAdminTitles,
+  useFocusPageTitle,
+  useReloadOnReconnect,
+} from '../../lib/shell';
+import {
+  MemoryTable,
+  PageHeader,
+  RecordPlaceholder,
+  ShellLink,
+  ThreadNotice,
+} from '../../shared';
 
 import { isHiddenFromViewer } from './library-errors';
 import { RecordSkeleton } from './record-skeleton';

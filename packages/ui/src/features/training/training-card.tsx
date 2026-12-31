@@ -8,10 +8,9 @@ import type {
   TrainingRoundPartData,
 } from '@overture-os/client';
 
-import { trainingStatusKey } from '../../agent-status';
-import { MarkLine } from '../../history-mark';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
-import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
+import { MarkLine, trainingStatusKey } from '../../elements';
+import { useTaskSubject, type OpenCard } from '../../lib/shell';
+import { CompactCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
 
 import { roundLine, roundSummary, type RoundLine } from './round-summary';

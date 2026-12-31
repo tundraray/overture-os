@@ -27,20 +27,27 @@ import {
   type RecordSummary,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../../admin-errors';
-import { DefinitionRow } from '../../agent-definition-view';
-import { builtinDescription, builtinName } from '../../builtin-name';
-import { Button, buttonVariants } from '../../button';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { LINK_CLASS } from '../../markdown-classes';
-import { PageContainer } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { ShellLink } from '../../shell-link';
-import { ThreadNotice } from '../../thread-notice';
-import { useResource, type Resource } from '../../use-resource';
+import {
+  Button,
+  buttonVariants,
+  DefinitionRow,
+  PageContainer,
+} from '../../elements';
+import {
+  builtinDescription,
+  builtinName,
+  isNotFound,
+  LINK_CLASS,
+  useResource,
+  type Resource,
+} from '../../lib';
+import {
+  useAdminRight,
+  useFocusPageTitle,
+  useReloadOnReconnect,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, ShellLink, ThreadNotice } from '../../shared';
 
 import { BLANK_SKILL, blankAgent } from './agent-fields';
 import { AgentScripts } from './agent-script';

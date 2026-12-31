@@ -21,9 +21,7 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { SEARCH_EMPTY } from '../../combobox';
-import { DROPDOWN_MENU_ROW } from '../../dropdown-menu';
-import { TextPopover } from '../../popover';
+import { DROPDOWN_MENU_ROW, SEARCH_EMPTY, TextPopover } from '../../elements';
 
 import type { BlockEditor } from './block-editor';
 import type { InsertKind } from './insert-block';

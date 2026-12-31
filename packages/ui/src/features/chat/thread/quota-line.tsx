@@ -8,11 +8,15 @@ import { useStore } from 'zustand';
 import type { SeedTarget } from '@overture-os/client';
 import type { MyModels } from '@overture-os/contracts';
 
-import { quotaResetDay, quotaWarningOf } from '../../../access-texts';
-import { Button } from '../../../button';
-import { formatDay, formatQuota } from '../../../formats';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useResource } from '../../../use-resource';
+import { Button } from '../../../elements';
+import {
+  formatDay,
+  formatQuota,
+  quotaResetDay,
+  quotaWarningOf,
+  useResource,
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { useFeedSelector } from '../feed/feed-context';
 
 import { useIsUnstarted } from './use-is-unstarted';

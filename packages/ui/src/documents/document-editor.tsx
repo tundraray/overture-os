@@ -27,19 +27,21 @@ import {
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
 
-import { isNotFound } from '../admin-errors';
-import { useLogger } from '../app-platform';
-import { Button } from '../button';
-import { isSaveShortcut } from '../keyboard-shortcuts';
-import { useShellServices } from '../lib/shell/shell-services';
-import { TooltipIconButton } from '../tooltip-icon-button';
-import { useCopyToClipboard } from '../use-copy-to-clipboard';
-import { cn } from '../utils';
+import {
+  Button,
+  CAPTION,
+  Counter,
+  FormChoice,
+  FormError,
+  textOverflow,
+  TooltipIconButton,
+  useCopyToClipboard,
+} from '../elements';
+import { cn, isNotFound, isSaveShortcut, useLogger } from '../lib';
+import { useShellServices, type EditDraft } from '../lib/shell';
 
-import type { BlockEditor } from './block-editor/block-editor';
-import { BlockEditorView } from './block-editor/block-editor-view';
-import { scrollerOf } from './block-editor/text-place';
-import { TouchToolbar } from './block-editor/touch-toolbar';
+import { scrollerOf, TouchToolbar, type BlockEditor } from './block-editor';
+import { BlockEditorView } from './block-editor-view';
 import { isReadOnly } from './document-access';
 import {
   DocumentCommentedText,
@@ -47,14 +49,6 @@ import {
   type DocumentTextComments,
 } from './document-parts';
 import { useVersionAuthor } from './document-versions';
-import type { EditDraft } from './edit-drafts';
-import {
-  CAPTION,
-  Counter,
-  FormChoice,
-  FormError,
-  textOverflow,
-} from './form-parts';
 import { diffTextLines } from './line-diff';
 import { TextDiff } from './text-diff';
 import { useSavedShown } from './use-saved-shown';

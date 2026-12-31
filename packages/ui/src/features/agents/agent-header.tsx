@@ -26,13 +26,14 @@ import {
   RESTART,
   restartRefusalKey,
   STOP,
-} from '../../agent-controls';
-import { useAppPlatform } from '../../app-platform';
-import { agentDescription } from '../../builtin-name';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { startRefusal } from '../../send-refusal';
-import type { AgentsTranslator } from '../../translators';
+} from '../../elements';
+import {
+  agentDescription,
+  useAppPlatform,
+  type AgentsTranslator,
+} from '../../lib';
+import { leaveTo, useShellServices } from '../../lib/shell';
+import { startRefusal } from '../../shared';
 import { runRecord } from '../chat/cards/launch-context';
 import { useCli } from '../chat/cli/use-cli';
 import { useFeed, useFeedSelector } from '../chat/feed/feed-context';

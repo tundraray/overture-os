@@ -18,6 +18,8 @@ import {
 
 import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 
+import { useCompactCommand } from '../../../elements';
+import { useShellServices } from '../../../lib/shell';
 import {
   COMPOSER_LIST_CLASS,
   COMPOSER_OPTION_CLASS,
@@ -28,9 +30,7 @@ import {
   type AgentMention,
   type ComposerGroup,
   type ComposerOption,
-} from '../../../composer-triggers';
-import { useCompactCommand } from '../../../history-mark';
-import { useShellServices } from '../../../lib/shell/shell-services';
+} from '../../../shared';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 import {

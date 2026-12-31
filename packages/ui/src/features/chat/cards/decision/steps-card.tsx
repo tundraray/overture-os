@@ -5,11 +5,12 @@ import { useTranslations } from 'use-intl';
 import type { DecisionRequest } from '@overture-os/contracts';
 
 import {
+  StepsBody,
+  stepsOf,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../../card-parts';
-import { StepsBody, stepsOf } from '../../../../decision-call';
+} from '../../../../elements';
 import { OriginLabel } from '../origin-label';
 
 import { ActionCard } from './action-card';

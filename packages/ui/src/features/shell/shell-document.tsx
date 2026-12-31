@@ -4,7 +4,7 @@ import type {
   CommentOptions,
   DocumentComments,
   DocumentParts,
-} from '../../documents/document-parts';
+} from '../../lib/shell';
 import { CommentedText } from '../chat/comments/commented-text';
 import { CommentsList } from '../chat/comments/comments-list';
 import { useComments } from '../chat/comments/use-comments';

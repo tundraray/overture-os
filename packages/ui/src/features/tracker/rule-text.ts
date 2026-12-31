@@ -1,6 +1,6 @@
 import type { TrackerWhen } from '@overture-os/contracts';
 
-import type { TrackerTranslator } from '../../translators';
+import type { TrackerTranslator } from '../../lib';
 
 /** ISO days 1–7 by their catalogue key: the week starts on Monday. */
 export const DAYS = [

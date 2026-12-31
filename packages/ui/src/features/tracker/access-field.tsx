@@ -8,8 +8,7 @@ import {
   type TrackerAccess,
 } from '@overture-os/contracts';
 
-import { AdminRadioField } from '../../admin-form';
-import { Checkbox } from '../../checkbox';
+import { AdminRadioField, Checkbox } from '../../elements';
 
 export type AccessFieldProps = {
   value: TrackerAccess;

@@ -11,13 +11,11 @@ import {
 } from '@overture-os/client';
 import { ThreadsErrorCodeSchema } from '@overture-os/contracts';
 
-import { useLogger } from '../app-platform';
-import { Button } from '../button';
-import { useShellServices } from '../lib/shell/shell-services';
-import { cn } from '../utils';
+import { Button, CAPTION } from '../elements';
+import { cn, useLogger } from '../lib';
+import { useShellServices } from '../lib/shell';
 
 import { isAccessLost } from './document-access';
-import { CAPTION } from './form-parts';
 import { diffTextLines, keptText } from './line-diff';
 import { DiffSummary, TextDiff } from './text-diff';
 

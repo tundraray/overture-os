@@ -7,7 +7,9 @@ import {
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { Announcer } from '../../../announcer';
+import { Announcer } from '../../../elements/announcer';
+import { Toaster } from '../../../elements/toaster';
+import { TooltipProvider } from '../../../elements/tooltip';
 import {
   ShellServicesContext,
   type ShellServices,
@@ -20,8 +22,6 @@ import {
   waitFor,
   within,
 } from '../../../test-support';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
 
 import type { ThreadComponents } from './thread-context';
 import { Thread } from './thread.aui';

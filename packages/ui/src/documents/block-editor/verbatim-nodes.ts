@@ -1,7 +1,7 @@
 import type { MarkdownNode } from '@milkdown/kit/transformer';
 import { $nodeSchema, $remark } from '@milkdown/kit/utils';
 
-import { DRAWN_LANGUAGES } from '../../visualization-fence';
+import { DRAWN_LANGUAGES } from '../../lib';
 
 import {
   formulaRanges,

@@ -11,17 +11,17 @@ import type {
   TrainingView,
 } from '@overture-os/contracts';
 
-import { TrainingStatusLabel } from '../../agent-status';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { useConversationFeed } from '../../lib/shell/main-view-state';
-import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { ShellLink } from '../../shell-link';
-import { TabReloadError } from '../../tab-state';
-import { useResource, type Resource } from '../../use-resource';
-import { selectedPillElement } from '../../workspace-panel';
+import {
+  Button,
+  ConfirmDialog,
+  FormError,
+  selectedPillElement,
+  TabReloadError,
+  TrainingStatusLabel,
+} from '../../elements';
+import { useLogger, useResource, type Resource } from '../../lib';
+import { useConversationFeed, useReloadOnThreadChange } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 import { DeleteRecordDialog } from '../library/delete-record-dialog';
 import {
   describeLibraryError,

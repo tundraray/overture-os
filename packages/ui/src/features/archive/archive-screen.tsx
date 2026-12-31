@@ -16,21 +16,23 @@ import {
 } from '@overture-os/client';
 import type { ConversationMatch, ThreadSummary } from '@overture-os/contracts';
 
-import { useLogger } from '../../app-platform';
-import { focusShellTarget } from '../../focus';
-import { nearestSurvivingKey } from '../../history-focus';
-import { DeleteThreadDialog } from '../../lib/shell/delete-thread-dialog';
-import { useAccess, useShellServices } from '../../lib/shell/shell-services';
-import { useRestoreFromArchive } from '../../lib/shell/use-restore-from-archive';
-import { useShownSearch } from '../../lib/shell/use-shown-search';
-import { PageContainer } from '../../page-container';
-import { SearchField } from '../../search-field';
-import { useNow } from '../../use-now';
+import { PageContainer, SearchField } from '../../elements';
 import {
+  focusShellTarget,
+  nearestSurvivingKey,
+  useLogger,
+  useNow,
   usePagedResource,
   type Page,
   type PagedResource,
-} from '../../use-resource';
+} from '../../lib';
+import {
+  DeleteThreadDialog,
+  useAccess,
+  useRestoreFromArchive,
+  useShellServices,
+  useShownSearch,
+} from '../../lib/shell';
 
 import { ArchiveList, FoundRows } from './archive-list';
 import {

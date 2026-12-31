@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { describeApiError } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { RadioGroup } from '../../radio-group';
+import { RadioGroup } from '../../elements';
+import { useLogger } from '../../lib';
 
 /** Moves the focus to the checked option inside `container`, or to its first option when none is checked. */
 export function focusChecked(container: HTMLElement | null): void {

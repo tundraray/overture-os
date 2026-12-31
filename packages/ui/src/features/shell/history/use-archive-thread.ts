@@ -7,9 +7,9 @@ import { useTranslations } from 'use-intl';
 
 import { describeApiError, isApiRequestError } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { ARCHIVE_NOTICE_MS } from '../../../selection-bar';
+import { ARCHIVE_NOTICE_MS } from '../../../elements';
+import { useLogger } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 /** A list row as the archive needs it: the library's item id and the server id. */
 export type ArchivedRow = { id: string; remoteId: string | undefined };

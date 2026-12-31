@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadListEntry } from '@overture-os/client';
 
-import type { RowPlace } from '../../../move-to-section-menu';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
-import { SidebarProvider } from '../../../sidebar';
+import type { RowPlace } from '../../../elements/move-to-section-menu';
+import { SidebarProvider } from '../../../elements/sidebar';
+import { TooltipProvider } from '../../../elements/tooltip';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../lib/sidebar-width';
 import {
   render,
   screen,
@@ -14,7 +15,6 @@ import {
   waitFor,
   within,
 } from '../../../test-support';
-import { TooltipProvider } from '../../../tooltip';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
 
 import { ThreadHistoryItem } from './thread-history-item';

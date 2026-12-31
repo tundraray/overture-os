@@ -30,19 +30,18 @@ import { useTranslations } from 'use-intl';
 
 import type { FormField } from '@overture-os/contracts';
 
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { typedNumber, type FieldDraft } from '../../question-form/form-draft';
-import { FieldRow } from '../../question-form/form-fields';
 import {
+  Button,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '../../select';
-import { StatusGlyph } from '../../status-glyph';
+  StatusGlyph,
+} from '../../elements';
+import { useShellServices } from '../../lib/shell';
+import { FieldRow, typedNumber, type FieldDraft } from '../../question-form';
 
 import { callKindOf } from './app-call-client';
 import { FixFailureButton } from './app-fix';

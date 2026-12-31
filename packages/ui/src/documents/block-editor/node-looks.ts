@@ -27,6 +27,7 @@ import {
   HEADING_CLASSES,
   INLINE_CODE_CLASS,
   LINK_CLASS,
+  linkPolicy,
   LIST_ITEM_CLASS,
   ORDERED_LIST_CLASS,
   PARAGRAPH_CLASS,
@@ -38,8 +39,7 @@ import {
   TABLE_ROW_CLASS,
   TABLE_WRAPPER_CLASS,
   UNSAFE_LINK_CLASS,
-} from '../../markdown-classes';
-import { linkPolicy } from '../../markdown-policy';
+} from '../../lib';
 
 const withClass = (value: string) => () => ({ class: value });
 

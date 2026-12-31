@@ -13,21 +13,22 @@ import {
 } from '@overture-os/client';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { useCliUnavailable } from '../../../cli-readiness';
-import { ComposerActionRow, ComposerAddMenu } from '../../../composer-add-menu';
+import { ComposerActionRow, ComposerAddMenu } from '../../../elements';
+import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
+import {
+  useComposerFocusTarget,
+  useIsAssistant,
+  useShellServices,
+  type TourStepName,
+} from '../../../lib/shell';
 import {
   RecordChoices,
+  ShellLink,
+  useCliUnavailable,
   useComposerRecords,
   useRecordCommands,
   type ChatRecordRow,
-} from '../../../composer-records';
-import { focusShellTarget, shellTargetElement } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import type { TourStepName } from '../../../lib/shell/tour-step';
-import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import { ShellLink } from '../../../shell-link';
+} from '../../../shared';
 import { useFeedSelector } from '../feed/feed-context';
 import { insertPrompt, MyPromptsAction, MyPromptsDialog } from '../my-prompts';
 import { SendLaterDialog } from '../send-later-dialog';

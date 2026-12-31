@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { SIDEBAR_DEFAULT_WIDTH } from '../../shell';
-import { SidebarProvider } from '../../sidebar';
+import { SidebarProvider } from '../../elements/sidebar';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../lib/sidebar-width';
 import { render, screen } from '../../test-support';
 
 import { ChatHeaderView, type HeaderTitle } from './chat-header';

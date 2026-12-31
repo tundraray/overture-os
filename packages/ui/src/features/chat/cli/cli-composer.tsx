@@ -14,16 +14,25 @@ import {
 } from '@overture-os/client';
 import type { CliChoice, CliExecutor } from '@overture-os/contracts';
 
-import { useAppPlatform, type CliOnComputer } from '../../../app-platform';
-import { FILE_LINE_CLASS } from '../../../attachment-row';
-import { CliModelMenu } from '../../../cli-model-menu';
-import { useCliReadiness, useCliUnavailable } from '../../../cli-readiness';
-import type { CliUnavailable } from '../../../composer-records';
-import { FolderPath, FolderRow } from '../../../folder-row';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { LINK_CLASS } from '../../../markdown-classes';
-import { ShellLink } from '../../../shell-link';
-import { useResource } from '../../../use-resource';
+import {
+  CliModelMenu,
+  FILE_LINE_CLASS,
+  FolderPath,
+  FolderRow,
+} from '../../../elements';
+import {
+  LINK_CLASS,
+  useAppPlatform,
+  useResource,
+  type CliOnComputer,
+} from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
+import {
+  ShellLink,
+  useCliReadiness,
+  useCliUnavailable,
+  type CliUnavailable,
+} from '../../../shared';
 import { useLiveRecord } from '../../library/record-label';
 import { useFeedSelector } from '../feed/feed-context';
 

@@ -1,7 +1,7 @@
 'use client';
 
-import { useShellActions } from '../../../lib/shell/shell-actions';
-import { ShortcutHelp } from '../../../shortcut-help';
+import { ShortcutHelp } from '../../../elements';
+import { useShellActions } from '../../../lib/shell';
 import { useShellDialog } from '../shell-actions-provider';
 
 export function ShortcutsDialog() {

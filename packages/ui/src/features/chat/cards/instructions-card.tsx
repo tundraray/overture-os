@@ -9,17 +9,18 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 
-import { useLogger } from '../../../app-platform';
-import { ApprovalButton } from '../../../approval-card';
 import {
+  ApprovalButton,
+  Counter,
   ErrorLine,
+  Textarea,
+  textOverflow,
   useCardEdit,
   useDecisionSend,
   WaitingCard,
   type WaitingCardProps,
-} from '../../../card-parts';
-import { Counter, textOverflow } from '../../../documents/form-parts';
-import { Textarea } from '../../../textarea';
+} from '../../../elements';
+import { useLogger } from '../../../lib';
 
 type Pressed = 'save' | 'saveEdited' | 'reject';
 

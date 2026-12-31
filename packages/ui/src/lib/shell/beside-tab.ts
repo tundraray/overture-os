@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useMemo } from 'react';
 
-import type { FocusTarget } from '../../focus';
+import type { FocusTarget } from '../index';
 
 import { useShellServices } from './shell-services';
 

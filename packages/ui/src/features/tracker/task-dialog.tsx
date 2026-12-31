@@ -33,32 +33,27 @@ import {
   type TrackerWhen,
 } from '@overture-os/contracts';
 
-import { AdminSelectField, AdminTextField } from '../../admin-form';
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
 import {
+  AdminSelectField,
+  AdminTextField,
+  Button,
+  CAPTION,
   CollapsibleContent,
   CollapsibleRoot,
   CollapsibleTrigger,
-} from '../../collapsible-root';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../../dialog';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Label } from '../../label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { sendRefusalText } from '../../send-refusal';
-import { failedText } from '../../server-text';
-import { Switch } from '../../switch';
-import { cn } from '../../utils';
+  FormError,
+  Label,
+  Switch,
+} from '../../elements';
+import { cn, failedText, useLogger } from '../../lib';
+import { useFollowUp, useShellServices } from '../../lib/shell';
+import { RECORD_KIND_ICON, sendRefusalText } from '../../shared';
 import { useChatAgents } from '../chat/thread/composer-actions';
 
 import { AccessField } from './access-field';

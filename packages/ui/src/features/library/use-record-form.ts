@@ -2,7 +2,7 @@ import { useMemo, useReducer } from 'react';
 
 import type { RecordAudience } from '@overture-os/contracts';
 
-import { type ChangedField } from '../../record-changes';
+import type { ChangedField } from '../../lib';
 
 import { type LibraryErrorText } from './library-errors';
 import {

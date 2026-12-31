@@ -4,12 +4,12 @@ import { useEffect, useState, type RefObject } from 'react';
 
 import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
 import {
+  focusShellTarget,
   focusTargetAfterRemoval,
   focusTargetAmong,
-} from '../../../history-focus';
+  useLogger,
+} from '../../../lib';
 
 /** Rows leaving the list, with the open conversation and the neighbour as they were before. */
 type Removal = {

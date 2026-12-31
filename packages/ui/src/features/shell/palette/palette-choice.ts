@@ -7,14 +7,20 @@ import {
 } from '@overture-os/client';
 import { threadPath } from '@overture-os/contracts';
 
-import { useAppPath, useLogger } from '../../../app-platform';
-import { anchorFocusTarget, focusShellTarget } from '../../../focus';
-import { useShellActions } from '../../../lib/shell/shell-actions';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useCopyThreadLink } from '../../../lib/shell/use-copy-thread-link';
-import { useExportThread } from '../../../lib/shell/use-export-thread';
-import { useRestoreFromArchive } from '../../../lib/shell/use-restore-from-archive';
-import { useSidebar } from '../../../sidebar';
+import { useSidebar } from '../../../elements';
+import {
+  anchorFocusTarget,
+  focusShellTarget,
+  useAppPath,
+  useLogger,
+} from '../../../lib';
+import {
+  useCopyThreadLink,
+  useExportThread,
+  useRestoreFromArchive,
+  useShellActions,
+  useShellServices,
+} from '../../../lib/shell';
 import { useFeed } from '../../chat/feed/feed-context';
 import {
   useArchivedNotice,

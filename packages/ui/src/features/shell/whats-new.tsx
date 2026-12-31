@@ -8,13 +8,17 @@ import { useStore } from 'zustand';
 
 import { describeApiError, userApi } from '@overture-os/client';
 
-import { useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { formatDay } from '../../formats';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { Popover, PopoverContent } from '../../popover';
-import { ShellLink } from '../../shell-link';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import {
+  Button,
+  Popover,
+  PopoverContent,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../elements';
+import { formatDay, useLogger } from '../../lib';
+import { useShellServices } from '../../lib/shell';
+import { ShellLink } from '../../shared';
 
 import {
   NEWS_ENTRIES,

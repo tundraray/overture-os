@@ -27,20 +27,22 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 
-import { useAppPlatform } from '../../app-platform';
-import { builtinName } from '../../builtin-name';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
-import { focusShellTarget } from '../../focus';
-import { FormError, FormNote } from '../../form-feedback';
-import { isSaveShortcut } from '../../keyboard-shortcuts';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { PageFooter } from '../../page-container';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { cn } from '../../utils';
+import { FormError, FormNote, PageFooter } from '../../elements';
+import {
+  builtinName,
+  cn,
+  focusShellTarget,
+  isSaveShortcut,
+  useAppPlatform,
+} from '../../lib';
+import {
+  leaveTo,
+  SCREEN_EDIT,
+  useAdminTitles,
+  useFollowUp,
+  useShellServices,
+} from '../../lib/shell';
+import { PageHeader, ThreadNotice } from '../../shared';
 
 import {
   AgentFields,

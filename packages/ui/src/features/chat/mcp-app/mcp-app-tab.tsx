@@ -12,10 +12,9 @@ import {
 } from '@overture-os/client';
 import type { HistoryEntry, HistoryQuery } from '@overture-os/contracts';
 
-import { isNotFound } from '../../../admin-errors';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { TabState } from '../../../tab-state';
-import { useResource } from '../../../use-resource';
+import { TabState } from '../../../elements';
+import { isNotFound, useResource } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 
 import { McpAppTabBody } from './mcp-app-frame';
 

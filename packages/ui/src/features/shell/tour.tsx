@@ -8,14 +8,13 @@ import { useStore } from 'zustand';
 
 import { describeApiError, userApi } from '@overture-os/client';
 
-import { useAppPlatform, useLogger } from '../../app-platform';
-import { Button } from '../../button';
-import { DialogPopup } from '../../dialog';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { TourStepName } from '../../lib/shell/tour-step';
-import { useSidebar } from '../../sidebar';
-import { cn } from '../../utils';
+import { Button, DialogPopup, useSidebar } from '../../elements';
+import { cn, useAppPlatform, useLogger } from '../../lib';
+import {
+  useShellActions,
+  useShellServices,
+  type TourStepName,
+} from '../../lib/shell';
 import {
   useDeviceLine,
   useDeviceLineText,

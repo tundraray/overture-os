@@ -19,18 +19,17 @@ import {
   type SendFailure,
 } from '@overture-os/client';
 
-import { useLogger } from '../../../app-platform';
-import { FILE_LINE_CLASS } from '../../../attachment-row';
 import {
   ChatComposer,
   COMPOSER_INPUT,
   ComposerInterruptButton,
+  ComposerQuote,
   ComposerToolbar,
-} from '../../../chat';
-import type { AgentMention } from '../../../composer-triggers';
-import { focusShellTarget } from '../../../focus';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
-import { ComposerQuote } from '../../../message-actions';
+  FILE_LINE_CLASS,
+} from '../../../elements';
+import { focusShellTarget, useLogger } from '../../../lib';
+import { useComposerFocusTarget } from '../../../lib/shell';
+import type { AgentMention } from '../../../shared';
 import { CliInterrupt } from '../cli/cli-interrupt';
 import { useCli } from '../cli/use-cli';
 import { useFeed, useFeedSelector } from '../feed/feed-context';

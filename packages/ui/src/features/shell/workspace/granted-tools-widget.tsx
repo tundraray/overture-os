@@ -6,17 +6,17 @@ import { useTranslations } from 'use-intl';
 
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
 
-import { ApprovalButton } from '../../../approval-card';
-import { nearestSurvivingKey } from '../../../history-focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { MoreRows } from '../../../more-rows';
 import {
+  ApprovalButton,
+  MoreRows,
   OverviewWidget,
   PREVIEW_ITEMS,
   rowName,
+  selectedPillElement,
   type WidgetItems,
-} from '../../../overview-widget';
-import { selectedPillElement } from '../../../workspace-panel';
+} from '../../../elements';
+import { nearestSurvivingKey } from '../../../lib';
+import { useShellServices } from '../../../lib/shell';
 import { useFeed } from '../../chat/feed/feed-context';
 
 /** A row's own state while its revocation is on its way or after it failed. */

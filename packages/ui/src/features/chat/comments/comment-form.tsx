@@ -13,9 +13,8 @@ import { useTranslations } from 'use-intl';
 
 import { COMMENT_TEXT_MAX_LENGTH } from '@overture-os/contracts';
 
-import { Button } from '../../../button';
-import { Textarea } from '../../../textarea';
-import { isFinePointer } from '../../../use-media-query';
+import { Button, Textarea } from '../../../elements';
+import { isFinePointer } from '../../../lib';
 
 import type { SendRefusal } from './use-comments';
 
