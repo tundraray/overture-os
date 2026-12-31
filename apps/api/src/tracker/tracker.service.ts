@@ -122,7 +122,7 @@ function conversationChange(
 }
 
 /**
- * The tasks of a user, and the time and the runs of the activities the assistant leads for them. For the operations of
+ * The tasks of a user, and the time of the activities the assistant leads for them. For the operations of
  * a task another user's task, an activity and an id that is not a UUID answer as a missing one. The state is computed
  * at each read from the time of the task, its last run and the conversation of that run. Every write of a task tells
  * its owner's open screens in the same transaction.
@@ -280,35 +280,6 @@ export class TrackerService {
     cursor?: string,
   ): Promise<TrackerRunsPage> {
     await this.owned(id, ownerId);
-    return this.pageOfRuns(id, ownerId, cursor);
-  }
-
-  /** A page of the runs of the user's activity, the latest first. */
-  async activityRuns(
-    id: string,
-    ownerId: string,
-    cursor?: string,
-  ): Promise<TrackerRunsPage> {
-    await this.ownedActivity(id, ownerId);
-    return this.pageOfRuns(id, ownerId, cursor);
-  }
-
-  private async readings(
-    ownerId: string,
-    { state, q }: TrackerTaskListQuery,
-  ): Promise<TaskReading[]> {
-    const rows = await this.tasks.list(ownerId, q);
-    const tasks = await this.reader.read(rows, ownerId);
-    return state === undefined
-      ? tasks
-      : tasks.filter((task) => stateOf(task) === state);
-  }
-
-  private async pageOfRuns(
-    id: string,
-    ownerId: string,
-    cursor: string | undefined,
-  ): Promise<TrackerRunsPage> {
     const position =
       cursor === undefined
         ? undefined
@@ -338,6 +309,17 @@ export class TrackerService {
       ),
       nextCursor,
     };
+  }
+
+  private async readings(
+    ownerId: string,
+    { state, q }: TrackerTaskListQuery,
+  ): Promise<TaskReading[]> {
+    const rows = await this.tasks.list(ownerId, q);
+    const tasks = await this.reader.read(rows, ownerId);
+    return state === undefined
+      ? tasks
+      : tasks.filter((task) => stateOf(task) === state);
   }
 
   private createNow(

@@ -21,6 +21,7 @@ import type { Resource } from '../../use-resource';
 import { repeatsText } from './rule-text';
 import { TaskStateLabel } from './tracker-status';
 import { useNextRunText } from './use-next-run-text';
+import { useRefusalText } from './use-run-problem';
 
 /** The tasks with their next run or state and how they repeat; `openId` — the task open beside the table. */
 export function TaskTable({
@@ -36,14 +37,13 @@ export function TaskTable({
   const t = useTranslations('tracker');
   const tThread = useTranslations('shell.thread');
   const nextRunText = useNextRunText();
+  const refusalText = useRefusalText();
 
   const rowOf = (task: TrackerTaskSummary): DataTableRow => {
     const next = nextRunText(task);
     const repeats = repeatsText(t, task.when);
     const refused =
-      task.lastRefusal === null
-        ? null
-        : t('run.refused', { reason: t(`refusals.${task.lastRefusal}`) });
+      task.lastRefusal === null ? null : refusalText(task.lastRefusal);
     return {
       key: task.id,
       name: task.title,

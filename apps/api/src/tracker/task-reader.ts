@@ -10,7 +10,7 @@ import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
 
 import type { TaskReading } from './tracker-view';
 
-/** Reads what the state of tasks is told by. */
+/** Reads what the state of tasks is told by, and the last runs of activities. */
 @Injectable()
 export class TaskReader {
   constructor(
@@ -23,10 +23,11 @@ export class TaskReader {
     rows: readonly TrackerTaskListRow[],
     ownerId: string,
   ): Promise<TaskReading[]> {
-    const lastRuns = await this.runRows.lastOf(
+    const runOf = await this.lastRuns(
       rows.map(({ task }) => task.id),
       ownerId,
     );
+    const lastRuns = [...runOf.values()];
     const facts = await this.conversations.stateFacts(
       lastRuns.flatMap(({ run, conversationOpen }) =>
         conversationOpen &&
@@ -38,7 +39,6 @@ export class TaskReader {
       QUESTION_TASK_TYPE,
     );
     const failures = await this.failuresOf(lastRuns);
-    const runOf = new Map(lastRuns.map((row) => [row.run.taskId, row]));
     const factsOf = new Map(facts.map((row) => [row.rootId, row]));
     return rows.map((row) => {
       const lastRun = runOf.get(row.task.id);
@@ -49,6 +49,15 @@ export class TaskReader {
         failure: failures.get(lastRun?.run.id ?? '') ?? null,
       };
     });
+  }
+
+  /** The last run of each of the owner's tasks and activities by its id; one without runs is absent. */
+  async lastRuns(
+    ids: readonly string[],
+    ownerId: string,
+  ): Promise<ReadonlyMap<string, TrackerTaskRunListRow>> {
+    const rows = await this.runRows.lastOf(ids, ownerId);
+    return new Map(rows.map((row) => [row.run.taskId, row]));
   }
 
   /** Why the runs without an answer failed, but those in a conversation of a project closed to the owner. */

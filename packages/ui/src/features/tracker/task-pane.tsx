@@ -45,7 +45,7 @@ import { LastRun } from './last-run';
 import { PreviousRuns } from './previous-runs';
 import { repeatsText } from './rule-text';
 import { TaskDialog } from './task-dialog';
-import { zoneLabel } from './time-rule-field';
+import { otherZoneLabel } from './time-rule-field';
 import { TaskStateLabel } from './tracker-status';
 import { useNextRunText } from './use-next-run-text';
 
@@ -320,10 +320,9 @@ function TaskTime({ task }: { task: TrackerTaskView }) {
   const repeats = repeatsText(t, when);
   const chosenChat =
     conversation === null || conversation.own ? null : conversation;
-  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const unusual = [
     agent?.name,
-    when !== null && when.timeZone !== browserZone && zoneLabel(when.timeZone),
+    when !== null && otherZoneLabel(when.timeZone),
     when !== null &&
       when.endDate !== null &&
       t('task.until', { day: formatDay(format, when.endDate) }),

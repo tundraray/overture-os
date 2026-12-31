@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import {
   ActivityStatusSchema,
+  SendRefusalSchema,
   type ActivityCall,
   type ActivitySummary,
   type ActivityView,
@@ -12,12 +13,13 @@ import {
   TrackerTasksRepository,
   type ActivityListRow,
   type ActivityRow,
+  type TrackerTaskRunListRow,
 } from '@overture-os/db';
 
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { TaskReader } from '../tracker/task-reader';
-import { stateOf } from '../tracker/tracker-view';
+import { stateOf, whenOf } from '../tracker/tracker-view';
 
 import { ActivityLinksService } from './activity-links.service';
 import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
@@ -32,12 +34,27 @@ type Written<Action extends ActivityCall['action']> = Omit<
 
 const { in_progress } = ActivityStatusSchema.enum;
 
-function summaryOf(row: ActivityListRow, work: LinkedWork): ActivitySummary {
+function summaryOf(
+  row: ActivityListRow,
+  work: LinkedWork,
+  lastRuns: ReadonlyMap<string, TrackerTaskRunListRow>,
+): ActivitySummary {
+  const when = whenOf(row);
   return {
     id: row.id,
     title: row.title,
     status: shownStatus(row, work),
-    scheduledAt: row.nextRunAt?.toISOString() ?? null,
+    time:
+      when === null
+        ? null
+        : {
+            when,
+            nextRunAt: row.nextRunAt?.toISOString() ?? null,
+            paused: row.paused,
+            lastRefusal: SendRefusalSchema.nullable().parse(
+              lastRuns.get(row.id)?.run.refusal ?? null,
+            ),
+          },
     lastEntry: { text: row.lastEntry, at: row.updatedAt.toISOString() },
   };
 }
@@ -87,8 +104,14 @@ export class ActivitiesService {
 
   async list(ownerId: string): Promise<ActivitySummary[]> {
     const rows = await this.activities.listOwned(ownerId);
-    const work = await this.linkedWork(rows, ownerId);
-    return rows.map((row) => summaryOf(row, work));
+    const [work, lastRuns] = await Promise.all([
+      this.linkedWork(rows, ownerId),
+      this.taskReader.lastRuns(
+        rows.map(({ id }) => id),
+        ownerId,
+      ),
+    ]);
+    return rows.map((row) => summaryOf(row, work, lastRuns));
   }
 
   async view(id: string, ownerId: string): Promise<ActivityView> {
@@ -96,13 +119,14 @@ export class ActivitiesService {
       ? await this.activities.findOwned(id, ownerId)
       : undefined;
     if (row === undefined) throw httpError('ACTIVITY_NOT_FOUND');
-    const [work, entries, shown] = await Promise.all([
+    const [work, lastRuns, entries, shown] = await Promise.all([
       this.linkedWork([row], ownerId),
+      this.taskReader.lastRuns([id], ownerId),
       this.activities.entries(id, ownerId),
       this.links.shown(row.links, ownerId),
     ]);
     return {
-      ...summaryOf(row, work),
+      ...summaryOf(row, work, lastRuns),
       goal: row.goal,
       entries: entries.map((entry) => ({
         id: entry.id,

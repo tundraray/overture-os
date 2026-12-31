@@ -14,7 +14,7 @@ import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 
 import { ruleText } from './rule-text';
 import { useLiveTask } from './task-pane';
-import { zoneLabel } from './time-rule-field';
+import { otherZoneLabel } from './time-rule-field';
 
 /**
  * The card of a task the agent created, changed, paused or resumed: what the call did, then the task as it is now.
@@ -68,7 +68,7 @@ export function TaskCard({
 const timeTells = ({ state }: TrackerTaskView): boolean =>
   state === 'scheduled' || state === 'paused';
 
-/** The next run or the pause, the whole rule and its zone; a narrow screen wraps the row, so the zone stays in sight. */
+/** The next run or the pause, the whole rule and its zone if it is not the browser's; a narrow screen wraps the row, so the zone stays in sight. */
 function TaskTimeRow({
   task: { nextRunAt, paused },
   when,
@@ -86,7 +86,7 @@ function TaskTimeRow({
     ruleText(t, when),
     when.endDate !== null &&
       t('task.until', { day: formatDay(format, when.endDate) }),
-    zoneLabel(when.timeZone),
+    otherZoneLabel(when.timeZone),
   ]
     .filter((part) => part !== false)
     .join(' · ');

@@ -14,7 +14,7 @@ description: Context of Overture OS, a corporate web platform where agents on Ha
 - **Usage scenarios**:
   1. **Deep research over data**: an investigation over sources larger than the model's window (for example, logs for a period).
   2. **Research over documents and the web**: collecting and summarising from Confluence, Google Drive and the web, with every statement tied to its source.
-  3. **Routine actions in systems**: create a ticket, answer a mail, update a record through MCP tools. A changing action runs after the user's explicit confirmation, or under a permission the user gave in advance to a schedule or a conversation.
+  3. **Routine actions in systems**: create a ticket, answer a mail, update a record through MCP tools. A changing action runs after the user's explicit confirmation, or under a permission the user gave in advance to a task or a conversation.
   4. **Chat assistant**: a conversation with an agent is the entry point to all the scenarios above (`docs/features/chat-shell/`).
 
 ## Development Structure
@@ -29,7 +29,7 @@ description: Context of Overture OS, a corporate web platform where agents on Ha
 
 ## Business Constraints
 
-1. **RBAC on tools and data**: an agent calls an MCP tool or reads a source only when the user has the right to that tool or source. A changing (write) call runs after the user's explicit confirmation in the UI, or under a permission the user gave in advance to a schedule or a conversation; such a call is marked in the audit. Check: every tool has an e2e test in which a user without the right is refused and the source is not called once.
+1. **RBAC on tools and data**: an agent calls an MCP tool or reads a source only when the user has the right to that tool or source. A changing (write) call runs after the user's explicit confirmation in the UI, or under a permission the user gave in advance to a task or a conversation; such a call is marked in the audit. Check: every tool has an e2e test in which a user without the right is refused and the source is not called once.
 2. **Isolation of users' data**: one user's conversations and investigations are closed to another. Check: every endpoint that returns user data is covered by an e2e test with two users, with 0 cases of access to another user's data.
 3. **Audit of agent actions**: every tool call is recorded: user, time, tool, arguments, outcome class (success / empty result / tool error / transport failure / refused by rights). Check: every tool call in a test has exactly one audit record.
 4. **Quality on Haiku-class models**: the goal is that the agent scheme (Haiku in the working roles) answers no worse than one agent on a stronger model. There is no automatic evaluation stand and no reference set (the `eval` part was removed by the user's decision of 2026-11-01; it may return as a separate feature), so the user checks changes to the agent loop (prompts, decomposition, subagents) by hand on real tasks.

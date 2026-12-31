@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUpRightIcon, CircleXIcon } from 'lucide-react';
+import { ArrowUpRightIcon } from 'lucide-react';
 import { useEffect, useId, type ReactNode } from 'react';
 import { useFormatter, useNow, useTranslations } from 'use-intl';
 
@@ -14,6 +14,7 @@ import { useShellServices } from '../../lib/shell/shell-services';
 import { ShellLink } from '../../shell-link';
 
 import { FoldedAnswer } from './folded-answer';
+import { RunProblem } from './run-problem';
 import { useRunProblem } from './use-run-problem';
 
 /** "2 hours ago" is counted again every minute. */
@@ -56,10 +57,7 @@ export function LastRun({
           {problem === null ? (
             <WorkState state={waiting ? 'waiting_for_you' : 'working'} />
           ) : (
-            <p className="flex min-w-0 items-start gap-1 text-caption text-destructive">
-              <CircleXIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-              <span className="min-w-0 wrap-break-word">{problem}</span>
-            </p>
+            <RunProblem text={problem} />
           )}
           <ChatLink run={run} />
         </div>

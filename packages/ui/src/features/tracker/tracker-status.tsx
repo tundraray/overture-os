@@ -53,7 +53,7 @@ export function TaskStateLabel({ state }: { state: TrackerTaskState }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap',
+        'inline-flex shrink-0 items-center gap-1 align-bottom whitespace-nowrap',
         state === 'done' ? 'text-muted-foreground' : STATUS_LOOK[state].tone,
         toneTransition,
       )}

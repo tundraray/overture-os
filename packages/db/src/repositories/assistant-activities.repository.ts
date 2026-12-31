@@ -28,11 +28,17 @@ export type ActivityRow = {
   readonly updatedAt: Date;
 };
 
-/** An activity with the text of its last entry and the addresses all its entries link to. */
-export type ActivityListRow = ActivityRow & {
-  readonly lastEntry: string;
-  readonly links: readonly string[];
-};
+/** An activity with its time, the text of its last entry and the addresses all its entries link to. */
+export type ActivityListRow = ActivityRow &
+  Readonly<
+    Pick<
+      typeof trackerTasks.$inferSelect,
+      'rule' | 'timeZone' | 'endsOn' | 'paused'
+    >
+  > & {
+    readonly lastEntry: string;
+    readonly links: readonly string[];
+  };
 
 export type ActivityEntryRow = {
   readonly id: string;
@@ -196,6 +202,10 @@ export class AssistantActivitiesRepository {
     return this.db.client
       .select({
         ...ACTIVITY_COLUMNS,
+        rule: trackerTasks.rule,
+        timeZone: trackerTasks.timeZone,
+        endsOn: trackerTasks.endsOn,
+        paused: trackerTasks.paused,
         lastEntry: last.text,
         links: sql<
           string[]

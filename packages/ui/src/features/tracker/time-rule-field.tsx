@@ -451,8 +451,11 @@ export function TimeRuleField({
 }
 
 /** «{zone} (UTC{offset})»: how a zone reads. */
-export const zoneLabel = (zone: string): string =>
-  `${zone} (UTC${utcOffset(zone)})`;
+const zoneLabel = (zone: string): string => `${zone} (UTC${utcOffset(zone)})`;
+
+/** The label of a zone that is not the browser's own; `false` for the browser's. */
+export const otherZoneLabel = (zone: string): string | false =>
+  zone !== Intl.DateTimeFormat().resolvedOptions().timeZone && zoneLabel(zone);
 
 /**
  * A searchable list of the IANA zones, each with its offset now. A zone the list does not know (`UTC`, an older name)

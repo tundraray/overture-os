@@ -15,7 +15,6 @@ import {
   DelayedMessagesRepository,
   MessagesRepository,
   RuntimeTasksRepository,
-  TrackerTaskRunsRepository,
   TrackerTasksRepository,
   type ActivityListRow,
   type RootConversationRow,
@@ -76,7 +75,6 @@ export class WorkOverviewService {
     private readonly trackerTasks: TrackerTasksRepository,
     private readonly delayedMessages: DelayedMessagesRepository,
     private readonly activities: AssistantActivitiesRepository,
-    private readonly runRows: TrackerTaskRunsRepository,
     private readonly taskReader: TaskReader,
     private readonly tracker: TrackerService,
     private readonly control: TaskControl,
@@ -195,12 +193,12 @@ export class WorkOverviewService {
     ownerId: string,
   ): Promise<ActivityWork[]> {
     const open = rows.filter(({ status }) => isOpen(status));
-    const lastRuns = await this.runRows.lastOf(
+    const lastRuns = await this.taskReader.lastRuns(
       open.map(({ id }) => id),
       ownerId,
     );
     const refusedRunOf = (id: string): ActivityWork['refusedRun'] => {
-      const run = lastRuns.find((last) => last.run.taskId === id)?.run;
+      const run = lastRuns.get(id)?.run;
       return run?.refusal ? { reason: run.refusal, at: run.createdAt } : null;
     };
     const tree = open.some(({ links }) =>

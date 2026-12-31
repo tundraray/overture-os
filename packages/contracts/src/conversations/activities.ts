@@ -2,7 +2,11 @@ import { z } from 'zod';
 
 import { heldToCall } from './action-call';
 import { ChatTextSchema } from './threads';
-import { TrackerTitleSchema, TrackerWhenSchema } from './tracker';
+import {
+  TrackerTaskSummarySchema,
+  TrackerTitleSchema,
+  TrackerWhenSchema,
+} from './tracker';
 
 /**
  * The assistant's activities: the goals of a user it works on, each with its progress entries. The model writes them
@@ -21,14 +25,22 @@ export const ActivityStatusSchema = z.enum([
 ]);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
+/** When an activity runs by itself, and why its last run was refused. */
+const ActivityTimeSchema = TrackerTaskSummarySchema.pick({
+  nextRunAt: true,
+  paused: true,
+  lastRefusal: true,
+}).extend({ when: TrackerWhenSchema });
+export type ActivityTime = z.infer<typeof ActivityTimeSchema>;
+
 /** A row of the list. */
 export const ActivitySummarySchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   /** The status shown: the stored one, or `needs_decision` while a card is open in the linked work. */
   status: ActivityStatusSchema,
-  /** Its next run; `null` — none is ahead. */
-  scheduledAt: z.iso.datetime().nullable(),
+  /** `null` — it does not run by itself. */
+  time: ActivityTimeSchema.nullable(),
   /** Its time is the time of the activity's last change. */
   lastEntry: z.object({ text: z.string(), at: z.iso.datetime() }),
 });

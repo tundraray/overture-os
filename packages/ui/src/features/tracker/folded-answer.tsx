@@ -65,7 +65,7 @@ export function FoldedAnswer({
             variant="ghost"
             size="sm"
             aria-expanded={expanded}
-            className="aria-expanded:bg-transparent aria-expanded:hover:bg-state-hover"
+            className="-ms-3 aria-expanded:bg-transparent aria-expanded:hover:bg-state-hover"
             onClick={() => setExpanded(!expanded)}
           >
             {t(expanded ? 'showLess' : 'showMore')}

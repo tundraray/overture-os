@@ -8,6 +8,7 @@ import type {
   ActivityEntry,
   ActivityLink,
   ActivityLinkKind,
+  ActivityTime,
   ActivityView,
 } from '@overture-os/contracts';
 
@@ -19,7 +20,11 @@ import { ShellLink } from '../../shell-link';
 import { TabLoading, TabReloadError } from '../../tab-state';
 import { useResource, type Resource } from '../../use-resource';
 import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
-import { TrackerStatusGlyph } from '../tracker/tracker-status';
+import { repeatsText } from '../tracker/rule-text';
+import { RunProblem } from '../tracker/run-problem';
+import { TaskStateLabel, TrackerStatusGlyph } from '../tracker/tracker-status';
+import { useNextRunText } from '../tracker/use-next-run-text';
+import { useRefusalText } from '../tracker/use-run-problem';
 
 import { ActivityStatusText } from './activity-status-text';
 import { FeedEvent } from './feed-event';
@@ -80,9 +85,10 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
         <p className="flex items-center gap-1 text-caption text-muted-foreground">
           <TrackerStatusGlyph status={data.status} />
           <span>
-            <ActivityStatusText activity={data} />
+            <ActivityStatusText status={data.status} />
           </span>
         </p>
+        {data.time !== null && <TimeLines time={data.time} />}
       </div>
       <p className="text-ui whitespace-pre-wrap wrap-break-word text-foreground">
         {data.goal}
@@ -94,6 +100,29 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
       </ul>
       <p className="text-caption text-muted-foreground">{t('activity.hint')}</p>
     </div>
+  );
+}
+
+/** How the activity repeats with its next run or the pause, then why its last run did not start. */
+function TimeLines({ time }: { time: ActivityTime }) {
+  const t = useTranslations('tracker');
+  const refusalText = useRefusalText();
+  const { when, nextRunAt, paused, lastRefusal } = time;
+  const next = useNextRunText()({ state: 'scheduled', nextRunAt });
+  const repeats = repeatsText(t, when);
+  return (
+    <>
+      <p className="text-caption wrap-break-word text-muted-foreground tabular-nums">
+        {next === null ? repeats : t('task.next', { repeats, when: next })}
+        {paused && (
+          <>
+            {' '}
+            · <TaskStateLabel state="paused" />
+          </>
+        )}
+      </p>
+      {lastRefusal !== null && <RunProblem text={refusalText(lastRefusal)} />}
+    </>
   );
 }
 

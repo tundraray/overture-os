@@ -16,6 +16,7 @@ import { useNow } from '../../use-now';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
+import { useRefusalText } from '../tracker/use-run-problem';
 
 import { ActivityDetails } from './activity-details';
 import { ActivityStatusText } from './activity-status-text';
@@ -104,7 +105,7 @@ function ActivityList({
     .filter(
       (activity) =>
         (status === 'all' || activity.status === status) &&
-        !(scheduledHidden && activity.scheduledAt !== null),
+        !(scheduledHidden && (activity.time?.nextRunAt ?? null) !== null),
     )
     .map((activity) => ({
       ...activity,
@@ -158,6 +159,36 @@ function ActivityList({
   );
 }
 
+/** The status with the next run of one in progress, then the pause and why the last run did not start. */
+function RowState({
+  activity: { status, time },
+}: {
+  activity: ActivitySummary;
+}) {
+  const t = useTranslations('shell.panel.activity');
+  const tState = useTranslations('tracker.state');
+  const refusalText = useRefusalText();
+  const format = useFormatter();
+  if (time === null) return <ActivityStatusText status={status} />;
+  const { nextRunAt, paused, lastRefusal } = time;
+  return (
+    <>
+      {status === 'in_progress' && nextRunAt !== null ? (
+        t('scheduled', { time: formatListTime(format, nextRunAt) })
+      ) : (
+        <ActivityStatusText status={status} />
+      )}
+      {paused && ` · ${tState('paused')}`}
+      {lastRefusal !== null && (
+        <>
+          {' '}
+          · <span className="text-destructive">{refusalText(lastRefusal)}</span>
+        </>
+      )}
+    </>
+  );
+}
+
 function ActivityRow({
   activity,
   onOpen,
@@ -192,7 +223,7 @@ function ActivityRow({
           </span>
         </span>
         <span className="line-clamp-2 text-caption wrap-break-word text-muted-foreground">
-          <ActivityStatusText activity={activity} /> ·{' '}
+          <RowState activity={activity} /> ·{' '}
           <span className="tabular-nums @sm:hidden">{time} · </span>
           {activity.lastEntry.text}
         </span>
