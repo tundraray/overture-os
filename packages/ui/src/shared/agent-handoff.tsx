@@ -1,7 +1,7 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-agent-handoff` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of agent-report.md, «Передача отчёта»: the registry's `field` pill is our `--muted` pill, its `mono` caption is
+// theme roles: the registry's `field` pill is our `--muted` pill, its `mono` caption is
 // Caption. Changed: a handoff is always settled — the agent has completed — so the `settled` prop and the in-transit
 // look are removed, the `from` pill keeps its full colour and the «done» status icon stands left of it; the `carried`
 // list is removed; the handoff is a collapsible row — collapsed it is the row and its meta line alone, open it shows the

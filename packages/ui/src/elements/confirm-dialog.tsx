@@ -106,7 +106,7 @@ export function ConfirmDialog({
           <AlertDialogDescription className="wrap-break-word" render={<div />}>
             {body}
             {address !== undefined && (
-              // Out of the tab order: Tab moves only between the two buttons (inline-visualization.md).
+              // Out of the tab order: Tab moves only between the two buttons.
               <div
                 tabIndex={-1}
                 className="text-foreground mt-3 max-h-[40vh] overflow-y-auto text-left font-mono break-all select-text"

@@ -21,7 +21,7 @@ export type SavingSwitchProps = {
   labelHidden?: boolean;
   /**
    * The switch's accessible name when the shown label only says its position, e.g. "Plugin “{name}”" beside
-   * "On" (Accessibility).
+   * "On".
    */
   accessibleName?: string;
   /** A hint under the label, the switch's description. */
@@ -44,7 +44,7 @@ export type SavingSwitchProps = {
 };
 
 /**
- * settings-form, saving in place: the switch saves at once. It stands in its new position and is
+ * The switch saves at once. It stands in its new position and is
  * unavailable until the answer; a refusal moves it back (the switch's own 150 ms transition) and names the
  * reason under it.
  */

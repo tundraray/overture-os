@@ -52,7 +52,7 @@
 
 #### KD-7: Систему веб показывает по имени из реестра MCP, без описания
 
-`GET /api/library/choices` отдаёт в `servers` только имена ([design-library.md](./design-library.md#contract-definitions)), а у реестра MCP нет ни отображаемого имени, ни описания сервера. Поэтому флажок в поле «Системы» редактора и строка системы в просмотре подписаны именем сервера из реестра без пояснения. Это отход от UXRD: [record-editor.md](../../design-system/components/record-editor.md), часть 7, [definition-view.md](../../design-system/components/definition-view.md), часть 4, и MC-7 просят «отображаемое имя и описание». Отображаемое имя и описание в реестре — изменение реестра MCP и его раздела панели, вне этой фичи.
+`GET /api/library/choices` отдаёт в `servers` только имена ([design-library.md](./design-library.md#contract-definitions)), а у реестра MCP нет ни отображаемого имени, ни описания сервера. Поэтому флажок в поле «Системы» редактора и строка системы в просмотре подписаны именем сервера из реестра без пояснения. Это отход от UXRD: [record-editor.stories.tsx](../../../apps/storybook/src/library/record-editor.stories.tsx), часть 7, [definition-view.stories.tsx](../../../apps/storybook/src/library/definition-view.stories.tsx), часть 4, и MC-7 просят «отображаемое имя и описание». Отображаемое имя и описание в реестре — изменение реестра MCP и его раздела панели, вне этой фичи.
 
 ## Terms
 
@@ -326,17 +326,17 @@ flowchart TB
 
 | Компонент | Спецификация | Где | Статус |
 |---|---|---|---|
-| `LibraryScreen`, `LibraryCard` | [library-row.md](../../design-system/components/library-row.md) | `/library`, три группы карточек (LB-02) | new |
-| `RecordLabel` | [record-label.md](../../design-system/components/record-label.md) | карточка списка, шапка, чип, карточки, вкладка сабагента | new |
-| `RecordPage` с `DefinitionView` | [definition-view.md](../../design-system/components/definition-view.md) | просмотр RV-01, AL-03 | new |
-| `RecordEditor` | [record-editor.md](../../design-system/components/record-editor.md) | ED-01, AL-02 | new |
-| `ShareRecordDialog` | [share-dialog.md](../../design-system/components/share-dialog.md) | SH-01, сотрудник и администратор | new |
-| `ActionCard`, `BriefCard` | [decision-card.md](../../design-system/components/decision-card.md), «Действие» и «Бриф» | подпись записи (RN-04), «Задание · {имя}» с именем по правилу [«Имя в заголовке задания»](#правила-веба) | extended |
-| `SubagentBlock` | [agent-run-card.md](../../design-system/components/agent-run-card.md) | пункт запуска записи — имя-кнопка открывает вкладку сабагента (RN-01; chat-aui-model design-timeline KD-3) | reused |
+| `LibraryScreen`, `LibraryCard` | [library-row.stories.tsx](../../../apps/storybook/src/library/library-row.stories.tsx) | `/library`, три группы карточек (LB-02) | new |
+| `RecordLabel` | [record-label.stories.tsx](../../../apps/storybook/src/library/record-label.stories.tsx) | карточка списка, шапка, чип, карточки, вкладка сабагента | new |
+| `RecordPage` с `DefinitionView` | [definition-view.stories.tsx](../../../apps/storybook/src/library/definition-view.stories.tsx) | просмотр RV-01, AL-03 | new |
+| `RecordEditor` | [record-editor.stories.tsx](../../../apps/storybook/src/library/record-editor.stories.tsx) | ED-01, AL-02 | new |
+| `ShareRecordDialog` | [share-dialog.stories.tsx](../../../apps/storybook/src/library/share-dialog.stories.tsx) | SH-01, сотрудник и администратор | new |
+| `ActionCard`, `BriefCard` | [decision-card.stories.tsx](../../../apps/storybook/src/decisions/decision-card.stories.tsx), «Действие» и «Бриф» | подпись записи (RN-04), «Задание · {имя}» с именем по правилу [«Имя в заголовке задания»](#правила-веба) | extended |
+| `SubagentBlock` | [agent-run-card.stories.tsx](../../../apps/storybook/src/cards/agent-run-card.stories.tsx) | пункт запуска записи — имя-кнопка открывает вкладку сабагента (RN-01; chat-aui-model design-timeline KD-3) | reused |
 | `AgentMeta`, `AgentTabHeader` | agent-platform UXRD, AV-01, AV-02 | вторая строка мета и подсказка перезапуска (RN-03) | extended |
-| `StateBadge` | [state-badge.md](../../design-system/components/state-badge.md) | состояние «Сведения» | extended |
+| `StateBadge` | [state-badge.stories.tsx](../../../apps/storybook/src/layout/state-badge.stories.tsx) | состояние «Сведения» | extended |
 | `Composer` | chat-shell UXRD, TH-04 | чип над полем (CH-01) | extended |
-| блок вызова в `tool-fallback.aui.tsx` | [tool-call.md](../../design-system/components/tool-call.md) | отказы запуска RN-06 с действием | extended |
+| блок вызова в `tool-fallback.aui.tsx` | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | отказы запуска RN-06 с действием | extended |
 | `ThreadNotice` | chat-shell UXRD, TH-06 | вариант RV-02 с «В библиотеку» | extended |
 
 #### Данные экранов

@@ -1,6 +1,6 @@
 import type { FieldDraft } from './form-draft';
 
-/** Fields stand on `--background`, not on the stack's tint, where a field without its own fill is lost (part 12). */
+/** Fields stand on `--background`, not on the stack's tint, where a field without its own fill is lost. */
 export const FIELD_SURFACE = 'bg-background';
 
 /** What a field's input receives from its row: ids, the error state and the change of its value. */

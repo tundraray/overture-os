@@ -14,6 +14,7 @@
     "knip:production": "knip --production",
     "duplicates": "jscpd --exit-code=1",
     "check": "turbo lint typecheck build test && knip && knip --production && jscpd --exit-code=1",
+    "storybook": "pnpm --filter @overture-os/storybook storybook",
     "db:up": "docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d postgres",
     "prepare": "husky",
     "db:generate": "pnpm --filter @overture-os/db db:generate",

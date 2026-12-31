@@ -34,8 +34,8 @@ function DrawnDiagram(props: SyntaxHighlighterProps) {
 }
 
 /**
- * The `mermaid` fragment of a reply, an agent report or a notepad document (foundations, code, formulas and diagrams
- * in an answer): drawn once its closing fence has arrived; still written, cut off or empty — the ordinary code block.
+ * The `mermaid` fragment of a reply, an agent report or a notepad document: drawn once its closing fence has arrived;
+ * still written, cut off or empty — the ordinary code block.
  */
 export const MermaidFence: FC<SyntaxHighlighterProps> = (props) => {
   const { closed } = useFenceInText(props.node);

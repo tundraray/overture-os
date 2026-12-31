@@ -16,10 +16,7 @@ import {
 } from '@overture-os/contracts';
 import { conversationView, historyEntry } from '@overture-os/contracts/testing';
 
-import type {
-  ProjectFileChoice,
-  ProjectsOnComputer,
-} from '../../lib/app-platform';
+import type { ProjectFileChoice } from '../../lib/app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
 import {
   act,
@@ -31,6 +28,7 @@ import {
   within,
 } from '../../test-support';
 import { silentLogger, TestAppPlatform } from '../../testing/app-platform';
+import { projectsOnComputer } from '../../testing/computer';
 import { FeedProvider } from '../chat/feed/feed-context';
 
 import type { AppRecord } from './app-read';
@@ -119,7 +117,7 @@ const UPLOADED: FileSummary = {
 function renderTab({
   read = () => HttpResponse.json({ value: CHANGES }),
   addError = null,
-  picked = { status: 'cancelled' },
+  picked,
   feed = null,
 }: {
   read?: () => Response;
@@ -152,15 +150,10 @@ function renderTab({
     }),
   );
 
-  const projectsOnComputer: ProjectsOnComputer = {
-    read: () => Promise.resolve({ folder: 'D:\\Work\\Reports', sidebar: {} }),
-    chooseFolder: () => Promise.resolve(null),
-    chooseFile: () => Promise.resolve(picked),
-    saveSidebar: () => Promise.resolve(),
-  };
-
   render(
-    <TestAppPlatform overrides={{ projectsOnComputer }}>
+    <TestAppPlatform
+      overrides={{ projectsOnComputer: projectsOnComputer({ picked }) }}
+    >
       <ShellServicesProvider>
         <Fields />
         <FeedProvider feed={feed}>

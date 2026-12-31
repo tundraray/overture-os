@@ -34,7 +34,7 @@ temporary: true
 - `apps/web/src/features/library/definition-view.tsx`, `deep-agent-card.tsx`, соседний компонент процедуры при фактической необходимости двух потребителей.
 - `apps/web/src/features/library/library-errors.ts`, существующие формы и version view, если требуется передать ошибку ссылки или содержимое версии.
 - `apps/web/src/i18n/translations/en/` и `ru/` соответствующей области.
-- `docs/design-system/components/definition-view.md` — точное изменение передать владельцу документа.
+- `apps/storybook/src/library/definition-view.stories.tsx` — точное изменение внести в историю.
 
 #### Patterns / Contracts
 
@@ -69,7 +69,7 @@ temporary: true
 - `apps/web/src/features/chat/feed/to-feed.ts`, `to-feed.test.ts`, `to-feed.window.test.ts`, `read-entry.ts`, `feed-store.ts`, `feed-store.window.test.ts`, `search-target.tsx` — только фактические consumers проекции и merge.
 - `apps/web/src/features/chat/thread/tool-fallback.aui.tsx`, `tool-call-outcome.tsx`, при необходимости один компонент строк процедуры в этом domain.
 - Существующие маршруты и действия из `src/lib/shell/`, существующий UI источника/агента, переводы EN/RU.
-- `docs/design-system/components/tool-call.md` — изменение владельцу документа.
+- `apps/storybook/src/feed/tool-call.stories.tsx` — изменение внести в историю.
 
 #### Patterns / Contracts
 

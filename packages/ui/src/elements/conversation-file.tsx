@@ -34,7 +34,7 @@ import {
 } from './tooltip';
 import { TooltipIconButton } from './tooltip-icon-button';
 
-/** The five kinds of a conversation file (conversation-file.md, Anatomy 2), told by the name's extension. */
+/** The five kinds of a conversation file, told by the name's extension. */
 type FileKind = 'image' | 'table' | 'document' | 'code' | 'other';
 
 const KIND_OF_EXTENSION: Record<string, FileKind> = {
@@ -104,7 +104,7 @@ function fileKind(name: string): FileKind {
   );
 }
 
-/** The icon of the file's kind (Anatomy 2), the same on a tile, a card and a list row. */
+/** The icon of the file's kind, the same on a tile, a card and a list row. */
 export const fileKindIcon = (name: string): LucideIcon =>
   KIND_ICON[fileKind(name)];
 
@@ -125,7 +125,7 @@ function useObjectUrl(file: Blob | undefined): string | undefined {
   return entry && entry.file === file ? entry.url : undefined;
 }
 
-/** The name on one line, cut in the middle so the extension always shows (Anatomy 3). */
+/** The name on one line, cut in the middle so the extension always shows. */
 export const FileName: FC<{ name: string; className?: string }> = ({
   name,
   className = 'text-ui',
@@ -139,7 +139,7 @@ export const FileName: FC<{ name: string; className?: string }> = ({
   );
 };
 
-/** The kind icon, the name and the line about the file of a file tile (Anatomy 2–4). */
+/** The kind icon, the name and the line about the file of a file tile. */
 export const FileTileText: FC<{
   icon: LucideIcon;
   failed?: boolean;
@@ -172,7 +172,7 @@ export const FileTileText: FC<{
 );
 
 /**
- * A tile of the composer (conversation-file.md, variant «In the composer»): an image is its 56 px thumbnail, any
+ * A tile of the composer: an image is its 56 px thumbnail, any
  * other file — or an image whose thumbnail did not load — a tile with the kind icon, the name and a line of size,
  * percent or failure. × stops the upload and removes the tile; a failed tile names the reason in its tooltip.
  */

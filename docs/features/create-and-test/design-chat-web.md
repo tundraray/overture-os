@@ -38,7 +38,7 @@
 
 На странице самого тренера первая карточка стоит после вызова `create_agent` и держит раунды, у которых `requested` — `false`. Каждая следующая стоит после вызова `startCallId` своего раунда по просьбе и держит только его. Там «Сейчас: {задача}» показывает последняя карточка, а прежние — свой итог.
 
-Обе расстановки делает `testRunCardsOf`, и сервер ради них не меняется. Карточка обновляется на месте, потому что лента перечитывает вид по событию живого канала; хранить состояние карточки в вебе не нужно. «Открыть» открывает вкладку хода (KD-6). Карточка — вариант [компактной карточки](../../design-system/components/compact-card.md).
+Обе расстановки делает `testRunCardsOf`, и сервер ради них не меняется. Карточка обновляется на месте, потому что лента перечитывает вид по событию живого канала; хранить состояние карточки в вебе не нужно. «Открыть» открывает вкладку хода (KD-6). Карточка — вариант [компактной карточки](../../../apps/storybook/src/cards/compact-card.stories.tsx).
 
 Карточки в ленте чата нет в четырёх случаях:
 
@@ -66,7 +66,7 @@
 
 #### KD-9: Разделитель ветки — запись события `forked`; унаследованная часть показывается без ссылок
 
-`EventLine` рисует событие `forked` разделителем ленты ([feed-divider.md](../../design-system/components/feed-divider.md)): название и ссылка — из `ConversationView.thread.forkedFrom`, время — `createdAt` сводки ветки. Запись с номером не больше `forkedFrom.throughSeq` лента помечает унаследованной. У унаследованных записей нет перехода во вложенные беседы и ссылок на документы: вызов запуска стоит обычной строкой вызова без блока сабагентов, а карточка документа — в состоянии «В ветке» без «Открыть» ([artifact-card.md](../../design-system/components/artifact-card.md)). Так требует контракт части `fork`: беседы вложенных агентов и документы остаются у исходной беседы ([design-fork.md, Contract Definitions](./design-fork.md#contract-definitions)).
+`EventLine` рисует событие `forked` разделителем ленты ([feed-divider.stories.tsx](../../../apps/storybook/src/conversation/feed-divider.stories.tsx)): название и ссылка — из `ConversationView.thread.forkedFrom`, время — `createdAt` сводки ветки. Запись с номером не больше `forkedFrom.throughSeq` лента помечает унаследованной. У унаследованных записей нет перехода во вложенные беседы и ссылок на документы: вызов запуска стоит обычной строкой вызова без блока сабагентов, а карточка документа — в состоянии «В ветке» без «Открыть» ([artifact-card.stories.tsx](../../../apps/storybook/src/documents/artifact-card.stories.tsx)). Так требует контракт части `fork`: беседы вложенных агентов и документы остаются у исходной беседы ([design-fork.md, Contract Definitions](./design-fork.md#contract-definitions)).
 
 #### KD-10: Кнопка «Ветки · N» берёт число из сводки беседы, а список — при открытии меню
 
@@ -119,7 +119,7 @@ Follows the [code system](../../code-system/README.md). Искали в `feature
 | `OfferCard`, `TrainerPlanCard` | [feed-widget.md](../../code-system/patterns/feed-widget.md) | extended | карточки стопки ожидания (KD-4) |
 | `TestRunCompact` | — | new | карточка проверки на `CompactCard` (KD-5) |
 | `EventLine` | — | extended | событие `forked` — разделитель (KD-9) |
-| Разделитель ветки | — | new | по [feed-divider.md](../../design-system/components/feed-divider.md) |
+| Разделитель ветки | — | new | по [feed-divider.stories.tsx](../../../apps/storybook/src/conversation/feed-divider.stories.tsx) |
 | Карточка документа | — | extended | «В ветке» у унаследованной (KD-9) |
 | `PanelStore` | [shell-store.md](../../code-system/patterns/shell-store.md) | extended | вкладка хода — вид `run` (KD-6) |
 | Вкладка хода | [read-on-open.md](../../code-system/patterns/read-on-open.md) | new | блоки `PoolProgress`, `VersionChanges`, баллы ответа и блок попытки — [trainer-optimizer design-training-web.md](../trainer-optimizer/design-training-web.md) |

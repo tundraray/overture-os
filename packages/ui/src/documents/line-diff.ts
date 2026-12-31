@@ -1,8 +1,8 @@
 import { diffLines, diffWords, type ChangeObject } from 'diff';
 
 /**
- * One line of the compared text with its sign (text-diff.md, parts 4–6). A changed line carries its place: the number,
- * from 0, of the run of «+» and «−» lines between unchanged ones it belongs to (part 9), and its text cut into pieces.
+ * One line of the compared text with its sign. A changed line carries its place: the number,
+ * from 0, of the run of «+» and «−» lines between unchanged ones it belongs to, and its text cut into pieces.
  */
 export type DiffLine =
   | { kind: 'same'; text: string }
@@ -16,7 +16,7 @@ export type DiffLine =
 /** A part of a changed line: words the other line of the pair does not have, or the text around them. */
 type LinePiece = { text: string; changed: boolean };
 
-/** A line, or an unchanged run folded in place (text-diff.md, part 7). */
+/** A line, or an unchanged run folded in place. */
 export type DiffRow = DiffLine | { kind: 'folded'; lines: string[] };
 
 /** The compared lines, the summary «+{added} −{removed}» and the number of changed places. */
@@ -27,7 +27,7 @@ export type LineDiff = {
   places: number;
 };
 
-/** An unchanged run longer than this folds (text-diff.md). */
+/** An unchanged run longer than this folds. */
 const LONGEST_OPEN_RUN = 7;
 /** Lines kept open beside a change when a run folds. */
 const KEPT_BESIDE_CHANGE = 3;

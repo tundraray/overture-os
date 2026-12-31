@@ -35,7 +35,7 @@ import {
   type ToolGroup,
 } from './tool-group';
 
-/** The marks the saved and the current state name that the server's list no longer holds (part 9). */
+/** The marks the saved and the current state name that the server's list no longer holds. */
 const orphansOf = (
   tools: readonly LevelTool[],
   names: readonly string[],
@@ -75,7 +75,7 @@ type FrameProps = {
   children: ReactNode;
 };
 
-/** Parts 5–6: the bordered block under the row and the tool search over its groups. */
+/** The bordered block under the row and the tool search over its groups. */
 function PickerFrame({
   id,
   query,
@@ -137,7 +137,7 @@ type ToolPickerProps = PickerSlot & {
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the role's servers: the search, the groups "Change" and
+ * Variant for the role's servers: the search, the groups "Change" and
  * "Read" with a three-state checkbox, the tools with their badges and the orphans under "Not on the server".
  */
 export function ToolPicker({
@@ -269,7 +269,7 @@ export function ToolPicker({
 /** What the coverage rule gives one tool for the user, and the text of what gives it. */
 export type ToolAccess = { state: ToolCoverageState; from: string | null };
 
-/** The badge of each effective-access state (access-level-editor, effective-access marks). */
+/** The badge of each effective-access state. */
 const ACCESS_BADGE: Record<ToolCoverageState, StateBadgeState> = {
   available: 'ok',
   none: 'off',
@@ -292,7 +292,7 @@ type PersonalToolPickerProps = PickerSlot & {
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the user's servers: every tool with its effective
+ * Variant for the user's servers: every tool with its effective
  * access badge and source; under a personal "Selected" also the choice «—» / "Allowed" / "Denied". No group
  * checkbox.
  */
@@ -447,7 +447,7 @@ export function PersonalToolPicker({
   );
 }
 
-/** Part 9: the orphans under their Caption. */
+/** The orphans under their Caption. */
 function Orphans({ children }: { children: ReactNode }) {
   const t = useTranslations('admin.levels');
   return (
@@ -477,7 +477,7 @@ type ToolLineProps = {
 };
 
 /**
- * Part 8: a 32 px line — the control, then a column with the title, the technical name (Mono, one ellipsis at its end)
+ * A 32 px line — the control, then a column with the title, the technical name (Mono, one ellipsis at its end)
  * and the badges, then the personal choice. The controls stay on the first line at the two edges; only the text column
  * wraps, so a long title never drops under its checkbox and the choice never moves to the start of a new line.
  */

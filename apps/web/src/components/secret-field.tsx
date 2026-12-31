@@ -41,7 +41,7 @@ export const typedKey = (apiKey: string | undefined): { apiKey?: string } =>
 type FocusTarget = 'input' | 'replace';
 
 /**
- * design-system secret-field: a secret can only be set or replaced. A held secret shows "Set" and
+ * A secret can only be set or replaced. A held secret shows "Set" and
  * "Replace"; the replacement exists only in the form's state until it is sent (Invariant 3).
  */
 export function SecretField({

@@ -84,7 +84,7 @@ export function PaletteDialog({
       open={open}
       onOpenChange={(next, details) => {
         if (next) return;
-        // Esc on a second step goes back to the first (command-palette.md, Accessibility).
+        // Esc on a second step goes back to the first.
         if (details.reason === 'escape-key' && back !== undefined) {
           back();
           return;
@@ -155,7 +155,7 @@ export function PaletteList({
     spoken = useSpokenShortcut(),
     inputRef = useRef<HTMLInputElement>(null);
 
-  // The first row is chosen on opening and on each step (command-palette.md, States); `Combobox` highlights it only
+  // The first row is chosen on opening and on each step; `Combobox` highlights it only
   // after typing, so the field gets the ↓ it would get from the keyboard — once per step: a second ↓ (the effect run
   // again, as Strict Mode does) would move to the second row. A name step opens with its text selected.
   const highlightedStep = useRef<PaletteStep | null | undefined>(undefined);
@@ -429,7 +429,7 @@ export function PaletteList({
   );
 }
 
-/** A conversation found by the palette's search (search-result.md, «В палитре»): the project, where found and the snippet in one line. */
+/** A conversation found by the palette's search: the project, where found and the snippet in one line. */
 function PaletteMatch({
   match,
   position,

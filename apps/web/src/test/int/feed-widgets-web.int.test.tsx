@@ -14,8 +14,9 @@ import {
 } from '@overture-os/contracts/testing';
 import { createTestLiveSource } from '@overture-os/ui/testing';
 
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
@@ -77,9 +78,8 @@ const LOG_READER_PAGE = agentPageView({
 });
 
 describe('feed-widgets / web - integration (jsdom + MSW)', () => {
-  // 1 (agent-run-card.md). Catches: a subagent block whose item does
-  //   not open the agent's chat, a status that does not follow the agent's record without a reload, a block that reads
-  //   the agent's steps, and a block that opens the panel.
+  // Catches a sub-agent's item that does not open the agent's chat, a status that does not follow the agent's record
+  // without a reload, a block that reads the agent's steps, and a block that opens the panel.
   it("the sub-agent's item follows its status live without reading its steps, and its name alone opens its chat as a panel tab", async () => {
     const subagent = (status: 'working' | 'completed') =>
       agentNode({

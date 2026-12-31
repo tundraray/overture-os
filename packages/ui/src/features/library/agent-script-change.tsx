@@ -43,7 +43,7 @@ function changeMark(
   return after === null ? t('change.removed') : t('change.changed');
 }
 
-/** The script's name, class, description, "Called by", input and result lines (agent-script.md). */
+/** The script's name, class, description, "Called by", input and result lines. */
 export function ScriptHead({
   script,
   mark,
@@ -51,7 +51,7 @@ export function ScriptHead({
 }: {
   script: Script;
   mark?: string;
-  /** The in-a-skill variant (agent-script.md): a skill's script has no owner, so it has no "Called by" part. */
+  /** The in-a-skill variant: a skill's script has no owner, so it has no "Called by" part. */
   inSkill?: boolean;
 }) {
   const t = useTranslations('library.scripts');
@@ -93,7 +93,7 @@ export function ScriptHead({
 }
 
 /**
- * The change variant (agent-script.md): a script in a training result, marked new, changed or removed; its code and
+ * The change variant: a script in a training result, marked new, changed or removed; its code and
  * each changed schema in blocks "Before" and "After", one under the other; an unchanged part is not shown.
  */
 export function AgentScriptChange({

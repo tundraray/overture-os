@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { type McpConnection } from '@overture-os/contracts';
 import { threadList } from '@overture-os/contracts/testing';
 
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const API = 'http://api.test';
 const SERVER = 'tracker';

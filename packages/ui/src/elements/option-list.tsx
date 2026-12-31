@@ -1,7 +1,7 @@
 /*
  * The option list of the assistant-ui catalogue (registry item `elements-option-list`), adapted from its Tool UI original
- * (`option-list`, https://github.com/assistant-ui/tool-ui) to question-card.md. The form owns the answers, so the element's
- * self-committing selection and its receipt are not used: the outcome stands on the call's row in the feed.
+ * (`option-list`, https://github.com/assistant-ui/tool-ui) to the question card. The form owns the answers, so the
+ * element's self-committing selection and its receipt are not used: the outcome stands on the call's row in the feed.
  *
  * MIT License
  *
@@ -68,7 +68,7 @@ const PICKABLE =
 
 const LOCKED = 'cursor-not-allowed text-subtle-foreground';
 
-/** The number plaque of a row: only under a precise pointer and from 768 px (question-card.md, parts 15 and «Узкий экран»). */
+/** The number plaque of a row: only under a precise pointer and from 768 px. */
 function RowKey({ number }: { number: number }) {
   return (
     <KeyPlate className="mt-px hidden md:pointer-fine:flex">{number}</KeyPlate>
@@ -76,7 +76,7 @@ function RowKey({ number }: { number: number }) {
 }
 
 /**
- * The options of a question (question-card.md, parts 9 and 10): a row across the whole width per option — the number
+ * The options of a question: a row across the whole width per option — the number
  * plaque, a radio or a checkbox, the label and its description — and "Other" with its field last. One answer is a
  * radio group (one Tab stop, arrows pick); several are checkboxes, and at `maxSelected` the unchosen rows are locked.
  */
@@ -101,7 +101,7 @@ export function OptionList({
 }) {
   const id = useId();
   const describedBy = (index: number) => `${id}-d${index}`;
-  /** The row just picked flashes its fill once (question-card.md, «Вариант выбран»); «Other» is the row after the options. */
+  /** The row just picked flashes its fill once; «Other» is the row after the options. */
   const [flash, setFlash] = useState<number | null>(null);
 
   const flashOf = (index: number) => ({

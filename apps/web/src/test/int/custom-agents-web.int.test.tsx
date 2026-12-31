@@ -23,8 +23,9 @@ import {
   type RecordedRequest,
 } from '@/test/admin-support';
 import { copyResult, RECORD_NOT_FOUND, recordDetail } from '@/test/fixtures';
-import { resetRow, server, threadListHandler } from '@/test/msw-server';
+import { resetRow, server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 vi.mock(
   '@/lib/logger',

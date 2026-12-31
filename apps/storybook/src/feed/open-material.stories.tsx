@@ -1,0 +1,45 @@
+import preview from '#.storybook/preview';
+import { fn } from 'storybook/test';
+
+import { MaterialPill } from '@ui/features/chat/thread/open-material';
+import { InShell } from '../environments';
+
+const meta = preview.meta({
+  component: MaterialPill,
+  args: {
+    onRemove: fn(),
+    material: {
+      kind: 'document',
+      documentId: 3,
+      title: 'Report on the payment outage',
+      version: 4,
+    },
+  },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'The pill of the document or file open in the side panel, which goes with the next message; “✕” leaves it out. A document seen only in its current text is not sent and has no pill.',
+      },
+    },
+  },
+  decorators: [
+    (Story) => (
+      <InShell>
+        <Story />
+      </InShell>
+    ),
+  ],
+});
+
+export const Document = meta.story();
+
+export const LongFileName = meta.story({
+  args: {
+    material: {
+      kind: 'file',
+      fileId: '1',
+      name: 'checkout-incident-report-for-the-payments-team.csv',
+    },
+  },
+});

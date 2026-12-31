@@ -17,7 +17,7 @@ import { useAnswerRows } from './answer-text';
 import { FIELD_SURFACE } from './field-input';
 import { EMPTY_CHOICE, type ChoiceDraft } from './form-draft';
 
-/** The step's heading (part 7): Reading 16 / 26, 600 — the question goes on in the agent's voice of the feed. */
+/** The step's heading: Reading 16 / 26, 600 — the question goes on in the agent's voice of the feed. */
 const STEP_HEADING = 'text-foreground text-reading font-semibold break-words';
 
 /** The shown step's place in a form of several steps, «Review» counted. */
@@ -28,7 +28,7 @@ export const COUNTER_ROOM = 'max-[30rem]:pe-12';
 
 /**
  * Below 480 px, where the step chips are gone: «{N} / {M}» at the end of the heading's first line, read as «Step N of
- * M» (question-card.md, «Ширина < 480 px» and Accessibility). It stands in the heading's positioned box, which leaves
+ * M». It stands in the heading's positioned box, which leaves
  * it `COUNTER_ROOM`.
  */
 export function StepCounter({ place }: { place: StepPlace }) {
@@ -61,14 +61,14 @@ export function StepHeading({
   );
 }
 
-/** The step's description, when the agent gave one (part 8). */
+/** The step's description, when the agent gave one. */
 function StepDescription({ children }: { children: ReactNode }) {
   return (
     <p className="text-muted-foreground text-body break-words">{children}</p>
   );
 }
 
-/** The mark of a step with several answers (part 8): «several allowed», «choose {N}», «{N} to {M}», «up to {M}». */
+/** The mark of a step with several answers: «several allowed», «choose {N}», «{N} to {M}», «up to {M}». */
 function useSelectionMark(): (step: ChoiceStep) => string | null {
   const t = useTranslations('agents.question');
 
@@ -87,8 +87,8 @@ function useSelectionMark(): (step: ChoiceStep) => string | null {
 }
 
 /**
- * A step with options (question-card.md, variant «Вопрос»): a `fieldset` whose legend is the question, its description
- * and mark, the options and "Other" (parts 7–10). Typing into "Other" marks it; on a one-answer step it drops the
+ * A step with options: a `fieldset` whose legend is the question, its description
+ * and mark, the options and "Other". Typing into "Other" marks it; on a one-answer step it drops the
  * chosen option, and choosing an option keeps the typed text without sending it.
  */
 export function ChoiceStepBody({
@@ -217,14 +217,14 @@ export function ChoiceStepBody({
   );
 }
 
-/** A multiline answer shows its first line with an ellipsis (part 16). */
+/** A multiline answer shows its first line with an ellipsis. */
 const firstLine = (text: string): string => {
   const [line = '', ...rest] = text.split('\n');
   return rest.length > 0 ? `${line}…` : line;
 };
 
 /**
- * The step «Review» (question-card.md, part 16): a row per step with options and per field of a fields step, in the
+ * The step «Review»: a row per step with options and per field of a fields step, in the
  * steps' order — the label in a 136 px column, the answer or «— no answer, the agent will decide», and «Edit», which
  * leads to that step.
  */

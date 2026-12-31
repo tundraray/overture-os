@@ -22,16 +22,16 @@
 
 ## Design System
 
-Используются [Design System](../../design-system/README.md) и существующие примитивы; плотность соответствует текущей беседе и библиотеке.
+Используются [Design System](../../../apps/storybook/src/pages/introduction.mdx) и существующие примитивы; плотность соответствует текущей беседе и библиотеке.
 
 | Компонент | Паттерн | Статус | Применение |
 |---|---|---|---|
-| Вызов инструмента | [tool-call.md](../../design-system/components/tool-call.md) | extended | Вариант вызова процедуры и вложенные строки операций |
-| Метка состояния | [state-badge.md](../../design-system/components/state-badge.md) | reused | Ход и итог операции |
-| Карточка запуска агента | [agent-run-card.md](../../design-system/components/agent-run-card.md) | reused | Ссылка на семантического исполнителя |
-| Определение записи | [definition-view.md](../../design-system/components/definition-view.md) | extended | Список процедур версии |
-| Список задач | [run-task-list.md](../../design-system/components/run-task-list.md) | reused | Вкладка «Обучение» без отдельного списка задач процедуры |
-| История версий | [version-history.md](../../design-system/components/version-history.md) | reused | Просмотр определения выбранной версии |
+| Вызов инструмента | [tool-call.stories.tsx](../../../apps/storybook/src/feed/tool-call.stories.tsx) | extended | Вариант вызова процедуры и вложенные строки операций |
+| Метка состояния | [state-badge.stories.tsx](../../../apps/storybook/src/layout/state-badge.stories.tsx) | reused | Ход и итог операции |
+| Карточка запуска агента | [agent-run-card.stories.tsx](../../../apps/storybook/src/cards/agent-run-card.stories.tsx) | reused | Ссылка на семантического исполнителя |
+| Определение записи | [definition-view.stories.tsx](../../../apps/storybook/src/library/definition-view.stories.tsx) | extended | Список процедур версии |
+| Список задач | [run-task-list.stories.tsx](../../../apps/storybook/src/conversation/run-task-list.stories.tsx) | reused | Вкладка «Обучение» без отдельного списка задач процедуры |
+| История версий | [version-history.stories.tsx](../../../apps/storybook/src/documents/version-history.stories.tsx) | reused | Просмотр определения выбранной версии |
 
 Новый универсальный компонент списка операций не вводится: строки принадлежат варианту существующего блока вызова. Список задач сессии остаётся самостоятельным инструментом агента; операции процедуры не дублируются в нём.
 

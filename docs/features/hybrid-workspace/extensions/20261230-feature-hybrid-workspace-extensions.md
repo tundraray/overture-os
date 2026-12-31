@@ -128,9 +128,9 @@ Files changed: `packages/agents/src/agents-registration.ts`, `packages/agents/sr
 
 #### Work Items
 - [x] 1. Лента собирает `action_call` с результатом и вызов модели в одну и ту же строку: название действия, имя плагина, исход, время — covers AC-04.4, UXRD PA-5
-- [x] 2. Состояния строки — по таблице UXRD и [спецификации вызова](../../../design-system/components/tool-call.md), вариант «Действие плагина»; причина отказа видна в свёрнутом виде, в деталях стоят аргументы, решение сотрудника и результат — covers AC-04.4, AC-05.3, UXRD §3 («Строка действия в ленте»)
+- [x] 2. Состояния строки — по таблице UXRD и [спецификации вызова](../../../../apps/storybook/src/feed/tool-call.stories.tsx), вариант «Действие плагина»; причина отказа видна в свёрнутом виде, в деталях стоят аргументы, решение сотрудника и результат — covers AC-04.4, AC-05.3, UXRD §3 («Строка действия в ленте»)
 - [x] 3. Название показано на языке интерфейса по ключу, а без перевода — записанное в вызове; строка выключенного и удалённого плагина прежняя, детали открываются — covers AC-04.5, DD KD-5
-- [x] 4. Карточка согласия называет действие и плагин и держит те же три решения, что у инструмента MCP — covers AC-04.4, [спецификация карточки](../../../design-system/components/decision-card.md), вариант «Действие плагина»
+- [x] 4. Карточка согласия называет действие и плагин и держит те же три решения, что у инструмента MCP — covers AC-04.4, [спецификация карточки](../../../../apps/storybook/src/decisions/decision-card.stories.tsx), вариант «Действие плагина»
 - [x] 5. Разрешение на действие стоит в списке разрешений беседы под именами плагина и действия и отзывается оттуда — covers DD §Contract Definitions («История, карточки и разрешения»)
 - [x] 6. Причины `plugin_off`, `desktop_required` и `no_access` имеют один набор текстов на двух языках, фаза 6 берёт его же — covers UXRD MC-2, MC-3
 - [x] 7. Существующие тесты ленты и карточек, которые ломает новая форма, найдены поиском и исправлены — covers DD §Testing
@@ -189,14 +189,14 @@ Files changed: `packages/contracts/src/conversations/plugin-actions.ts`, `packag
 - [x] 6. Кнопка показывает «Ждёт очереди», ход, исход, причину отказа и «Остановлено» у себя. Нажатие перечитывается на событие беседы и после возврата связи, а повтор потерянного запроса идёт с тем же `callId` — covers AC-04.2, DC-3, DC-9, UXRD §3 («Кнопки вкладки плагина», «Кнопка, пока агент занят»), MC-3
 - [x] 7. Недоступная кнопка стоит на месте с причиной под ней; в новом чате причина — «Сначала начните беседу» — covers AC-05.1, UXRD §3 («Недоступное действие»), MC-2
 - [x] 8. Выключение закрывает вкладку и убирает действия сразу, а окно, которое о нём не знает, показывает под кнопкой, что плагин выключен — covers AC-05.2, UXRD §3 («Выключение»), MC-3
-- [x] 9. Клавиатура, описание недоступной кнопки и однократные объявления — covers UXRD §3 (абзац после MC-5), [контролы приложения](../../../design-system/components/app-control.md)
+- [x] 9. Клавиатура, описание недоступной кнопки и однократные объявления — covers UXRD §3 (абзац после MC-5), [контролы приложения](../../../../apps/storybook/src/apps-space/app-control.stories.tsx)
 - [x] 10. Существующие тесты Библиотеки, приложений и панели, которые ломает изменение, найдены поиском и исправлены — covers DD §Testing
 
 #### Investigation Notes
 - Библиотека экрана вызывает `Query` и `Mutation` одинаково. Нажатие узнают по тому, что кнопка забирает начатый ею вызов (`claim` в `call-log.ts`) до конца той же задачи; всё, что никто не забрал, — чтение экрана.
 - Потерянный запрос повторяется через 3 секунды и при возврате связи: до первого ответа сервера это тот же POST с тем же `callId`, после него — чтение состояния.
 - Своей страницы у приложения поставляемого плагина нет: `/apps/<id>` отвечает «не найдено», стрелка вкладки ведёт на страницу плагина в Библиотеке.
-- Шапка карточки согласия узнаёт нажатие по записи `action_call` с тем же `callId` и пишет «Вы запускаете действие:». Этого текста и объявления «Выполнено» нет в UXRD и `decision-card.md`: их вносит ux-designer.
+- Шапка карточки согласия узнаёт нажатие по записи `action_call` с тем же `callId` и пишет «Вы запускаете действие:». Этого текста и объявления «Выполнено» нет в UXRD и `decision-card.stories.tsx`: их вносит ux-designer.
 
 Files changed: `packages/client/src/{apps-api,index,plugin-actions-api,plugin-actions-api.test}.ts`, `packages/ui/src/{builtin-name,waiting-title}.ts`, `packages/ui/src/{conversation-overview,tool-reason,waiting-stack,workspace-tabs}.tsx`, `packages/ui/src/features/apps/{app-block,app-controls,app-fix,app-page,app-preview,app-read,app-tab,app-view,app-view.test,record-list}.tsx`, `packages/ui/src/features/apps/{app-call-client,app-screen-context,call-log,call-outcome,failure-reason,plugin-calls}.ts`, `packages/ui/src/features/chat/cards/waiting-stack.tsx`, `packages/ui/src/features/library/{definition-view,plugin-action-list,plugin-page,record-card,record-label}.tsx`, `packages/ui/src/features/schedules/chat-scheduling.test.tsx`, `packages/ui/src/features/shell/chat-shell.tsx`, `packages/ui/src/features/shell/workspace/{overview-tab,panel-tabs}.tsx`, `packages/ui/src/lib/shell/use-plugin-actions.ts`, `packages/ui/src/testing/shell-handlers.ts`, `packages/ui/src/translations/{en,ru}/{agents,apps,library}.json`, `apps/web/src/features/admin/library/library-section.tsx`
 

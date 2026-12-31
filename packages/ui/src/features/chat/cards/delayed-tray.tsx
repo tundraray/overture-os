@@ -34,7 +34,7 @@ import {
 } from '../../../lib/shell';
 import { useFeed } from '../feed/feed-context';
 
-/** Marks a row's «Send now»: focus goes there after a delete (message-queue.md, Accessibility «Отложено»). */
+/** Marks a row's «Send now»: focus goes there after a delete. */
 const SEND_NOW_ATTRIBUTE = 'data-delayed-send';
 
 /** A row's own state while its action is on its way or after it failed (DD §State Transitions). */
@@ -42,12 +42,12 @@ type RowState = { busy: 'send' | 'delete' } | { error: string } | undefined;
 
 type DelayedTrayProps = {
   delayed: readonly DelayedMessage[];
-  /** Below 768 px with a waiting stack the block folds into its heading line (message-queue.md, «Свёрнут»). */
+  /** Below 768 px with a waiting stack the block folds into its heading line. */
   folded: boolean;
 };
 
 /**
- * The block «Scheduled» above the composer (message-queue.md, the scheduled variant): the conversation's delayed messages by
+ * The block «Scheduled» above the composer: the conversation's delayed messages by
  * term, each with «Send now» and «Delete». It follows the conversation's view and reads nothing itself; a refusal that
  * appears while the block is open is announced once.
  */

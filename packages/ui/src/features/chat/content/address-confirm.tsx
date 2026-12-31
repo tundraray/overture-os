@@ -7,7 +7,7 @@ import { ConfirmDialog, FormError } from '../../../elements';
 import { useAppPlatform, type OfferedAddress } from '../../../lib';
 
 /**
- * «Подтверждение адреса» (inline-visualization.md): the whole address an isolated page asked to open, opened only
+ * Shows the whole address an isolated page asked to open, opened only
  * after the user confirms it. Closed while `address` is null.
  */
 export function AddressConfirmDialog({

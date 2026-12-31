@@ -6,7 +6,7 @@ import { MEGABYTE } from '@overture-os/contracts';
 import type { FormatsTranslator } from './translators';
 
 /**
- * The shared date and number formats the interface-language provider receives (* design-system foundations.md). The
+ * The shared date and number formats the interface-language provider receives. The
  * month is always a word and the clock 24-hour in both languages;
  * the currency is always the dollar, its sign placed where the language puts it.
  */
@@ -142,7 +142,7 @@ export function formatMonth(format: Formatter, month: string): string {
 const KILOBYTE = 1024;
 
 /**
- * A file's size in the megabytes the administrator sets the limit in (conversation-file.md, Content Rules): bytes
+ * A file's size in the megabytes the administrator sets the limit in: bytes
  * and kilobytes whole, megabytes with one decimal — “512 B”, “48 KB”, “8.4 MB”.
  */
 export function formatFileSize(t: FormatsTranslator, bytes: number): string {
@@ -154,7 +154,7 @@ export function formatFileSize(t: FormatsTranslator, bytes: number): string {
   return t('fileSize.megabytes', { size: bytes / MEGABYTE });
 }
 
-/** A duration by the foundations steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
+/** A duration in steps: "<1 s", "42 s", "3 min 5 s", "2 h 14 min". */
 export function formatDuration(t: FormatsTranslator, ms: number): string {
   if (ms < 1000) return t('duration.underSecond');
 
@@ -198,7 +198,7 @@ export function formatRecordModel(
   return t('defaultModelNamed', { model: formatModel(defaultModel, names) });
 }
 
-/** A coming moment by its day: “today at 18:00”, “tomorrow at 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
+/** A coming moment by its day: “today at 18:00”, “tomorrow at 09:00”, otherwise “Dec 3, 09:00”. */
 export function formatComingTime(
   format: Formatter,
   t: FormatsTranslator,

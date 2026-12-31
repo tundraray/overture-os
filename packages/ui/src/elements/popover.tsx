@@ -161,7 +161,7 @@ type HoverCardProps = {
 };
 
 /**
- * A card above its trigger that hover and focus show (source-link.md, conversation-meter.md): it stays while focus
+ * A card above its trigger that hover and focus show: it stays while focus
  * moves into it, and describes the trigger while open. The caller owns `open`, so it can keep the card pinned.
  */
 function HoverCard({

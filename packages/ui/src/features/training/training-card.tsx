@@ -43,7 +43,7 @@ function useLineText(): (line: RoundLine) => string {
 }
 
 /**
- * A training's card in its conversation (compact-card.md, «Проверка, обучение»). The
+ * A training's card in its conversation. The
  * latest card follows the training: status, current task and result from `TrainingView`, read on open and on each live
  * change of the conversation, as the tab reads it (read-on-open). An earlier card reads nothing and keeps its result.
  * «Открыть» opens the conversation's one tab «Training».

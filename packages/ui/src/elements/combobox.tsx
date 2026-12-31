@@ -25,7 +25,7 @@ export const ComboboxSeparator = ComboboxPrimitive.Separator;
 export const ROW_MARK =
   'pointer-events-none absolute left-2 flex items-center justify-center';
 
-/** The closed field of a list with a search: it looks like the form's `Select` (model-list.md, «В поле формы»). */
+/** The closed field of a list with a search: it looks like the form's `Select`. */
 export function ComboboxTrigger({
   className,
   children,
@@ -45,7 +45,7 @@ export function ComboboxTrigger({
   );
 }
 
-/** The search field on top of a long list (model-list.md, item 1): it stays put while the rows scroll. */
+/** The search field on top of a long list: it stays put while the rows scroll. */
 export function ComboboxSearchInput({
   label,
   inputRef,
@@ -125,7 +125,7 @@ export function ComboboxSearchEmpty({ children }: { children: ReactNode }) {
 }
 
 /**
- * A row of a long list: 32 px, 40 px in the sheet (model-list.md, item 3), the check on the left; `mark` replaces the
+ * A row of a long list: 32 px, 40 px in the sheet, the check on the left; `mark` replaces the
  * check (a saving spinner).
  */
 export function ComboboxSearchItem({

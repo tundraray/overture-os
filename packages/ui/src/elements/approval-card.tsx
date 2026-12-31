@@ -1,7 +1,7 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-approval-card` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of decision-card.md: the registry's `paper` surface is the waiting stack's frame, its `field` details are our
+// theme roles: the registry's `paper` surface is the waiting stack's frame, its `field` details are our
 // argument rows, its `ink` and `ghost` buttons are shadcn `button` variants. Changed: the card is split into its
 // summary (title, subtitle, details) and its row of answers, because the waiting stack scrolls the body and pins the
 // row under it; the three answers keep their roles — allow once, always allow, deny — and stand primary first; a
@@ -105,7 +105,7 @@ export function ApprovalButton({
 type ApprovalAnswer = { label: string; pressed: boolean; onClick: () => void };
 
 /**
- * The card's row of answers (decision-card.md, «Действие»): allow once (`default`), always allow (`outline`) when the
+ * The card's row of answers: allow once (`default`), always allow (`outline`) when the
  * request takes it, and deny — `ghost` beside the third answer, `outline` otherwise. `elsewhere` — the call belongs to
  * another computer of the user: the answers stay in the Tab order and do nothing, the reason stands under them.
  */

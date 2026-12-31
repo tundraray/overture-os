@@ -1,13 +1,13 @@
 import { ChevronDownIcon } from 'lucide-react';
 
 /**
- * A borderless row of the feed — a tool call, a group, reasoning, a run's steps (tool-call.md, agent-run-card.md):
+ * A borderless row of the feed — a tool call, a group, reasoning, a run's steps:
  * 13 / 20 px text with 2 px above and below, `--muted-foreground` until hover, focus or open; no fill.
  */
 export const TIMELINE_ROW_CLASS =
   'group/trigger focus-inset text-muted-foreground hover:text-foreground focus-visible:text-foreground data-panel-open:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md px-2 py-0.5 text-start text-ui transition-colors duration-(--duration-fast) hover:duration-0 touch:min-h-9';
 
-/** The block an open row shows under itself (tool-call.md, parts 7–9). */
+/** The block an open row shows under itself. */
 export const DETAIL_BLOCK_CLASS =
   'bg-surface-raised mt-0.5 mb-1 flex flex-col gap-2 rounded-lg border p-3';
 

@@ -89,7 +89,7 @@ export function WorkspaceTabs({
     else selectedPillElement()?.focus();
   }, [focusPending, panel, selected, focusBeside]);
 
-  // Esc on the row goes back to the button that opened the selected tab, else to the panel button (Accessibility).
+  // Esc on the row goes back to the button that opened the selected tab, else to the panel button.
   const backFromRow = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Escape') return;
 
@@ -181,7 +181,7 @@ const PILL_WRAPPER =
   'text-muted-foreground hover:bg-state-hover has-data-active:bg-state-active has-data-active:text-foreground flex h-7 shrink-0 items-center rounded-md';
 
 /**
- * The pinned Overview pill (tab-pill, «Закреплённая таблетка»): first, without «×» or the Delete description, and a
+ * The pinned Overview pill: first, without «×» or the Delete description, and a
  * hairline after it before the scrolling tabs.
  */
 function OverviewPill() {
@@ -203,7 +203,7 @@ function OverviewPill() {
   );
 }
 
-/** The width of the fade at a clipped edge of the row (tab-pill, «Ряд»). */
+/** The width of the fade at a clipped edge of the row. */
 const FADE_PX = 24;
 
 type Fade = { start: boolean; end: boolean };
@@ -219,7 +219,7 @@ function fadeStyle({ start, end }: Fade): CSSProperties | undefined {
 }
 
 /**
- * Keeps the selected pill whole in view of the row (tab-pill: the selected pill is always scrolled fully into view)
+ * Keeps the selected pill whole in view of the row
  * whenever the selection or a width changes — a pill's name arriving after a reload widens it — and says which
  * edges are clipped.
  */
@@ -282,7 +282,7 @@ function useSelectedInView(
 }
 
 /**
- * One pill (tab-pill, Anatomy): the tab with the view's icon and name, and the pointer-only «×» beside it in a shared
+ * One pill: the tab with the view's icon and name, and the pointer-only «×» beside it in a shared
  * wrapper, since a button cannot hold a button. A cut name shows whole in a tooltip below.
  */
 function Pill({
@@ -345,7 +345,7 @@ function Pill({
         </TooltipTrigger>
         <TooltipContent side="bottom">{hint ?? label}</TooltipContent>
       </Tooltip>
-      {/* Pointer only: the keyboard closes a tab with Delete (tab-pill, Accessibility). */}
+      {/* Pointer only: the keyboard closes a tab with Delete. */}
       <button
         type="button"
         tabIndex={-1}
@@ -380,7 +380,7 @@ function ViewMenu({
         aria-label={t('addView')}
         className={cn(
           buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-          // One size on any pointer (tab-pill, Variants & Sizes): over the button's own touch size.
+          // One size on any pointer: over the button's own touch size.
           'text-subtle-foreground hover:text-muted-foreground data-popup-open:bg-state-active size-7 shrink-0 p-0 touch:size-7',
         )}
       >

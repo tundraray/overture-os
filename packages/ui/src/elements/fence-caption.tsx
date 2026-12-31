@@ -9,9 +9,9 @@ import { cn } from '../lib';
 import { Button } from './button';
 
 /**
- * The caption row under a fragment the answer draws itself — a visualization, a diagram — and its code on request
- * (inline-visualization.md, anatomy 2–3): the block's name in Caption, the actions, then the "Show code" toggle; the
- * ordinary code block opens and closes under the row in 150 ms.
+ * The caption row under a fragment the answer draws itself — a visualization, a diagram — and its code on request: the
+ * block's name in Caption, the actions, then the "Show code" toggle; the ordinary code block opens and closes under the
+ * row in 150 ms.
  */
 export function FenceCaption({
   ref,

@@ -1,7 +1,7 @@
 'use client';
 
 // Copied from the assistant-ui registry item `elements-artifact-card` (MIT; THIRD_PARTY_NOTICES.md) and styled with the
-// roles of artifact-card.md: the registry's `paper` surface is our `--card` with its border, its `mono` caption is
+// theme roles: the registry's `paper` surface is our `--card` with its border, its `mono` caption is
 // Caption, its shimmer is our `ShimmerLabel`. Changed: the root is a button that opens the artifact, or a group that
 // does not; the count is a ready phrase (characters, not words); the line can start with a state icon; the lift and
 // scale on hover and press are our hover and press fills; the text being written can stand under the line.
@@ -16,7 +16,7 @@ export type ArtifactCardLine =
   | { kind: 'meta'; text: string; icon?: ReactNode }
   | { kind: 'writing'; label: string; count: string };
 
-/** How the card opens its artifact (artifact-card.md, Accessibility); null — the card does not open. */
+/** How the card opens its artifact; null — the card does not open. */
 export type ArtifactCardOpen = {
   /** The button's accessible name. */
   label: string;

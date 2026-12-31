@@ -22,11 +22,9 @@ import {
   type AdminUserDetail,
   type AdminUserPage,
   type AdminUserSummary,
-  type AgentContent,
   type AppearanceSettings,
   type ConversationView,
   type CopyResult,
-  type DeepAgentContent,
   type FileSettings,
   type Grant,
   type McpServerSummary,
@@ -356,13 +354,19 @@ export function toolResultSettings(
 /** GET /api/library/:id: the summary fields of `recordSummary` with the content of its kind. */
 export function recordDetail(
   overrides: Partial<RecordSummary> &
-    Pick<RecordSummary, 'id'> & { content?: AgentContent | DeepAgentContent },
+    Pick<RecordSummary, 'id'> & {
+      content?: RecordDetail['content'];
+      connectedSkills?: Extract<
+        RecordDetail,
+        { kind: 'agent' }
+      >['connectedSkills'];
+    },
 ): RecordDetail {
-  const { content, ...summary } = overrides;
+  const { content, connectedSkills = [], ...summary } = overrides;
   const row = recordSummary(summary);
   return RecordDetailSchema.parse({
     ...row,
-    connectedSkills: [],
+    connectedSkills,
     content:
       content ??
       (row.kind === 'deep_agent' ? deepAgentContent() : agentContent()),

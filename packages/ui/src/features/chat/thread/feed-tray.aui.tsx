@@ -23,7 +23,7 @@ import { WaitingStack } from '../cards/waiting-stack';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 /**
- * The area above the composer (message-queue.md, «Область над композером»): a conversation's block
+ * The area above the composer: a conversation's block
  * «Scheduled», the tree of its agents, the queue tray
  * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of
  * the

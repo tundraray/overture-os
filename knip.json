@@ -53,6 +53,12 @@
       ],
       "ignoreBinaries": ["electron!"]
     },
+    "apps/storybook": {
+      "includeEntryExports": false,
+      "entry": ["src/next-link.tsx"],
+      "project": ["{.storybook,src}/**/*.{css,mdx,ts,tsx}"],
+      "ignoreDependencies": ["web"]
+    },
     "apps/web": {
       "entry": ["public/sw.js!"],
       "project": ["**/*.{js,mjs,ts,tsx}!", "!src/test/**!"]

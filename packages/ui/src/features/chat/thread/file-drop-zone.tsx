@@ -10,12 +10,12 @@ import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 
 import type { AttachAction } from './composer-file-row';
 
-/** Only files show the zone: dragged text, links and page elements do not (drop-zone.md, Hidden). */
+/** Only files show the zone: dragged text, links and page elements do not. */
 const carriesFiles = (event: DragEvent): boolean =>
   event.dataTransfer.types.includes('Files');
 
 /**
- * The drop zone over the conversation column — the feed and the composer, not the right panel (drop-zone.md). It
+ * The drop zone over the conversation column — the feed and the composer, not the right panel. It
  * shows while files are dragged over the column and takes them when they are dropped;
  * the dropped files become tiles and focus goes to the message field. It is hidden from screen readers: «Attach
  * files» does the same from the keyboard. Without `attach` the column takes no files and draws no zone.

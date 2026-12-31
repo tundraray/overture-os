@@ -1,0 +1,59 @@
+import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+
+import * as Glyph from '../layout/status-glyph.stories';
+
+import { TokenTable } from './specimens';
+
+# Motion
+
+Fast and quiet: short ease-outs without springs or bounces. Only `transform`, `opacity`, panel width, row height and
+control colour move. Hover answers at once; leaving fades out.
+
+<TokenTable
+  tokens={[
+    '--duration-fast',
+    '--duration-normal',
+    '--duration-panel',
+    '--ease-out',
+    '--ease-panel',
+  ]}
+/>
+
+<Markdown>{`
+| What | Duration | Character |
+|---|---|---|
+| Control: button, field, checkbox, switch | 0 on hover, fast on leave (\`control-transition\`) | colour only; a press does not scale or shift |
+| List row, menu item, pill | 0 | no transition either way |
+| Overlay appears and leaves | fast | \`ease-out\`, fade and scale from 0.95 |
+| Dialog | normal | \`ease-out\`, fade and scale from 0.95 |
+| Sidebar, right panel, shelf, bottom sheet | panel | \`ease-panel\` |
+| Width while dragging the sidebar or panel | 0 | the edge follows the pointer |
+| Feed row unfolds | normal | height and fade |
+| Fade under the page header | fast | when content is scrolled |
+| New-chat greeting | 300 ms, 40 ms cascade | rises 8 px; only on a new chat |
+| Status change | fast | icon and colour cross-fade, no flash |
+| Work in progress | 1 s per turn; label shimmer every 2 s | only while work really runs |
+| Skeleton | 2 s pulse | only while data loads |
+| Theme or mode change | 0 | colour transitions are off during the change |`}</Markdown>
+
+- **Only running work moves for long:** an agent, run or step, a title being written, data loading, and a slow dot at the
+  end of an answer being written. When work ends, stops for approval or fails, the indicator is still in the same frame.
+  No decorative loops, animated backgrounds or gradients.
+- **Nothing blinks** and no loop repeats faster than once a second.
+- **A status change does not move the layout:** the icon has a fixed slot and the row keeps its height. Height changes
+  only when a part appears or goes, as an unfold in 150 ms.
+- **Shimmer** is only on the text label of one running item in focus of attention, between `--muted-foreground` and
+  `--foreground`. Lists with several running rows show spinning icons only, all in one phase. The
+  conversation list, which stays open for hours, spins nothing: its running sign is a still `CircleDashed`.
+- The answer streams without animating its pieces, and an entrance cascade does not repeat on an update.
+
+<Canvas of={Glyph.Spinning} />
+
+## Reduced motion
+
+Under `prefers-reduced-motion: reduce` every transition and animation finishes at once: shelves, panels, sheets,
+overlays, dialogs, unfolding and the greeting. A spinning status icon is replaced by a still `CircleDashed`; shimmer and
+pulse stand still. The state still changes visibly. One exception: a new step of a question card still fades in,
+without the shift. A spinner you draw yourself needs the same swap: use `StatusGlyph`.
+
+Emulate the setting in the browser's developer tools to see it on any story.

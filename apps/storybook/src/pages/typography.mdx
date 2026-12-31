@@ -1,0 +1,76 @@
+import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+
+import * as Code from '../conversation/code-highlight.stories';
+import * as MarkdownStories from '../conversation/markdown.stories';
+
+import { TypeScale } from './specimens';
+
+# Typography
+
+Inter Variable for interface and message text, Geist Mono Variable for code and technical values. Fallbacks are
+`system-ui, sans-serif` and `ui-monospace, monospace`. Both come from `@fontsource-variable` and include Latin and
+Cyrillic. Font smoothing is left to the system. A theme never changes fonts, sizes, line heights or density.
+
+## The ten steps
+
+These are the only text sizes: Tailwind's own `text-*` steps are cleared. The sizes below are read from the page.
+
+<TypeScale />
+
+- **Weights:** 400 for text, 500 for button labels, marks and header titles, 600 for headings, bold and the rail counter.
+  There is no 700: size and colour carry the hierarchy.
+- **A narrow screen under a finger** (below 768 px with a coarse pointer): micro, caption, UI and body grow, and every
+  field's text is at least 16 px, because Safari on iPhone zooms the page on a smaller one. The other steps stay.
+- **Tabular figures** for tokens, cost, limits, counters, durations and times in lists and tables; number columns align
+  right. Message text uses ordinary figures.
+- **Monospace** only for tool arguments and results, IDs, logs, paths, hashes and code. Never for labels, buttons or
+  statuses.
+- **Long values:** text truncates at the end, with the full value in a tooltip. A file's name is cut before its extension,
+  so the extension always shows.
+
+## Reading for hours
+
+- Reading text has a line height of 1.625 in the answer and the composer. Text meant to be read never goes below 1.5.
+- The conversation text column is 768 px, about 90 characters of Russian prose. Paragraphs, headings, lists and quotes
+  take the whole column, like code, tables, feed rows and cards: there is no separate measure for prose.
+- A 768 px code block holds a line of 80 columns without scrolling. Monospace never goes below 13 px or tighter than 1.5.
+- Syntax colours are muted, and the only coloured line backgrounds are the two tints of a text comparison.
+
+## Answer text
+
+The same markup serves the agent's answer and a report or document in a tab. Neighbouring margins do not add up; the
+first element of a message has no space above and the last none below.
+
+<Markdown>{`
+| Element | Look | Space |
+|---|---|---|
+| Paragraph | Reading | 16 px between |
+| List | Reading items without gaps; 26 px indent with the marker in it, again when nested | 16 px around |
+| Heading 1 | Display | 24 above, 8 below |
+| Heading 2, 3 | Title, Heading | 16 above, 4 below |
+| Heading 4–6 | Reading 600 | 16 above, 4 below |
+| Bold | 600 | |
+| Link | \`--primary\`, underlined; the underline thickens on hover, colour and background stay | |
+| Quote | Reading in \`--muted-foreground\`, 2 px \`--border\` line, 16 px indent | 16 px around |
+| Rule | 1 px \`--border\` across the column | 28 px around |
+| Table | Header UI 600 over a 1 px \`--border\` line; cells Body, rows split by \`--border-hairline\`; no vertical lines, outer border or zebra; numbers right-aligned in tabular figures; a wide table scrolls inside its block | 16 px around |
+| Inline code | Code, \`--surface-recessed\`, small radius | |`}</Markdown>
+
+<Canvas of={MarkdownStories.Blocks} />
+
+## Code, formulas and diagrams
+
+A code block, a display formula and a diagram each keep 16 px above and below.
+
+- **A code block** spans the column on `--surface-recessed` with a 1 px border. Its 36 px header has the language on the
+  left (none when the block names no language) and “Copy” on the right. Long lines do not wrap: the block scrolls sideways.
+  There are no line numbers. While the answer is being written, the frame and header do not change.
+- **Highlighting** is Shiki with one theme per mode for all interface themes. Every token colour keeps 4.5:1 on
+  `--surface-recessed`. An unknown language is plain `--foreground`.
+- **A formula** is KaTeX in `--foreground`: inline at the size of the text, a display formula centred with 16 px around
+  and scrolling inside its own line. One that cannot be parsed shows its source as inline code.
+- **A diagram** is a `mermaid` block drawn across the column in the theme's roles, without shadows or gradients, with
+  “Show code” under it. It stays a code block while it is being written and when it cannot be drawn. A node's picture
+  from an outside address is not loaded. See [the diagram stories](?path=/docs/cards-mermaid-fence--docs).
+
+<Canvas of={Code.TypeScript} />

@@ -14,7 +14,7 @@ import { isFileGone, useThreadFiles } from './files-tab';
 import { useOpenFile } from './open-file';
 
 /**
- * The file an agent saved, in the feed (compact-card.md, «Файл»): its kind icon, name and
+ * The file an agent saved, in the feed: its kind icon, name and
  * «{size} · {EXTENSION}», and «Скачать» from the feed's conversation; an image, a PDF or a text also gets «Открыть»,
  * which opens it by its kind. It stands right after the call that saved the file and opens the file itself. A file
  * deleted since — the conversation's list lacks it — says so and does nothing.

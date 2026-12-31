@@ -1,4 +1,4 @@
-/** Markdown signs a one-line text drops (conversation-outline.md, Content Rules): fences, line marks, links, emphasis and code. */
+/** Markdown signs a one-line text drops: fences, line marks, links, emphasis and code. */
 const MARKUP: readonly (readonly [RegExp, string])[] = [
   [/```[^\n]*/g, ''],
   [/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, ''],

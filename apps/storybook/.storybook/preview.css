@@ -1,0 +1,10 @@
+@import '../../web/src/app/globals.css';
+
+@source '../../web/src';
+@source '../src';
+
+/* A story on a docs page stands on the background of its theme, as on its own page. */
+.docs-story {
+  background: var(--background);
+  color: var(--foreground);
+}

@@ -3,7 +3,7 @@ import { ThemeIdSchema, type ThemeId } from '@overture-os/contracts';
 /** The attribute on `<html>` that selects the theme block; the head script of the root layout sets it too. */
 export const THEME_ATTRIBUTE = 'data-theme';
 
-/** The built-in colour themes in card order (design system, Themes); each has its block in `styles.css`. */
+/** The built-in colour themes in card order; each has its block in `styles.css`. */
 export const THEME_IDS = ThemeIdSchema.options;
 
 /** The theme of a page without the attribute or with an unknown one: `styles.css` puts it on `:root`. */

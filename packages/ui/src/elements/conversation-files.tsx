@@ -40,7 +40,7 @@ export function useFileLine(): (file: ThreadFile) => string {
 /**
  * The view «Files» of the conversation (Screen 3): every file of the conversation, newest
  * first, each row downloading its file; loading, empty and error states. After "Try again" the focus goes to the first
- * row or to the empty state's line (Accessibility).
+ * row or to the empty state's line.
  */
 export function ConversationFiles({
   files,
@@ -116,7 +116,7 @@ const ROW_CLASS =
   'group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14';
 
 /**
- * A row of the view «Files» (conversation-file.md, variant «List row»): a 32 px thumbnail
+ * A row of the view «Files»: a 32 px thumbnail
  * of an image or the kind icon, the name and «{size} · {who} · {time}». The row of an image, a PDF or a text opens it
  * and its download icon is a button of its own; the row of any other file downloads it, the icon only marking that.
  */

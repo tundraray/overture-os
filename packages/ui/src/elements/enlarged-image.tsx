@@ -9,7 +9,7 @@ import { FileName } from './conversation-file';
 import { Dialog, DialogPopup } from './dialog';
 import { TooltipIconButton } from './tooltip-icon-button';
 
-/** The picture may grow up to twice its own size, never more, so it does not blur (conversation-file, part 13). */
+/** The picture may grow up to twice its own size, never more, so it does not blur. */
 const MAX_UPSCALE = 2;
 
 type Natural = { width: number; height: number };

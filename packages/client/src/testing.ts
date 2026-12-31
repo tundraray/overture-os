@@ -1,5 +1,3 @@
-import { vi } from 'vitest';
-
 import { type ChipRecord, type LiveEvent } from '@overture-os/contracts';
 
 import { type Pill } from './composer-choices';
@@ -80,9 +78,9 @@ class TestEventSource extends EventTarget {
 const MAIN_STREAM = 0;
 
 /**
- * Stands in for the global `EventSource`, which a test environment does not have, until the test's globals are
- * restored: it records what the live stores open and lets the test push the frames the server would send. Each frame is delivered inside `around`: a test that
- * draws the stores wraps it for its renderer.
+ * Stands in for `EventSource`: it records what the live stores open and lets the test push the frames the server would
+ * send. The test puts `open` in place of the global. Each frame is delivered inside `around`: a test that draws the
+ * stores wraps it for its renderer.
  */
 export function createTestLiveSource(
   around: (deliver: () => void) => void = (deliver) => deliver(),
@@ -115,7 +113,7 @@ export function createTestLiveSource(
     return source;
   };
 
-  const testSource: TestLiveSource = {
+  return {
     open: (url) => {
       const stream = justClosed?.stream ?? streams++;
       justClosed = null;
@@ -163,12 +161,6 @@ export function createTestLiveSource(
       });
     },
   };
-
-  vi.stubGlobal('EventSource', function (url: string) {
-    return testSource.open(url);
-  });
-
-  return testSource;
 }
 
 /** An announcer that says nothing, for a live store whose phrases the test does not check. */

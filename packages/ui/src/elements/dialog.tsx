@@ -16,7 +16,7 @@ import { Button } from './button';
 
 export const DialogCloseLabel = React.createContext('Close');
 
-/* Shared with alert-dialog: both are the modal level of the design system (Shape & Elevation). */
+/* Shared with alert-dialog: both are the modal elevation level. */
 
 export const DIALOG_OVERLAY =
   'fixed inset-0 isolate z-50 bg-black/40 duration-(--duration-normal) ease-out data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 max-md:duration-(--duration-panel) max-md:ease-panel';

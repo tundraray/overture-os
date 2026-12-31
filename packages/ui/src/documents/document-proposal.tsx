@@ -25,7 +25,7 @@ const DECIDE_EVENT = '[web-feed] document proposal';
 export type Decision = 'accept' | 'reject';
 
 /**
- * The proposal block above the text (agent-report.md, part 12): who suggests and when, the
+ * The proposal block above the text: who suggests and when, the
  * line about a save after the proposal, the summary of the same comparison the view «Proposal» shows, and «Review
  * changes». It appears, updates and leaves in place; nothing while no proposal waits. Both texts come from the same
  * read.
@@ -131,10 +131,10 @@ export function ProposalView({
   const { apiClient } = useShellServices();
   const logger = useLogger();
   const { proposal, proposalText } = document;
-  // The time the view opened on: a later one is «updated» (text-diff.md, «Обновилось»).
+  // The time the view opened on: a later one is «updated».
   const [openedAt] = useState(proposal?.at ?? null);
   const [opened, setOpened] = useState(() => openedOf(document));
-  // The agent extended the proposal while places were dropped: the choice is gone (text-diff.md, «Предложение дополнено»).
+  // The agent extended the proposal while places were dropped: the choice is gone.
   const [extended, setExtended] = useState(false);
   const [deciding, setDeciding] = useState<Decision | null>(null);
   const [choosing, setChoosing] = useState(false);

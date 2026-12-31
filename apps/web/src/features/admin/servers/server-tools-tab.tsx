@@ -99,7 +99,7 @@ type ServerToolsTabProps = {
 };
 
 /**
- * access-level-editor, variant for tool settings — the tools in the groups "Change" and "Read" by the class they
+ * The tools in the groups "Change" and "Read" by the class they
  * had when the tab opened; "Available" and the class save each at once, a move to "Reads" only after a confirmation.
  * Tools not reviewed (added by a refresh, or turned to reading by the server) count as changing until "Mark as
  * reviewed", after which every tool stands in the group of its class again.
@@ -392,7 +392,7 @@ function ToolSettingsRow({
     announcer.getState().announce(announcementOf(body, view), { tool: title });
   };
 
-  /** settings-form, saving in place: the control stands in its new position and is unavailable until the answer. */
+  /** The control stands in its new position and is unavailable until the answer. */
   const saveInPlace = async (
     body: UpdateMcpToolBody,
     shown: Pending,

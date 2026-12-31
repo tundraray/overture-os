@@ -226,7 +226,7 @@ export function ProviderPage({ id }: { id: string }) {
   );
 }
 
-/** settings-form, a group: a Heading over its fields. */
+/** A Heading over its fields. */
 function Group({
   title,
   hint,

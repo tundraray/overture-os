@@ -42,7 +42,7 @@ describe('formats moments by the interface language', () => {
 // Intl separates Russian digit groups and the currency sign with U+00A0.
 const NBSP = String.fromCharCode(0xa0);
 
-// 1, foundations «Даты, числа и деньги»: the dollar sign stands where the language puts it,
+// 1: the dollar sign stands where the language puts it,
 // Russian amounts take a comma, and the month is named in UTC, the zone the API counts it in.
 describe('formats numbers, money and the month by the interface language', () => {
   it.each<[string, Locale, (format: Formatter) => string, string]>([

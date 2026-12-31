@@ -15,10 +15,10 @@ import { pickerPlace } from '../model-choice';
 import { useIsUnstarted } from './use-is-unstarted';
 
 /**
- * the conversation's model and reasoning level in the composer's action row, and the menu that changes them
- * (model-picker.md). A started conversation shows only what its view says and saves each choice at
- * once through the feed store; a new one holds the choice in `composerSeed` until its first message takes it. A
- * started conversation's button stands only where the user writes, its skeleton only while the view is unread.
+ * the conversation's model and reasoning level in the composer's action row, and the menu that changes them. A started
+ * conversation shows only what its view says and saves each choice at once through the feed store; a new one holds the
+ * choice in `composerSeed` until its first message takes it. A started conversation's button stands only where the user
+ * writes, its skeleton only while the view is unread.
  */
 export function ModelPicker(props: MenuProps) {
   const place = useFeedSelector(pickerPlace, pickerPlace(null));

@@ -12,7 +12,7 @@ export type ModelListRow = {
   unavailable: string | null;
 };
 
-/** The row above the models that stands for "no model of its own" (model-list.md, item 5). */
+/** The row above the models that stands for "no model of its own". */
 export type ModelListPinned = { label: string };
 
 export type ModelListGroup = { provider: string; rows: ModelListRow[] };
@@ -27,7 +27,7 @@ export type ModelListView =
       groups: ModelListGroup[];
     };
 
-/** Up to this many model rows the list is read by eye; from the next one it searches and groups (model-list.md). */
+/** Up to this many model rows the list is read by eye; from the next one it searches and groups. */
 const SHORT_LIST_MAX = 8;
 
 const providerOf = (row: ModelListRow): string => modelProvider(row.model);

@@ -47,7 +47,7 @@ export async function fetchThroughApi(
 }
 
 /**
- * The theme values the widget's page gets (mcp-app-frame.md, «Что страница получает от темы»), under the MCP Apps
+ * The theme values the widget's page gets, under the MCP Apps
  * host style names, read from `<html>` in this order.
  */
 const THEME_VALUES = [

@@ -14,10 +14,10 @@ import {
   useShellServices,
 } from '@overture-os/ui';
 
-/** settings-form, value copied: the check stays 2 s. */
+/** The check stays 2 s. */
 const COPIED_MS = 2000;
 
-/** settings-form, value to copy: a read-only Mono value with its copy button. */
+/** A read-only Mono value with its copy button. */
 export function CopyValue({ label, value }: { label: string; value: string }) {
   const t = useTranslations('admin.copy');
   const labelId = useId();

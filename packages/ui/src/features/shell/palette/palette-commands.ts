@@ -227,7 +227,7 @@ export function paletteGroups({
 }
 
 /**
- * The commands whose name holds the typed text (command-palette.md, «Ввод»); a group left empty goes. An empty query
+ * The commands whose name holds the typed text; a group left empty goes. An empty query
  * keeps every command.
  */
 export function filterGroups(

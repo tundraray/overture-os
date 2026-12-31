@@ -54,7 +54,7 @@ export type PairAnswer = ScoredAnswer & {
 };
 
 /**
- * Answer scores, the one-answer variant (design-system answer-scores): the answer line with its quality, the
+ * Answer scores, the one-answer variant: the answer line with its quality, the
  * outcome the caller gives and the run button, then the critical errors, the reason and the folded scores table.
  */
 export function OneAnswerScores({

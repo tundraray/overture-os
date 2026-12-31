@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // After the harness: it mocks next/navigation, which the hook's module graph loads.
 import { threadList } from '@overture-os/contracts/testing';
 
-import { server, threadListHandler } from '@/test/msw-server';
+import { server } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
+import { threadListHandler } from '@/test/web-handlers';
 
 const SERVER_KEY = Buffer.from('server-public-key').toString('base64url');
 const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/this-browser';

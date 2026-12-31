@@ -1,6 +1,6 @@
 /*
  * The compact plan of Tool UI (`plan`, `Plan.Compact`, https://github.com/assistant-ui/tool-ui, commit 49a8702 of
- * 2026-08-31), adapted to run-task-list.md, variant «План». Only the compact view is kept, without its outer card; the
+ * 2026-08-31), adapted to the task list of a run. Only the compact view is kept, without its outer card; the
  * collapsibles are Base UI's, the status icons are the web's task glyphs, each row says its status to a screen reader,
  * a new task shows without an entrance animation, and the one text comes from the catalogue.
  *
@@ -61,7 +61,7 @@ export type PlanCompactProps = {
   className?: string;
 };
 
-/** The task's label: muted once done, shimmering while in work; the status is read out after it (run-task-list.md, part 1). */
+/** The task's label: muted once done, shimmering while in work; the status is read out after it. */
 function TodoLabel({ todo }: { todo: PlanTodo }) {
   const tStatus = useTranslations('agents.taskStatus');
   return (
@@ -81,7 +81,7 @@ function TodoLabel({ todo }: { todo: PlanTodo }) {
   );
 }
 
-/** The 1 px line under a task's icon down to the next task's icon (run-task-list.md, part 2). */
+/** The 1 px line under a task's icon down to the next task's icon. */
 function Connector() {
   return (
     <div

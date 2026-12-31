@@ -26,7 +26,7 @@ const DARK_THEME = 'answer-dark';
 
 /**
  * GitHub's default light colours that fall under 4.5:1 on `--surface-recessed` of the palest interface theme (Nord),
- * each darkened to the nearest shade that holds it (foundations, "Code and logs"); the dark theme holds it as is.
+ * each darkened to the nearest shade that holds it; the dark theme holds it as is.
  */
 const LIGHT_RECOLOURED: Record<string, string> = {
   '#6e7781': '#59636e',
@@ -209,7 +209,7 @@ export function colouredLines(
 }
 
 /**
- * The text of a code block coloured by Shiki (foundations, "Code, formulas and diagrams in an answer"): React spans
+ * The text of a code block coloured by Shiki: React spans
  * built from the tokens, never the code as HTML. Until the grammar loads, and for a language Shiki does not know, the
  * code is plain `--foreground` text. A block still being written is tokenized again as lines arrive.
  */

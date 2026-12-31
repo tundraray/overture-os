@@ -16,7 +16,7 @@ import { cn } from '../lib';
 
 import { Chip } from './chip';
 
-/** mention.md, Anatomy: the kind's icon of a list row and a pill. */
+/** The kind's icon of a list row and a pill. */
 export const MENTION_KIND_ICON: Record<MentionKind, LucideIcon> = {
   conversation: MessageSquareIcon,
   document: FileTextIcon,
@@ -30,7 +30,7 @@ export const mentionKey = (ref: MentionRef): string =>
     : `${ref.kind}:${ref.id}`;
 
 /**
- * mention.md, variant «В поле»: a pill after the chip, sized as the chip, its name at most 200 px — 160 px
+ * A pill in the field, shown after the chip, sized as the chip, its name at most 200 px — 160 px
  * below 480 px; only its «✕» acts. A mention without a title (the edit field's) reads by its kind's word.
  */
 export function FieldPill({

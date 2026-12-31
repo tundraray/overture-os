@@ -42,7 +42,7 @@ temporary: true
 - DD §Contract Definitions «Как экраны показывают ошибки сервера», пункт 409 `MODEL_REFUSED` — reproduce exactly
 - design-runtime §Contract Definitions «Для части `web`» — consumes `recommendedReasoningLevel` и правило отправляемого уровня из `contracts`
 - uxrd.md Screen 5 (MK-06) со всеми состояниями, KD-3 – KD-6, MC-6, Accessibility, Responsive Behavior (меню модели, кнопка уже 480 px) — reproduce exactly
-- `docs/design-system/components/model-list.md` (вариант «В меню», вариант «Список выбора» на узком экране), `model-picker.md` (Anatomy, Variants & Sizes, States, Accessibility), `state-badge.md` (состояние «Предупреждение») — reproduce exactly
+- `apps/storybook/src/conversation/model-list.stories.tsx` (вариант «В меню», вариант «Список выбора» на узком экране), `model-picker.stories.tsx` (Anatomy, Variants & Sizes, States, Accessibility), `state-badge.stories.tsx` (состояние «Предупреждение») — reproduce exactly
 - `docs/adr/ADR-0018-model-id-provider-prefix.md` — провайдер строки берётся из id модели; `ADR-0020-next-intl-client-layer.md` — тексты через каталоги
 
 #### Work Items
@@ -50,7 +50,7 @@ temporary: true
 - [x] 2. Подменю «Другие модели» с 20 моделями ведёт клавиши так, как требует DD §Risks (первый риск): ввод в поле отбирает строки, ↑ и ↓ ходят по строкам списка, Esc возвращает фокус на пункт «Другие модели». Исполнитель проверяет это в jsdom временным тестом (подменю открывается с клавиатуры, как в `live-feed-web.int.test.tsx`), временный файл удаляет. Если меню забирает клавиши — строится запасной путь DD §Risks: блок списка не пропускает события клавиш из поля к меню, кроме Esc. Итог проверки и выбранный путь — строкой в Investigation Notes; проверка в браузере повторяет его на настоящих событиях — covers DD §Risks (подменю и `Combobox`)
 - [x] 3. Меню: сверху основные модели сотрудника по названию с описанием; ниже пункт «Глубина ›» (только у рассуждающей модели) и пункт «Другие модели ›» с остальными моделями списком `ModelList`; без основных моделей наверху стоит `ModelList` из всех моделей, а пункта «Другие модели» нет. Выключенных моделей в меню нет, кроме модели беседы — она первая с меткой «выключена»; модели с причиной провайдера, квоты или без вызова инструментов недоступны с причиной MC-6; модель беседы без вызова инструментов кнопка показывает «не работает», как модель выключенного провайдера — covers KD-2, C3 «выбор модели и глубины» (абзац под схемой), AC-18.2, AC-18.3, AC-18.7, AC-04.1, AC-04.2
 - [x] 4. Кнопка, пункт «Глубина» и отметка в подменю показывают отправляемый уровень — правило отправляемого уровня из `contracts` над хранимым уровнем беседы и уровнями модели; у модели без уровней глубины нет, `off` не показывается никогда. Подменю «Глубина» — уровни модели по возрастанию, пояснение, «рекомендуется» у `recommendedReasoningLevel`, «дороже всего» у последнего уровня при двух и больше. Выбор модели или уровня уходит парой из `choiceFor` (построено частью `runtime`, не перестраивать). Новая беседа до первого сообщения показывает `startModel` с её рекомендуемым уровнем. Отказ сервера оставляет отметку на прежнем пункте и ставит строку ошибки MC-6 внизу той части меню, где был выбор; меню остаётся открытым — covers KD-2, Flow 2, AC-18.1, AC-18.5, AC-09.1, AC-09.3, MK-06 (состояние «Глубины беседы нет у модели»)
-- [x] 5. На экране уже 768 px меню — нижний лист, подменю открывается своим листом поверх листа меню, не ниже его, и начинается строкой «назад» с названием пункта — covers KD-2 (последний абзац), DD §Risks (лист подменю), model-picker.md Variants & Sizes
+- [x] 5. На экране уже 768 px меню — нижний лист, подменю открывается своим листом поверх листа меню, не ниже его, и начинается строкой «назад» с названием пункта — covers KD-2 (последний абзац), DD §Risks (лист подменю), model-picker.stories.tsx Variants & Sizes
 - [x] 6. Тексты MC-6 в `en` и `ru` с одинаковыми ключами: слова глубины в женском роде («минимальная» … «максимальная») с ключами `minimal` … `max`, «Глубина», пояснение, метки, «Другие модели», «Найти модель…», причины; ключ `off` среди уровней и прежние названия уровней удалены — covers DD §Part «Constraints» («Тексты»)
 
 #### Proof Obligations
@@ -65,7 +65,7 @@ temporary: true
 - `ModelList` пока только в варианте «в меню» (без пропса варианта и без закреплённой строки в разметке); фаза 2 добавляет вариант «в поле формы». Чистая функция `modelListView` (`components/model-list-view.ts`) уже принимает закреплённую строку: не считает её в пороге и не отбирает поиском. Провайдер строки берётся из id (`modelProvider`, ADR-0018), строка его не несёт.
 - Радио-строка меню с отметкой слева (`MenuCheckItem`) переехала из `model-picker.tsx` в `components/model-list.tsx` и получила описание; её зовут меню модели и короткий `ModelList`.
 - `foldForMatch` — `lib/fold-for-match.ts`; палитра импортирует его оттуда.
-- `StateBadge` получил состояние `warning` (`TriangleAlert`, `--warning`) — «дороже всего» по state-badge.md.
+- `StateBadge` получил состояние `warning` (`TriangleAlert`, `--warning`) — «дороже всего» по state-badge.stories.tsx.
 - Узкий экран: пока открыто подменю, лист меню скрыт (`max-md:has-data-popup-open:invisible` на `DropdownMenuContent` меню модели), лист подменю начинается строкой «назад» (`BackRow`, видна только уже 768 px) — подменю управляемые (`open` у `DropdownMenuSub`). Общий `dropdown-menu.tsx` не менялся.
 - Причины меню: `menuReason` — сначала `unavailableReason`, затем квота, затем отсутствие вызова инструментов; «не работает» на кнопке — любая причина. Тексты провайдера и `model_disabled` — `admin.models.unavailable`, квота и «нет инструментов» — `chat.composer.model`.
 - Тексты: `errors.modelChoice.reason.reasoning` приведён к MC-6 («у модели нет такой глубины» / “the model has no such depth”) — прежний текст «модель не умеет рассуждать» с MC-6 расходился; остальные отказы MC-6 совпадали. Тексты списка — `common.modelList`, объявления — `announce.modelsFound` / `modelsNotFound`. Ключи `chat.composer.model.reasoning`, `hint`, `levels.off` удалены.
@@ -88,7 +88,7 @@ Files changed: apps/web/src/lib/fold-for-match.ts, apps/web/src/components/model
 - DD §Contract Definitions «Как экраны показывают ошибки сервера»: `PATCH /api/admin/models/:id`, 422 `RECORD_REJECTED` и `MODEL_DEFAULT_INVALID` — reproduce exactly
 - design-catalogue §Contract Definitions «Для части `web`»: `PATCH /api/admin/models/:id`, `PUT /api/admin/model-defaults`, «Поля модели каталога», `MyModel` — consumes
 - uxrd.md Screen 1 MK-05 (с состояниями), Screen 4 MK-04 (с состояниями), Screen 6 MK-07 (таблица мест), KD-6, KD-7, MC-4, MC-5, MC-7, Accessibility («Фокус в каталоге»), Responsive Behavior — reproduce exactly
-- `docs/design-system/components/model-list.md` (вариант «В поле формы»), `settings-form.md` («Сохранение на месте»), `record-editor.md` (баннер), `state-badge.md` — reproduce exactly
+- `apps/storybook/src/conversation/model-list.stories.tsx` (вариант «В поле формы»), `settings-form.stories.tsx` («Сохранение на месте»), `record-editor.stories.tsx` (баннер), `state-badge.stories.tsx` — reproduce exactly
 
 #### Work Items
 - [x] 1. `ModelList` в варианте «в поле формы»: до восьми строк — существующий `Select`, с девятой — окно `Combobox` под кнопкой поля с полем поиска сверху, фокус при открытии в поле поиска, Enter выбирает и закрывает окно; закреплённая строка над списком; сохраняет кнопка формы — covers KD-1, §Contract `ModelList`, DD §Risks (третий риск), AC-19.1
@@ -128,7 +128,7 @@ Files changed: apps/web/src/components/model-list.tsx, apps/web/src/components/u
 - design-catalogue §Contract Definitions «Для части `web`»: `GET /api/admin/model-providers/:name/models`, `POST /api/admin/models`, `ProviderModelsLoad`, `ProviderModel` — consumes
 - DD §Security Considerations — ничего в `localStorage` и адресе; лог ошибки через `describeApiError` без тел
 - uxrd.md Screen 1 MK-01, Screen 2 MK-02, Screen 3 MK-03 (все состояния), KD-1, KD-2, MC-1, MC-2, MC-3, Accessibility («Фокус в окне загрузки», «Фокус после отказа добавления», «Объявления»), Responsive Behavior («Окно загрузки») — reproduce exactly
-- `docs/design-system/components/data-table.md` (варианты «Строка выбора» и «Строка правки», состояния), `state-badge.md` («Предупреждение», «Источник»), `bottom-sheet.md` (вариант «Диалог») — reproduce exactly
+- `apps/storybook/src/layout/data-table.stories.tsx` (варианты «Строка выбора» и «Строка правки», состояния), `state-badge.stories.tsx` («Предупреждение», «Источник»), `bottom-sheet.stories.tsx` (вариант «Диалог») — reproduce exactly
 
 #### Work Items
 - [x] 1. В строке каждого провайдера стоит «Загрузить модели» MC-1 перед «⋯»; пока окно этого провайдера открыто, кнопка показывает загрузку и недоступна; окно открывается на шаге «Выбор» и читает список у сервера при каждом открытии — covers KD-3, MK-01, AC-01.6

@@ -14,7 +14,7 @@ import {
 import { cn } from '../lib';
 
 /**
- * States of the state variant (design-system state-badge): `ok` good, `action` action needed,
+ * States of the state variant: `ok` good, `action` action needed,
  * `closed` closed, `off` "Off", `neutral` neutral, `worse` worse, `info` info,
  * `failed` failed, `warning` a warning.
  */

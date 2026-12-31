@@ -218,7 +218,7 @@ function PaletteBody({
   const shown = filterGroups(groups, query, nameOf);
   const searching = step === null && isSearchActive(search);
 
-  // One announcement per query once its search answers (command-palette.md, Accessibility).
+  // One announcement per query once its search answers.
   const announced = useRef<string | null>(null);
 
   useEffect(() => {

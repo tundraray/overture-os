@@ -48,4 +48,4 @@ description: Context of Overture OS, a corporate web platform where agents on Ha
 - **Atlassian: Jira, Confluence** (MCP): reading tickets and the knowledge base, creating and updating tickets with confirmation.
 - **Google Workspace: Gmail, Calendar, Drive** (MCP): reading mail, events and documents, sending and changing with confirmation.
 - **MCP server registry**: an administrator connects arbitrary MCP servers and grants rights to each tool by role. The platform has no hard-coded list of integrations.
-- **Design system**: files in the repository, `docs/design-system/` (`README.md`, `foundations.md`). The main UI priority is comfort over many hours of work: bounded contrast, no pure white and no pure black. Visual checks run in a real browser through Playwright.
+- **Design system**: the catalogue in `apps/storybook` (`pnpm storybook`): rule pages in `src/pages/`, component rules in the stories. The main UI priority is comfort over many hours of work: bounded contrast, no pure white and no pure black. Visual checks run in a real browser through Playwright.

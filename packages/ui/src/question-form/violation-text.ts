@@ -11,7 +11,7 @@ import type {
 import { formatFormDate } from './answer-text';
 
 /**
- * The error under a field: it names what to fix (question-card.md, Content Rules, «Ошибки полей»). A violation the
+ * The error under a field: it names what to fix. A violation the
  * field's own bounds do not explain — what only the server found — is «This value doesn't fit».
  */
 export function useViolationText(): (

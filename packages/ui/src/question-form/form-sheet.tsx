@@ -16,7 +16,7 @@ import { cn } from '../lib';
 import { COUNTER_ROOM, StepCounter, type StepPlace } from './form-steps';
 
 /**
- * A form card on a narrow screen (question-card.md, «Узкий экран»): the bottom sheet with the head's title — carrying
+ * A form card on a narrow screen: the bottom sheet with the head's title — carrying
  * the step's counter where it names the step — the pinned line, the body that scrolls, and the row of actions under it.
  * It closes on Esc by itself.
  */

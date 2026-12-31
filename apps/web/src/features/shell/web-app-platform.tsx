@@ -50,7 +50,7 @@ async function signOutBody(
   }
 }
 
-/** The tab icon with the attention dot (app-icon.md, state "Waiting for you"). */
+/** The tab icon with the attention dot. */
 const ATTENTION_ICON = '/icon-attention.svg';
 
 /** While decisions wait, a second tab icon link, which React lifts into `<head>` after the app's own icon. */

@@ -19,7 +19,7 @@ export type ThreadTitleFieldProps = {
   /** The error of an empty value; a conversation title's by default. */
   requiredText?: string;
   /**
-   * The field names something not created yet (a new section, history-group.md): Enter saves `initialTitle` as is,
+   * The field names something not created yet (a new section): Enter saves `initialTitle` as is,
    * and leaving the field creates nothing.
    */
   creating?: boolean;
