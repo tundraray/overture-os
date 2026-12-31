@@ -1,12 +1,14 @@
 'use client';
 
+import { useTranslations } from 'use-intl';
+
 import {
-  ConfirmDialog as SharedConfirmDialog,
-  type ConfirmDialogProps as SharedProps,
   describeRefusal,
   FormError,
+  ConfirmDialog as SharedConfirmDialog,
+  type ConfirmDialogProps as SharedProps,
 } from '@overture-os/ui';
-import { useTranslations } from 'use-intl';
+
 import { logger } from '@/lib/logger';
 
 type ConfirmDialogProps = Omit<

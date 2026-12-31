@@ -1,7 +1,9 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { DecisionRequest } from '@overture-os/contracts';
+
 import {
   useDecisionSend,
   WaitingCard,
@@ -9,6 +11,7 @@ import {
 } from '../../../../card-parts';
 import { StepsBody, stepsOf } from '../../../../decision-call';
 import { OriginLabel } from '../origin-label';
+
 import { ActionCard } from './action-card';
 import { ApproveReject, SendFailed, useCallLabels } from './decision-parts';
 

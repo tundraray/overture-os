@@ -1,3 +1,4 @@
+import { roundJudged, trainingStatus } from '@overture-os/agents';
 import {
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
@@ -5,13 +6,13 @@ import {
   type TaskStatus,
   type TestRunSummary,
 } from '@overture-os/contracts';
-import { roundJudged, trainingStatus } from '@overture-os/agents';
 import type { TrainingRow } from '@overture-os/db';
+
 import {
-  type PoolTask,
   requestedRound,
   runPhase,
   successfulCalls,
+  type PoolTask,
 } from './test-run-rules';
 
 const CREATE_AGENT_TOOL = TEST_RUN_TOOLS[3];
@@ -21,8 +22,8 @@ const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
 export const TEST_RUN_SUMMARY_TOOLS = [CREATE_AGENT_TOOL, PROPOSE_VERSION_TOOL];
 
 /**
- * The summary of a test run in its trainer's history view (create-and-test design-trainer-dialog.md, KD-9;
- * pure-decision.md): the phase, the task in progress, the agent and the rounds with the call that started each — all
+ * The summary of a test run in its trainer's history view:
+ * the phase, the task in progress, the agent and the rounds with the call that started each — all
  * derived from the row, the pool, the run's versions and the trainer's history.
  */
 export function testRunSummary(run: {
@@ -44,8 +45,7 @@ export function testRunSummary(run: {
     status: trainingStatus(status),
     capped: row.cappedAt !== null,
     step:
-      pool.filter((task) => task.status === 'in_progress').at(-1)?.subject ??
-      null,
+      pool.findLast((task) => task.status === 'in_progress')?.subject ?? null,
     agent:
       row.agentId === null || run.agent === undefined
         ? null

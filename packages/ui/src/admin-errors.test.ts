@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+
 import { ApiRequestError } from '@overture-os/client';
-import { testTranslator, render } from './test-support';
+
 import {
   describeAdminError,
   type AdminErrorContext,
   type AdminErrorTarget,
 } from './admin-errors';
+import { render, testTranslator } from './test-support';
 
 const t = testTranslator('errors');
 
@@ -57,7 +59,6 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       {},
       { target: 'login', text: 'This login is already taken' },
     ],
-    // model-providers MC-4, MC-5, MC-7, MC-2
     [
       'MODEL_PROVIDER_NOT_FOUND names the provider',
       refusal(404, 'MODEL_PROVIDER_NOT_FOUND'),
@@ -130,7 +131,7 @@ describe('describeAdminError (C3 · web, Error handling)', () => {
       form("Can't turn on: fill in the provider settings first."),
     ],
     [
-      'a code without a UXRD text reads the server message',
+      'a code without a text of its own reads the server message',
       refusal(
         409,
         'BUILTIN_ROLE',

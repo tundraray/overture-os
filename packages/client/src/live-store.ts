@@ -1,10 +1,11 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   LiveEventSchema,
   type LiveChangeKind,
   type LiveEvent,
   type Notice,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { apiRequest, describeApiError, isApiRequestError } from './api-request';
 import type { TabRelay } from './tab-relay';
@@ -29,7 +30,7 @@ export type LiveChange = Extract<LiveEvent, { type: 'change' }>['data'];
 export type LiveAttention = Extract<LiveEvent, { type: 'attention' }>['data'];
 
 /**
- * Which changes reach a subscriber (live-feed design-web.md, KD-1): one of `kinds`, of the conversation
+ * Which changes reach a subscriber: one of `kinds`, of the conversation
  * `threadId` when given; `agentId` narrows `entries` — the only kind that names an agent — to that agent.
  */
 export type LiveChangeFilter = {
@@ -61,6 +62,8 @@ export type LiveStore = StoreApi<LiveState> & {
   ) => () => void;
   onAttention: (listener: (attention: LiveAttention) => void) => () => void;
   onNotice: (listener: (notice: Notice) => void) => () => void;
+  /** A task of the user was created, changed, renamed or deleted. */
+  onTasks: (listener: () => void) => () => void;
   onDelta: (listener: (delta: LiveDelta) => void) => () => void;
 };
 
@@ -83,7 +86,7 @@ const READY_STATE_CLOSED = 2;
 const REOPEN_DELAY_MS = 2000;
 /** How long a hidden tab keeps its stream: an answer to a message just sent starts within it. */
 export const HIDDEN_CLOSE_DELAY_MS = 5000;
-/** The longest `watch` waits for `ready` (design-web.md, KD-2). */
+/** The longest `watch` waits for `ready`. */
 const READY_WAIT_MS = 1000;
 
 const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
@@ -91,6 +94,7 @@ const LIVE_EVENT_TYPES: readonly LiveEvent['type'][] = [
   'change',
   'attention',
   'notice',
+  'tasks',
   'delta',
   'ping',
 ];
@@ -116,7 +120,7 @@ function eventsUrl(target: LiveTarget | null): string {
 
 /**
  * A closed stream shows no status code, so `GET /api/auth/me` tells whether the session is gone
- * (design-identity.md, C3 web; DC-13). A 401 has already reached the unauthorized handler, which
+ * (C3 web). A 401 has already reached the unauthorized handler, which
  * leaves the page; any other answer keeps reconnecting as before.
  */
 async function sessionAlive(logger: LiveLogger): Promise<boolean> {
@@ -178,6 +182,7 @@ export function createLiveStore({
   }>();
   const attentionListeners = new Set<(attention: LiveAttention) => void>();
   const noticeListeners = new Set<(notice: Notice) => void>();
+  const tasksListeners = new Set<() => void>();
   const deltaListeners = new Set<(delta: LiveDelta) => void>();
 
   let source: LiveEventSource | null = null;
@@ -236,7 +241,7 @@ export function createLiveStore({
 
   /**
    * A `change` the web does not understand — a kind it does not know, or a body it cannot read — goes to everyone
-   * as `ready`: every screen part already rereads itself on `ready` (live-feed design-web.md, KD-1, AC-06.3).
+   * as `ready`: every screen part already rereads itself on `ready`.
    */
   function dropFrame(type: LiveEvent['type'], reason: string): void {
     if (type !== 'change') {
@@ -276,6 +281,9 @@ export function createLiveStore({
         break;
       case 'notice':
         for (const listener of noticeListeners) listener(frame.data);
+        break;
+      case 'tasks':
+        for (const listener of tasksListeners) listener();
         break;
       case 'delta':
         for (const listener of deltaListeners) listener(frame.data);
@@ -415,6 +423,7 @@ export function createLiveStore({
       subscribe(attentionListeners, listener),
     onNotice: (listener: (notice: Notice) => void) =>
       subscribe(noticeListeners, listener),
+    onTasks: (listener: () => void) => subscribe(tasksListeners, listener),
     onDelta: (listener: (delta: LiveDelta) => void) =>
       subscribe(deltaListeners, listener),
   });

@@ -1,4 +1,5 @@
 import { and, asc, eq, getTableColumns, inArray, lte, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { conversations, messages, toolResults } from '../schema';
 
@@ -72,7 +73,7 @@ export class ToolResultsRepository {
     return copied.rowCount ?? 0;
   }
 
-  /** The full results of the calls of a session, oldest first: what an export file holds (history-organisation KD-5). */
+  /** The full results of the calls of a session, oldest first: what an export file holds. */
   ofSession(taskId: string) {
     return this.db.client
       .select({
@@ -87,7 +88,7 @@ export class ToolResultsRepository {
 
   /**
    * The stored result of the call in the caller's session, read only when the session belongs to
-   * `ownerId`; `undefined` otherwise. Another session's id and a missing id are indistinguishable (AC-04.3).
+   * `ownerId`; `undefined` otherwise. Another session's id and a missing id are indistinguishable.
    */
   async findForRun(
     lookup: ToolResultLookup,

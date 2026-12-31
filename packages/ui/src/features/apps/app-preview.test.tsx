@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   render,
   screen,
   server,
   ShellServicesProvider,
 } from '../../test-support';
+
 import { AppPreview } from './app-preview';
 
 const PROGRAM = [

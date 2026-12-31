@@ -1,6 +1,6 @@
 import { linkPolicy, type LinkPolicy } from './markdown-policy';
 
-/** An address an isolated page offers that a link of the same kind in the reply would open (inline-vis KD-9). */
+/** An address an isolated page offers that a link of the same kind in the reply would open. */
 export type OfferedAddress = Extract<LinkPolicy, { kind: 'new-tab' | 'mail' }>;
 
 /** The address `href` names when a reply's link would open it; null for an unsafe address or an anchor. */

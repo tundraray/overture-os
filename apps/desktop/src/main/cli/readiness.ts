@@ -1,12 +1,14 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { app } from 'electron';
+
 import type { Logger } from '@overture-os/common';
 import {
   CliExecutorSchema,
   type CliExecutor,
   type CliState,
 } from '@overture-os/contracts';
+
 import type { CliAdapter } from './adapter';
 import { CLI_ADAPTERS } from './adapters';
 import { findCli } from './find-cli';

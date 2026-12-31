@@ -1,14 +1,16 @@
 'use client';
 
 import { useRender } from '@base-ui/react/use-render';
-import { cn } from './utils';
 import type { ReactElement } from 'react';
-import type { ConversationMatch, MarkedText } from '@overture-os/contracts';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import type { ConversationMatch, MarkedText } from '@overture-os/contracts';
+
 import { formatListTime } from './formats';
+import { useConversationName } from './lib/shell/use-assistant';
 import { useProjectName } from './lib/shell/use-project-name';
 import { MarkedTextView } from './marked-text';
-import { useConversationName } from './lib/shell/use-assistant';
+import { cn } from './utils';
 
 /** Marks a match link: ↑/↓ of the match list and ↓ from the search field move focus between these. */
 export const SEARCH_RESULT_ATTRIBUTE = 'data-search-result';
@@ -57,7 +59,7 @@ export function titleAroundMark({ text, marks }: MarkedText): MarkedText {
   };
 }
 
-/** The where-found line (MC-15); null for a title match, which has no such line. The archive's found rows read it too. */
+/** The where-found line; null for a title match, which has no such line. The archive's found rows read it too. */
 export function useWhere(match: ConversationMatch | null): string | null {
   const t = useTranslations('shell.search');
   if (!match || match.place === 'title') return null;

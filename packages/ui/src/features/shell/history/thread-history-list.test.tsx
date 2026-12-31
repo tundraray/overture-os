@@ -3,21 +3,23 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+
 import { HistorySelectionProvider } from '../../../history-selection';
-import { Toaster } from '../../../toaster';
-import { TooltipProvider } from '../../../tooltip';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+import { SidebarProvider } from '../../../sidebar';
 import {
   render,
   screen,
+  ShellServicesProvider,
   waitFor,
   within,
-  ShellServicesProvider,
 } from '../../../test-support';
-import { SidebarProvider } from '../../../sidebar';
+import { Toaster } from '../../../toaster';
+import { TooltipProvider } from '../../../tooltip';
+import type { RowNotifications } from '../notifications/thread-notifications-menu';
+
 import { SendToSelectedDialog } from './send-to-selected-dialog';
 import { ThreadHistoryItem } from './thread-history-item';
-import type { RowNotifications } from '../notifications/thread-notifications-menu';
 import {
   ThreadHistoryListView,
   type ThreadHistoryListViewProps,
@@ -124,7 +126,6 @@ const ARCHIVING: ThreadHistoryListViewProps['archiving'] = {
   restore: vi.fn(),
 };
 
-/** All pages loaded: SB-10 is not rendered. */
 const NO_MORE_PAGES: ThreadHistoryListViewProps['pagination'] = {
   hasMore: false,
   isLoadingMore: false,
@@ -211,7 +212,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('ThreadHistoryListView — SB-10 next page (AC-19.1)', () => {
+describe('ThreadHistoryListView — next page', () => {
   it(`Error: «Couldn't load more chats» in role="alert", «Retry» calls onLoadMore, loaded threads stay`, async () => {
     const user = userEvent.setup();
     const onLoadMore =
@@ -247,7 +248,7 @@ describe('ThreadHistoryListView — SB-10 next page (AC-19.1)', () => {
   });
 });
 
-describe('ThreadHistoryListView — keyboard (AC-22.2)', () => {
+describe('ThreadHistoryListView — keyboard', () => {
   it('↑/↓ move focus between thread links across group boundaries; Home/End jump to the first/last link', async () => {
     const user = userEvent.setup();
     renderView({ state: { kind: 'ready', groups: GROUPS } });
@@ -273,7 +274,7 @@ describe('ThreadHistoryListView — keyboard (AC-22.2)', () => {
   });
 });
 
-describe('ThreadHistoryListView — deleting a thread that is not open (AC-06.3)', () => {
+describe('ThreadHistoryListView — deleting a thread that is not open', () => {
   it.each([
     {
       name: 'moves focus to the next link, across group boundaries',

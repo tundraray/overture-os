@@ -5,16 +5,17 @@ import type {
   RequestStart,
   RequestTool,
 } from '../../session/history-entries';
+
 import {
   compactionFailureOutcome,
   compactionThreshold,
   historyFacts,
   requestEstimate,
+  stepWork,
   summaryFailure,
   summaryRequestOf,
-  type SummaryRequest,
   type StepWork,
-  stepWork,
+  type SummaryRequest,
 } from './compaction-rules';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');
@@ -62,7 +63,7 @@ function failure(seq: number): HistoryEntry {
   };
 }
 
-/** The failure of a compaction the user asked for (context-compaction KD-9). */
+/** The failure of a compaction the user asked for. */
 function manualFailure(seq: number): HistoryEntry {
   return {
     seq,
@@ -141,7 +142,7 @@ function message(seq: number, bytes: number): HistoryEntry {
   };
 }
 
-// context-window design-core.md KD-3, AC-02.1, AC-02.2: the threshold is 90% of the model's window, rounded up to a
+// the threshold is 90% of the model's window, rounded up to a
 // whole token, and 200 000 tokens for a model with no window.
 describe('the compaction threshold is 90% of the model window', () => {
   it.each<[string, number | null, number]>([
@@ -154,7 +155,7 @@ describe('the compaction threshold is 90% of the model window', () => {
   });
 });
 
-// context-compaction KD-2, AC-01.3, AC-01.4: the provider's count of the last call, the bytes of what came after it
+// the provider's count of the last call, the bytes of what came after it
 // (its answer included) and of the step's own entries, four bytes a token, plus the room for the answer.
 describe('the request estimate counts the last call, the new entries and the answer room', () => {
   const bytes = (entry: HistoryEntry): number =>
@@ -177,7 +178,7 @@ describe('the request estimate counts the last call, the new entries and the ans
       Math.ceil(bytes(compaction(4)) / 4) + 100 + 200 + 16_000,
     ],
     [
-      'a tail tool result of the last compaction counts by its preview, as the call shows it (KD-5)',
+      'a tail tool result of the last compaction counts by its preview, as the call shows it',
       null,
       [toolResult(1, 'a'.repeat(4_000)), compaction(2, 100)],
       0,
@@ -258,8 +259,6 @@ describe('the request estimate counts the last call, the new entries and the ans
   });
 });
 
-// context-compaction KD-1, «Как шаг выбирает работу»; AC-01.1, AC-01.2, AC-05.1, AC-05.3, AC-06.3: one row a branch,
-// the facts read from the history after the last model answer and the last compaction.
 describe('the step chooses a model call, a compaction or a failure', () => {
   const COMPACTED = [answer(1), compaction(2), compacted(3)];
   it.each<[string, number, boolean, HistoryEntry[], StepWork]>([
@@ -327,7 +326,7 @@ describe('the step chooses a model call, a compaction or a failure', () => {
       [answer(1), failure(2), answer(3)],
       'compaction',
     ],
-    // KD-9: a manual failure is in no fact, so it does not keep the next step on the whole history.
+    // a manual failure is in no fact, so it does not keep the next step on the whole history.
     [
       'a manual failure since the last answer: compacts',
       900,
@@ -382,7 +381,7 @@ describe('a summary replaces the history only when it is whole', () => {
   });
 });
 
-// context-compaction KD-7, Flow 2; AC-05.2, AC-05.4, AC-06.2: a failure in a row counts from the last compaction; the
+// a failure in a row counts from the last compaction; the
 // third in a row and any of a forced compaction end the agent.
 describe('a failed compaction writes its event or ends the agent', () => {
   it.each<[string, HistoryEntry[], boolean, 'event' | 'fail']>([
@@ -405,7 +404,7 @@ describe('a failed compaction writes its event or ends the agent', () => {
       false,
       'event',
     ],
-    // KD-9, AC-07.4: an ordinary, a manual and an ordinary failure are two in a row, not three.
+    // an ordinary, a manual and an ordinary failure are two in a row, not three.
     [
       'a manual failure between two ordinary ones does not count',
       [compaction(1), failure(2), answer(3), manualFailure(4), answer(5)],

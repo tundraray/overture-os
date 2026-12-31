@@ -9,25 +9,28 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
+  SectionNameRequestSchema,
+  SectionOrderRequestSchema,
   type Section,
   type SectionNameRequest,
-  SectionNameRequestSchema,
   type SectionOrderRequest,
-  SectionOrderRequestSchema,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { SectionsService } from './sections.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import type { AuthedRequest } from '../../identity/auth-user';
+
+import { SectionsService } from './sections.service';
 
 /**
- * The user's sections of his conversation list (history-organisation design-server.md, «Разделы»): its own
+ * The user's sections of his conversation list: its own
  * controller, since a section belongs to no conversation. The user is the session's; a missing, another's and a
  * malformed id answer the same 404 `SECTION_NOT_FOUND`. The log record carries ids and counts, never a name.
  */

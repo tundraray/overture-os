@@ -5,7 +5,7 @@ import {
   type RunNumbers,
 } from '@overture-os/contracts';
 
-import { type Counted, countedOf } from './assessment';
+import { countedOf, type Counted } from './assessment';
 
 /** One side of a pair: its answer's assessment and its replay's numbers (`null` — no replay ran). */
 export interface PairSide {

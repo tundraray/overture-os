@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+
 import type { Desktop, DesktopActions, Reply } from '../shared/desktop';
 
 async function invoke<T>(

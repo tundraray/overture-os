@@ -2,17 +2,17 @@ import type { ModelProviderKind } from '@overture-os/contracts';
 import type { ModelsTranslator } from '@overture-os/ui';
 
 export type ProviderKindText = {
-  /** MC-3, MC-4: the type's name. */
+  /** the type's name. */
   label: string;
-  /** MC-4: the hint under the type's radio button; Anthropic has none. */
+  /** the hint under the type's radio button; Anthropic has none. */
   hint: string | null;
-  /** MC-4: the hint of "Address". */
+  /** the hint of "Address". */
   baseUrlHint: string;
-  /** MC-4: the hint of "Key". */
+  /** the hint of "Key". */
   apiKeyHint: string;
 };
 
-/** UXRD KD-1, MC-3, MC-4: the words of a provider type. */
+/** the words of a provider type. */
 export function providerKindText(
   t: ModelsTranslator,
   kind: ModelProviderKind,
@@ -28,7 +28,7 @@ export function providerKindText(
   };
 }
 
-/** MP-04: the name the type puts into "Name" of a new provider; an OpenAI-compatible one has none. */
+/** the name the type puts into "Name" of a new provider; an OpenAI-compatible one has none. */
 export const DEFAULT_PROVIDER_NAME: Readonly<
   Record<ModelProviderKind, string | null>
 > = {

@@ -3,8 +3,9 @@
 import { useTranslations } from 'use-intl';
 
 import { Button } from '../../../button';
-import { Skeleton } from '../../../skeleton';
 import { Segments } from '../../../segments';
+import { Skeleton } from '../../../skeleton';
+
 import { CommentCard, Quote } from './comment-card';
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';

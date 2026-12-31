@@ -7,22 +7,25 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import {
   ActivateVersionBodySchema,
-  type ActivateVersionBody,
   StartTrainingBodySchema,
+  type ActivateVersionBody,
   type StartTrainingBody,
   type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
   type TrainingView,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
-import { TrainingService } from './training.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 
-/** The training of a deep agent (self-learning design-training.md); no `@AdminOnly` (KD-8). */
+import { TrainingService } from './training.service';
+
+/** The training of a deep agent; no `@AdminOnly`. */
 @Controller('library/:agentId/training')
 export class TrainingController {
   constructor(private readonly training: TrainingService) {}

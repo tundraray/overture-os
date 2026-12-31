@@ -5,10 +5,11 @@
 // Caption, its shimmer is our `ShimmerLabel`. Changed: the root is a button that opens the artifact, or a group that
 // does not; the count is a ready phrase (characters, not words); the line can start with a state icon; the lift and
 // scale on hover and press are our hover and press fills; the text being written can stand under the line.
+import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 
 import { cn } from '../utils';
-import { useId, type ReactNode } from 'react';
-import { ArrowUpRightIcon, FileTextIcon } from 'lucide-react';
+
 import { ShimmerLabel } from './form-parts';
 
 /** The line under the title: the artifact's meta line, or "Writing…" with the count while it is written. */

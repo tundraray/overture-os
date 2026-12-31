@@ -1,21 +1,23 @@
 'use client';
 
-import {
-  Button,
-  AdminTextField,
-  describeRefusal,
-  FormError,
-  fieldErrorText,
-  fileSettingsRules,
-} from '@overture-os/ui';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
 import type { FileSettings } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
+import {
+  AdminTextField,
+  Button,
+  describeRefusal,
+  fieldErrorText,
+  fileSettingsRules,
+  FormError,
+} from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 
 const LOG_EVENT = 'admin: file settings';

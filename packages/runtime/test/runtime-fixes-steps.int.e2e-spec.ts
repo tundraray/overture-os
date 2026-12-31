@@ -1,15 +1,6 @@
-// runtime-fixes / steps - runtime integration skeleton (`RuntimeModule` over real Postgres, test handlers; no agents)
-// Design Doc: docs/features/runtime-fixes/design-steps.md (v1.2), KD-1, "Contract Definitions" (interrupt hook)
-// PRD: docs/features/runtime-fixes/prd.md FR-01 (AC-01.1, AC-01.7)
-// Generated: 2026-11-28 | Part: steps | Test type: Integration (the fourth integration test of the part; the other three are in packages/agents/test/runtime-fixes-steps.int.e2e-spec.ts, which names why a fourth is allowed)
-// Implementation timing: written alongside the interrupt hook registry in `TaskControl`; run once at the end of the part.
-// Run with `pnpm --filter @overture-os/runtime test:e2e`, DATABASE_URL on a test database only. Harness: support/runtimeHarness.ts (a test registers its own hook before the interrupt, as
-// data-model-runtime.int.e2e-spec.ts UC-4 does for end hooks).
-//
-// Proven elsewhere: the end-hook registry (once per end, a throwing hook rolls back only its writes) - data-model-runtime.int.e2e-spec.ts UC-4; the fence and the order of writes of an
-// interrupt - agent-platform-runtime.int.e2e-spec.ts. The partial answer itself (the agents hook) - packages/agents INT-1.
-//
-// acProof: AC-01.1 (the engine half: the hook runs in the interrupt transaction after the fence): this test; AC-01.7 (the engine half: no hook call without the transaction): packages/agents INT-2.
+import { sql } from 'drizzle-orm';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import type { Db } from '@overture-os/db';
 import { newUser, waitFor } from '@overture-os/db/testing';
@@ -19,9 +10,7 @@ import type {
   TaskHandler,
   TaskInterruptHookInput,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import { closeRuntimeDb, handlerRowsOf } from './support/runtimeDb';
 import {
   createRuntimeHarness,
@@ -117,22 +106,8 @@ async function heldTask(
 describe('runtime-fixes / steps - the interrupt hook of the runtime', () => {
   afterAll(closeRuntimeDb);
 
-  // INT-4  The interrupt hook runs in the interrupt transaction after the fence, and a throwing hook does not stop the interrupt
-  // AC-01.1: "Given the model wrote half of a reply, when the user presses "Interrupt", then the feed shows this text as a plain agent reply, with the line "interrupted" under it" (engine half: the hook's write is in the interrupt's own commit)
-  // Behavior: a test hook registered by name is called by `TaskControl.interrupt` with `taskId`, `rootId`, `ownerId`, task type, after the task's `attempt` was raised -> its write is committed
-  //   together with the interrupt; a second registration under another name is refused at start; a hook that throws is logged and its own writes roll back, the interrupt still commits.
-  // Rows: A "ordering": the hook reads the task row inside its call: `attempt` already raised, status already `queued` with the interrupt message in the queue as the same transaction sees it;
-  //   the hook's write is visible after the command, never partially (a step held at the time cannot commit its own write after: it is rejected by the fence).
-  //   B "throwing hook": the hook writes a row, then throws -> the row is absent, the task is interrupted and queued, one warn record names the hook and the task id.
-  //   C "one handler": a second registration under another name rejects the module start (the design allows exactly one handler).
-  // Catches: a hook called before the fence (a step that could still commit its full answer then also commits next to the partial one - the duplicate of KD-1), called outside the interrupt
-  //   transaction (partial text committed while the interrupt fails), and a throwing hook that blocks or rolls back the interrupt itself (the user cannot interrupt). The agents layer cannot
-  //   see these: it registers a working hook.
-  // @category: core-functionality
-  // @dependency: TaskControl.interrupt, interrupt hook registry, Tasks.hold (fence), logger, Postgres
-  // @complexity: medium
   it(
-    'INT-4: the interrupt hook runs after the fence in the interrupt transaction; a hook that throws rolls back only its writes and the interrupt commits; a second handler is refused',
+    'the interrupt hook runs after the fence in the interrupt transaction; a hook that throws rolls back only its writes and the interrupt commits; a second handler is refused',
     async () => {
       const ownerId = await newUser();
 

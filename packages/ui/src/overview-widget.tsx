@@ -1,15 +1,16 @@
 'use client';
 
-import { Button } from './button';
-import { cn } from './utils';
-import { Skeleton } from './skeleton';
-import { WORKSPACE_ID } from '@overture-os/client';
-import { useId, type ReactNode } from 'react';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { useSkeletonDelay } from './panel-read';
 
+import { WORKSPACE_ID } from '@overture-os/client';
+
+import { Button } from './button';
+import { useSkeletonDelay } from './panel-read';
+import { Skeleton } from './skeleton';
 import type { Resource } from './use-resource';
+import { cn } from './utils';
 
 /** How many items a widget's preview shows before «and N more». */
 export const PREVIEW_ITEMS = 3;

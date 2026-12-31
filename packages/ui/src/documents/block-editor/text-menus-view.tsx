@@ -1,6 +1,7 @@
 'use client';
 
 import { useStore } from 'zustand';
+
 import type { BlockEditor } from './block-editor';
 import { FormatToolbar } from './format-toolbar';
 import { InsertMenu } from './insert-menu';

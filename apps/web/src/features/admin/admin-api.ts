@@ -1,8 +1,11 @@
 import { z, type ZodType } from 'zod';
+
+import { apiRequest } from '@overture-os/client';
 import {
   AdminActionPageSchema,
   AdminUserDetailSchema,
   AdminUserSummarySchema,
+  AppearanceSettingsSchema,
   CatalogModelSchema,
   FileSettingsSchema,
   GrantSchema,
@@ -12,11 +15,11 @@ import {
   McpToolViewSchema,
   ModelDefaultsSchema,
   ModelProviderCheckSchema,
-  ProviderModelsLoadSchema,
   ModelProviderViewSchema,
+  NightlyReviewStartedSchema,
   OrganisationInstructionsSchema,
-  AppearanceSettingsSchema,
   ProviderListSchema,
+  ProviderModelsLoadSchema,
   ProviderViewSchema,
   RefreshMcpToolsResponseSchema,
   RoleDetailSchema,
@@ -24,7 +27,6 @@ import {
   RoleSummarySchema,
   RunningAgentsSettingsSchema,
   SelfLearningSettingsSchema,
-  NightlyReviewStartedSchema,
   ServerAccessSchema,
   SignInSettingsSchema,
   ToolResultSettingsSchema,
@@ -32,6 +34,7 @@ import {
   type AdminActionPage,
   type AdminUserDetail,
   type AdminUserSummary,
+  type AppearanceSettings,
   type CatalogModel,
   type CreateCatalogModelsBody,
   type CreateGrantBody,
@@ -39,54 +42,52 @@ import {
   type CreateModelProviderBody,
   type CreateProviderBody,
   type CreateRoleBody,
-  type Grant,
   type FileSettings,
+  type Grant,
   type McpCallbackUrl,
   type McpServerSummary,
   type McpServerView,
   type McpToolView,
   type ModelDefaults,
   type ModelProviderCheck,
-  type ProviderModelsLoad,
   type ModelProviderView,
+  type NightlyReviewStarted,
   type OrganisationInstructions,
-  type AppearanceSettings,
   type ProviderList,
+  type ProviderModelsLoad,
   type ProviderView,
   type RefreshMcpToolsResponse,
   type RegisterMcpServerBody,
   type RoleDetail,
   type RoleLevels,
   type RoleSummary,
+  type RunningAgentsSettings,
   type SaveRoleLevelsBody,
   type SaveServerAccessBody,
   type SaveUserLevelsBody,
-  type RunningAgentsSettings,
   type SelfLearningSettings,
-  type NightlyReviewStarted,
   type ServerAccess,
   type SignInSettings,
   type ToolResultSettings,
+  type UpdateAppearanceSettingsBody,
   type UpdateCatalogModelBody,
+  type UpdateFileSettingsBody,
   type UpdateMcpServerBody,
   type UpdateMcpToolBody,
   type UpdateModelDefaultsBody,
   type UpdateModelProviderBody,
   type UpdateOrganisationInstructionsBody,
-  type UpdateAppearanceSettingsBody,
   type UpdateProviderBody,
   type UpdateRoleBody,
-  type UpdateFileSettingsBody,
   type UpdateRunningAgentsSettingsBody,
   type UpdateSelfLearningSettingsBody,
   type UpdateSignInSettingsBody,
   type UpdateToolResultSettingsBody,
   type UserLevels,
 } from '@overture-os/contracts';
-import { apiRequest } from '@overture-os/client';
 
 /**
- * The admin panel's API client (design-admin.md, KD-3, Contract «`adminApi`»): one function per operation,
+ * The admin panel's API client: one function per operation,
  * each one `apiRequest` whose answer is parsed by the contract schema.
  */
 
@@ -172,7 +173,7 @@ const users = {
 const roles = {
   get: (id: string): Promise<RoleDetail> =>
     apiRequest({ path: apiPath('roles', id), schema: RoleDetailSchema }),
-  /** `copyFrom` copies the sample role's levels and model grants (AC-37.8). */
+  /** `copyFrom` copies the sample role's levels and model grants. */
   create: (body: CreateRoleBody): Promise<RoleSummary> =>
     apiRequest({
       path: apiPath('roles'),
@@ -343,7 +344,7 @@ const models = {
       path: apiPath('models'),
       schema: z.array(CatalogModelSchema),
     }),
-  /** Adds the models in one transaction (model-catalogue KD-3); the answer lists them in the order of the body. */
+  /** Adds the models in one transaction; the answer lists them in the order of the body. */
   create: (body: CreateCatalogModelsBody): Promise<CatalogModel[]> =>
     apiRequest({
       path: apiPath('models'),
@@ -364,7 +365,7 @@ const models = {
 
 const ModelProviderListSchema = z.array(ModelProviderViewSchema);
 
-/** Model providers (model-providers design-web.md, KD-2); the sign-in providers are `providers`. */
+/** Model providers; the sign-in providers are `providers`. */
 const modelProviders = {
   list: (): Promise<ModelProviderView[]> =>
     apiRequest({
@@ -396,7 +397,7 @@ const modelProviders = {
       method: 'POST',
       schema: ModelProviderCheckSchema,
     }),
-  /** The provider's model list as it answers now (model-catalogue KD-3); a refusal of the provider is its `result`. */
+  /** The provider's model list as it answers now; a refusal of the provider is its `result`. */
   models: (name: string): Promise<ProviderModelsLoad> =>
     apiRequest({
       path: apiPath('model-providers', name, 'models'),

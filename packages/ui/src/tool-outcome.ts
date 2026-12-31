@@ -1,4 +1,3 @@
-import { formatListTime, type Formatter } from './formats';
 import type { ToolCallMessagePart } from '@assistant-ui/react';
 import {
   BanIcon,
@@ -8,27 +7,31 @@ import {
   CircleQuestionMarkIcon,
   CircleStopIcon,
   CircleXIcon,
+  HandIcon,
   KeyRoundIcon,
+  LoaderCircleIcon,
   PencilOffIcon,
   UnplugIcon,
-  HandIcon,
-  LoaderCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { z } from 'zod';
+
 import {
   CalledActionSchema,
   CONNECT_SERVER_TOOL,
   NOTEPAD_CREATE_TOOL,
-  PROPOSE_STEPS_TOOL,
   parseDocumentLine,
   ProcedureCallViewSchema,
+  PROPOSE_STEPS_TOOL,
   scriptNameOf,
   ToolCallStateSchema,
   ToolOutcomeSchema,
   type ToolOutcome,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+
+import { formatListTime, type Formatter } from './formats';
 import { toolCallLabels } from './tool-labels';
+
 export const WORKING_GLYPH = { Icon: LoaderCircleIcon, tone: 'text-info' };
 export const WAITING_GLYPH = { Icon: HandIcon, tone: 'text-approval' };
 /** Display states cover calls waiting for results and completed tool outcomes. */

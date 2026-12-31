@@ -2,8 +2,9 @@ import type { Logger } from '@overture-os/common';
 import type { RuntimeInboxRepository } from '@overture-os/db';
 import type { TaskEndHookInput } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import type { BaseAgent } from '../agent/base-agent';
+import type { BaseAgent } from '../agent';
+import { agentOwner } from '../session';
+
 import { closedCliCalls, openCliCalls } from './cli-entries';
 import { keepStopped, type StoppedMessagesDeps } from './stopped-messages';
 

@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
-import { MessageToolSchema, type MessageTool } from '@overture-os/contracts';
+import { useMemo } from 'react';
 import { z } from 'zod';
+
+import { MessageToolSchema, type MessageTool } from '@overture-os/contracts';
 
 const MessageToolsSchema = z.array(MessageToolSchema);
 

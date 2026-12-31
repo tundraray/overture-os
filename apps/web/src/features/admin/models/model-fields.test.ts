@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createBodyOf, newModelValues } from './model-fields';
+
 import type { ModelValues } from '@overture-os/ui';
+
+import { createBodyOf, newModelValues } from './model-fields';
 
 const prices = {
   inputUsdPerMTok: '1',

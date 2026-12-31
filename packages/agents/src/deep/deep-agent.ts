@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Inject } from '@nestjs/common';
+
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
-  TASK_TOOL,
   procedureNameOf,
-  type ProcedureDefinition,
+  TASK_TOOL,
   ToolOutcomeSchema,
+  type ChildFinishedPayload,
+  type ProcedureDefinition,
 } from '@overture-os/contracts';
 import { DocumentsRepository } from '@overture-os/db';
 import {
@@ -14,36 +16,40 @@ import {
   type StepContext,
   type StepResult,
 } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
-import { BaseAgent } from '../agent/base-agent';
-import { withCoreAgentPolicy } from '../agent/core-policy';
-import { entriesOf, reportOf } from '../agent/step/deliver';
-import type { TurnTools } from '../agent/step/turn-tools';
-import type {
-  CallClosing,
-  Delegation,
-  DelegationInput,
-  FinalAnswer,
-  FinalSubagentReport,
-} from '../agent/step/delegation';
-import { isBlank } from '../agent/rules/turn-rules';
-import type { TurnAnswer, TurnEnd } from '../agent/step/model-step';
-import type { CallState } from '../session/call-state';
-import { procedureStoredResult } from '../session/call-records';
-import type { ProcedureValue } from '../session/history-entries';
-import { MASK_SECRETS } from '../agents.tokens';
-import { resultForModel } from '../tools/results/large-result';
+import {
+  BaseAgent,
+  entriesOf,
+  isBlank,
+  reportOf,
+  withCoreAgentPolicy,
+  type AgentState,
+  type CallClosing,
+  type Delegation,
+  type DelegationInput,
+  type FinalAnswer,
+  type FinalSubagentReport,
+  type TurnAnswer,
+  type TurnEnd,
+  type TurnTools,
+} from '../agent';
+import { agentOwner, type CallState, type ProcedureValue } from '../session';
+import { MASK_SECRETS } from '../shared';
+import type { DeepAgentVersion } from '../start';
+import {
+  procedureStoredResult,
+  resultForModel,
+  type AgentTool,
+  type SessionTool,
+} from '../tools';
+
+import type { TaskArgs } from './delegation-rules';
 import {
   nextProcedureAction,
   procedureTool,
   projectOperation,
   type ProcedureDecision,
 } from './procedures/procedure';
-import type { SessionTool } from '../tools/tool-registry';
-import type { DeepAgentVersion } from './deep-definition';
-import type { TaskArgs } from './delegation-rules';
-import type { AgentTool } from '../tools/tool';
 import {
   checkDelegations,
   closeWithResult,
@@ -51,11 +57,10 @@ import {
   delegationClosings,
   openDelegations,
 } from './task-delegation';
-import { agentOwner, type AgentState } from '../agent/agent-state';
 
 const { refused } = ToolOutcomeSchema.enum;
 
-/** `task`, the deep agent's own tool (design-task.md KD-6): its calls run through the tool step, never alone. */
+/** `task`, the deep agent's own tool: its calls run through the tool step, never alone. */
 const TASK_TOOL_OF_KIND: readonly AgentTool[] = [createTaskTool()];
 
 /** The `child_finished` of the step's messages, by child task id. */
@@ -70,7 +75,7 @@ function finishedChildren(ctx: StepContext): Map<string, ChildFinishedPayload> {
 }
 
 /**
- * The deep agent, the `deep_agent` task type, over the shared step of `BaseAgent` (deep-agents KD-2; design-task.md KD-4, KD-6): it gives
+ * The deep agent, the `deep_agent` task type, over the shared step of `BaseAgent`: it gives
  * work to its subagents with `task`, whose calls of one answer are checked together and wait for their subagents;
  * with a final subagent only that subagent's completed answer ends the run.
  */
@@ -381,39 +386,35 @@ export class DeepAgent extends BaseAgent {
       this,
       calls.map(({ call, args }) => ({ call, args: args as TaskArgs })),
     );
-    const refusals = decision.refused.map(({ call, ...refusal }) => {
-      ctx.logger.info('task delegation refused', {
-        agentId: ctx.taskId,
-        rootId: ctx.rootId,
-        ownerId: ctx.ownerId,
+    ctx.logger.info('task delegations checked', {
+      agentId: ctx.taskId,
+      rootId: ctx.rootId,
+      ownerId: ctx.ownerId,
+      accepted: decision.accepted.map(
+        ({ call, subagent, form, answerFields }) => ({
+          callId: call.callId,
+          subagent,
+          form: form.kind,
+          tasks: form.kind === 'single' ? 1 : form.items.length,
+          answerFields: answerFields.length,
+        }),
+      ),
+      refused: decision.refused.map(({ call, reason, rule }) => ({
         callId: call.callId,
         args: loggedArgs(call),
-        reason: refusal.reason,
-        rule: refusal.rule,
-      });
-      return {
+        reason,
+        rule,
+      })),
+    });
+    return {
+      refused: decision.refused.map(({ call, reason, text }) => ({
         call,
         ending: {
           outcome: refused,
-          refusalReason: refusal.reason,
-          resultText: refusal.text,
+          refusalReason: reason,
+          resultText: text,
         },
-      };
-    });
-    for (const accepted of decision.accepted) {
-      ctx.logger.info('task delegation accepted', {
-        agentId: ctx.taskId,
-        rootId: ctx.rootId,
-        ownerId: ctx.ownerId,
-        callId: accepted.call.callId,
-        subagent: accepted.subagent,
-        form: accepted.form.kind,
-        tasks: accepted.form.kind === 'single' ? 1 : accepted.form.items.length,
-        answerFields: accepted.answerFields.length,
-      });
-    }
-    return {
-      refused: refusals,
+      })),
       accepted: decision.accepted.length,
       open:
         decision.accepted.length === 0

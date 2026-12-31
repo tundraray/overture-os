@@ -35,12 +35,13 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
       - run: pnpm turbo lint typecheck build
-      - name: Migrations match the schema model
+      - name: Migrations and the schema document match the schema model
         run: |
           pnpm db:generate
-          changes="$(git status --porcelain -- packages/db/src/migrations)"
+          pnpm db:docs
+          changes="$(git status --porcelain -- packages/db/src/migrations docs/database.md)"
           if [ -n "$changes" ]; then
-            echo "::error::drizzle-kit generate produced migration changes; run pnpm db:generate and commit them"
+            echo "::error::the migrations or docs/database.md are behind the schema; run pnpm db:generate and pnpm db:docs and commit the changes"
             echo "$changes"
             exit 1
           fi

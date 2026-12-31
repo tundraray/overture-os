@@ -1,13 +1,15 @@
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   render,
   screen,
+  ShellServicesProvider,
   waitFor,
   within,
-  ShellServicesProvider,
 } from '../../test-support';
+
 import { DeleteThreadDialog } from './delete-thread-dialog';
 
 type HarnessProps = {
@@ -51,7 +53,7 @@ async function openDialog(props: HarnessProps = {}) {
   return { user, dialog };
 }
 
-describe('DeleteThreadDialog — DLG-01 (AC-06.1)', () => {
+describe('DeleteThreadDialog', () => {
   it('is an alertdialog «Delete chat?» naming the thread in quotation marks, with focus on «Cancel»', async () => {
     const { dialog } = await openDialog();
 

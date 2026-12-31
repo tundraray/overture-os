@@ -1,16 +1,19 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { FlaskConical } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type {
   TrainingCardPartData,
   TrainingRoundPartData,
 } from '@overture-os/client';
-import { MarkLine } from '../../history-mark';
+
 import { trainingStatusKey } from '../../agent-status';
+import { MarkLine } from '../../history-mark';
+import { useTaskSubject } from '../../lib/shell/chat-tasks';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
+
 import { roundLine, roundSummary, type RoundLine } from './round-summary';
 import { useTrainingView } from './use-training-view';
 
@@ -21,11 +24,11 @@ function useLineText(): (line: RoundLine) => string {
     switch (line.kind) {
       case 'recommended': {
         const [k, m, l] = line.attempts;
-        return l !== undefined
-          ? t('recommendedThree', { k, m, l })
-          : m !== undefined
-            ? t('recommendedTwo', { k, m })
-            : t('recommendedOne', { k });
+        return l === undefined
+          ? m === undefined
+            ? t('recommendedOne', { k })
+            : t('recommendedTwo', { k, m })
+          : t('recommendedThree', { k, m, l });
       }
       case 'none_better':
         return t('noneBetter', { b: line.baseVersion });
@@ -40,7 +43,7 @@ function useLineText(): (line: RoundLine) => string {
 }
 
 /**
- * A training's card in its conversation (trainer-continue TN-03, KD-5; compact-card.md, «Проверка, обучение»). The
+ * A training's card in its conversation (compact-card.md, «Проверка, обучение»). The
  * latest card follows the training: status, current task and result from `TrainingView`, read on open and on each live
  * change of the conversation, as the tab reads it (read-on-open). An earlier card reads nothing and keeps its result.
  * «Открыть» opens the conversation's one tab «Training».
@@ -71,11 +74,11 @@ export function TrainingCompact({
     );
   // A training that left no result notice ended without a version or was stopped: its status is all it has.
   const line =
-    data.result !== null
-      ? lineText(roundLine(data.result))
-      : data.last
+    data.result === null
+      ? data.last
         ? null
-        : tStatus('done');
+        : tStatus('done')
+      : lineText(roundLine(data.result));
   return (
     <CompactCard Icon={FlaskConical} name={name} line={line} onOpen={onOpen} />
   );

@@ -11,6 +11,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { CookieOptions, Request, Response } from 'express';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   AssistantNameBodySchema,
@@ -41,7 +43,7 @@ import {
   type ThemeBody,
   type TimeZoneBody,
 } from '@overture-os/contracts';
-import type { CookieOptions, Request, Response } from 'express';
+
 import { AuditLog } from '../../audit/audit-log';
 import {
   RouteRequest,
@@ -50,7 +52,6 @@ import {
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthedRequest } from '../auth-user';
-import { LOGIN_REQUEST_TTL_MS } from './login-request';
 import { ProvidersService } from '../providers/providers.service';
 import { Public } from '../public.decorator';
 import {
@@ -65,10 +66,12 @@ import {
   setThemeCookie,
 } from '../session/session-cookie';
 import { SessionStore } from '../session/session.store';
-import { SignInService } from './sign-in.service';
 import { UsersService } from '../users/users.service';
 
-/** Binds a provider sign-in to the browser that started it: its value is the request's `state` (DC-4). */
+import { LOGIN_REQUEST_TTL_MS } from './login-request';
+import { SignInService } from './sign-in.service';
+
+/** Binds a provider sign-in to the browser that started it: its value is the request's `state`. */
 const LOGIN_COOKIE = 'aos_login';
 
 /** The `aos_login` cookie: the options of every API cookie, living as long as the sign-in request. */
@@ -76,7 +79,7 @@ function loginCookieOptions(): CookieOptions {
   return { ...cookieOptions(), maxAge: LOGIN_REQUEST_TTL_MS };
 }
 
-/** The web's login page with the refusal reason (`uxrd.md` MC-3). */
+/** The web's login page with the refusal reason. */
 function loginPageUrl(reason: SignInError, providerId: string): string {
   const query = new URLSearchParams({ error: reason, provider: providerId });
   return `${frontendOrigin()}/login?${query.toString()}`;
@@ -128,7 +131,7 @@ export class AuthController {
     setSessionCookie(res, session.token);
   }
 
-  /** Flow 1, start: 302 to the provider with the `aos_login` cookie, or to the login page. */
+  /** Starts a provider sign-in: 302 to the provider with the `aos_login` cookie, or to the login page. */
   @Public()
   @Get('sign-in/:providerId')
   async startProviderSignIn(
@@ -148,7 +151,10 @@ export class AuthController {
     res.redirect(302, started.authorizationUrl.href);
   }
 
-  /** Flow 1, return: 302 to `{FRONTEND_ORIGIN}{next}` with the session cookie, or to the login page with the reason. */
+  /**
+   * The return from the provider: 302 to `{FRONTEND_ORIGIN}{next}` with the session cookie, or to the login page with
+   * the reason.
+   */
   @Public()
   @Get('oauth/:providerId/callback')
   async providerCallback(
@@ -173,7 +179,7 @@ export class AuthController {
   }
 
   /**
-   * Flow 2: 204 and the session cookie; the refusals come from `SignInService`. Open, yet `SessionGuard`
+   * 204 and the session cookie; the refusals come from `SignInService`. Open, yet `SessionGuard`
    * still refuses it without the web's `Origin` (403 ORIGIN_REJECTED), so no foreign page signs anyone in.
    */
   @Public()
@@ -194,8 +200,8 @@ export class AuthController {
   }
 
   /**
-   * The user of the session with his own theme and the organisation's; the `aos_locale` cookie follows his
-   * choice (i18n KD-2), the theme cookie is the web's to keep (theming KD-3).
+   * The user of the session with his own theme and the organisation's; the `aos_locale` cookie follows his choice, the
+   * theme cookie is the web's to keep.
    */
   @Get('me')
   async me(
@@ -248,7 +254,7 @@ export class AuthController {
     };
   }
 
-  /** 204; the user's other sessions stay (KD-5). 400 VALIDATION_FAILED with `reason`. */
+  /** 204; the user's other sessions stay. 400 VALIDATION_FAILED with `reason`. */
   @Post('password/change')
   @HttpCode(204)
   changePassword(
@@ -354,8 +360,8 @@ export class AuthController {
 
   /**
    * 204 always, the session, language and theme cookies cleared; a live cookie's session row is deleted and `sign_out`
-   * written to the audit. With `pushEndpoint` this browser's push subscription goes first, with or without a session
-   * (attention-push KD-3); without a body no subscription is touched.
+   * written to the audit. With `pushEndpoint` this browser's push subscription goes first, with or without a session;
+   * without a body no subscription is touched.
    */
   @Public()
   @Post('sign-out')

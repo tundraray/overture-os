@@ -1,19 +1,7 @@
 'use client';
 
-import {
-  cn,
-  Button,
-  buttonVariants,
-  Input,
-  noSubscription,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-  PasswordField,
-} from '@overture-os/ui';
+import { CircleX, Info, LoaderCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   useEffect,
   useRef,
@@ -21,14 +9,28 @@ import {
   useSyncExternalStore,
   type FormEvent,
 } from 'react';
-import { CircleX, Info, LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   nextPath,
   type ProviderButtonList,
 } from '@overture-os/contracts';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
+import {
+  Button,
+  buttonVariants,
+  cn,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+  Input,
+  noSubscription,
+  PasswordField,
+} from '@overture-os/ui';
+
 import { authApi } from '@/features/auth/auth-api';
 import {
   loginReasonOf,
@@ -50,7 +52,7 @@ export type LoginFormProps = {
 
 type FieldErrors = { login?: string; password?: string };
 
-/** LG-01..LG-03 of uxrd Screen 1: the reason, the login and password form and the provider buttons. */
+/** The sign-in card: the reason, the login and password form and the provider buttons. */
 export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   const t = useTranslations('login');
   const returnPath = nextPath(next);
@@ -218,7 +220,7 @@ export function LoginForm({ reason, error, provider, next }: LoginFormProps) {
   );
 }
 
-/** LG-02: the danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
+/** The danger block for a failure, the muted one for "You signed out" and "Your session has ended". */
 function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   const t = useTranslations('login.reason');
   const neutral = reason.tone === 'neutral';
@@ -245,7 +247,7 @@ function ReasonBlock({ reason }: { reason: LoginReasonView }) {
   );
 }
 
-/** One text for a wrong login and a wrong password (AC-01.3); the disabled account only after a right password. */
+/** One text for a wrong login and a wrong password; the disabled account only after a right password. */
 function passwordFailureReason(cause: unknown): LoginReasonView {
   if (
     isApiRequestError(cause) &&

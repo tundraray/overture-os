@@ -8,10 +8,10 @@ interface McpServerConnection {
 }
 
 /**
- * The one way a request reaches a server as the owner (KD-5): his credentials are read just before it; without
- * an account it is `auth_required` and reaches no server (DC-3); an `oauth` request that ends `auth_required`
- * loses the account it used. A server removed or switched off meanwhile is `server_gone`, and nothing is sent
- * (DC-2). The model's calls and the widgets' requests (chat-forms KD-6) both go out through it.
+ * The one way a request reaches a server as the owner: his credentials are read just before it; without
+ * an account it is `auth_required` and reaches no server; an `oauth` request that ends `auth_required`
+ * loses the account it used. A server removed or switched off meanwhile is `server_gone`, and nothing is sent. The
+ * model's calls and the widgets' requests both go out through it.
  */
 export async function sendToMcp<T>(
   accounts: Pick<McpAccounts, 'credentialsFor'>,

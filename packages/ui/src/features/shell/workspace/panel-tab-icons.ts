@@ -3,9 +3,8 @@ import {
   AppWindow,
   BookMarked,
   ChartColumn,
-  ClockIcon,
-  FileText,
   Files,
+  FileText,
   FlaskConical,
   FolderOpen,
   ListTodo,
@@ -13,7 +12,9 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
+
 import type { PanelTabKind } from '@overture-os/client';
+
 import { AGENT_ICON } from '../../../agent-tree';
 import { RECORD_KIND_ICON } from '../../../composer-records';
 import { MENTION_KIND_ICON } from '../../../mention-pill';
@@ -35,7 +36,6 @@ export const PANEL_TAB_ICON: Record<PanelTabKind, LucideIcon> = {
   document: FileText,
   visualization: ChartColumn,
   mcp_app: AppWindow,
-  schedule: ClockIcon,
   // The pill of a file shows its own kind's icon; this one stands for the kind.
   file: FileText,
   app: RECORD_KIND_ICON.app,

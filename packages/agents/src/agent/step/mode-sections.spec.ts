@@ -1,10 +1,11 @@
 import type { Attendance } from '../../tools/tool';
+
 import { MODE_HEADINGS, modeSections } from './mode-sections';
 
 const USER: Attendance = { kind: 'user' };
 
-function schedule(access: 'read' | 'full'): Attendance {
-  return { kind: 'schedule', scheduleId: 'schedule-1', access };
+function taskRun(access: 'read' | 'full'): Attendance {
+  return { kind: 'tracker_task', trackerTaskId: 'task-1', access };
 }
 
 type Modes = Parameters<typeof modeSections>[0];
@@ -43,13 +44,13 @@ describe('each mode of the turn is a section that starts with its own line', () 
       ],
     ],
     [
-      'a run of a schedule',
+      'a run of a task at its time',
       {
         planMode: false,
         awaitsTrainer: false,
-        attendance: schedule('read'),
+        attendance: taskRun('read'),
       },
-      [['mode:schedule', MODE_HEADINGS.schedule]],
+      [['mode:task_run', MODE_HEADINGS.taskRun]],
     ],
   ])('%s', (_, modes, expected) => {
     expect(
@@ -75,16 +76,16 @@ it('the approval of the steps ends plan mode and leaves the trainer section word
 });
 
 // Red if a run is told the access of the other level.
-it('a schedule tells what its access level refuses', () => {
+it('the run of a task tells what its access level refuses', () => {
   const [read, full] = (['read', 'full'] as const).map(
     (access) =>
       modeSections({
         planMode: false,
         awaitsTrainer: false,
-        attendance: schedule(access),
+        attendance: taskRun(access),
       })[0]?.text,
   );
 
-  expect(read).toContain('The schedule may only read');
-  expect(full).toContain('The schedule has full access');
+  expect(read).toContain('The task may only read');
+  expect(full).toContain('The task has full access');
 });

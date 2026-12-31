@@ -1,14 +1,6 @@
 'use client';
 
 import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from 'react';
-import {
   Code,
   Heading,
   List,
@@ -19,7 +11,16 @@ import {
   TextQuote,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useTranslations } from 'use-intl';
+
 import { SEARCH_EMPTY } from '../../combobox';
 import { DROPDOWN_MENU_ROW } from '../../dropdown-menu';
 import { TextPopover } from '../../popover';
@@ -29,7 +30,7 @@ import type { InsertKind } from './insert-block';
 import type { InsertMenu as OpenInsertMenu } from './text-menus';
 import { textPlace } from './text-place';
 
-const ITEMS: ReadonlyArray<{ kind: InsertKind; Icon: LucideIcon }> = [
+const ITEMS: readonly { kind: InsertKind; Icon: LucideIcon }[] = [
   { kind: 'heading', Icon: Heading },
   { kind: 'bulletList', Icon: List },
   { kind: 'numberedList', Icon: ListOrdered },

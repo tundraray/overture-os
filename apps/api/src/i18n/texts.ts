@@ -1,5 +1,6 @@
 import type { Language } from '@overture-os/contracts';
-import { type ApiTexts, en } from './en';
+
+import { en, type ApiTexts } from './en';
 import { ru } from './ru';
 
 /** Every text the API writes in the user's language. */

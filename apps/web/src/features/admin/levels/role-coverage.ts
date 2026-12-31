@@ -3,6 +3,7 @@ import {
   type LevelTool,
   type RoleLevel,
 } from '@overture-os/contracts';
+
 import type { LevelValue } from './use-level-draft';
 
 /** A role's level on one server with its picked tools — the value of a row of the role's servers and of the server's roles. */
@@ -26,7 +27,7 @@ export function samePicked(
   return names.size === new Set(b).size && b.every((name) => names.has(name));
 }
 
-/** A tool of a level tab as the coverage rule takes it (access-levels KD-3). */
+/** A tool of a level tab as the coverage rule takes it. */
 export const coverageTool = (tool: LevelTool) => ({
   tool: tool.name,
   readOnly: tool.readOnly,
@@ -34,7 +35,7 @@ export const coverageTool = (tool: LevelTool) => ({
 });
 
 /**
- * How many of the server's tools the level gives now, by the coverage rule (access-levels KD-3): a tool switched
+ * How many of the server's tools the level gives now, by the coverage rule: a tool switched
  * off for everyone never counts. `null` — the level gives nothing, or the server has not given its list: «—».
  */
 export function roleGives(
@@ -55,7 +56,7 @@ export function roleGives(
 }
 
 /**
- * The marks "Selected" starts with (UXRD KD-10): what the previous level gave — after "All" every tool, after
+ * The marks "Selected" starts with: what the previous level gave — after "All" every tool, after
  * "Read only" the read ones, after "None" none. Switched-off tools are marked too: the mark acts once they are on.
  */
 export function rolePickStart(

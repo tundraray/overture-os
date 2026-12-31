@@ -1,10 +1,13 @@
 'use client';
-import { useMessages, useTranslations, useLocale } from 'use-intl';
-import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
-import { builtinToolLabels } from './tool-labels';
-import { agentDescription } from './builtin-name';
+
+import { useLocale, useMessages, useTranslations } from 'use-intl';
+
 import { waitingTitleOf, type FeedView } from '@overture-os/client';
+import { LanguageSchema, type Confirmation } from '@overture-os/contracts';
+
+import { agentDescription } from './builtin-name';
 import { useConversationName, useIsAssistant } from './lib/shell/use-assistant';
+import { builtinToolLabels } from './tool-labels';
 import type { WaitingAsker } from './waiting-title';
 
 /** `view` — the feed the decision waits in. */

@@ -1,18 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
+
 import type {
   PushOutcome,
   PushPayload,
   WebPushKeys,
 } from '@overture-os/contracts';
 import type { PushSubscriptionRow } from '@overture-os/db';
-import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
 
-/** A push service that has not answered in this time is `unreachable` (KD-7, NFR-01). */
+/** A push service that has not answered in this time is `unreachable`. */
 const PUSH_TIMEOUT_MS = 5_000;
 
 /**
  * The VAPID contact (RFC 8292): constant, on a domain reserved for examples, because the platform's public
- * address is `http://localhost` in development and the library refuses it (KD-7).
+ * address is `http://localhost` in development and the library refuses it.
  */
 const VAPID_SUBJECT = 'mailto:push@overture-os.invalid';
 
@@ -59,7 +60,7 @@ export function settledOutcome(
 }
 
 /**
- * The one place that calls `web-push` (attention-push KD-7, outbound-call.md): it creates the VAPID pair and sends
+ * The one place that calls `web-push`: it creates the VAPID pair and sends
  * one push with a 5-second timeout. It never throws and never logs the request — the endpoint and the keys are in
  * it; the caller logs the outcome. Tests replace this provider.
  */

@@ -1,4 +1,5 @@
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import { agents } from './agents';
 import { app } from './app';
 import { createdAt, externalJsonb, externalText } from './helpers';

@@ -1,5 +1,5 @@
 /**
- * The month rule of spend (AC-21.4, DC-9): a month is the UTC calendar month `YYYY-MM`. The access
+ * The month rule of spend: a month is the UTC calendar month `YYYY-MM`. The access
  * check, "My access" and `GET /spend` all take the month here.
  */
 

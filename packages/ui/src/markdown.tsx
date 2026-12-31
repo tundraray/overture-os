@@ -1,14 +1,14 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
 import {
   MarkdownTextPrimitive,
-  type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
   useIsMarkdownCodeBlock,
+  type MarkdownTextPrimitiveProps,
 } from '@assistant-ui/react-markdown';
+import { useMemo, type ReactNode } from 'react';
 import remarkGfm from 'remark-gfm';
-import { cn } from './utils';
+
 import {
   BLOCKQUOTE_CLASS,
   BULLET_LIST_CLASS,
@@ -26,6 +26,7 @@ import {
   TABLE_ROW_CLASS,
   TABLE_WRAPPER_CLASS,
 } from './markdown-classes';
+import { cn } from './utils';
 
 const blocks = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (

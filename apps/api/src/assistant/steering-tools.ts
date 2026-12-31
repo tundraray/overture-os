@@ -1,15 +1,17 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   ControlOperations,
   ConversationOperations,
   done,
-  type InCommitAgentTool,
   isQuestion,
-  type OutsideAgentTool,
   refused,
+  ToolRegistry,
+  type InCommitAgentTool,
+  type OutsideAgentTool,
   type RootSession,
   type ToolCaller,
-  ToolRegistry,
   type ToolRefusal,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
@@ -28,9 +30,10 @@ import {
   ConversationsRepository,
   RuntimeTasksRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
+
 import { refusalOf } from '../chat/send-refusal';
 import { ConversationsService } from '../chat/threads/conversations.service';
+
 import { counted, linkTo } from './work-overview-text';
 import { conversationPlace, isRootAtRest } from './work-state';
 
@@ -198,9 +201,9 @@ export class SteeringTools implements OnModuleInit {
     address: string,
     { ownerId, attendance }: ToolCaller,
   ): Promise<RootSession | ToolRefusal> {
-    if (attendance.kind === 'schedule' && attendance.access !== 'full')
+    if (attendance.kind === 'tracker_task' && attendance.access !== 'full')
       return refused(
-        'This schedule may only read, so it does not act on other conversations. Say in your answer what you would do there.',
+        'This run was started by a task that may only read, so it does not act on other conversations. Say in your answer what you would do there.',
         'unattended',
       );
     const link = parsePath(address);

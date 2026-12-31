@@ -1,10 +1,10 @@
 import {
-  type FileSummary,
   GENERATED_THREAD_TITLE_MAX_LENGTH,
+  type FileSummary,
 } from '@overture-os/contracts';
 
 /**
- * The system instruction of the title call (read-marks KD-5): the user's messages, oldest first, are data; the answer
+ * The system instruction of the title call: the user's messages, oldest first, are data; the answer
  * is the title only, naming the topic of the conversation by its latest messages. The first title sends one message.
  */
 export const TITLE_SYSTEM_PROMPT = [
@@ -24,7 +24,7 @@ export type TitleSource = {
 };
 
 /**
- * The title of a message without text but with files (conversation-files DC-4): their names joined with
+ * The title of a message without text but with files: their names joined with
  * ", ", cut to `GENERATED_THREAD_TITLE_MAX_LENGTH` code points, with no model call; `null` when the message has text
  * or no files, and the title model decides.
  */
@@ -59,7 +59,7 @@ export function buildTitlePrompt(texts: readonly string[]): {
     if (sent.length > 0 && chars.length > left) break;
     const kept = chars.slice(0, left);
     left -= kept.length;
-    sent.unshift(kept.join('').replace(MESSAGE_TAG, ''));
+    sent.unshift(kept.join('').replaceAll(MESSAGE_TAG, ''));
   }
   const prompt = sent
     .map((text) => `<message>\n${text}\n</message>`)
@@ -107,14 +107,14 @@ export function normalizeGeneratedTitle(
   text: string,
   sentTexts: readonly string[] = [],
 ): string {
-  const withoutThinking = text.replace(THINK_BLOCK, '');
+  const withoutThinking = text.replaceAll(THINK_BLOCK, '');
   const firstLine =
     withoutThinking
       .split(/\r?\n/)
       .map((line) => line.trim())
       .find((line) => line !== '') ?? '';
   const collapsed = stripQuotes(firstLine)
-    .replace(WHITESPACE_RUN, ' ')
+    .replaceAll(WHITESPACE_RUN, ' ')
     .trim()
     .replace(TRAILING_PERIOD, '');
   if (META_START.test(collapsed)) return '';

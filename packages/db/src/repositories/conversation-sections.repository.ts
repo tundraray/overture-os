@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { conversationSections } from '../schema';
 
@@ -20,7 +21,7 @@ const owned = (sectionId: string, ownerId: string) =>
   );
 
 /**
- * Drizzle queries of `conversation_sections` (history-organisation design-server.md, KD-2; owner-ordered-list.md):
+ * Drizzle queries of `conversation_sections`:
  * every read and write goes by the owner, so another's section is as absent as a missing one.
  */
 export class ConversationSectionsRepository {

@@ -1,25 +1,38 @@
 'use client';
 
-import { useWaitingAsker, useWaitingTitle } from '../../../use-waiting-title';
-import { useIsMobile } from '../../../sidebar';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
+import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '../../../tooltip';
-import { useFeedSelector } from '../feed/feed-context';
-import { OriginLabel } from './origin-label';
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'use-intl';
+
+import { cliExecutorOf, cliNameOf } from '@overture-os/client';
+import {
+  AGENTS_ELICITATION_CONFIRMATION,
+  AGENTS_QUESTION_CONFIRMATION,
+  formFields,
+  stepFields,
+  type ChoiceStep,
+  type Confirmation,
+  type DecisionRequest,
+  type Form,
+} from '@overture-os/contracts';
+
 import { ApprovalButton, ElsewhereReason } from '../../../approval-card';
-import { KeyPlate } from '../../../key-plate';
+import { Button } from '../../../button';
 import {
   useDecisionSend,
   WaitingCard,
   WaitingFrameContext,
   type WaitingCardProps,
 } from '../../../card-parts';
+import { KeyPlate } from '../../../key-plate';
 import { FormBody, type FormKind } from '../../../question-form/form-body';
 import {
   draftViolations,
@@ -32,28 +45,18 @@ import {
 import { FormSheet } from '../../../question-form/form-sheet';
 import { useFormSteps } from '../../../question-form/use-form-steps';
 import { useViolationText } from '../../../question-form/violation-text';
+import { useIsMobile } from '../../../sidebar';
 import {
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
-import { useTranslations } from 'use-intl';
-import { ArrowLeftIcon, CircleXIcon } from 'lucide-react';
-import { cliExecutorOf, cliNameOf } from '@overture-os/client';
-import {
-  AGENTS_ELICITATION_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
-  formFields,
-  stepFields,
-  type ChoiceStep,
-  type Confirmation,
-  type DecisionRequest,
-  type Form,
-} from '@overture-os/contracts';
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../../../tooltip';
+import { useWaitingAsker, useWaitingTitle } from '../../../use-waiting-title';
+import { cn } from '../../../utils';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { OriginLabel } from './origin-label';
 
 /** On a narrow screen a form with a step of this many fields or more opens in the bottom sheet (question-card.md). */
 const SHEET_FIELDS = 3;
@@ -106,8 +109,9 @@ function pressesMain(
 }
 
 /**
- * The card of an `agents.question` decision in the waiting stack (question-card.md, chat-forms KD-1 – KD-3): the agent's
- * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with every
+ * The card of an `agents.question` decision in the waiting stack (question-card.md): the agent's
+ * form, one step at a time — a step with options or a step of fields — and, after two steps or more, «Review» with
+ * every
  * answer. All the answers leave in one decision; «Skip» is `approve: true` without `answers`, and the card never sends
  * `approve: false`. A step with violations of the shared check does not go on: each stands under its field. What is
  * marked lives only here (Invariant 2).
@@ -151,8 +155,9 @@ export function QuestionCard({
 }
 
 /**
- * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»; chat-forms KD-4): an MCP
- * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names the
+ * The card of an `agents.elicitation` decision (question-card.md, variant «Запрос сервера»): an MCP
+ * server asks for data in the middle of its tool's call. One step of fields without the step's title (the head names
+ * the
  * called tool); above it the server's name and address and its whole message, under it who gets the answer. «Send» is
  * `approve: true` with the answers, checked like a question's; «Don't send» is `approve: false`.
  */
@@ -396,7 +401,7 @@ function FormCard({
     if (root === null || control === null || control === undefined) return;
     const isOther =
       choiceStep.allowOther && number === choiceStep.options.length + 1;
-    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen === true))
+    if (!(isOther && draft.choices[choiceStep.id]?.otherChosen))
       control.click();
     if (isOther) root.querySelector<HTMLElement>('[data-other-field]')?.focus();
   };
@@ -568,7 +573,7 @@ function FormCard({
         busy={busy}
         unavailable={mainUnavailable}
         describedBy={
-          !mainUnavailable ? undefined : elsewhere ? elsewhereId : answerHintId
+          mainUnavailable ? (elsewhere ? elsewhereId : answerHintId) : undefined
         }
         keyShortcuts="Enter Control+Enter Meta+Enter"
         buttonRef={(element) => {

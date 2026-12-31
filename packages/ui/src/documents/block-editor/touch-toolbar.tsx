@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { GripVertical, Plus, Redo2, Undo2 } from 'lucide-react';
+import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import type { BlockEditor } from './block-editor';
 import {
   CommentButton,

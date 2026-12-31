@@ -3,12 +3,13 @@
 import { useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { noSubscription } from '../../no-subscription';
+
 import type {
   NotificationPermissionState,
   PushDeviceState,
 } from '../../lib/shell/notifications';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { noSubscription } from '../../no-subscription';
 
 /** What the browser says about itself: the user agent, touch points and whether it runs as the installed app. */
 export type BrowserTraits = {
@@ -18,9 +19,8 @@ export type BrowserTraits = {
 };
 
 /**
- * The first line of the "Notifications" section (attention-push UXRD AP-01, AP-03): the iPhone and iPad hint, the
- * device's connection, a browser that shows notifications only in the tab (MC-4), or the live-feed line of a
- * permission other than `granted`.
+ * The first line of the "Notifications" section: the iPhone and iPad hint, the device's connection, a browser that
+ * shows notifications only in the tab, or the line of a permission other than `granted`.
  */
 export type DeviceLine =
   | 'appleHint'
@@ -32,7 +32,7 @@ export type DeviceLine =
 
 /**
  * A browser tab on iPhone or iPad, where push reaches only the installed app. iPadOS presents itself as a Mac, so a
- * `Macintosh` with a touch screen is an iPad (DD §Risks).
+ * `Macintosh` with a touch screen is an iPad.
  */
 function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
   if (standalone) return false;
@@ -40,7 +40,10 @@ function isAppleTab({ userAgent, maxTouchPoints, standalone }: BrowserTraits) {
   return userAgent.includes('Macintosh') && maxTouchPoints > 1;
 }
 
-/** The AP-01 table of the UXRD; an idle device with permission is about to connect, so it reads as connecting. */
+/**
+ * The line for the permission and the connection; an idle device with permission is about to connect, so it reads as
+ * connecting.
+ */
 export function deviceLine({
   permission,
   pushSupported,

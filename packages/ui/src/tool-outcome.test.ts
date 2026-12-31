@@ -1,13 +1,15 @@
-import type { BackgroundScript, HistoryEntry } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  fixtureTime,
-  historyEntry,
-  conversationView,
-  backgroundScript,
-} from '@overture-os/contracts/testing';
+
 import { feedViewOf, type ToolCallArtifact } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
+import type { BackgroundScript, HistoryEntry } from '@overture-os/contracts';
+import {
+  backgroundScript,
+  conversationView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+
 import { outcomeOf } from './tool-outcome';
 
 type ToolResult = Extract<HistoryEntry, { kind: 'tool_result' }>['content'];

@@ -1,9 +1,7 @@
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
-import type { CallState } from '../../session/call-state';
-import type { HistoryEntry } from '../../session/history-entries';
-import type { CallEnding } from '../../session/call-records';
-import type { ToolCaller } from '../../tools/tool';
+import type { CallState, HistoryEntry } from '../../session';
+import type { CallEnding, ToolCaller } from '../../tools';
 
 /**
  * Closes one call inside the step's commit transaction and returns its appended `tool_result`; `undefined`
@@ -46,7 +44,7 @@ export interface Delegation {
 }
 
 /**
- * The last finished single `task` given to the final subagent (deep-agents/design-task.md KD-6): how it ended
+ * The last finished single `task` given to the final subagent: how it ended
  * and its last message.
  */
 export interface FinalSubagentReport {

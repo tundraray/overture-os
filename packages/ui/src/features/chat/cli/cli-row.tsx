@@ -1,15 +1,19 @@
 'use client';
 
+import type { ToolCallMessagePartProps } from '@assistant-ui/react';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { ToolCallMessagePartProps } from '@assistant-ui/react';
+
+import { cliStepsOf, type FeedPart } from '@overture-os/client';
 import {
   ToolInterruptionSchema,
   type CliCall,
   type CliExecutor,
   type Form,
 } from '@overture-os/contracts';
-import { cliStepsOf, type FeedPart } from '@overture-os/client';
+
+import { CLI_COMMANDS } from '../../../cli-commands';
+import { CopyTextButton } from '../../../copy-text-button';
 import { CutLine, FolderResultView } from '../../../folder-result-view';
 import { PlanCompact } from '../../../plan';
 import { codeRow } from '../../../project-folder-call';
@@ -19,7 +23,6 @@ import { flatRows, type ValueRow } from '../../../value-row-format';
 import { RowList, ValueRows } from '../../../value-rows';
 import { QuestionReceipt } from '../cards/question-receipt';
 import { DocumentMarkdown } from '../content/document-markdown';
-import { CopyTextButton } from '../../../copy-text-button';
 import { ReasoningBody, ReasoningRoot } from '../thread/reasoning.aui';
 import {
   ToolBlock,
@@ -27,9 +30,9 @@ import {
   type ToolBlockProps,
 } from '../thread/tool-block';
 import { blockProps } from '../thread/tool-fallback.aui';
+
 import { cliCallOf } from './cli-call';
-import { CLI_COMMANDS } from '../../../cli-commands';
-import { editDiffsOf, EditDiffs, type EditDiff } from './cli-edit-diffs';
+import { EditDiffs, editDiffsOf, type EditDiff } from './cli-edit-diffs';
 import { useCli } from './use-cli';
 
 type Translate = ReturnType<typeof useTranslations<'chat.tool'>>;

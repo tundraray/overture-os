@@ -1,10 +1,11 @@
+import { describe, expect, it } from 'vitest';
+
 import type { HistoryEntry } from '@overture-os/contracts';
 import {
   confirmation,
   conversationView,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { describe, expect, it } from 'vitest';
 
 import { feedMessages } from './testing';
 import {

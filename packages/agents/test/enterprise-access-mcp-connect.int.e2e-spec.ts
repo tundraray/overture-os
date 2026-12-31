@@ -1,97 +1,63 @@
-// enterprise-access / mcp-connect - agents-package integration tests (real Postgres, real `createAgents`, MCP fixture process over HTTP)
-// Design Doc: docs/features/enterprise-access/design-mcp-connect.md (v1.5, Approved), Test Strategy UC-1, UC-2 (call half), UC-3, UC-4, UC-E4;
-//   PRD: docs/features/enterprise-access/prd.md (v2.4) FR-12, FR-13, FR-14 (AC-12.3..12.5, AC-13.1..13.3, AC-14.2..14.5).
-// Budget Used: 2 of the part's 3 integration tests here (INT-1, INT-2); the third (INT-3, the registry and the connect flow over HTTP) is
-//   apps/api/test/enterprise-access-mcp-connect.int.e2e-spec.ts. 0 E2E: the Test Strategy names none.
-// Test Type: Integration.
-//
-// Harness (follows packages/agents/test/support/agentsHarness.ts): the package's own `RuntimeModule` + `createAgents` over their own pool, no
-//   `apps/api`, ONE instance (the feature is one API process, Constraints). Only the model (`createScriptedModel`) is a double. Postgres,
-//   the runtime, `ToolRegistry`, `McpRegistry`, `McpAccounts`, `McpClient` and the MCP servers are real. MCP servers are the
-//   `packages/mcp-fixture` PROCESS over HTTP with its own authorization server (KD-7); the fixture's journal (source, tool, ACCOUNT of the
-//   bearer it actually received) is the proof of "the server received nothing" and of "the call came with Anna's account", and the
-//   authorization-server log (token requests, refresh counter) is the proof of "no refresh was asked".
-//   Support: `createAgentsHarness` starts the fixture process (`harness.fixtureProcess`: its addresses and the KD-7 controls - revoke
-//   tokens, hold a refresh, the per-account counters, add a tool) and takes a `refusedOwners` option (owners the `AccessGate` double of
-//   `@overture-os/agents/testing` answers `owner_disabled` for; the real gate is `AccessService`, apps/api); `registerServer` / `removeServer` go through `Agents.mcp`;
-//   `connectAccount(harness, ownerId, server)` = `McpAccounts.begin`, GET the authorization URL without following redirects, hand
-//   `code`/`state`/`iss` to `Agents.mcp.finishConnect`.
-// Mock boundary: the model, and the `AccessGate` port (a double by table; owner refusal in INT-2 row 6). Do NOT mock the fixture, the database, the token clock (expiry
-//   is set by moving the account row's `expires_at`) or `McpAccounts`.
-//
-// Adapted by this design, not duplicated here:
-//   - packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 F (a failing server becomes `transport_failure`): the proof for
-//       shared-token servers over the registry + HTTP fixture harness (`drop_connection`, KD-7).
-//   - packages/agents/test/code-execution.int.e2e-spec.ts: INT-3 row A (refusals from `run_code`) is adapted to the same harness.
-//   - packages/agents/src/config.spec.ts: the `MCP_SERVERS_FILE` rows are deleted with the loader; the file keeps only the rows of the settings the package still reads.
-//   - stdio transport, `createMcpClients` cache, `McpStartupError`, `fixtureServersFile` and their tests are deleted with the code.
-//
-// `provenAt: unit` (small tables next to the code, not skeletons): the scheme check of a server or authorization-server address
-//   (`insecure_url`); the error-to-outcome map of `McpClient`/`mcp-failure` in `packages/agents/src/mcp/mcp-failure.spec.ts`
-//   (`UnauthorizedError`/`ClientHttpAuthentication` -> `auth_required` for oauth and `transport_failure`/`unauthorized` for shared; fetch
-//   failure -> `connection_lost`; timeout or step signal -> `timeout`; unreadable reply -> `protocol_error`); `toMcpTool` / `readOnlyHint`
-//   in `mcp-outcome.spec.ts`; the set rule as a pure function if it is written as one (definition ∩ enabled ∩ allowed ∩ connected).
-// Not automated: AC-15.1 (`seed:mcp` on a clean development database) - the manual L1 run of the script, it is a developer tool, not a
-//   product path; AC-15.2 is a property of this whole suite (it runs on the fixture and needs no internet), not a case.
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 
 import type { AgentHistoryEntry } from '@overture-os/agents';
 import {
   availableTools,
   conversationMessages,
   createScriptedModel,
+  registerServer,
+  removeServer,
+  typedText,
   type RecordedModelCall,
   type ReplyFromInput,
   type Script,
   type ScriptedAnswer,
   type ScriptedToolCall,
-  registerServer,
-  removeServer,
-  typedText,
 } from '@overture-os/agents/testing';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   CONNECT_SERVER_TOOL,
 } from '@overture-os/contracts';
-import { mcpAccounts, conversations } from '@overture-os/db';
+import { conversations, mcpAccounts } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
-  FIXTURE_SHARED_TOKEN,
   createFixtureFiles,
+  FIXTURE_SHARED_TOKEN,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
 } from '@overture-os/mcp-fixture';
-import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   codeCallRowsOf,
   createAgentsHarness,
   historyOf,
   setRootRecord,
-  type TestRecord,
   testRecord,
-  toolOutputOf,
   toolCallRowsOf,
+  toolOutputOf,
   waitForTaskStatus,
+  type AgentsHarness,
+  type TestRecord,
 } from './support/agentsHarness';
 import {
   BACKOFFICE_SERVER,
-  LOGS_SERVER,
-  TRACKER_SERVER,
   connectAccount,
+  LOGS_SERVER,
   runName,
+  TRACKER_SERVER,
 } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the story settles far sooner. */
 const TEST_TIMEOUT_MS = 180_000;
 
-/** A server name the records name and the registry never holds (DC-11). */
+/** A server name the records name and the registry never holds. */
 const GHOST_SERVER = runName('ghost');
 
 /**
  * The tools every conversation root offers its model, before any server's tools: first the runtime tools — the task
- * list every agent has (deep-agents design-task-list.md KD-2) and the root's `start_deep_agent` — then the agent's own
+ * list every agent has and the root's `start_deep_agent` — then the agent's own
  * tools every session has.
  */
 const SESSION_TOOLS = [
@@ -155,11 +121,10 @@ const ORDERS_WINDOW = {
 const ORDERS_ANYA = { ...ORDERS_WINDOW, pageSize: 1 };
 const ORDERS_BORIS = { ...ORDERS_WINDOW, pageSize: 2 };
 const ORDERS_GLEB = { ...ORDERS_WINDOW, pageSize: 3 };
-/** INT-2: the second agent's call of row 1 (Boris's is `ORDERS_BORIS`), and the calls that lose the account in rows 2 and 3. */
+/** the second agent's call of row 1 (Boris's is `ORDERS_BORIS`), and the calls that lose the account in rows 2 and 3. */
 const ORDERS_SECOND_AGENT = { ...ORDERS_WINDOW, pageSize: 4 };
 const ORDERS_REFRESH_REVOKED = { ...ORDERS_WINDOW, pageSize: 5 };
 const ORDERS_ACCESS_REVOKED = { ...ORDERS_WINDOW, pageSize: 6 };
-/** INT-2 row 6: the script's trace read before the owner gate refuses, and the one after. */
 const TRACE_BEFORE_GATE = { traceId: 'e'.repeat(32) };
 const TRACE_AFTER_GATE = { traceId: 'f'.repeat(32) };
 
@@ -357,48 +322,8 @@ function refusalsScript(requests: readonly ScriptedToolCall[]): string {
 }
 
 describe('enterprise-access / mcp-connect - agents integration (real Postgres + createAgents + MCP fixture process over HTTP)', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: whose token a call carries, who may call at all, and what the registry and accounts change without a restart
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-12.3 "a new tool appeared on the server, the admin refreshes the list: the tool appears in the registry";
-  //   AC-12.4 "the admin disabled the server: the server's tools leave its set from the next model call, and a call of such a
-  //   tool is refused"; AC-12.5 "the server is registered and named in the agent's definition ... the server's tools are available to the agent
-  //   without a platform restart"; AC-13.1 "a server with a shared account, the agents of two users call its tool: both calls go
-  //   with the registry's account, and the audit records each call for its own user"; AC-13.2 "a server with personal OAuth and the connected
-  //   accounts of Anna and Boris, Anna's agent calls a tool: the call goes with Anna's token, and Boris's token is not used"; AC-14.2 "Anna's
-  //   Sentry account is not connected: her set has no Sentry tools, and the agent works without them"; AC-14.3 (the set half: "the next
-  //   model call of her running agent already sees the tools"; the status half is INT-3); AC-14.4 "Anna disconnected the account: the tools
-  //   leave her set from the next model call, and the status is 'needs authentication'". Design: DC-1, DC-2, DC-11; UC-1, UC-2 (calls), UC-4, UC-E4.
-  // Behavior: an admin or user operation on `Agents.mcp` -> the next model call of a running agent builds its set from the database ->
-  //   the scripted model asks for tools -> `ToolRunner` asks the one access function, then opens ONE connection with the owner's token ->
-  //   fixture journal and tool calls in `messages`.
-  // Steps (one story, literal expectations; the registry is empty at the start; Anna and Boris are permitted `logs` and `backoffice` and Gleb
-  //   nothing, server rights of the access gate double keyed by their ids; the definitions name `*` and also `ghost`, which is never registered; an agent of Anna is running):
-  //   1. DC-11: startup passed with `ghost` in the definitions; `ghost` yields no tool in any set.
-  //   2. AC-12.5 / AC-13.1: the admin registers `logs` (shared token); at Anna's next model call her set holds the `logs` tools, no restart.
-  //      Anna's and Boris's agents each call one `logs` tool -> the journal holds two calls with the shared identity, and each
-  //      tool calls in `messages` belongs to its own agent and `ownerId`.
-  //   3. AC-14.2 / AC-14.3: `backoffice` (personal OAuth) is registered and the admin account is connected. Anna has no account: the set of her
-  //      next model call has no `backoffice` tool and her agent keeps working (the scripted model finishes the turn). Anna and Boris connect;
-  //      at their next model calls the sets hold the `backoffice` tools.
-  //   4. AC-13.2: the fixture holds Anna's `backoffice` call (`hang`); while it is open Boris's call is sent -> the journal shows Anna's call
-  //      with account `anya` and Boris's with account `boris`; neither call carried the other's bearer.
-  //   5. AC-14.4: Anna disconnects (`Agents.mcp.disconnect`) -> her next model call has no `backoffice` tool and `connections(anya)` says
-  //      `needs_auth`; Boris's set and status are unchanged.
-  //   6. DC-2 / UC-E4: Gleb's model asks for `mcp__logs__...` and `mcp__backoffice__...` and the same two from a `run_code` script ->
-  //      the direct two `tool_not_in_definition`, the two from code `no_access`; the journal holds no call from him and the authorization server got no token or refresh request for him
-  //      (oauth mode included: no token lookup for a refused owner).
-  //   7. AC-12.3 / AC-12.4: the fixture gains a tool; the admin refreshes `logs` -> `added` names it and Anna's next set holds it; the admin
-  //      disables `logs`; the model of Anna's agent still asks for a `logs` tool -> `tool_not_in_definition`, the journal count is unchanged.
-  // Catches: Anna's token sent in Boris's call (the design's biggest risk: one connection shared per server, or a connection that outlives a
-  //   call); a registry or account change that reaches a running agent only after a restart (state cached in the process); a disabled
-  //   server still called; a name without a server (`ghost`) stopping startup or yielding tools; a refused owner reaching the server,
-  //   or having his token looked up, in oauth mode or from a script; a disconnected account still giving tools.
-  // @category: core-functionality
-  // @dependency: ToolRegistry, ToolRunner, McpRegistry, McpAccounts, McpClient, runtime workers, scripted model, MCP fixture process + its authorization server, Postgres
-  // @complexity: high
   it(
-    "INT-1: every call carries only its owner's token on its own connection, a refused owner reaches no server in either mode or from a script, and registry and account changes reach the next model call without a restart",
+    "every call carries only its owner's token on its own connection, a refused owner reaches no server in either mode or from a script, and registry and account changes reach the next model call without a restart",
     async () => {
       // Given: no server of this run in the registry; Anna and Boris may use `logs`, `backoffice` and `ghost`, Gleb
       // nothing; Anna's definition names every server (`*`), Boris's names `logs`, `backoffice` and `ghost`, which
@@ -424,8 +349,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
       });
       const { control } = harness.fixtureProcess;
       try {
-        // 1. DC-11: the start passed with `ghost` in a definition; with no server of the run registered, both
-        //    agents are offered only the tools every session has, and `ghost` gives no tool
         const anyaAgent = await startUser(harness, model, {
           ownerId: anya,
           root: everyServer,
@@ -467,9 +390,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           CONNECT_SERVER_TOOL,
         ]);
 
-        // 2. AC-12.5 / AC-13.1: the admin registers `logs` with the shared token; at the next model call both sets
-        //    hold its tools (no restart); both calls reach the server with the shared identity, and each audit row
-        //    belongs to its own agent and owner
         await registerServer(harness.agents, {
           name: LOGS_SERVER,
           url: harness.fixtureProcess.sharedUrl('logs'),
@@ -505,8 +425,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           `${boris} ${LOGS_SERVER}/get_trace success`,
         ]);
 
-        // 3. AC-14.2 / AC-14.3: `backoffice` is registered with personal OAuth and the admin's account fills its
-        //    list; Anna has no account, so her next set has no `backoffice` tool and her agent finishes the turn
         await registerServer(harness.agents, {
           name: BACKOFFICE_SERVER,
           url: harness.fixtureProcess.oauthUrl('backoffice'),
@@ -541,7 +459,7 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
             (c) => `${c.server} ${c.status}`,
           ),
         ).toEqual([`${BACKOFFICE_SERVER} needs_auth`]);
-        // KD-4 (custom-agents library): the servers Anna may use are of any mode, not only `oauth`
+        // the servers Anna may use are of any mode, not only `oauth`
         expect(await harness.agents.mcpAccounts.usable(anya)).toEqual([
           BACKOFFICE_SERVER,
           LOGS_SERVER,
@@ -559,8 +477,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           ).toBe('connected');
         }
 
-        // 4. AC-13.2: Anna's `backoffice` call is held on the fixture; while it is open Boris's call goes through.
-        //    Their next sets hold the `backoffice` tools; the journal shows each call with its own account
         const anyaHeld = fixture.latch('anya-backoffice-call');
         fixture.setFaults([holdCall('search_orders', ORDERS_ANYA, anyaHeld)]);
         const anyaCallsBefore = anyaAgent.script.calls.length;
@@ -636,8 +552,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           `${boris} ${BACKOFFICE_SERVER}/search_orders success`,
         ]);
 
-        // 5. AC-14.4: Anna disconnects -> her next set has no `backoffice` tool and her status is `needs_auth`;
-        //    Boris's set and status are unchanged
         await harness.agents.mcpAccounts.disconnect(anya, BACKOFFICE_SERVER);
         expect(
           availableTools(await turn(harness, anyaAgent, AFTER_DISCONNECT)),
@@ -661,10 +575,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           CONNECT_SERVER_TOOL,
         ]);
 
-        // 6. DC-2 / UC-E4: Gleb, who may use no server, asks for a `logs` and a `backoffice` tool directly and the
-        //    same two from a `run_code` script -> the direct two `tool_not_in_definition` (his turn's tools hold
-        //    neither), the two from code `no_access`; nothing of his reaches a server, no token of his is looked
-        //    up, and the authorization server gets no request
         const journalBeforeGleb = readFixtureLog(fixture.callLog).length;
         const statsBeforeGleb = [
           await control.stats('anya'),
@@ -734,9 +644,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           await control.stats('boris'),
         ]).toEqual(statsBeforeGleb);
 
-        // 7. AC-12.3 / AC-12.4: the fixture gains a tool and the admin refreshes `logs` -> `added` names it and
-        //    Anna's next set holds it; the admin disables `logs` -> its tools leave her set, and the call her model
-        //    still asks for is refused `tool_not_in_definition` without reaching the server
         await control.addTool({ source: 'logs', name: ADDED_TOOL });
         const refreshed = await harness.agents.mcp.refreshTools(
           LOGS_SERVER,
@@ -788,44 +695,8 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2: how a call ends - one refresh for simultaneous calls, a lost account, a failing shared server, the owner gate inside a script
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-13.3 "Anna's token expired but can be refreshed: the platform refreshes the token, the call passes, and Anna is asked nothing";
-  //   AC-14.5 "Anna's token could not be refreshed: the call gets the error 'account needs connecting', the status in the list is 'needs authentication',
-  //   and the agent keeps working". Design: DC-3, DC-4, DC-10, KD-5; UC-3, UC-E4 (connection loss); the `AccessGate` owner refusal inside `run_code`
-  //   (identity KD-4, `packages/agents/src/tools/builtin/run-code.ts`), a row the identity part left without a proof.
-  // Behavior: access token past its time (the account row's `expires_at` moved) -> two calls of Anna at once -> one refresh, both pass;
-  //   then the refresh token is revoked -> the call ends `auth_required` without a request to the server; other endings are tied to their causes.
-  // Rows (the fixture's authorization server rotates the refresh token on every refresh and counts refreshes):
-  //   1. DC-4 / AC-13.3: Anna has `backoffice` connected and her `expires_at` is in the past; two of her agents are held (latch) just before the
-  //      call and released together -> both tool calls end `success`, the refresh counter reads exactly 1, the journal shows both calls with
-  //      the same new access token, the stored account holds the new tokens. Nothing asks Anna anything.
-  //   2. DC-3 / AC-14.5: the fixture revokes Anna's refresh tokens and her `expires_at` is moved into the past again -> her agent calls the
-  //      tool, and she answers its connection card "Not now" -> outcome `auth_required` (not `refused`, not `transport_failure`), the text
-  //      the model gets says she refused to sign in, the journal
-  //      got no request for this call, the `mcp_accounts` row stays without tokens, `connections(anya)` is `ended`, her next model call has
-  //      no `backoffice` tool and the agent stays running. Boris's account and call are untouched.
-  //   3. the same loss through the other door: a still-valid access token which the server answers 401 to, and a refresh that then fails
-  //      -> a connection card, "Not now", `auth_required`, the row stays without tokens.
-  //   4. DC-10: the fixture revokes the shared token of `tracker` -> Anna's call to `tracker` ends `transport_failure` with reason
-  //      `unauthorized` in the log, and her `backoffice` account is still there (a shared-token fault is the administrator's, not the user's).
-  //   5. UC-E4: a `drop_connection` rule on one `logs` call -> `transport_failure`, the step does not fail and the agent goes on to its next
-  //      model call (the real SDK failure class, which the unit map cannot show).
-  //   6. owner gate inside a script: Anna's agent runs a `write`-class `run_code` script that calls a `logs` tool twice; the first call is held
-  //      on the fixture; the access gate double is switched to refusing; the first call is released -> `code_calls`: seq 1 `success`,
-  //      seq 2 `interrupted` (not `unknown`, although the run is `write`) with no `refusalReason`; the journal holds no second `logs` call
-  //      from Anna; the agent's task ends `failed` with reason `owner_disabled`.
-  // Catches: a refresh token spent twice (one per simultaneous call) so a rotating authorization server revokes the whole chain and the
-  //   user has to reconnect for no reason; a refresh failure that crashes the step, or a dead account still claiming `connected`;
-  //   a call sent without a token; a shared server's 401 deleting or blaming users' accounts; a dropped connection that fails the step
-  //   instead of becoming an outcome; a code call refused by the owner gate left open or closed `unknown`, so the history says a blocked
-  //   user's script may have acted.
-  // @category: core-functionality
-  // @dependency: McpAccounts (refresh, in-process wait per server+owner), McpClient (AuthProvider, onUnauthorized), mcp-failure, run-code tool, code-calls repository, AccessGate port double, MCP fixture process + authorization server, Postgres
-  // @complexity: high
   it(
-    'INT-2: two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, a failing shared server blames no user, and an owner refused inside a script closes the code call as interrupted',
+    'two simultaneous calls spend one refresh and both pass, a lost account gives auth_required without a request to the server, a failing shared server blames no user, and an owner refused inside a script closes the code call as interrupted',
     async () => {
       // Given: `logs` and `tracker` with the shared token, `backoffice` with personal OAuth; the admin, Anna and
       // Boris have connected their `backoffice` accounts; Anna runs two agents that name every server. The owner
@@ -929,12 +800,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           },
         });
 
-        // 1. DC-4 / AC-13.3: Anna's and Boris's access tokens are past their time; Anna's refreshes are held on the
-        //    authorization server; her two agents and Boris's call `backoffice` at once. Her second call joins the
-        //    refresh of the first (the `joined` record; a second refresh request is the defect). Boris's call ends
-        //    while her refresh is still held: his own refresh, his own new token (a wait keyed by the server alone
-        //    would hold him too, or send Anna's token). Then the hold is released -> one refresh each, both of
-        //    Anna's calls pass with her same new token, and the row holds the new tokens
         const beforeRefresh = await accountRowOf(harness, anya);
         await expireAccount(harness, anya);
         await expireAccount(harness, boris);
@@ -996,11 +861,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         );
         expect(afterRefresh?.expiresAt?.getTime()).toBeGreaterThan(Date.now());
 
-        // 2. DC-3 / AC-14.5: Anna's refresh tokens are revoked and her access is past its time again -> the call
-        //    waits on a connection card; after «Not now» it ends `auth_required` with no request to the server, the
-        //    model is told she refused, the
-        //    account row keeps no token but the moment of the end, and her status is `ended`; her next set has no `backoffice` tool and the agent
-        //    keeps working. Boris's account is untouched
         await control.revoke({ account: 'anya', which: 'refresh' });
         await expireAccount(harness, anya);
         const lostAt = anyaFirst.script.calls.length;
@@ -1078,8 +938,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
           refreshToken: null,
         });
 
-        // 4. DC-10: Anna connects again; the shared token of `tracker` stops working -> her call ends
-        //    `transport_failure` with reason `unauthorized`, and her `backoffice` account stays
         expect(
           (
             await connectAccount(harness, anya, BACKOFFICE_SERVER, {
@@ -1108,10 +966,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
         expect(await connectionLines(harness, anya)).toEqual([
           `${BACKOFFICE_SERVER} connected`,
         ]);
-
-        // 5. UC-E4 (a dropped connection becomes `transport_failure` and the agent goes on) is not repeated here:
-        //    packages/agents/test/agent-platform-agents.int.e2e-spec.ts INT-3 F proves it on the same HTTP fixture
-        //    (`drop_connection`), plan Notes 11.
 
         // 6. owner gate inside a script: Anna's confirmed `write` run reads two traces; the first is held on the
         //    fixture, the gate starts refusing Anna, the first is released -> seq 1 `success`, seq 2 `interrupted`
@@ -1189,7 +1043,6 @@ describe('enterprise-access / mcp-connect - agents integration (real Postgres + 
   );
 });
 
-/** The `run_code` script of INT-2 row 6: two trace reads, before and after the gate refuses. */
 function twoTraceReadsScript(): string {
   return [
     `await callTool(${JSON.stringify(GET_TRACE)}, ${JSON.stringify(TRACE_BEFORE_GATE)});`,

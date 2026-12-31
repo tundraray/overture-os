@@ -2,9 +2,12 @@ import type {
   CanUseTool,
   PermissionUpdate,
 } from '@anthropic-ai/claude-agent-sdk';
-import { createLogger } from '@overture-os/common';
 import { expect, it } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
+
 import type { CliReply } from '../adapter';
+
 import { answerRequests } from './requests';
 import { openTranslator } from './translator';
 

@@ -6,15 +6,15 @@
 // step segments (`RunActivitySteps`) that share the summary's open state, in place of one list of entries; the latest
 // activity line, the attention slot and the final-answer slot are removed — the message draws those under the chain;
 // a chain of one step hides the summary (`summaryHidden`).
-
-import { cn } from './utils';
-import { createContext, useContext, type ReactNode } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
+import { createContext, useContext, type ReactNode } from 'react';
+
 import {
   CollapsibleRoot as Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from './collapsible-root';
+import { cn } from './utils';
 
 export type RunActivityStatus = 'running' | 'complete' | 'incomplete';
 

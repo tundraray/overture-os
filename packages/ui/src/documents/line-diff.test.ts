@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   diffFileEdit,
   diffFromPatch,
@@ -13,7 +14,7 @@ const text = (...parts: string[][]): string => parts.flat().join('\n');
 const same = (from: number, to: number): DiffRow[] =>
   lines(from, to).map((line) => ({ kind: 'same', text: line }));
 
-// KD-5, DC-8 (design-web.md; text-diff.md): signed lines, unchanged runs over 7 lines folded with 3 lines beside each
+// signed lines, unchanged runs over 7 lines folded with 3 lines beside each
 // change, and the summary the proposal block and the comparison heading both show.
 describe('diffTextLines', () => {
   it.each<{
@@ -219,9 +220,6 @@ it('a file change too large to compare lists every line', () => {
   });
 });
 
-// KD-6, Invariant 3 (chat-elements design-web.md; text-diff.md, part 9): a changed place is a run of «+» and «−» lines
-// between unchanged ones; the kept places give their «+» lines, the dropped ones their «−» lines. Catches: a text that
-// loses an unchanged line (folded ones included), takes the lines of a dropped place, or mixes the places up.
 describe('keptText', () => {
   const opened = text(['a', 'old 1', 'b'], lines(1, 9), ['old 3', 'c']);
   const proposal = text(['a', 'new 1', 'b', 'inserted'], lines(1, 9), ['c']);

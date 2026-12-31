@@ -1,24 +1,23 @@
 'use client';
 
-import { Button } from './button';
-import { Skeleton } from './skeleton';
-import type { ReactNode } from 'react';
 import { FileX } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { Resource } from './use-resource';
-
+import { Button } from './button';
 import { TabError, useSkeletonDelay } from './panel-read';
+import { Skeleton } from './skeleton';
+import type { Resource } from './use-resource';
 
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
-/** What «Больше нет» names (MC-5). */
+/** What «Больше нет» names. */
 export type GoneItem =
-  'schedule' | 'document' | 'task' | 'app' | 'agent' | 'conversation' | 'other';
+  'document' | 'task' | 'app' | 'agent' | 'conversation' | 'other';
 
 /**
- * FW-03, the states of every item tab: loading, «no longer exists» with "Close tab" — a 404 or `null` where the key
- * points — and an error with "Try again", which reads the item again; `children` draws the item once it is read.
+ * The states of every item tab: loading, «no longer exists» with "Close tab" — a 404 or `null` where the key points —
+ * and an error with "Try again", which reads the item again; `children` draws the item once it is read.
  */
 export function TabState<T>({
   resource,
@@ -48,7 +47,7 @@ export function TabState<T>({
 
 /**
  * A tab that has nothing to show and only closes: `text` and "Close tab" in the middle of the body — an item that no
- * longer exists (FW-03), a file that did not open (file-preview KD-6).
+ * longer exists, a file that did not open.
  */
 export function TabClosed({
   text,
@@ -78,12 +77,19 @@ export function TabClosed({
   );
 }
 
-/** One line above a tab's kept content: reading it again failed, so what is shown may be out of date. */
-export function TabReloadError({ onRetry }: { onRetry: () => void }) {
+/** One line above kept content: reading it again failed, so what is shown may be out of date. */
+export function TabReloadError({
+  text,
+  onRetry,
+}: {
+  /** What failed to load; the general text by default. */
+  text?: string;
+  onRetry: () => void;
+}) {
   const t = useTranslations('shell.panel');
   return (
     <div role="status" className="flex items-center justify-between gap-3">
-      <p className="text-foreground text-ui">{t('loadError')}</p>
+      <p className="text-foreground text-ui">{text ?? t('loadError')}</p>
       <Button type="button" variant="outline" size="sm" onClick={onRetry}>
         {t('retry')}
       </Button>
@@ -91,7 +97,9 @@ export function TabReloadError({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** The heading and six rows after 150 ms; a screen reader hears `label` (MC-5 by default) at once. */
+/**
+ * The heading and six rows after 150 ms; a screen reader hears `label` (the general loading text by default) at once.
+ */
 export function TabLoading({ label }: { label?: string }) {
   const t = useTranslations('shell.panel');
   const late = useSkeletonDelay();

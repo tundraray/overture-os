@@ -1,11 +1,13 @@
+import type { createFormatter, Formats } from 'use-intl';
+
 import { formatModel, type ModelNames } from '@overture-os/client';
 import { MEGABYTE } from '@overture-os/contracts';
-import type { createFormatter, Formats } from 'use-intl';
+
 import type { FormatsTranslator } from './translators';
 
 /**
- * The shared date and number formats the interface-language provider receives (design-web.md;
- * design-system foundations.md). The month is always a word and the clock 24-hour in both languages;
+ * The shared date and number formats the interface-language provider receives (* design-system foundations.md). The
+ * month is always a word and the clock 24-hour in both languages;
  * the currency is always the dollar, its sign placed where the language puts it.
  */
 export const formats = {
@@ -72,12 +74,27 @@ const sameYear = (format: Formatter, a: Date, b: Date): boolean =>
   format.dateTime(a, { year: 'numeric' }) ===
   format.dateTime(b, { year: 'numeric' });
 
-/** A calendar day without time, `YYYY-MM-DD` (a task's due date). */
+/** The month of a moment: “November”, with the year when it is not this year's. */
+export function formatMonthOf(
+  format: Formatter,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  const date = toDate(at);
+  return format.dateTime(
+    date,
+    sameYear(format, date, now)
+      ? { month: 'long' }
+      : { month: 'long', year: 'numeric' },
+  );
+}
+
+/** A calendar day without time, `YYYY-MM-DD` (the last day of a task's runs). */
 const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The day of a moment: “Nov 12”, with the year when it is not this year's. A calendar day `YYYY-MM-DD` reads as
- * midnight UTC and prints in UTC, so it shows the day it names in every time zone (tracker-extras KD-5).
+ * midnight UTC and prints in UTC, so it shows the day it names in every time zone.
  */
 export function formatDay(
   format: Formatter,
@@ -173,7 +190,7 @@ export function formatRecordModel(
   return t('defaultModelNamed', { model: formatModel(defaultModel, names) });
 }
 
-/** A coming moment by its day: “today, 18:00”, “tomorrow, 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
+/** A coming moment by its day: “today at 18:00”, “tomorrow at 09:00”, otherwise “Dec 3, 09:00” (message-queue.md). */
 export function formatComingTime(
   format: Formatter,
   t: FormatsTranslator,
@@ -189,6 +206,28 @@ export function formatComingTime(
   return format.dateTime(date, 'dayTime');
 }
 
+const MINUTE_MS = 60_000;
+
+/** A past moment by how long ago it was: “just now”, “5 minutes ago”, “2 hours ago”, “yesterday”, then its day and time. */
+export function formatTimeAgo(
+  format: Formatter,
+  t: FormatsTranslator,
+  at: Moment,
+  now: Date = new Date(),
+): string {
+  const date = toDate(at);
+  const minutes = Math.floor((now.getTime() - date.getTime()) / MINUTE_MS);
+  if (minutes < 1) return t('ago.now');
+  if (minutes < 60) return t('ago.minutes', { count: minutes });
+  if (sameDay(format, date, now))
+    return t('ago.hours', { count: Math.floor(minutes / 60) });
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return sameDay(format, date, yesterday)
+    ? t('ago.yesterday')
+    : format.dateTime(date, 'dayTime');
+}
+
 /** A running time in whole minutes, so its text changes once a minute: "<1 min", "3 min", "2 h 14 min". */
 export function formatRunMinutes(
   t: FormatsTranslator,
@@ -197,5 +236,5 @@ export function formatRunMinutes(
   const minutes = Math.floor(seconds / 60);
   return minutes === 0
     ? t('duration.underMinute')
-    : formatDuration(t, minutes * 60_000);
+    : formatDuration(t, minutes * MINUTE_MS);
 }

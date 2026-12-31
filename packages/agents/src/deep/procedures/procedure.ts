@@ -1,26 +1,26 @@
-import {
-  type ProcedureDefinition,
-  type ProcedureOperation,
-  RunInterruptionSchema,
-  type Script,
-  ScriptToolArgsSchema,
-  TASK_TOOL,
-  procedureOperationFields,
-  procedureToolName,
-} from '@overture-os/contracts';
 import { z } from 'zod';
 
-import type { CallState } from '../../session/call-state';
-import type { AnswerCall, ProcedureValue } from '../../session/history-entries';
-import type { InCommitAgentTool } from '../../tools/tool';
-import { scriptToolName } from '../../tools/script-tool-name';
-import { INTERRUPTED_RUN_TEXTS } from '../../tools/run-code/run-texts';
+import {
+  procedureOperationFields,
+  procedureToolName,
+  RunInterruptionSchema,
+  ScriptToolArgsSchema,
+  TASK_TOOL,
+  type ProcedureDefinition,
+  type ProcedureOperation,
+  type Script,
+} from '@overture-os/contracts';
+
+import { envelope } from '../../model';
+import type { AnswerCall, CallState, ProcedureValue } from '../../session';
 import {
   checkFields,
+  INTERRUPTED_RUN_TEXTS,
   procedureArgsSchema,
+  scriptToolName,
   type FieldValues,
-} from '../../tools/run-code/typed-fields';
-import { envelope } from '../../model/provider-messages';
+  type InCommitAgentTool,
+} from '../../tools';
 
 type Binding = ProcedureOperation['inputs'][number];
 type JsonValue = FieldValues[string];

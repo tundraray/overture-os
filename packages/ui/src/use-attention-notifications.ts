@@ -2,16 +2,18 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { conversationName } from '@overture-os/client';
 import {
   levelAllows,
   levelAllowsNotice,
+  threadPath,
   type CurrentUser,
   type LiveEvent,
   type Notice,
   type ThreadSummary,
-  threadPath,
 } from '@overture-os/contracts';
+
 import { useAppPlatform } from './app-platform';
 import { namedAssistant } from './lib/shell/use-assistant';
 
@@ -62,28 +64,28 @@ function noticeSkip(
 /** The title and body of a notice; a kind without its branch fails the type check. */
 function useNoticeTexts() {
   const shell = useTranslations('shell.notifications.notice');
-  const schedules = useTranslations('schedules.refusals');
+  const refusals = useTranslations('tracker.refusals');
   return (notice: Notice): { title: string; body: string } => {
     switch (notice.kind) {
-      case 'schedule_refused':
+      case 'task_refused':
         return {
           title: notice.name,
-          body: shell('schedule_refused', {
-            reason: schedules(notice.refusal),
+          body: shell('task_refused', {
+            reason: refusals(notice.refusal),
           }),
         };
       case 'mcp_connection': {
-        const { server, event, schedules: named, moreSchedules: more } = notice;
+        const { server, event, tasks, moreTasks: more } = notice;
         const body = shell(`mcp_connection.${event}.body`);
-        const names = named
-          .map((name) => shell('mcp_connection.scheduleName', { name }))
+        const names = tasks
+          .map((name) => shell('mcp_connection.taskName', { name }))
           .join(', ');
         return {
           title: shell(`mcp_connection.${event}.title`, { server }),
           body:
-            named.length === 0
+            tasks.length === 0
               ? body
-              : `${body}\n${shell('mcp_connection.schedules', { count: named.length + more, names, more })}`,
+              : `${body}\n${shell('mcp_connection.tasks', { count: tasks.length + more, names, more })}`,
         };
       }
     }

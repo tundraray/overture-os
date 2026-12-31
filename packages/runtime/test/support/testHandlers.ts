@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+
 import type { Db } from '@overture-os/db';
 import type {
   ChildTask,
@@ -7,8 +10,6 @@ import type {
   StepResult,
   TaskHandler,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { z } from 'zod';
 
 /**
  * Test handlers of the runtime: plain objects, so the in-process tests and the child process of
@@ -254,7 +255,7 @@ const AWAITED_SPAWNED_NOTE = 'spawned:awaited';
 export interface AwaitingParentOptions {
   type: string;
   /**
-   * Step `n` creates `groups[n]` as awaited children and waits for them (KD-2); a step past the end
+   * Step `n` creates `groups[n]` as awaited children and waits for them; a step past the end
    * creates none and waits for messages.
    */
   groups: readonly (readonly ChildTask[])[];

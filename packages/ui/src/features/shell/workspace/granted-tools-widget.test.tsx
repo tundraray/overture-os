@@ -1,8 +1,10 @@
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import type { GrantedTool, ToolPair } from '@overture-os/contracts';
 import { conversationView } from '@overture-os/contracts/testing';
-import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
+
 import { createAnnouncerStore } from '../../../announcer-store';
 import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
@@ -12,6 +14,7 @@ import {
   waitFor,
 } from '../../../test-support';
 import { FeedProvider, useFeedSelector } from '../../chat/feed/feed-context';
+
 import { GrantedToolsWidget } from './granted-tools-widget';
 
 const NO_TOOLS: GrantedTool[] = [];

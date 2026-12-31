@@ -1,15 +1,18 @@
-import type { Logger } from '@overture-os/common';
 import {
-  type BeforeApplicationShutdown,
   Inject,
   Injectable,
+  type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
 } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
+
 import type { Clock } from '../clock';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
 import { Dispatcher } from '../steps/dispatcher';
 import { HandlerRegistry } from '../steps/handler.registry';
+
 import { BackgroundPasses } from './background-passes';
 import { RecoverySweeper } from './recovery.sweeper';
 import { WorkerLoop } from './worker-loop';

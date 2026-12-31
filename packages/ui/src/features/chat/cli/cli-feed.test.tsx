@@ -1,4 +1,8 @@
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
@@ -6,14 +10,12 @@ import {
   type DecisionRequest,
   type HistoryEntry,
 } from '@overture-os/contracts';
-import { createFeedStore, type ThreadsApiClient } from '@overture-os/client';
 import {
   agentPageView,
   confirmation,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
+
 import { createAnnouncerStore } from '../../../announcer-store';
 import { WaitingFrameContext } from '../../../card-parts';
 import {
@@ -31,6 +33,7 @@ import {
 } from '../feed/feed-context';
 import { useFeedRuntime } from '../feed/use-feed-runtime';
 import { Thread } from '../thread/thread.aui';
+
 import { CliPermissionCard } from './cli-cards';
 
 const CLI: NonNullable<AgentPageView['cli']> = {

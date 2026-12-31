@@ -1,13 +1,15 @@
 'use client';
 
-import { cn } from '../../utils';
-import { useEffect, useId, useRef, useState } from 'react';
-import type { HistoryEntry } from '@overture-os/contracts';
 import { ChevronRightIcon } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { describeApiError, type ChatApi } from '@overture-os/client';
+import type { HistoryEntry } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { cn } from '../../utils';
 
 /** A message of the parent's history as the block shows it; `caption` is a `chat.caption` key. */
 type InheritedMessage = {
@@ -24,7 +26,7 @@ type Read =
 
 /**
  * The entries that read as messages: what was sent to the parent and what it answered. Tool calls,
- * events and model-only entries stay out, as in the feed (design-web.md).
+ * events and model-only entries stay out, as in the feed.
  */
 function toMessage(entry: HistoryEntry): InheritedMessage | null {
   switch (entry.kind) {
@@ -83,9 +85,9 @@ async function readInherited(
 }
 
 /**
- * AV-05: a fork's page opens with the parent's history before the fork, collapsed (MC-9). The history is
+ * a fork's page opens with the parent's history before the fork, collapsed. The history is
  * read once, when the block appears, so its caption carries the count; a failed read leaves the block
- * collapsed with the caption without a count (design-web.md, Flow 3).
+ * collapsed with the caption without a count.
  */
 export function InheritedHistory({ agentId }: { agentId: string }) {
   const logger = useLogger();

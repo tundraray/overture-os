@@ -1,26 +1,27 @@
 'use client';
 
+import { HistoryIcon } from 'lucide-react';
+import { useFormatter, useMessages, useTranslations } from 'next-intl';
+
+import {
+  scriptNameOf,
+  type ActionCall,
+  type AdminAction,
+} from '@overture-os/contracts';
 import {
   cn,
   DataTable,
-  type DataTableColumn,
-  type DataTableRow,
   formatListTime,
-  type Page,
   PageHeader,
   refusalText,
   resourceTableMore,
   resourceTableState,
   toolCallLabels,
   useAdminTitles,
+  type DataTableColumn,
+  type DataTableRow,
+  type Page,
 } from '@overture-os/ui';
-import {
-  type ActionCall,
-  type AdminAction,
-  scriptNameOf,
-} from '@overture-os/contracts';
-import { HistoryIcon } from 'lucide-react';
-import { useFormatter, useMessages, useTranslations } from 'next-intl';
 
 import { usePagedResource } from '@/hooks/use-resource';
 import { adminApi } from '../admin-api';

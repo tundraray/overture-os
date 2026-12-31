@@ -3,7 +3,8 @@ import {
   HistoryEventSchema,
 } from '@overture-os/contracts';
 
-import type { HistoryEntry } from '../../session/history-entries';
+import type { HistoryEntry } from '../../session';
+
 import { asksToGoOn } from './turn-rules';
 
 const { interrupted, stopped, stopped_with_parent } = HistoryEventSchema.enum;

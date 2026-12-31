@@ -1,22 +1,24 @@
 'use client';
 
+import { DownloadIcon } from 'lucide-react';
 import { useState, type DragEvent, type FC, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { DownloadIcon } from 'lucide-react';
-import type { AttachAction } from './composer-file-row';
-import { focusShellTarget } from '../../../focus';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+
 import { useLogger } from '../../../app-platform';
+import { focusShellTarget } from '../../../focus';
+import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
+import { useShellServices } from '../../../lib/shell/shell-services';
+
+import type { AttachAction } from './composer-file-row';
 
 /** Only files show the zone: dragged text, links and page elements do not (drop-zone.md, Hidden). */
 const carriesFiles = (event: DragEvent): boolean =>
   event.dataTransfer.types.includes('Files');
 
 /**
- * The drop zone over the conversation column — the feed and the composer, not the right panel (drop-zone.md;
- * conversation-files CF-03). It shows while files are dragged over the column and takes them when they are dropped;
+ * The drop zone over the conversation column — the feed and the composer, not the right panel (drop-zone.md). It
+ * shows while files are dragged over the column and takes them when they are dropped;
  * the dropped files become tiles and focus goes to the message field. It is hidden from screen readers: «Attach
  * files» does the same from the keyboard. Without `attach` the column takes no files and draws no zone.
  */

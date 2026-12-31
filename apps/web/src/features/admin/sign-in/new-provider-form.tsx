@@ -2,23 +2,26 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+
+import { adminPath, adminRecordPath } from '@overture-os/client';
 import {
   PROVIDER_NAME_MAX_LENGTH,
   type ProviderType,
 } from '@overture-os/contracts';
-import { adminApi } from '@/features/admin/admin-api';
-import { GoogleWarning, PROVIDER_TYPE_LABEL } from './providers-table';
 import {
-  providerRules,
   AdminForm,
   AdminRadioField,
   AdminTextField,
+  PageHeader,
+  providerRules,
+  useAdminTitles,
   type AdminFormApi,
   type AdminRadioOption,
-  PageHeader,
-  useAdminTitles,
 } from '@overture-os/ui';
-import { adminPath, adminRecordPath } from '@overture-os/client';
+
+import { adminApi } from '@/features/admin/admin-api';
+
+import { GoogleWarning, PROVIDER_TYPE_LABEL } from './providers-table';
 
 type NewProviderValues = { type: ProviderType; name: string };
 
@@ -40,7 +43,6 @@ function chooseType(
 }
 
 /**
- * UXRD "New provider": the type and the button's name. "Create" saves a disabled provider and opens its
  * page, where its settings and "Data for the provider" are.
  */
 export function NewProviderForm() {

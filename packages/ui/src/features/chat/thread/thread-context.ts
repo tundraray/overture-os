@@ -7,28 +7,32 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+
 import type { ConversationTraining } from '@overture-os/contracts';
+
 import { useCliClosed } from '../cli/cli-closed';
 import { useFeedSelector } from '../feed/feed-context';
 
 /**
  * Optional component overrides for the thread. `Welcome` replaces the empty thread's section.
- * `EmptyPage`, when set, is the page of an empty thread in place of `Welcome` and the suggestions, over the docked field.
+ * `EmptyPage`, when set, is the page of an empty thread in place of `Welcome` and the suggestions, over the docked
+ * field.
  * `DeletedNotice`, when set, marks the thread as deleted elsewhere (E-8): it
  * renders after the feed in place of the tray and the composer.
  * `FeedHeader` renders above the first message of the feed (a sub-agent's
  * meta line and inherited history). `TaskBrief`, when set, replaces the task's
- * text with the deep agent brief under the caption "Brief" (AV-03, deep-agents MC-22).
+ * text with the deep agent brief under the caption "Brief".
  * `Feed`, when set, takes the place of the whole feed — header, earlier entries
  * and messages — while the tray and the composer stay (a deep agent's tab
- * "Tasks", deep-agents DA-04).
+ * "Tasks").
  * `UserActions` adds buttons before "Copy" in the action bar of a user message, `UserTrailingActions` after it (the
- * conversation's star, composer-context KD-6), `AssistantActions` — after it
- * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message",
- * history-organisation HO-14); `ArchivedNotice` stands above the area over the composer (the row «Archived», HO-08); `UserMessageBody` wraps a user message's bubble and its action bar and may put something in
- * their place (the conversation's "Edit", improvements IM-13). Without them a message has only "Copy".
+ * conversation's star), `AssistantActions` — after it
+ * in the action bar of an answer; `MessageLink` goes right after "Copy" in both action bars ("Link to message");
+ * `ArchivedNotice` stands above the area over the composer (the row «Archived»); `UserMessageBody` wraps a user
+ * message's bubble and its action bar and may put something in
+ * their place (the conversation's "Edit"). Without them a message has only "Copy".
  * `SelectionAction` adds the screen's own button to the selection actions of the feed — after "Quote in message" in the
- * conversation ("Ask aside", composer-context SQ-01), before it in the beside one ("To main chat"); it reads the fragment
+ * conversation ("Ask aside"), before it in the beside one ("To main chat"); it reads the fragment
  * with `useSelectedFragment`. With it, the feed's answers "Ask aside" can cut a branch after carry their `seq`.
  */
 export type ThreadComponents = {

@@ -1,4 +1,3 @@
-import { threadPath } from '@overture-os/contracts';
 import {
   NEW_THREAD_TARGET,
   newChatPath,
@@ -7,6 +6,8 @@ import {
   pathOf,
   type ShellStatusStore,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+
 import type { AppPlatform } from '../../app-platform';
 
 export type UrlSyncInput = {

@@ -1,9 +1,11 @@
+import { describe, expect, it } from 'vitest';
+
 import type { MessageContext } from '@overture-os/contracts';
 import type { StepMessage } from '@overture-os/runtime';
-import { describe, expect, it } from 'vitest';
 
 import type { UserMessageEntry } from '../../session/history';
 import type { StateSection } from '../../session/history-entries';
+
 import { entriesOf } from './deliver';
 import { hiddenMaterialSection } from './message-materials';
 import { previewEntries, providerMessagesOf } from './step-common';
@@ -100,7 +102,6 @@ describe('the open material of a message the summary covers is a section of the 
     content: {
       text: 'work on it',
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [],
       mentions: [],

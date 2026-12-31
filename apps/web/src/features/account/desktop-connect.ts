@@ -1,19 +1,20 @@
 import {
-  ACCOUNT_PATH,
-  AGENTS_CONNECT_CONFIRMATION,
-  McpConnectCardSchema,
-  threadPath,
-} from '@overture-os/contracts';
-import {
   describeApiError,
-  DesktopMcpReturnSchema,
   desktopMcpCallback,
+  DesktopMcpReturnSchema,
   mcpConnectUrl,
   threadsApiClient,
   userApi,
   type DesktopMcpReturn,
   type McpConnectReturn,
 } from '@overture-os/client';
+import {
+  ACCOUNT_PATH,
+  AGENTS_CONNECT_CONFIRMATION,
+  McpConnectCardSchema,
+  threadPath,
+} from '@overture-os/contracts';
+
 import { logger } from '@/lib/logger';
 
 const key = 'desktop-mcp-return';

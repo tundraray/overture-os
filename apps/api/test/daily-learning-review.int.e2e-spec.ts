@@ -1,32 +1,19 @@
-// daily-learning / core - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/daily-learning/design-core.md, §Risks (the three «для ревью тестов» points: a restart in the middle of the
-//   claim, the midnight claim and the button in the same second, one user's runs in another's review); PRD AC-03.2, AC-04.3, AC-05.2.
-//   Plan: docs/features/daily-learning/core/20261205-feature-daily-learning-core.md, Notes, «Входы для тестов» 1–3.
-//
-// Harness: one `createTestApp({ workers: true })`. The agent is a self-learning deep agent that Anna (a plugin lead) copied into her plugin
-//   and gave to Boris, so one agent has runs of two users. Every past run is a real run of the copy from its runner's chat
-//   (`startDeepAgentInChat`). A claim is «Run now» (`POST /api/admin/self-learning/review`): it is the same claim as midnight's — the
-//   hold of `nightly_review_state`, the mark, the pairs' starts in savepoints — without the due rule, whose rows are the unit table
-//   `nightly-review-due.spec.ts` and are not repeated. The review tasks are read from `runtime_tasks` (`memory_review`, the runs of its
-//   input). The test's own pool breaks a claim before its commit (a trigger on its audit row) and holds the state row to make two claims
-//   wait on it together.
-//
-// Not here: the due rule (unit), the review's tool set and the spend outside the quota (the part's paid check), the admin page (web).
-
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   conversationMessages,
-  type ScriptedReply,
   userText,
+  type ScriptedReply,
 } from '@overture-os/agents/testing';
 import {
   NightlyReviewStartedSchema,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { createDatabase, type DatabaseConnection } from '@overture-os/db';
-import type { Response } from 'supertest';
 import { databaseUrl, waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -61,7 +48,7 @@ import {
 const TEST_TIMEOUT_MS = 240_000;
 const MODEL = runModel('haiku-daily-learning');
 /** Names of the trigger that breaks a claim before its commit. */
-const BREAK_CLAIM = runName('break_claim').replace(/-/g, '_');
+const BREAK_CLAIM = runName('break_claim').replaceAll('-', '_');
 
 /** Anna's review in the isolation case: what it reads and writes. */
 const USER_FACT = 'The user wants weekly figures only';
@@ -242,14 +229,8 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     }
   }, TEST_TIMEOUT_MS);
 
-  // Risk «restart in the middle of the claim» (design-core.md §Risks, first point; plan «Входы для тестов» 1).
-  // Catches: a pair's review task, or the mark, written outside the claim's one transaction — a claim that fails after its starts
-  //   would leave tasks behind, and the repeated claim would list the same run in a second review (money spent twice); a mark that is
-  //   not moved, so a later claim the same night reviews the run again.
-  // Behavior: a claim broken at its last write (the audit row) -> no task, the old mark -> the repeated claim -> one task listing
-  //   the run, the mark is its time -> one more claim -> no new task.
   it(
-    'DL-1: a claim broken before its commit leaves no task and the old mark; the next claim gives one review of the run, and a claim after it adds none',
+    'a claim broken before its commit leaves no task and the old mark; the next claim gives one review of the run, and a claim after it adds none',
     async () => {
       // Given: a past run of Anna, and a claim that breaks at its audit row, after the starts of its pairs
       const run = await pastRun(anya, 'DL-1');
@@ -297,13 +278,8 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     TEST_TIMEOUT_MS,
   );
 
-  // Risk «the midnight claim and the button in the same second» (design-core.md §Risks, second point; plan «Входы для тестов» 2).
-  // Catches: two claims that read the same old mark — without the hold, or with the mark read before it — so their windows overlap and
-  //   one run is reviewed twice; a second claim that fails instead of reading the first one's mark.
-  // Behavior: the test holds the state row, two claims wait on it together, the row is let go -> both answer 200 -> the run is in
-  //   exactly one review, and the mark is the later claim's.
   it(
-    "DL-2: two claims at once are taken in turn: the second reads the first one's mark, and each run is in exactly one review",
+    "two claims at once are taken in turn: the second reads the first one's mark, and each run is in exactly one review",
     async () => {
       // Given: a past run of Anna; the test holds the row of `nightly_review_state`
       const run = await pastRun(anya, 'DL-2');
@@ -348,15 +324,8 @@ describe('daily-learning / core - a claim reviews each run once, and a review se
     TEST_TIMEOUT_MS,
   );
 
-  // Risk «one user's runs in another's review» (design-core.md §Risks, third point; plan «Входы для тестов» 3); AC-03.2, AC-04.3,
-  //   AC-05.2.
-  // Catches: the owner condition missing from the pairs' runs (Boris's run listed in Anna's review); `read_run` reading a run its review
-  //   does not list; scope `agent` written from a review (one user's data shown to every user of the agent); a review that writes
-  //   into another user's memory; the review's root listed among the user's conversations.
-  // Behavior: runs of Anna and Boris of one agent -> one claim -> a review per pair listing only its owner's run -> Anna's review reads
-  //   Boris's run, writes scope agent and scope user -> two refusals and one record in Anna's memory only.
   it(
-    "DL-3: each review lists only its owner's runs, cannot read another's run or write the agent's memory, writes only its owner's memory and is not in her conversation list",
+    "each review lists only its owner's runs, cannot read another's run or write the agent's memory, writes only its owner's memory and is not in her conversation list",
     async () => {
       // Given: one run of Anna and one of Boris of the same agent
       const anyaRun = await pastRun(anya, 'DL-3 Anna');

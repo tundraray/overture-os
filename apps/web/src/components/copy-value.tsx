@@ -1,5 +1,9 @@
 'use client';
 
+import { Check, Copy } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { useEffect, useId, useState } from 'react';
+
 import {
   Button,
   Tooltip,
@@ -9,9 +13,6 @@ import {
   useCopyToClipboard,
   useShellServices,
 } from '@overture-os/ui';
-import { useEffect, useId, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 
 /** settings-form, value copied: the check stays 2 s. */
 const COPIED_MS = 2000;

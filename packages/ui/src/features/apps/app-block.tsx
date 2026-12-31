@@ -1,10 +1,18 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { Skeleton } from '../../skeleton';
-import { StatusGlyph } from '../../status-glyph';
-import { useShellServices } from '../../lib/shell/shell-services';
+import {
+  useDataSources,
+  useRendererQuery,
+  type BindSource,
+} from '@openuidev/react-lang';
+import {
+  CircleXIcon,
+  InboxIcon,
+  LoaderCircleIcon,
+  LockIcon,
+  TimerOffIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -15,19 +23,12 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import {
-  CircleXIcon,
-  InboxIcon,
-  LoaderCircleIcon,
-  LockIcon,
-  TimerOffIcon,
-  type LucideIcon,
-} from 'lucide-react';
-import {
-  useDataSources,
-  useRendererQuery,
-  type BindSource,
-} from '@openuidev/react-lang';
+
+import { Button } from '../../button';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { Skeleton } from '../../skeleton';
+import { StatusGlyph } from '../../status-glyph';
+import { cn } from '../../utils';
 
 import { FixFailureButton } from './app-fix';
 import { useAppScreen } from './app-screen-context';

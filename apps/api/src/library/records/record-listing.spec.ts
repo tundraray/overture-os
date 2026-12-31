@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   recordListText,
   type ChatRecord,
@@ -54,7 +55,7 @@ function record(ownership: RecordOwnership, shared: boolean): ChatRecord {
 const JIRA: UsableServer = { server: 'jira', tools: ['search_issues'] };
 const NO_TOOLS: UsableServer = { server: 'logs', tools: [] };
 
-// DC-7, AC-26.1 (rule), deep-agents Risks (a long description of the servers): whose a record is, which servers
+// 1 (rule), deep-agents Risks (a long description of the servers): whose a record is, which servers
 // are named, and the cut of a long answer.
 describe('recordListText', () => {
   it.each([

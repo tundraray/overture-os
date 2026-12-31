@@ -1,13 +1,16 @@
 import { HttpException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+
 import type { AppFunctions, McpApps } from '@overture-os/agents';
 import type { AppContent, RecordBody } from '@overture-os/contracts';
 import type { AppConsentKey, AppConsentsRepository } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+
 import type { AuditEntry, AuditLog } from '../audit/audit-log';
 import type { IdentityDirectory } from '../identity/identity-directory';
-import type { LibraryRecord } from '../library/library.types';
 import type { LibraryService } from '../library/library.service';
+import type { LibraryRecord } from '../library/library.types';
 import type { LibraryRecords } from '../library/records/library-records';
+
 import { AppsService } from './apps.service';
 import type { PluginActionsService } from './plugin-actions.service';
 

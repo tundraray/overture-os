@@ -1,37 +1,36 @@
 'use client';
 
-import { useLogger } from '../../../app-platform';
-import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
-import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
-import { cn } from '../../../utils';
-import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
-import { CodeHeading, MarkdownBody } from '../../../markdown';
-import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
-import { type MarkdownWarning, HighlightedCode } from '../../../code-highlight';
-
+import { useAuiState } from '@assistant-ui/react';
 import {
-  type CodeHeaderProps,
   escapeCurrencyDollars,
-  type MarkdownTextPrimitiveProps,
   memoizeMarkdownComponents,
   normalizeMathDelimiters,
+  type CodeHeaderProps,
+  type MarkdownTextPrimitiveProps,
   type SyntaxHighlighterProps,
 } from '@assistant-ui/react-markdown';
 import {
-  type ComponentProps,
-  type FC,
   createContext,
   memo,
   useContext,
   useEffect,
   useMemo,
   useState,
+  type ComponentProps,
+  type FC,
 } from 'react';
-import { useAuiState } from '@assistant-ui/react';
 import { useTranslations } from 'use-intl';
 
+import { AnswerLink, AnswerLinkContext } from '../../../answer-link';
+import { useLogger } from '../../../app-platform';
+import { HighlightedCode, type MarkdownWarning } from '../../../code-highlight';
+import { CodeHeading, MarkdownBody } from '../../../markdown';
+import { LINK_CLASS, UNSAFE_LINK_CLASS } from '../../../markdown-classes';
 import { linkPolicy } from '../../../markdown-policy';
+import { ACTION_BUTTON_CLASS, CopyAction } from '../../../message-actions';
 import { SourceMark } from '../../../source-link';
+import { useCopyToClipboard } from '../../../use-copy-to-clipboard';
+import { cn } from '../../../utils';
 
 type MarkdownTextProps = {
   componentsByLanguage?: MarkdownTextPrimitiveProps['componentsByLanguage'];
@@ -72,7 +71,7 @@ export type MdNode = {
   data?: { hName?: string; hProperties?: Record<string, unknown> };
 };
 
-/** `[n]` of digits: a source number (chat-elements KD-1); `[1, 3]` and `[^1]` are not. */
+/** `[n]` of digits: a source number; `[1, 3]` and `[^1]` are not. */
 const SOURCE_NUMBER = /\[(\d+)\]/g;
 
 /** Nodes whose text never becomes a source mark: a link's own text. Code and formulas hold no text nodes. */
@@ -107,7 +106,7 @@ const markSourceNumbers = (node: MdNode) => {
 };
 /**
  * `[n]` in text outside code and links becomes its own element; whether it is a mark decides the element by the
- * sources its answer provides, so the parse is the same for every text (chat-elements KD-1).
+ * sources its answer provides, so the parse is the same for every text.
  */
 const remarkSourceNumbers = () => markSourceNumbers;
 
@@ -157,7 +156,7 @@ function useMathPlugins(warn: MarkdownWarning): MathPlugins | null {
   return math;
 }
 
-/** The smoothed status of the text the markdown shows, as its container gets it (chat-elements KD-7); null outside one. */
+/** The smoothed status of the text the markdown shows, as its container gets it; null outside one. */
 const MarkdownStatusContext = createContext<string | null>(null);
 
 /**

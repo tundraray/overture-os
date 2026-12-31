@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { webPageHref } from './href';
 
-// chat-elements NFR-01, source-link.md part 3: the card's address is the host and path the link opens, so credentials
-// or padding in the raw text cannot make it name another site.
 describe('webPageHref', () => {
   it.each([
     [

@@ -5,6 +5,7 @@ import {
   type AuthInfo,
   type OAuthTokenVerifier,
 } from '@modelcontextprotocol/server';
+
 import { waitForFile } from '../fixture-server';
 
 /** Access token lifetime until a test changes it (`/_control/token-lifetime`). */

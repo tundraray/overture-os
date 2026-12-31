@@ -2,13 +2,16 @@
 
 import { useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { appsApi, describeApiError } from '@overture-os/client';
+
+import { useLogger } from '../../app-platform';
 import { ApprovalButton } from '../../approval-card';
 import { ErrorLine } from '../../card-parts';
 import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordSource } from '../library/record-label';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { appsApi, describeApiError } from '@overture-os/client';
-import { useLogger } from '../../app-platform';
+import { RecordSource } from '../library/record-label';
+
 import type { AppRecord } from './app-read';
 
 const AppIcon = RECORD_KIND_ICON.app;

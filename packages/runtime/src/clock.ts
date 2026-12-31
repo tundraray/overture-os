@@ -3,7 +3,7 @@ export type CancelTimer = () => void;
 
 /**
  * Port of time and timers of the runtime (the `CLOCK` provider), replaceable so that deadlines and
- * polling are deterministic in tests (design-runtime.md, Test Boundaries).
+ * polling are deterministic in tests (Test Boundaries).
  */
 export interface Clock {
   now(): Date;

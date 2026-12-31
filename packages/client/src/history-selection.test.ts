@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   markItemsOf,
   messageRecipientsOf,
@@ -56,7 +57,7 @@ describe('messageRecipientsOf', () => {
   });
 });
 
-// AC-15.3, AC-15.7: the mark items a row's menu shows, and so the rows a mark of the selection panel applies to.
+// the mark items a row's menu shows, and so the rows a mark of the selection panel applies to.
 describe('markItemsOf', () => {
   it.each([
     ['a new answer', 'new_answer', true, false, { read: true, unread: false }],

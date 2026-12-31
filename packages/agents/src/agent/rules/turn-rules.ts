@@ -1,16 +1,16 @@
 import {
   endsTurn,
-  type HistoryEntryKind,
   HistoryEventSchema,
+  type HistoryEntryKind,
 } from '@overture-os/contracts';
+import type { DocumentRow } from '@overture-os/db';
 
-import type { FinalSubagentReport } from '../step/delegation';
-import type { NewHistoryEntry } from '../../session/history';
 import type {
   HistoryContent,
   HistoryEntry,
-} from '../../session/history-entries';
-import type { DocumentRow } from '@overture-os/db';
+  NewHistoryEntry,
+} from '../../session';
+import type { FinalSubagentReport } from '../step/delegation';
 
 /** The entry is the chat's request to go on from the cut-off answer right before it. */
 export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
@@ -86,14 +86,14 @@ export function sourcesOfTurn(entries: readonly HistoryEntry[]): number {
 export interface EndOfTurnInput {
   /** Children of the agent that have not finished. */
   readonly unfinishedChildren: number;
-  /** `child_finished` messages pending in the inbox and not among the messages of this step (Notes 6). */
+  /** `child_finished` messages pending in the inbox and not among the messages of this step. */
   readonly pendingChildNotices: number;
   /** The subagent whose answer ends the run (`finalAnswer` of the agent); `null` — the agent's own answer does. */
   readonly finalSubagent: string | null;
   /** The last finished single `task` of `finalSubagent`, if any. */
   readonly finalSubagentReport: FinalSubagentReport | null;
   /**
-   * The fields the answer must have, named by the `task` call that started this subagent (KD-7): the answer is
+   * The fields the answer must have, named by the `task` call that started this subagent: the answer is
    * then one JSON object with a non-empty string in each; empty — the answer is free text.
    */
   readonly answerFields: readonly string[];
@@ -127,13 +127,11 @@ export type EndOfTurn =
   | { readonly kind: 'empty_answer' };
 
 /**
- * The outcome of an answer without tool calls (KD-2, end of turn, DC-3, DC-4, Invariant 4;
- * design-runtime.md KD-5), for every agent but the chat, which has its own rule (`ChatAgent`): an agent with unfinished children or an undelivered
- * child notice waits; with a final subagent, only the `completed` answer of its last
- * single `task` ends the deep agent and becomes its report (deep-agents/design-task.md KD-6); otherwise the
- * answer text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer
- * the `task` call named (KD-7): then a notice asks for it again. A blank text is no answer to remind of anything: the
- * turn fails.
+ * The outcome of an answer without tool calls (end of turn), for every agent but the chat, which has its own rule
+ * (`ChatAgent`): an agent with unfinished children or an undelivered child notice waits; with a final subagent, only
+ * the `completed` answer of its last single `task` ends the deep agent and becomes its report; otherwise the answer
+ * text is the report — unless the answer was cut off before its end, or misses or adds a field of the answer the `task`
+ * call named: then a notice asks for it again. A blank text is no answer to remind of anything: the turn fails.
  */
 export function endOfTurn(input: EndOfTurnInput): EndOfTurn {
   if (input.unfinishedChildren > 0 || input.pendingChildNotices > 0)
@@ -205,8 +203,8 @@ function finishRefusal(
 }
 
 /**
- * The notice of an answer that is not one JSON object with a non-empty string in each named field and no other
- * (KD-7); `null` — the answer fits, or no fields are named.
+ * The notice of an answer that is not one JSON object with a non-empty string in each named field and no other;
+ * `null` — the answer fits, or no fields are named.
  */
 function answerFieldsNotice(
   text: string,

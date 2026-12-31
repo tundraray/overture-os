@@ -1,6 +1,8 @@
 import { PassThrough } from 'node:stream';
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
+
 import type { CliCheck, CliRun } from '../adapter';
+
 import { openProgram } from './program';
 
 /** The reason the program itself gives for not starting; `undefined` — it speaks another protocol. */

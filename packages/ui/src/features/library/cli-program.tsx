@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useId, type ReactNode } from 'react';
 import {
   CircleCheckIcon,
   CircleXIcon,
@@ -8,16 +7,19 @@ import {
   TriangleAlertIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { CliExecutor, CliState } from '@overture-os/contracts';
+
 import { cliNameOf } from '@overture-os/client';
+import type { CliExecutor, CliState } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { Button } from '../../button';
-import { cn } from '../../utils';
-import { CopyTextButton } from '../../copy-text-button';
 import { CLI_COMMANDS } from '../../cli-commands';
-import { useCliReadiness } from '../../cli-readiness';
 import { GuideLink } from '../../cli-guide-link';
+import { useCliReadiness } from '../../cli-readiness';
+import { CopyTextButton } from '../../copy-text-button';
+import { cn } from '../../utils';
 
 type Look = { Icon: LucideIcon; tone: string; spinning?: boolean };
 

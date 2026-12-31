@@ -17,7 +17,7 @@ export type MainView =
   | { kind: 'not-found' }
   | { kind: 'load-error'; retry: 'switch' | 'history' };
 
-/** Decides what the main area shows: the feed (TH-01..05), its skeleton while switching, TH-06 or TH-07. */
+/** Decides what the main area shows: the feed, its skeleton while switching, or the missing or deleted chat screen. */
 export function resolveMainView({
   routeThreadId,
   mainRemoteId,

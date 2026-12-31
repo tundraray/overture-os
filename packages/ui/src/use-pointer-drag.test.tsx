@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+
 import { usePointerDrag } from './use-pointer-drag';
 
 function Dragged({ onMove }: { onMove: () => void }) {

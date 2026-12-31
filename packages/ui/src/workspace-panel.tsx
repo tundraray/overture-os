@@ -1,28 +1,36 @@
 'use client';
 
+import { Drawer } from '@base-ui/react/drawer';
 import {
-  useState,
-  useRef,
-  useEffect,
-  useSyncExternalStore,
   useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Drawer } from '@base-ui/react/drawer';
-import { useTranslations } from 'use-intl';
 import {
   usePanelRef,
   type Layout,
   type LayoutChangedMeta,
   type PanelSize,
 } from 'react-resizable-panels';
+import { useTranslations } from 'use-intl';
+
 import {
   WORKSPACE_ID,
-  type PanelStore,
   type PanelFocus,
+  type PanelStore,
 } from '@overture-os/client';
 import { SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
+
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from './resizable';
+import { FEED_MIN_WIDTH } from './shell';
 import {
   SHELF_BACKDROP,
   SHELF_POPUP,
@@ -30,14 +38,8 @@ import {
   SidebarInset,
   useSidebar,
 } from './sidebar';
-import { FEED_MIN_WIDTH } from './shell';
-import { cn } from './utils';
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from './resizable';
 import { useMediaQuery } from './use-media-query';
+import { cn } from './utils';
 
 /** From this width the panel stands beside the feed; below it, it is a shelf over the feed. */
 export const PANEL_BESIDE_QUERY = '(min-width: 1024px)';
@@ -45,7 +47,7 @@ export const PANEL_BESIDE_QUERY = '(min-width: 1024px)';
 /** Panel id inside the shell's `ResizablePanelGroup`; its share of the group comes back in `onLayoutChanged`. */
 const WORKSPACE_PANEL_ID = 'workspace';
 
-/** The panel's minimum (WS-02); the feed's minimum is `FEED_MIN_WIDTH` of the sidebar settings. */
+/** The panel's minimum; the feed's minimum is `FEED_MIN_WIDTH` of the sidebar settings. */
 const WORKSPACE_MIN_WIDTH_PX = 360;
 const WORKSPACE_MIN_WIDTH = `${WORKSPACE_MIN_WIDTH_PX}px`;
 /** The 1 px line of the panel's handle: part of the room the open panel takes. */
@@ -62,17 +64,17 @@ type WorkspacePanelProps = {
   defaultSize: number | string;
   /** The panel dragged down to its collapsed size. */
   onClose: () => void;
-  /** The panel's width with its handle line while it is open, null once it closes: the sidebar yields to it (D-18). */
+  /** The panel's width with its handle line while it is open, null once it closes: the sidebar yields to it. */
   onWidthChange: (width: number | null) => void;
   /** The panel's content: its tab row with «+» and «×», and the selected tab's body. */
   children: ReactNode;
 };
 
 /**
- * WS-01…WS-03, the panel of tabs (feed-widgets UXRD FW-01): the resize handle and the collapsible panel;
- * rendered as direct children of the shell's `ResizablePanelGroup`, and only while the panel is open from 1024 px.
- * Inside the content card it is in the sidebar's tone with its own border on the left and the card's top right
- * corner; its chrome row above the card holds the content's pills (chat-shell UXRD WS-01).
+ * The panel of tabs: the resize handle and the collapsible panel; rendered as direct children of the shell's
+ * `ResizablePanelGroup`, and only while the panel is open from 1024 px. Inside the content card it is in the sidebar's
+ * tone with its own border on the left and the card's top right corner; its chrome row above the card holds the
+ * content's pills.
  */
 function WorkspacePanel({
   defaultSize,
@@ -108,7 +110,7 @@ function WorkspacePanel({
       onClose();
   };
 
-  // WS-02 keyboard steps in pixels (UXRD 6.22); runs before the library's own percent-based handler.
+  // Keyboard resize steps in pixels; runs before the library's own percent-based handler.
   const resizeByKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
     const panel = panelRef.current;
     if (panel === null) return;
@@ -166,9 +168,9 @@ type WorkspaceDrawerProps = {
 };
 
 /**
- * The same panel below 1024 px: the shelf on the right (chat-shell UXRD WS-01, KD-8), under the page, which moves
- * left by the shelf's width — below 768 px the whole screen (feed-widgets UXRD KD-5); with the same tab row on top.
- * Its first focus follows the panel store's request (design-beside.md, KD-4): the beside conversation's field after
+ * The same panel below 1024 px: the shelf on the right, under the page, which moves
+ * left by the shelf's width — below 768 px the whole screen; with the same tab row on top.
+ * Its first focus follows the panel store's request: the beside conversation's field after
  * "Ask aside", otherwise the selected pill; Esc, «×» and a tap on the page close it and focus returns to `returnFocus`.
  */
 function WorkspaceDrawer({
@@ -228,14 +230,14 @@ function WorkspaceDrawer({
   );
 }
 
-/** The selected pill of the tab row, where focus goes when a tab opens from the feed (feed-widgets UXRD KD-7). */
+/** The selected pill of the tab row, where focus goes when a tab opens from the feed. */
 export function selectedPillElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     '[data-panel-pill][aria-selected="true"]',
   );
 }
 
-/** The header's panel button (HD-04) or "Progress and outcome": where focus returns when the panel or the drawer closes. */
+/** The header's panel button or "Progress and outcome": where focus returns when the panel or the drawer closes. */
 export function toggleElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     '[data-shell-focus="workspace-toggle"]',
@@ -288,7 +290,7 @@ export function WorkspaceLayout({
   );
 
   // The user expanding the sidebar while the panel folded it takes the fold over; with no room for both the panel
-  // closes, since the user chose the sidebar (SB-12).
+  // closes, since the user chose the sidebar.
   useEffect(() => {
     sidebarOpenRef.current = sidebarOpen;
     if (!sidebarOpen || !sidebarFoldedRef.current) return;
@@ -322,7 +324,7 @@ export function WorkspaceLayout({
 
   // Esc on the shelf: back to the button that opened the selected tab while it is on screen, else the panel button.
   const returnFocusElement = (): HTMLElement | false | null => {
-    // An outline row closed the shelf and put focus on its message in the feed: it stays there (DC-13). The shelf may
+    // An outline row closed the shelf and put focus on its message in the feed: it stays there. The shelf may
     // already be out of the page when this is asked; focus still on an element then is outside it.
     const active = document.activeElement;
     const shelf = document.getElementById(WORKSPACE_ID);
@@ -336,8 +338,8 @@ export function WorkspaceLayout({
     return (key === null ? null : panel.openerOf(key)) ?? toggleElement();
   };
 
-  // «×» or the panel button hides the panel: focus goes to the panel button (chat-shell, «Порядок фокуса»);
-  // the resize library moves focus to its handle while the panel goes, so it is put back explicitly.
+  // «×» or the panel button hides the panel: focus goes to the panel button; the resize library moves focus to its
+  // handle while the panel goes, so it is put back explicitly.
   const closeWorkspace = (): void => {
     hidePanel();
     toggleElement()?.focus();

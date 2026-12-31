@@ -1,26 +1,16 @@
 import {
   procedureNameOf,
-  type ToolCallState,
   ToolCallStateSchema,
+  type ToolCallState,
 } from '@overture-os/contracts';
 
-import { mcpToolName } from '../mcp/mcp-tool';
+import { mcpToolName, type CallOrigin } from '../shared';
+
 import type {
   AnswerCall,
   HistoryContent,
   HistoryEntry,
 } from './history-entries';
-
-/** The origin of a call is recorded before any attempt to execute it. */
-export type CallOrigin =
-  | { readonly kind: 'model' }
-  /** A call of a plugin's action by the CLI of the conversation. */
-  | { readonly kind: 'cli' }
-  | {
-      readonly kind: 'procedure';
-      readonly procedureCallId: string;
-      readonly operationId: string;
-    };
 
 /** One tool call with what its records say about it. */
 export interface CallState {
@@ -43,9 +33,9 @@ export interface CallState {
   /** When the call went out (`tool_sent`); `null` for a call without the intent. */
   readonly sentAt: string | null;
   /**
-   * The subagent tasks a sent `task` call waits for and the task of the list it names (deep-agents/design-task.md
-   * KD-8); `null` for every other call. The next step of the agent closes such a call from the `child_finished`
-   * of its subagents (data-model/design-runtime.md).
+   * The subagent tasks a sent `task` call waits for and the task of the list it names; `null` for every other call.
+   * The next step of the agent closes such a call from the `child_finished`
+   * of its subagents.
    */
   readonly delegation: CallDelegation | null;
   /** The closing record; `null` while the call is open. */
@@ -65,7 +55,7 @@ const {
 } = ToolCallStateSchema.enum;
 
 /**
- * The agents a call launched, in launch order (chat-aui-model design-timeline.md KD-4): the child of its result
+ * The agents a call launched, in launch order: the child of its result
  * (`start_agent`, `start_deep_agent`, `start_trainer`, a single `task`), otherwise the subagents its `tool_sent`
  * names, in item order for a list; `undefined` when nothing was launched.
  */
@@ -138,16 +128,14 @@ export function foldCalls(entries: readonly HistoryEntry[]): CallState[] {
   for (const entry of entries) {
     switch (entry.kind) {
       case 'model_answer':
-        entry.content.toolCalls.forEach((call, position) =>
-          open(call, { kind: 'model' }, entry.seq, position),
-        );
+        for (const [position, call] of entry.content.toolCalls.entries())
+          open(call, { kind: 'model' }, entry.seq, position);
         break;
       case 'procedure_operation': {
         const { call, procedureCallId, operationId } = entry.content;
         const parent = calls.get(procedureCallId);
         if (
-          parent === undefined ||
-          parent.call.origin.kind !== 'model' ||
+          parent?.call.origin.kind !== 'model' ||
           procedureNameOf(parent.call.tool, parent.call.server) === null ||
           parent.call.result !== null ||
           calls.has(call.callId)

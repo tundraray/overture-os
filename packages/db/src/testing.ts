@@ -30,7 +30,7 @@ const SETTLE_POLL_MS = 25;
 /**
  * `DATABASE_URL` of the tests, from the process environment only: a test never falls back to the developer's
  * `apps/api/.env`, so an unset address cannot point a suite at the development database. The only place in the
- * tests that reads it (ADR-0004: settings reach `src` as parameters).
+ * tests that reads it (settings reach `src` as parameters).
  */
 export function databaseUrl(): string {
   const url = process.env.DATABASE_URL;
@@ -43,7 +43,7 @@ export function databaseUrl(): string {
 
 /**
  * A fresh, test-unique user: inserts an `identity_users` row with a unique email and login over a short
- * connection and returns its id, so an owner column's foreign key accepts it (data-model design-schema.md KD-4).
+ * connection and returns its id, so an owner column's foreign key accepts it.
  * Rows of one test never meet another test's.
  */
 export async function newUser(): Promise<string> {

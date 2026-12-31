@@ -1,9 +1,10 @@
 'use client';
 
+import type { AdminPage } from '@overture-os/client';
+
 import { RegisterServerForm } from './register-server-form';
 import { ServerList } from './server-list';
 import { ServerPage } from './server-page';
-import type { AdminPage } from '@overture-os/client';
 
 type ServersSectionProps = {
   /** The list, the registration or one server's page, from the address. */
@@ -11,7 +12,7 @@ type ServersSectionProps = {
 };
 
 /**
- * The "MCP servers" section (AD-08 — AD-10). The page is keyed by the server's name, so another server's
+ * The "MCP servers" section. The page is keyed by the server's name, so another server's
  * address starts from a fresh read, and a tab change keeps it with its unsaved access.
  */
 export function ServersSection({ page }: ServersSectionProps) {

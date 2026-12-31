@@ -1,19 +1,22 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '../../confirm-dialog';
+import { useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   saveBlob,
   spaceApi,
   type ItemRef,
 } from '@overture-os/client';
+
 import { useLogger } from '../../app-platform';
+import { ConfirmDialog } from '../../confirm-dialog';
 import { FormError } from '../../form-feedback';
-import { ItemShareDialog } from './item-share-dialog';
 import { useShellServices } from '../../lib/shell/shell-services';
+
+import { ItemShareDialog } from './item-share-dialog';
 
 /** The viewer's own document, file or picture; `noun` words the texts about it. */
 export type OwnItem = ItemRef & {

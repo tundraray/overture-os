@@ -1,10 +1,10 @@
+import { apiRequest } from '@overture-os/client';
 import {
   PushKeySchema,
   PushTestResponseSchema,
   type PushOutcome,
   type PushSubscriptionBody,
 } from '@overture-os/contracts';
-import { apiRequest } from '@overture-os/client';
 
 /** The platform's public key the browser subscribes under, URL-safe base64. */
 async function key(): Promise<string> {
@@ -31,6 +31,6 @@ async function sendTest(endpoint: string): Promise<PushOutcome> {
   return outcome;
 }
 
-/** The device's push routes (attention-push design-server.md, Contract Definitions). */
+/** The device's push routes (Contract Definitions). */
 export const pushApi = { key, saveSubscription, sendTest };
 export type PushApi = typeof pushApi;

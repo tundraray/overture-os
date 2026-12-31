@@ -1,42 +1,23 @@
-// composer-context / server - API integration of delayed messages (real AppModule + real Postgres, workers on, scripted model,
-//   the runtime clock replaced)
-// Design Doc: docs/features/composer-context/design-server.md, KD-6, KD-7, Flows 2, 3, Contract Definitions, Invariants 1, 2.
-// PRD: docs/features/composer-context/prd.md FR-03 (AC-03.1 .. AC-03.11), NFR-02; DC-7 .. DC-10 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness as in `schedules-search-memory-schedules.int.e2e-spec.ts`: time is the replaced runtime `CLOCK`, a clock the test sets and
-// only moves forward; the test calls the pass directly (`DelayedMessagesService.pass`), and with workers on the background pass also
-// runs on its own timer, so a case waits for rows and checks the result, not which pass claimed a term. A restart is `close()` and a
-// new `createTestApp()` over the same clock and model. The main chat answers by a marker of the message (`support/chat-replies.ts`).
-//
-// Budget (part server): Integration 5 (2 here, 3 in `composer-context-server.int.e2e-spec.ts`), E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `delayed-message.spec.ts`: which claim sends a held row (a gone row never, a refused row only by «send now»), and the
-//   refusal each send error leaves (KD-7).
-// - `composer-context-server.int.e2e-spec.ts` INT-2: how a send takes and stores the snapshots of its mentions.
-// - not automated: a chip that is no longer available at the term (`agent_unavailable`; the refusal mapping is unit-proven, the
-//   chip check is the send's own); the files of a delayed message (the harness uploads no files); the model and quota at the term
-//   (AC-03.5: the send of the term is the user's ordinary send).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch } from '@overture-os/agents/testing';
 import {
-  type ConversationView,
-  type DelayedMessage,
   DelayedMessageSchema,
-  type HistoryEntry,
   LiveEventSchema,
   PromptHistoryResponseSchema,
   SendDelayedResponseSchema,
   ThreadSummarySchema,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type DelayedMessage,
+  type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { type Clock, systemClock } from '@overture-os/runtime';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { systemClock, type Clock } from '@overture-os/runtime';
+
 import { DelayedMessagesService } from '../src/chat/delayed/delayed-messages.service';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -44,7 +25,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import {
   appOfBoot,
@@ -81,10 +62,6 @@ const at = (iso: string): Date => new Date(iso);
 
 let harness: TestApp;
 
-/**
- * The app of the current boot: INT-5 restarts the app, and the closures the setup helpers keep reach whichever app is up
- * through this, never the closed one.
- */
 const currentApp = appOfBoot(() => harness);
 
 function appOptions(): TestAppOptions {
@@ -232,21 +209,8 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
     return id;
   }
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 "at the term the message enters the conversation and the agent starts a turn". AC-03.2 "a busy agent: the message
-  //   waits in the queue as one sent by hand". AC-03.3 "not marked as a schedule's message". AC-03.4 "it carries its mentions and
-  //   the plan mark; the snapshots are taken at the send". AC-03.6 send now or delete; a deleted one never leaves. AC-03.8 "a deleted
-  //   conversation's messages do not leave; a fork keeps them in the source only". AC-03.10, DC-9 a term not after now: 400
-  //   `SEND_AT_PASSED`, nothing written. AC-03.11 each at its term, one term by creation. DC-10 every change of a row tells the
-  //   conversation's streams. AC-04.6 a sent delayed message is in the history. NFR-02 another user's rows answer as missing.
-  // Business constraints: rights and isolation between users; data integrity (Invariant 1: a deleted message never leaves).
-  // Catches: (1) a due message not sent, sent out of term order, or sent with a schedule mark, without its plan mark or with the
-  //   snapshot of the creation; (2) a message refused, lost or sent at once while the agent is busy instead of queued; (3) a deleted
-  //   row sent anyway; (4) a past term accepted; (5) a row of a deleted conversation sent, or a refused row left without its reason;
-  //   (6) a fork that copies the rows; (7) a create or delete that leaves other screens stale (no `change state`); (8) another
-  //   user who creates a row in, sends or deletes a row of someone else's conversation.
   it(
-    'INT-4 AC-03.1 .. AC-03.4, AC-03.6, AC-03.8, AC-03.10, AC-03.11, DC-9, DC-10, NFR-02: delayed messages leave at their term in order with their mentions taken then, queue behind a busy agent, never leave once deleted or with their conversation; another user reaches none',
+    'delayed messages leave at their term in order with their mentions taken then, queue behind a busy agent, never leave once deleted or with their conversation; another user reaches none',
     async () => {
       clock.set(at('2031-01-06T08:00:00Z'));
       const a = await user();
@@ -257,8 +221,13 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
       const thread = await started(api, '[cc4] first');
       const task = await expectBody(
         api.raw('post', '/tracker/tasks', {
-          title: 'CC4 task',
-          description: 'CC4 description one',
+          instruction: 'CC4 instruction one',
+          agentId: null,
+          when: {
+            rule: { kind: 'daily', time: '09:00' },
+            timeZone: 'UTC',
+            endDate: null,
+          },
         }),
         201,
         TrackerTaskViewSchema,
@@ -338,7 +307,7 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
 
       // The task changes before the term; at the term both leave in order, as the user's messages, the snapshot of now
       await api.raw('patch', `/tracker/tasks/${task.id}`, {
-        description: 'CC4 description two',
+        instruction: 'CC4 instruction two',
       });
       clock.set(at('2031-01-06T09:00:01Z'));
       await pass();
@@ -349,13 +318,12 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
         '[cc4] at nine, second',
       ]);
       expect(userEntries(sent)[1]?.content).toMatchObject({
-        schedule: null,
         tools: [{ kind: 'plan' }],
         mentions: [
           {
             kind: 'task',
             id: task.id,
-            text: expect.stringContaining('CC4 description two'),
+            text: expect.stringContaining('CC4 instruction two'),
           },
         ],
       });
@@ -419,15 +387,8 @@ describe('composer-context / server - delayed messages (real AppModule + real Po
     TEST_TIMEOUT_MS,
   );
 
-  // INT-5 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.7 "the platform was down at the term: the message leaves once after the start; no restart sends one delayed message
-  //   twice". AC-03.6 «send now». Invariant 1 "a row leaves only in the commit that puts the message in the conversation, so a
-  //   message leaves at most once"; Invariant 2.
-  // Business constraints: restarts and concurrency (one message never sent twice).
-  // Catches: (1) the pass and «send now» both sending one row; (2) a «send now» that sends but keeps the row, so the term sends it
-  //   again; (3) a term passed while the server was down never sent, or sent twice by the startup pass and the next one.
   it(
-    'INT-5 AC-03.6, AC-03.7, Invariants 1, 2: the pass and «send now» at once send one message; after a restart past the term the message leaves once',
+    '7, Invariants 1, 2: the pass and «send now» at once send one message; after a restart past the term the message leaves once',
     async () => {
       clock.set(at('2031-01-07T08:00:00Z'));
       const a = await user();

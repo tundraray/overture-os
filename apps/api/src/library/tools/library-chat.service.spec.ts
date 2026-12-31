@@ -1,9 +1,12 @@
-import type { LibraryRecordCard } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { LibraryRecordCard } from '@overture-os/contracts';
+
 import type { IdentityDirectory } from '../../identity/identity-directory';
 import type { ChatContext, ChatRecordInput } from '../library.types';
 import type { LibraryRecords } from '../records/library-records';
 import type { LibrarySave } from '../records/library-save';
+
 import { chatScope, LibraryChatService } from './library-chat.service';
 
 const USER = 'user-a';
@@ -32,7 +35,7 @@ const builtin = {
   holders: { ...NOBODY, everyone: true },
 };
 
-// The rights of a chat change of a named record (deep-agents KD-3, in its order; AC-05.7, AC-05.8): who may change
+// The rights of a chat change of a named record (in its order): who may change
 // which record from the chat.
 describe('chatScope', () => {
   it.each([
@@ -80,7 +83,7 @@ function contextOf(isAdmin: boolean): ChatContext {
   } as unknown as ChatContext;
 }
 
-// A system record is created from the chat only by an administrator (design-library KD-11; AC-05.8): before the
+// A system record is created from the chat only by an administrator: before the
 // card and again on the save of an approved card.
 describe('chat create of a system record', () => {
   it.each([

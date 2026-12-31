@@ -5,9 +5,10 @@ import type {
   SkillContent,
   Subagent,
 } from '@overture-os/contracts';
+
 /**
- * The fields of a definition (MC-7, MC-12, MC-27): an agent's form fields, and a deep agent's "Who writes the answer".
- * The editor, the conflict block (MC-10) and the "Edit" card (MC-24) name changed fields by them. The platform
+ * The fields of a definition: an agent's form fields, and a deep agent's "Who writes the answer".
+ * The editor, the conflict block and the "Edit" card name changed fields by them. The platform
  * tools of an agent have no field.
  */
 export type RecordField =

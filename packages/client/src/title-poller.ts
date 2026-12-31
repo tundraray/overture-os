@@ -1,7 +1,8 @@
 import { createAssistantStream, type AssistantStream } from 'assistant-stream';
-import type { ThreadsApiClient } from './threads-api-client';
+
 import { describeApiError, isApiRequestError } from './api-request';
 import type { ShellStatusStore } from './shell-status-store';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** At most one GET /api/threads/:id per interval. */
 const TITLE_POLL_INTERVAL_MS = 1_000;
@@ -46,8 +47,7 @@ export function createTitlePollStream({
   const { api, status, logger } = deps;
   return createAssistantStream(async (controller) => {
     const deadline = Date.now() + TITLE_POLL_WINDOW_MS;
-    status.getState().setTitleWaiting(remoteId, true);
-    try {
+    const poll = async (): Promise<void> => {
       for (;;) {
         const startedAt = Date.now();
         try {
@@ -67,6 +67,10 @@ export function createTitlePollStream({
         if (nextAt >= deadline) return;
         await delay(Math.max(0, nextAt - Date.now()));
       }
+    };
+    status.getState().setTitleWaiting(remoteId, true);
+    try {
+      await poll();
     } finally {
       status.getState().setTitleWaiting(remoteId, false);
     }

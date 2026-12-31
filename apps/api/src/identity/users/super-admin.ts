@@ -5,14 +5,15 @@ import type {
   IdentitySessionsRepository,
   IdentityUsersRepository,
 } from '@overture-os/db';
+
 import {
   PASSWORD_SET,
   SYSTEM_ACTOR,
   type AuditLog,
 } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { normalizeIdentifier, takenField } from '../identity-fields';
 import { checkNewPassword, hashPassword } from '../sign-in/password';
-import { httpError } from '../../common/api-error';
 
 /** The repositories the command writes through; built with `new` outside Nest. */
 export interface SuperAdminRepositories {
@@ -35,9 +36,10 @@ export interface SeededSuperAdmin {
 }
 
 /**
- * The operator command's work (KD-6, FR-32): finds the local account by login or creates it, sets the
+ * The operator command's work: finds the local account by login or creates it, sets the
  * password, turns it on, ends the sessions of a found account (as a password reset does), assigns the
- * built-in role, and writes `admin_change` with actor `system` — all in one transaction. Plain function over `Db`: the command runs outside Nest.
+ * built-in role, and writes `admin_change` with actor `system` — all in one transaction. Plain function over `Db`:
+ * the command runs outside Nest.
  */
 export async function seedSuperAdmin(
   db: Db,

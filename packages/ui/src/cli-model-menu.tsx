@@ -1,16 +1,16 @@
 'use client';
 
-import { useId, useState } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   ModelReasoningLevelSchema,
   type CliChoice,
   type CliModel,
 } from '@overture-os/contracts';
+
 import { Button } from './button';
-import { MenuCheckItem } from './model-list';
-import { DepthSubmenu, MODEL_BUTTON, ModelFace } from './model-picker';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +18,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { MenuCheckItem } from './model-list';
+import { DepthSubmenu, MODEL_BUTTON, ModelFace } from './model-picker';
 
 /** The menu's value of "as the program is set": no model and no level has an empty id. */
 const AS_SET = '';

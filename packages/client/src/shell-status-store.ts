@@ -1,5 +1,7 @@
-import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { NotificationLevel, RecordKind } from '@overture-os/contracts';
+
 import type { ComposerFile, SeedTarget } from './composer-seed';
 
 export type HistoryStatus =
@@ -18,11 +20,11 @@ export type SendContext = {
  * A message that did not go: its text and tiles, its send key — the next send from the composer repeats it
  * if the message is unchanged — and the refusal with what the sender knew of it; the composer words the
  * notice under the field in the interface language (`sendRefusalText`). A failed upload of a waiting message
- * has no notice of its own: the failed tile's line stands under the field (conversation-files KD-3).
+ * has no notice of its own: the failed tile's line stands under the field.
  */
 export type SendFailure = {
   text: string;
-  /** The message's tiles as their uploads left them; the field gets them back with the text (conversation-files KD-1). */
+  /** The message's tiles as their uploads left them; the field gets them back with the text. */
   files: readonly ComposerFile[];
   uploadFailed: boolean;
   sendKey: string;
@@ -59,7 +61,7 @@ export type ShellStatusState = {
   newThreadSendFailure: NewThreadSendFailure | null;
   /**
    * A conversation's notification level saved from this tab, keyed by remoteId, with the level its row was listed
-   * with at the save (live-feed KD-7): the row shows the saved level until the list reads the row anew.
+   * with at the save: the row shows the saved level until the list reads the row anew.
    */
   savedLevels: Readonly<Record<string, SavedLevel>>;
   /** The new chat each conversation created in this tab was started in, until the conversation opens at its own address. */
@@ -143,7 +145,7 @@ export const rowLevel = (
   listed: NotificationLevel | null,
   saved: SavedLevel | undefined,
 ): NotificationLevel | null =>
-  saved !== undefined && saved.listed === listed ? saved.level : listed;
+  saved?.listed === listed ? saved.level : listed;
 
 export type ShellStatusStore = StoreApi<ShellStatusState>;
 
@@ -182,7 +184,7 @@ export function createShellStatusStore(): ShellStatusStore {
       ),
     setTitleWaiting: (remoteId, waiting) =>
       set((state) => {
-        if ((state.titleWaiting[remoteId] === true) === waiting) return state;
+        if (Boolean(state.titleWaiting[remoteId]) === waiting) return state;
         return {
           titleWaiting: waiting
             ? { ...state.titleWaiting, [remoteId]: true }

@@ -1,9 +1,11 @@
+import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+
 import {
-  type ToolOutcome,
   ToolOutcomeSchema,
+  type ToolOutcome,
   type ToolRefusalReason,
 } from '@overture-os/contracts';
-import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { codeCalls } from '../schema';
 
@@ -13,7 +15,7 @@ export interface CallKey {
   readonly callId: string;
 }
 
-/** One tool call a `run_code` script asked for, written before it goes to its server (KD-6). */
+/** One tool call a `run_code` script asked for, written before it goes to its server. */
 export interface NewCodeCall {
   readonly taskId: string;
   /** `callId` of the `run_code` call. */
@@ -74,7 +76,7 @@ function byKey(call: CodeCallKey) {
 
 /**
  * Drizzle queries of `code_calls`: the audit of the calls a script
- * made, one row per request, of the `run_code` call `(conversation_id, run_call_id)` of its session (KD-6). A row
+ * made, one row per request, of the `run_code` call `(conversation_id, run_call_id)` of its session. A row
  * gets at most one outcome (Invariant 4): every closing write is guarded by `outcome is null`.
  */
 export class CodeCallsRepository {
@@ -89,7 +91,8 @@ export class CodeCallsRepository {
   }
 
   /**
-   * Closes the row with its outcome: one UPDATE — a record that the call ended or was cancelled, not a new action (Flow 4). `false`
+   * Closes the row with its outcome: one UPDATE — a record that the call ended or was cancelled, not a new action.
+   * `false`
    * when the row was already closed.
    */
   async close(call: CodeCallKey, ending: CodeCallEnding): Promise<boolean> {

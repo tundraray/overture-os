@@ -10,14 +10,15 @@ import {
   type AgentPageView,
   type AgentTasksView,
   type DeepAgentRunView,
+  type HistoryQuery,
   type InheritedHistory,
   type InterruptResponse,
   type RestartResponse,
+  type SendMessageRequest,
   type SendMessageResponse,
   type StopResponse,
-  type HistoryQuery,
-  type SendMessageRequest,
 } from '@overture-os/contracts';
+
 import { apiRequest, historyQuery } from './api-request';
 
 const agentRoute = (agentId: string): string =>

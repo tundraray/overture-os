@@ -1,12 +1,13 @@
 import type { Logger } from '@overture-os/common';
 import { TaskStatusSchema } from '@overture-os/contracts';
 import type { Db, RuntimeInboxRow, RuntimeTaskRow } from '@overture-os/db';
+
 import type { CrashPoints } from '../crash-points';
-import type { Inbox } from '../messaging/inbox';
+import { toStepMessage, type Inbox } from '../messaging/inbox';
 import type { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
+
 import type { GuardResult, StepContext, StepMessage } from './step-contract';
-import { toStepMessage } from '../messaging/inbox';
 
 const { running } = TaskStatusSchema.enum;
 
@@ -34,7 +35,7 @@ export interface ClaimedStep {
 }
 
 /**
- * The context of one claimed step (design-runtime.md, StepContext). Besides the handler's view it
+ * The context of one claimed step (StepContext). Besides the handler's view it
  * carries what the step's commit needs: the attempt (the fencing token) and the messages it took.
  */
 export class TaskStepContext implements StepContext {

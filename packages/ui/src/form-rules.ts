@@ -1,17 +1,14 @@
 import {
-  ASSESSED_TASKS_MIN,
-  QUALITY_SCORE_MAX,
-  QUALITY_SCORE_MIN,
-  TRAINING_ATTEMPTS_MAX,
-  TRAINING_ATTEMPTS_MIN,
-  TRAINING_PAST_TASKS_MAX,
   ABSOLUTE_MINUTES_MAX,
   ABSOLUTE_MINUTES_MIN,
+  ASSESSED_TASKS_MIN,
   EMBEDDING_DIMENSIONS_MAX,
   EMBEDDING_DIMENSIONS_MIN,
   IDLE_MINUTES_MAX,
   IDLE_MINUTES_MIN,
   isHttpsOrLocalhost,
+  MAX_FILE_MB_MAX,
+  MCP_SERVER_NOTE_MAX_LENGTH,
   McpServerNameSchema,
   MEMORY_INDEX_TOKENS_MAX,
   MEMORY_INDEX_TOKENS_MIN,
@@ -19,10 +16,11 @@ import {
   MODEL_PROVIDER_API_KEY_MIN_LENGTH,
   MODEL_PROVIDER_NAME_MAX_LENGTH,
   ModelIdSchema,
-  MAX_FILE_MB_MAX,
-  MCP_SERVER_NOTE_MAX_LENGTH,
   ModelProviderNameSchema,
+  PRICE_FIELDS,
   PROVIDER_NAME_MAX_LENGTH,
+  QUALITY_SCORE_MAX,
+  QUALITY_SCORE_MIN,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   TOOL_RESULT_PREVIEW_CHARS_MAX,
@@ -31,23 +29,26 @@ import {
   TOOL_RESULT_READ_MAX_TOKENS_MIN,
   TOOL_RESULT_STORE_FROM_CHARS_MAX,
   TOOL_RESULT_STORE_FROM_CHARS_MIN,
+  TRAINING_ATTEMPTS_MAX,
+  TRAINING_ATTEMPTS_MIN,
   TRAINING_CAP_USD_MAX,
   TRAINING_CAP_USD_MIN,
+  TRAINING_PAST_TASKS_MAX,
   UpdateToolResultSettingsBodySchema,
   type McpServerMode,
   type ModelPurpose,
   type ModelReasoningLevel,
-  PRICE_FIELDS,
   type PriceField,
   type UpdateToolResultSettingsBody,
   type VectorStoreKind,
 } from '@overture-os/contracts';
-import type { enErrors } from './translations';
+
 import type { Formatter } from './formats';
+import type { enErrors } from './translations';
 import type { ErrorsTranslator } from './translators';
 
 /**
- * Field rules of the panel's forms (design-admin.md, KD-5): one pure function per form, checked on submit.
+ * Field rules of the panel's forms: one pure function per form, checked on submit.
  * Each returns the errors of its fields as keys of the `errors` catalogue's `admin.field`; an empty object lets
  * the form send. `fieldErrorText` reads a key as the text the field shows.
  */
@@ -101,7 +102,7 @@ const QUOTA_MIN_USD = 0.01;
 const QUOTA_MAX_USD = 1_000_000;
 const QUOTA_MAX_DECIMALS = 2;
 const MINUTES_PER_HOUR = 60;
-/** MC-33: idle hours go in steps of 0,25 hour. */
+/** Idle hours go in steps of 0,25 hour. */
 const IDLE_STEP_MINUTES = 15;
 
 type Decimal = { value: number; decimals: number };
@@ -111,7 +112,7 @@ type Decimal = { value: number; decimals: number };
  * (`\s` also matches the no-break spaces of a pasted formatted number).
  */
 function readDecimal(text: string): Decimal | null {
-  const compact = text.replace(/\s/g, '');
+  const compact = text.replaceAll(/\s/g, '');
   const match = /^(-?\d+)(?:[.,](\d+))?$/.exec(compact);
   if (match === null) return null;
   const [, whole, fraction = ''] = match;
@@ -145,7 +146,7 @@ const isBlank = (text: string): boolean => text.trim() === '';
 export function parseGroupedInteger(text: string): number | null {
   const match = /^\d+$|^\d{1,3}([\s,.])\d{3}(?:\1\d{3})*$/.exec(text.trim());
   if (match === null) return null;
-  const value = Number(match[0].replace(/\D/g, ''));
+  const value = Number(match[0].replaceAll(/\D/g, ''));
   return value > 0 ? value : null;
 }
 
@@ -184,7 +185,7 @@ const isPasswordLength = (password: string): boolean =>
   lengthOf(password) >= PASSWORD_MIN_LENGTH &&
   lengthOf(password) <= PASSWORD_MAX_LENGTH;
 
-// ---------- Accounts (AD-16, MC-22, MC-23) ----------
+// ---------- Accounts ----------
 
 export type AccountValues = {
   login: string;
@@ -215,11 +216,11 @@ export function passwordResetRules({
   return isPasswordLength(password) ? {} : { password: 'passwordLength' };
 }
 
-// ---------- Roles and providers (MC-26, MC-27) ----------
+// ---------- Roles and providers ----------
 
 /**
- * MC-26 has a text only for an empty name; the field's `maxLength` (`ROLE_NAME_MAX_LENGTH`) keeps the
- * name within the server's bound.
+ * Only an empty name has a text; the field's `maxLength` (`ROLE_NAME_MAX_LENGTH`) keeps the name within the server's
+ * bound.
  */
 export function roleNameRules({ name }: { name: string }): FieldErrors<'name'> {
   return isBlank(name) ? { name: 'roleNameRequired' } : {};
@@ -241,7 +242,7 @@ export function providerRules({
   return errors;
 }
 
-// ---------- Sign-in settings (AD-14, MC-33, DC-7) ----------
+// ---------- Sign-in settings ----------
 
 /** Hours as typed → minutes the server stores (×60): «0,25» → 15; not a number → `null`. */
 export function hoursToMinutes(text: string): number | null {
@@ -269,7 +270,7 @@ export function signInSettingsRules({
   absoluteHours,
 }: SignInSettingsValues): FieldErrors<keyof SignInSettingsValues> {
   const errors: FieldErrors<keyof SignInSettingsValues> = {};
-  // AD-14: the field checks only a full address with a scheme; the server checks the scheme.
+  // The field checks only a full address with a scheme; the server checks the scheme.
   if (parseUrl(publicUrl) === null) errors.publicUrl = 'fullUrl';
 
   const idleMinutes = hoursToMinutes(idleHours);
@@ -308,7 +309,7 @@ export function librarySettingsRules({
     : { defaultMaxTurns: 'defaultMaxTurns' };
 }
 
-// ---------- Running agents (turn-context TC-07, MC-10) ----------
+// ---------- Running agents ----------
 
 /** "Agents working at once per user": a whole number, `0` — no limit. */
 export function runningAgentsSettingsRules({
@@ -321,7 +322,7 @@ export function runningAgentsSettingsRules({
     : { perUser: 'runningAgentsPerUser' };
 }
 
-// ---------- Conversation files (conversation-files CF-10, MC-11) ----------
+// ---------- Conversation files ----------
 
 /** "Largest file size, MB": a whole number from 1 to `MAX_FILE_MB_MAX`; the parsed limit when it holds. */
 export function fileSettingsRules({
@@ -337,7 +338,7 @@ export function fileSettingsRules({
     : { ok: false, errors: { maxFileMb: 'maxFileMb' } };
 }
 
-// ---------- Self-learning settings (self-learning AS-01, MC-8) ----------
+// ---------- Self-learning settings ----------
 
 export type SelfLearningSettingsValues = {
   memoryIndexTokens: string;
@@ -415,7 +416,7 @@ export function selfLearningSettingsRules({
   return errors;
 }
 
-// ---------- Large tool results (tool-result-reading R-5) ----------
+// ---------- Large tool results ----------
 
 export type ToolResultSettingsValues = {
   storeFromChars: string;
@@ -471,7 +472,7 @@ export function toolResultSettingsRules(
   return errors;
 }
 
-// ---------- Grants (GR-01, MC-25, DC-14) ----------
+// ---------- Grants ----------
 
 /** The quota field's dollars: empty → `null` (no quota). Call after `quotaRules` passed. */
 export function quotaUsdOf(text: string): number | null {
@@ -505,14 +506,14 @@ export function grantRules({
   return errors;
 }
 
-// ---------- MCP servers (AD-09, MC-29) ----------
+// ---------- MCP servers ----------
 
 export type ServerValues = {
   name: string;
   url: string;
   mode: McpServerMode;
   sharedToken: string;
-  /** The administrator's own token of the `token` mode (personal-token KD-6). */
+  /** The administrator's own token of the `token` mode. */
   token: string;
   /** A ready OAuth client of the `oauth` mode; both empty when the server registers clients itself. */
   oauthClientId: string;
@@ -540,7 +541,7 @@ export function serverRules({
   if (!isSecureUrl(url)) errors.url = 'serverUrl';
   if (mode === 'shared')
     Object.assign(errors, sharedTokenRules({ sharedToken }));
-  // The admin's own token has the shared token's bound and its message (MC-29).
+  // The admin's own token has the shared token's bound and its message.
   if (mode === 'token' && sharedTokenRules({ sharedToken: token }).sharedToken)
     errors.token = 'sharedToken';
   if (
@@ -554,7 +555,7 @@ export function serverRules({
 }
 
 /**
- * The server's note, at registration and on its page (mcp-source-notes KD-5, AC-01.3): the contract's bound,
+ * The server's note, at registration and on its page: the contract's bound,
  * counted as the API counts it, without leading and trailing whitespace.
  */
 export function serverNoteRules({
@@ -567,19 +568,18 @@ export function serverNoteRules({
     : { note: 'serverNote' };
 }
 
-/** The shared token, at registration and when it is replaced (DC-10): 1–4096 characters. */
+/** The shared token, at registration and when it is replaced: 1–4096 characters. */
 export function sharedTokenRules({
   sharedToken,
 }: {
   sharedToken: string;
 }): FieldErrors<'sharedToken'> {
-  return sharedToken.length >= 1 &&
-    sharedToken.length <= SHARED_TOKEN_MAX_LENGTH
+  return sharedToken.length > 0 && sharedToken.length <= SHARED_TOKEN_MAX_LENGTH
     ? {}
     : { sharedToken: 'sharedToken' };
 }
 
-// ---------- Model providers (model-providers MP-04, MC-4) ----------
+// ---------- Model providers ----------
 
 export type ModelProviderValues = {
   name: string;
@@ -603,7 +603,7 @@ export function modelProviderRules({
   return errors;
 }
 
-// ---------- Model catalogue (AD-11, MC-30; model-providers MP-06, MC-7) ----------
+// ---------- Model catalogue ----------
 
 type PriceTexts = Record<PriceField, string>;
 
@@ -620,19 +620,19 @@ export type ModelValues = {
   longContext: { aboveInputTokens: string; prices: PriceTexts } | null;
   /** Embeddings only. */
   dimensions: string;
-  /** Chat only: the line for users under the model's name (model-catalogue MK-04); `''` — none. */
+  /** Chat only: the line for users under the model's name; `''` — none. */
   description: string;
   /** Chat only: "Calls tools"; `true` for a new chat model. */
   toolCalling: boolean;
-  /** Chat only: "Sees images" (conversation-files CF-09); `false` for an embedding model. */
+  /** Chat only: "Sees images"; `false` for an embedding model. */
   vision: boolean;
   /** Chat only: "Reads PDFs". */
   pdfInput: boolean;
   /** Chat only: the levels the model accepts, ascending; none — it does not reason. */
   reasoningLevels: ModelReasoningLevel[];
-  /** Chat only: the context window (context-window CW-01); `''` — no window. */
+  /** Chat only: the context window; `''` — no window. */
   contextWindowTokens: string;
-  /** Chat only: the longest answer in tokens (model-catalogue MK-04); `''` — not set. */
+  /** Chat only: the longest answer in tokens; `''` — not set. */
   maxOutputTokens: string;
 };
 

@@ -1,5 +1,6 @@
-import { type SQL, sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
 import {
   conversations,
   messages,
@@ -7,6 +8,7 @@ import {
   messageText,
   runtimeTasks,
 } from '../schema';
+
 import { seesRootProject } from './project-visibility';
 
 const star = alias(messageStars, 'star');

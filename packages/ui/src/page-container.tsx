@@ -2,13 +2,14 @@
 
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from './utils';
+
 import {
   pageColumn,
   PageFade,
   useScrolled,
   type PageVariant,
 } from './page-column';
+import { cn } from './utils';
 
 const FooterSlotContext = createContext<HTMLElement | null>(null);
 
@@ -18,7 +19,7 @@ type PageContainerProps = {
 };
 
 /**
- * The column of every screen but the feed (page-container.md, KD-5): it owns the scroller, the gutters, the gap
+ * The column of every screen but the feed: it owns the scroller, the gutters, the gap
  * under the header, the fade on scroll and the bottom panel a descendant fills through `PageFooter`.
  */
 export function PageContainer({ variant, children }: PageContainerProps) {
@@ -32,7 +33,7 @@ export function PageContainer({ variant, children }: PageContainerProps) {
           data-slot="page-scroller"
           onScroll={onScroll}
           // The gutter is kept like the feed's always-shown scrollbar, so the column does not shift between screens.
-          // Below 768 px the header lies over the page: the column starts under it (`--page-top`, HD-01).
+          // Below 768 px the header lies over the page: the column starts under it.
           className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable] max-md:pt-(--page-top,0px)"
         >
           <div
@@ -58,6 +59,38 @@ export function PageContainer({ variant, children }: PageContainerProps) {
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A list and the record opened from it, each with its own scroll. From 768 px of the content card they stand side by
+ * side; in a narrower card the record covers the list, which stays laid out under it and keeps its scroll. `null` — no
+ * record is open and the list has the whole card. Another `id` starts the record's scroll anew. The parts tell the two layouts apart by the container `page`.
+ */
+export function ListWithRecord({
+  list,
+  record,
+}: {
+  list: ReactNode;
+  record: { id: string; content: ReactNode } | null;
+}) {
+  return (
+    <div className="@container/page relative flex h-full min-h-0">
+      <div
+        className={cn(
+          'min-w-0 flex-1',
+          record !== null &&
+            '@max-3xl/page:invisible @max-3xl/page:absolute @max-3xl/page:inset-0 @3xl/page:w-80 @3xl/page:flex-none @3xl/page:border-r @3xl/page:border-border',
+        )}
+      >
+        <PageContainer variant="wide">{list}</PageContainer>
+      </div>
+      {record !== null && (
+        <div key={record.id} className="min-w-0 flex-1">
+          <PageContainer variant="narrow">{record.content}</PageContainer>
+        </div>
+      )}
     </div>
   );
 }

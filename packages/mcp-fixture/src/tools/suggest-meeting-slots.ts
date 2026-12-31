@@ -1,4 +1,5 @@
 import { z } from 'zod';
+
 import { defineTool, type FixtureTool } from './fixture-tool';
 
 const SuggestMeetingSlotsArgsSchema = z.strictObject({
@@ -6,7 +7,7 @@ const SuggestMeetingSlotsArgsSchema = z.strictObject({
 });
 
 /**
- * The tracker's tool that asks the user for data during the call (MCP elicitation, chat-forms FR-04): fields of
+ * The tracker's tool that asks the user for data during the call (MCP elicitation): fields of
  * every kind the form expresses — text, email, date, date with time, whole number, checkbox, a titled list and a
  * multiple list. An answer gives the slots with the values the server got; a refusal or a cancel gives its action.
  */

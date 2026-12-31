@@ -2,18 +2,20 @@
 
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
-  RunCodeConfirmationContentSchema,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   isCodeRunCall,
   MANAGE_ACTIVITY_TOOL,
   MANAGE_TASK_TOOL,
   ProposeStepsArgsSchema,
-  TaskConfirmationContentSchema,
+  RunCodeConfirmationContentSchema,
+  TrackerDeletionContentSchema,
   type Confirmation,
   type RunCodeConfirmationContent,
 } from '@overture-os/contracts';
-import { type ValueRow } from './value-row-format';
+
+import { type RowValueKey, type ValueRow } from './value-row-format';
 
 type CanCall = RunCodeConfirmationContent['canCall'];
 
@@ -35,67 +37,44 @@ export function runCodeContentOf(
   return content.data;
 }
 
+/** The tools that delete a task or an activity: the words of the action and the argument that names the record. */
+const DELETIONS: Readonly<
+  Record<string, { action: RowValueKey; record: string }>
+> = {
+  [MANAGE_ACTIVITY_TOOL]: { action: 'deleteActivity', record: 'activity' },
+  [MANAGE_TASK_TOOL]: { action: 'deleteTask', record: 'taskId' },
+};
+
 /**
- * A `manage_task` delete or delegation, or the deletion of an activity, as rows: the action, the record, the count of
- * its subtasks or the agent and the note, from the content its `review` gave. Null for any other request and for
- * content outside the contract: the card then shows the raw arguments.
+ * The deletion of a task or an activity as rows: the action and the title, from the content its `review` gave. Null for
+ * any other request and for content outside the contract: the card then shows the raw arguments.
  */
-export function taskRowsOf(
+export function deletionRowsOf(
   confirmation: Confirmation,
   labels: Readonly<Record<string, string>>,
-  subtasksLabel: string,
 ): ValueRow[] | null {
-  const ofActivity = confirmation.tool === MANAGE_ACTIVITY_TOOL;
-  if (
-    (confirmation.tool !== MANAGE_TASK_TOOL && !ofActivity) ||
-    confirmation.server !== null
-  )
-    return null;
-  const content = TaskConfirmationContentSchema.safeParse(confirmation.content);
-  if (!content.success) {
-    return null;
-  }
-  const card = content.data;
-  const text = (key: string, label: string, value: string): ValueRow => ({
-    key,
-    label,
-    value: { kind: 'text', text: value },
-  });
-  const subject = ofActivity ? 'activity' : 'taskId';
-  const head: ValueRow[] = [
+  const deletion =
+    confirmation.server === null ? DELETIONS[confirmation.tool] : undefined;
+  if (deletion === undefined) return null;
+  const content = TrackerDeletionContentSchema.safeParse(confirmation.content);
+  if (!content.success) return null;
+  return [
     {
       key: 'action',
       label: labels.action ?? 'action',
-      value: {
-        kind: 'message',
-        key: ofActivity ? 'taskCard.deleteActivity' : `taskCard.${card.action}`,
-      },
+      value: { kind: 'message', key: deletion.action },
     },
-    text(subject, labels[subject] ?? subject, card.title),
-  ];
-  if (card.action === 'delete')
-    return card.subtasks === 0
-      ? head
-      : [...head, text('subtasks', subtasksLabel, String(card.subtasks))];
-  return [
-    ...head,
     {
-      key: 'agentId',
-      label: labels.agentId ?? 'agentId',
-      value:
-        card.agent === null
-          ? { kind: 'message', key: 'taskCard.chatAgent' }
-          : { kind: 'text', text: card.agent },
+      key: deletion.record,
+      label: labels[deletion.record] ?? deletion.record,
+      value: { kind: 'text', text: content.data.title },
     },
-    ...(card.note === null
-      ? []
-      : [text('note', labels.note ?? 'note', card.note)]),
   ];
 }
 
 /**
- * Part 8 of decision-card.md: the tools a code run can call, one phrase per line "{name} — changes" or
- * "— reads"; the mark is a word, weight only helps. The same in every state of the card (KD-7).
+ * The tools a code run can call, one phrase per line "{name} — changes" or "— reads"; the mark is a word, weight only
+ * helps. The same in every state of the card.
  */
 export function CanCallList({ items }: { items: CanCall }) {
   const t = useTranslations('agents.runCode.canCall');
@@ -141,7 +120,7 @@ export function CanCallList({ items }: { items: CanCall }) {
 }
 
 /**
- * The steps of an `agents.action_plan` card (`content.steps`, turn-context KD-3); null for any other request. Content
+ * The steps of an `agents.action_plan` card; null for any other request. Content
  * outside the contract is warned about, and the card then shows the request as an action, which can still be decided.
  */
 export function stepsOf(confirmation: Confirmation): string[] | null {
@@ -154,8 +133,8 @@ export function stepsOf(confirmation: Confirmation): string[] | null {
 }
 
 /**
- * The body of «Proposed steps» (decision-card.md, Variants; UXRD TC-03): the title from the tool's label, the steps
- * as the agent wrote them in a numbered list, never cut, and the MC-5 hint under them.
+ * The body of «Proposed steps»: the title from the tool's label, the steps as the agent wrote them in a numbered list,
+ * never cut, and the hint under them.
  */
 export function StepsBody({
   title,

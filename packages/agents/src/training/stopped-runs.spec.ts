@@ -27,9 +27,6 @@ const pair = (change: Partial<AttemptPair> = {}): AttemptPair => ({
   ...change,
 });
 
-// trainer-continue design-server.md, KD-3; judge-agent KD-4.
-// Catches: a decided pair or a base replay that ended started again (paid twice); a run cut off by the failure left
-//   without a new start; a pair whose judge a stop cut off left undecided for good, or its replay run again.
 describe('withStoppedPairsReset', () => {
   it.each([
     [
@@ -104,7 +101,7 @@ function test(
   };
 }
 
-// KD-3, AC-02.3, Invariant 3.
+// 3, Invariant 3.
 // Catches: a judged test run again; a test cut off by the failure left without a new start; an earlier round's
 //   slot touched.
 describe('withStoppedTestsReset', () => {
@@ -150,7 +147,7 @@ describe('withStoppedTestsReset', () => {
   });
 });
 
-// judge-agent KD-4: a stopped judge is started again, its completed run is not.
+// a stopped judge is started again, its completed run is not.
 // Catches: a test whose judge a stop cut off left without a verdict for good; its run replayed (paid twice).
 describe('a stopped judge', () => {
   const judged = (status: TaskStatus) => new Map([[JUDGE, status]]);

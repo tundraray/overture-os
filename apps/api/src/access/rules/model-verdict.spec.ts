@@ -1,5 +1,6 @@
 import type { ModelVerdict } from '@overture-os/agents';
 import type { CatalogModel } from '@overture-os/contracts';
+
 import { effectiveAccess } from './effective-access';
 import type { GrantRow } from './grant-rows';
 import { embeddingVerdict, modelVerdict } from './model-verdict';
@@ -38,7 +39,7 @@ const MODEL_A = {
   main: false,
   enabled: true,
 } satisfies CatalogModel;
-/** An embedding model of the catalogue under an allow (model-providers design-core.md, `AccessGate.model`). */
+/** An embedding model of the catalogue under an allow. */
 const EMBEDDING = {
   id: 'google/e',
   name: 'E',
@@ -107,7 +108,6 @@ type Row = {
   expected: ModelVerdict;
 };
 
-// design-access.md, UC-5: AC-16.3, AC-20.2, AC-21.4, DC-6, DC-8.
 describe('the model verdict checks the user, the catalogue, the rights and the quota in this order', () => {
   it.each<Row>([
     {
@@ -135,7 +135,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       expected: { kind: 'refused', reason: 'model_not_connected' },
     },
     {
-      // model-catalogue AC-04.3: the model's property goes before the rights.
+      // the model's property goes before the rights.
       name: 'a disabled model is refused as disabled, even without a right to it',
       active: true,
       catalogued: { ...MODEL_A, enabled: false, toolCalling: false },
@@ -144,7 +144,7 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
       expected: { kind: 'refused', reason: 'model_disabled' },
     },
     {
-      // model-catalogue AC-06.2: an agent standing on a model without tool calling fails its step.
+      // an agent standing on a model without tool calling fails its step.
       name: 'an enabled model without tool calling is refused before the rights',
       active: true,
       catalogued: { ...MODEL_A, toolCalling: false },
@@ -281,7 +281,6 @@ describe('the model verdict checks the user, the catalogue, the rights and the q
   );
 });
 
-// model-providers design-core.md KD-6; model-catalogue AC-04.5: no right and no quota is read.
 describe('the embedding verdict checks the user, the chosen default and whether it is enabled', () => {
   it.each<{
     name: string;
@@ -299,7 +298,7 @@ describe('the embedding verdict checks the user, the chosen default and whether 
       expected: { kind: 'refused', reason: 'model_not_configured' },
     },
     {
-      name: 'AC-04.5: a disabled default embedding model',
+      name: 'a disabled default embedding model',
       input: { active: true, model: { ...EMBEDDING, enabled: false } },
       expected: { kind: 'refused', reason: 'model_disabled' },
     },

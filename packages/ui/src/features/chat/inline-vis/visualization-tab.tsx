@@ -1,22 +1,26 @@
 'use client';
-import { useRef, useLayoutEffect, type ReactNode } from 'react';
+
 import { TextMessagePartProvider } from '@assistant-ui/react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+
 import {
   readEntry,
   sourceKeyOf,
   type FeedSource,
   type ThreadsApiClient,
 } from '@overture-os/client';
+import type { HistoryEntry } from '@overture-os/contracts';
+
 import { isNotFound } from '../../../admin-errors';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { TabState } from '../../../tab-state';
 import { useResource, type Resource } from '../../../use-resource';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import {
-  VisualizationPlaceContext,
-  visualizationLanguages,
-} from './inline-visualization';
 import { MarkdownText, preprocessMath } from '../content/markdown-text';
-import type { HistoryEntry } from '@overture-os/contracts';
+
+import {
+  visualizationLanguages,
+  VisualizationPlaceContext,
+} from './inline-visualization';
 
 /** The visualization block at these offsets of an answer, its fence included; null when none stands there. */
 function visualizationText(
@@ -69,7 +73,7 @@ type VisualizationKey = {
   end: number;
 };
 
-/** The block's text — its fence included — from its answer (feed-widgets KD-4); null when no such block stands there. */
+/** The block's text — its fence included — from its answer; null when no such block stands there. */
 async function readBlock(
   api: ThreadsApiClient,
   { source, seq, start, end }: VisualizationKey,
@@ -78,7 +82,7 @@ async function readBlock(
   return visualizationText(read?.entry, start, end);
 }
 
-/** The block's text, read once: the answer does not change after it is written (Contract Definitions, «Читается снова»). */
+/** The block's text, read once: the answer does not change after it is written. */
 function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   const { source, seq, start, end } = key;
   const { apiClient } = useShellServices();
@@ -89,7 +93,10 @@ function useVisualizationBlock(key: VisualizationKey): Resource<string | null> {
   );
 }
 
-/** FW-05: the block on the whole body of its tab, drawn by the same Markdown as in the answer, with FW-03 states. */
+/**
+ * The block on the whole body of its tab, drawn by the same Markdown as in the answer, with the loading, missing and
+ * error states of a tab.
+ */
 export function VisualizationTab({
   visualization,
   onClose,

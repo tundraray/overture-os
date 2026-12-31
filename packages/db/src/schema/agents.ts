@@ -1,11 +1,5 @@
-import {
-  BuiltinKeySchema,
-  PluginKeySchema,
-  RecordKindSchema,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   boolean,
   check,
   foreignKey,
@@ -14,14 +8,22 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import {
+  BuiltinKeySchema,
+  PluginKeySchema,
+  RecordKindSchema,
+} from '@overture-os/contracts';
+
 import { agentVersions } from './agent-versions';
+import { app } from './app';
 import { createdAt, externalText, isOneOf } from './helpers';
 import { identityUsers } from './identity-users';
 
 /**
- * An agent of the catalogue (data-model design-agents.md, KD-1): what changes without a new definition —
+ * An agent of the catalogue: what changes without a new definition —
  * name, description, owner, audience flags, key, deletion mark — and the pointer to its active version.
  */
 export const agents = app.table(
@@ -39,11 +41,11 @@ export const agents = app.table(
     offerInChat: boolean('offer_in_chat').notNull().default(false),
     /** Key of a default agent (`chat`, `agent`, `deep_agent`) or of a shipped plugin; null for every other record. */
     builtinKey: text('builtin_key'),
-    /** The plugin the record belongs to (plugins KD-2); null — not a record of a plugin. */
+    /** The plugin the record belongs to; null — not a record of a plugin. */
     pluginId: uuid('plugin_id').references((): AnyPgColumn => agents.id, {
       onDelete: 'cascade',
     }),
-    /** The deletion mark (KD-7); a deleted agent answers as a missing one in every read. */
+    /** The deletion mark; a deleted agent answers as a missing one in every read. */
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /** Null inside the transaction that inserts the agent and its first version, and on a draft skill a training wrote until it is activated. */
     activeVersionId: uuid('active_version_id'),
@@ -54,8 +56,9 @@ export const agents = app.table(
   },
   (t) => [
     /**
-     * A name is unique regardless of case and kind among records not deleted, in three groups (plugins KD-2):
-     * the personal records of an owner, the records of one plugin and the plugins of the company; built-in records are one more group.
+     * A name is unique regardless of case and kind among records not deleted, in three groups:
+     * the personal records of an owner, the records of one plugin and the plugins of the company; built-in records
+     * are one more group.
      * A personal record without an active version — a training's draft — holds no name until it is activated.
      */
     uniqueIndex('agents_owner_name_idx')

@@ -1,3 +1,4 @@
+import { trainingStatus } from '@overture-os/agents';
 import type {
   AssessedAttempt,
   Attempt,
@@ -7,12 +8,11 @@ import type {
   TrainerClosedReason,
   TrainingStatus,
 } from '@overture-os/contracts';
-import { trainingStatus } from '@overture-os/agents';
 import type { AgentRecordRow, TrainingRow } from '@overture-os/db';
 
 /**
- * Who may train an agent and switch on its training's version (design-training.md, KD-8; plugins KD-7;
- * pure-decision.md): its author — for a plugin's agent the one who leads the plugin — with the right to train own
+ * Who may train an agent and switch on its training's version:
+ * its author — for a plugin's agent the one who leads the plugin — with the right to train own
  * agents; a holder of the right to train any agent when the agent is in the panel — a built-in agent or a
  * plugin's agent. The admin right alone is no training right.
  */
@@ -26,7 +26,7 @@ export function canTrain(
 }
 
 /**
- * The attempt of a training's latest round its starter may switch on with the version `versionId` (pure-decision.md):
+ * The attempt of a training's latest round its starter may switch on with the version `versionId`:
  * none while the trainer works, for a version of no assessed attempt of the round, or once an attempt of the round is
  * on.
  */
@@ -48,7 +48,7 @@ export function activatableAttempt(facts: {
 }
 
 /**
- * What an activation does with one skill pair of the version (pure-decision.md): a draft record whose pinned
+ * What an activation does with one skill pair of the version: a draft record whose pinned
  * version this training wrote is switched on at that version; any other record stays as it is when the starter may
  * attach it to this agent, otherwise the activation is refused.
  */
@@ -68,8 +68,8 @@ export function pinActivation(facts: {
 }
 
 /**
- * Why a trainer takes no message or retry now, `null` when it takes one (trainer-continue design-server.md, KD-1;
- * pure-decision.md): a test run's never does — the user answers its cards, and a finished one stays finished. A
+ * Why a trainer takes no message or retry now, `null` when it takes one:
+ * a test run's never does — the user answers its cards, and a finished one stays finished. A
  * training's is closed while it has not finished and for good once its agent is deleted; a finished one, at the cap,
  * stopped or failed included, takes a message: it revives.
  */
@@ -85,11 +85,10 @@ export function trainerClosedReason(facts: {
 }
 
 /**
- * The `training` field of a view of `agentId` (self-learning design-training.md;
- * design-test-run.md): the `trainings` row of the training the agent belongs to
+ * The `training` field of a view of `agentId`: the `trainings` row of the training the agent belongs to
  * (`trainingIdOf`). `agent` — the row's agent as `findAny` reads it, deleted ones too: its name stays, its
  * id only while it is not deleted. `run` — the test run's summary in its trainer's view, otherwise `null`;
- * `closedReason` — why the trainer takes no message now (trainer-continue design-server.md, KD-1); `round` —
+ * `closedReason` — why the trainer takes no message now; `round` —
  * a training's latest round, `null` in a test run.
  */
 export function trainingOf(
@@ -102,8 +101,7 @@ export function trainingOf(
   if (row === undefined) return null;
   const testRun = row.description !== null;
   return {
-    agentId:
-      agent !== undefined && agent.deletedAt === null ? row.agentId : null,
+    agentId: agent?.deletedAt === null ? row.agentId : null,
     trainingId: row.id,
     isRoot: row.id === agentId,
     testRun,

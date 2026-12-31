@@ -6,6 +6,7 @@ import {
   type MyModels,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 import { models } from './threads-api-client';
 

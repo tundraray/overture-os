@@ -1,8 +1,25 @@
 'use client';
 
-import { useLogger } from './app-platform';
-import { Button } from './button';
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import {
+  ArchiveIcon,
+  MailIcon,
+  MailOpenIcon,
+  SendIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
+import {
+  messageRecipientsOf,
+  type Mark,
+  type MarkItems,
+  type MessageRecipients,
+  type ThreadListEntry,
+} from '@overture-os/client';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,27 +30,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog';
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
-import {
-  ArchiveIcon,
-  MailIcon,
-  MailOpenIcon,
-  SendIcon,
-  Trash2Icon,
-  XIcon,
-} from 'lucide-react';
-import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
+import { useLogger } from './app-platform';
+import { Button } from './button';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
-import {
-  messageRecipientsOf,
-  type ThreadListEntry,
-  type Mark,
-  type MarkItems,
-  type MessageRecipients,
-} from '@overture-os/client';
-
-/** Duration of the archive notice with the Restore action (HO-05). */
+/** Duration of the archive notice with the Restore action. */
 export const ARCHIVE_NOTICE_MS = 6000;
 
 /**
@@ -282,8 +283,8 @@ function BarButton({
 }
 
 /**
- * One confirmation for the whole selection, with the buttons of DLG-01; "Cancel" is the default action. After "Delete"
- * the list moves focus once the rows are gone, so the dialog hands it back nowhere.
+ * One confirmation for the whole selection, with the buttons of the delete dialog; "Cancel" is the default action.
+ * After "Delete" the list moves focus once the rows are gone, so the dialog hands it back nowhere.
  */
 function DeleteSelectedDialog({
   open,

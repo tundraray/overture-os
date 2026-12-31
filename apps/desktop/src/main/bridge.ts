@@ -1,5 +1,6 @@
 import { ipcMain, type WebContents } from 'electron';
 import { z } from 'zod';
+
 import { McpConnectTargetSchema } from '@overture-os/client';
 import type { Logger } from '@overture-os/common';
 import {
@@ -9,6 +10,7 @@ import {
   PlaceIdSchema,
   ProjectPreferencesSchema,
 } from '@overture-os/contracts';
+
 import {
   AttentionSchema,
   NotificationSchema,
@@ -16,6 +18,7 @@ import {
   type DesktopActions,
   type Reply,
 } from '../shared/desktop';
+
 import { DesktopError } from './desktop';
 
 export function registerBridge(

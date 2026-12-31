@@ -14,15 +14,15 @@ import { history } from '@milkdown/kit/plugin/history';
 import {
   codeBlockSchema,
   commands as commonmarkCommands,
+  plugins as commonmarkPlugins,
+  schema as commonmarkSchema,
   emphasisKeymap,
   hardbreakKeymap,
   headingKeymap,
   imageSchema,
   inlineCodeKeymap,
   listItemKeymap,
-  plugins as commonmarkPlugins,
   remarkPreserveEmptyLinePlugin,
-  schema as commonmarkSchema,
   strongKeymap,
   syncHeadingIdPlugin,
 } from '@milkdown/kit/preset/commonmark';
@@ -30,8 +30,8 @@ import {
   commands as gfmCommands,
   pasteRules as gfmPasteRules,
   plugins as gfmPlugins,
-  remarkGFMPlugin,
   schema as gfmSchema,
+  remarkGFMPlugin,
   tableKeymap,
   taskCheckboxPlugin,
 } from '@milkdown/kit/preset/gfm';
@@ -46,18 +46,20 @@ import {
   setMarkdownSource,
 } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { AppLogger } from '../../app-platform';
+import { matchShortcut } from '../../keyboard-shortcuts';
 import {
   CODE_BLOCK_CLASS,
   CODE_BLOCK_WRAPPER_CLASS,
 } from '../../markdown-classes';
-import { matchShortcut } from '../../keyboard-shortcuts';
-import type { AppLogger } from '../../app-platform';
+
 import { assembleMarkdown } from './assemble-markdown';
 import { readVerbatim } from './block-kinds';
 import { createBlocks, type BlockChange, type Blocks } from './blocks';
 import { codeColours } from './code-colours';
 import { createCommentMarks, type CommentMarks } from './comment-marks';
-import { ownSchemas, imageMarkdown, setNodeClasses } from './node-looks';
+import { imageMarkdown, ownSchemas, setNodeClasses } from './node-looks';
 import { pastePictures } from './paste-pictures';
 import { definedNames, plainCharacters } from './plain-characters';
 import { createTextMenus, type TextMenus } from './text-menus';

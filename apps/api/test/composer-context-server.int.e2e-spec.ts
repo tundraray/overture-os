@@ -1,50 +1,24 @@
-// composer-context / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/composer-context/design-server.md, KD-1 .. KD-5, Contract Definitions, Invariants 3 .. 5.
-// PRD: docs/features/composer-context/prd.md FR-01, FR-02, FR-04, NFR-01, NFR-02; DC-1 .. DC-6, DC-11 .. DC-13 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `task-tracker-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per
-// test, no sleeps (synchronise on rows). The model reads a user's message with its send time, mention lines and file references
-// around the text, so the main chat answers by a marker the message contains (`support/chat-replies.ts`), not by its whole text.
-// The delayed messages are in `composer-context-delayed.int.e2e-spec.ts`: they need the runtime clock replaced.
-//
-// Budget (part server): Integration 5 (3 here, 2 in the delayed file), E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `mention-rules.spec.ts`: where a snapshot goes by length, the cut at the file limit, the file name, what a conversation
-//   snapshot keeps; `mentions.service.spec.ts`: the owner check of each kind of snapshot over the repositories (another's, deleted,
-//   missing, malformed number); `task-text.spec.ts`: the task's text.
-// - `conversation-search.int.e2e-spec.ts`: word forms and the loose query of the search words the history shares (AC-04.2).
-// - `schedules-search-memory-schedules.int.e2e-spec.ts`, `task-tracker-server.int.e2e-spec.ts`: a schedule's message carries its mark,
-//   the tracker's start message and forwarded comment go into the task's conversation (KD-3, the callers of the one send).
-// - contract schemas: `MENTIONS_MAX`, the merge of equal references, the `q` length (library behaviour of zod).
-// - not automated: a restart of an agent keeps the mentions of its task (Invariant 3; only a finished subagent restarts, and a
-//   subagent's task carries no mentions in this harness); a message without text (the harness uploads no files); a subagent's
-//   conversation among the options (AC-02.2; `roots` reads roots only, as the conversation list does).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { userText } from '@overture-os/agents/testing';
 import {
-  type ConversationView,
-  type HistoryEntry,
   MentionOptionsResponseSchema,
-  type MentionRef,
   NOTEPAD_CREATE_TOOL,
   PromptHistoryResponseSchema,
-  type ScheduleBody,
-  ScheduleRunViewSchema,
-  ScheduleViewSchema,
   SendMessageResponseSchema,
   ThreadDocumentsViewSchema,
   ThreadFilesResponseSchema,
   ThreadSummarySchema,
-  TRACKER_REPORT_TOOL,
-  TrackerDelegationResponseSchema,
   TrackerTaskViewSchema,
+  type ConversationView,
+  type HistoryEntry,
+  type MentionRef,
 } from '@overture-os/contracts';
-import { userText } from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { ConversationsService } from '../src/chat/threads/conversations.service';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -53,10 +27,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies, type ChatReply } from './support/chat-replies';
@@ -146,25 +120,31 @@ async function titled(
 }
 
 function trackerOf(api: ChatApi) {
+  const patch = (id: string, change: object) =>
+    expectBody(
+      api.raw('patch', `/tracker/tasks/${id}`, change),
+      200,
+      TrackerTaskViewSchema,
+    );
   return {
-    create: (title: string, description: string) =>
-      expectBody(
-        api.raw('post', '/tracker/tasks', { title, description }),
+    patch,
+    /** A daily task under a title set by hand, which the generated one does not replace. */
+    create: async (title: string, instruction: string) => {
+      const task = await expectBody(
+        api.raw('post', '/tracker/tasks', {
+          instruction,
+          agentId: null,
+          when: {
+            rule: { kind: 'daily', time: '09:00' },
+            timeZone: 'UTC',
+            endDate: null,
+          },
+        }),
         201,
         TrackerTaskViewSchema,
-      ),
-    get: (id: string) =>
-      expectBody(
-        api.raw('get', `/tracker/tasks/${id}`),
-        200,
-        TrackerTaskViewSchema,
-      ),
-    patch: (id: string, patch: object) =>
-      expectBody(
-        api.raw('patch', `/tracker/tasks/${id}`, patch),
-        200,
-        TrackerTaskViewSchema,
-      ),
+      );
+      return patch(task.id, { title });
+    },
   };
 }
 
@@ -202,7 +182,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
   let harness: TestApp;
   let admin: Session;
   let roleId: string | undefined;
-  /** Every user the file made: deleted in `afterAll`, their conversations, tasks and schedules by cascade. */
+  /** Every user the file made: deleted in `afterAll`, their conversations and tasks by cascade. */
   const users: string[] = [];
   let restoreBuiltins: (() => Promise<void>) | undefined;
   let restoreModels: (() => Promise<void>) | undefined;
@@ -251,19 +231,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     }
   }, TEST_TIMEOUT_MS);
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "his live conversations, documents and tasks whose title has the text". AC-02.2 "a deleted conversation and the
-  //   current one are not among the options". AC-02.3 "another user's conversation, document or task, also around the interface:
-  //   not in the list, and at the send AC-01.7 holds". DC-6 tasks of any status. NFR-02: the history and the stars of another's
-  //   conversation answer as a missing one.
-  // Business constraints: rights and isolation between users (Invariant 4, Invariant 5, Security Considerations).
-  // Catches: (1) an options query without the owner condition in one of its three groups (another's conversation, a document of
-  //   another's tree, another's task listed); (2) a deleted or the current conversation among the options, a task filtered by status;
-  //   (3) `%` of the query read as a wildcard; (4) a snapshot of another's conversation, document or task taken at a send through the
-  //   SQL of the owner check, or the reference not named unavailable in the view; (5) the history or a star route that reads or
-  //   changes another's conversation, or answers it differently from a missing one.
   it(
-    'INT-1 AC-02.1, AC-02.2, AC-02.3, DC-6, NFR-02: the options and the snapshots are the user own only; another user gets nothing of them, and his history and star routes answer as for a missing conversation',
+    'the options and the snapshots are the user own only; another user gets nothing of them, and his history and star routes answer as for a missing conversation',
     async () => {
       const a = await user();
       const b = await user();
@@ -301,11 +270,13 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       );
       const gone = await titled(apiA, '[cc1-plain] gone', 'CC1 alpha gone');
       await apiA.deleteThread(gone);
-      const doneTask = await trackerA.create('CC1 alpha task', 'CC1 secret');
-      await trackerA.patch(doneTask.id, { status: 'done' });
-      await trackerA.create('CC1 unrelated task', '');
+      const aTask = await trackerA.create('CC1 alpha task', 'CC1 secret');
+      await trackerA.create('CC1 unrelated task', 'CC1 other');
       const bThread = await titled(apiB, '[cc1-plain] of B', 'CC1 alpha of B');
-      const bTask = await trackerOf(apiB).create('CC1 alpha task of B', '');
+      const bTask = await trackerOf(apiB).create(
+        'CC1 alpha task of B',
+        'CC1 of B',
+      );
       const { documents } = await expectBody(
         apiA.raw('get', `/threads/${alpha}/documents`),
         200,
@@ -328,17 +299,13 @@ describe('composer-context / server - integration (real AppModule + real Postgre
               threadTitle,
             ],
           ),
-          tasks: options.tasks.map(({ id, title, status }) => [
-            id,
-            title,
-            status,
-          ]),
+          tasks: options.tasks.map(({ id, title }) => [id, title]),
         };
       };
       expect(await optionsOf(apiA, `q=ALPHA&threadId=${current}`)).toEqual({
         conversations: [[alpha, 'CC1 Alpha report']],
         documents: [[documentId, alpha, 'CC1 Alpha doc', 'CC1 Alpha report']],
-        tasks: [[doneTask.id, 'CC1 alpha task', 'done']],
+        tasks: [[aTask.id, 'CC1 alpha task']],
       });
       expect(await optionsOf(apiA, 'q=CC1%25')).toEqual({
         conversations: [],
@@ -348,14 +315,14 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       expect(await optionsOf(apiB, 'q=alpha')).toEqual({
         conversations: [[bThread, 'CC1 alpha of B']],
         documents: [],
-        tasks: [[bTask.id, 'CC1 alpha task of B', 'todo']],
+        tasks: [[bTask.id, 'CC1 alpha task of B']],
       });
 
       // B mentions A's objects by id: the message goes, nothing of them is known, and the view names them unavailable
       const foreign: MentionRef[] = [
         { kind: 'conversation', id: alpha },
         { kind: 'document', id: documentId, threadId: alpha },
-        { kind: 'task', id: doneTask.id },
+        { kind: 'task', id: aTask.id },
       ];
       const { id: bAsk } = await apiB.createThread();
       await sendWith(apiB, bAsk, '[cc1-b] what about these?', foreign);
@@ -424,20 +391,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.5 "the agent sees the snapshot at the time of sending in this and the next turns". AC-01.6, DC-1 a snapshot longer than
-  //   the limit is a conversation file the agent knows by name, listed as added by the user. DC-3 a line per mention after the
-  //   text. AC-01.8 "a task mention does not make the conversation the task's: no `tracker_report`, no link on the task". DC-5 the view
-  //   names a mention the user cannot open now. AC-01.9, DC-4 a fork carries the same snapshot; an edit takes new snapshots and
-  //   leaves the old snapshot files behind.
-  // Business constraint: data integrity (Invariant 3: a snapshot never changes after the send).
-  // Catches: (1) a long snapshot kept inline, or its file not in the message's files, not listed for the conversation or listed as an
-  //   agent's; (2) the model not told the file's name and id, or not given the task's text; (3) a snapshot read again at a later turn or
-  //   in the view, so a change of the mentioned shows through; (4) a task mention that links the conversation to the task or offers
-  //   `tracker_report`; (5) a deleted mentioned conversation not named unavailable; (6) a fork that drops or rereads the snapshots, an
-  //   edit that keeps the old snapshot file or the old snapshot text.
   it(
-    'INT-2 AC-01.5, AC-01.6, AC-01.8, AC-01.9, DC-1, DC-3, DC-4, DC-5: a send takes the snapshots once - a long one as a file of the user - a fork keeps them, an edit takes new ones; a task mention links nothing',
+    'a send takes the snapshots once - a long one as a file of the user - a fork keeps them, an edit takes new ones; a task mention links nothing',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
@@ -456,7 +411,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       );
       const task = await tracker.create(
         'CC2 billing task',
-        'CC2 description one',
+        'CC2 instruction one',
       );
       const refs: MentionRef[] = [
         { kind: 'conversation', id: source },
@@ -481,7 +436,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
           kind: 'task',
           id: task.id,
           title: 'CC2 billing task',
-          text: expect.stringContaining('CC2 description one'),
+          text: expect.stringContaining('CC2 instruction one'),
           fileId: null,
         },
       ]);
@@ -501,20 +456,19 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       expect(read).toContain(
         `the file "CC2 outage review.txt" (id ${fileId}): read it with read_file`,
       );
-      expect(read).toContain('CC2 description one');
-      expect(ask.calls[0]?.toolNames).not.toContain(TRACKER_REPORT_TOOL);
+      expect(read).toContain('CC2 instruction one');
       expect(sent.trackerTask).toBeNull();
-      expect((await tracker.get(task.id)).conversations).toEqual([]);
+      expect(sent.trackerTasks).toEqual([]);
 
       // The mentioned change; the entry and the next turn keep the snapshot of the send
-      await tracker.patch(task.id, { description: 'CC2 description two' });
+      await tracker.patch(task.id, { instruction: 'CC2 instruction two' });
       await api.renameThread(source, 'CC2 renamed');
       await api.send(thread, '[cc2-next] and now?');
       const later = await untilIdle(api, thread, 2);
       expect(userEntries(later)[0]).toEqual(first);
       const reread = modelRead(next, 0, '[cc2-ask]');
-      expect(reread).toContain('CC2 description one');
-      expect(reread).not.toContain('CC2 description two');
+      expect(reread).toContain('CC2 instruction one');
+      expect(reread).not.toContain('CC2 instruction two');
       expect(reread).not.toContain('CC2 renamed');
 
       // The mentioned conversation is deleted: the view names it unavailable
@@ -551,7 +505,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
             kind: 'task',
             id: task.id,
             title: 'CC2 billing task',
-            text: expect.stringContaining('CC2 description two'),
+            text: expect.stringContaining('CC2 instruction two'),
             fileId: null,
           },
         ],
@@ -561,31 +515,17 @@ describe('composer-context / server - integration (real AppModule + real Postgre
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1 "own messages newest first, starred first, no answers, no other user's". AC-04.3 this conversation only.
-  //   AC-04.4 "the same text once; starred while a star lies on one of its messages; a star taken off is taken off all of them".
-  //   AC-04.6 "a schedule's message and a tracker start message are not in the history". AC-04.7 "a deleted conversation's messages
-  //   leave, a text stays starred only with a star in a live conversation". DC-11 pages by cursor. DC-12, DC-13 a forwarded tracker
-  //   comment stays. KD-3 a schedule's message into the conversation keeps its mark and carries no files.
-  // Business constraint: data integrity of the user's own history (Invariant 5).
-  // Catches: (1) a text listed once per message, or with an older message's conversation; (2) a schedule's message, a tracker start
-  //   message or another user's message in the history, or a forwarded comment left out; (3) the starred not first, or the
-  //   second page losing the group (repeating or skipping a row); (4) a star taken off one message only; (5) a text starred by a star
-  //   in a deleted conversation, or a deleted conversation's text still listed; (6) a feed window not marking a message whose text is
-  //   starred elsewhere; (7) the thread filter ignored.
   it(
-    'INT-3 AC-04.1, AC-04.3, AC-04.4, AC-04.6, AC-04.7, DC-11 .. DC-13, KD-3: the history lists each own sent text once, starred first, by pages; schedule and tracker start messages stay out, a forwarded comment stays',
+    'the history lists each own sent text once, starred first, by pages; a message a task sent at its time stays out',
     async () => {
       const a = await user();
       const b = await user();
       const api = chatApi(harness.app, a);
       const apiB = chatApi(harness.app, b);
       replies.on('[cc3]', { text: 'CC3 ok.' });
-      replies.on('CC3 tracker task', { text: 'CC3 on it.' });
       const weekly = '[cc3] send the weekly report';
       const queue = '[cc3] check the queue';
-      const scheduled = '[cc3] scheduled instruction';
-      const forwarded = '[cc3] forwarded comment';
+      const instruction = '[cc3] instruction of a task';
 
       // The oldest: twenty texts of their own conversation
       const fillers = Array.from(
@@ -596,7 +536,7 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       for (const filler of fillers) await api.send(fillerThread, filler);
       await untilIdle(api, fillerThread, fillers.length);
 
-      // The same text in two conversations, another user's too; a schedule's message; a tracker start and a comment
+      // The same text in two conversations, another user's too; a message of a task at its time
       const { id: first } = await api.createThread();
       await api.send(first, queue);
       await untilIdle(api, first, 1);
@@ -608,57 +548,21 @@ describe('composer-context / server - integration (real AppModule + real Postgre
       const { id: bThread } = await apiB.createThread();
       await apiB.send(bThread, weekly);
       await untilIdle(apiB, bThread, 1);
-      const schedule = await expectBody(
-        api.raw('post', '/schedules', {
-          instruction: scheduled,
-          agentId: null,
-          rule: { kind: 'once', date: '2099-01-01', time: '09:00' },
-          timeZone: 'UTC',
-          target: 'this_conversation',
-          conversationId: second,
-          language: 'en',
-          access: 'read',
-        } satisfies ScheduleBody),
-        201,
-        ScheduleViewSchema,
-      );
-      await expectBody(
-        api.raw('post', `/schedules/${schedule.id}/run`),
-        200,
-        ScheduleRunViewSchema,
-      );
+      const trackerTaskId = randomUUID();
+      await harness.app
+        .get(ConversationsService)
+        .sendWithoutKey(
+          second,
+          a.id,
+          { text: instruction, tools: [], installationId: null },
+          { trackerTaskId },
+        );
       const secondView = await untilIdle(api, second, 2);
-      expect(entryWith(secondView, scheduled).content).toMatchObject({
-        schedule: expect.objectContaining({ scheduleId: schedule.id }),
+      expect(entryWith(secondView, instruction).content).toMatchObject({
+        trackerTaskId,
         files: [],
         mentions: [],
       });
-      const task = await expectBody(
-        api.raw('post', '/tracker/tasks', {
-          title: 'CC3 tracker task',
-          description: '',
-        }),
-        201,
-        TrackerTaskViewSchema,
-      );
-      const { conversationId: taskThread } = await expectBody(
-        api.raw('post', `/tracker/tasks/${task.id}/delegations`, {
-          agentId: null,
-          language: 'en',
-        }),
-        201,
-        TrackerDelegationResponseSchema,
-      );
-      await untilIdle(api, taskThread, 1);
-      await expectBody(
-        api.raw('post', `/tracker/tasks/${task.id}/comments`, {
-          text: forwarded,
-          forward: true,
-        }),
-        201,
-        TrackerTaskViewSchema,
-      );
-      await untilIdle(api, taskThread, 2);
 
       const rows = async (query = '') =>
         (await prompts(api, query)).prompts.map(
@@ -668,16 +572,12 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         .reverse()
         .map((filler) => [filler, fillerThread, false]);
       expect(await rows()).toEqual([
-        [forwarded, taskThread, false],
         [weekly, second, false],
         [queue, first, false],
-        ...newestFillers.slice(0, 17),
+        ...newestFillers.slice(0, 18),
       ]);
       expect(await rows(`threadId=${second}`)).toEqual([
         [weekly, second, false],
-      ]);
-      expect(await rows(`threadId=${taskThread}`)).toEqual([
-        [forwarded, taskThread, false],
       ]);
       const searched = await prompts(api, 'q=WEEKLY');
       expect(searched.prompts.map(({ text }) => text)).toEqual([weekly]);
@@ -696,9 +596,8 @@ describe('composer-context / server - integration (real AppModule + real Postgre
         ]),
       ).toEqual([
         [weekly, second, true],
-        [forwarded, taskThread, false],
         [queue, first, false],
-        ...newestFillers.slice(0, 17),
+        ...newestFillers.slice(0, 18),
       ]);
       expect(page.nextCursor).not.toBeNull();
       expect(
@@ -708,19 +607,18 @@ describe('composer-context / server - integration (real AppModule + real Postgre
             `cursor=${encodeURIComponent(page.nextCursor ?? '')}`,
           )
         ).prompts.map(({ text }) => text),
-      ).toEqual(newestFillers.slice(17).map(([text]) => text));
+      ).toEqual(newestFillers.slice(18).map(([text]) => text));
       expect((await api.history(second)).starredSeqs).toEqual([secondWeekly]);
 
       // Taken off through the other message: off every message of the text
       await star(api, 'delete', second, secondWeekly);
       expect((await api.history(first)).starredSeqs).toEqual([]);
-      expect((await rows())[1]).toEqual([weekly, second, false]);
+      expect((await rows())[0]).toEqual([weekly, second, false]);
 
       // A star only in a deleted conversation stars nothing; that conversation's texts leave
       await star(api, 'put', first, firstWeekly);
       await api.deleteThread(first);
-      expect((await rows()).slice(0, 3)).toEqual([
-        [forwarded, taskThread, false],
+      expect((await rows()).slice(0, 2)).toEqual([
         [weekly, second, false],
         [fillers[19], fillerThread, false],
       ]);

@@ -1,18 +1,19 @@
+import { and, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+
 import {
   ActivityStatusSchema,
   type ActivityStatus,
-  TrackerAuthorSchema,
-  TrackerEventKindSchema,
 } from '@overture-os/contracts';
-import { and, desc, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { trackerTaskEvents, trackerTasks } from '../schema';
 
 const ACTIVITY_COLUMNS = {
   id: trackerTasks.id,
   title: trackerTasks.title,
-  goal: trackerTasks.description,
+  goal: trackerTasks.instruction,
   status: sql<ActivityStatus>`${trackerTasks.status}`,
+  nextRunAt: trackerTasks.nextRunAt,
   updatedAt: trackerTasks.updatedAt,
 };
 
@@ -22,14 +23,22 @@ export type ActivityRow = {
   readonly title: string;
   readonly goal: string;
   readonly status: ActivityStatus;
+  /** Its next run; null while it is paused and when none is ahead. */
+  readonly nextRunAt: Date | null;
   readonly updatedAt: Date;
 };
 
-/** An activity with the text of its last entry, written at `updatedAt`, and the addresses all its entries link to. */
-export type ActivityListRow = ActivityRow & {
-  readonly lastEntry: string;
-  readonly links: readonly string[];
-};
+/** An activity with its time, the text of its last entry and the addresses all its entries link to. */
+export type ActivityListRow = ActivityRow &
+  Readonly<
+    Pick<
+      typeof trackerTasks.$inferSelect,
+      'rule' | 'timeZone' | 'endsOn' | 'paused'
+    >
+  > & {
+    readonly lastEntry: string;
+    readonly links: readonly string[];
+  };
 
 export type ActivityEntryRow = {
   readonly id: string;
@@ -58,7 +67,7 @@ const OPEN = [in_progress, needs_decision];
 /**
  * Drizzle queries of the assistant's activities and their progress entries, which are rows of `tracker_tasks` and
  * `tracker_task_events` led by the assistant. Every read and write is under the activity's owner. A row is written with
- * an entry in one transaction, so its `updated_at` is the time of the last entry.
+ * an entry in one transaction; a run of the activity and its answer raise `updated_at` too.
  */
 export class AssistantActivitiesRepository {
   constructor(private readonly db: Db) {}
@@ -76,7 +85,7 @@ export class AssistantActivitiesRepository {
         ownerId: row.ownerId,
         ledBy: 'assistant',
         title: row.title,
-        description: row.goal,
+        instruction: row.goal,
         status: row.status,
       })
       .returning(ACTIVITY_COLUMNS);
@@ -97,7 +106,7 @@ export class AssistantActivitiesRepository {
       .update(trackerTasks)
       .set({
         title: change.title,
-        description: change.goal,
+        instruction: change.goal,
         status: change.status,
         updatedAt: sql`now()`,
       })
@@ -157,7 +166,7 @@ export class AssistantActivitiesRepository {
     return this.db.client
       .select({
         id: trackerTaskEvents.id,
-        text: sql<string>`${trackerTaskEvents.text}`,
+        text: trackerTaskEvents.text,
         status: sql<ActivityStatus | null>`${trackerTaskEvents.status}`,
         links: trackerTaskEvents.links,
         createdAt: trackerTaskEvents.createdAt,
@@ -174,8 +183,6 @@ export class AssistantActivitiesRepository {
   ): Promise<void> {
     await this.db.client.insert(trackerTaskEvents).values({
       taskId,
-      kind: TrackerEventKindSchema.enum.progress,
-      author: TrackerAuthorSchema.enum.agent,
       text,
       status,
       links: [...links],
@@ -186,7 +193,7 @@ export class AssistantActivitiesRepository {
 
   private listRows(where: SQL | undefined) {
     const last = this.db.client
-      .select({ text: sql<string>`${trackerTaskEvents.text}`.as('text') })
+      .select({ text: trackerTaskEvents.text })
       .from(trackerTaskEvents)
       .where(eq(trackerTaskEvents.taskId, trackerTasks.id))
       .orderBy(desc(trackerTaskEvents.createdAt))
@@ -195,6 +202,10 @@ export class AssistantActivitiesRepository {
     return this.db.client
       .select({
         ...ACTIVITY_COLUMNS,
+        rule: trackerTasks.rule,
+        timeZone: trackerTasks.timeZone,
+        endsOn: trackerTasks.endsOn,
+        paused: trackerTasks.paused,
         lastEntry: last.text,
         links: sql<
           string[]

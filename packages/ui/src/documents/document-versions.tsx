@@ -1,34 +1,37 @@
 'use client';
 
-import { Button } from '../button';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { useLogger } from '../app-platform';
-import { useShellServices } from '../lib/shell/shell-services';
 import { ArrowLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import {
   ThreadsErrorCodeSchema,
   type DocumentVersionSummary,
   type DocumentVersionsView,
 } from '@overture-os/contracts';
+
+import { useLogger } from '../app-platform';
+import { Button } from '../button';
+import { useShellServices } from '../lib/shell/shell-services';
+import { TabError } from '../panel-read';
+import { TabLoading } from '../tab-state';
+import { useResource } from '../use-resource';
+
+import { isAccessLost, isReadOnly } from './document-access';
+import { useReloadDocument, useRetryRead } from './document-parts';
+import { diffTextLines } from './line-diff';
+import { TextDiff } from './text-diff';
 import {
   CurrentVersionBadge,
   VersionLine,
   VersionList,
   VersionListSkeleton,
 } from './version-history';
-import { diffTextLines } from './line-diff';
-import { TextDiff } from './text-diff';
-import { useReloadDocument, useRetryRead } from './document-parts';
-import { isAccessLost, isReadOnly } from './document-access';
-import {
-  describeApiError,
-  isApiRequestError,
-  type EditableDocument,
-} from '@overture-os/client';
-import { TabError } from '../panel-read';
-import { TabLoading } from '../tab-state';
-import { useResource } from '../use-resource';
 
 const REVERT_EVENT = '[web-feed] document revert';
 
@@ -58,7 +61,7 @@ export function useVersionAuthor(): (
 
 type VersionDescription = { kind: string; who: string; at: string };
 
-/** The version line's texts (MC-7); a `reverted` version names the time of the version it brought back. */
+/** The version line's texts; a `reverted` version names the time of the version it brought back. */
 function useDescribeVersion(
   list: DocumentVersionsView,
 ): (version: DocumentVersionSummary) => VersionDescription {
@@ -92,9 +95,8 @@ function restoredFrom(
 }
 
 /**
- * The views «Versions» and «Version» of a document tab (document-coediting DE-07, version-history.md, variant
- * «Документ»; design-web.md Flow 4). The list is read here, once for both views, and again on every live change of
- * the conversation, so a new version appears on top in place.
+ * The views «Versions» and «Version» of a document tab. The list is read here, once for both views, and again on every
+ * live change of the conversation, so a new version appears on top in place.
  */
 export function DocumentHistory({
   liveThreadId,
@@ -272,7 +274,7 @@ function VersionRow({
   );
 }
 
-/** «Changes · Text»: two `sm` buttons with `aria-pressed`, one pressed (version-history.md, «Документ»). */
+/** «Changes · Text»: two `sm` buttons with `aria-pressed`, one pressed. */
 function VersionModeSwitch({
   mode,
   onMode,
@@ -301,12 +303,11 @@ function VersionModeSwitch({
 }
 
 /**
- * The view «Version» (version-history.md, «Документ»; chat-elements EL-15): the version line as its heading, versions
- * N and N−1 read at once — versions only grow by one, so the previous is N−1 (immutable-versions.md) — and «Changes»,
- * the comparison with the previous version, or «Text», the text drawn as in the tab; version 1 and a comparison past
- * the limit show the text, the latter with MC-12. «Restore this version» under it, except on the current version and
- * on a read-only document (DC-6). A restore sends the version on screen as the expected one (KD-4); a conflict or any
- * failure is MC-7 under the text, the button available again.
+ * The view «Version»: the version line as its heading, versions N and N−1 read at once — versions only grow by one, so
+ * the previous is N−1 — and «Changes», the comparison with the previous version, or «Text», the text drawn as in the
+ * tab; version 1 and a comparison past the limit show the text, the latter with a note. «Restore this version» under
+ * it, except on the current version and on a read-only document. A restore sends the version on screen as the expected
+ * one; a conflict or any failure is reported under the text, the button available again.
  */
 function VersionView({
   document,

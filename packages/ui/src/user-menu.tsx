@@ -1,15 +1,18 @@
 'use client';
-import type { ReactNode } from 'react';
+
 import { Avatar } from '@base-ui/react/avatar';
 import { LogOutIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { CurrentUser } from '@overture-os/contracts';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuTrigger,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from './dropdown-menu';
 import { Skeleton } from './skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';

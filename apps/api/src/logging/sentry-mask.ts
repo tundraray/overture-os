@@ -8,7 +8,7 @@ interface EventWithExceptions {
 /**
  * `beforeSend` of Sentry: an error the SDK captures by itself (unhandled, uncaught) does not pass the
  * logger, so its exception texts lose a failed query's bound values and every remembered secret here,
- * as the logger does (design-core.md, KD-7).
+ * as the logger does.
  */
 export function maskSentryEvent<T extends EventWithExceptions>(event: T): T {
   for (const exception of event.exception?.values ?? []) {

@@ -1,7 +1,7 @@
 import {
   readRunProfile,
-  type TrainingReader,
   versionSkills,
+  type TrainingReader,
 } from '@overture-os/agents';
 import {
   DeepAgentContentSchema,

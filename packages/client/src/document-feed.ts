@@ -1,9 +1,11 @@
+import { parsePartialJsonObject } from 'assistant-stream/utils';
+
 import {
   NOTEPAD_APPEND_TOOL,
   parseDocumentLine,
   type HistoryEntry,
 } from '@overture-os/contracts';
-import { parsePartialJsonObject } from 'assistant-stream/utils';
+
 import type { Draft } from './draft';
 import { stringField } from './tool-progress';
 

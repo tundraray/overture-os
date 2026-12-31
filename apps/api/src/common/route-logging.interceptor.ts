@@ -1,15 +1,18 @@
 import {
-  type CallHandler,
-  type ExecutionContext,
   HttpException,
   Inject,
   Injectable,
   InternalServerErrorException,
-  type NestInterceptor,
   SetMetadata,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
 } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
 import { PATH_METADATA, SSE_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
+import { catchError, tap, throwError, type Observable } from 'rxjs';
+import type { z } from 'zod';
+
 import { AgentsError, type StartRefusalDetail } from '@overture-os/agents';
 import { LOGGER, type LogFields, type Logger } from '@overture-os/common';
 import type {
@@ -17,9 +20,9 @@ import type {
   ThreadsErrorCode,
 } from '@overture-os/contracts';
 import { RuntimeError } from '@overture-os/runtime';
-import { catchError, type Observable, tap, throwError } from 'rxjs';
-import type { z } from 'zod';
+
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { httpError, httpErrorWith } from './api-error';
 
 const ROUTE_REQUEST = 'route_request';
@@ -83,7 +86,7 @@ function codeOf(
 ): ThreadsErrorCode | undefined {
   if (error instanceof AgentsError) {
     switch (error.code) {
-      // A tree deleted mid-read of a conversation is the conversation missing (Flow 6).
+      // A tree deleted mid-read of a conversation is the conversation missing.
       case 'AGENT_NOT_FOUND':
         return notFound;
       case 'NOT_FINISHED':
@@ -110,7 +113,7 @@ function codeOf(
 }
 
 /**
- * 409 START_REFUSED of the first message and of a restart (design-runtime.md, Error handling): the
+ * 409 START_REFUSED of the first message and of a restart (Error handling): the
  * reason — a model refusal, `model_not_configured` or a provider refusal (`provider_missing`,
  * `provider_disabled`, `provider_key_missing`) — and the refused model, `null` on
  * `record_unavailable` and `model_not_configured`.
@@ -153,13 +156,13 @@ function routeOf(context: ExecutionContext, method: string): string {
     Reflect.getMetadata(PATH_METADATA, context.getHandler()) as unknown,
   ]
     .flatMap((path) => (typeof path === 'string' ? [path] : []))
-    .map((path) => path.replace(/^\/+|\/+$/g, ''))
+    .map((path) => path.replaceAll(/^\/+|\/+$/g, ''))
     .filter((path) => path !== '');
   return `${method} /${paths.join('/')}`;
 }
 
 /**
- * One log record per request of every controller (logging.md): the route, the user, the path's parameters, the
+ * One log record per request of every controller: the route, the user, the path's parameters, the
  * fields of `@RouteRequest`, the outcome with the fields of `@RouteOutcome`, `durationMs`. An SSE stream (`@Sse()`)
  * and a `@NoRouteLog()` route pass straight through: the stream logs its own connect and disconnect. An answer below 500 is `info` with its `status` and
  * `errorCode`; anything else is `error` with the `status` and the original error in `error`. On a route marked

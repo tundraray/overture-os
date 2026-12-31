@@ -1,7 +1,9 @@
-import { createLogger } from '@overture-os/common';
 import { describe, expect, it } from 'vitest';
 
+import { createLogger } from '@overture-os/common';
+
 import type { OutsideAgentTool, ToolCaller } from '../tools/tool';
+
 import { createTrainerTools } from './trainer-tools';
 
 /** A UUID numbered `n`. */

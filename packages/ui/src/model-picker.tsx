@@ -1,6 +1,5 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
 import {
   ArrowLeftIcon,
   BrainIcon,
@@ -9,14 +8,8 @@ import {
   InfoIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import {
-  ModelReasoningLevelSchema,
-  sentReasoningLevel,
-  type ModelChoice,
-  type MyModels,
-  type ReasoningLevel,
-} from '@overture-os/contracts';
 
 import {
   choiceFor,
@@ -26,12 +19,15 @@ import {
   modelMenu,
   type MenuModel,
 } from '@overture-os/client';
+import {
+  ModelReasoningLevelSchema,
+  sentReasoningLevel,
+  type ModelChoice,
+  type MyModels,
+  type ReasoningLevel,
+} from '@overture-os/contracts';
+
 import { Button } from './button';
-import { cn } from './utils';
-import { MenuCheckItem, ModelMenuList } from './model-list';
-import type { ModelListRow } from './model-list-view';
-import { StateBadge } from './state-badge';
-import { Skeleton } from './skeleton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,12 +38,18 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { MenuCheckItem, ModelMenuList } from './model-list';
+import type { ModelListRow } from './model-list-view';
+import { Skeleton } from './skeleton';
+import { StateBadge } from './state-badge';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from './tooltip';
+import { cn } from './utils';
+
 /** The button: ghost, 32 px (40 px under a finger), radius md, 8 px sides, UI text 13 px (model-picker.md, item 1). */
 export const MODEL_BUTTON =
   'h-8 min-w-0 shrink gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
@@ -107,7 +109,7 @@ export function ChatModelMenu({
   const models = list.data?.models;
   const known = models ?? [];
   const startModel = list.data?.startModel ?? null;
-  // A new conversation shows its start model on that model's recommended level (model-catalogue KD-2).
+  // A new conversation shows its start model on that model's recommended level.
   const current =
     value ??
     (fresh && startModel !== null ? choiceFor(known, startModel, 'off') : null);
@@ -119,13 +121,13 @@ export function ChatModelMenu({
 
   const row = known.find((model) => model.model === current?.model);
   // A model outside the list or one that does not work now is "not working"; a new conversation without a start model
-  // reads the same, named «Conversation model» (KD-1). Without the list nothing is known to be down.
+  // reads the same, named «Conversation model». Without the list nothing is known to be down.
   const down =
     models !== undefined && (row === undefined || menuReason(row) !== null);
   const name =
     current === null ? t('label') : (row?.name ?? formatModel(current.model));
   const levels = row?.reasoningLevels ?? [];
-  // The level the call goes on, never `off` for a reasoning model (model-catalogue KD-2, «Глубины беседы нет у модели»).
+  // The level the call goes on, never `off` for a reasoning model.
   const level =
     current === null ? 'off' : sentReasoningLevel(current.reasoning, levels);
   const levelWord = level === 'off' ? null : t(`levelWords.${level}`);
@@ -143,8 +145,8 @@ export function ChatModelMenu({
     </>
   );
 
-  // «Nothing to choose»: no chevron, no menu; the hint says why (MC-2).
-  if (models !== undefined && models.length === 0)
+  // «Nothing to choose»: no chevron, no menu; the hint says why.
+  if (models?.length === 0)
     return (
       <TooltipProvider>
         <Tooltip>
@@ -188,9 +190,9 @@ export function ChatModelMenu({
       detail: null,
       unavailable: t('off'),
     });
-  const inOthers = !listOnTop
-    ? menu.others.find((entry) => entry.model.model === current?.model)
-    : undefined;
+  const inOthers = listOnTop
+    ? undefined
+    : menu.others.find((entry) => entry.model.model === current?.model);
 
   async function choose(
     choice: ModelChoice,
@@ -244,11 +246,11 @@ export function ChatModelMenu({
       selected={current?.model ?? null}
       onSelect={(model) => pickModel(model, part)}
       state={
-        models !== undefined
-          ? 'ready'
-          : list.status === 'error'
+        models === undefined
+          ? list.status === 'error'
             ? 'error'
             : 'loading'
+          : 'ready'
       }
       onRetry={list.reload}
       pending={pendingModel}
@@ -293,7 +295,7 @@ export function ChatModelMenu({
       <DropdownMenuContent
         side="top"
         align="end"
-        // Below 768 px a submenu takes the sheet's place: the menu's own sheet hides while one is open (KD-2).
+        // Below 768 px a submenu takes the sheet's place: the menu's own sheet hides while one is open.
         className="w-80 max-w-[calc(100vw-2rem)] max-md:has-data-popup-open:invisible"
         aria-describedby={describedBy === '' ? undefined : describedBy}
       >

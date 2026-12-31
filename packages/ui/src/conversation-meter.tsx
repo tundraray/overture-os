@@ -1,15 +1,17 @@
 'use client';
 
-import { useState, type FC } from 'react';
 import { TriangleAlertIcon } from 'lucide-react';
+import { useState, type FC } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { ConversationView } from '@overture-os/contracts';
+
 import { formatModel } from '@overture-os/client';
+import type { ConversationView } from '@overture-os/contracts';
+
 import { Button } from './button';
-import { cn } from './utils';
+import type { Formatter } from './formats';
 import { HoverCard } from './popover';
 import { Skeleton } from './skeleton';
-import type { Formatter } from './formats';
+import { cn } from './utils';
 
 /** From this share of the compaction threshold the ring and the bar turn to warning (conversation-meter.md). */
 const SOON_SHARE = 0.8;
@@ -20,7 +22,7 @@ const BUTTON =
 
 type Chat = ConversationView['chat'];
 
-/** The history's fill: none yet, compacted with no call since, or a share of the threshold (chat-elements KD-3). */
+/** The history's fill: none yet, compacted with no call since, or a share of the threshold. */
 type Fill =
   | { kind: 'empty' }
   | { kind: 'compacted' }

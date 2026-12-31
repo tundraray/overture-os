@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+
 import { identityRoleMembers, identityRoles } from '../schema';
 
 /** A column written with its table name: drizzle drops it in a query over one table, and the subquery below needs it. */
@@ -19,9 +20,9 @@ const roleFlag = (column: string) => sql<boolean>`exists (
  */
 export const IS_ADMIN = sql<boolean>`(${col('identity_users', 'is_admin')} or ${roleFlag('is_admin')})`;
 
-/** The two training rights of the user row: only a role gives them, there is no personal mark (KD-8). */
+/** The two training rights of the user row: only a role gives them, there is no personal mark. */
 export const TRAIN_OWN = roleFlag('train_own');
 export const TRAIN_ANY = roleFlag('train_any');
 
-/** The right to lead plugins: only a role gives it (plugins KD-7). */
+/** The right to lead plugins: only a role gives it. */
 export const MANAGE_PLUGINS = roleFlag('manage_plugins');

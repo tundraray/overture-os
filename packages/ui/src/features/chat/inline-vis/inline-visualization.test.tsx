@@ -1,24 +1,18 @@
-// theming / inline-vis - the host side of a visualization's messages (RTL, the block drawn by the real MarkdownText).
-// Design Doc: docs/features/theming/design-inline-vis.md v1.3 (KD-6, KD-9; Security Considerations, Input Validation).
-//
-// jsdom runs neither the frame's sandbox nor its policy nor its scripts: those were measured in a real browser. Here the
-// frame is only a window whose messages the test dispatches with the right `source`.
-// Not tested here: which schemes `linkPolicy` calls unsafe one by one (markdown-policy.test.ts), the frame document
-// (frame-document.test.ts), the fence rule (fence.test.ts).
-
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+
+import { ShellServicesContext } from '../../../lib/shell/shell-services';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
   within,
-  createTestShellServices,
 } from '../../../test-support';
 import { MarkdownText } from '../content/markdown-text';
-import { ShellServicesContext } from '../../../lib/shell/shell-services';
+
 import { visualizationLanguages } from './inline-visualization';
 
 const ADDRESS = 'https://evil.example/collect?thread=secret-notes';
@@ -30,8 +24,8 @@ function post(source: Window | null, data: unknown): void {
   });
 }
 
-describe('inline visualization — messages of the frame (KD-6, KD-9)', () => {
-  // AC-10.x, Security Considerations. Catches: an address opened without the user's confirmation (the page sends
+describe('inline visualization — messages of the frame', () => {
+  // x, Security Considerations. Catches: an address opened without the user's confirmation (the page sends
   //   the message by itself and carries conversation data out in the address); a dialog for `javascript:` / `data:` /
   //   `file:`; a message of another window (any page script, another block's frame) treated as this frame's; an
   //   address drawn as a link the user can follow past the dialog.
@@ -92,8 +86,8 @@ describe('inline visualization — messages of the frame (KD-6, KD-9)', () => {
   });
 });
 
-describe('inline visualization — the answer’s status (chat-elements KD-7)', () => {
-  // AC-11.1, AC-11.2, Invariant 4. Catches: the block reading no status from the markdown's container, so a fence still
+describe('inline visualization — the answer’s status', () => {
+  // 2, Invariant 4. Catches: the block reading no status from the markdown's container, so a fence still
   //   written shows its raw code instead of the status line, or a cut-off fence keeps the status line for ever.
   it.each([
     { running: true, statusLine: true },

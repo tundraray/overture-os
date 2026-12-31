@@ -1,26 +1,19 @@
-// agent-platform / chat - on-demand measurement of the conversation list, not part of any suite: timing-sensitive checks do not
-// gate a pull request. Run: `pnpm --filter api test:verify` against a test database only.
-// Design Doc: docs/features/agent-platform/design-chat.md, the list's performance budget (NFR-03). The rows are root sessions,
-// each created by the first message of a conversation.
-//
-// Method: 5 warm-up + 50 sequential requests, durations sorted ascending, p95 = durations[ceil(0.95 * n) - 1] =
-// durations[47] for n = 50. Local Postgres (`pnpm db:up`), a fresh user (`createUser`), one `createTestApp()` without runtime
-// workers, scripted model double; no network.
-
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   THREAD_PAGE_SIZE,
   ThreadListResponseSchema,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, type TestApp } from '../support/createTestApp';
+
 import { removeRunRows } from '../support/access';
+import { createTestApp, type TestApp } from '../support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from '../support/library';
 import { seedSuperAdmin } from '../support/session';
 
@@ -84,7 +77,7 @@ async function measureSequential(
 }
 
 describe('agent-platform / chat - conversation list performance (local Postgres)', () => {
-  // NFR-03: "The system shall answer GET /api/threads with p95 ≤ 300 ms at
+  // "The system shall answer GET /api/threads with p95 ≤ 300 ms at
   //   200 conversations of a user on a local Postgres."
   // Catches: a list that reads or sorts all of the owner's conversations per request instead of one keyset page
   //   over `agent_sessions_owner_page_idx`, pushing p95 over the budget.

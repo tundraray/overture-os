@@ -1,46 +1,49 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
-  signalChange,
   ConversationOperations,
   ShownMessages,
+  signalChange,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CLI_AGENT_TASK_TYPE,
+  toToolChoice,
   type DelayedMessage,
-  type SendRefusal,
   type DelayMessageRequest,
   type SendDelayedResponse,
-  toToolChoice,
+  type SendRefusal,
 } from '@overture-os/contracts';
 import {
   Db,
-  type DelayedMessageRow,
   DelayedMessagesRepository,
   RuntimeTasksRepository,
+  type DelayedMessageRow,
 } from '@overture-os/db';
 import {
   BackgroundPasses,
   CLOCK,
-  type Clock,
   inSavepoint,
   passDueRows,
+  type Clock,
 } from '@overture-os/runtime';
+
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { IdentityDirectory } from '../../identity/identity-directory';
 import { AgentControlService } from '../agent-control.service';
 import { CliAccessService } from '../cli/cli-access.service';
-import { SCHEDULE_PASS_BATCH, SCHEDULE_PASS_PERIOD_MS } from '../due-pass';
+import { DUE_PASS_BATCH, DUE_PASS_PERIOD_MS } from '../due-pass';
 import { refusalOf } from '../send-refusal';
 import { ConversationsService } from '../threads/conversations.service';
 import { ownedRoot } from '../threads/owned-root';
+
 import {
   claimSends,
-  type ClaimSource,
   shownDelayed,
   StoredDelayedMessageSchema,
+  type ClaimSource,
 } from './delayed-message';
-import { httpError } from '../../common/api-error';
 
 /** The owner and conversation a «send now» names: a row of another is as absent as a missing one. */
 interface ClaimOwner {
@@ -51,12 +54,11 @@ interface ClaimOwner {
 }
 
 /**
- * Delayed messages (composer-context design-server.md, C3 «api — отложенное сообщение», KD-6, KD-7, Flows 2, 3):
- * the row as the user composed it, the pass over due rows and the claim of one row (due-row-pass.md). A claim —
- * of the pass or of «send now» — holds the row, reads it again, sends the message through the chat's send without a
- * key in a savepoint (platform-send.md) and, in the same commit, deletes the row or writes the refusal on it, so a
- * message leaves at most once (Invariants 1, 2). Every change of a row tells the conversation's live streams
- * (`change` of kind `state`, DC-10). The log carries ids, the term, the refusal and the send's error — never a text.
+ * Delayed messages: the row as the user composed it, the pass over due rows and the claim of one row. A claim — of the
+ * pass or of «send now» — holds the row, reads it again, sends the message through the chat's send without a key in a
+ * savepoint and, in the same commit, deletes the row or writes the refusal on it, so a message leaves at most once.
+ * Every change of a row tells the conversation's live streams (`change` of kind `state`). The log carries ids, the
+ * term, the refusal and the send's error — never a text.
  */
 @Injectable()
 export class DelayedMessagesService implements OnModuleInit {
@@ -82,20 +84,21 @@ export class DelayedMessagesService implements OnModuleInit {
     this.logger = logger.child({ service: 'chat.delayed' });
   }
 
-  /** The pass runs in the runtime's loop with the schedules' period (KD-6, DC-7). */
+  /** The pass runs in the runtime's loop with the period of the passes over terms. */
   onModuleInit(): void {
     this.passes.register({
       name: 'delayed-messages',
-      periodMs: SCHEDULE_PASS_PERIOD_MS,
+      periodMs: DUE_PASS_PERIOD_MS,
       pass: () => this.pass(),
     });
   }
 
   /**
-   * POST /threads/:threadId/delayed (Flow 2): a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the
-   * conversation is the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and tools are checked as a send checks them. The
-   * row keeps the mentions' references and the open document or file without snapshots: the send at the term checks
-   * them and takes the snapshots. It keeps the computer it was written on too, whoever sends it later.
+   * POST /threads/:threadId/delayed: a term not after the runtime's clock is 400 `SEND_AT_PASSED`; the conversation is
+   * the owner's (404 `THREAD_NOT_FOUND`), one with a CLI takes no delayed message, and the files and tools are checked
+   * as a send checks them. The row keeps the mentions' references and the open document or file without snapshots: the
+   * send at the term checks them and takes the snapshots. It keeps the computer it was written on too, whoever sends it
+   * later.
    */
   async create(
     threadId: string,
@@ -149,7 +152,7 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * POST /threads/:threadId/delayed/:delayedId/send (Flow 3): the same claim from the request, a refused row too. A row
+   * POST /threads/:threadId/delayed/:delayedId/send: the same claim from the request, a refused row too. A row
    * that is missing or gone is 404 `DELAYED_NOT_FOUND`, a conversation the owner does not see 404 `THREAD_NOT_FOUND`.
    * A message to a CLI is refused as a new one would be, and its row stays as it was.
    */
@@ -194,13 +197,13 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * One pass (KD-6, AC-03.11): due rows without a refusal by term, a batch, each claimed in its own transaction, so a
+   * One pass: due rows without a refusal by term, a batch, each claimed in its own transaction, so a
    * failure of one is logged and leaves the rest due. `true` — the batch was full and some claim went through.
    */
   async pass(): Promise<boolean> {
     return passDueRows({
-      due: await this.rows.listDue(this.clock.now(), SCHEDULE_PASS_BATCH),
-      limit: SCHEDULE_PASS_BATCH,
+      due: await this.rows.listDue(this.clock.now(), DUE_PASS_BATCH),
+      limit: DUE_PASS_BATCH,
       claim: (row) => this.claim(row.id, 'pass'),
       fieldsOf: (row) => this.fieldsOf(row),
       logger: this.logger,
@@ -212,11 +215,10 @@ export class DelayedMessagesService implements OnModuleInit {
   }
 
   /**
-   * The claim of one row (due-row-pass.md): `hold` is the transaction's first write, then the rule decides on the row
-   * as it is now. The send goes from the user in a savepoint; a disabled user's message is not sent and is
-   * refused `not_accepted`, as a schedule's is. The same commit deletes the row or writes the
-   * refusal. `undefined` — nothing was sent (the row is gone, another's, or refused and claimed by the pass);
-   * otherwise the refusal, `null` when the message was accepted.
+   * The claim of one row: `hold` is the transaction's first write, then the rule decides on the row as it is now. The
+   * send goes from the user in a savepoint; a disabled user's message is not sent and is refused `not_accepted`, as a
+   * task's is. The same commit deletes the row or writes the refusal. `undefined` — nothing was sent (the row is
+   * gone, another's, or refused and claimed by the pass); otherwise the refusal, `null` when the message was accepted.
    */
   private claim(
     delayedId: string,

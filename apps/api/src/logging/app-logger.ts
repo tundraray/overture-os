@@ -1,19 +1,20 @@
 import * as Sentry from '@sentry/nestjs';
+
 import {
   consoleSink,
   createLogger,
   rememberSecret,
   sentrySink,
-  type LogLevel,
   type Logger,
+  type LogLevel,
 } from '@overture-os/common';
 
 const LOG_LEVELS: readonly LogLevel[] = ['debug', 'info', 'warn', 'error'];
 
 /**
- * Builds the one application logger: console and Sentry sinks, the settings' secrets redacted
- * (design-runtime.md, KD-6, Security «Sensitive Data Handling»). Model provider keys live in the
- * database; the process's secret memory redacts them (model-providers KD-7). An invalid `LOG_LEVEL`
+ * Builds the one application logger: console and Sentry sinks, the settings' secrets redacted. Model provider keys
+ * live in the
+ * database; the process's secret memory redacts them. An invalid `LOG_LEVEL`
  * stops the start.
  */
 export function createAppLogger(env: NodeJS.ProcessEnv): Logger {

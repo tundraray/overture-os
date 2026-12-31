@@ -4,12 +4,14 @@ import { FileTextIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
+
 import {
   openMaterialOf,
   tabKey,
   type OpenMaterial,
   type SeedTarget,
 } from '@overture-os/client';
+
 import { Chip } from '../../../chip';
 import { fileKindIcon } from '../../../conversation-file';
 import { isHeld } from '../../../documents/leave-guard';

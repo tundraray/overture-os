@@ -4,8 +4,8 @@ import {
   sameMentionRef,
   type AgentNode,
   type AgentStatus,
-  type ChatStatus,
   type BackgroundScript,
+  type ChatStatus,
   type ConversationView,
   type FileSummary,
   type HistoryEntry,
@@ -176,28 +176,25 @@ export function canForkThread(
   );
 }
 
-/** A user's own message sent from the composer: a task or a message of theirs that no schedule sent. */
+/** A user's own message sent from the composer: a task or a message of theirs that no task sent at its time. */
 export function isComposerMessage(
   custom: Record<string, unknown> | undefined,
 ): boolean {
   const kind = custom?.['kind'];
-  return (kind === 'task' || kind === 'user') && custom?.['schedule'] == null;
+  return (
+    (kind === 'task' || kind === 'user') && custom?.['trackerTaskId'] == null
+  );
 }
 
-/**
- * A message the arrow up and the star take — the user's own from the composer, with visible
- * text, and not the start message (`task`) of a conversation linked to a tracker task.
- */
-export function isOwnTextMessage(
-  message: { text: string; custom: Record<string, unknown> | undefined },
-  trackerTask: boolean,
-): boolean {
-  const { text, custom } = message;
-  return (
-    isComposerMessage(custom) &&
-    text.trim() !== '' &&
-    !(trackerTask && custom?.['kind'] === 'task')
-  );
+/** A message the arrow up and the star take: the user's own from the composer, with visible text. */
+export function isOwnTextMessage({
+  text,
+  custom,
+}: {
+  text: string;
+  custom: Record<string, unknown> | undefined;
+}): boolean {
+  return isComposerMessage(custom) && text.trim() !== '';
 }
 
 export const FEED_PART = {

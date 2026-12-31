@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { Logger } from '@overture-os/common';
-import { RuntimeModelCallsRepository } from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
+import type { ModelCallPurpose, ModelPrice } from '@overture-os/contracts';
+import { RuntimeModelCallsRepository } from '@overture-os/db';
+
 import type { Clock } from '../clock';
 import { CLOCK, RUNTIME_LOGGER } from '../runtime.tokens';
-import type { ModelCallPurpose, ModelPrice } from '@overture-os/contracts';
-import { type CallUsage, callCostUsd } from './model-cost';
+
+import { callCostUsd, type CallUsage } from './model-cost';
 import { monthWindowUtc } from './month';
 
 /** One finished model call as the caller reports it. */
@@ -16,7 +19,7 @@ export interface ModelCallRecord {
   taskId?: string;
   /** `<provider/model>`, an id of the model catalogue. */
   model: string;
-  /** The model's price that came with the access verdict for this call (ADR-0015). */
+  /** The model's price that came with the access verdict for this call. */
   price: ModelPrice;
   usage: CallUsage;
   purpose: ModelCallPurpose;
@@ -34,8 +37,8 @@ export interface MonthSpend {
 }
 
 /**
- * The token ledger (design-runtime.md, KD-5, Invariant 8): one row per finished model call, priced
- * at the price the call carries (ADR-0015: the runtime keeps no price table). It only records —
+ * The token ledger (Invariant 8): one row per finished model call, priced
+ * at the price the call carries (the runtime keeps no price table). It only records —
  * nothing is reserved or refused for budget. A row is written by its own short statement outside
  * fencing, since the money is spent even when the step is lost, and rows outlive the deletion of
  * their task tree.

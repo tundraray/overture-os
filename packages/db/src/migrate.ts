@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+
 import {
   assertNoPendingMigrations,
   MIGRATIONS_FOLDER,
@@ -12,7 +13,7 @@ import {
 const MIGRATION_LOCK_KEY = 4_200_310_031;
 
 /**
- * The only way migrations are applied (ADR-0003): a dedicated connection holding a session
+ * The only way migrations are applied: a dedicated connection holding a session
  * advisory lock runs the drizzle migrator (all pending files in one transaction, journal in
  * schema `app`), then verifies that no file is left pending — the migrator silently skips a file
  * timestamped before the last applied one. Closing the connection releases the lock.

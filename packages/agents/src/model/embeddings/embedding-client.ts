@@ -1,10 +1,10 @@
 import {
-  type EmbeddingInputType,
   providerAdapter,
+  type EmbeddingInputType,
 } from '../providers/adapters';
 import type { ProviderConnection } from '../providers/provider-registry';
 
-/** One provider request takes at most this long (design-core.md, Contract `Agents.embeddings.embed`). */
+/** One provider request takes at most this long. */
 const EMBEDDING_REQUEST_TIMEOUT_MS = 30_000;
 
 /** One batch of texts for the provider; the connection carries the key — never log it. */
@@ -27,7 +27,7 @@ export interface EmbeddingBatch {
 }
 
 /**
- * The seam of the embeddings (design-core.md KD-6): the real one calls the provider through the adapter of
+ * The seam of the embeddings: the real one calls the provider through the adapter of
  * its kind, a test passes `createScriptedEmbeddings()`. A provider rejection rejects as the AI SDK gives it
  * (`AI_APICallError`); the request's own timeout rejects with `EmbeddingTimeoutError`.
  */

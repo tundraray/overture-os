@@ -1,12 +1,14 @@
-import {
-  type SessionTaskStatus,
-  SessionTaskStatusSchema,
-} from '@overture-os/contracts';
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+
+import {
+  SessionTaskStatusSchema,
+  type SessionTaskStatus,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, conversationTasks } from '../schema';
 
-/** A task of a session's list (deep-agents design-task-list.md, Data Model). */
+/** A task of a session's list. */
 export interface SessionTask {
   /** Its number in the session, from 1; never given again. */
   readonly number: number;
@@ -24,7 +26,8 @@ export interface SessionTasksWrite {
 }
 
 /**
- * Drizzle queries of `conversation_tasks` and `conversations.last_task_number` (KD-1, KD-3). Only the steps of the session write them, one at
+ * Drizzle queries of `conversation_tasks` and `conversations.last_task_number`. Only the steps of the session write
+ * them, one at
  * a time and in the step's commit, so the list changes together with the `tool_result` of the call that
  * changed it. No method opens a transaction.
  */

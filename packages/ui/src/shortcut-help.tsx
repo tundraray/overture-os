@@ -1,5 +1,7 @@
 'use client';
-import { cn } from './utils';
+
+import { useTranslations } from 'use-intl';
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './dialog';
 import { KeyPlate } from './key-plate';
 import {
@@ -8,8 +10,9 @@ import {
   type Shortcut,
 } from './keyboard-shortcuts';
 import { useApplePlatform } from './shell-shortcuts';
-import { useTranslations } from 'use-intl';
-/** The spoken word of a modifier plaque (MC-13); a key that is not a modifier is read as it shows. */
+import { cn } from './utils';
+
+/** The spoken word of a modifier plaque; a key that is not a modifier is read as it shows. */
 const SPOKEN_KEYS = {
   Ctrl: 'ctrl',
   Alt: 'alt',
@@ -54,7 +57,7 @@ export function ShortcutKeys({
 }
 
 /**
- * HO-13: the "Keyboard shortcuts" window (shortcut-keys.md, «Окно»), its rows built from the shortcut table in the
+ * the "Keyboard shortcuts" window (shortcut-keys.md, «Окно»), its rows built from the shortcut table in the
  * groups «Everywhere» and «In a conversation». Below 768 px the dialog is a bottom sheet; focus starts on «✕», its one
  * tabbable element, and goes back where it was when the window closes.
  */

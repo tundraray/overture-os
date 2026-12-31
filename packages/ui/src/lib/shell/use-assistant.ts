@@ -2,12 +2,14 @@
 
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { CurrentUser } from '@overture-os/contracts';
+
 import {
   conversationName,
   type NamedAssistant,
   type SeedTarget,
 } from '@overture-os/client';
+import type { CurrentUser } from '@overture-os/contracts';
+
 import { useShellServices } from './shell-services';
 
 /** The assistant of the user's record; `defaultName` stands where the user gave it none. */

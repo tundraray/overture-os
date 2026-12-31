@@ -1,17 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger, rememberSecret } from '@overture-os/common';
+
 import {
   assistantNameOf,
   ConversationOperations,
   type RootSession,
 } from '@overture-os/agents';
+import { LOGGER, rememberSecret, type Logger } from '@overture-os/common';
 import {
   ASSISTANT_TASK_TYPE,
-  type Language,
   levelAllows,
   levelAllowsNotice,
   NotificationLevelSchema,
   type AttentionEvent,
+  type Language,
   type Notice,
   type PushKey,
   type PushOutcome,
@@ -20,14 +21,16 @@ import {
   type WebPushKeys,
 } from '@overture-os/contracts';
 import {
-  type IdentityUserRow,
   IdentityUsersRepository,
   PushSubscriptionsRepository,
+  type IdentityUserRow,
   type PushSubscriptionRow,
 } from '@overture-os/db';
+
 import type { ApiTexts } from '../i18n/en';
 import { ASSISTANT_NAMES, TEXTS } from '../i18n/texts';
 import { SettingsService } from '../settings/settings.service';
+
 import { PushSender } from './push-sender';
 
 const WEB_PUSH_KEYS = 'web_push_keys';
@@ -54,19 +57,19 @@ function noticeTexts(
   texts: ApiTexts['push'],
 ): { title: string; body: string } {
   switch (notice.kind) {
-    case 'schedule_refused': {
-      const { lead, reasons } = texts.scheduleRefused;
+    case 'task_refused': {
+      const { lead, reasons } = texts.taskRefused;
       return { title: notice.name, body: `${lead} ${reasons[notice.refusal]}` };
     }
     case 'mcp_connection': {
-      const { server, event, schedules, moreSchedules } = notice;
+      const { server, event, tasks, moreTasks } = notice;
       const { title, body } = texts.mcpConnection[event];
       return {
         title: title(server),
         body:
-          schedules.length === 0
+          tasks.length === 0
             ? body
-            : `${body}\n${texts.mcpConnection.schedules(schedules, moreSchedules)}`,
+            : `${body}\n${texts.mcpConnection.tasks(tasks, moreTasks)}`,
       };
     }
   }
@@ -89,9 +92,9 @@ function pushServiceOf(endpoint: string): string {
 }
 
 /**
- * Push to the user's devices (attention-push design-server.md, C3): the platform's VAPID pair, the browsers'
- * subscriptions and the sends through `PushSender`. Every outcome is logged with the subscription's id and the push
- * service's host; the endpoint, the browser's keys and the private key never are (Security Considerations).
+ * Push to the user's devices: the platform's VAPID pair, the browsers' subscriptions and the sends through
+ * `PushSender`. Every outcome is logged with the subscription's id and the push service's host; the endpoint, the
+ * browser's keys and the private key never are.
  */
 @Injectable()
 export class PushService {
@@ -109,13 +112,13 @@ export class PushService {
     this.logger = logger.child({ service: 'push' });
   }
 
-  /** GET /api/push/key: the public key; the pair is created on the first call (KD-4, DC-4). */
+  /** GET /api/push/key: the public key; the pair is created on the first call. */
   async publicKey(): Promise<PushKey> {
     const { publicKey } = await this.keys();
     return { publicKey };
   }
 
-  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves (KD-2). */
+  /** PUT /api/push/subscription: the browser's row under the user; another user's endpoint moves. */
   async saveSubscription(
     userId: string,
     body: PushSubscriptionBody,
@@ -136,7 +139,7 @@ export class PushService {
   }
 
   /**
-   * POST /api/push/test (Flow 3): the test notification to the user's device of this endpoint, past streams and
+   * POST /api/push/test: the test notification to the user's device of this endpoint, past streams and
    * levels. Another user's endpoint answers `gone`, as a missing one; `gone` from the push service deletes the row.
    */
   async sendTest(userId: string, endpoint: string): Promise<PushOutcome> {
@@ -158,7 +161,7 @@ export class PushService {
   }
 
   /**
-   * An attention event of an owner without streams (KD-1, Flow 1): started and not awaited, so a slow push service
+   * An attention event of an owner without streams: started and not awaited, so a slow push service
    * holds nothing of the live hub. A failure is logged here in full and goes no further.
    */
   sendAttention(ownerId: string, attention: Attention): void {
@@ -173,9 +176,9 @@ export class PushService {
   }
 
   /**
-   * The order of design-server.md C3, stopping at the first "no": the owner's subscriptions, the conversation
-   * (`root` finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the
-   * payload in each subscription's language goes to all devices at once.
+   * The checks before a push, in order, stopping at the first "no": the owner's subscriptions, the conversation (`root`
+   * finds no deleted or foreign one), `levelAllows` by the conversation's and the user's level. Then the payload in
+   * each subscription's language goes to all devices at once.
    */
   private async deliverAttention(
     ownerId: string,
@@ -277,7 +280,7 @@ export class PushService {
 
   /**
    * One push through `PushSender`: `gone` deletes the row, and the outcome is logged with the subscription's id and
-   * the push service's host, never the endpoint (outbound-call.md: the caller logs).
+   * the push service's host, never the endpoint (the caller logs).
    */
   private async deliver({
     subscription,

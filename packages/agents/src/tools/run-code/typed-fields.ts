@@ -1,5 +1,6 @@
-import type { TypedField } from '@overture-os/contracts';
 import { z } from 'zod';
+
+import type { TypedField } from '@overture-os/contracts';
 
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 export type FieldValues = Record<string, JsonValue>;

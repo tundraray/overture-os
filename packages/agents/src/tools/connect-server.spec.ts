@@ -6,15 +6,15 @@ import {
 } from '@overture-os/contracts';
 
 import {
-  type ConnectDecision,
   connectMismatch,
   createConnectServerTool,
+  type ConnectDecision,
 } from './connect-server';
 import type { OutsideToolInput, ToolCaller } from './tool';
 
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
 
-// personal-token DC-3: a connection card takes `approve: false` always and `approve: true` only with a token on a
+// a connection card takes `approve: false` always and `approve: true` only with a token on a
 // `token` server; a token on an `oauth` card or a card of another kind is refused.
 // Catches: an approval without a token, or a token on a card that takes none, passing.
 describe('which decisions a card takes', () => {
@@ -119,7 +119,7 @@ it.each([
   );
 });
 
-// personal-token AC-42.7, UC-E2: where nobody decided — a training tree — the call is refused `unattended` and
+// 7, UC-E2: where nobody decided — a training tree — the call is refused `unattended` and
 // says the server stays unconnected.
 // Catches: a call without a decision reported as connected.
 it('connect_server without a decision is refused unattended', async () => {

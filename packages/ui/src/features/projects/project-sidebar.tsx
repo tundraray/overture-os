@@ -3,17 +3,20 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
+
 import {
   describeApiError,
   parseShellRoute,
   projectsApi,
 } from '@overture-os/client';
+
 import { useAppPath, useAppPlatform } from '../../app-platform';
 import {
   useMainViewState,
   usePlaceView,
 } from '../../lib/shell/main-view-state';
 import { useSidebar } from '../../sidebar';
+
 import { useConversationProject } from './use-conversation-project';
 
 /** The project the screen belongs to, `null` outside projects; `undefined` until an opening conversation tells it. */

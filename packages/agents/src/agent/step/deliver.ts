@@ -1,20 +1,21 @@
+import { z } from 'zod';
+
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   AgentMessageKindSchema,
+  AGENTS_QUESTION_CONFIRMATION,
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   ChildFinishedPayloadSchema,
-  MessageToolSchema,
+  ConversationNewsSchema,
   DocumentRefSchema,
-  RuntimeFailureReasonSchema,
   FileSummarySchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   MentionSchema,
   MessageContextSchema,
-  ScheduleMarkSchema,
-  type ConversationNews,
-  ConversationNewsSchema,
+  MessageToolSchema,
+  RuntimeFailureReasonSchema,
   threadPath,
+  type ChildFinishedPayload,
+  type ConversationNews,
 } from '@overture-os/contracts';
 import type {
   StepContext,
@@ -22,36 +23,36 @@ import type {
   Task,
   TaskEndHookInput,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { failureTextOf } from '../../tools/tool-runner';
-import { type ResumeMark, ResumeMarkSchema } from '../../session/resume';
-import type { NewHistoryEntry } from '../../session/history';
-import { scriptEndingOf } from '../../session/script-ending';
+import { envelope } from '../../model';
 import {
+  agentOwner,
   isQuestion,
   isScript,
+  ResumeMarkSchema,
   ScriptTaskInputSchema,
-} from '../../session/task-tree';
-import { envelope } from '../../model/provider-messages';
-import { takesChildReports } from '../../training/training-tree';
+  type NewHistoryEntry,
+  type ResumeMark,
+} from '../../session';
+import { failureTextOf, scriptEndingOf } from '../../tools';
+import { takesChildReports } from '../../training/mark';
 import type { BaseAgent } from '../base-agent';
-import { agentOwner } from '../agent-state';
+
 import { failedEvent } from './step-common';
 
-/** Payloads of the queue messages the package sends (plan Notes 3). */
+/** Payloads of the queue messages the package sends. */
 const MessagePayloadSchemas = {
   user_message: z.object({
     text: z.string(),
     /** What the user chose for the message, carried into its entry as it is. */
     tools: z.array(MessageToolSchema),
-    /** The schedule that sent the message (schedules KD-5). */
-    schedule: ScheduleMarkSchema.optional(),
+    /** The tracker task that sent the message at its time. */
+    trackerTaskId: z.string().optional(),
     /** The user's words, passed on by their personal assistant. */
     fromAssistant: z.literal(true).optional(),
-    /** The message's attachments, carried into its entry as they are (conversation-files KD-2). */
+    /** The message's attachments, carried into its entry as they are. */
     files: z.array(FileSummarySchema),
-    /** The message's mentions with their snapshots, carried into its entry as they are (composer-context KD-1). */
+    /** The message's mentions with their snapshots, carried into its entry as they are. */
     mentions: z.array(MentionSchema),
     /** What the user had open, carried into its entry as it is. */
     context: MessageContextSchema.nullable(),
@@ -62,7 +63,7 @@ const MessagePayloadSchemas = {
     text: z.string(),
     fromAgentId: z.string(),
   }),
-  /** A subagent waits for the user (turn-context KD-6): which one and what its first open card asks. */
+  /** A subagent waits for the user: which one and what its first open card asks. */
   child_waiting: z.object({
     agentId: z.string(),
     waitsFor: z.enum(['confirmation', 'answer', 'instructions']),
@@ -90,7 +91,7 @@ const WAITS_FOR_TEXT: Record<ChildWaitingPayload['waitsFor'], string> = {
   instructions: 'to decide on proposed instructions',
 };
 
-/** The text of the `notice` a parent gets when its subagent waits for the user (turn-context KD-6). */
+/** The text of the `notice` a parent gets when its subagent waits for the user. */
 function childWaitingText(
   { agentId, waitsFor }: ChildWaitingPayload,
   description: string,
@@ -116,7 +117,7 @@ function newsText({ conversationId, title, event }: ConversationNews): string {
 
 /**
  * The `complete` result of an agent: its last answer and, for a deep agent, its report document; `null` for
- * every other agent (self-learning design-notepad.md KD-4).
+ * every other agent.
  */
 const AgentResultSchema = z.object({
   report: z.string(),
@@ -210,8 +211,7 @@ async function childReport(
 
 /**
  * The `notice` of a background script's end: its title, its outcome and what a call's result would say, the script's
- * external changes included, in the data
- * envelope — a script's title and result are text a model or a server wrote.
+ * external changes included, in the data envelope — a script's title and result are text a model or a server wrote.
  */
 async function scriptNotice(
   agent: Pick<BaseAgent, 'scriptChanges'>,
@@ -249,19 +249,17 @@ async function scriptNotice(
 }
 
 /**
- * The history entries of the messages a step delivers, in queue order, each kind with its source tag
- * (design-agents.md): `user_message` of the user, `agent_message` with the
- * parent's `agentId`, and the runtime's `child_finished` as a `child_report` with the child's
- * description, tool call count, duration and the failure's text cut for the model (data-model
- * design-runtime.md). An `interrupt` writes nothing here: the step writes the
- * `interrupted` event (KD-3); nor does a `retry`, which only wakes a failed root to run its turn again (turn-context
- * KD-5); nor does a `compact`, the user's command the step carries out by compacting (context-compaction KD-9);
- * nor does the `child_finished` of a child whose `task` call this step closes
- * (`closedChildren`): the call's result already carries it; nor that of a question (KD-3): the tool step
- * reads the answer, and a stopped question has none. The end of a background script is a `notice` with its outcome,
- * not a report. A training's conversation takes no `child_report` (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what
- * it waits for. A `conversation_news` is a `notice` with the news. A question and a script have no session, so only a
- * child without one is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
+ * The history entries of the messages a step delivers, in queue order, each kind with its source tag: `user_message` of
+ * the user, `agent_message` with the parent's `agentId`, and the runtime's `child_finished` as a `child_report` with
+ * the child's description, tool call count, duration and the failure's text cut for the model. An `interrupt` writes
+ * nothing here: the step writes the `interrupted` event; nor does a `retry`, which only wakes a failed root to run its
+ * turn again; nor does a `compact`, the user's command the step carries out by compacting; nor does the
+ * `child_finished` of a child whose `task` call this step closes (`closedChildren`): the call's result already carries
+ * it; nor that of a question: the tool step reads the answer, and a stopped question has none. The end of a background
+ * script is a `notice` with its outcome, not a report. A training's conversation takes no `child_report`
+ * (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what it waits for. A
+ * `conversation_news` is a `notice` with the news. A question and a script have no session, so only a child without one
+ * is read from the runtime. Any other kind throws: the queue of an agent holds only these eight.
  */
 export async function entriesOf(
   agent: Pick<
@@ -289,7 +287,7 @@ export async function entriesOf(
       const {
         text,
         tools,
-        schedule,
+        trackerTaskId,
         fromAssistant,
         files,
         mentions,
@@ -301,9 +299,9 @@ export async function entriesOf(
         content: {
           text,
           tools,
-          schedule: schedule ?? null,
+          ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
-          // The time the message waited in the queue from (turn-context KD-1, AC-01.2).
+          // The time the message waited in the queue from.
           sentAt: message.createdAt.toISOString(),
           files,
           mentions,
@@ -321,16 +319,17 @@ export async function entriesOf(
       const notice = message.payload;
       if (closedChildren.has(notice.taskId)) continue;
       const child = children.get(notice.taskId);
-      if (child === undefined) {
-        const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
-        if (isQuestion(task)) continue;
-        if (isScript(task)) {
-          entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
-          continue;
-        }
+      const task =
+        child === undefined
+          ? await agent.tasks.get(notice.taskId, agentOwner(ctx))
+          : null;
+      if (task !== null && isQuestion(task)) continue;
+      if (task !== null && isScript(task)) {
+        entries.push(await scriptNotice(agent, ctx.taskId, task, notice));
+        continue;
       }
       if (!reports) continue;
-      // An agent child has its session from its creation (KD-8); a question and a script, which have none, were
+      // An agent child has its session from its creation; a question and a script, which have none, were
       // taken above; a child without a session would still be reported, without a description.
       entries.push(await childReport(agent, notice, child?.description ?? ''));
     } else if (message.kind === childWaiting) {
@@ -408,8 +407,8 @@ export async function hasOtherMessages(
 }
 
 /**
- * Whether the step's messages start a turn (DC-1, turn-context KD-2): a message of the user — a `user_message` —
- * the user's `retry` of a failed turn or news of a followed conversation; a `compact` starts none (context-compaction KD-9).
+ * Whether the step's messages start a turn: a message of the user — a `user_message` —
+ * the user's `retry` of a failed turn or news of a followed conversation; a `compact` starts none.
  */
 export function startsTurn(messages: readonly StepMessage[]): boolean {
   return messages.some(
@@ -430,7 +429,7 @@ export function onlyStoppedWork(messages: readonly StepMessage[]): boolean {
   );
 }
 
-/** The turn counter of a chat after the step's messages are delivered (DC-1): a turn's start resets it. */
+/** The turn counter of a chat after the step's messages are delivered: a turn's start resets it. */
 export function chatTurns(
   turns: number,
   messages: readonly StepMessage[],

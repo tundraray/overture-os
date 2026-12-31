@@ -1,20 +1,22 @@
 import { sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+
 import type { Db } from '../db';
 import {
   conversations,
-  USER_MESSAGE_KINDS,
-  messageStars,
   messages,
+  messageStars,
   messageText,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import { isOneOf } from '../schema/helpers';
+
 import { isStarredText } from './starred-text';
 
 const entry = alias(messages, 'entry');
 const place = alias(conversations, 'place');
 
-/** Queries of `message_stars` (composer-context design-server.md, KD-4). */
+/** Queries of `message_stars`. */
 export class MessageStarsRepository {
   constructor(private readonly db: Db) {}
 

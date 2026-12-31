@@ -1,5 +1,14 @@
 'use client';
 
+import { useId, useState, type ReactNode, type RefObject } from 'react';
+import { useTranslations } from 'use-intl';
+
+import {
+  INSTRUCTIONS_MAX_LENGTH,
+  SetPersonalInstructionsArgsSchema,
+  type DecisionRequest,
+} from '@overture-os/contracts';
+
 import { useLogger } from '../../../app-platform';
 import { ApprovalButton } from '../../../approval-card';
 import {
@@ -9,13 +18,6 @@ import {
   WaitingCard,
   type WaitingCardProps,
 } from '../../../card-parts';
-import { useId, useState, type RefObject, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import {
-  INSTRUCTIONS_MAX_LENGTH,
-  SetPersonalInstructionsArgsSchema,
-  type DecisionRequest,
-} from '@overture-os/contracts';
 import { Counter, textOverflow } from '../../../documents/form-parts';
 import { Textarea } from '../../../textarea';
 
@@ -24,9 +26,9 @@ type Pressed = 'save' | 'saveEdited' | 'reject';
 const REJECT: DecisionRequest = { approve: false };
 
 /**
- * PI-01 "How to work with me" (UXRD Screen 2, MC-6; design-web.md KD-8, Flow 4) in the waiting stack: the card of an
- * `identity.instructions` decision. Buttons and editing are the brief's; the body is the instruction field in its card
- * variant. How the save ended shows on the call's row in the feed.
+ * "How to work with me" in the waiting stack: the card of an `identity.instructions` decision. Buttons and editing are
+ * the brief's; the body is the instruction field in its card variant. How the save ended shows on the call's row in the
+ * feed.
  */
 export function InstructionsCard({ confirmation, onDecide }: WaitingCardProps) {
   const logger = useLogger();
@@ -203,8 +205,8 @@ type CardFieldProps = {
 };
 
 /**
- * The card variant (instruction-field.md, Variants): parts 3 and 4 inside the card of a personal instruction. The card
- * owns the draft, the buttons and the outcome; this draws the text or the field and the counter.
+ * The card variant of the instruction field, inside the card of a personal instruction. The card owns the draft, the
+ * buttons and the outcome; this draws the text or the field and the counter.
  */
 function InstructionCardField({
   limit,

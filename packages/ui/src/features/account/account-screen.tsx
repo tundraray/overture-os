@@ -3,10 +3,12 @@
 import { useEffect, useEffectEvent, useId } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { useAppPlatform } from '../../app-platform';
 import { focusShellTarget, focusTargetOf, settingsHeading } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { PageContainer } from '../../page-container';
+
 import { AssistantSection } from './assistant-section';
 import { ConnectionsSection } from './connections-section';
 import { LanguageSection } from './language-section';

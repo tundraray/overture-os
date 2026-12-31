@@ -1,11 +1,13 @@
-import type { ComponentType, ReactNode, Ref } from 'react';
 import type { Toolkit } from '@assistant-ui/react';
+import type { ComponentType, ReactNode, Ref } from 'react';
+
 import type { SeedTarget } from '@overture-os/client';
 import type { ConversationTraining } from '@overture-os/contracts';
+
 import type { DocumentParts } from '../../documents/document-parts';
 import type {
-  FeedWidgets,
   feedPartComponents,
+  FeedWidgets,
 } from '../../features/chat/feed/feed-widgets';
 
 export type TrainerFooterProps = {
@@ -34,7 +36,7 @@ export type SelfLearningFieldProps = {
 };
 
 export type AdminSidebarNavProps = {
-  /** The right is not known yet: skeleton rows stand in place of the sections (AD-01). */
+  /** The right is not known yet: skeleton rows stand in place of the sections. */
   loading: boolean;
   /** "Back to chat", the drawer's first stop. */
   backRef?: Ref<HTMLAnchorElement>;
@@ -65,7 +67,7 @@ export type ShellSlots = ShellSections & {
   SelfLearningField: ComponentType<SelfLearningFieldProps>;
   /** Documents: the chat's Markdown and comments. */
   document: DocumentParts;
-  /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, schedules', apps', tracker's. */
+  /** Chat: the feed widget registry, part and decision kind to its views — chat's, training's, apps', tracker's. */
   feedWidgets: FeedWidgets;
   /** Chat: the feed's `data-*` parts for assistant-ui, derived once from `feedWidgets`. */
   feedParts: ReturnType<typeof feedPartComponents>;

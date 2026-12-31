@@ -1,44 +1,13 @@
 'use client';
 
 import {
-  failedText,
-  useIsMobile,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  cn,
-  StateBadge,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Skeleton,
-  useFoundAnnouncement,
-  foldForMatch,
-  Checkbox,
-  AdminSelectField,
-  AdminTextField,
-  CAPTION,
-  FormError,
-  type AdminFormApi,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  type Resource,
-  fieldErrorText,
-  type FieldRuleKey,
-  type ModelValues,
-  useShellServices,
-} from '@overture-os/ui';
+  ChevronRightIcon,
+  LoaderCircle,
+  RotateCwIcon,
+  SearchIcon,
+  XIcon,
+} from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
 import {
   useEffect,
   useId,
@@ -47,14 +16,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import {
-  ChevronRightIcon,
-  LoaderCircle,
-  RotateCwIcon,
-  SearchIcon,
-  XIcon,
-} from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+
+import { describeApiError, isApiRequestError } from '@overture-os/client';
 import {
   PRICE_FIELDS,
   type ModelDefaults,
@@ -64,22 +27,60 @@ import {
   type ProviderModel,
   type ProviderModelsLoad,
 } from '@overture-os/contracts';
+import {
+  AdminSelectField,
+  AdminTextField,
+  Button,
+  CAPTION,
+  Checkbox,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  failedText,
+  fieldErrorText,
+  foldForMatch,
+  FormError,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Skeleton,
+  StateBadge,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  useFoundAnnouncement,
+  useIsMobile,
+  useShellServices,
+  type AdminFormApi,
+  type FieldRuleKey,
+  type ModelValues,
+  type Resource,
+} from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 import { useResource } from '@/hooks/use-resource';
-import { describeApiError, isApiRequestError } from '@overture-os/client';
-
 import { logger } from '@/lib/logger';
+
+import { notifyAdded } from './model-dialog';
 import {
   ChatModelFields,
   ChatPrices,
+  createBodyOf,
   EmbeddingPrice,
   LongContextPrices,
-  createBodyOf,
   modelValuesOf,
   setPurpose,
 } from './model-fields';
-import { notifyAdded } from './model-dialog';
 import { addRefusalOf, needsInput, reviewErrors } from './provider-models';
 
 const LOG_EVENT = 'admin: provider models';
@@ -102,9 +103,8 @@ type ProviderModelsDialogProps = {
 };
 
 /**
- * MK-02, MK-03 (KD-3): "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body
- * mounts with the window and goes with it, so each opening reads the provider's list anew and keeps no ticks or
- * edits (Invariant 1).
+ * "Load models" of a provider — the steps "Pick" and "Review" in one window. The window's body mounts with the window
+ * and goes with it, so each opening reads the provider's list anew and keeps no ticks or edits.
  */
 export function ProviderModelsDialog({
   open,
@@ -206,7 +206,7 @@ function ProviderModelsBody({
       return next;
     });
     setStep('review');
-    // UXRD Accessibility: the first empty required field drawn in a row, else "Add".
+    // Focus goes to the first empty required field drawn in a row, else "Add".
     focusNext.current = () =>
       document.querySelector<HTMLElement>(
         `[data-review="${idPrefix}"] [data-required-empty]`,
@@ -258,7 +258,7 @@ function ProviderModelsBody({
     };
   };
 
-  /** MC-3: "{model} has no “{field}”", the field named by its label in the dialog. */
+  /** "{model} has no “{field}”", the field named by its label in the dialog. */
   const fieldLabel = (key: string): string => {
     const labels: Record<string, string> = {
       name: t('dialog.name'),
@@ -452,7 +452,7 @@ type PickStepProps = {
   close: () => void;
 };
 
-/** MK-02: the provider's list with the filter, ticks, the counter and "Next". */
+/** The provider's list with the filter, ticks, the counter and "Next". */
 function PickStep({
   provider,
   list,
@@ -533,7 +533,7 @@ function PickStep({
   );
 }
 
-/** "Models loaded: {N}" once per answer of the provider (UXRD Accessibility); the outcome is logged here. */
+/** "Models loaded: {N}" once per answer of the provider; the outcome is logged here. */
 function useLoadedAnnouncement(loaded: ProviderModelsLoad | undefined): void {
   const { announcer } = useShellServices();
   useEffect(() => {
@@ -567,7 +567,7 @@ type PickTableProps = {
   onTicked: (ticked: ReadonlySet<string>) => void;
 };
 
-/** data-table, "Selection row": the states of the list (MK-02) and the ticks. */
+/** data-table, "Selection row": the states of the list and the ticks. */
 function PickTable({
   provider,
   list,
@@ -770,7 +770,7 @@ type ReviewTableProps = {
 const REVIEW_GRID =
   'grid grid-cols-[1.75rem_minmax(0,1fr)_1.75rem] items-start gap-2 md:grid-cols-[1.75rem_minmax(10rem,1fr)_8rem_repeat(4,5.5rem)_1.75rem]';
 
-/** data-table, "Edit row" (MK-03): one row per ticked model, the rest of its fields under it. */
+/** data-table, "Edit row": one row per ticked model, the rest of its fields under it. */
 function ReviewTable({
   rows,
   provider,

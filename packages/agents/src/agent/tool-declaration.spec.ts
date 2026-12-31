@@ -1,38 +1,36 @@
+import { z } from 'zod';
+
 import { createLogger } from '@overture-os/common';
 import {
-  type AgentVersion,
-  type DeepAgentContent,
   NOTEPAD_TOOLS,
   TASK_LIST_TOOLS,
+  type AgentVersion,
+  type DeepAgentContent,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../start/record-library';
 import {
+  Db,
   McpAccountsRepository,
   McpServersRepository,
   type Database,
-  Db,
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
-import { z } from 'zod';
 
+import { ChatAgent } from '../chat/chat-agent';
 import { DeepAgent } from '../deep/deep-agent';
-import { type DeepAgentVersion, subagentStart } from '../deep/deep-definition';
+import type { RunStart } from '../session/run-start';
 import type { Session } from '../session/sessions';
-import type { RunStart } from '../start/run-definition';
+import { subagentStart, type DeepAgentVersion } from '../start/deep-definition';
+import { type RecordHeader } from '../start/record-library';
 import { createConnectServerTool } from '../tools/connect-server';
 import type { AgentTool } from '../tools/tool';
 import { ToolRegistry } from '../tools/tool-registry';
+
 import { Agent } from './agent';
 import type { AgentTask, BaseAgent } from './base-agent';
-import { ChatAgent } from './chat-agent';
 import { startTools, toolsToLoad } from './rules/request-tools';
 import { catalogueSections } from './step/catalogue-sections';
 import { assembleTurnTools, stepToolsOf } from './step/turn-tools';
 
-// design-runtime.md KD-6, Invariant 4, UC-E6, AC-18.4 (rule): the root's tools — the runtime tool
-// `start_deep_agent` and a tool `apps/api` registers — go to a session without a parent only; a child agent, a subagent and a deep agent get
-// none of them. deep-agents design-task-list.md KD-2: every kind has the four task tools. tool-declaration.md: at the depth limit
-// an agent gets no start tool. The turn's tools are the three groups in order: runtime, own, external.
 const OWNER = 'user-1';
 const MODEL = 'anthropic/claude-haiku-5-5';
 const SILENT = createLogger({ sinks: [], minLevel: 'error' });
@@ -104,8 +102,6 @@ async function started(
   return agent;
 }
 const CHAT: AgentOf = (run) => started(new ChatAgent(), run);
-const TASK_CHAT: AgentOf = (run) =>
-  started(new ChatAgent(), run, { ...TASK, input: { trackerTask: true } });
 const AGENT: AgentOf = (run) => started(new Agent(), run);
 const AGENT_AT_LIMIT: AgentOf = (run) =>
   started(new Agent(), run, { ...TASK, depth: MAX_DEPTH });
@@ -231,7 +227,7 @@ async function toolsOf(agentOf: AgentOf, run: RunStart) {
 
 describe('the root alone gets the root tools; every kind has the task tools and, with no plugin on, load_tools', () => {
   it.each<[string, AgentOf, RunStart, readonly string[]]>([
-    // document-coediting KD-6: the chat gets the subagent's notepad, without the past documents.
+    // the chat gets the subagent's notepad, without the past documents.
     [
       "a conversation's root",
       CHAT,
@@ -250,30 +246,6 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'notepad_read',
         'notepad_list',
         'run_code',
-        'manage_task',
-        'list_records',
-        'load_tools',
-      ],
-    ],
-    // tracker-chat design-core.md KD-1: a tracker task's conversation reports with tracker_report and manages no task.
-    [
-      "a tracker task's conversation",
-      TASK_CHAT,
-      agentRun(),
-      [
-        'start_agent',
-        'list_agents',
-        'read_agent_history',
-        ...TASK_LIST_TOOLS,
-        'start_deep_agent',
-        'ask_user',
-        'notepad_create',
-        'notepad_append',
-        'notepad_replace',
-        'notepad_read',
-        'notepad_list',
-        'run_code',
-        'tracker_report',
         'list_records',
         'load_tools',
       ],
@@ -305,7 +277,7 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'load_tools',
       ],
     ],
-    // design-notepad.md KD-3: a subagent writes in its deep agent's notepad, without the past documents.
+    // a subagent writes in its deep agent's notepad, without the past documents.
     [
       'a subagent',
       AGENT,
@@ -322,7 +294,7 @@ describe('the root alone gets the root tools; every kind has the task tools and,
         'load_tools',
       ],
     ],
-    // deep-agents/design-task.md KD-6: a deep agent gives work only through task.
+    // a deep agent gives work only through task.
     [
       'a deep agent',
       DEEP,
@@ -353,12 +325,10 @@ function registryOfStubs() {
     },
   );
   registry.register(stubTool('list_records', true));
-  registry.register(stubTool('manage_task'));
-  registry.register(stubTool('tracker_report'));
   return registry;
 }
 
-// deep-agents/design-task.md AC-24.1, DC-6 — data of the version: the list fields exist only with the list form on.
+// data of the version: the list fields exist only with the list form on.
 describe("a deep agent's task follows its version", () => {
   async function taskOf(content: Partial<DeepAgentContent>) {
     const run = deepRun({ ...DEEP_CONTENT, ...content });

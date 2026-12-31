@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+
 import { IdentityModule } from '../identity/identity.module';
 import { LibraryModule } from '../library/library.module';
+
 import { ItemAccess } from './item-access';
 import { SpaceController } from './space.controller';
 import { SpaceService } from './space.service';

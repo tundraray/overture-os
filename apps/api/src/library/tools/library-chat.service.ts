@@ -1,16 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+
 import {
   DeepAgentContentSchema,
   isStartable,
-  pinnedRecordIds,
   LibraryRecordCardSchema,
+  pinnedRecordIds,
   type LibraryRecordCard,
   type RecordBody,
 } from '@overture-os/contracts';
+
 import { IdentityDirectory } from '../../identity/identity-directory';
-import { LibraryRecords } from '../records/library-records';
-import { LibrarySave } from '../records/library-save';
 import type {
   ChatChange,
   ChatContext,
@@ -26,6 +26,8 @@ import type {
   SaveRequest,
   SaveResult,
 } from '../library.types';
+import { LibraryRecords } from '../records/library-records';
+import { LibrarySave } from '../records/library-save';
 import { isPersonalOf, isSystem } from '../records/plugin-rules';
 import { chatRecordOf, type ChatRecord } from '../records/record-listing';
 import { hasHolders } from '../records/record-view';
@@ -69,10 +71,9 @@ const SYSTEM_CREATE_REFUSAL = chatRefused('admin_only', {
 });
 
 /**
- * The record a chat change may change (Invariant 4; plugins design-plugins.md; deep-agents KD-3): the user's own
+ * The record a chat change may change (Invariant 4): the user's own
  * record, and a system one for an administrator; missing or not seen is `not_found`, a system one for anyone else
- * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`
- * (design-library KD-10).
+ * `admin_only`, any other — a colleague's, a plugin's — `read_only`, the user's own one with holders — `shared`.
  */
 export function chatScope<
   Target extends Parameters<typeof isPersonalOf>[0] &
@@ -99,7 +100,7 @@ function saveScopeOf(record: LibraryRecord): 'system' | 'user' {
 }
 
 /**
- * The record with the fields the chat never sets (KD-2; agent-guidance KD-5): the skill pairs of `previous`, and a
+ * The record with the fields the chat never sets: the skill pairs of `previous`, and a
  * deep agent's self-learning flag, scripts and procedures of `previous`; none, off and none on a create.
  */
 function withKeptFields(
@@ -157,7 +158,7 @@ function keptContentRefusal(record: ChatRecordInput): ChatRefusal | undefined {
   });
 }
 
-/** The content of a `library.record` card (design-library.md, Contract Definitions). */
+/** The content of a `library.record` card (Contract Definitions). */
 function libraryRecordCard(card: {
   readonly action: LibraryRecordCard['action'];
   readonly recordId: string;
@@ -210,7 +211,7 @@ function cardRecordOf(card: LibraryRecordCard): ChatRecordInput | null {
 }
 
 /**
- * The library for the record tools of the main chat (deep-agents KD-3): the records the chat may read,
+ * The library for the record tools of the main chat: the records the chat may read,
  * the check before the card and the save of an approved card. Rights and rules are those of the
  * user's save (`LibrarySave`).
  */
@@ -226,7 +227,7 @@ export class LibraryChatService {
    * The facts a chat call is decided with, read outside any transaction: who the user is now, the
    * servers he may use and the models he may choose, and for an administrator the registry and the catalogue
    * a built-in record chooses from. The save runs in the step's transaction, which must not wait on other
-   * reads (design-access.md KD-4).
+   * reads.
    */
   async chatContext(
     userId: string,
@@ -262,7 +263,7 @@ export class LibraryChatService {
   }
 
   /**
-   * The check before the card (Flow 1): the rights to the record and the rules of its content, without a
+   * The check before the card: the rights to the record and the rules of its content, without a
    * write. The card names the record — on create the id chosen now — and the version the user sees.
    */
   async reviewChatChange(
@@ -337,7 +338,7 @@ export class LibraryChatService {
    * The save of an approved card in the step's transaction (Invariant 3): the same
    * checks run again on the version the card showed — another version is `version_conflict` — and the
    * record's version and its audit event are written at a savepoint of the step's transaction. The
-   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create (KD-2).
+   * self-learning flag and the scripts are the stored ones on an edit, off and none on a create.
    */
   async saveChatChange(
     context: ChatContext,
@@ -391,7 +392,7 @@ export class LibraryChatService {
   /**
    * The record a chat call names: one the user sees. Missing, not seen — another user's private record
    * among them — a skill, and an id that is not a UUID answer alike, so the chat learns nothing of a record it
-   * cannot see (agent-guidance KD-5).
+   * cannot see.
    */
   private async chatTarget(
     context: ChatContext,

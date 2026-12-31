@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
+
 import { isHeld, SCREEN_EDIT } from '../../documents/leave-guard';
 import type { PagedResource } from '../../use-resource';
+
 import { useShellServices } from './shell-services';
 
 type ReadOnOpen = Pick<PagedResource<unknown>, 'reload'> &

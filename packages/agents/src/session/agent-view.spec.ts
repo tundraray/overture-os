@@ -1,13 +1,11 @@
 import type { AgentStatus } from '@overture-os/contracts';
+
 import {
-  type AgentStatusInput,
   agentStatus,
   reasoningText,
+  type AgentStatusInput,
 } from './agent-view';
 
-// State Transitions (MC-3 labels) and KD-3: "Interrupted" is visible right after the command, from the
-// pending `interrupt`, and after the step took it, from the session's mark. data-model design-runtime.md,
-// Agent status, DC-38: `awaiting_confirmation` only while the agent waits for its children with an open question.
 const PLAIN = {
   pendingInterrupt: false,
   sessionInterrupted: false,
@@ -77,7 +75,7 @@ describe('agent status is derived from the task status and the session mark', ()
   });
 });
 
-// turn-context KD-3, AC-02.6: the user reads only the reasoning text; a model that thinks by default answers
+// the user reads only the reasoning text; a model that thinks by default answers
 // `off` with a signed part of empty text, which must not show as an empty reasoning.
 describe('the reasoning of an answer as the user reads it', () => {
   const part = (text: string) => ({

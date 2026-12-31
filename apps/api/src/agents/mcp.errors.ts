@@ -1,3 +1,5 @@
+import type { HttpException } from '@nestjs/common';
+
 import {
   McpError,
   type McpAppToolAnswer,
@@ -8,10 +10,10 @@ import type {
   McpAppRefusalReason,
   McpAppToolResult,
 } from '@overture-os/contracts';
-import type { HttpException } from '@nestjs/common';
+
 import { apiError, httpError, httpErrorWith } from '../common/api-error';
 
-/** HTTP status of each refusal of the MCP registry and accounts (design-mcp-connect.md, Error handling). */
+/** HTTP status of each refusal of the MCP registry and accounts (Error handling). */
 const STATUS_OF: Record<McpRefusalCode, number> = {
   MCP_SERVER_NOT_FOUND: 404,
   MCP_SERVER_NAME_TAKEN: 409,

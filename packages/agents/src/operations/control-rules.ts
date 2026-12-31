@@ -4,9 +4,10 @@ import {
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
-import { hasOpenQuestion } from '../session/task-tree';
 
-/** Failures a retry of the same turn would hit again: the quota, the disabled account (turn-context KD-5, AC-04.6) and the model's refusal, whose messages are not sent again. */
+import { hasOpenQuestion } from '../session';
+
+/** Failures a retry of the same turn would hit again: the quota, the disabled account and the model's refusal, whose messages are not sent again. */
 const UNRETRYABLE_REASONS: readonly string[] = [
   AgentFailureReasonSchema.enum.quota_exhausted,
   AgentFailureReasonSchema.enum.owner_disabled,
@@ -14,7 +15,7 @@ const UNRETRYABLE_REASONS: readonly string[] = [
 ];
 
 /**
- * Whether a conversation's failed turn may be retried (turn-context KD-5): its root is `failed`, and not for a
+ * Whether a conversation's failed turn may be retried: its root is `failed`, and not for a
  * reason a retry would meet again. One rule for the retry route and the view's `retryable`.
  */
 export function isRetryable(root: {

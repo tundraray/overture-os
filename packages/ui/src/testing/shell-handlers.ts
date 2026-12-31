@@ -1,3 +1,5 @@
+import { http, HttpResponse } from 'msw';
+
 import type {
   AgentNode,
   AgentTasksView,
@@ -9,13 +11,11 @@ import type {
   ProjectListResponse,
   PromptHistoryResponse,
   RecordSummary,
-  ScheduleListResponse,
   SpendResponse,
   ThreadDocumentsView,
   ThreadFilesResponse,
 } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
-import { http, HttpResponse } from 'msw';
 
 /**
  * Reads the shell makes on every mount whatever the test is about: the signed-in user (also the probe of a closed live
@@ -45,9 +45,6 @@ export const shellHandlers = [
   ),
   http.get('/api/threads/:threadId/files', () =>
     HttpResponse.json({ files: [] } satisfies ThreadFilesResponse),
-  ),
-  http.get('/api/schedules', () =>
-    HttpResponse.json({ schedules: [] } satisfies ScheduleListResponse),
   ),
   http.get('/api/mentions', () =>
     HttpResponse.json({

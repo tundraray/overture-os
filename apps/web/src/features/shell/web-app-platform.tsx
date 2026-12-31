@@ -1,23 +1,26 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import type { SignOutBody } from '@overture-os/contracts';
+import { useMemo, useState, type ReactNode } from 'react';
+
 import { uploadFile } from '@overture-os/client';
+import type { SignOutBody } from '@overture-os/contracts';
 import {
   AppPlatformContext,
   openBrowserAddress,
   type AppPlatform,
-  type ShellServices,
   type NotificationsStore,
+  type ShellServices,
 } from '@overture-os/ui';
+
 import { authApi } from '@/features/auth/auth-api';
 import { loginPath } from '@/features/auth/login-reason';
 import { redirectToLogin } from '@/features/auth/session-redirect';
 import { LocaleSync } from '@/i18n/locale-sync';
 import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
+
 import { createTabNotifications } from './notifications/tab-notifications';
 import { WebSectionScreen } from './section-screens';
 import { takeSpareEntry } from './use-leave-guard-history';
@@ -28,7 +31,7 @@ import {
 } from './web-mcp-connect';
 
 /**
- * The sign-out body with this browser's push endpoint, so the server deletes its subscription (attention-push KD-7);
+ * The sign-out body with this browser's push endpoint, so the server deletes its subscription;
  * none without a subscription. Signing out matters more than the subscription: a browser error goes to the log and
  * the sign-out goes on without a body.
  */

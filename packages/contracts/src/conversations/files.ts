@@ -4,7 +4,7 @@ import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 import { ApiErrorSchema } from './threads';
 
 /**
- * The kind of a conversation file (conversation-files design-server.md, KD-4), decided once when it is written:
+ * The kind of a conversation file, decided once when it is written:
  * `image` (PNG, JPEG, GIF, WebP) and `pdf` by the signature of the bytes, `text` when the bytes read as UTF-8
  * without a zero byte, `other` for the rest.
  */
@@ -71,7 +71,7 @@ export const FileTooLargeErrorSchema = ApiErrorSchema.extend({
 });
 export type FileTooLargeError = z.infer<typeof FileTooLargeErrorSchema>;
 
-/** The agent's tool that reads a page of a text file of its own (conversation-files KD-5). */
+/** The agent's tool that reads a page of a text file of its own. */
 export const READ_FILE_TOOL = 'read_file';
-/** The agent's tool that saves a text file; its `tool_result` carries the file in `file` (KD-5, DC-10). */
+/** The agent's tool that saves a text file; its `tool_result` carries the file in `file`. */
 export const SAVE_FILE_TOOL = 'save_file';

@@ -1,37 +1,35 @@
-import {
-  type MessageContext,
-  type PluginAction,
-  pluginActionToolName,
-} from '@overture-os/contracts';
-import {
-  type ConversationRow,
-  ConversationsRepository,
-  SettingsRepository,
-} from '@overture-os/db';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { MASK_SECRETS, RECORD_LIBRARY } from '../agents.tokens';
-import { History } from '../session/history';
-import type { RecordHeader, RecordLibrary } from '../start/record-library';
 import {
-  cutText,
-  maskValue,
+  pluginActionToolName,
+  type MessageContext,
+  type PluginAction,
+} from '@overture-os/contracts';
+import {
+  ConversationsRepository,
+  SettingsRepository,
+  type ConversationRow,
+} from '@overture-os/db';
+
+import { History } from '../session';
+import { cutText, MASK_SECRETS, maskValue, RECORD_LIBRARY } from '../shared';
+import type { RecordHeader, RecordLibrary } from '../start';
+import {
+  actionArgsSchema,
   readToolResultSettings,
-} from '../tools/results/large-result';
-import { storedValueResult } from '../tools/results/value-result';
-import { actionArgsSchema } from '../tools/run-code/typed-fields';
-import type {
-  OutsideAgentTool,
-  OutsideToolInput,
-  ToolRunResult,
-} from '../tools/tool';
-import type { ActionTool } from '../tools/tool-registry';
+  storedValueResult,
+  type ActionTool,
+  type OutsideAgentTool,
+  type OutsideToolInput,
+  type ToolRunResult,
+} from '../tools';
+
 import {
-  type ActionRefusal,
   PLUGIN_OFF_REFUSAL,
   refusedRun,
+  type ActionRefusal,
 } from './action-check';
-import { type AppFunctionRunAnswer, AppFunctions } from './app-functions';
+import { AppFunctions, type AppFunctionRunAnswer } from './app-functions';
 import { LocalActionRuns } from './local-action-runs';
 
 type ActionArgs = Record<string, unknown>;

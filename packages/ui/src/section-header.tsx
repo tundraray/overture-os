@@ -1,18 +1,5 @@
 'use client';
 
-import { cn } from './utils';
-import { SidebarGroupLabel, SidebarMenuAction } from './sidebar-menu';
-import {
-  MENU_ROW,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './dropdown-menu';
-import { ThreadTitleField } from './thread-title-field';
-import { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -20,12 +7,26 @@ import {
   PencilIcon,
   Trash2Icon,
 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslations } from 'use-intl';
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  MENU_ROW,
+} from './dropdown-menu';
+import { SidebarGroupLabel, SidebarMenuAction } from './sidebar-menu';
+import { ThreadTitleField } from './thread-title-field';
+import { cn } from './utils';
 
 /** Holds the section id on its «⋯»: the list finds the button by it. */
 export const SECTION_ACTIONS_ATTRIBUTE = 'data-section-actions';
 
-/** Holds the section id on its header: a drag of the section starts there (HO-04). */
+/** Holds the section id on its header: a drag of the section starts there. */
 export const SECTION_HEADER_ATTRIBUTE = 'data-section-header';
 
 /** The drop-target section's name turns `--foreground`; the list sets the attribute on the section's group. */
@@ -44,13 +45,13 @@ export type SectionHeaderProps = {
   onRename: (name: string) => Promise<boolean>;
   /** Resolves with whether the new order is saved. */
   onMove: (move: SectionMove) => Promise<boolean>;
-  /** "Delete section": the list opens the MC-4 dialog. */
+  /** "Delete section": the list opens its confirmation dialog. */
   onRequestDelete: () => void;
 };
 
 /**
- * HO-02, history-group.md: the section's name as an `h2` and its «⋯» menu — Rename (the name swaps for the rename
- * field), Move up, Move down, Delete section. Focus comes back to «⋯» after the field closes and after a move.
+ * The section's name as an `h2` and its «⋯» menu — Rename (the name swaps for the rename field), Move up, Move down,
+ * Delete section. Focus comes back to «⋯» after the field closes and after a move.
  */
 export function SectionHeader({
   section,

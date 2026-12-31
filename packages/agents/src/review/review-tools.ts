@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ConversationsRepository,
@@ -5,15 +7,15 @@ import {
   SettingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_LOGGER, MASK_SECRETS } from '../agents.tokens';
-import { History } from '../session/history';
-import type { AgentTool } from '../tools/tool';
+import { History } from '../session';
+import { AGENTS_LOGGER, MASK_SECRETS } from '../shared';
+import type { AgentTool } from '../tools';
+
 import { createReadRunTool } from './read-run';
 
 /**
- * The nightly review's own tool `read_run` (daily-learning KD-7). Built once; `MemoryReview` gives it as its kind's
+ * The nightly review's own tool `read_run`. Built once; `MemoryReview` gives it as its kind's
  * own tool (`BaseAgent.kindOwnTools`).
  */
 @Injectable()

@@ -5,6 +5,7 @@ import {
   eq,
   getTableColumns,
   gt,
+  gte,
   ilike,
   inArray,
   isNotNull,
@@ -21,6 +22,7 @@ import {
   type AnyPgColumn,
   type PgUpdateSetSource,
 } from 'drizzle-orm/pg-core';
+
 import {
   ASSISTANT_TASK_TYPE,
   CONVERSATION_TASK_TYPES,
@@ -32,25 +34,29 @@ import {
   type ModelChoice,
   type ToolPair,
 } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   agents,
   agentVersions,
   codeCalls,
-  type ConversationCli,
   conversations,
   identityUsers,
   messages,
   runtimeTasks,
+  trackerTaskRuns,
+  type ConversationCli,
 } from '../schema';
 import { storableJson } from '../schema/helpers';
+
 import { containsPattern } from './contains-pattern';
 import { seesRootProject, seesTree } from './project-visibility';
 import { runTree } from './run-tree';
 import { seenByOwner } from './seen-by-owner';
 
 /**
- * A conversation with its origin read through its version (data-model design-agents.md): the agent of the version, its kind and current name, the version's number, the agent's owner with
+ * A conversation with its origin read through its version: the agent of the version, its kind and current name, the
+ * version's number, the agent's owner with
  * the owner's current name (`null` — a system agent) and the key of a default agent. Without the request start:
  * only `requestStart` reads it.
  */
@@ -87,7 +93,7 @@ export type NewConversationRow = Pick<
 >;
 
 /**
- * A window of run ends (daily-learning KD-6): after `after`, excluded — `null`, no lower bound — and not later than
+ * A window of run ends: after `after`, excluded — `null`, no lower bound — and not later than
  * `through`, included.
  */
 export interface FinishedWindow {
@@ -119,7 +125,7 @@ export interface RootConversationRow {
   readonly seenThroughSeq: number;
   /** The conversation's own notification level as stored; `null` — the owner's default. */
   readonly notificationLevel: string | null;
-  /** When the root was pinned; `null` — not pinned (history-organisation KD-1). */
+  /** When the root was pinned; `null` — not pinned. */
   readonly pinnedAt: Date | null;
   /** The owner's section of the root; `null` — none. */
   readonly sectionId: string | null;
@@ -147,11 +153,12 @@ export type RootPatch = Pick<
 >;
 
 /**
- * The facts of a root's tree its list state is read from (improvements design-server.md, «How the conversation
- * state works»): when the last unfinished question in the tree was created (`null` — none open), the root neither
+ * The facts of a root's tree its list state is read from: when the last unfinished question in the tree was created
+ * (`null` — none open), the root neither
  * finished nor waiting for a message, an unfinished agent task under it, the seq of the root's last answer without
- * calls and of its last `failed` event after the «seen through» mark (`null` — none) and that mark; with the times of that answer and of
- * that failure (attention-push KD-2).
+ * calls and of its last `failed` event after the «seen through» mark (`null` — none) and that mark; with the times of
+ * that answer and of
+ * that failure.
  */
 export interface ConversationStateFactsRow {
   readonly rootId: string;
@@ -220,7 +227,7 @@ export interface SessionPatch {
   /** A fork's copy of its source's hand mark of the title (read-marks): a title typed by hand stays protected. */
   readonly titleSetByHand?: boolean;
   /**
-   * The choice a turn's first step runs on (turn-context KD-2): written into `model` and `reasoning`; the saved
+   * The choice a turn's first step runs on: written into `model` and `reasoning`; the saved
    * choice is cleared only while it is still this one, so a choice saved during the step waits for the next turn.
    */
   readonly adoptedChoice?: ModelChoice;
@@ -238,13 +245,13 @@ const TASK_ENTRY_SEQ = 1;
 export const NOW_MS = sql<Date>`date_trunc('milliseconds', now())`;
 
 /**
- * A root's row: a conversation without a parent (data-model design-schema.md KD-1). The condition of
+ * A root's row: a conversation without a parent. The condition of
  * `conversations_owner_page_idx`, word for word, so the owner's list keeps its index.
  */
 const isRoot = isNull(conversations.parentId);
 
 /**
- * The conversation's task is not deleted: the one deletion mark lives on the tasks of the tree (KD-2), and a
+ * The conversation's task is not deleted: the one deletion mark lives on the tasks of the tree, and a
  * query of conversations joins the task by id to read it.
  */
 const isLive = isNull(runtimeTasks.deletedAt);
@@ -273,7 +280,7 @@ const ownedRoot = (rootId: string, ownerId: string) =>
   );
 
 /**
- * A history entry that is an answer without calls: the main agent's answer on a root (read-marks KD-2). An answer of
+ * A history entry that is an answer without calls: the main agent's answer on a root. An answer of
  * a CLI's sub-agent is none.
  */
 const ANSWER = [
@@ -281,16 +288,19 @@ const ANSWER = [
   sql`jsonb_array_length(entry.content -> 'toolCalls') = 0 and entry.content -> 'parentCallId' is null`,
 ] as const;
 
-/**
- * A history entry that is a `failed` event the owner has not seen: the search stops at his «seen through» mark, so a
- * read history is not walked.
- */
-const UNSEEN_FAILURE = [
+/** A history entry that is a `failed` event. */
+const FAILURE = [
   HistoryEntryKindSchema.enum.event,
-  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed} and entry.seq > ${conversations.seenThroughSeq}`,
+  sql`entry.content ->> 'event' = ${HistoryEventSchema.enum.failed}`,
 ] as const;
 
-/** The seq of the conversation's last answer without calls (read-marks KD-2); `null` — none. */
+/** A {@link FAILURE} the owner has not seen: the search stops at his «seen through» mark, so a read history is not walked. */
+const UNSEEN_FAILURE = [
+  FAILURE[0],
+  sql`${FAILURE[1]} and entry.seq > ${conversations.seenThroughSeq}`,
+] as const;
+
+/** The seq of the conversation's last answer without calls; `null` — none. */
 const lastAnswerSeq = sql<
   number | null
 >`(select entry.seq from ${messages} entry where entry.conversation_id = ${conversations.id} and entry.kind = ${ANSWER[0]} and ${ANSWER[1]} order by entry.seq desc limit 1)`;
@@ -362,8 +372,8 @@ const ROOT_COLUMNS = {
 };
 
 /**
- * A root in the dates groups of its owner's list: neither pinned, nor in a section, nor archived (history-organisation
- * KD-3). Only the list's queries carry it, never the shared read of roots.
+ * A root in the dates groups of its owner's list: neither pinned, nor in a section, nor archived. Only the list's
+ * queries carry it, never the shared read of roots.
  */
 const inDates = and(
   isNull(conversations.pinnedAt),
@@ -393,7 +403,7 @@ const isPastTask = and(
   isLive,
 );
 
-/** The runs that ended after `after` (none — no lower bound) and not later than `through` (daily-learning KD-6). */
+/** The runs that ended after `after` (none — no lower bound) and not later than `through`. */
 const finishedIn = ({ after, through }: FinishedWindow) =>
   and(
     after === null ? undefined : gt(runtimeTasks.finishedAt, after),
@@ -438,7 +448,7 @@ export class ConversationsRepository {
    * Inserts the session and its `task` entry with `seq` 1 unless the session exists: both the
    * starter and the agent's first step call it, and `ON CONFLICT DO NOTHING` keeps their race safe.
    * A root session starts with an empty title and its list time. The `task` entry is written now, or at
-   * `taskEntryAt` — the time of an imported conversation's first entry (history-organisation KD-6).
+   * `taskEntryAt` — the time of an imported conversation's first entry.
    */
   async create(
     session: NewConversationRow,
@@ -486,7 +496,7 @@ export class ConversationsRepository {
 
   /**
    * How many runs of each agent the owner started, through the versions of their conversations, for the
-   * order of the chat listing (KD-4): only runs of the agent itself — a subagent runs on its deep agent's
+   * order of the chat listing: only runs of the agent itself — a subagent runs on its deep agent's
    * version and a fork on its source's, so neither counts — and never a root session, which the user
    * starts by writing.
    */
@@ -644,7 +654,7 @@ export class ConversationsRepository {
   }
 
   /**
-   * A page of the dates groups of the owner's list (history-organisation KD-3): {@link roots} without the pinned,
+   * A page of the dates groups of the owner's list: {@link roots} without the pinned,
    * sectioned and archived roots and the assistant's, through the same index and cursor.
    */
   datePage(ownerId: string, page: RootsPage): Promise<RootConversationRow[]> {
@@ -652,7 +662,7 @@ export class ConversationsRepository {
   }
 
   /**
-   * A page of the owner's archive (history-organisation KD-3): the live archived roots, last archived first
+   * A page of the owner's archive: the live archived roots, last archived first
    * (`archived_at DESC, id DESC`), with the cursor of the list over the archive time.
    */
   archivePage(
@@ -807,6 +817,43 @@ export class ConversationsRepository {
       .where(and(inArray(conversations.id, [...rootIds]), isRoot));
   }
 
+  /**
+   * Why the work of these runs of tasks failed, by the id of the run: the reason of the last failure in the run's
+   * conversation before the next run of the same task there. A run whose conversation answered after its failure, or
+   * did not fail, is absent.
+   */
+  async runFailures(runIds: readonly string[]): Promise<Map<string, string>> {
+    if (runIds.length === 0) return new Map();
+    const nextRun = sql`(select min(next_run.created_at) from ${trackerTaskRuns} next_run where next_run.task_id = ${trackerTaskRuns.taskId} and next_run.conversation_id = ${trackerTaskRuns.conversationId} and next_run.created_at > ${trackerTaskRuns.createdAt})`;
+    const entry = alias(messages, 'entry');
+    const ending = this.db.client
+      .select({ kind: entry.kind, content: entry.content })
+      .from(entry)
+      .where(
+        and(
+          eq(entry.conversationId, trackerTaskRuns.conversationId),
+          gte(entry.createdAt, trackerTaskRuns.createdAt),
+          sql`${entry.createdAt} < coalesce(${nextRun}, 'infinity')`,
+          or(
+            and(eq(entry.kind, FAILURE[0]), FAILURE[1]),
+            and(eq(entry.kind, ANSWER[0]), ANSWER[1]),
+          ),
+        ),
+      )
+      .orderBy(desc(entry.seq))
+      .limit(1)
+      .as('ending');
+    const rows = await this.db.client
+      .select({
+        id: trackerTaskRuns.id,
+        reason: sql<string>`${ending.content} ->> 'reason'`,
+      })
+      .from(trackerTaskRuns)
+      .innerJoinLateral(ending, eq(ending.kind, FAILURE[0]))
+      .where(inArray(trackerTaskRuns.id, [...runIds]));
+    return new Map(rows.map(({ id, reason }) => [id, reason]));
+  }
+
   /** The place of the owner's conversation or agent `taskId`, deleted ones too; `undefined` — he has none with this id. */
   async place(
     taskId: string,
@@ -923,12 +970,13 @@ export class ConversationsRepository {
   }
 
   /**
-   * The past tasks of an agent, newest first, with their chat and status (self-learning design-training.md, KD-2): the conversations of
+   * The past tasks of an agent, newest first, with their chat and status: the conversations of
    * `deep_agent` tasks on the agent's versions directly under a user's conversation, ended with an answer
    * or an error, not deleted. A training's and a replay's conversations are never among them: their root is another
-   * one; nor is a task of a project `viewerId` does not see — who trains the agent, or whose runs a nightly review reads. At most `limit`; with
+   * one; nor is a task of a project `viewerId` does not see — who trains the agent, or whose runs a nightly review
+   * reads. At most `limit`; with
    * `conversationId`, only that conversation when it is one; with `ownerId`, only that user's runs; with
-   * `finished`, only the runs that ended in that window (daily-learning KD-6).
+   * `finished`, only the runs that ended in that window.
    */
   pastTasks(
     agentId: string,
@@ -975,9 +1023,9 @@ export class ConversationsRepository {
   }
 
   /**
-   * The pairs of the nightly review (daily-learning KD-6): an agent not deleted whose active version is a deep agent
+   * The pairs of the nightly review: an agent not deleted whose active version is a deep agent
    * with self-learning on, and a user with past tasks of the agent that ended in the window, by the rule of
-   * `pastTasks` — of a personal record only its owner, never its holders (design-library KD-10); a system record
+   * `pastTasks` — of a personal record only its owner, never its holders; a system record
    * and a record of a plugin pair with every such user.
    */
   reviewPairs(

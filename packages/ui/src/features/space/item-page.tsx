@@ -2,7 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { spacePath } from '@overture-os/client';
+
 import { isNotFound } from '../../admin-errors';
 import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useSpaceFilter } from '../../lib/shell/use-space-filter';

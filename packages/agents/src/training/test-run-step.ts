@@ -1,14 +1,13 @@
 import {
   AgentMessageKindSchema,
-  type Assessment,
   SessionTaskStatusSchema,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
+  trainerRunDescription,
+  type Assessment,
   type TestRunTest,
   type TestVerdict,
-  trainerRunDescription,
 } from '@overture-os/contracts';
-import { roundFailed, roundJudged, roundName } from './test-run-phase';
 import type {
   AgentVersionRow,
   SessionTask,
@@ -22,18 +21,23 @@ import {
   type StepResult,
 } from '@overture-os/runtime';
 
-import { agentOwner, type SessionHistory } from '../agent/agent-state';
-import type { Trainer } from './trainer';
-import { entriesOf, reportOf, startsTurn } from '../agent/step/deliver';
-import { withPrelude } from '../agent/step/prelude';
-import type { StepPrelude } from '../agent/step/step-common';
-import { briefJson } from '../start/brief';
+import {
+  entriesOf,
+  reportOf,
+  startsTurn,
+  withPrelude,
+  type SessionHistory,
+  type StepPrelude,
+} from '../agent';
+import { agentOwner } from '../session';
 import {
   auditStartRefusal,
+  briefJson,
   resolveStart,
   type StartResolution,
-} from '../start/resolve-start';
-import { startChild } from '../tools/agents/start-child';
+} from '../start';
+import { startChild } from '../tools';
+
 import {
   assessOne,
   judgeEndOf,
@@ -42,11 +46,13 @@ import {
   testVerdict,
 } from './assessment';
 import { judgeStart, testBrief } from './judge';
+import { selfLearningSettings } from './mark';
 import { runsOf } from './past-run';
-import { selfLearningSettings } from './training-reads';
-import { readRunProfile } from './run-profile';
-import { type RunStatuses, withStoppedTestsReset } from './stopped-runs';
 import { FIX_TASK, TEST_RUN_POOL_TASKS, testRunPoolWrite } from './pool';
+import { readRunProfile } from './run-profile';
+import { withStoppedTestsReset, type RunStatuses } from './stopped-runs';
+import { roundFailed, roundJudged, roundName } from './test-run-phase';
+import type { Trainer } from './trainer';
 import {
   lastAnswerText,
   reportDocument,
@@ -58,13 +64,13 @@ const SUMMARY_TASK = 4;
 
 const { completed, in_progress: inProgress } = SessionTaskStatusSchema.enum;
 
-/** What the trainer of a test run does next (design-trainer-dialog.md). */
+/** What the trainer of a test run does next. */
 export type TestRunMove =
   | { readonly kind: 'model' }
   | {
       readonly kind: 'round';
       readonly round: number;
-      /** A round the user asked for: it starts after the summary task is closed (KD-7). */
+      /** A round the user asked for: it starts after the summary task is closed. */
       readonly requested: boolean;
     }
   | { readonly kind: 'nothing_to_fix' }
@@ -166,7 +172,7 @@ function withVerdicts(
         assessment: NO_RESULT,
       });
     const decided = judged.find((each) => each.index === index);
-    if (slot !== undefined && slot.verdict === null && decided !== undefined)
+    if (slot?.verdict === null && decided !== undefined)
       return withRound(test, round, {
         ...slot,
         verdict: decided.verdict,
@@ -247,7 +253,7 @@ async function roundCosts(
 
 /**
  * The pool write of round k's own task: task 2 for round 1, task 3 for the automatic fix, and for a requested round
- * the task it adds — the one in progress above the pool, or else a new one after the last number (KD-7).
+ * the task it adds — the one in progress above the pool, or else a new one after the last number.
  */
 function roundTaskWrite(
   move: Extract<TestRunMove, { kind: 'round' }>,
@@ -267,8 +273,7 @@ function roundTaskWrite(
 }
 
 /**
- * The trainer's code step of a test run (design-test-run.md, KD-4, KD-5, Flow 3; design-trainer-dialog.md,
- * phases and turn handover), built as `runTrainerStep`.
+ * The trainer's code step of a test run (* phases and turn handover), built as `runTrainerStep`.
  *
  * - `taken` → the trainer completes with the model's last answer, no model call.
  * - `nothing_to_fix` → task 3 gets its description, task 4 completed, the trainer completes with the model's
@@ -284,8 +289,8 @@ function roundTaskWrite(
  *   closes tasks 3 and 4; that of a requested round closes the task it added. A round judged whole hands the turn to
  *   the model, which sums the round up for the user and ends the trainer with that answer.
  *
- * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off
- * (`withStoppedTestsReset`, trainer-continue KD-3): its run starts again in this step.
+ * A step that delivers a message of the user or a `retry` first resets every test of the round a stop cut off: its
+ * run starts again in this step.
  *
  * A step lost before its commit is repeated from the start and starts or judges nothing twice.
  */
@@ -360,7 +365,7 @@ export async function runTestRunStep(
     ? await roundStart(
         trainer,
         ctx,
-        round === 1 ? row.baseVersionId! : proposed[round - 2]!.id,
+        round === 1 ? row.baseVersionId! : proposed[round - 2].id,
         agent.name,
       )
     : undefined;
@@ -469,26 +474,25 @@ export async function runTestRunStep(
           judgeRunId,
           model: judgeResolution.run.model,
         });
-        const test = tests[index]!;
+        const test = tests[index];
         tests[index] = withRound(test, round, {
-          ...test.rounds[round - 1]!,
+          ...test.rounds[round - 1],
           judgeRunId,
         });
       }
     if (judgeResolution?.kind === 'refused')
       await auditStartRefusal(trainer.audit, judgeResolution);
     await trainer.trainingRows.update(row.id, { tests });
-    for (const decided of judged)
-      ctx.logger.info('test judged', {
+    if (judged.length > 0)
+      ctx.logger.info('tests judged', {
         trainingId: row.id,
-        test: decided.index + 1,
         round,
-        assessment: decided.assessment.kind,
-        quality:
-          decided.assessment.kind === 'assessed'
-            ? decided.assessment.quality
-            : null,
-        verdict: decided.verdict,
+        tests: judged.map(({ index, assessment, verdict }) => ({
+          test: index + 1,
+          assessment: assessment.kind,
+          quality: assessment.kind === 'assessed' ? assessment.quality : null,
+          verdict,
+        })),
       });
     if (!done) {
       await trainer.sessionTaskRows.write(
@@ -553,7 +557,7 @@ export async function runTestRunStep(
   );
 }
 
-/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off (KD-3). */
+/** The statuses of the round's runs without a verdict, read for the reset of the tests a stop cut off. */
 async function runStatuses(
   trainer: Pick<Trainer, 'tasks'>,
   ctx: StepContext,
@@ -630,8 +634,7 @@ async function judgeNext(
   let settings: ReturnType<typeof selfLearningSettings> | undefined;
   for (const [index, test] of row.tests.entries()) {
     const slot = test.rounds[round - 1];
-    if (slot === undefined || slot.runId === null || slot.verdict !== null)
-      continue;
+    if (slot?.runId == null || slot.verdict !== null) continue;
     if (slot.judgeRunId !== null) {
       const judge = await trainer.tasks.get(slot.judgeRunId, owner);
       if (!isFinished(judge.status)) continue;

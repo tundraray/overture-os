@@ -1,4 +1,7 @@
 'use client';
+
+import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { LoaderCircle, PencilIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -9,7 +12,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import { useTranslations } from 'use-intl';
+
 import {
   canFork,
   feedSeqOf,
@@ -19,26 +23,26 @@ import {
   type FeedState,
 } from '@overture-os/client';
 import { toToolChoice, type ForkRequest } from '@overture-os/contracts';
-import { LoaderCircle, PencilIcon } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+
+import { FILE_LINE_CLASS } from '../../../attachment-row';
+import { Button } from '../../../button';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { FieldPill, mentionKey } from '../../../mention-pill';
+import { Textarea } from '../../../textarea';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
 import { useMessageFiles } from '../conversation-file';
 import { useFeedSelector } from '../feed/feed-context';
+
 import { useMessageMentions } from './mention-pill';
+import { useMessageTools } from './message-tools';
 import {
   isSent,
   MaterialPill,
   useMaterialNote,
   useOpenMaterial,
 } from './open-material';
-import { useMessageTools } from './message-tools';
 import { messageTextOf } from './to-main-chat';
 import { useOpenBranch } from './use-open-branch';
-import { Button } from '../../../button';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { Textarea } from '../../../textarea';
-import { FILE_LINE_CLASS } from '../../../attachment-row';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { FieldPill, mentionKey } from '../../../mention-pill';
 
 type EditState = {
   /** `seq` of the message being edited in this conversation; null — none. One field at a time. */
@@ -91,7 +95,7 @@ function useEditState(): EditState {
   return state;
 }
 
-/** "Edit" in the action bar of a user's own message while the conversation can be forked (AC-14.2). */
+/** "Edit" in the action bar of a user's own message while the conversation can be forked. */
 export function EditMessageButton() {
   const seq = useAuiState(editableSeqOf);
   const forkable = useFeedSelector((state) => canFork(state.view), false);
@@ -148,7 +152,7 @@ function MessageEditField({
   const materialNote = useMaterialNote(material);
   const { close } = useEditState();
   const [text, setText] = useState(initialText);
-  // composer-context AC-07.5, MN-02: the original's pills; one is removed with «✕», none is added here.
+  // the original's pills; one is removed with «✕», none is added here.
   // A closed one names nothing, so it is not among them.
   const [pills, setPills] = useState(() =>
     mentions.flatMap(({ ref, title }) =>
@@ -181,14 +185,14 @@ function MessageEditField({
       seq,
       text: trimmed,
       ...(tools.length > 0 && { tools: tools.map(toToolChoice) }),
-      // Only a non-empty list goes: an edit without mentions carries none (composer-context DC-4).
+      // Only a non-empty list goes: an edit without mentions carries none.
       ...(pills.length > 0 && { mentions: pills.map((pill) => pill.ref) }),
       ...(screen !== undefined && { screen }),
     };
     const opened = await openBranch(threadId, { edit }, () =>
       setMaterialClosed(true),
     );
-    // A refusal keeps the field with its text (IM-13, a refused branch); the branch replaces the screen otherwise.
+    // A refusal keeps the field with its text (a refused branch); the branch replaces the screen otherwise.
     setSending(false);
     if (opened) close(false);
     else fieldRef.current?.focus();

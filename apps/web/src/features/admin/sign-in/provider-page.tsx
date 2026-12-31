@@ -1,40 +1,42 @@
 'use client';
 
-import {
-  cn,
-  StateBadge,
-  isNotFound,
-  providerRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { useId, useState, type ReactNode } from 'react';
+
+import { adminPath, isApiRequestError } from '@overture-os/client';
 import {
   IdentityErrorCode,
   PROVIDER_NAME_MAX_LENGTH,
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  cn,
+  isNotFound,
+  PageHeader,
+  providerRules,
+  RecordPlaceholder,
+  StateBadge,
+  ThreadNotice,
+  useAdminTitles,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError, adminPath } from '@overture-os/client';
 import { CopyValue } from '@/components/copy-value';
 import { SecretField } from '@/components/secret-field';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 import {
   GoogleWarning,
   PROVIDER_TYPE_LABEL,
   ProviderEnabledSwitch,
 } from './providers-table';
 
-/** UXRD MC-27: the standard OAuth/OIDC field names, the same in every language (i18n uxrd.md KD-7). */
+/** The standard OAuth/OIDC field names, the same in every language. */
 const STANDARD_LABEL = {
   issuer: 'Issuer',
   clientId: 'Client ID',
@@ -47,7 +49,7 @@ type ProviderValues = {
   /** Only an `oidc` provider shows the field. */
   issuer: string;
   clientId: string;
-  /** The replacement of the client secret; `undefined` while there is none (Invariant 3). */
+  /** The replacement of the client secret; `undefined` while there is none. */
   clientSecret: string | undefined;
 };
 
@@ -60,7 +62,7 @@ const valuesOf = ({ name, options }: ProviderView): ProviderValues => ({
 
 /**
  * The `PATCH` body: empty fields and a secret without a replacement stay out of it, so a save never clears a
- * stored value and the stored secret is never sent back (design-admin.md, Contract `SecretField`).
+ * stored value and the stored secret is never sent back.
  */
 function updateBodyOf(
   type: ProviderView['type'],
@@ -81,8 +83,8 @@ const isPublicUrlRequired = (error: unknown): boolean =>
   error.code === IdentityErrorCode.PUBLIC_URL_REQUIRED;
 
 /**
- * UXRD "Provider": the switch, the button's name, the settings of the provider's type (AC-26.4) with the
- * client secret as a `SecretField`, and the values to copy into the app at the provider (AC-26.1).
+ * A provider's page: the switch, the button's name, the settings of the provider's type with the client secret as a
+ * `SecretField`, and the values to copy into the app at the provider.
  */
 export function ProviderPage({ id }: { id: string }) {
   const titles = useAdminTitles();
@@ -105,7 +107,7 @@ export function ProviderPage({ id }: { id: string }) {
       <RecordPlaceholder
         section="sign-in"
         resource={provider}
-        // MC-27: the provider's data are built from the public address, which cannot be derived here.
+        // the provider's data are built from the public address, which cannot be derived here.
         loadFailed={
           isPublicUrlRequired(provider.error)
             ? tErrors('PUBLIC_URL_REQUIRED')

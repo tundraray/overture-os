@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ProviderRefusalReasonSchema } from '../access/model-providers';
 
 /**
- * Value sets of the agents package (design-agents.md, Contract Definitions). They are exported as
+ * Value sets of the agents package (Contract Definitions). They are exported as
  * values: the CHECK domains of the `agent_*` tables in schema `app` are built from them.
  */
 
@@ -16,11 +16,11 @@ export const AGENT_TASK_TYPE = 'agent';
 export const CHAT_TASK_TYPE = 'chat';
 export const ASSISTANT_TASK_TYPE = 'assistant';
 export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
-/** Task type of the trainer of one agent: a training's root, or the chat's sub-agent in a test run (self-learning design-training.md, KD-1). */
+/** Task type of the trainer of one agent: a training's root, or the chat's sub-agent in a test run. */
 export const TRAINER_TASK_TYPE = 'trainer';
 /**
  * Task type of a nightly review root: one agent reviews its past runs with one user into his memory, on his
- * behalf (daily-learning design-core.md, KD-4).
+ * behalf.
  */
 export const MEMORY_REVIEW_TASK_TYPE = 'memory_review';
 /** Task type of an agent whose turns a CLI on the user's computer runs: a conversation's root or a child of one. */
@@ -37,7 +37,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   CLI_AGENT_TASK_TYPE,
 ];
 
-/** The roots that are a user's own live conversations: his schedules, files and documents belong to them. */
+/** The roots that are a user's own live conversations: his files and documents belong to them. */
 export const CONVERSATION_TASK_TYPES: readonly string[] = [
   CHAT_TASK_TYPE,
   ASSISTANT_TASK_TYPE,
@@ -57,13 +57,13 @@ export const CODE_RUN_TASK_TYPE = 'code_run';
 /** Decision kind of a tool call that waits for the user's confirmation. */
 export const AGENTS_TOOL_CONFIRMATION = 'agents.tool_confirmation';
 
-/** The own tool an agent asks the user to connect a server with (personal-token KD-2). */
+/** The own tool an agent asks the user to connect a server with. */
 export const CONNECT_SERVER_TOOL = 'connect_server';
-/** The tool an agent asks the user questions with (agent-guidance design-server.md, KD-1). */
+/** The tool an agent asks the user questions with. */
 export const ASK_USER_TOOL = 'ask_user';
-/** The main chat's tool that replaces the user's personal instruction (agent-guidance KD-8). */
+/** The main chat's tool that replaces the user's personal instruction. */
 export const SET_PERSONAL_INSTRUCTIONS_TOOL = 'set_personal_instructions';
-/** The main chat's tool that proposes the order of steps of a message sent in plan mode (turn-context KD-4). */
+/** The main chat's tool that proposes the order of steps of a message sent in plan mode. */
 export const PROPOSE_STEPS_TOOL = 'propose_steps';
 /** The assistant's tool that reads everything the user has in progress. */
 export const LIST_WORK_TOOL = 'list_work';
@@ -159,7 +159,7 @@ export const ToolOutcomeSchema = z.enum([
   'interrupted',
   'unknown',
   'auth_required',
-  /** A changing call of a training tree, recorded and never sent (self-learning design-training.md KD-3). */
+  /** A changing call of a training tree, recorded and never sent. */
   'recorded',
 ]);
 export type ToolOutcome = z.infer<typeof ToolOutcomeSchema>;
@@ -183,14 +183,14 @@ export type ToolInterruption = z.infer<typeof ToolInterruptionSchema>;
 export const ToolRefusalReasonSchema = z.enum([
   'tool_not_in_definition',
   'no_access',
-  /** The administrator turned the tool off on its server (access-levels KD-2). */
+  /** The administrator turned the tool off on its server. */
   'tool_disabled',
   'not_allowed',
   'depth_limit',
   'model_not_connected',
   'model_not_allowed',
   'model_not_configured',
-  /** The catalogue model is disabled, or cannot call tools (model-catalogue KD-4, KD-5). */
+  /** The catalogue model is disabled, or cannot call tools. */
   'model_disabled',
   'tools_not_supported',
   ...ProviderRefusalReasonSchema.options,
@@ -204,9 +204,9 @@ export const ToolRefusalReasonSchema = z.enum([
   'record_unavailable',
   'run_limit',
   'read_only',
-  /** The chat changes the user's own record that has holders (deep-agents KD-3). */
+  /** The chat changes the user's own record that has holders. */
   'shared',
-  /** A built-in record changed from the chat by a user who is not an administrator (deep-agents KD-3). */
+  /** A built-in record changed from the chat by a user who is not an administrator. */
   'admin_only',
   'builtin',
   'name_taken',
@@ -215,14 +215,14 @@ export const ToolRefusalReasonSchema = z.enum([
   'all_servers_not_allowed',
   'agent_not_visible',
   'version_conflict',
-  /** A memory write matched a pattern of the memory check (memory-hygiene KD-4, KD-5). */
+  /** A memory write matched a pattern of the memory check. */
   'looks_like_secret',
   'looks_like_instruction',
-  /** A memory record is already on another version (memory-hygiene KD-2). */
+  /** A memory record is already on another version. */
   'memory_changed',
-  /** A changing call in a scheduled run that nobody is there to confirm (improvements design-server.md). */
+  /** A changing call in a task's run at its time that nobody is there to confirm. */
   'unattended',
-  /** A changing call of the root before the user approved its order of steps (turn-context KD-4, FR-03). */
+  /** A changing call of the root before the user approved its order of steps. */
   'plan_not_approved',
   /** The user's words to the assistant wait unread in the agent's queue. */
   'unread_message',
@@ -316,10 +316,11 @@ export type CliFailureReason = z.infer<typeof CliFailureReasonSchema>;
  * Why an agent failed by itself (`failureReason` of its view): its turn limit, the provider, or a refusal
  * of the access gate. `provider_*` name a provider state or rejection; `context_overflow` — the history does
  * not fit the model's context window even after compaction; `model_refused` — the model declined to answer the
- * messages of the turn, and they are not sent to it again; `empty_answer` — the model gave neither text nor a call where
+ * messages of the turn, and they are not sent to it again; `empty_answer` — the model gave neither text nor a call
+ * where
  * the turn needed its answer; `answer_limit` — the model reached its output limit before it wrote a text or a call, its
  * reasoning took the whole limit; `compaction_failed` — the history could not be
- * compacted (context-compaction KD-7); `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
+ * compacted; `model_error` is any other provider error. The runtime's own reasons are `RuntimeFailureReason`.
  */
 export const AgentFailureReasonSchema = z.enum([
   'turn_limit',
@@ -338,22 +339,22 @@ export const AgentFailureReasonSchema = z.enum([
   'model_not_connected',
   'model_not_allowed',
   'no_models_allowed',
-  /** The catalogue model is disabled, or cannot call tools; a retry after the catalogue is fixed goes on (model-catalogue KD-4, KD-5). */
+  /** The catalogue model is disabled, or cannot call tools; a retry after the catalogue is fixed goes on. */
   'model_disabled',
   'tools_not_supported',
   ...CliFailureReasonSchema.options,
 ]);
 export type AgentFailureReason = z.infer<typeof AgentFailureReasonSchema>;
 
-/** Built-in tool that runs a model-written script (design-code-execution.md, RunCodeArgs). */
+/** Built-in tool that runs a model-written script (RunCodeArgs). */
 export const RUN_CODE_TOOL = 'run_code';
-/** The trainer's trial run of a draft script (self-learning design-training.md, trainer tools). */
+/** The trainer's trial run of a draft script (trainer tools). */
 export const TRY_SCRIPT_TOOL = 'try_script';
 
 const MAX_SCRIPT_BYTES = 64 * 1024;
 
 /**
- * What hides a script's code from the user (KD-9): direction overrides and isolates
+ * What hides a script's code from the user: direction overrides and isolates
  * (U+202A–U+202E, U+2066–U+2069), zero-width characters (U+200B–U+200D, U+2060, U+FEFF), and the
  * line terminators a browser draws inside a line (U+2028, U+2029, a CR not followed by LF) — code
  * after one of them in a `//` comment runs, while the card shows it as part of the comment. CRLF is allowed.
@@ -370,7 +371,7 @@ function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-/** The code of a run: of `run_code` and of a saved script alike (self-learning design-scripts.md, KD-1). */
+/** The code of a run: of `run_code` and of a saved script alike. */
 export const ScriptCodeSchema = z
   .string()
   .min(1)
@@ -398,7 +399,7 @@ export const ScriptNameSchema = z
   .regex(/^[A-Za-z][A-Za-z0-9_]*$/);
 
 /**
- * The `files` of a tool call (conversation-files KD-6, KD-7): ids of the caller's files, at most 20. Any string is
+ * The `files` of a tool call: ids of the caller's files, at most 20. Any string is
  * taken, so an id the caller does not see answers "file not found", not an argument error.
  */
 export const ToolFileIdsSchema = z.array(z.string().min(1)).max(20);
@@ -408,12 +409,12 @@ export const RunCodeArgsSchema = z.object({
   description: z.string().min(1).max(300),
   class: z.enum(['read', 'write']),
   script: ScriptCodeSchema,
-  /** Text files whose texts the script reads from `input`, by id (conversation-files KD-7). */
+  /** Text files whose texts the script reads from `input`, by id. */
   files: ToolFileIdsSchema.optional(),
 });
 export type RunCodeArgs = z.infer<typeof RunCodeArgsSchema>;
 
-/** The prefix of a script's tool name: a saved script's and a skill's script's (KD-4, plugins design-skills.md KD-5). */
+/** The prefix of a script's tool name: a saved script's and a skill's script's. */
 export const SCRIPT_TOOL_PREFIX = 'script__';
 
 /** The name of a saved procedure tool of a deep agent's version. */
@@ -466,7 +467,7 @@ export const ScriptToolArgsSchema = z.object({
 });
 
 /**
- * `content` of the confirmation request of a `write` run: the "Can call" list in display order (KD-10) and, for a
+ * `content` of the confirmation request of a `write` run: the "Can call" list in display order and, for a
  * saved script of an agent or a skill, the script itself; the code of `run_code` is in the call's arguments.
  */
 export const RunCodeConfirmationContentSchema = z.object({
@@ -493,13 +494,13 @@ export const AgentMessageKindSchema = z.enum([
   'user_message',
   'agent_message',
   'interrupt',
-  /** Wakes a failed root to run its turn again; writes no history entry (turn-context KD-5). */
+  /** Wakes a failed root to run its turn again; writes no history entry. */
   'retry',
-  /** Wakes an idle root to compact its history at the user's command; writes no history entry (context-compaction KD-8). */
+  /** Wakes an idle root to compact its history at the user's command; writes no history entry. */
   'compact',
   /**
    * A subagent opened its first card: it waits for the user. Sent to its direct parent, written there as a
-   * `notice` (turn-context KD-6).
+   * `notice`.
    */
   'child_waiting',
   /** A followed conversation tells the assistant's root what happened in it; written there as a `notice`. */

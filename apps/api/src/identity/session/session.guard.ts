@@ -1,33 +1,36 @@
 import {
-  type CanActivate,
-  type ExecutionContext,
   Inject,
   Injectable,
+  type CanActivate,
+  type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { UserStatusSchema } from '@overture-os/contracts';
-import type { Request } from 'express';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { IS_ADMIN_ONLY } from '../admin-only.decorator';
 import type { AuthedRequest, AuthUser } from '../auth-user';
 import { IS_PUBLIC } from '../public.decorator';
+
 import { frontendOrigin, readSessionToken } from './session-cookie';
 import {
   ENDED_BY_BLOCK,
-  type FoundSession,
   SessionStore,
+  type FoundSession,
 } from './session.store';
-import { httpError } from '../../common/api-error';
 
 /**
- * Methods that change state: they must come from the web's origin (DC-3), with or without the cookie —
+ * Methods that change state: they must come from the web's origin, with or without the cookie —
  * a cross-site form posting to the open sign-in would otherwise sign the victim into another account.
  */
 const CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * The one global check of the API (KD-3, ADR-0012, Flow 3): every changing request needs the web's
+ * The one global check of the API: every changing request needs the web's
  * `Origin`, open routes included; a route without `@Public()` needs a live session, whose user goes
  * to `req.user`; a route with `@AdminOnly()` needs the admin right. Only the cookie names the user.
  */
@@ -135,7 +138,7 @@ export class SessionGuard implements CanActivate {
  * Why a found session does not let the request in, or undefined when it does — the one place of the
  * session's state. A blocked user hears ACCOUNT_DISABLED until the session's own limit passes; a
  * session ended by a block whose user was enabled again stays dead and answers AUTH_REQUIRED
- * (Invariant 1, DC-9). A disabled user never passes, whatever his session row says.
+ * (Invariant 1). A disabled user never passes, whatever his session row says.
  */
 function refusalOf(session: FoundSession): string | undefined {
   if (session.expired) return 'expired';

@@ -1,14 +1,17 @@
-import type { ComponentProps } from 'react';
-import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import type { ToolCallArtifact } from '@overture-os/client';
+import { EDIT_RECORD_TOOL, PROPOSE_STEPS_TOOL } from '@overture-os/contracts';
+
 import {
   render,
   screen,
-  within,
   ShellServicesProvider,
+  within,
 } from '../../../test-support';
+
 import { ToolFallback } from './tool-fallback.aui';
 
 const store = vi.hoisted(() => ({ parts: [] as readonly unknown[] }));
@@ -44,8 +47,7 @@ const AUTH_REQUIRED: ToolCallArtifact = {
 };
 
 describe('ToolFallback', () => {
-  // AC-14.5 (web), UXRD RF-01 «The token did not refresh», MC-10.
-  it('an auth_required call shows «sign-in needed», the MC-10 line with a link to /account and no result block', async () => {
+  it('an auth_required call shows «sign-in needed», a line with a link to /account and no result block', async () => {
     const user = userEvent.setup();
     const props: ComponentProps<typeof ToolFallback> = {
       type: 'tool-call',
@@ -84,13 +86,11 @@ describe('ToolFallback', () => {
     expect(screen.queryByRole('region', { name: 'Result' })).toBeNull();
   });
 
-  // UC-3, IM-03 (server AC-03.2): a schedule's run refused a change no one could confirm — MC-2, never the
-  // general refusal and never a record tool's «Not saved:».
   it.each([
     { toolName: 'send_email', server: 'gmail' },
     { toolName: EDIT_RECORD_TOOL, server: null },
   ])(
-    'an unattended refusal of $toolName shows the MC-2 line',
+    'an unattended refusal of $toolName shows the refusal line',
     ({ toolName, server }) => {
       const props: ComponentProps<typeof ToolFallback> = {
         type: 'tool-call',
@@ -98,7 +98,7 @@ describe('ToolFallback', () => {
         toolName,
         args: {},
         argsText: '{}',
-        result: 'The schedule may not change this without a confirmation.',
+        result: 'The task may not change this without a confirmation.',
         isError: true,
         artifact: {
           ...AUTH_REQUIRED,
@@ -115,7 +115,7 @@ describe('ToolFallback', () => {
 
       expect(
         screen.getByText(
-          "The schedule isn't allowed to do this — there was no one to approve it",
+          "The task isn't allowed to do this — there was no one to approve it",
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Not saved:/)).toBeNull();
@@ -199,8 +199,8 @@ describe('ToolFallback', () => {
     },
   );
 
-  // chat-aui-model AC-06.1, AC-06.2 (TL-07, MC-5): the collapsed row names the number of the call's own sources; the
-  // open row shows their chips as the first block of its details.
+  // The collapsed row names the number of the call's own sources; the open row shows their chips as the first block of
+  // its details.
   it.each([
     {
       name: 'a call with two sources',

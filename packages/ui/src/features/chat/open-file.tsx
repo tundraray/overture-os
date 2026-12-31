@@ -1,19 +1,22 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type { FileKind, FileSummary } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import { describeApiError } from '@overture-os/client';
+import type { FileKind, FileSummary } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
-import { useOpenTab } from './feed/feed-context';
 import { useShellServices } from '../../lib/shell/shell-services';
 
-/** Where a press on a file takes it (file-preview KD-5): a panel tab, a new browser tab or the download. */
+import { useOpenTab } from './feed/feed-context';
+
+/** Where a press on a file takes it: a panel tab, a new browser tab or the download. */
 export type FileRoute = 'panel' | 'newTab' | 'download';
 
 /**
  * An image or a text opens as a panel tab where the feed has a panel to open it in; a PDF always opens in a new
- * browser tab (KD-1); any other file, and an image or a text with nowhere to open, downloads.
+ * browser tab; any other file, and an image or a text with nowhere to open, downloads.
  */
 function fileRouteOf(kind: FileKind, panelAvailable: boolean): FileRoute {
   if (kind === 'pdf') return 'newTab';
@@ -50,9 +53,9 @@ export function useFileDownload(): (file: FileSummary) => void {
 }
 
 /**
- * Opens a PDF in a new browser tab (file-preview KD-2): the empty tab opens on the press, which a popup blocker allows;
- * once the bytes arrive it loses its link to this page and goes to their blob URL, which is revoked at once. On a
- * failure the tab closes and the MC-6 notice shows.
+ * Opens a PDF in a new browser tab: the empty tab opens on the press, which a popup blocker allows; once the bytes
+ * arrive it loses its link to this page and goes to their blob URL, which is revoked at once. On a failure the tab
+ * closes and a notice shows.
  */
 export function useOpenPdf(): (file: FileSummary) => void {
   const { apiClient } = useShellServices();
@@ -96,7 +99,7 @@ export function useOpenPdf(): (file: FileSummary) => void {
 }
 
 /**
- * The one open action of a file's tile, list row and agent's card (file-preview KD-5): `routeOf` tells what a press
+ * The one open action of a file's tile, list row and agent's card: `routeOf` tells what a press
  * does, for the control's name; `open` does it, a panel tab in the conversation the file stands in.
  */
 export function useOpenFile(): {

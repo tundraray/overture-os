@@ -1,16 +1,20 @@
+import { describe, expect, it } from 'vitest';
+
+import { canUseInChat } from '@overture-os/client';
 import type {
   AgentBodyContent,
   MissingRight,
   RecordSummary,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
 import {
   deepAgentContent,
   fixtureId,
   recordSummary,
 } from '@overture-os/contracts/testing';
-import { canUseInChat } from '@overture-os/client';
+
+import { changedFields } from '../../record-changes';
 import { testTranslator } from '../../test-support';
+
 import {
   changedAfterRun,
   changedFieldLabel,
@@ -19,7 +23,6 @@ import {
   shownInLibrary,
   type AgentDefinition,
 } from './record-rules';
-import { changedFields } from '../../record-changes';
 
 const t = testTranslator('library');
 /** Changed fields as the form names them, from the English catalogue. */
@@ -110,10 +113,9 @@ const NAMED: ReadonlyMap<string, RecordSummary> = new Map(
 const namedId = (kind: RecordSummary['kind'], name: string) =>
   recordNamed(NAMED, kind, name)?.id ?? null;
 
-// Catches: a rule shows an action where it is forbidden or hides it where it is allowed (AC-26.2, AC-28.1, AC-29.1).
-describe('web rules (design-web.md)', () => {
+// Catches: a rule shows an action where it is forbidden or hides it where it is allowed.
+describe('web rules', () => {
   it.each<[string, () => unknown, unknown]>([
-    // «Use in chat» — AC-26.2, RV-01
     [
       'in chat: a record only the platform starts → no',
       () => inChat({ builtinKey: 'assistant', mine: true, offerInChat: true }),
@@ -121,7 +123,7 @@ describe('web rules (design-web.md)', () => {
     ],
     ['in chat: own record → yes', () => inChat({ mine: true }), true],
     [
-      "in chat: a colleague's skill not offered in chat → yes (plugins AC-06.1)",
+      "in chat: a colleague's skill not offered in chat → yes",
       () => inChat({ kind: 'skill' }),
       true,
     ],
@@ -131,7 +133,7 @@ describe('web rules (design-web.md)', () => {
       true,
     ],
     [
-      "in chat: colleague's record not offered in chat → no (AC-26.2)",
+      "in chat: colleague's record not offered in chat → no",
       () => inChat({}),
       false,
     ],
@@ -169,7 +171,6 @@ describe('web rules (design-web.md)', () => {
       false,
     ],
 
-    // «Changed after the run» — AC-28.1
     [
       'changed after run: newer version → yes',
       () => changedAfterRun({ version: 1 }, { version: 2 }),
@@ -181,7 +182,6 @@ describe('web rules (design-web.md)', () => {
       false,
     ],
 
-    // «Note for the recipient» — plugins AC-25.2, MC-22
     [
       "recipient note: a plugin's record → the plugin and its lead",
       () => recipientNote(colleague),
@@ -193,8 +193,6 @@ describe('web rules (design-web.md)', () => {
       null,
     ],
 
-    // Record by its call name — data-model KD-5: the card finds the record by name, never by an id; who wins a
-    // name is the backend's rule (its row in `packages/contracts/src/agents/library.spec.ts`)
     [
       'record by name: the winner of the name among the records of the kind, whatever the case',
       () => namedId('deep_agent', 'REPORT'),
@@ -211,7 +209,6 @@ describe('web rules (design-web.md)', () => {
       null,
     ],
 
-    // Changed fields — MC-7, MC-10
     [
       'changed fields: equal definitions, or servers ticked in another order → none',
       () => [

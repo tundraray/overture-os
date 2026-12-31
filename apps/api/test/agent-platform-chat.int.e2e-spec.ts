@@ -1,53 +1,6 @@
-// agent-platform / chat Integration Test Skeletons - Design Doc: docs/features/agent-platform/design-chat.md (Test Strategy UC-1..UC-8, UC-E1..UC-E3; Flows 1-6; Invariants 1-4; DC-1..DC-5)
-// PRD: docs/features/agent-platform/prd.md (FR-14..FR-17 acceptance criteria; the web-facing API for FR-21..FR-24 and FR-29; AC-28.1..AC-28.3 in the chat's share; NFR-02, NFR-06). Upstream: design-agents.md, design-workflows.md, design-runtime.md (Contract Definitions, Test Strategy)
-// Generated: 2026-11-14 | Part: chat (backend, apps/api) | Test type: Integration (the real `AppModule` over real Postgres, real runtime + agents + workflows in the api process, scripted model), run by `pnpm --filter api test:e2e`
-// Implementation timing: created alongside the slice each test names (INT-1 the conversation over HTTP + SSE; INT-2 the web API over agents, decisions and runs; INT-3 conversation list, title and delete; INT-4 isolation of every endpoint and the stream).
-//
-// File name and place follow the project convention (`apps/api/test/*.e2e-spec.ts`, picked up by `vitest.config.e2e.ts`, never in the default `vitest run`); the `.int.` infix marks it as in-process, like `packages/agents/test/agent-platform-agents.int.e2e-spec.ts`.
-// Started as `it.todo` skeletons; the Given/When/Then comments are the rows' specification. Tests are written with their tasks and run once, at the end of the part (project rule "Tests only at the end").
-// The existing `chat-threads`, `app` and `threads` specs and the Mastra-based `test/support` (seed, countMessages, rawMessageContents, createTestMastra, mockModels) are deleted or rewritten by the implementation tasks (Design Doc); this file does not touch them.
-//
-// Light test process (CLAUDE.md "Tests"): skeletons exist only where a defect is invisible below this level - the HTTP edge, the SSE stream and the NOTIFY hub over a real database, the first send that creates the root session a conversation is, and the owner check of every route. Already proven by the lower parts and NOT repeated here:
-// step recovery and the process-kill matrix, inbox order and single delivery, the fence, the closure of a stopped tree (runtime INT-1..INT-3, E2E-1); the owner check of the `runtime_*` operations and the ledger/month window/cost rule (runtime INT-4, INT-5); the history loop, interrupt/stop internals, report routing between agents, turn limit, the tool gate and the confirmation lifecycle
-// (agents INT-1..INT-4); the brief decision mechanics, the coordinator and the run view's content (workflows part). Here a lower-part behaviour appears only as the wiring that reaches the user: the HTTP answer, the SSE note, the row the web re-reads.
-//
-// Environment (Design Doc "Test Strategy"):
-// - Postgres 16 from infra/docker-compose.yml (a test database in DATABASE_URL), migrations applied once by the global setup. The real `AppModule` boots in the process (`createTestApp`, rewritten for this part: no Mastra override), `RUNTIME_WORKERS` on, so the chat answers in the runtime workers, not in the HTTP request. No mock of Postgres, the runtime, agents, workflows, `LiveHub` or the controllers.
-// - The model is the only double: a scripted `ModelClient` at the boundary the agents package defines ("the model is replaced by a script at the `ModelClient` boundary"), keyed by agent description. A scenario is a list of answers per agent: text parts (so `onTextDelta` is exercised with three parts) and/or tool calls plus `usage`; answers can be gated on a latch to hold a step with its model call in flight. The same double answers `agents.completeText` for the title (answers, fails, or waits per scenario).
-// - MCP is the real `packages/mcp-fixture` HTTP process of `createTestApp({ mcpServers })`, registered under the run's names (`LOGS_SERVER` read-only with a delayed read; `BACKOFFICE_SERVER` with the mutating `create_incident_note`; test/support/mcp-servers.ts), `FIXTURE_CALL_LOG` is the evidence of what reached a server; every user of the file is in the run's role `chat-t<runId>`, which allows both servers and the run's default model (test/support/access.ts).
-// - The SSE client is a small helper over a raw HTTP request to `GET /api/events` (EventSource is a browser API; the helper parses `event:`/`data:` lines and exposes "wait for the next event of type X" and the received list with arrival times). Requests are made with supertest; the user is a signed-in user whose session cookie and the web's `Origin` go with every request (test/support/session.ts), and the session check is real.
-// - Isolation (project convention, no truncate): a unique user per test (created through `POST /api/admin/users` by the file's administrator after the boot), a unique conversation per test; each test reads only its own data. `fileParallelism: false`. No sleeps for ordering and no latency assertions: tests synchronise on the double's latches, the fixture's latches, SSE events and rows. NFR-02 (a report in the open conversation within 2 s) is asserted as "the `tree` note arrives after the report row and before the test's own wait ends"; the p95 figure belongs to an on-demand script, not to this suite.
-// - Support to write alongside (test/support): createTestApp.ts (rewritten: `AppModule` with the scripted `ModelClient` and the fixture config), scriptedModel.ts (scenarios, latches, recorded inputs, title scenarios), sseClient.ts (parse, wait, record), fixtureLog.ts (read and filter the call log), api.ts (typed helpers over supertest validating bodies with the `packages/contracts` schemas: ConversationView, AgentPageView, ApiErrorSchema).
-//
-// Budget: Integration 4 of 3 (base 3, extended by one under the integration-e2e-testing rule). Core: INT-1, INT-2, INT-3. Extra: INT-4.
-//   INT-4 unique defect: one route or the stream of the part that reads a conversation, an agent, a run, a decision or the spend by id without the owner check, or answers a foreign id differently from a missing one (a leak in itself), or hands another user's `tree` note or text part to a stream. No lower test can see it: the runtime INT-4 and agents INT-4 cover only the `runtime_*` and `agent_*` operations, not the conversation routes over the root sessions, the controllers, the SSE hub or `GET /spend`;
-//   NFR-06 asks one two-user test per access point and CLAUDE.md lists isolation first.
-//
-// E2E: 0 of 1-2 - the file `agent-platform-chat.e2e-spec.ts` is deliberately not generated. The user journey that crosses the browser (the composer, the stream drawn in the feed, the agent tray) belongs to the `web` part's E2E; the API half of the same journey is INT-1 over real HTTP and a real SSE stream. A child-process row here would only repeat the kill matrix of runtime E2E-1; the one restart-specific fact of this part (`ready` after the stream reconnects, state re-read gives the same rows) is INT-1 row E without killing the process.
-//
-// Proven elsewhere (not in this file; the plan reads this to avoid a second test for an AC already proven):
-// - unit, apps/api/src, one table-driven file per rule (literal rows, no database):
-//     * the message and rename schemas - empty or whitespace-only text, longer than `CHAT_MESSAGE_MAX_LENGTH`, title after trim 1..`THREAD_TITLE_MAX_LENGTH`, `afterSeq` and cursor shapes (`VALIDATION_FAILED`, `INVALID_CURSOR`) - the contract schemas; the HTTP mapping of one error code is wired by INT-3 row A and INT-4
-//     * the chat status derivation (State Transitions): `new`, `idle`, `working`, `awaiting_confirmation`, `interrupted`, `failed`, and "a root stopped by anything but delete shows as `idle`" - from the task and the `AgentView` of the root; the status reaching the web is read in INT-1
-//     * the text-part coalescing of `DeltaPublisher` - first part at once, the rest merged within 100 ms, chunks below the NOTIFY payload limit, `offset` arithmetic - the property test: FOR ALL part sequences, the concatenation of the published chunks equals the input and offsets are the running lengths (SHRINK: fewest parts); the end-to-end wiring (delta events reach the stream) is INT-1 row A
-//     * the `LiveHub` filter - a note goes to the streams of the conversation's owner; a part goes to the same owner's stream that watches that agent; `watch` parsing (`thread:<id>`, `agent:<id>`, unknown value is not an error) - the rules; the defect "a foreign stream receives it" is INT-4
-//     * the cursor of the conversation list (`updatedAt` + id) - the format is reused from the current `thread-cursor.ts` tests; the SQL page and the no-duplicate/no-gap walk over 25 rows is INT-3 row A
-//     * the title rules - trimmed to `GENERATED_THREAD_TITLE_MAX_LENGTH`, quotes and trailing punctuation stripped (the existing `TitleService` rules, kept) - AC-14.3 in the rules' share
-//     * `Confirmation` mapping from the question tasks of the tree (kind, status) and the `AgentNode` tree assembly
-// - agents, workflows and runtime parts: everything listed under "Light test process" above.
-// - not automated: the choice of the FR-15 branch by the real model (AC-15.1, AC-15.4..AC-15.6: a judgement of the prompt, checked by a manual run after the part, per the Design Doc "Test Strategy" and the PRD Assumptions); the time to first token against the current chat (NFR-03: a manual measurement after the part, per the Design Doc risk list); `Last-Event-ID`-free reconnect hint `retry: 2000` and the 20 s `ping` (a constant and a timer of the NestJS `@Sse()` contract, not our rule);
-//   removal of `@mastra/*` from `apps/api` (a dependency check of the quality gate, not a test).
-//
-// AC -> proving test:
-// - AC-14.1: INT-1 row A; AC-14.2: INT-1 row B; AC-14.3: INT-3 rows A and B (list, rename, delete, title) + `threads.e2e-spec.ts` (list pages and cursor walk, rename, delete) + unit schemas and title rules; AC-14.4: INT-3 row C
-// - AC-15.1: not automated (model choice) - the tool path itself is agents INT-3 row A; AC-15.2, AC-15.3: INT-2 row C (the chat's own list/message/stop tools through the real `chat` record); AC-15.4, AC-28.1..AC-28.3: `deep-agents-run.int.e2e-spec.ts` INT-1 (the brief); AC-15.5, AC-15.6: not automated (model choice) - the start itself is INT-1 row B
-// - AC-16.1: agents INT-1 row B; AC-16.2: agents INT-2 row A and `live-feed-server.int.e2e-spec.ts` INT-1 row D (over HTTP); a free chat: INT-1 row A
-// - AC-17.1, AC-06.1, NFR-02: INT-1 row B; AC-17.2: INT-1 row B (reload); AC-17.3, AC-24.2: INT-1 row B (tool confirmation at depth 2) and `deep-agents-run.int.e2e-spec.ts` INT-1 (brief)
-// - AC-21.1, AC-21.2: INT-2 row A (list) and INT-4 (foreign); AC-22.1, AC-22.2: INT-2 row B (history of an agent, `inherited`) and INT-1 row B (live notes); AC-23.1, AC-23.2: INT-2 row C (the web routes over send, interrupt, stop, restart)
-// - AC-24.1: INT-2 row A (the tree of a conversation) and INT-1 row B (`tree` note); AC-29.1, AC-29.2: INT-3 row C and INT-4 (over HTTP), runtime INT-5 (the month and the owner)
-// - NFR-06 and DC-3, DC-4, AC-13.3 at the HTTP edge: INT-4; DC-5: INT-1 row E; DC-1: INT-1 rows A and F; DC-2: INT-3 row B
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   createLatch,
   modelError,
@@ -57,15 +10,15 @@ import {
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
   LiveEventSchema,
-  type LiveDelta,
+  ThreadSummarySchema,
   type AgentNode,
   type ConversationView,
   type HistoryEntry,
-  ThreadSummarySchema,
+  type LiveDelta,
 } from '@overture-os/contracts';
-import { fixtureCallsOf, holdCall } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { waitFor } from '@overture-os/db/testing';
+import { fixtureCallsOf, holdCall } from '@overture-os/mcp-fixture';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -74,10 +27,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -112,10 +65,6 @@ const START_AGENT = 'start_agent';
 const START_DEEP_AGENT = 'start_deep_agent';
 /** `start_agent`'s agent name for a copy of the caller. */
 const FORK = 'fork';
-/**
- * The model of the file's built-in records (`pointBuiltinsAt`): the chat, its agents and the research team run on it.
- * A model of the run with Haiku's prices, which the spend literals of INT-3 C and INT-4 are computed on.
- */
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 /** The title every first message gets (the text script of `beforeAll`). */
 const GENERATED_TITLE = 'Conversation title';
@@ -128,7 +77,7 @@ let INT1: Record<'a' | 'b' | 'e' | 'f', Session>;
 let INT2: Record<'a' | 'b' | 'c', Session>;
 let INT3: Record<'a' | 'b' | 'c', Session>;
 let INT4: Record<'a' | 'b', Session>;
-/** improvements UC-9: Anna allows a pair in her conversation, Boris answers her card. */
+/** Anna allows a pair in her conversation, Boris answers her card. */
 let UC9: Record<'anna' | 'boris', Session>;
 
 /** `get_trace` arguments, one per held or plain read call of the file (the fixture counts calls per arguments). */
@@ -136,18 +85,15 @@ const TRACE_B = { traceId: 'b1'.repeat(16) };
 const TRACE_INT2_B = { traceId: 'b2'.repeat(16) };
 const TRACE_INT2_C = { traceId: 'c2'.repeat(16) };
 const TRACE_INT4 = { traceId: 'a4'.repeat(16) };
-/** INT-3 C: the child's held read, the read it would make next, and the control conversation's read. */
 const TRACE_INT3_C = { traceId: 'c3'.repeat(16) };
 const TRACE_INT3_C_NEXT = { traceId: 'c4'.repeat(16) };
 const TRACE_INT3_CONTROL = { traceId: 'c5'.repeat(16) };
-/** Arguments of the mutating call of INT-1 B. */
 const NOTE_B = { orderId: 'ORD-1001', text: 'INT-1 B: customer charged twice' };
-/** Arguments of the mutating calls of INT-2 and INT-4 (each waits for a confirmation). */
 const NOTE_INT2_A = { orderId: 'ORD-2001', text: 'INT-2 A: grandchild note' };
 const NOTE_INT2_B = { orderId: 'ORD-2002', text: 'INT-2 B: helper note' };
 const NOTE_INT4 = { orderId: 'ORD-4001', text: "INT-4: the owner's note" };
 
-/** improvements UC-9: the notes of the allowed pair (two in the conversation, one in its fork) and the note of `run_code`. */
+/** The notes of the allowed pair (two in the conversation, one in its fork) and the note of `run_code`. */
 const NOTE_UC9_FIRST = { orderId: 'ORD-9101', text: 'UC-9: the first note' };
 const NOTE_UC9_SECOND = { orderId: 'ORD-9102', text: 'UC-9: the second note' };
 const NOTE_UC9_CODE = { orderId: 'ORD-9103', text: 'UC-9: a note by code' };
@@ -360,7 +306,7 @@ interface RouteCall {
 }
 
 /**
- * INT-4: the route called with `foreignId` answers exactly as with an id that exists for nobody — the
+ * The route called with `foreignId` answers exactly as with an id that exists for nobody — the
  * same status and the same whole body — and that answer is 404 with `code`.
  */
 async function expectSameAsMissing(
@@ -395,7 +341,6 @@ async function expectSameAsMissing(
   }).toEqual({ route: label, errorCode: code });
 }
 
-/** The agent routes of DC-3 (Contract Definitions); a foreign, missing or root id answers `AGENT_NOT_FOUND`. */
 const AGENT_ROUTES: readonly RouteCall[] = [
   { method: 'get', path: (id) => `/agents/${id}/history` },
   { method: 'get', path: (id) => `/agents/${id}/inherited` },
@@ -426,7 +371,7 @@ const THREAD_ROUTES: readonly RouteCall[] = [
   { method: 'get', path: (id) => `/threads/${id}/history` },
   { method: 'get', path: (id) => `/threads/${id}/agents` },
   { method: 'post', path: (id) => `/threads/${id}/interrupt` },
-  // live-feed AC-05.3: another user's conversation keeps its notification level
+  // another user's conversation keeps its notification level
   {
     method: 'put',
     path: (id) => `/threads/${id}/notification-level`,
@@ -443,9 +388,9 @@ const THREAD_NOT_FOUND_BODY = {
 };
 
 /**
- * INT-4: the rows of the owner's tree that a foreign call could change — the conversation, which is its
- * root session row (with its row version), the tasks, their queues, histories and questions (question tasks with their answers). Read through the harness pool: the
- * rows the plan's test names.
+ * The rows of the owner's tree that a foreign call could change — the conversation, which is its root session row (with
+ * its row version), the tasks, their queues, histories and questions (question tasks with their answers). Read through
+ * the harness pool.
  */
 async function treeSnapshot(
   harness: TestApp,
@@ -481,10 +426,6 @@ async function treeSnapshot(
   };
 }
 
-/**
- * INT-3 B (Invariant 4): the owner's ledger rows split into model calls of agents (with a task id) and
- * calls without a task (the title). Read through the harness pool: the rows the plan's test names.
- */
 async function ledgerCalls(
   harness: TestApp,
   ownerId: string,
@@ -503,7 +444,7 @@ async function ledgerCalls(
 }
 
 /**
- * improvements UC-9: the `tool_decision` records of one agent's history as `[approved, grant]`, in order (`grant`
+ * The `tool_decision` records of one agent's history as `[approved, grant]`, in order (`grant`
  * `null` when the user decided alone). Read through the harness pool: the API shows no grant.
  */
 async function decisionGrants(
@@ -522,7 +463,7 @@ async function decisionGrants(
   ]);
 }
 
-/** improvements UC-9: the pairs a conversation's root allows (`conversations.granted_tools`). */
+/** The pairs a conversation's root allows (`conversations.granted_tools`). */
 async function grantedTools(
   harness: TestApp,
   conversationId: string,
@@ -534,10 +475,6 @@ async function grantedTools(
   return rows[0]?.grantedTools;
 }
 
-/**
- * INT-3 A: the rows of a deleted conversation that a later request could change — the tree (as
- * `treeSnapshot` reads it) and the ledger rows of its tasks. Read through the harness pool.
- */
 async function deletedTreeState(
   harness: TestApp,
   rootId: string,
@@ -562,9 +499,9 @@ const OWNER_ROOT_SESSIONS = `FROM app.conversations s
        JOIN app.agents a ON a.id = v.agent_id
        WHERE s.owner_id = $1 AND s.parent_id IS NULL AND a.builtin_key = 'chat'`;
 
-describe('agent-platform / chat - integration (real AppModule + real Postgres + real MCP fixture, scripted model)', () => {
-  // One boot of `AppModule` per file (plan Notes 4): two apps with workers over one database would step
-  // each other's tasks with the wrong model double.
+describe('agent chat: integration (real AppModule + real Postgres + real MCP fixture, scripted model)', () => {
+  // One boot of `AppModule` per file: two apps with workers over one database would step each other's tasks with the
+  // wrong model double.
   let harness: TestApp;
   /** The run's role of the file's users; deleted with the model in `afterAll`. */
   let roleId: string | undefined;
@@ -643,40 +580,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     }
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1  A conversation over HTTP and SSE: the answer arrives in parts, the history is the same after a reload, a background report, a reconnect
-  // ---------------------------------------------------------------------------------------------------------------
-  // Covers (original statements):
-  // AC-14.1: "Given a user sent a message, when the chat answers, then the answer appears as it is generated."
-  // AC-14.2: "Given a conversation with tool calls, agent reports and action requests, when the user opens it again, then they see everything as they saw it live."
-  // AC-17.1: "Given a conversation is open, when an agent of this conversation hands in a report, then the report appears without reloading the page."
-  // AC-17.2: "Given the conversation is closed when the agent hands in a report, when the user opens the conversation, then they see the report and the chat's answer to it."
-  // AC-17.3: "Given an agent of any depth in the conversation tree waits for a confirmation, when the user looks at the conversation, then they see this request and can decide it."
-  // AC-06.1: "Given an agent handed in a report, when the parent is idle, then the report starts its next turn: in the conversation the chat answers the report by itself, without a new message from the user."
-  // NFR-02: "A background agent's report appears in the open conversation within 2 s of being handed in (p95). Measured by timestamps in an e2e test."
-  // DC-1 (Flow 1): "the first message creates the root with this text as its task, and the next ones go into its queue; a conversation never has two roots."
-  // DC-5: "After every connection the stream sends `ready` first; after `LISTEN` is restored, too."
-  // Use cases: UC-1, UC-2, UC-5, UC-7, UC-E2, UC-E3. EARS: When / While. Design flows: Flow 1 (a message and the answer in parts), Flow 3 (a background report), Flow 5 (reconnect), KD-1, KD-2, KD-3.
-  //
-  // Catches: (A) the answer that arrives only whole (the `onTextDelta` hook not wired through `DeltaPublisher` and `LiveHub` to the stream), a first part that waits for the 100 ms merge, `offset` not starting at 0, a delta that is persisted (a draft stored as a second answer in the history), a first message that does not become the task of the root or whose root does not get the conversation's id, a `tree` note without the row it announces, an interrupt on a free chat that errors instead of `not_active`;
-  //   (B) a report from a background agent that reaches the history but never wakes the stream (no `tree` note on a child's event: the hub resolves the conversation only by the root's own events), a decision of a depth-2 agent missing from the conversation view or showing `open` after the decision, a reload that differs from what the live notes produced (an entry duplicated or lost across the `afterSeq` boundary);
-  //   (E) a stream that does not send `ready` first, a `LISTEN` connection lost and never reopened (silent stream forever), a re-read after reconnect that repeats or skips entries; (F) two first messages sent together that create two roots, lose one message or answer 500 (the second start finds the id taken and sends to the root).
-  // Not re-checked here: the order, single delivery and wake-up of the inbox, the cut-off step and the closure of open calls (runtime INT-2, INT-3; agents INT-2), the tool gate and the decision's one execution (agents INT-3), the history loop and routing of reports between agents (agents INT-1), the chat-status derivation, the coalescing arithmetic and the hub's filter (unit), the foreign owner's stream (INT-4).
-  // Behavior: HTTP command (202) -> worker step with scripted model -> text parts as `delta` events and the finished step as history rows + `tree` note -> the view re-read from the last number equals the live picture -> report and reconnect leave one consistent history
-  // @category: core-functionality
-  // @dependency: AppModule (ConversationsService, ThreadsController, EventsController, LiveHub, DeltaPublisher), RuntimeModule, createAgents (onTextDelta), createWorkflows, scripted model double, MCP fixture (`logs` delayed read, `backoffice` mutating), Postgres
-  // @complexity: high
-  //
-  // Verification items (table-driven by scenario; ids, texts and counts are hardcoded literals):
-  // - Row A "first message, answer in parts, then the same after a reload" (UC-1, AC-14.1, DC-1): a new conversation (`POST /threads` hands out its id with an empty title and writes nothing: `GET .../history` is 404 `THREAD_NOT_FOUND` until the first message); the SSE stream is open with `watch=thread:<id>` and its first event is `ready`; the scenario answers the first message with three text parts. `POST .../messages` answers 202 with an empty `messageId`.
-  //   Then: the stream carries `delta` events whose `offset` starts at 0 and whose texts concatenate to the final answer, then a `tree` note with the thread id; `GET .../history?afterSeq=0` shows the task entry with the message text and exactly ONE `model_answer` with the joined text, the root has the conversation's id (`rootAgentId` in the view), status `idle`; no entry holds a part of the answer; the second message returns a non-empty `messageId`, lands in the SAME root's history (same `rootAgentId`) and produces one more answer; an interrupt of the chat, free again, answers 200 `not_active` and writes nothing.
-  // - Row B "a background agent reports into the open conversation; the reload equals the live picture" (UC-2, UC-7, AC-14.2, AC-17.1..AC-17.3, AC-06.1, NFR-02): the stream is open on the thread; the chat's script calls the read `logs` tool, then `start_agent` (the built-in general agent record), then answers text; the child asks the mutating `create_incident_note` (held for confirmation, depth 2), then after the decision reports. The test reads `GET .../history` after each `tree` note, with the last `nextAfterSeq`.
-  //   Then: a `tree` note arrives when the child starts, one when its request opens (the view lists the request under `decisions` with status `open`, the agent description and the arguments, and the chat status is still `idle`/`working` without a new user message), one after `POST /decisions/:id` (200 `resolved`; the request now reads `resolved` with the decision and the final arguments), one when the child reports; the report is a `child_report` entry in the root history, followed by a chat `model_answer` that the test never asked for; the `tree` note for the report arrives after the report row exists (the row is read in the handler of the note) and within the test's own 2 s wait (NFR-02 shape);
-  //   the fixture journal has exactly one `create_incident_note`. A fresh read of the view with `afterSeq=0` returns the same entries, the same call outcomes, the same `resolved` request and the same `agents` tree as the sum of the incremental reads (equal after sorting by seq, no duplicate seq, no gap).
-  // - Row E "reconnect" (UC-E2, DC-5): a second stream to the same thread after the first was dropped by the client: its first event is `ready` and no earlier note is replayed; the view re-read from the last known number returns only entries after it (none duplicated). Then the hub's `LISTEN` backend is terminated in the database (`pg_terminate_backend` on the session whose query is the `LISTEN`, found through `pg_stat_activity`); the open stream receives a new `ready`, and an entry written after that produces a `tree` note again.
-  // - Row F "two first messages at once" (UC-E3, DC-1, Invariant 1): an id without a first message; two `POST .../messages` are started in the same tick. Then: both return 202; exactly one has an empty `messageId` (the task) and the other a non-empty one (the queue); the history holds ONE task entry and ONE delivered/pending message; `GET /threads/:id/agents` and the root id are single (no second root created: the owner has one root session).
   it(
-    'INT-1 A: the first message creates the root with its text as the task, the answer arrives as delta events from offset 0 followed by a tree note, the history holds one answer and no draft, the next message goes to the same root, and an interrupt of the free chat is not_active',
+    'the first message creates the root with its text as the task, the answer arrives as delta events from offset 0 followed by a tree note, the history holds one answer and no draft, the next message goes to the same root, and an interrupt of the free chat is not_active',
     async () => {
       // Given: the id of a new conversation (nothing is written before its first message) and a stream watching it
       const api = chatApi(harness.app, INT1.a);
@@ -790,7 +695,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-1 B: a background agent's tool confirmation and report reach the open stream as tree notes, the decision resolves, the chat answers the report by itself, and a reload returns exactly what the live reads produced",
+    "a background agent's tool confirmation and report reach the open stream as tree notes, the decision resolves, the chat answers the report by itself, and a reload returns exactly what the live reads produced",
     async () => {
       // Given: the chat reads a trace, starts a writer from the general agent record and answers; the writer asks to
       // create an incident note (held for confirmation), the chat answers the notice that the writer waits, and,
@@ -922,7 +827,6 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         await reportHeld.reached();
         reportHeld.open();
 
-        // Then (NFR-02 shape): the tree note whose re-read shows the report arrives within the test's 2 s wait
         await untilNoted(
           stream,
           thread.id,
@@ -998,7 +902,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-1 E: a new stream opens with ready, and after the hub's LISTEN connection is cut the stream gets ready again and notes resume without duplicated or lost entries",
+    "a new stream opens with ready, and after the hub's LISTEN connection is cut the stream gets ready again and notes resume without duplicated or lost entries",
     async () => {
       // Given: a conversation with one answered message, read live through a first stream
       const api = chatApi(harness.app, INT1.e);
@@ -1126,7 +1030,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    'INT-1 F: two first messages sent together create one root, one is the task and the other sits in its queue',
+    'two first messages sent together create one root, one is the task and the other sits in its queue',
     async () => {
       // Given: the id of a new conversation; either message may become the task
       const api = chatApi(harness.app, INT1.f);
@@ -1181,37 +1085,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2  The web API over agents, decisions and runs: tree, agent history, controls
-  // ---------------------------------------------------------------------------------------------------------------
-  // Covers (original statements):
-  // AC-21.1: "Given the user started an agent from a conversation, when the agent list is open, then the agent appears in the list without a reload, and a change of its status shows at once."
-  // AC-22.1: "Given an agent worked, when the user opens it, then they see the task, the model's answers, tool calls with arguments and results, delivered and pending messages, action requests and child agents' reports."
-  // AC-23.1: "Given an agent is open, when the user sends a message, then it shows as pending until delivery and is delivered per FR-07."
-  // AC-23.2: "Given an agent is open, when the user interrupts, stops, continues or restarts it from scratch, then the outcome matches FR-08 and FR-09, and the new status shows in the history and in the list."
-  // AC-24.1: "Given a deep-research workflow runs in a conversation, when the user looks at the conversation, then they see the agents the coordinator called and their statuses, and the picture updates without a reload."
-  // AC-24.2: "Given an action request or a brief waits in a conversation, when the user decides it in the conversation, then the outcome matches AC-12.3, AC-12.4 or AC-28.2, AC-28.3."
-  // AC-15.2: "Given a conversation, when the user asks which agents are working, then the chat lists the agents of this conversation with their statuses."
-  // AC-15.3: "Given an agent works in a conversation, when the user asks the chat to write to the agent or stop it, then the message is delivered per FR-07, and the stop happens per FR-08."
-  // Contract (DC-3, Contract Definitions): "For these routes the conversation's root does not exist: `AGENT_NOT_FOUND`." (asserted in INT-4 with the foreign ids)
-  // Use cases: UC-6, UC-8. EARS: When / While. Design flows: Flow 4 (a decision from the web), KD-5, KD-6, KD-7, Contract Definitions.
-  //
-  // Catches: (A) a count (`/agents/awaiting`) that ignores a request of a depth-2 agent or counts a resolved one; `GET /threads/:id/agents` that lists the root or another conversation's agents;
-  //   (B) an agent page that does not carry the thread id and title, an `inherited` route that returns the parent's entries beyond `throughSeq` or for an agent that is not a fork, a `GET /agents/:id/run` that answers 200 for an agent that is not a run's deep agent (`RUN_NOT_FOUND`) or does not return the brief;
-  //   (C) a control route that is not wired to its operation (message answers 202 without queuing, stop answers without listing the stopped ids, restart of a working agent not `409 NOT_FINISHED`, restart after the parent finished not `409 PARENT_FINISHED`), and the chat's own tools (`list_agents`, `message_agent`, `stop_agent`) missing from the seeded `chat` record or wired to another conversation's agents.
-  // Not re-checked here: the tool-confirmation lifecycle and its one execution (agents INT-3, runtime E2E-1), the coordinator's own steps and the run view's content (workflows part), the status derivation and the `Confirmation`/`AgentNode` mapping (unit), the cost of a call and the month window (runtime INT-5), the foreign owner's answers (INT-4), the stream notes (INT-1).
-  // Behavior: the web reads the owner's agents, one agent's page and a run -> the controls and the decision change the state through the same operations as the chat -> the next read shows the new state and the right HTTP outcome
-  // @category: core-functionality
-  // @dependency: AppModule (AgentControlService, AgentsController, DecisionsController, ThreadsController), createAgents (sessions.list/history/send/interrupt/stop/restart/confirmations, sessions.run, start_deep_agent), RuntimeModule, scripted model double, MCP fixture, Postgres
-  // @complexity: high
-  //
-  // Verification items (table-driven by route family; every row validates the body with the contract schema and asserts literal ids and counts):
-  // - Row A "the tree and the count" (AC-21.1, AC-24.1): owner U has two conversations that hold agents (one with a parent-child pair) and an id without a first message. Then: `GET /threads/:id/agents` returns that conversation's tree without the root; `GET /agents/awaiting` equals the number of open requests across all conversations, counts an open request of a grandchild and drops it after the decision; the status of an agent in its conversation's tree changes after `stop` (AC-21.1 "status change").
-  // - Row B "one agent's page and the fork's inherited history" (AC-22.1): an agent that made a read call, got a pending message while a call was held, received a child's report. Then: `GET /agents/:id/history?afterSeq=0` returns `agent` (with `threadId`, model), `entries` in order (task, `model_answer`, call with arguments and outcome, `child_report`), `pending` with the waiting message, `decisions` of this agent only, `children`; a fork's `inherited` returns the parent's entries up to `throughSeq` and nothing after it, and for a non-fork returns an empty page; `GET /agents/:id/run` for the deep agent of a run returns the run's brief, for a plain agent returns 404 `RUN_NOT_FOUND`.
-  // - Row C "the controls, and the chat's own tools" (AC-23.1, AC-23.2, AC-15.2, AC-15.3): an agent working on a held call. `POST /agents/:id/messages` -> 202 with a `messageId`, shown in its `pending`; `POST .../interrupt` -> 200 `interrupted`; `POST .../stop` -> 200 with the stopped ids (the agent and its child); `POST .../restart` on the finished agent -> 201 with a NEW `agentId` (task text and parent as before), on a working agent -> 409 `NOT_FINISHED`, on an agent whose parent has finished -> 409 `PARENT_FINISHED`; `interrupt` on a finished agent -> 200 `not_active`.
-  //   Then, with the chat itself: three user messages drive the scripted chat through `list_agents` (the tool result lists the agent with its status, literally), `message_agent` (the message stands in that agent's history) and `stop_agent` (the agent reads `stopped`); none of them touches an agent of another conversation of the same owner.
   it(
-    'INT-2 A: a conversation lists its agents without the root, and the awaiting count includes deep requests and drops resolved ones',
+    'a conversation lists its agents without the root, and the awaiting count includes deep requests and drops resolved ones',
     async () => {
       // Given: three conversations of one owner — the first with a parent-child pair (the grandchild asks
       // for a confirmation) and a second agent, the second with three agents (one held working), and
@@ -1349,7 +1224,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-2 B: an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
+    "an agent page returns its entries, pending, own requests and children, a fork's inherited history stops at the fork point, and a run view exists only for a deep agent",
     async () => {
       // Given: the chat starts a reader and a fork of itself, then asks for a research brief; the
       // reader reads a trace (held), starts a helper that asks for a confirmation (the reader answers the notice
@@ -1463,7 +1338,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         });
         held.release();
 
-        // Then: the helper's request is on the helper's page only, and the helper names its parent (A-2)
+        // Then: the helper's request is on the helper's page only, and the helper names its parent
         const helperStarted = await waitFor(
           () => api.agentPage(readerId),
           (page) =>
@@ -1614,7 +1489,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-2 C: the agent routes message, interrupt, stop and restart give the documented outcomes and codes, and the chat's list, message and stop tools act on the conversation's own agents",
+    "the agent routes message, interrupt, stop and restart give the documented outcomes and codes, and the chat's list, message and stop tools act on the conversation's own agents",
     async () => {
       // Given: a worker that started a sub-agent (held) and reads a trace (held on the fixture)
       const api = chatApi(harness.app, INT2.c);
@@ -1846,30 +1721,6 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3  Conversations: list, rename, delete (with a working agent), the automatic title, on the new tables
-  // ---------------------------------------------------------------------------------------------------------------
-  // Covers (original statements):
-  // AC-14.3: "Given the user has conversations, when they work with the list, then the list, rename, delete and automatic title behave as in `chat-shell` FR-13, FR-15–FR-17."
-  // AC-14.4: "Given agents work in a conversation, when the user deletes the conversation, then its agents are stopped and deleted with it."
-  // DC-2 (Flow 1): "The title is generated from the first message and written only into an empty title; a generation failure leaves it empty and is retried at the next send."
-  // Invariant 2: "An automatic title does not overwrite a non-empty title."
-  // Flow 6: "the conversation, its agents, queues, requests and events are gone; the token ledger rows stayed, the month's spend did not drop. The conversation's row is locked during the delete, so a first send into the same conversation waits and then gets 404."
-  // Use cases: UC-3, UC-4. EARS: When / If-then. Design flows: Flow 1 (title in the background), Flow 6 (delete), KD-1, KD-6.
-  //
-  // Catches: (A) a list that duplicates or skips a conversation across pages over the owner's root sessions, ignores `updatedAt` growth on send or rename (a conversation does not move to the top), returns another state for rename of a blank title (must be 400), reads a deleted conversation (404 on read, send, history); the old mapping of a missing id to 404 changed;
-  //   (B) the automatic title that overwrites a title the user set meanwhile (the conditional write "only into empty"), a generation failure that leaves a half-written or default title, one that is not retried by the next send, a title call that leaves no ledger row (Invariant 4) or is not a row without a task id, a title that blocks the first message's 202;
-  //   (C) a delete that leaves the working agent running (it still calls its tool and the model after the 204), leaves rows of the tree readable by id (the agent still answers 200), or removes the ledger rows so that the month's spend falls (AC-14.4 plus "the token ledger is intact"); a delete racing a first send that answers 500 or leaves the list and the delete's answer in disagreement.
-  // Not re-checked here: the stop of the tree's tasks and the rows `deleteTree` marks (runtime INT-5 D), the ledger surviving `deleteTree` as a runtime rule (runtime INT-5; here only through the HTTP spend), the cursor encoding, the title rules and the schemas (unit), the foreign owner (INT-4), the stream (INT-1).
-  // Behavior: HTTP list/rename/delete/send -> the root sessions and the agents tree -> the next list, read, send and spend show the new state; the title is written in the background under the conditional update
-  // @category: core-functionality
-  // @dependency: AppModule (ConversationsService, TitleService, ThreadsController), agents.completeText, agents.sessions.deleteRoot, RuntimeModule (ledger), scripted model double (answer, fail, gated title scenarios), MCP fixture (delayed read), Postgres
-  // @complexity: medium
-  //
-  // Verification items (table-driven by scenario):
-  // - Row A "list, rename, delete" (UC-3, AC-14.3): owner U has 25 conversations with distinct `updatedAt`. Then: page 1 has 20 items and a `nextCursor`, page 2 has 5 and none; the union is the 25 ids, no duplicates, in `updatedAt` descending order; a send into the oldest conversation moves it to the top of page 1; rename with `"  "` answers 400 `VALIDATION_FAILED` and with `" Report "` answers 200 with the trimmed title; a bad cursor answers 400 `INVALID_CURSOR`; delete answers 204, then `GET`, `PATCH`, `GET .../history`, `POST .../interrupt` and a second `DELETE` all answer 404 `THREAD_NOT_FOUND` with the same body as for a random id, and so does `GET .../agents`; a send to the deleted id is 404 with the constant body and creates nothing; the root's task row is `stopped` and marked deleted, its session row is marked deleted and its history entries stay; between right after the delete and after those requests the tree's rows (tasks, queues, history, decisions, session) and its ledger rows do not change; the list no longer contains it.
-  // - Row B "the automatic title" (UC-3, DC-2, Invariant 2, Invariant 4; four cases): (1) the first message with a scripted title: the 202 is returned before the title is written (the title call is held on a latch), then after the release the thread's title is the scripted text (trimmed per the unit rules) and the ledger holds one extra row without a task id; (2) the user renames the conversation while the generation is held: after the release the manual title is intact; (3) a generation that fails: the title stays empty, a warning is logged without the message text, the message itself was accepted and answered; (4) the next send retries the generation and the title is then written.
-  // - Row C "delete with a working agent, and the money" (UC-4, AC-14.4, Flow 6): a conversation whose child agent waits on a held read call, with ledger rows written by the chat and the child (literal costs). Record `GET /spend` and the fixture journal length. Delete the conversation -> 204. Then: `GET /agents/:childId/history` and `.../run` answer 404 `AGENT_NOT_FOUND`; after the held call is released and workers run, the fixture journal gains no entry and the scripted model's call counter for the tree is unchanged; `GET /spend` returns the same sum as before. Second case: a delete and a first send started together on an id without a first message: the send is 202 either way; the delete is 204 when it ran after the root was created (the list loses the conversation) or 404 when it found nothing (the conversation is listed).
   it(
     'a send moves a conversation to the top, and deletion hides it while preserving its history and refusing new messages',
     async () => {
@@ -1956,7 +1807,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           'SELECT status, deleted_at IS NOT NULL AS deleted FROM app.runtime_tasks WHERE task_id = $1',
         ),
       ).toEqual([{ status: 'stopped', deleted: true }]);
-      // And (data-model DC-4): the one mark is on every task of the tree; the conversation's row is not written
+      // And: the one mark is on every task of the tree; the conversation's row is not written
       expect(
         await read(
           'SELECT count(*)::int AS live FROM app.runtime_tasks WHERE root_id = $1 AND deleted_at IS NULL',
@@ -1977,7 +1828,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    'INT-3 B: the generated title is written only into an empty title, a failure leaves it empty and the next send retries, and the title call is a ledger row without a task',
+    'the generated title is written only into an empty title, a failure leaves it empty and the next send retries, and the title call is a ledger row without a task',
     async () => {
       // Given: three conversations, each answered by the chat; the title model's script changes per case
       const api = chatApi(harness.app, INT3.b);
@@ -2028,7 +1879,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           messageId: null,
         });
 
-        // Then: after its one request (improvements AC-02.1) the title stays empty and no ledger row is written
+        // Then: after its one request the title stays empty and no ledger row is written
         // for it (the provider rejected it before any output), while the message itself was accepted and answered
         await titles.called(callsBeforeFailure + 1);
         await untilIdle(
@@ -2086,7 +1937,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
         );
         titleHeld.open();
 
-        // Then: the generated title does not overwrite the user's (Invariant 2); its call is still a ledger row
+        // Then: the generated title does not overwrite the user's; its call is still a ledger row
         await untilIdle(
           api,
           renamed.id,
@@ -2104,8 +1955,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
           withoutTask: 3,
         });
 
-        // Then: every title call was made from the conversation's first message, the next send's generation
-        // included (Notes 5(c)); the failing prompt appears once per generation
+        // Then: every title call was made from the conversation's first message, the next send's generation included;
+        // the failing prompt appears once per generation
         expect(
           titles.calls
             .filter((call) => call.prompt.includes('INT-3 B'))
@@ -2126,7 +1977,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
   );
 
   it(
-    "INT-3 C: deleting a conversation with a working agent removes the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
+    "deleting a conversation with a working agent removes the agent for every route, stops its tool and model calls, and leaves the month's spend unchanged",
     async () => {
       // Given: the chat starts a reader whose read call is held on the fixture; the reader would read a
       // second trace next and the chat would answer its report
@@ -2249,35 +2100,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-4  Isolation: every endpoint and the stream answer a foreign id as a missing one
-  // ---------------------------------------------------------------------------------------------------------------
-  // Covers (original statements):
-  // NFR-06: "User data isolation — as in business constraint 2 in `.claude/skills/project-context/SKILL.md`: every access point to agents, sessions and workflows is covered by an e2e test with two users."
-  // AC-13.3: "Given an agent belongs to another user, when the user tries to open it, write to it or stop it, then the answer is the same as for a missing agent."
-  // AC-21.2: "Given another user has agents, when the user opens the list, then it has no agents of others."
-  // DC-3: "Every API point answers another owner's id the same as a missing one, with the same body; the agent routes answer a conversation root's id the same way."
-  // DC-4: "The SSE stream gives the user notes only about their conversations and text parts only of their agents."
-  // Invariant 3: "A `tree` note and a text part go only to the streams of the tree's owner."
-  // Use case: UC-E1. EARS: If-then. Design flow: Contract Definitions (all routes), Security Considerations.
-  //
-  // Catches: one route of the part that serves a conversation, an agent, a run, a decision or the spend by id without the owner check or with a different answer for "foreign" and "missing" (a leak by itself: 403 vs 404, a different body or error code); a route that accepts the id of the conversation's ROOT as an agent id (the root is not an agent for the web, `AGENT_NOT_FOUND`); a stream that hands another user's `tree` note or text part to a subscriber (hub keyed by the wrong owner, `watch=agent:<A's agent>` honoured for B);
-  //   a `GET /agents/awaiting` or `GET /spend` that includes another owner's data; a foreign `POST /decisions` that resolves A's request; a foreign `DELETE` that deletes A's tree; a send or interrupt that queues a message in A's conversation.
-  // Not re-checked here: the owner check of the `runtime_*` and `agent_*` operations themselves (runtime INT-4, agents INT-4), the MCP access table (agents INT-3 row A), authentication in production (every route 401 before real auth: one SessionGuard unit/contract check, not repeated per route).
-  // Behavior: owner B calls each route with owner A's ids and watches A's agent on a stream while A's agent writes history and text -> every answer equals the answer for an id that exists for nobody and B's stream stays silent -> nothing of A's changed
-  // @category: core-functionality
-  // @dependency: AppModule (every controller, LiveHub), createAgents, createWorkflows, RuntimeModule, scripted model double, MCP fixture (one mutating call awaiting confirmation), Postgres
-  // @complexity: medium
-  //
-  // Verification items (table-driven by route; A has a conversation with a root, a child agent, a deep agent run, one open request, a held read call and ledger rows; B has own conversation and agent):
-  // - Rows: `GET /threads/:id`, `PATCH /threads/:id`, `DELETE /threads/:id`, `GET /threads/:id/history`, `GET /threads/:id/agents`, `POST /threads/:id/messages`, `POST /threads/:id/interrupt`; `GET /agents/:id/history`, `.../inherited`, `.../run`, `.../tasks`, `POST /agents/:id/messages`, `.../interrupt`, `.../stop`, `.../restart` (with A's child id AND with A's ROOT id); `POST /decisions/:id` (approve and reject); `GET /events?watch=thread:<A's id>` and `watch=agent:<A's child id>` as B.
-  // - For each row but the send the same request is made with a well-formed id that exists for nobody (the "missing" reference); a send to an id that exists for nobody is a first message, so `POST /threads/:id/messages` with A's id is asserted to be the constant 404 `THREAD_NOT_FOUND` body. Then: status code, `errorCode` (`THREAD_NOT_FOUND`, `AGENT_NOT_FOUND`, `RUN_NOT_FOUND`, `DECISION_NOT_FOUND`) and the whole body are equal, with nothing of A's data (title, task text, argument, count) in the answer; for the ROOT id the agent routes answer `AGENT_NOT_FOUND`, the same as for a missing agent.
-  // - The stream: B's stream (open on A's thread and on A's child agent, plus B's own thread) receives `ready` and only B's own notes while A's agent writes history and three text parts and its request is resolved by A; after the run B's received list contains no `tree` with A's thread id and no `delta` of A's agent; A's own stream (a control) did receive them.
-  // - B's lists: `GET /threads`, `GET /agents/awaiting` and `GET /spend` contain none of A's conversations, count none of A's open request and sum none of A's ledger rows.
-  // - A deleted id is not retaken: A deletes the conversation and B sends a first message with its id -> 404 with the constant `THREAD_NOT_FOUND` body; the id still has one session row, A's, marked deleted; a stream of A's opened after the delete gets no note of that id (a deleted root has no owner for the hub).
-  // - After all rows: a row-version snapshot of A's root session row (the conversation), the agents tree and its inbox equals the snapshot before; A's request is still open and A can approve it (the fixture journal then holds one call); A's conversation and agent read in full for A.
   it(
-    "INT-4: every route and the stream called as another user answer exactly as for a missing id, including the root id on agent routes, leak nothing of the owner's data, deliver none of the owner's notes or text parts, and change none of the owner's rows",
+    "every route and the stream called as another user answer exactly as for a missing id, including the root id on agent routes, leak nothing of the owner's data, deliver none of the owner's notes or text parts, and change none of the owner's rows",
     async () => {
       // Given: A's conversation with a root, a reader whose call is held, a writer whose request is open,
       // and a finished deep agent run; B's own conversation with one finished agent
@@ -2493,7 +2317,7 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
             'DECISION_NOT_FOUND',
           );
         }
-        // When / Then: the conversation's ROOT is not an agent even for its owner (DC-3)
+        // When / Then: the conversation's ROOT is not an agent even for its owner
         for (const route of AGENT_ROUTES)
           await expectSameAsMissing(a, route, aRoot, 'AGENT_NOT_FOUND');
 
@@ -2641,16 +2465,8 @@ describe('agent-platform / chat - integration (real AppModule + real Postgres + 
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // improvements UC-9  «Allow in this conversation» (docs/features/improvements/design-server.md, Test Strategy UC-9, Flow 2)
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1, AC-04.2, FR-04 (the third answer on a card that is not a changing MCP tool's), NFR-02.
-  // Catches: a third answer that does not allow the pair (the next call of the same pair asks again) or that sends it without the
-  //   conversation's grant on its decision; a permission that leaks to another tool or to a fork; a third answer accepted on a
-  //   `run_code` or brief card (400 expected, the card stays open), or together with a rejection; another owner's third answer that
-  //   is not answered as a missing decision; a resolution that forgets «allowed in this conversation» on a re-read.
   it(
-    'improvements UC-9: «allow in this conversation» sends the same pair without a card, other tools and the fork still ask, a non-MCP card refuses the third answer',
+    '«allow in this conversation» sends the same pair without a card, other tools and the fork still ask, a non-MCP card refuses the third answer',
     async () => {
       const anna = chatApi(harness.app, UC9.anna);
       const boris = chatApi(harness.app, UC9.boris);

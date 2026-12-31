@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useStore } from 'zustand';
+
 import { isHeld, useShellServices } from '@overture-os/ui';
 
 /** Marks the spare history entry pushed while unsaved changes are held. */
@@ -42,11 +43,11 @@ const swallowNextPopState = (): void => {
 };
 
 /**
- * KD-4 for what no link or button sees: closing the tab and the browser's Back. While `leaveGuard` holds
- * unsaved changes, `beforeunload` makes the browser ask its own question, and a spare history entry turns
- * Back into the MC-11 question: "Stay" puts the spare entry back, "Leave without saving" goes one more
- * step back to the previous screen. Once the hold is released without a navigation the spare entry is dropped again;
- * a navigation takes its place (`takeSpareEntry`).
+ * The leave question for what no link or button sees: closing the tab and the browser's Back. While `leaveGuard` holds
+ * unsaved changes, `beforeunload` makes the browser ask its own question, and a spare history entry turns Back into the
+ * same question: "Stay" puts the spare entry back, "Leave without saving" goes one more step back to the previous
+ * screen. Once the hold is released without a navigation the spare entry is dropped again; a navigation takes its place
+ * (`takeSpareEntry`).
  *
  * App Router has no API for this. Chrome calls the `popstate` listeners of `window` in the order they were added, so
  * App Router restores the entry below first: it has the same address, and the screen stays as it is.
@@ -62,7 +63,7 @@ export function useLeaveGuardHistory(): void {
       event.preventDefault();
 
     const onPopState = (event: PopStateEvent): void => {
-      // Released (left through MC-11 or saved): the step back is a real navigation for App Router.
+      // Released (left through the question or saved): the step back is a real navigation for App Router.
       if (!isHeld(leaveGuard.getState())) return;
       event.stopImmediatePropagation();
       void leaveGuard.confirmLeave().then((leave) => {

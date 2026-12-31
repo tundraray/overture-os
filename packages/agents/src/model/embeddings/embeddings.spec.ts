@@ -1,19 +1,13 @@
-// design-core.md KD-6, Flow 2, Contract `Agents.embeddings.embed`: AC-07.1 and DC-8 (vectors in the texts' order,
-// each of unit length), AC-07.2 (no model chosen — no request, no ledger row), AC-07.3 (503 after one request —
-// `provider_unavailable`, the provider's body in the log, no ledger row), AC-07.4 (a vector of another length —
-// `dimension_mismatch`, the batch's ledger row written), AC-06.3 (the model the gate names now is the one called),
-// AC-07.5 (no user — the `platform` owner), DC-9 (101 texts — two batches and two rows; an empty list — no
-// request), DC-11 (no token count — an estimate by bytes, `estimated` in the log). The service, `classifyRejection`
-// and the Gemini adapter are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
 import type { Clock, ModelCallRecord } from '@overture-os/runtime';
 
-import type { EmbeddingVerdict } from '../../access-gate';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,
   type ScriptedEmbeddings,
 } from '../../testing';
+
 import { AgentsEmbeddings } from './embeddings';
 
 const SMALL: EmbeddingVerdict = {
@@ -22,7 +16,7 @@ const SMALL: EmbeddingVerdict = {
   inputUsdPerMTok: 0.15,
   dimensions: 2,
 };
-/** The catalogue's input rate and zeros elsewhere (KD-6). */
+/** The catalogue's input rate and zeros elsewhere. */
 const INPUT_ONLY_PRICE = {
   prices: {
     inputUsdPerMTok: 0.15,
@@ -77,7 +71,7 @@ function loggerDouble(): Logger & {
 describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row per answered batch', () => {
   it.each<[string, Row]>([
     [
-      'vectors in the texts order, each of unit length, the spend on the user (AC-07.1, DC-8)',
+      'vectors in the texts order, each of unit length, the spend on the user',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -94,7 +88,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no embedding model chosen: no request, no ledger row (AC-07.2)',
+      'no embedding model chosen: no request, no ledger row',
       {
         verdict: NOT_CONFIGURED,
         ownerId: 'owner-1',
@@ -105,7 +99,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      '503: one request, no pauses, provider_unavailable, the body in the log (AC-07.3, improvements AC-02.1)',
+      '503: one request, no pauses, provider_unavailable, the body in the log',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -128,7 +122,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'a vector of 3072 for a model of 768: dimension_mismatch, the batch row is written (AC-07.4)',
+      'a vector of 3072 for a model of 768: dimension_mismatch, the batch row is written',
       {
         verdict: { ...SMALL, dimensions: 768 },
         ownerId: 'owner-1',
@@ -142,7 +136,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no user and a newly chosen model: that model is called, the spend on platform (AC-06.3, AC-07.5)',
+      'no user and a newly chosen model: that model is called, the spend on platform',
       {
         verdict: { ...SMALL, model: 'gemini/embedding-v2' },
         ownerId: null,
@@ -154,7 +148,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      '101 texts: two batches one after another, a ledger row each (DC-9)',
+      '101 texts: two batches one after another, a ledger row each',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -168,7 +162,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'an empty list: vectors without a request (DC-9)',
+      'an empty list: vectors without a request',
       {
         verdict: SMALL,
         ownerId: 'owner-1',
@@ -179,7 +173,7 @@ describe('Agents.embeddings.embed answers vectors or a reason, with a ledger row
       },
     ],
     [
-      'no token count: the row is an estimate by bytes, `estimated` in the log (DC-11)',
+      'no token count: the row is an estimate by bytes, `estimated` in the log',
       {
         verdict: SMALL,
         ownerId: 'owner-1',

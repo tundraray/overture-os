@@ -1,4 +1,3 @@
-import { TaskStatusSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,11 +6,15 @@ import {
   isNotNull,
   isNull,
   notInArray,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { TaskStatusSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, runtimeTasks, trainings } from '../schema';
+
 import { seesRootProject, seesTree } from './project-visibility';
 
 /** A row of `trainings`. */
@@ -33,7 +36,7 @@ const { queued, running, waiting } = TaskStatusSchema.enum;
 const unfinished = [queued, running, waiting];
 
 /**
- * Drizzle queries of `trainings` (self-learning design-training.md, KD-6): whether a training runs is the
+ * Drizzle queries of `trainings`: whether a training runs is the
  * status of its `trainer` task, whose id is the training's.
  */
 export class TrainingsRepository {
@@ -186,7 +189,7 @@ export class TrainingsRepository {
   }
 
   /**
-   * Starts a training's next round (trainer-continue design-server.md, KD-4): the new base, goal, tasks and list of
+   * Starts a training's next round: the new base, goal, tasks and list of
    * round ends, the round's number one up and its start now. The attempts of earlier rounds stay.
    */
   async startRound(

@@ -1,8 +1,11 @@
 'use client';
 
 import { useEffect, useEffectEvent, useRef } from 'react';
+
 import type { SendRefusal } from '@overture-os/contracts';
+
 import type { Announcement } from '../../announcer-store';
+
 import { useShellServices } from './shell-services';
 
 /**

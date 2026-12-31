@@ -1,27 +1,29 @@
 'use client';
 
+import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
+import { Quote } from 'lucide-react';
 import {
   useContext,
   useSyncExternalStore,
   type FC,
   type ReactNode,
 } from 'react';
-import { SelectionToolbarPrimitive, type QuoteInfo } from '@assistant-ui/react';
-import { Quote } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { Button } from '../../../button';
+
 import { ComposerPlacementContext } from './composer-placement';
 
 /**
- * Selection actions (DS selection-actions; composer-context design-web.md KD-3): the library's panel over text selected
- * in one message of a feed, laid over the page and out of the Tab order. The variant is the set of buttons its place
- * gives — "Main conversation" or "Beside conversation" — as children.
+ * Selection actions: the library's panel over text selected in one message of a feed, laid over the page and out of the
+ * Tab order. The variant is the set of buttons its place gives — "Main conversation" or "Beside conversation" — as
+ * children.
  */
 
-/** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer (DS selection-actions, "Variants & Sizes"). */
+/** The panel's buttons: `outline` `sm`, 40 px under a coarse pointer. */
 export const SELECTION_ACTION_CLASS = 'pointer-coarse:h-10 [&_svg]:size-3.5';
 
-/** Marks an answer "Ask aside" can cut a branch after (DC-3): its history number on the message's root. */
+/** Marks an answer "Ask aside" can cut a branch after: its history number on the message's root. */
 export const answerSeqProps = (seq: number | null) =>
   seq === null ? {} : { 'data-answer-seq': String(seq) };
 
@@ -80,9 +82,8 @@ export function useSelectedFragment(): {
 }
 
 /**
- * The panel (DS selection-actions, "Anatomy" and "States"): the library shows it only over a selection inside one message
- * of this thread, always above it, and takes it away with the selection or on any scroll; pressing it keeps the
- * selection, and it never takes focus.
+ * The panel: the library shows it only over a selection inside one message of this thread, always above it, and takes
+ * it away with the selection or on any scroll; pressing it keeps the selection, and it never takes focus.
  */
 export function SelectionActions({ children }: { children: ReactNode }) {
   const t = useTranslations('chat.selection');
@@ -98,13 +99,13 @@ export function SelectionActions({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Quote in message" (SQ-02): the library sets the fragment as the field's quote; the field takes focus. */
+/** "Quote in message": the library sets the fragment as the field's quote; the field takes focus. */
 export const QuoteInComposer: FC = () => {
   const t = useTranslations('chat.selection');
   const placement = useContext(ComposerPlacementContext);
   return (
     <SelectionToolbarPrimitive.Quote
-      // The panel is the pointer's path: Tab does not reach it (selection-actions.md, Accessibility).
+      // The panel is the pointer's path: Tab does not reach it.
       tabIndex={-1}
       onClick={() => placement?.quote()}
       render={

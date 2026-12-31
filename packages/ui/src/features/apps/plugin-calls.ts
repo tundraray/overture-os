@@ -1,9 +1,9 @@
+import { appsApi, pluginActionsApi } from '@overture-os/client';
 import {
   AppPathSegmentSchema,
   type PluginActions,
   type PluginPlace,
 } from '@overture-os/contracts';
-import { appsApi, pluginActionsApi } from '@overture-os/client';
 
 /** A shipped plugin whose app a tab shows, and where the tab is open. */
 export type OpenPlugin = {

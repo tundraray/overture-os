@@ -1,15 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
+
 import { systemLibraryApi } from '@overture-os/client';
 import {
-  librarySettingsRules,
-  parseDecimal,
   AdminForm,
   AdminTextField,
+  librarySettingsRules,
+  parseDecimal,
 } from '@overture-os/ui';
+
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 
 /** Called after `librarySettingsRules` passed, so the text reads as a number. */
 async function save({

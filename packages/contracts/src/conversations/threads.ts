@@ -1,28 +1,37 @@
 import { z } from 'zod';
 
-import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
 import { NotificationLevelSchema } from '../access/identity';
 import { ProviderRefusalReasonSchema } from '../access/model-providers';
+import { CliExecutorSchema, ToolRefusalReasonSchema } from '../agents/agents';
+
 import { ItemPersonSchema, ItemThreadIdSchema } from './items';
 
-/** Page size of GET /api/threads (user decision 2026-10-28). */
+/** Page size of GET /api/threads. */
 export const THREAD_PAGE_SIZE = 20;
-/** Page size of GET /api/threads?filter=attention (attention-push AC-10.6). */
+/** Page size of GET /api/threads?filter=attention. */
 export const ATTENTION_PAGE_SIZE = 50;
-/** Max length of a manually set thread title (FR-15). */
+/** Max length of a manually set thread title. */
 export const THREAD_TITLE_MAX_LENGTH = 200;
-/** Max length of a generated thread title (AC-17.1). */
+/** Max length of a generated thread title. */
 export const GENERATED_THREAD_TITLE_MAX_LENGTH = 80;
+
+/** Max length of a chat message after trimming. */
+export const CHAT_MESSAGE_MAX_LENGTH = 20000;
+/** The text of a chat message: also the instruction of a task, which is sent as one. */
+export const ChatTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CHAT_MESSAGE_MAX_LENGTH);
 
 /** Thread id as it appears in /api/threads/:threadId and /chat/:threadId. */
 export const ThreadIdSchema = z.string().min(1).max(255);
 
 /**
- * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat").
- * `forkable` — its root is a chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled)
- * and the last inherited entry, `threadId: null` and `title: null` when the history came from an export file
- * (history-organisation KD-6); `forkCount` — its live forks (create-and-test design-fork.md);
- * `notificationLevel` — the conversation's own level, `null` — the user's default (live-feed KD-7).
+ * A thread as shown in the sidebar and header. `title: null` = not titled yet ("New chat"). `forkable` — its root is a
+ * chat; `forkedFrom` — the source of a fork (`title: null` once deleted or untitled) and the last inherited entry,
+ * `threadId: null` and `title: null` when the history came from an export file; `forkCount` — its live forks;
+ * `notificationLevel` — the conversation's own level, `null` — the user's default.
  */
 export const ThreadSummarySchema = z.object({
   id: ThreadIdSchema,
@@ -39,7 +48,7 @@ export const ThreadSummarySchema = z.object({
     .nullable(),
   forkCount: z.number().int().min(0),
   notificationLevel: NotificationLevelSchema.nullable(),
-  /** The conversation is pinned (history-organisation design-server.md, «Сводка беседы»). */
+  /** The conversation is pinned. */
   pinned: z.boolean(),
   /** The user's section of the conversation; on an archived one — the section it returns to. */
   sectionId: z.string().min(1).nullable(),
@@ -56,14 +65,12 @@ export const ThreadForksResponseSchema = z.object({
 });
 export type ThreadForksResponse = z.infer<typeof ThreadForksResponseSchema>;
 
-/** How many characters of a message an outline row carries (history-organisation DC-18). */
+/** How many characters of a message an outline row carries. */
 export const OUTLINE_TEXT_MAX_CHARS = 200;
 
 /**
- * A row of the conversation outline (history-organisation design-server.md, «Строка оглавления»): a user's
- * message — the first entry, a later message, one a schedule or the tracker sent — or an answer of the main agent.
- * `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without text; `files` — the names of the
- * user's attachments in order, empty on an agent row.
+ * A row of the conversation outline: a user's message — the first entry, a later message, one a task sent — or an answer of the main agent. `text` — the first OUTLINE_TEXT_MAX_CHARS characters as stored, empty without
+ * text; `files` — the names of the user's attachments in order, empty on an agent row.
  */
 export const OutlineRowSchema = z.object({
   seq: z.number().int().positive(),
@@ -87,8 +94,8 @@ export const PageQuerySchema = z.object({
 export type PageQuery = z.infer<typeof PageQuerySchema>;
 
 /**
- * Query of GET /api/threads: `filter=attention` — the notification centre (attention-push design-notification-centre.md,
- * KD-1): the conversations waiting for the user, with a new answer or failed, from every place and the archive.
+ * Query of GET /api/threads: `filter=attention` — the notification centre: the conversations waiting for the user,
+ * with a new answer or failed, from every place and the archive.
  */
 export const ThreadListQuerySchema = PageQuerySchema.extend({
   filter: z.literal('attention').optional(),
@@ -96,8 +103,8 @@ export const ThreadListQuerySchema = PageQuerySchema.extend({
 export type ThreadListQuery = z.infer<typeof ThreadListQuerySchema>;
 
 /**
- * What a conversation of the list is doing (improvements design-server.md, «ConversationState»): a question
- * open in its tree, the root or an agent under it working, or the last answer / failure after the seen mark.
+ * What a conversation of the list is doing: a question open in its tree, the root or an agent under it working, or the
+ * last answer / failure after the seen mark.
  */
 export const ConversationStateSchema = z.enum([
   'waiting_for_you',
@@ -109,13 +116,13 @@ export type ConversationState = z.infer<typeof ConversationStateSchema>;
 
 /**
  * A conversation of the list with what it is doing; `state: null` — read and idle. `answered` — the main agent has
- * answered in it: the root's history holds a `model_answer` without calls (history-organisation read-marks KD-4).
+ * answered in it: the root's history holds a `model_answer` without calls.
  * `titleSetByHand` — the user renamed it, and POST /api/threads/:threadId/title refuses it.
  */
 export const ThreadListItemSchema = ThreadSummarySchema.extend({
   state: ConversationStateSchema.nullable(),
   /**
-   * When the event that gave the state happened (attention-push KD-2): the last open question of the tree opened for
+   * When the event that gave the state happened: the last open question of the tree opened for
    * `waiting_for_you`, the main agent's last answer for `new_answer`, the last failure for `failed`; `null` otherwise.
    */
   stateAt: z.iso.datetime().nullable(),
@@ -139,7 +146,7 @@ export const ThreadListSectionSchema = SectionSchema.extend({
 });
 export type ThreadListSection = z.infer<typeof ThreadListSectionSchema>;
 
-/** How many conversations of the notification centre each group holds, over every page (attention-push KD-1). */
+/** How many conversations of the notification centre each group holds, over every page. */
 export const AttentionCountsSchema = z.object({
   waitingForYou: z.number().int().min(0),
   newAnswer: z.number().int().min(0),
@@ -148,15 +155,13 @@ export const AttentionCountsSchema = z.object({
 export type AttentionCounts = z.infer<typeof AttentionCountsSchema>;
 
 /**
- * Response of GET /api/threads (history-organisation design-server.md, KD-3): `threads` — a page of the dates groups,
- * newest `updatedAt` first, at most THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a
- * cursor `pinned` holds every pinned conversation outside the archive, last pinned first, and `sections` every section
- * of the user in his order; with a cursor both are `null`; `counts` and `assistant` are `null`. The assistant's
- * conversation is in none of them.
- * With `filter=attention` (attention-push KD-1): `threads` — the conversations waiting for the user, with a new
- * answer, then failed, each group newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are
- * `null`, `counts` counts each group over every page, and `assistant` is the state of the assistant's conversation,
- * whichever page its row is on.
+ * Response of GET /api/threads: `threads` — a page of the dates groups, newest `updatedAt` first, at most
+ * THREAD_PAGE_SIZE, without pinned, sectioned and archived conversations. Without a cursor `pinned` holds every pinned
+ * conversation outside the archive, last pinned first, and `sections` every section of the user in his order; with a
+ * cursor both are `null`; `counts` and `assistant` are `null`. The assistant's conversation is in none of them. With
+ * `filter=attention`: `threads` — the conversations waiting for the user, with a new answer, then failed, each group
+ * newest `stateAt` first, at most ATTENTION_PAGE_SIZE; `pinned` and `sections` are `null`, `counts` counts each group
+ * over every page, and `assistant` is the state of the assistant's conversation, whichever page its row is on.
  */
 export const ThreadListResponseSchema = z
   .object({
@@ -175,8 +180,8 @@ export const ThreadListResponseSchema = z
 export type ThreadListResponse = z.infer<typeof ThreadListResponseSchema>;
 
 /**
- * Response of GET /api/archive (history-organisation design-server.md, KD-3): the user's archived conversations,
- * last archived first, at most THREAD_PAGE_SIZE, without a state; `nextCursor` as of GET /api/threads.
+ * Response of GET /api/archive: the user's archived conversations, last archived first, at most THREAD_PAGE_SIZE,
+ * without a state; `nextCursor` as of GET /api/threads.
  */
 export const ArchiveResponseSchema = z.object({
   threads: z.array(ThreadSummarySchema).max(THREAD_PAGE_SIZE),
@@ -189,9 +194,9 @@ export const SEARCH_PAGE_SIZE = 20;
 
 /**
  * Query of GET /api/search: `q` is 2–200 characters after trimming; `cursor` is the previous page's `nextCursor`;
- * `archived=true` — only the matches of archived conversations (history-organisation KD-3); `threadId` — only the
+ * `archived=true` — only the matches of archived conversations; `threadId` — only the
  * title of this root conversation and the history of its root agent, an id that names none of the user's live
- * conversations gives an empty page (chat-elements KD-6).
+ * conversations gives an empty page.
  */
 export const ConversationSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(200),
@@ -218,9 +223,9 @@ export const MatchPlaceSchema = z.enum(['title', 'message', 'tool_result']);
 /**
  * One found place. `threadId`/`title` — the user's conversation (the tree root); `agent` — the
  * sub-agent it was found at, `null` in the user's conversation or in the title; `tool` and `callId`
- * only for `tool_result`; `seq` — the history entry of a `message` or the `tool_result` entry of a result (live-feed
- * KD-5), `null` for `title`; `titleMarks` only for `title`, `snippet` for the rest; `archivedAt` — when the
- * conversation was archived, `null` outside the archive (history-organisation KD-3).
+ * only for `tool_result`; `seq` — the history entry of a `message` or the `tool_result` entry of a result, `null` for
+ * `title`; `titleMarks` only for `title`, `snippet` for the rest; `archivedAt` — when the
+ * conversation was archived, `null` outside the archive.
  */
 export const ConversationMatchSchema = z.object({
   threadId: ThreadIdSchema,
@@ -249,9 +254,8 @@ export type ConversationSearchResponse = z.infer<
 >;
 
 /**
- * Query of GET /api/prompts (composer-context design-server.md, Contract Definitions): `q` — the search words, up to
- * 200 characters, blank after trimming — as without it; `threadId` — only this conversation; `cursor` — the previous
- * page's `nextCursor`.
+ * Query of GET /api/prompts: `q` — the search words, up to 200 characters, blank after trimming — as without it;
+ * `threadId` — only this conversation; `cursor` — the previous page's `nextCursor`.
  */
 export const PromptHistoryQuerySchema = z.object({
   q: z.string().trim().max(200).optional(),
@@ -261,9 +265,9 @@ export const PromptHistoryQuerySchema = z.object({
 export type PromptHistoryQuery = z.infer<typeof PromptHistoryQuerySchema>;
 
 /**
- * One sent text («Строка истории»): `marks` — the found words of `q` in `text`, empty without `q`; `threadId` and
- * `seq` — its last message, which a star is put on and taken off by; `threadTitle` — that conversation's title, `''`
- * until one is written; `sentAt` — when that message was sent; `starred` — the text is starred.
+ * One sent text: `marks` — the found words of `q` in `text`, empty without `q`; `threadId` and `seq` — its last
+ * message, which a star is put on and taken off by; `threadTitle` — that conversation's title, `''` until one is
+ * written; `sentAt` — when that message was sent; `starred` — the text is starred.
  */
 export const PromptHistoryRowSchema = z.object({
   text: z.string().min(1),
@@ -298,8 +302,7 @@ export type RenameThreadRequest = z.infer<typeof RenameThreadRequestSchema>;
 
 /**
  * Body of PUT /api/threads/:threadId/seen: the last history entry of the root the web has shown; without it — the
- * root's last entry (history-organisation read-marks KD-1). The mark never goes down, and a number past the last entry
- * becomes the last entry.
+ * root's last entry. The mark never goes down, and a number past the last entry becomes the last entry.
  */
 export const MarkSeenRequestSchema = z.object({
   throughSeq: z.number().int().min(0).optional(),
@@ -391,7 +394,7 @@ export const ThreadsErrorCodeSchema = z.enum([
 ]);
 export type ThreadsErrorCode = z.infer<typeof ThreadsErrorCodeSchema>;
 
-/** Why a conversation cannot be forked now (create-and-test design-fork.md, KD-4), in the order checked. */
+/** Why a conversation cannot be forked now, in the order checked. */
 export const ForkRefusalReasonSchema = z.enum([
   'not_a_chat',
   'awaiting_confirmation',
@@ -401,8 +404,8 @@ export const ForkRefusalReasonSchema = z.enum([
 export type ForkRefusalReason = z.infer<typeof ForkRefusalReasonSchema>;
 
 /**
- * Error body produced by NestJS HttpException. `errorCode` is set by the API;
- * `reason` is the machine-readable cause where an operation names one.
+ * Error body produced by NestJS HttpException. `errorCode` is set by the API; `reason` is the machine-readable cause
+ * where an operation names one.
  */
 export const ApiErrorSchema = z.object({
   statusCode: z.number().int(),
@@ -427,7 +430,7 @@ export type ExportTooLargeError = z.infer<typeof ExportTooLargeErrorSchema>;
 export const IMPORT_TITLE_SUFFIX_MAX_LENGTH = 40;
 
 /**
- * The text field `titleSuffix` of POST /api/threads/import (history-organisation KD-6): the mark added to the
+ * The text field `titleSuffix` of POST /api/threads/import: the mark added to the
  * source's title in the user's language, 1 to 40 characters after trimming.
  */
 export const ImportTitleSuffixSchema = z
@@ -474,11 +477,11 @@ export const NOTEPAD_APPEND_TOOL = 'notepad_append';
 export const NOTEPAD_REPLACE_TOOL = 'notepad_replace';
 export const NOTEPAD_READ_TOOL = 'notepad_read';
 export const NOTEPAD_LIST_TOOL = 'notepad_list';
-/** The notepad tool of past documents: the deep agent's only, never a subagent's (KD-3). */
+/** The notepad tool of past documents: the deep agent's only, never a subagent's. */
 export const NOTEPAD_PAST_TOOL = 'notepad_past';
 
 /**
- * The first line of a notepad write's answer (document-coediting KD-7): the web builds a document's card in the
+ * The first line of a notepad write's answer: the web builds a document's card in the
  * feed from it.
  */
 export function documentLine(document: {
@@ -499,7 +502,7 @@ export function parseDocumentLine(
   return { id: Number(match[1]), title: match[2] ?? '' };
 }
 
-/** Model tools of a deep agent run's notepad (self-learning design-notepad.md KD-2). */
+/** Model tools of a deep agent run's notepad. */
 export const NOTEPAD_TOOLS = [
   NOTEPAD_CREATE_TOOL,
   NOTEPAD_APPEND_TOOL,
@@ -509,15 +512,15 @@ export const NOTEPAD_TOOLS = [
   NOTEPAD_PAST_TOOL,
 ] as const;
 
-/** The longest document, in characters (KD-5). */
+/** The longest document, in characters. */
 export const DOCUMENT_MAX_CHARS = 200_000;
 
 export const DocumentIdSchema = z.int32().positive();
 
-/** The number of a version of a document, from 1 without gaps (document-coediting KD-1). */
+/** The number of a version of a document, from 1 without gaps. */
 export const DocumentVersionNumberSchema = z.int32().positive();
 
-/** What a version of a document did to its saved text (document-coediting KD-1). */
+/** What a version of a document did to its saved text. */
 export const DocumentVersionKindSchema = z.enum([
   'created',
   'changed',
@@ -532,7 +535,7 @@ export const DocumentRefSchema = z.object({
   title: z.string(),
 });
 
-/** The pending proposal of an agent on a document (document-coediting KD-3). */
+/** The pending proposal of an agent on a document. */
 export const DocumentProposalSchema = z.object({
   /** Name of the agent that changed the proposal last. */
   writer: z.string(),
@@ -558,7 +561,7 @@ export const DocumentSummarySchema = z.object({
   person: z.string().nullable(),
   /** The length of the saved text. */
   chars: z.number().int().nonnegative(),
-  /** The deep agent's run is still working; always false for a document of the conversation's root (KD-7). */
+  /** The deep agent's run is still working; always false for a document of the conversation's root. */
   writing: z.boolean(),
   /** The time of the current version. */
   updatedAt: z.iso.datetime(),

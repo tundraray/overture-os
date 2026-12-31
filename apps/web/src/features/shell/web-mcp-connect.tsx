@@ -1,13 +1,6 @@
 'use client';
 
 import {
-  mcpConnectReturnOf,
-  mcpConnectUrl,
-  type McpConnectReturn,
-  type McpConnectTarget,
-} from '@overture-os/client';
-import type { McpSignIn, ShellServices } from '@overture-os/ui';
-import {
   createContext,
   useContext,
   useEffect,
@@ -16,16 +9,25 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+
 import {
-  desktopReturnAddress,
-  takeDesktopConnect,
-} from '@/features/account/desktop-connect';
+  mcpConnectReturnOf,
+  mcpConnectUrl,
+  type McpConnectReturn,
+  type McpConnectTarget,
+} from '@overture-os/client';
+import type { McpSignIn, ShellServices } from '@overture-os/ui';
+
 import {
   dropConnectReturn,
   takeConnectReturn,
 } from '@/features/account/connect-return';
+import {
+  desktopReturnAddress,
+  takeDesktopConnect,
+} from '@/features/account/desktop-connect';
 import { logger } from '@/lib/logger';
 
 /**
@@ -53,12 +55,12 @@ export function useDesktopConnectReturn(
   }, [mcpConnections]);
 }
 
-/** The server whose OAuth sign-in, started from its card, came back unfinished (CC-01, «Вход не завершён»). */
+/** The server whose OAuth sign-in, started from its card, came back unfinished. */
 const ConnectReturnContext = createContext<string | null>(null);
 
 /**
- * KD-4: the OAuth return into the conversation, taken off the address once. `connected` is the MC-8 notice — the
- * card has already left the stack; a failure is returned for the card of that server to show its error line.
+ * The OAuth return into the conversation, taken off the address once. `connected` shows the notice — the card has
+ * already left the stack; a failure is returned for the card of that server to show its error line.
  */
 function useChatConnectReturn(): string | null {
   const t = useTranslations('account.connections');

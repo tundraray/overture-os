@@ -1,32 +1,10 @@
-// live-feed / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/live-feed/design-server.md (v1.3), KD-1 .. KD-7, Flows 1-4, Contract Definitions, Data Model.
-// PRD: docs/features/live-feed/prd.md FR-01, FR-02, FR-04, FR-05 (FR-03 is not built). UXRD: none for this part.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness, naming and isolation as in `runtime-fixes-send.int.e2e-spec.ts` and `agent-platform-chat.int.e2e-spec.ts`: `createTestApp({ workers: true })`,
-// a unique user and a unique conversation per test, the SSE client of `support/sseClient.ts`, no sleeps (synchronise on events, rows and the
-// scripted model's latches). A "no event" claim is never a timed wait: the hub hands signals out in commit order, so the test makes a later write
-// of its own, waits for that write's event, and then reads what the stream carried before it.
-//
-// Budget: Integration 4, E2E 0. The browser half of the journey (a quiet screen, the window, the notification) is the part `web`.
-//
-// Proven elsewhere and not repeated here:
-// - unit, `apps/api/src/chat/live-filter.spec.ts`: the rule "runtime signal -> events" (`running` -> none, `queued` -> `entries`, anything else ->
-//   `entries` + `state`).
-// - `agent-platform-chat.int.e2e-spec.ts` INT-4: another user's stream gets no `change` of the owner's tree and no text part; every route with
-//   a conversation id answers a foreign id as a missing one, the `PUT /threads/:id/notification-level` row included (AC-05.3, NFR-03);
-//   INT-3 A: a deleted conversation answers 404 on every route.
-// - `conversation-search.int.e2e-spec.ts`: a `tool_result` match carries the `seq` of its entry.
-// - `create-and-test-run.int.e2e-spec.ts`: what the test-run card shows.
-// - contract schemas: `afterSeq` with `beforeSeq`, a negative or non-integer number (library behaviour of zod).
-// - not automated: NFR-02 timing (an on-demand verify script); a fork starting without its own level (no copy code exists to regress).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { createLatch, modelError } from '@overture-os/agents/testing';
 import {
-  AGENTS_QUESTION_CONFIRMATION,
   AgentPageViewSchema,
+  AGENTS_QUESTION_CONFIRMATION,
   ASK_USER_TOOL,
   ConversationViewSchema,
   CurrentUserSchema,
@@ -36,7 +14,7 @@ import {
   type ConversationView,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -44,7 +22,7 @@ import {
   runModel,
   useRunModels,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   agentBody,
@@ -55,10 +33,10 @@ import {
 } from './support/library';
 import {
   createUser,
-  type NewUser,
   seedSuperAdmin,
-  type Session,
   signInWithPassword,
+  type NewUser,
+  type Session,
 } from './support/session';
 import { openStream, type SseEvent, type SseStream } from './support/sseClient';
 
@@ -68,7 +46,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const DEFAULT_MODEL = runModel('claude-haiku-5-5');
 /** The title every first message gets. */
 const GENERATED_TITLE = 'Conversation title';
-/** The window of a history read (`HISTORY_PAGE_SIZE`, KD-5), as a literal: the contract of the route. */
+/** The window of a history read, as a literal: the contract of the route. */
 const WINDOW = 100;
 /** The kinds a feed never shows (design Terms: shown entry). */
 const SERVICE_KINDS = [
@@ -251,19 +229,8 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     return id;
   }
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 "the signal names the conversation, the kind "new entries" and the agent that appended them."
-  // AC: AC-01.2 (state) "the signal names the kind "conversation state"."
-  // AC: AC-01.3 "the signal reaches only A's tabs."
-  // AC: AC-01.4 "a decision opened in any agent of the conversation tree, the main agent finished its answer or the turn failed, then the owner's tabs get
-  //   an attention event with the conversation and what happened, without the answer text; the end of a subagent's answer gives no attention event."
-  // Catches: (1) one of the three attention writers (model step answer, tools step question, `failResult`) missing or sending the wrong event, so
-  //   the user is not called about a decision or a failure; (2) a subagent's answer or the partial answer an interrupt writes announced as
-  //   "answer ready"; (3) a `change` `entries` without the agent or with the root in place of the helper, so the web rereads the wrong feed;
-  //   (4) the owner of an `attention` event taken wrongly, so a second user's stream receives it (the `conversation_change` channel carries
-  //   its own owner: the chat INT-4 covers only the runtime channel).
   it(
-    'INT-1 AC-01.1, AC-01.2, AC-01.3, AC-01.4: a committed step sends entries (with the agent), state and attention to the owner only; a subagent answer and a partial answer give no attention',
+    'a committed step sends entries (with the agent), state and attention to the owner only; a subagent answer and a partial answer give no attention',
     async () => {
       const a = await user();
       const b = await user();
@@ -432,22 +399,14 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         expect(lines).toContain(`change entries ${cutThread}`);
         expect(threadsOn(one).has(ownThread)).toBe(false);
       }
-      // AC-01.3: B's stream carried B's conversation only
+      // B's stream carried B's conversation only
       expect(threadsOn(other)).toEqual(new Set([ownThread]));
     },
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.2 "given the conversation's title or notification level changed, then the signal names the kind "conversation row in the list"; given the conversation is deleted,
-  //   then the signal names the kind "chat deleted". Read-marks KD-3: a read mark sends `summary` too, so the user's other devices see it.
-  // AC: AC-01.3 "the signal reaches only A's tabs"
-  // Catches: (1) a delete whose event is lost because the hub looks the owner up from the root that is already marked deleted (KD-2), so the other
-  //   tabs keep showing the conversation; (2) stop signals of the deleted tree leaking out as `change` after `deleted`; (3) mark-read sending
-  //   no `summary`, so another device keeps the old mark (read-marks AC-15.1); (4) a rename or a generated title that reaches no
-  //   list; (5) a `summary` or `deleted` handed to another user's stream.
   it(
-    'INT-2 AC-01.2, AC-01.3: rename, title and mark-read send summary, delete sends one deleted with no stop noise',
+    'rename, title and mark-read send summary, delete sends one deleted with no stop noise',
     async () => {
       const a = await user();
       const b = await user();
@@ -521,7 +480,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
         helperHeld.open();
       }
 
-      // AC-01.3: B's stream carried B's conversation only
+      // B's stream carried B's conversation only
       const ownThread = await answered(apiB, other, 'LF-INT-2: B own question');
       await untilLine(other, ownThread, 'change summary');
       expect(threadsOn(other)).toEqual(new Set([ownThread]));
@@ -529,20 +488,8 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "when a tab reads the last window, then it gets the last entries in order and a flag that older ones exist before them."
-  // AC: AC-02.2 "it read the windows in a row from the last to the first, then it got every entry of the conversation exactly once, without gaps, and
-  //   the first window has no flag of older entries."
-  // AC: AC-02.4 "in two reads it gets an entry with its neighbours on both sides and flags that more entries exist further in each direction."
-  // AC: AC-04.1, AC-04.2 "the details ... show the same as today, and reading a window does not gather the whole conversation history"
-  // Catches: (1) a window that is off by one at its edge (the `limit + 1` read leaking its extra row, or `beforeSeq` including the named record),
-  //   so a record is shown twice or never when the tab walks back; (2) the service kinds counted into the 100, or `hasOlder` true at the start of
-  //   the conversation; (3) `nextAfterSeq` wrong after `afterSeq = s`; (4) the agent page route windowed differently from the conversation route;
-  //   (5) the focus lost once the record that sets it is older than the window (the reason KD-6 reads a selection, not the window).
-  // The root's first turn is real (a `read_record` call and a helper); the rest of both histories is written straight into `app.messages`
-  // (precedent: `answerAndWait` of `threads.e2e-spec.ts`): shown messages with a service record between each two, so `seq` has gaps.
   it(
-    'INT-3 AC-02.1, AC-02.2, AC-02.4, AC-04.1, AC-04.2: windows from the end tile the history exactly once; the middle record opens with two reads; the focus survives an old source record',
+    'windows from the end tile the history exactly once; the middle record opens with two reads; the focus survives an old source record',
     async () => {
       const a = await user();
       const api = chatApi(harness.app, a);
@@ -601,7 +548,7 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
            SELECT $1, (SELECT max(seq) FROM app.messages WHERE conversation_id = $1) + g,
                   CASE WHEN g % 2 = 0 THEN 'user_message' ELSE 'tool_sent' END,
                   CASE WHEN g % 2 = 0
-                       THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb, 'schedule', NULL,
+                       THEN jsonb_build_object('text', 'seeded ' || g, 'tools', '[]'::jsonb,
                                           'sentAt', '2026-01-01T00:00:00.000Z', 'files', '[]'::jsonb, 'mentions', '[]'::jsonb,
                                           'context', NULL, 'installationId', NULL)
                        ELSE jsonb_build_object('callId', 'seed-' || g, 'startedAt', '2026-01-01T00:00:00.000Z') END,
@@ -678,17 +625,8 @@ describe('live-feed / server - integration (real AppModule + real Postgres, scri
     TEST_TIMEOUT_MS,
   );
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-05.1 "Given the user chose nothing, then their default level is "all events", and conversations have no level of their own."
-  // AC: AC-05.2 "Given the user chose a conversation's level on one device, when they open Overture OS on another, then the conversation has the same level."
-  // AC: AC-01.2 (level) "given the conversation's ... notification level changed, then the signal names the kind "conversation row in the list""
-  // Catches: (1) a level kept only in the request or the session (not persisted, or written to the wrong row), so a second device shows none;
-  //   (2) the conversation level missing from one of the reads (list, `GET /threads/:id`, the history view), or `null` not resetting it;
-  //   (3) a level change that sends no `summary`, so a second tab keeps the old level; (4) a value outside `NotificationLevel` accepted or
-  //   overwriting the stored one; (5) one user's default level written to another's row.
-  // Another user's conversation on this route is the `PUT /threads/:id/notification-level` row of the chat INT-4 matrix.
   it(
-    'INT-4 AC-05.1, AC-05.2, AC-01.2: levels are stored per user and per conversation, read from a second session, and a conversation level change sends summary',
+    'levels are stored per user and per conversation, read from a second session, and a conversation level change sends summary',
     async () => {
       const login = `e2e-${randomUUID()}`;
       const password = 'e2e-level-pass-12';

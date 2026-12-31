@@ -1,20 +1,19 @@
 'use client';
 
-import {
-  schedulePath,
-  type ScheduleMark,
-  type Language,
-} from '@overture-os/contracts';
-import { useTranslations } from 'use-intl';
 import { ClockIcon } from 'lucide-react';
 import type { FC, ReactNode } from 'react';
-import { cn } from './utils';
+import { useTranslations } from 'use-intl';
+
+import type { Language } from '@overture-os/contracts';
+
 import { agentDescription } from './builtin-name';
+import { ShellLink } from './shell-link';
+import { cn } from './utils';
 
 /**
- * MC-9, MC-10 (the task captions — custom-agents MC-21): the caption above a message or an answer. On a conversation the task is the first
- * message with no caption, a user's message never has one; a message the user did not write
- * names its source, and in a sub-agent's chat the answer that ended a turn is "Report" (AV-04).
+ * The caption above a message or an answer. On a conversation the task is the first message with no caption, a user's
+ * message never has one; a message the user did not write names its source, and in a sub-agent's chat the answer that
+ * ended a turn is "Report".
  */
 export function sourceCaption(
   t: ReturnType<typeof useTranslations<'chat'>>,
@@ -28,7 +27,7 @@ export function sourceCaption(
     case 'parent': {
       if (custom['fromConversation'] === true) return t('caption.fromChat');
       const sender = custom['senderDescription'];
-      // The feed knows the sender's description only for an agent's parent; MC-10 has no other wording.
+      // The feed knows the sender's description only for an agent's parent; there is no other wording.
       return typeof sender === 'string'
         ? t('caption.fromAgent', {
             sender: agentDescription(
@@ -45,6 +44,10 @@ export function sourceCaption(
   }
 }
 
+/** A link in the words of a caption. */
+export const CAPTION_LINK =
+  'hover:text-foreground underline underline-offset-2';
+
 export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   text,
   className,
@@ -57,15 +60,11 @@ export const SourceCaption: FC<{ text: ReactNode; className?: string }> = ({
   </p>
 );
 
-/** SH-07: "On the schedule “{name}”" with the clock, the name a link to the schedule; "· manual run" for "Run now". */
-export const ScheduleCaption: FC<{
-  mark: ScheduleMark;
-  link: (props: {
-    href: string;
-    className: string;
-    children: ReactNode;
-  }) => ReactNode;
-}> = ({ mark, link }) => {
+/** "From task “{title}”" with the clock, above a message the task sent at its time; `href` — the task's address. */
+export const TaskCaption: FC<{ title: string; href: string | null }> = ({
+  title,
+  href,
+}) => {
   const t = useTranslations('chat');
   return (
     <p
@@ -73,15 +72,17 @@ export const ScheduleCaption: FC<{
       className="text-muted-foreground flex items-center gap-1 text-caption font-medium"
     >
       <ClockIcon aria-hidden className="size-3.5 shrink-0" />
-      <span>
-        {t.rich(mark.manual ? 'caption.scheduleManual' : 'caption.schedule', {
-          name: mark.name,
-          link: (children) =>
-            link({
-              href: schedulePath(mark.scheduleId),
-              className: 'hover:text-foreground underline underline-offset-2',
-              children,
-            }),
+      <span className="min-w-0 wrap-break-word">
+        {t.rich('caption.task', {
+          title,
+          link: (chunks) =>
+            href === null ? (
+              chunks
+            ) : (
+              <ShellLink href={href} className={CAPTION_LINK}>
+                {chunks}
+              </ShellLink>
+            ),
         })}
       </span>
     </p>

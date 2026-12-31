@@ -1,23 +1,25 @@
 import { isPlatformStarted, nameWinners } from '@overture-os/contracts';
+
 import { type RecordHeader } from './record-library';
 
 /**
- * Characters the lines of the chat listing may take (design-runtime.md, Runtime settings). Names
+ * Characters the lines of the chat listing may take (Runtime settings). Names
  * always stay: past the budget only descriptions are dropped.
  */
 export const CHAT_LISTING_BUDGET = 12_000;
 
-/** The mark of the user's own record in the listing (KD-4). */
+/** The mark of the user's own record in the listing. */
 const OWN_MARK = 'yours';
 /** The mark of a system record, which has no author. */
 const SYSTEM_MARK = 'system';
 
 /**
- * Whether the catalogue offers the record (KD-4; plugins design-skills.md, KD-3): an agent of the user's own
+ * Whether the catalogue offers the record: an agent of the user's own
  * always, another's only with its offer in the main chat; a skill only with its flag, his own too, so its author
- * can turn the model's own use off; a record only the platform starts and an app never. It decides whom the chat lists, which
- * skills any catalogue lists and which agent a message's chip may name (a skill chip takes any flag, KD-6); a
- * start by name is not limited by it (data-model KD-5, rule 1).
+ * can turn the model's own use off; a record only the platform starts and an app never. It decides whom the chat
+ * lists, which
+ * skills any catalogue lists and which agent a message's chip may name (a skill chip takes any flag); a
+ * start by name is not limited by it (rule 1).
  */
 export function inRootLaunchSet(header: RecordHeader): boolean {
   if (isPlatformStarted(header.builtinKey)) return false;
@@ -52,10 +54,10 @@ export interface ChatListing extends CatalogueLines {
 /**
  * A line of a list the model reads, built from what users typed (names, descriptions, roles): every run
  * of whitespace, line breaks included, becomes one space, so typed text never adds a line of its own —
- * a forged line with another record or the `yours` mark (design-runtime.md, Security Considerations).
+ * a forged line with another record or the `yours` mark (Security Considerations).
  */
 export function descriptionLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text.replaceAll(/\s+/g, ' ').trim();
 }
 
 function whose(header: RecordHeader): string {
@@ -64,7 +66,7 @@ function whose(header: RecordHeader): string {
 }
 
 /**
- * A line of a start tool (data-model design-agents.md): the name the call takes, whose
+ * A line of a start tool: the name the call takes, whose
  * agent it is and, while the budget allows, the description.
  */
 export function listingLine(
@@ -92,7 +94,7 @@ function displayOrder(left: RecordHeader, right: RecordHeader): number {
 }
 
 /**
- * The records the main chat may offer, as lines of its tools (KD-4; pure-decision.md): of each name only its
+ * The records the main chat may offer, as lines of its tools: of each name only its
  * winner (`nameWinners` of `@overture-os/contracts`), so the model never sees a name that would start another
  * agent, and only when the chat may offer it. Past the budget,
  * descriptions are dropped one by one, first from the records the user started fewer sessions
@@ -103,7 +105,7 @@ export function chatListing({
   sessionCounts,
   budget,
 }: ChatListingInput): ChatListing {
-  // Skills share the budget and the drop order (agent-guidance KD-7): they start no session, so they lose
+  // Skills share the budget and the drop order: they start no session, so they lose
   // their descriptions first.
   const offered = nameWinners(headers)
     .filter(inRootLaunchSet)

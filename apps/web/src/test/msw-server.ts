@@ -1,10 +1,14 @@
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+
 import type {
   NightlyReviewStarted,
   ThreadListResponse,
   TrainingState,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
+import { modelProviderView } from '@overture-os/contracts/testing';
+import { shellHandlers } from '@overture-os/ui/testing';
+
 import {
   appearanceSettings,
   fileSettings,
@@ -13,17 +17,15 @@ import {
   selfLearningSettings,
   toolResultSettings,
 } from './fixtures';
-import { modelProviderView } from '@overture-os/contracts/testing';
-import { shellHandlers } from '@overture-os/ui/testing';
 
 /**
  * The shell's reads and those of the admin screens and the training block, made whatever the test is about: the model
  * providers and the model defaults are read by the grant dialog, the company record editor and the «Models» section; a
  * ready `anthropic` keeps the models of today's tests selectable. The self-learning settings are read by the «System»
- * tab of «Agents and deep agents» (self-learning AS-01), whose «Run now» starts a review (daily-learning FR-06), and
- * the running-agents limit by the same tab (turn-context TC-07); the settings of large tool results by the «MCP
- * servers» list (tool-result-reading R-5), the file size limit by the last block of «Models» (conversation-files
- * CF-10); every deep agent's page reads its trainings. A test that needs another answer replaces one with
+ * tab of «Agents and deep agents», whose «Run now» starts a review, and
+ * the running-agents limit by the same tab; the settings of large tool results by the «MCP
+ * servers» list (tool-result-reading R-5), the file size limit by the last block of «Models»; every deep agent's page
+ * reads its trainings. A test that needs another answer replaces one with
  * `server.use(...)`.
  */
 const shellDefaults = [
@@ -71,7 +73,7 @@ const shellDefaults = [
  */
 export const server = setupServer(...shellDefaults);
 
-/** The empty notification centre (attention-push KD-1): no conversation waits for the user. */
+/** The empty notification centre: no conversation waits for the user. */
 const EMPTY_CENTRE = {
   threads: [],
   pinned: null,
@@ -83,7 +85,7 @@ const EMPTY_CENTRE = {
 
 /**
  * GET /api/threads of a test that mounts the shell: the list as `resolver` answers it, while the shell's read of the
- * notification centre (`filter=attention`, attention-push KD-4) gets an empty centre — MSW matches the path only.
+ * notification centre gets an empty centre — MSW matches the path only.
  */
 export function threadListHandler(
   resolver: Parameters<typeof http.get>[1],

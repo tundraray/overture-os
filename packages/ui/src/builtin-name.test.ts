@@ -1,17 +1,19 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   CHAT_BUILTIN_KEY,
   trainerRunDescription,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
-import { uiMessages } from './translations';
+
 import { agentDescription, builtinName, builtinRoleName } from './builtin-name';
+import { uiMessages } from './translations';
 
 // The seeded names are English; a Russian page shows the `ru` catalogue's names.
 const RU_NAMES = uiMessages.ru.common.builtinNames;
 const RU_RUNS = uiMessages.ru.common.trainerRuns;
 
 describe('builtinName', () => {
-  // AC-06.1, AC-06.2, AC-06.4: translates a seeded built-in name and keeps an admin-given one.
+  // translates a seeded built-in name and keeps an admin-given one.
   it.each([
     [
       'a seeded built-in record',
@@ -23,7 +25,7 @@ describe('builtinName', () => {
       { builtinKey: CHAT_BUILTIN_KEY, name: 'Support chat' },
       'Support chat',
     ],
-    // plugins KD-4: a plugin's record reaches its recipient as `plugin:name` and shows without the prefix.
+    // a plugin's record reaches its recipient as `plugin:name` and shows without the prefix.
     [
       "a plugin's record for its recipient",
       {
@@ -84,7 +86,7 @@ describe('agentDescription', () => {
 });
 
 describe('builtinRoleName', () => {
-  // access-levels AC-38.2: both built-in roles are named in the page's language by their name alone.
+  // both built-in roles are named in the page's language by their name alone.
   it.each([
     [
       'the super administrator role',

@@ -12,9 +12,9 @@ import type {
 } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { failedEvent, interruptedEvent } from '../agent/step/step-common';
-import type { NewHistoryEntry } from '../session/history';
+import { failedEvent, interruptedEvent } from '../agent';
+import { agentOwner, type NewHistoryEntry } from '../session';
+
 import type { ActionCalls } from './action-calls';
 import type { CliAgent } from './cli-agent';
 import { cliEntries, closedCliCalls, type OpenCliCalls } from './cli-entries';
@@ -199,7 +199,7 @@ export class AttachedTurn {
       executor: this.agent.run.model,
       at: new Date(startedAt),
     });
-    const accepted = events[events.length - 1].number;
+    const accepted = events.at(-1)!.number;
     const end = events.find((event) => event.kind === 'end');
     const stored =
       end === undefined

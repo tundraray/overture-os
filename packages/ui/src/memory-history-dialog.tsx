@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircleIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,24 +9,25 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  startTimer,
+} from '@overture-os/client';
 import {
   LibraryErrorCode,
   type MemoryHistoryView,
   type MemoryVersionView,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
-import { useResource } from './use-resource';
-import {
-  describeApiError,
-  isApiRequestError,
-  startTimer,
-} from '@overture-os/client';
+
+import { FormWarning } from './admin-form';
 import { useLogger } from './app-platform';
-import { failedText } from './server-text';
 import { Button } from './button';
+import { LoadError } from './data-table';
 import {
   Dialog,
   DialogClose,
@@ -34,15 +36,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from './dialog';
-import { cn } from './utils';
 import {
   CurrentVersionBadge,
   VersionLine,
   VersionList,
   VersionListSkeleton,
 } from './documents/version-history';
-import { FormWarning } from './admin-form';
-import { LoadError } from './data-table';
+import { failedText } from './server-text';
+import { useResource } from './use-resource';
+import { cn } from './utils';
 
 const REVERT_EVENT = 'memory: record revert';
 
@@ -69,9 +71,8 @@ export type MemoryHistoryDialogProps = MemoryHistoryFunctions & {
 };
 
 /**
- * UXRD MH-02, MH-03 on design-system version-history: a memory record's versions, newest first, read when the
  * dialog opens. The body mounts with the open dialog, so every open reads the history anew. Everyone who reaches
- * a memory screen may delete there (ME-04), so every version with text except the current one can be restored.
+ * a memory screen may delete there, so every version with text except the current one can be restored.
  */
 export function MemoryHistoryDialog({
   open,

@@ -15,9 +15,9 @@ const SENTENCE_END = /(?<![.!?…])[.!?…]+(?=\s|(?<!\d[.!?…])$)/gu;
 const WORD = /[\p{L}\p{N}]/u;
 
 const plainText = (markdown: string): string =>
-  markdown.replace(LINK, '$1').replace(INLINE_MARKS, '$1');
+  markdown.replaceAll(LINK, '$1').replaceAll(INLINE_MARKS, '$1');
 
-const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+const oneLine = (text: string): string => text.replaceAll(/\s+/g, ' ').trim();
 
 /** A heading's text without marks; null — it holds no word. */
 function headingText(markdown: string): string | null {
@@ -57,7 +57,7 @@ export function thoughtOf(reasoning: string): string | null {
       continue;
     }
     // A backtick after the marks makes them inline code.
-    if (mark !== null && !(mark[1][0] === '`' && mark[2].includes('`'))) {
+    if (mark !== null && !(mark[1].startsWith('`') && mark[2].includes('`'))) {
       fence = mark[1];
       blocks.push('');
       continue;

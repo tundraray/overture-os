@@ -1,10 +1,13 @@
-import type { Logger } from '@overture-os/common';
-import { fileLimitBytes } from '@overture-os/agents';
 import type { Response } from 'express';
 import multer, { MulterError } from 'multer';
-import type { AuthedRequest } from '../identity/auth-user';
-import { fileTooLarge } from './chat.errors';
+
+import { fileLimitBytes } from '@overture-os/agents';
+import type { Logger } from '@overture-os/common';
+
 import { httpError } from '../common/api-error';
+import type { AuthedRequest } from '../identity/auth-user';
+
+import { fileTooLarge } from './chat.errors';
 
 /** The part of the form that carries the file. */
 const FILE_PART = 'file';
@@ -16,7 +19,7 @@ export interface FormLimits {
 }
 
 /**
- * Reads a `multipart/form-data` body into memory (binary-route.md): its one part `file`, the name as UTF-8, and at
+ * Reads a `multipart/form-data` body into memory: its one part `file`, the name as UTF-8, and at
  * most `fields` text fields. It stops keeping bytes once the file is larger than `maxFileMb`: 413 FILE_TOO_LARGE; any
  * other file part, a second file, more fields or no file — 400 VALIDATION_FAILED. A body the parser cannot read (a
  * malformed part header, a control character in the file name, a cut-off form) is also 400 VALIDATION_FAILED: with

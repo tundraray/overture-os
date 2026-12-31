@@ -1,51 +1,53 @@
 'use client';
 
-import {
-  Tabs,
-  TabsContent,
-  StateBadge,
-  builtinRoleName,
-  isNotFound,
-  rereadOnNotFound,
-  CAPTION,
-  ActionsMenu,
-  DataTable,
-  type DataTableRow,
-  SavingSwitch,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
 import { UsersIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   IdentityErrorCode,
   type RoleDetail,
   type UpdateRoleBody,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
+  ActionsMenu,
+  builtinRoleName,
+  CAPTION,
+  DataTable,
+  isNotFound,
+  PageHeader,
+  RecordPlaceholder,
+  rereadOnNotFound,
+  SavingSwitch,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  ThreadNotice,
+  useAdminTitles,
+  type DataTableRow,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { GrantsSection } from '../grants/grants-section';
 import { RecordTabList } from '../record-tab-list';
+
 import { RoleNameDialog } from './role-name-dialog';
 import { RoleToolsTab, useRoleLevels } from './role-tools-tab';
 
 const ADMIN_RIGHT_LOG_EVENT = 'admin: role admin right';
 
-/** "Tools" lives at the role's own address; the others after it (access-levels C3 web, addresses). */
+/** "Tools" lives at the role's own address; the others after it. */
 type RoleTab = 'tools' | AdminRecordTab<'roles'>;
 const ROLE_TABS: readonly RoleTab[] = ['tools', 'models', 'rights', 'members'];
 
@@ -59,9 +61,9 @@ const isBuiltinRefusal = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === IdentityErrorCode.BUILTIN_ROLE;
 
 /**
- * UXRD AD-06: a role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
- * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes (KD-11).
- * "Super administrator" has no menu; "All users" has only "Create a copy" (AC-38.2).
+ * A role's page — the header with its «⋯» menu and the tabs "Tools", "Models", "Permissions",
+ * "Members". The levels draft lives here, not in its tab, so switching tabs keeps unsaved changes.
+ * "Super administrator" has no menu; "All users" has only "Create a copy".
  */
 export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
   const titles = useAdminTitles();
@@ -200,8 +202,8 @@ export function RolePage({ id, tab = 'tools' }: { id: string; tab?: RoleTab }) {
 }
 
 /**
- * AD-06 "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and unavailable;
- * "All users" has none and never can (FR-38).
+ * "Permissions": the admin right, the training rights and the plugins right. "Super administrator" has them all, on and
+ * unavailable; "All users" has none and never can.
  */
 function RightsTab({
   role,
@@ -225,7 +227,7 @@ function RightsTab({
         logEvent={ADMIN_RIGHT_LOG_EVENT}
         confirmOn={() => confirmAdmin(true)}
       />
-      {/* RT-01: the training rights save at once. */}
+      {/* the training rights save at once. */}
       <SavingSwitch
         label={t('trainOwn.label')}
         hint={superAdmin ? t('alwaysOn') : t('trainOwn.hint')}
@@ -242,7 +244,7 @@ function RightsTab({
         onSave={(trainAny) => onSave({ trainAny })}
         logEvent="admin: role train any"
       />
-      {/* plugins AD-02: the plugins right after the training rights (MC-29), saved at once. */}
+      {/* the plugins right after the training rights, saved at once. */}
       <SavingSwitch
         label={t('managePlugins.label')}
         hint={superAdmin ? t('alwaysOn') : t('managePlugins.hint')}
@@ -260,7 +262,7 @@ function RightsTab({
   );
 }
 
-/** AD-06 "Members": read only, each name links to the user's page (KD-7). */
+/** "Members": read only, each name links to the user's page. */
 function MembersTab({ members }: { members: RoleDetail['members'] }) {
   const t = useTranslations('admin');
   const rows: DataTableRow[] = members.map((member) => ({

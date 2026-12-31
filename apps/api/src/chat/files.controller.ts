@@ -10,40 +10,43 @@ import {
   Res,
   StreamableFile,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
 import {
   ConversationFiles,
   downloadMediaType,
   FileNameSchema,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type FileItem,
   FileKindSchema,
+  type FileItem,
   type FileSummary,
 } from '@overture-os/contracts';
-import type { Response } from 'express';
-import type { AuthedRequest } from '../identity/auth-user';
-import { receiveForm } from './receive-form';
+
 import { httpError } from '../common/api-error';
 import { personName } from '../common/person-name';
 import {
-  type FileItemRow,
+  PackageErrors,
+  RouteOutcome,
+} from '../common/route-logging.interceptor';
+import type { AuthedRequest } from '../identity/auth-user';
+import {
   ItemAccess,
   liveThreadId,
+  type FileItemRow,
   type Opened,
 } from '../space/item-access';
-import { LOGGER, type Logger } from '@overture-os/common';
-import {
-  RouteOutcome,
-  PackageErrors,
-} from '../common/route-logging.interceptor';
+
+import { receiveForm } from './receive-form';
 
 /**
  * `Content-Disposition` of a download: always an attachment, the name in UTF-8 (RFC 6266) with an ASCII fallback for
- * old clients, so an uploaded HTML never opens as a page of the product's address (binary-route.md).
+ * old clients, so an uploaded HTML never opens as a page of the product's address.
  */
 function attachment(name: string): string {
-  const fallback = name.replace(/[^\x20-\x7e]|["\\%]/g, '_');
-  const encoded = encodeURIComponent(name).replace(
+  const fallback = name.replaceAll(/[^\x20-\x7e]|["\\%]/g, '_');
+  const encoded = encodeURIComponent(name).replaceAll(
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
@@ -70,9 +73,9 @@ function toFileItem({ access, item }: Opened<FileItemRow>): FileItem {
 }
 
 /**
- * Upload of a conversation file (conversation-files design-server.md, KD-1, KD-3, Flow 1): before any message and any
+ * Upload of a conversation file: before any message and any
  * conversation, owned by the user of the session. The limit of `file_settings` is read for this request. The log
- * record holds the file's id, name, kind and size, never its bytes (NFR-01). One file and its bytes are read at the
+ * record holds the file's id, name, kind and size, never its bytes. One file and its bytes are read at the
  * file's own address by its owner and its holders; a missing, a closed and a malformed `fileId` answer alike, 404.
  */
 @Controller('files')

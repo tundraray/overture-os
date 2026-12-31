@@ -1,9 +1,12 @@
 import { createFormatter, createTranslator, type Messages } from 'use-intl';
 import { describe, expect, it } from 'vitest';
+
+import type { Language as Locale } from '@overture-os/contracts';
+
 import {
-  formatFileSize,
   formatDay,
   formatDuration,
+  formatFileSize,
   formatListTime,
   formatMonth,
   formatQuota,
@@ -13,7 +16,6 @@ import {
 import { testFormatter } from './testing';
 import { uiMessages } from './translations';
 import type { FormatsTranslator } from './translators';
-import type { Language as Locale } from '@overture-os/contracts';
 
 // Moments in the test zone (Europe/Berlin, UTC+1 in November).
 const NOW = new Date('2026-11-21T15:00:00Z');
@@ -26,7 +28,7 @@ const westOfUtc = createFormatter({
   formats,
 });
 
-// UC-4 / AC-04.1, foundations «Даты, числа и деньги»: a date never reads in digits only, the clock is 24-hour,
+// 1, foundations «Даты, числа и деньги»: a date never reads in digits only, the clock is 24-hour,
 // and each language keeps its own day-month order.
 describe('formats moments by the interface language', () => {
   it.each<[string, Locale, (format: Formatter) => string, string]>([
@@ -45,7 +47,7 @@ describe('formats moments by the interface language', () => {
       (f) => formatDay(f, LAST_YEAR, NOW),
       '12 нояб. 2025 г.',
     ],
-    // DC-4: a due date is the calendar day it names; west of UTC its midnight UTC is still the previous evening.
+    // a due date is the calendar day it names; west of UTC its midnight UTC is still the previous evening.
     [
       'due day west of UTC',
       'en',
@@ -66,7 +68,7 @@ describe('formats moments by the interface language', () => {
 // Intl separates Russian digit groups and the currency sign with U+00A0.
 const NBSP = String.fromCharCode(0xa0);
 
-// UC-4 / AC-04.1, foundations «Даты, числа и деньги»: the dollar sign stands where the language puts it,
+// 1, foundations «Даты, числа и деньги»: the dollar sign stands where the language puts it,
 // Russian amounts take a comma, and the month is named in UTC, the zone the API counts it in.
 describe('formats numbers, money and the month by the interface language', () => {
   it.each<[string, Locale, (format: Formatter) => string, string]>([
@@ -111,7 +113,7 @@ const translatorOf = (locale: Locale): FormatsTranslator => {
   return createTranslator({ locale, messages, namespace: 'formats' });
 };
 
-// UC-4 / AC-04.2, foundations «Длительность» and «Слова при числах»: a count agrees with its noun in every
+// 2, foundations «Длительность» and «Слова при числах»: a count agrees with its noun in every
 // form of the language, and a duration reads by the foundations steps.
 describe('formats counts and durations by the interface language', () => {
   it.each<[string, Locale, (t: FormatsTranslator) => string, string]>([

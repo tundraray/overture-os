@@ -1,21 +1,24 @@
 import { Controller, Get, Query, Req } from '@nestjs/common';
+
 import {
   MentionOptionsQuerySchema,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
-import type { AuthedRequest } from '../../identity/auth-user';
-import { MentionsService } from './mentions.service';
+
 import {
+  PackageErrors,
   RouteOutcome,
   RouteRequest,
   validFields,
-  PackageErrors,
 } from '../../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import type { AuthedRequest } from '../../identity/auth-user';
+
+import { MentionsService } from './mentions.service';
 
 /**
- * GET /api/mentions (composer-context design-server.md, Contract Definitions): the mention options of the user
+ * GET /api/mentions (Contract Definitions): the mention options of the user
  * of the session. The log record carries the query's length, never its text (§Security Considerations).
  */
 @Controller('mentions')

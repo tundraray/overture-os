@@ -1,35 +1,38 @@
-import { type HttpException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type HttpException } from '@nestjs/common';
+
 import {
   attachedFiles,
   ConversationOperations,
-  ViewOperations,
   ModelClient,
   ModelNotConfiguredError,
   ModelRefusedError,
   OwnerDisabledError,
+  ViewOperations,
   type UserMessageEntry,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import type { ThreadSummary } from '@overture-os/contracts';
+
+import { httpError } from '../../common/api-error';
+
 import { ownedOrdinaryRoot, ownedRoot } from './owned-root';
 import { toThreadSummary } from './thread-summary';
 import {
   buildTitlePrompt,
-  normalizeGeneratedTitle,
   fileNamesTitle,
+  normalizeGeneratedTitle,
   TITLE_SYSTEM_PROMPT,
   type TitleSource,
 } from './title-rules';
-import { httpError } from '../../common/api-error';
 
 /** Output budget of the title call without reasoning: a title is at most 80 characters. */
 const TITLE_MAX_OUTPUT_TOKENS = 64;
 /**
- * The title call is abandoned after this; the next send tries again (DC-2). Long enough for a reasoning model to
- * write the title after its lowest level of reasoning (model-catalogue KD-4).
+ * The title call is abandoned after this; the next send tries again. Long enough for a reasoning model to
+ * write the title after its lowest level of reasoning.
  */
 const TITLE_TIMEOUT_MS = 30_000;
-/** How many of the user's last messages a new title follows (read-marks KD-5). */
+/** How many of the user's last messages a new title follows. */
 const RETITLE_MESSAGES = 5;
 
 export type EnsureTitleRequest = {
@@ -55,18 +58,18 @@ function refusalReason(error: unknown): string | undefined {
   return undefined;
 }
 
-/** Why the title call gave no title, for the log of a new title (read-marks, Security Considerations). */
-function failureReason(error: unknown): string {
+/** Why the title call gave no title, for the log. */
+export function failureReason(error: unknown): string {
   if (error instanceof ModelNotConfiguredError) return error.reason;
   return refusalReason(error) ?? 'model_failed';
 }
 
 /**
- * The automatic title of a conversation (design-chat.md, DC-2, KD-6): one `ModelClient.completeText` call
+ * The automatic title of a conversation: one `ModelClient.completeText` call
  * over the first message, the title rules, and a write only into an empty title. It runs in the
  * background of a send whose conversation has no title yet, at most once at a time per conversation
  * in this process; a failure, a refusal of the access gate (one `info` record with the reason), no
- * default chat model (one `warn` record with the reason, DC-3) or an empty answer leaves the title
+ * default chat model (one `warn` record with the reason) or an empty answer leaves the title
  * empty, and the next send retries.
  */
 @Injectable()
@@ -160,12 +163,13 @@ export class TitleService {
   }
 
   /**
-   * POST /threads/:threadId/title (read-marks KD-5): a new title of the owner's conversation by the last five
+   * POST /threads/:threadId/title: a new title of the owner's conversation by the last five
    * user messages of its root, written like a rename — the activity time goes up and `summary` is sent. Messages
    * without text are titled by the file names of the last one with files. Any failure — no model, a refusal, the
    * provider, the time limit or nothing usable left — is 502 `TITLE_NOT_GENERATED` and the title stays; a malformed,
    * missing or foreign id is `THREAD_NOT_FOUND` and a title the owner set by hand 409 `TITLE_SET_BY_HAND`, the
-   * assistant's conversation 409 `ASSISTANT_CONVERSATION`, all before any model call. A rename by hand during the call wins: the generated title is not written then.
+   * assistant's conversation 409 `ASSISTANT_CONVERSATION`, all before any model call. A rename by hand during the
+   * call wins: the generated title is not written then.
    */
   async retitle(threadId: string, ownerId: string): Promise<ThreadSummary> {
     const owned = await ownedOrdinaryRoot(
@@ -249,10 +253,7 @@ export class TitleService {
   }
 
   /** The title model's answer over the messages' texts, oldest first, normalized; `''` when no usable title remains. */
-  private async modelTitle(
-    ownerId: string,
-    texts: readonly string[],
-  ): Promise<string> {
+  async modelTitle(ownerId: string, texts: readonly string[]): Promise<string> {
     const { prompt, sent } = buildTitlePrompt(texts);
     const answer = await this.model.completeText({
       ownerId,

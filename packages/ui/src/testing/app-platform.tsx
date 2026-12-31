@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
+
+import { openBrowserAddress } from '../address-confirm';
 import {
   AppPlatformContext,
   type AppLinkProps,
   type AppLogger,
   type AppPlatform,
 } from '../app-platform';
-import { openBrowserAddress } from '../address-confirm';
 
 /** A link that navigates nowhere: a plain click only asks `onNavigate`. */
 const TestLink = ({ href, onNavigate, onClick, ...props }: AppLinkProps) => (

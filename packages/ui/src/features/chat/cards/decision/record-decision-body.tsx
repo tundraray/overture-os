@@ -1,17 +1,20 @@
 'use client';
+
 import { useTranslations } from 'use-intl';
+
 import {
   pinnedRecordIds,
   type LibraryRecordCard,
 } from '@overture-os/contracts';
+
 import { AgentDefinitionView } from '../../../../agent-definition-view';
-import { useDefinitionRecordLabel } from '../../../library/definition-record-label';
-import { RecordLabel } from '../../../library/record-label';
-import { StateBadge } from '../../../../state-badge';
 import {
   changedFields,
   type RecordDefinition,
 } from '../../../../record-changes';
+import { StateBadge } from '../../../../state-badge';
+import { useDefinitionRecordLabel } from '../../../library/definition-record-label';
+import { RecordLabel } from '../../../library/record-label';
 
 type AgentCardDefinition = Extract<
   RecordDefinition,

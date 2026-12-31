@@ -1,12 +1,13 @@
-import type { ConversationMatch } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { ConversationMatch } from '@overture-os/contracts';
 
 import { sourceKeyOf, type FeedSource } from './feed-source';
 
-/** Where a feed target was opened from, written to the open log (history-organisation KD-3). */
+/** Where a feed target was opened from, written to the open log. */
 export type FeedTargetOpener =
   | { kind: 'search'; place: ConversationMatch['place']; position: number }
-  /** The find bar of the open conversation (chat-elements KD-5): as `search`, but focus stays in the bar's field. */
+  /** The find bar of the open conversation: as `search`, but focus stays in the bar's field. */
   | { kind: 'find'; position: number }
   | { kind: 'link' }
   | { kind: 'outline' };

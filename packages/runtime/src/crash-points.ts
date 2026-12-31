@@ -1,7 +1,7 @@
 import type { RuntimeConfig } from './runtime-config';
 
 /**
- * Test crash points of `RUNTIME_CRASH_AT` (design-runtime.md, Runtime settings). The kill
+ * Test crash points of `RUNTIME_CRASH_AT` (Runtime settings). The kill
  * matrix stops the process at one of them to prove recovery.
  */
 export const CRASH_POINTS = [

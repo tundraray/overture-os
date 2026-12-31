@@ -1,7 +1,5 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import {
   useLayoutEffect,
   useRef,
@@ -9,6 +7,9 @@ import {
   type PropsWithChildren,
   type ReactNode,
 } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type { PresentBlock } from '@overture-os/contracts';
 
 type Chart = Extract<PresentBlock, { kind: 'chart' }>;
 type Format = ReturnType<typeof useFormatter>;
@@ -205,11 +206,11 @@ function AxisPlot({ chart, width }: PlotProps) {
           });
         // Runs of present values: each run is one line, and in an area chart one filled shape down to zero.
         const runs: { i: number; value: number }[][] = [];
-        chart.points.forEach((point, i) => {
+        for (const [i, point] of chart.points.entries()) {
           const value = point.values[s] ?? null;
           if (value === null) runs.push([]);
           else (runs.at(-1) ?? runs[runs.push([]) - 1]).push({ i, value });
-        });
+        }
         return (
           <g key={s}>
             {runs

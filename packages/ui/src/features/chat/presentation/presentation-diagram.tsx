@@ -1,13 +1,15 @@
 'use client';
 
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   isPlainMermaidDiagram,
   type PresentBlock,
 } from '@overture-os/contracts';
-import { useTranslations } from 'use-intl';
-import { type ReactNode, useEffect, useId, useState } from 'react';
 
 import { useLogger } from '../../../app-platform';
+
 import { withoutExternalImages } from './diagram-source';
 
 type Diagram = Extract<PresentBlock, { kind: 'diagram' }>;
@@ -92,7 +94,7 @@ interface Drawing {
  * source. Mermaid loads on first use and runs in `strict` security without HTML labels, in the theme's tokens.
  */
 export function useDiagramDrawing(source: string): string | null | undefined {
-  const id = `diagram-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
+  const id = `diagram-${useId().replaceAll(/[^a-zA-Z0-9-]/g, '')}`;
   const logger = useLogger();
   const [drawing, setDrawing] = useState<Drawing | null>(null);
 

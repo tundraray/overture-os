@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   AppFunctions,
   appToolData,
-  type AppStoreScope,
   done,
   isJsonObject,
   McpApps,
   refused,
   ToolRegistry,
+  type AppStoreScope,
   type InCommitAgentTool,
   type ToolCaller,
   type ToolRunResult,
@@ -25,12 +26,14 @@ import {
   type EditAppArgs,
 } from '@overture-os/contracts';
 import type { LibraryViewer } from '@overture-os/db';
-import type { SaveResult } from '../library/library.types';
+
 import { IdentityDirectory } from '../identity/identity-directory';
+import type { SaveResult } from '../library/library.types';
 import { appComponentLibrary } from '../library/records/app-library';
 import { appProgramProblems } from '../library/records/app-program';
 import { LibraryRecords } from '../library/records/library-records';
 import { LibrarySave } from '../library/records/library-save';
+
 import {
   appEditTarget,
   buildRefusalOf,

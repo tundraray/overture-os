@@ -4,7 +4,7 @@ import type {
   NotificationLevel,
 } from '@overture-os/contracts';
 
-/** A conversation's history taken from another one: a fork, or an export file (history-organisation KD-7). */
+/** A conversation's history taken from another one: a fork, or an export file. */
 export type ThreadOrigin = 'fork' | 'import';
 
 export type ThreadListEntry = {
@@ -12,36 +12,36 @@ export type ThreadListEntry = {
   remoteId: string | undefined;
   title: string | undefined;
   activityAt: number;
-  /** The row's menu offers "Fork chat" (create-and-test FK-01). */
+  /** The row's menu offers "Fork chat". */
   forkable: boolean;
   /**
-   * Where the history came from: a fork shows the branch icon (FK-02), a conversation imported from an export file the
-   * import icon (history-organisation MC-17); `null` — its own history.
+   * Where the history came from: a fork shows the branch icon, a conversation imported from an export file the
+   * import icon; `null` — its own history.
    */
   origin: ThreadOrigin | null;
   /** The CLI the conversation is with; `null` — with an agent on a model. */
   executor: CliExecutor | null;
-  /** What the conversation is doing (improvements IM-09); `null` — read and idle, no mark. */
+  /** What the conversation is doing; `null` — read and idle, no mark. */
   state: ConversationState | null;
-  /** The main agent has answered in it (read-marks KD-4). */
+  /** The main agent has answered in it. */
   answered: boolean;
-  /** The user titled it by hand: no "Update title" (read-marks KD-5). */
+  /** The user titled it by hand: no "Update title". */
   titleSetByHand: boolean;
   /** The project it belongs to; `null` — outside projects. */
   projectId: string | null;
-  /** The conversation's own notification level; `null` — as the user's default (live-feed KD-7). */
+  /** The conversation's own notification level; `null` — as the user's default. */
   notificationLevel: NotificationLevel | null;
 };
 
-/** "Mark as read" and "Mark as unread" of a row: its menu shows them, the selection panel applies them (read-marks KD-7). */
+/** "Mark as read" and "Mark as unread" of a row: its menu shows them, the selection panel applies them. */
 export type MarkItems = { read: boolean; unread: boolean };
 
 export type Mark = keyof MarkItems;
 
 /**
- * A conversation on screen offers neither: the user sees its answers as they come; nor does one where the main
- * agent has not answered yet (AC-15.3). "Read" takes off a "new answer"
- * or "failed" mark; "unread" brings one back on a conversation without a mark.
+ * A conversation on screen offers neither: the user sees its answers as they come; nor does one where the main agent
+ * has not answered yet. "Read" takes off a "new answer" or "failed" mark; "unread" brings one back on a conversation
+ * without a mark.
  */
 export function markItemsOf({
   state,
@@ -85,7 +85,7 @@ export function messageRecipientsOf(
 }
 
 /**
- * The mark a row shows (improvements KD-5): a conversation on screen — the open one or the beside conversation —
+ * The mark a row shows: a conversation on screen — the open one or the beside conversation —
  * never lights "new answer" or "failed", since the user sees that answer as it comes.
  */
 export function shownState(

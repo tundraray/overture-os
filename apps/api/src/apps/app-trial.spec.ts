@@ -1,6 +1,8 @@
+import { describe, expect, it } from 'vitest';
+
 import type { AppFunctionTrialAnswer } from '@overture-os/agents';
 import type { AppBodyContent } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+
 import {
   changedTrialCalls,
   functionOutcome,

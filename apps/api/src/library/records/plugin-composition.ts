@@ -9,7 +9,7 @@ import {
 } from '@overture-os/contracts';
 
 /**
- * What a plugin holds as its viewer may see it (plugins design-plugins.md, KD-4): pure, over
+ * What a plugin holds as its viewer may see it: pure, over
  * the plugin's records and versions already read.
  */
 
@@ -42,7 +42,7 @@ export interface PluginParts {
 
 /**
  * `release` — the records of the active release in the versions it names, as a recipient gets them; `draft` — the
- * lead's page: the records in their active versions with what differs from the release (KD-4).
+ * lead's page: the records in their active versions with what differs from the release.
  */
 export type CompositionView = 'release' | 'draft';
 
@@ -63,7 +63,7 @@ function releasedVersionIds(release: PluginContent): Map<string, string> {
 
 /**
  * The records the release names in its versions; a deleted record gives way to one not deleted of the same name
- * the release also names, as in the viewer's list (KD-3).
+ * the release also names, as in the viewer's list.
  */
 function releaseRecords(
   release: PluginContent,
@@ -181,7 +181,7 @@ export function pluginComposition(input: {
 
 /**
  * The plugin's servers — those of the release's records and the ones added by hand — the viewer cannot use, as
- * one row without a subagent and a model (AC-19.3).
+ * one row without a subagent and a model.
  */
 export function pluginMissingRights(
   release: PluginContent,

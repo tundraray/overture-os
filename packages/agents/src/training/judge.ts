@@ -1,14 +1,17 @@
 import { JUDGE_BUILTIN_KEY } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
-import { resolveStart, type StartResolution } from '../start/resolve-start';
+import { envelope, MODEL_AUTHOR } from '../model';
+import { agentOwner } from '../session';
+import {
+  REPORT_PLATFORM_RULE,
+  resolveStart,
+  type StartResolution,
+} from '../start';
+
 import type { Trainer } from './trainer';
 
-import { envelope, MODEL_AUTHOR } from '../model/provider-messages';
-
-/** The most characters of each text the judge's task carries (design-training.md, KD-4). */
+/** The most characters of each text the judge's task carries. */
 const JUDGE_DOCUMENT_MAX_CHARS = 40_000;
 
 const USER_AUTHOR = 'user';
@@ -45,7 +48,7 @@ function cut(text: string): string {
     : `${text.slice(0, JUDGE_DOCUMENT_MAX_CHARS)}\n[Cut: only the first ${JUDGE_DOCUMENT_MAX_CHARS} characters are shown.]`;
 }
 
-/** The judge's task on one test run (judge-agent FR-02, KD-3): everything it judges, then the answer it owes. */
+/** The judge's task on one test run: everything it judges, then the answer it owes. */
 export function testBrief(test: TestAnswer): string {
   return [
     'Assess how well this run of the agent gives the expected result of the test.',
@@ -79,7 +82,7 @@ function pastEnvelopes(past: PastTask): string[] {
 }
 
 /**
- * The judge's task on a pair of a training's attempt (design-training.md, KD-3): the base's and the attempt's
+ * The judge's task on a pair of a training's attempt: the base's and the attempt's
  * replays as run 1 and run 2 in the given order; no version, cost or hypothesis is named.
  */
 export function pairBrief(
@@ -100,7 +103,7 @@ export function pairBrief(
   ].join('\n\n');
 }
 
-/** The judge's task on the one answer of a pair whose other replay gave no result (KD-3). */
+/** The judge's task on the one answer of a pair whose other replay gave no result. */
 export function answerBrief(past: PastTask, run: RunText): string {
   return [
     `Assess a new run of a past task by the fields of your answer. ${PAST_INTENT}`,
@@ -119,7 +122,7 @@ export function attemptFirstOf(pastConversationId: string): boolean {
   return Number.parseInt(pastConversationId[0] ?? '0', 16) % 2 === 0;
 }
 
-/** The judge's start on behalf of the starter (judge-agent KD-1): the `judge` record, on its version's model. */
+/** The judge's start on behalf of the starter: the `judge` record, on its version's model. */
 export function judgeStart(
   trainer: Trainer,
   ctx: StepContext,

@@ -9,6 +9,7 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import {
   CreateModelProviderBodySchema,
   UpdateModelProviderBodySchema,
@@ -18,15 +19,14 @@ import {
   type ProviderModelsLoad,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { ModelProvidersAdminService } from './model-providers-admin.service';
 
-/**
- * The model provider registry for an administrator (design-core.md of model-providers, Contract
- * Definitions): each route calls `ModelProvidersAdminService`.
- */
+/** The model provider registry for an administrator: each route calls `ModelProvidersAdminService`. */
 @Controller('admin/model-providers')
 @AdminOnly()
 export class AdminModelProvidersController {
@@ -69,7 +69,7 @@ export class AdminModelProvidersController {
     return this.providersAdmin.remove(req.user.id, name);
   }
 
-  /** One request with the stored address and key, no model call (FR-15). 404. */
+  /** One request with the stored address and key, no model call. 404. */
   @Post(':name/check')
   @HttpCode(200)
   check(@Param('name') name: string): Promise<ModelProviderCheck> {

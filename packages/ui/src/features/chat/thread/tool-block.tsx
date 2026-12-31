@@ -1,13 +1,16 @@
 'use client';
-import { useMemo, type ReactNode } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { Collapsible } from '@base-ui/react/collapsible';
-import { useFormatter, useMessages, useTranslations } from 'use-intl';
-import { PencilOffIcon } from 'lucide-react';
+
 import {
   useAuiState,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
+import { Collapsible } from '@base-ui/react/collapsible';
+import { PencilOffIcon } from 'lucide-react';
+import { useMemo, type ReactNode } from 'react';
+import { useFormatter, useMessages, useTranslations } from 'use-intl';
+import { useShallow } from 'zustand/react/shallow';
+
+import { cliStepsOf, procedureOf } from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   ASK_USER_TOOL,
@@ -19,51 +22,52 @@ import {
   TRY_SCRIPT_TOOL,
   type ProcedureCallView,
 } from '@overture-os/contracts';
-import { cliStepsOf, procedureOf } from '@overture-os/client';
+
 import { AppLink } from '../../../app-platform';
-import { SEARCH_MARK_CLASS } from '../../../search-result';
-import { SourceChips } from '../../../source-link';
-import { FadeSlot, StatusGlyph } from '../../../status-glyph';
-import { cn } from '../../../utils';
-import { ValueRows } from '../../../value-rows';
-import { NO_RUN_VALUE, runCodeView } from '../../../run-code';
-import { flatRows, valueRows } from '../../../value-row-format';
-import {
-  DETAIL_BLOCK_CLASS,
-  TIMELINE_ROW_CLASS,
-  TimelineChevron,
-} from '../../../timeline-row';
-import {
-  MemoryArgsSchema,
-  OUTCOME_LOOK,
-  RecordedSchema,
-  connectServerOf,
-  field,
-  notepadTitle,
-  outcomeOf,
-  textField,
-  toolCallNaming,
-  callTime,
-  type CallOutcome,
-} from '../../../tool-outcome';
 import { diffFileEdit, type LineDiff } from '../../../documents/line-diff';
 import { DiffSummary, FileEdit } from '../../../documents/text-diff';
 import { FolderResultView } from '../../../folder-result-view';
 import { hasMessage } from '../../../has-message';
+import { pluginName } from '../../../plugin-action';
 import {
   codeRow,
   commandOf,
   fileEditOf,
   folderResultOf,
 } from '../../../project-folder-call';
-import { pluginName } from '../../../plugin-action';
+import { NO_RUN_VALUE, runCodeView } from '../../../run-code';
+import { SEARCH_MARK_CLASS } from '../../../search-result';
+import { SourceChips } from '../../../source-link';
+import { FadeSlot, StatusGlyph } from '../../../status-glyph';
+import {
+  DETAIL_BLOCK_CLASS,
+  TIMELINE_ROW_CLASS,
+  TimelineChevron,
+} from '../../../timeline-row';
+import {
+  callTime,
+  connectServerOf,
+  field,
+  MemoryArgsSchema,
+  notepadTitle,
+  OUTCOME_LOOK,
+  outcomeOf,
+  RecordedSchema,
+  textField,
+  toolCallNaming,
+  type CallOutcome,
+} from '../../../tool-outcome';
 import {
   parsedResult,
   reasonLine,
   ReasonParagraph,
 } from '../../../tool-reason';
+import { cn } from '../../../utils';
+import { flatRows, valueRows } from '../../../value-row-format';
+import { ValueRows } from '../../../value-rows';
 import { toolSourceOf } from '../content/source-link';
 import { useCallMarkProps, useOpenOnMark } from '../feed/search-target';
+
 import { CallFile } from './call-file';
 import { ProcedureProgress } from './procedure-progress';
 import {
@@ -264,9 +268,8 @@ export function ToolBlock({
       <LibraryRefusalLine toolName={toolName} args={args} artifact={artifact} />
     ) : null;
   const reason =
-    refusal !== null
-      ? null
-      : reasonLine(t, tChat, tAgents, {
+    refusal === null
+      ? reasonLine(t, tChat, tAgents, {
           outcome,
           artifact,
           server,
@@ -279,7 +282,8 @@ export function ToolBlock({
             connections.some(
               (row) => row.server === server && row.mode === 'token',
             ),
-        });
+        })
+      : null;
 
   const folderResult =
     isAction && (look.showsResult || outcome === 'tool_error')
@@ -371,7 +375,7 @@ export function ToolBlock({
             })}
           </span>
         )}
-        {detail !== null ? (
+        {detail === null ? null : (
           <span
             data-slot="tool-fallback-detail"
             title={detail}
@@ -384,7 +388,7 @@ export function ToolBlock({
           >
             {detail}
           </span>
-        ) : null}
+        )}
         {changes !== undefined && (
           <DiffSummary added={changes.added} removed={changes.removed} />
         )}
@@ -406,17 +410,21 @@ export function ToolBlock({
         </span>
         <TimelineChevron />
       </Collapsible.Trigger>
-      {view !== undefined ? (
+      {view === undefined ? (
+        procedure !== null && 'reason' in procedure ? (
+          <p className="text-muted-foreground px-2 text-caption break-words">
+            {procedure.reason}
+          </p>
+        ) : refusal === null ? (
+          reason === null ? null : (
+            <ReasonParagraph {...reason} />
+          )
+        ) : (
+          refusal
+        )
+      ) : (
         view.note
-      ) : procedure !== null && 'reason' in procedure ? (
-        <p className="text-muted-foreground px-2 text-caption break-words">
-          {procedure.reason}
-        </p>
-      ) : refusal !== null ? (
-        refusal
-      ) : reason !== null ? (
-        <ReasonParagraph {...reason} />
-      ) : null}
+      )}
       <Collapsible.Panel
         data-slot="tool-fallback-content"
         className={cn(
@@ -433,16 +441,16 @@ export function ToolBlock({
               label={tChat('tool.arguments')}
               rows={
                 runCode?.rows ??
-                (edit !== null
-                  ? [codeRow('path', edit.path, labels)]
-                  : command !== null
-                    ? [codeRow('command', command, labels)]
-                    : valueRows(
+                (edit === null
+                  ? command === null
+                    ? valueRows(
                         connectUrl === undefined
                           ? args
                           : { server: connectServer, url: connectUrl },
                         labels,
-                      ))
+                      )
+                    : [codeRow('command', command, labels)]
+                  : [codeRow('path', edit.path, labels)])
               }
               script={runCode?.script}
               raw={argsText}
@@ -464,7 +472,7 @@ export function ToolBlock({
             />
           )}
           {folderResult !== null && <FolderResultView result={folderResult} />}
-          {resultText !== null ? (
+          {resultText === null ? null : (
             <ValueRows
               label={tChat('tool.result')}
               rows={flatRows(parsedResult(shownResult))}
@@ -472,7 +480,7 @@ export function ToolBlock({
               disclosure={false}
               density="data"
             />
-          ) : null}
+          )}
           {output !== null && output !== '' ? (
             <ValueRows
               label={tChat('tool.scriptOutput')}
@@ -482,7 +490,7 @@ export function ToolBlock({
               density="data"
             />
           ) : null}
-          {recorded !== null ? (
+          {recorded === null ? null : (
             <p className="text-muted-foreground flex items-start gap-1.5 text-caption">
               <PencilOffIcon aria-hidden className="size-3.5 shrink-0" />
               <span className="min-w-0 break-words">
@@ -490,7 +498,7 @@ export function ToolBlock({
                 <span className="font-mono">{recorded.join(', ')}</span>
               </span>
             </p>
-          ) : null}
+          )}
           {savedRecord !== null && <SavedRecordActions record={savedRecord} />}
         </div>
       </Collapsible.Panel>

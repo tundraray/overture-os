@@ -6,6 +6,7 @@ import {
   createLibraryDouble,
   createProviderRegistryDouble,
 } from '../../testing';
+
 import {
   createStartDeepAgentTool,
   type StartDeepAgentArgs,
@@ -114,6 +115,7 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
       root: true,
       depth: 0,
       attendance: { kind: 'user' },
+      trackerTaskIds: [],
       run: { model: CHAT_MODEL },
       listed: await library.listVisible(OWNER),
     },

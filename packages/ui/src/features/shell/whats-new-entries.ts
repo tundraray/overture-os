@@ -1,5 +1,5 @@
-import { ACCOUNT_PATH, type CurrentUser } from '@overture-os/contracts';
 import { NOTIFICATIONS_PATH } from '@overture-os/client';
+import { ACCOUNT_PATH, type CurrentUser } from '@overture-os/contracts';
 
 /** The key of an entry's title and text under `shell.whatsNew.entries` in both catalogues. */
 export type NewsEntryKey =
@@ -18,11 +18,11 @@ export type NewsEntry = {
   /** The release day, `YYYY-MM-DD`. */
   date: string;
   key: NewsEntryKey;
-  /** Where "Try it" leads; an entry without it has no link (DC-2). */
+  /** Where "Try it" leads; an entry without it has no link. */
   href?: string;
 };
 
-/** Newest first. An entry is never removed: its id may be someone's `newsSeenId` (KD-4). */
+/** Newest first. An entry is never removed: its id may be someone's `newsSeenId`. */
 export const NEWS_ENTRIES: readonly NewsEntry[] = [
   { id: 'beside-conversation', date: '2026-12-06', key: 'besideConversation' },
   { id: 'first-run-tour', date: '2026-12-06', key: 'firstRunTour' },
@@ -40,7 +40,7 @@ export const NEWS_ENTRIES: readonly NewsEntry[] = [
   },
 ];
 
-/** The window shows the last twenty entries; older ones neither show nor light the dot (AC-25.3, Invariant 5). */
+/** The window shows the last twenty entries; older ones neither show nor light the dot (Invariant 5). */
 const NEWS_LIMIT = 20;
 
 /** The entries the window shows: the newest {@link NEWS_LIMIT}. */
@@ -51,8 +51,8 @@ export function recentEntries(
 }
 
 /**
- * KD-4: the recent entries above `newsSeenId` released no earlier than the local day the user was created. Without
- * `newsSeenId`, or when its entry is no longer among them, every recent entry from that day on is unseen (AC-25.5).
+ * the recent entries above `newsSeenId` released no earlier than the local day the user was created. Without
+ * `newsSeenId`, or when its entry is no longer among them, every recent entry from that day on is unseen.
  */
 export function unseenEntries(
   entries: readonly NewsEntry[],

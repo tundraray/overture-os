@@ -5,13 +5,15 @@ import {
   type GenerativeUISpec,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
-import type { PresentBlock } from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import type { PropsWithChildren } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
 
-import { cn } from '../../../utils';
+import type { PresentBlock } from '@overture-os/contracts';
+
 import { SEARCH_MARK_CLASS } from '../../../search-result';
+import { cn } from '../../../utils';
 import { useCallMarkProps } from '../feed/search-target';
+
 import { PresentationChart } from './presentation-chart';
 import { PresentationDiagram } from './presentation-diagram';
 import { PresentationHeatmap } from './presentation-heatmap';
@@ -153,7 +155,7 @@ export function ReportView({ spec }: { spec: GenerativeUISpec }) {
 }
 
 /**
- * The `present` record's view (generative-ui KD-5): the report whole at its call's place in the feed, found and marked
+ * The `present` record's view: the report whole at its call's place in the feed, found and marked
  * by conversation search as the call.
  */
 export function PresentationView({

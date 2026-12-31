@@ -1,9 +1,11 @@
 import { createStore } from 'zustand/vanilla';
+
 import type {
   AppNotifications,
   NotificationsState,
   NotificationsStore,
 } from '@overture-os/ui';
+
 import { logger } from './logger';
 
 /** Windows notifications, shown by the main process. */

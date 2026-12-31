@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+
 import { openEditor } from '../../testing';
 
 const TEXT =

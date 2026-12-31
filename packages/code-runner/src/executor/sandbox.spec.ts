@@ -1,9 +1,10 @@
 import { Buffer } from 'node:buffer';
 import {
-  type QuickJSWASMModule,
   newQuickJSWASMModuleFromVariant,
+  type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
-import { type RunScriptInput, type ScriptEnd, runScript } from './sandbox';
+
+import { runScript, type RunScriptInput, type ScriptEnd } from './sandbox';
 
 type RunLimits = RunScriptInput['limits'];
 
@@ -49,7 +50,6 @@ async function run(script: string, limits: RunLimits = LIMITS): Promise<Run> {
 }
 
 describe('a script reaches nothing outside the QuickJS sandbox', () => {
-  // AC-02.3, AC-02.5, AC-06.1, AC-07.5, NFR-06 (UC-E1, QuickJS layer). `previous` runs first in its own sandbox.
   it.each<{ name: string; previous?: string; script: string; end: ScriptEnd }>([
     {
       name: 'process',
@@ -138,7 +138,6 @@ describe('a script reaches nothing outside the QuickJS sandbox', () => {
 });
 
 describe('a script stops at every limit with its reason', () => {
-  // AC-07.1, AC-07.2, AC-07.3, DC-3, DC-14 (UC-E2, sandbox half); limits: 0.3 s, 8 MB, 1024 bytes.
   it.each<{
     name: string;
     script: string;

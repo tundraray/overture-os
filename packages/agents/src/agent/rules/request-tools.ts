@@ -5,12 +5,8 @@ import type {
   HistoryEntry,
   RequestStart,
   RequestTool,
-} from '../../session/history-entries';
-import {
-  isDeferred,
-  type SessionTool,
-  toolDefinitionOf,
-} from '../../tools/tool-registry';
+} from '../../session';
+import { isDeferred, toolDefinitionOf, type SessionTool } from '../../tools';
 
 /** The tools of a request's start and the last own entry it was built after. */
 type ToolStart = Pick<RequestStart, 'tools' | 'seq'>;

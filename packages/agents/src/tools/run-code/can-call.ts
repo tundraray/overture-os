@@ -1,18 +1,19 @@
 import type { RunCodeConfirmationContent } from '@overture-os/contracts';
+
 import { isMcp, type SessionTool } from '../tool-registry';
 
 /** One entry of the "Can call" list. */
 export type CanCallEntry = RunCodeConfirmationContent['canCall'][number];
 
 function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
- * The "Can call" list of a `write` run (KD-10, DC-17): the session's MCP tools whose full name
+ * The "Can call" list of a `write` run: the session's MCP tools whose full name
  * stands in the script as a separate word — in code, a string or a comment — with neither a letter,
  * a digit nor `_` beside it. Changing tools (no `readOnlyHint: true`) come first, then reading ones,
- * each group in order of first mention (UXRD KD-6). Built-in tools and the script API are left out:
+ * each group in order of first mention. Built-in tools and the script API are left out:
  * code cannot call them.
  */
 export function canCallOf(

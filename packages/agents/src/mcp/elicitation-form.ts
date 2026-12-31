@@ -3,25 +3,26 @@ import type {
   ElicitResult,
   PrimitiveSchemaDefinition,
 } from '@modelcontextprotocol/client';
+import { z } from 'zod';
+
 import {
   FORM_FIELD_HINT_MAX_LENGTH,
   FORM_FIELD_LABEL_MAX_LENGTH,
   FORM_FIELDS_MAX,
   FORM_FIELDS_TITLE_MAX_LENGTH,
   FORM_SELECT_OPTIONS_MAX,
-  type Form,
-  type FormAnswers,
   FormAnswersSchema,
   FormSchema,
   isFormValueEmpty,
+  type Form,
+  type FormAnswers,
   type TaskStatus,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 /** The schema an MCP server sends with `elicitation/create`: a flat object of primitive properties. */
 type RequestedSchema = ElicitRequestFormParams['requestedSchema'];
 
-/** Why a server's request gets `cancel` without a card (AC-04.4). */
+/** Why a server's request gets `cancel` without a card. */
 type ElicitationRefusal =
   | 'unsupported_property'
   | 'too_many_fields'
@@ -87,7 +88,7 @@ function atLeastOne(count: number | undefined): number | undefined {
   return count !== undefined && count >= 1 ? count : undefined;
 }
 
-/** One property as a field of the form by AC-04.1, or why it is not one. */
+/** One property as a field of the form, or why it is not one. */
 function fieldOf(
   id: string,
   property: PrimitiveSchemaDefinition,
@@ -174,10 +175,10 @@ function textField(
 }
 
 /**
- * A server's requested schema as a form of one `fields` step (chat-forms KD-4, AC-04.1): a property is a field by
+ * A server's requested schema as a form of one `fields` step: a property is a field by
  * its name, its title the label, its description the hint, listed in `required` — required. A schema the form does
  * not express (a nested object, more than twelve properties, a list over fifty options, a bound or a default the
- * form refuses) is refused (AC-04.4). `title` — the called tool, the step's title.
+ * form refuses) is refused. `title` — the called tool, the step's title.
  */
 export function elicitationForm(
   schema: RequestedSchema,
@@ -221,7 +222,7 @@ export function elicitationForm(
 }
 
 /**
- * The answers as the server's `content` (AC-04.2): values by the property names, the chosen labels of a list mapped
+ * The answers as the server's `content`: values by the property names, the chosen labels of a list mapped
  * back to the values of the schema, a date with time as an RFC 3339 time in UTC; an empty answer is left out.
  */
 function elicitationContent(
@@ -265,7 +266,7 @@ const ElicitationDecisionSchema = z.discriminatedUnion('approve', [
 ]);
 
 /**
- * What the server gets for its request from the question it became (AC-04.2, AC-04.3): an answer — `accept` with
+ * What the server gets for its request from the question it became: an answer — `accept` with
  * the answers, «Не отправлять» — `decline`; a question stopped (the agent's stop, the end of the call, the wait's
  * limit) or still open — `cancel`.
  */

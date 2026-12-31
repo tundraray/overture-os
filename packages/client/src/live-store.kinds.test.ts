@@ -1,11 +1,5 @@
-// live-feed / web - LiveStore unit test (no React; `createLiveStore` over a raw event source, MSW not needed).
-// Design Doc: docs/features/live-feed/design-web.md (KD-1, "Which kinds concern each part of the screen"). PRD: docs/features/live-feed/prd.md.
-// Generated: 2026-11-28 | Part: web | Test type: Unit (provenAt: unit for the filter rule; the wiring of the screen parts is the integration file)
-//
-// One table-driven test: the subscription filter is one rule with a few rows. Not tested: that the schema parses the
-// frame (contracts own it), what each listener re-reads (unchanged code), the reconnect path (live-store.test.ts).
-
 import { describe, expect, it, vi } from 'vitest';
+
 import { createLiveStore, type LiveEventSource } from './live-store';
 import { silentAnnouncer } from './testing';
 
@@ -24,15 +18,7 @@ class RawSource extends EventTarget implements LiveEventSource {
 const X = 'thread-x';
 const Y = 'thread-y';
 
-describe('live-store - subscription by kind (KD-1)', () => {
-  // AC: AC-06.1 "…shows the feed after one read of the feed, while the conversation list and the waiting counter are not re-read."
-  // AC: AC-06.2 "…the mark of this conversation in the list is updated, while the feed of the open conversation is not re-read."
-  // AC: AC-06.3 "…an unknown kind of change arrived, then every part of the screen shows the current state without a page reload."
-  // Catches: a filter that lets every `change` through; a filter that drops an unknown kind; a thread-scoped subscriber
-  //   that fires on another thread's `state`; an event type the store does not listen for on the source.
-  // @category: core-functionality
-  // @dependency: LiveStore, raw live source
-  // @complexity: medium
+describe('live-store - subscription by kind', () => {
   it.each([
     {
       row: 'entries of the root agent of thread X',
@@ -85,15 +71,15 @@ describe('live-store - subscription by kind (KD-1)', () => {
       row: 'notice',
       type: 'notice',
       body: {
-        kind: 'schedule_refused',
-        path: '/schedules/s-1',
+        kind: 'task_refused',
+        path: '/tasks/t-1',
         name: 'Digest',
         refusal: 'not_accepted',
       },
       called: { feedX: [], list: [], attention: [], notice: ['notice'] },
     },
   ])(
-    'AC-06.1 AC-06.2 AC-06.3: $row reaches only the subscribers of its kind and thread; an unknown one reaches all as ready',
+    '$row reaches only the subscribers of its kind and thread; an unknown one reaches all as ready',
     ({ type, body, called }) => {
       let source: RawSource | undefined;
       const live = createLiveStore({

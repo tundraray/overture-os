@@ -1,10 +1,6 @@
 'use client';
 
-import { useCopyToClipboard } from '../use-copy-to-clipboard';
-import { Button } from '../button';
-import { cn } from '../utils';
-import { TooltipIconButton } from '../tooltip-icon-button';
-import { isSaveShortcut } from '../keyboard-shortcuts';
+import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
@@ -16,46 +12,52 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { isNotFound } from '../admin-errors';
-import { useLogger } from '../app-platform';
-import { useShellServices } from '../lib/shell/shell-services';
-import { Info, LoaderCircle, Redo2, Undo2 } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  type EditableDocument,
+} from '@overture-os/client';
 import {
   DOCUMENT_MAX_CHARS,
   ThreadsErrorCodeSchema,
 } from '@overture-os/contracts';
-import {
-  CAPTION,
-  FormChoice,
-  FormError,
-  Counter,
-  textOverflow,
-} from './form-parts';
-import { diffTextLines } from './line-diff';
-import { TextDiff } from './text-diff';
+
+import { isNotFound } from '../admin-errors';
+import { useLogger } from '../app-platform';
+import { Button } from '../button';
+import { isSaveShortcut } from '../keyboard-shortcuts';
+import { useShellServices } from '../lib/shell/shell-services';
+import { TooltipIconButton } from '../tooltip-icon-button';
+import { useCopyToClipboard } from '../use-copy-to-clipboard';
+import { cn } from '../utils';
 
 import type { BlockEditor } from './block-editor/block-editor';
 import { BlockEditorView } from './block-editor/block-editor-view';
 import { scrollerOf } from './block-editor/text-place';
 import { TouchToolbar } from './block-editor/touch-toolbar';
 import { isReadOnly } from './document-access';
-import { useVersionAuthor } from './document-versions';
 import {
   DocumentCommentedText,
-  type DocumentTextComments,
   DocumentText,
+  type DocumentTextComments,
 } from './document-parts';
-import {
-  describeApiError,
-  isApiRequestError,
-  type EditableDocument,
-} from '@overture-os/client';
-import { useSavedShown } from './use-saved-shown';
+import { useVersionAuthor } from './document-versions';
 import type { EditDraft } from './edit-drafts';
+import {
+  CAPTION,
+  Counter,
+  FormChoice,
+  FormError,
+  textOverflow,
+} from './form-parts';
+import { diffTextLines } from './line-diff';
+import { TextDiff } from './text-diff';
+import { useSavedShown } from './use-saved-shown';
 
 const SAVE_EVENT = '[web-feed] document save';
 
@@ -264,8 +266,11 @@ export function DocumentEditor({
   const save = (): void => {
     if (saving || !changed || lost !== null) return;
     // Changed under the edit: the choice first, no request.
-    if (changedUnder !== null) setChoosingFrom(baseVersion);
-    else void put(baseVersion);
+    if (changedUnder === null) {
+      void put(baseVersion);
+    } else {
+      setChoosingFrom(baseVersion);
+    }
   };
 
   const takeCurrent = async (): Promise<void> => {
@@ -357,23 +362,25 @@ export function DocumentEditor({
               />
             )}
             {error !== null && <FormError>{error}</FormError>}
-            {lost !== null ? (
+            {lost === null ? (
+              changed ? (
+                <SaveRow
+                  editor={editor}
+                  readMarkdown={readMarkdown}
+                  saving={saving}
+                  textShown={compared === null}
+                  onSave={save}
+                  onCancel={onCancel}
+                />
+              ) : (
+                savedShown && <SavedRow />
+              )
+            ) : (
               <AccessLost
                 reason={lost}
                 assemble={assemble}
                 onGiveUp={onGiveUp}
               />
-            ) : changed ? (
-              <SaveRow
-                editor={editor}
-                readMarkdown={readMarkdown}
-                saving={saving}
-                textShown={compared === null}
-                onSave={save}
-                onCancel={onCancel}
-              />
-            ) : (
-              savedShown && <SavedRow />
             )}
           </div>
         </div>

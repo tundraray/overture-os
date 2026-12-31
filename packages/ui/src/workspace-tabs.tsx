@@ -1,5 +1,6 @@
 'use client';
 
+import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -12,25 +13,26 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { LayoutGrid, PlusIcon, XIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import {
   selectedTabOf,
   tabKey,
-  type PanelTab,
   type PanelStore,
+  type PanelTab,
 } from '@overture-os/client';
+
 import { buttonVariants } from './button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
-import { cn } from './utils';
-import { TooltipIconButton } from './tooltip-icon-button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { TooltipIconButton } from './tooltip-icon-button';
+import { cn } from './utils';
 import { selectedPillElement, toggleElement } from './workspace-panel';
 
 type TabPresentation = { label: ReactNode; hint?: ReactNode; icon: ReactNode };
@@ -73,8 +75,8 @@ export function WorkspaceTabs({
   const selected = selectedTabOf(state);
   const hintId = useId();
 
-  // An open from the feed or the menu puts focus on the selected pill (UXRD KD-7); "Ask aside" in the beside
-  // conversation's field, which appears with its tab's body (design-beside.md, KD-4).
+  // An open from the feed or the menu puts focus on the selected pill; "Ask aside" in the beside
+  // conversation's field, which appears with its tab's body.
   useEffect(() => {
     if (focusPending === null) return;
     panel.setState({ focusPending: null });
@@ -334,7 +336,7 @@ function Pill({
   );
 }
 
-/** «+» (MC-3): the conversation's views; an open view is selected, another opens at the end of the row. */
+/** «+»: the conversation's views; an open view is selected, another opens at the end of the row. */
 function ViewMenu({
   panel,
   views,

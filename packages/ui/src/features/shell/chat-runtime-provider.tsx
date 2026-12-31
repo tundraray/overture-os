@@ -1,8 +1,5 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -11,25 +8,32 @@ import {
   useAuiState,
   useRemoteThreadListRuntime,
 } from '@assistant-ui/react';
-import type { LiveStore, LiveTarget } from '@overture-os/client';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   NEW_THREAD_TARGET,
   newChatTargetOf,
   parseShellRoute,
+  type LiveStore,
+  type LiveTarget,
 } from '@overture-os/client';
+
 import { useAppPath, useAppPlatform } from '../../app-platform';
-import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
 import {
   useShellServices,
   type ShellServices,
 } from '../../lib/shell/shell-services';
-import { mainItemOf, selectMainItem } from '../../lib/shell/main-thread';
+import { useThreadFeedRuntime } from '../chat/feed/use-feed-runtime';
+
+import { ShellActionsProvider } from './shell-actions-provider';
 import { syncUrlWithThread } from './url-sync';
 import {
   assistantSuggestions,
   welcomeSuggestions,
 } from './welcome-suggestions';
-import { ShellActionsProvider } from './shell-actions-provider';
 
 type ChatRuntimeProviderProps = {
   services: ShellServices;
@@ -50,7 +54,7 @@ export function ChatRuntimeProvider({
     services.currentUser,
     ({ user }) => user !== null && user.assistant.threadId === threadId,
   );
-  // TH-03 starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
+  // Starter suggestions feed `ThreadPrimitive.Suggestions` through the provider's root scope.
   const config = useMemo(
     () =>
       AuiConfig({
@@ -90,10 +94,9 @@ export function ChatRuntimeProvider({
 }
 
 /**
- * The stream follows the screen (design-web.md, KD-2): `thread:<id>` once `/chat/<id>` has its item
- * open, no target on any other screen. While the URL thread
- * is still opening the current stream stays, except on the first mount, which opens the stream at once.
- * `watch` closes the previous source before opening the next one (Invariant 1).
+ * The stream follows the screen: `thread:<id>` once `/chat/<id>` has its item open, no target on any other screen.
+ * While the URL thread is still opening the current stream stays, except on the first mount, which opens the stream at
+ * once. `watch` closes the previous source before opening the next one.
  */
 function useLiveWatch(live: LiveStore): void {
   const route = parseShellRoute(useAppPath());

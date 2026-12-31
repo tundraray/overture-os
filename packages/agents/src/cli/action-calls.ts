@@ -7,30 +7,39 @@ import {
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
-import { agentOwner } from '../agent/agent-state';
-import { attendanceOf } from '../agent/step/offered-tools';
-import { endingOf, isReadOnlyRun } from '../agent/step/tool-step';
-import { actionToolsOf, projectOpenTo } from '../agent/step/turn-tools';
-import { checkAction, refusedRun } from '../apps/action-check';
-import { APP_FUNCTION_TIMEOUT_MS } from '../apps/app-function-rules';
-import { STEP_RESERVE_MS } from '../apps/local-action-runs';
-import { endingText } from '../model/provider-messages';
-import { type CallEnding, failedEnding } from '../session/call-records';
-import type { CallState } from '../session/call-state';
-import type {
-  ActionCall,
-  AnswerCall,
-  HistoryContent,
-} from '../session/history-entries';
-import type { ResolvedCall } from '../tools/call-check';
-import { pluginActionPair } from '../tools/plugin-action';
-import type { ToolExecution } from '../tools/tool-execution';
-import type { ConfirmContext } from '../tools/tool-runner';
 import {
-  type ActionTool,
+  actionToolsOf,
+  endingOf,
+  isReadOnlyRun,
+  projectOpenTo,
+  turnWorkOf,
+} from '../agent';
+import {
+  APP_FUNCTION_TIMEOUT_MS,
+  checkAction,
+  refusedRun,
+  STEP_RESERVE_MS,
+} from '../apps';
+import { endingText } from '../model';
+import {
+  agentOwner,
+  type ActionCall,
+  type AnswerCall,
+  type CallState,
+  type HistoryContent,
+} from '../session';
+import {
   argsJsonSchema,
+  failedEnding,
   isLocalAction,
-} from '../tools/tool-registry';
+  pluginActionPair,
+  type ActionTool,
+  type CallEnding,
+  type ConfirmContext,
+  type ResolvedCall,
+  type ToolExecution,
+} from '../tools';
+
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';
 import { tellEntries } from './tell-entries';
@@ -195,7 +204,7 @@ export class ActionCalls {
     if (call === undefined) return undefined;
     const caller = {
       ...agent.caller,
-      attendance: await attendanceOf(agent, ctx, []),
+      ...(await turnWorkOf(agent, ctx, [])),
     };
     const verdict = checkAction({
       tool,

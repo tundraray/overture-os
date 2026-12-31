@@ -1,24 +1,17 @@
-// The user's own preferences - language, theme, and the news and tour marks: integration (real AppModule + real Postgres, no
-// workers, no model). One `createTestApp()`, the real `SessionGuard` and Origin check, users through `createUser`.
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Proven elsewhere and not repeated here:
-// - the refusal without a session on every route: the route walk of `enterprise-access-identity.int.e2e-spec.ts`, INT-1; `/me` of a
-//   user who chose nothing: the same file.
-// - a value outside the set: the contract schema, wired by `ZodValidationPipe` (`zod-validation.pipe.spec.ts`).
-// - web tests: the head script, `ThemeSync`, the section "Theme", the news dot and window, the tour, a save that fails.
-
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AppearanceSettingsSchema,
-  type CurrentUser,
   CurrentUserSchema,
   LOCALE_COOKIE,
   THEME_COOKIE,
+  type CurrentUser,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { SESSION_COOKIE } from '../src/identity/session/session-cookie';
+
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {

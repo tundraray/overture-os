@@ -1,14 +1,15 @@
 import { expect, it } from 'vitest';
-import { openEditor } from '../../../testing';
-import { useSidebar, SidebarProvider } from '../../../sidebar';
+
 import { BlockEditorView } from '../../../documents/block-editor/block-editor-view';
 import { useSidebarShortcut } from '../../../shell-shortcuts';
+import { SidebarProvider, useSidebar } from '../../../sidebar';
 import {
   fireEvent,
   render,
   screen,
   ShellServicesProvider,
 } from '../../../test-support';
+import { openEditor } from '../../../testing';
 
 function SidebarState() {
   const { state, toggleSidebar } = useSidebar();

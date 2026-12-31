@@ -1,10 +1,11 @@
 'use client';
 
-import { Button, CAPTION, cn } from '@overture-os/ui';
-import type { LevelTool } from '@overture-os/contracts';
 import { ChevronRightIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
+
+import type { LevelTool } from '@overture-os/contracts';
+import { Button, CAPTION, cn } from '@overture-os/ui';
 
 export type ToolGroup = 'changes' | 'reads';
 

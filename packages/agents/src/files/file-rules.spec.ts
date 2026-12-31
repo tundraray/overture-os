@@ -1,5 +1,7 @@
-import type { FileKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { FileKind } from '@overture-os/contracts';
+
 import {
   downloadMediaType,
   exceedsFileLimit,
@@ -18,7 +20,7 @@ const GIF = utf8('GIF89a\u0001\u0000');
 const WEBP = utf8('RIFF\u0010\u0000\u0000\u0000WEBPVP8 ');
 const PDF = utf8('%PDF-1.7\n%');
 
-// KD-4: the kind comes from the bytes, never from the name or the browser's type; a file that calls itself an image
+// the kind comes from the bytes, never from the name or the browser's type; a file that calls itself an image
 // with other bytes must not reach a provider as an image.
 describe('uploadedFileType decides the kind by the bytes and the media type by the summary rule', () => {
   it.each<{
@@ -110,7 +112,7 @@ describe('uploadedFileType decides the kind by the bytes and the media type by t
   });
 });
 
-// KD-4: a file an agent saves is text; its media type comes from the extension.
+// a file an agent saves is text; its media type comes from the extension.
 describe('savedFileMediaType reads the extension of an agent file', () => {
   it.each([
     ['incidents.csv', 'text/csv'],
@@ -124,7 +126,7 @@ describe('savedFileMediaType reads the extension of an agent file', () => {
   });
 });
 
-// chat-elements KD-3, NFR-02: an image an MCP call brought is named by its signature, never by the type the server
+// an image an MCP call brought is named by its signature, never by the type the server
 // named; bytes with no known signature get no extension.
 describe('signedFileName extends a name by the signature of the bytes', () => {
   it.each([
@@ -136,7 +138,7 @@ describe('signedFileName extends a name by the signature of the bytes', () => {
   });
 });
 
-// AC-07.4, Invariant 4: the limit is in mebibytes of bytes — exactly the limit is accepted, one byte more is not, and
+// 4, Invariant 4: the limit is in mebibytes of bytes — exactly the limit is accepted, one byte more is not, and
 // UTF-8 text is measured in bytes, not characters.
 describe('exceedsFileLimit compares bytes with the limit in megabytes', () => {
   it.each<{ row: string; content: Uint8Array | string; exceeds: boolean }>([

@@ -1,29 +1,31 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { adminRecordPath, audienceApi } from '@overture-os/client';
+import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 import {
-  Button,
-  StateBadge,
   builtinRoleName,
+  Button,
   DataTable,
+  PageHeader,
   resourceTableState,
+  StateBadge,
+  useAdminTitles,
   type DataTableColumn,
   type DataTableRow,
-  PageHeader,
-  useAdminTitles,
 } from '@overture-os/ui';
-import { useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import type { RoleList as Roles, RoleSummary } from '@overture-os/contracts';
 
 import { ClearableSearch } from '@/components/clearable-search';
 import { useResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
+
 import { RoleNameDialog } from './role-name-dialog';
-import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 type RolesTranslator = ReturnType<typeof useTranslations<'admin.roles'>>;
 
-/** UXRD AD-05: "Super administrator", then "All users", then the rest in the server's order (by name). */
+/** "Super administrator", then "All users", then the rest in the server's order (by name). */
 const BUILTIN_ORDER = ['super_admin', 'everyone'] as const;
 
 const builtinFirst = (roles: Roles): Roles => [
@@ -51,15 +53,15 @@ function toRow(
           <StateBadge variant="source">{t('builtin')}</StateBadge>
         )}
       </span>,
-      // "All users" holds every user: no count, the word "all" (AC-38.2).
+      // "All users" holds every user: no count, the word "all".
       role.memberCount ?? t('everyoneCount'),
-      // The "Admins" column: a word for yes, a dash for no (plan Notes 6).
+      // The "Admins" column: a word for yes, a dash for no.
       role.isAdmin ? t('isAdmin') : t('notAdmin'),
     ],
   };
 }
 
-/** By the name the screen shows, case-insensitive, from the first letter (AD-05 "Find a role"). */
+/** By the name the screen shows, case-insensitive, from the first letter ("Find a role"). */
 function visibleRows(
   roles: Roles,
   { query, locale, t }: { query: string; locale: Locale; t: RolesTranslator },
@@ -73,7 +75,7 @@ function visibleRows(
   });
 }
 
-/** UXRD AD-05: the roles list with its search and "Create role". */
+/** The roles list with its search and "Create role". */
 export function RoleList() {
   const titles = useAdminTitles();
   const t = useTranslations('admin.roles');

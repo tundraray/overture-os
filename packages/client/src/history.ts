@@ -1,9 +1,9 @@
-import { sameMentionRef } from '@overture-os/contracts';
-import type {
-  AgentPageView,
-  ConversationView,
-  HistoryEntry,
-  HistoryQuery,
+import {
+  sameMentionRef,
+  type AgentPageView,
+  type ConversationView,
+  type HistoryEntry,
+  type HistoryQuery,
 } from '@overture-os/contracts';
 
 /**

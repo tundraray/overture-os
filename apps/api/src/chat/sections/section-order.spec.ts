@@ -1,6 +1,6 @@
 import { sectionOrder } from './section-order';
 
-// history-organisation DC-3, KD-2: the listed sections go first in the sent order, the rest after them in their
+// the listed sections go first in the sent order, the rest after them in their
 // former order; another's and unknown ids change nothing.
 describe('sectionOrder', () => {
   it.each<{

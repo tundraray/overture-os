@@ -1,4 +1,3 @@
-import { HistoryEntryKindSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,9 +6,12 @@ import {
   inArray,
   not,
   or,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { HistoryEntryKindSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
   conversations,
@@ -18,12 +20,13 @@ import {
   messages,
   runtimeTasks,
 } from '../schema';
+
 import { isHiddenSnapshot, seesTree } from './project-visibility';
 
 /** A row of `files`, its bytes included. */
 export type FileRow = typeof files.$inferSelect;
 
-/** A new file; the database fills `id` and `createdAt` unless an imported file brings them (history-organisation KD-6). */
+/** A new file; the database fills `id` and `createdAt` unless an imported file brings them. */
 export type NewFileRow = typeof files.$inferInsert;
 
 const { bytes: _bytes, ...withoutBytes } = getTableColumns(files);
@@ -35,7 +38,7 @@ const {
 } = HistoryEntryKindSchema.enum;
 
 /**
- * Drizzle queries of `files` (conversation-files design-server.md, KD-1, KD-2): an upload or `save_file` writes a row,
+ * Drizzle queries of `files`: an upload or `save_file` writes a row,
  * the bytes are read by id together with the owner, and a conversation tree holds the files its entries refer to —
  * the `files` of `task` and `user_message`, the `file` of `tool_result` — and the files a conversation of the tree
  * added (history-organisation Data Model `files`). No row is changed.

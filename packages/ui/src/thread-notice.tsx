@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode } from 'react';
 import {
   CheckIcon,
   CopyIcon,
@@ -9,23 +8,25 @@ import {
   SquarePenIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   adminPath,
   LIBRARY_PATH,
   PROJECTS_PATH,
   spacePath,
-  trackerPath,
   type AdminSection,
   type SeedTarget,
 } from '@overture-os/client';
-import { SCHEDULES_PATH } from '@overture-os/contracts';
-import { Button, buttonVariants } from './button';
-import { pageTitle } from './page-title';
+import { TRACKER_PATH } from '@overture-os/contracts';
+
 import { AppLink, useAppPlatform } from './app-platform';
+import { Button, buttonVariants } from './button';
 import { useShellActions } from './lib/shell/shell-actions';
 import { useShellServices } from './lib/shell/shell-services';
+import { pageTitle } from './page-title';
 import { useCopyToClipboard } from './use-copy-to-clipboard';
 import { useDocumentTitle } from './use-document-title';
 
@@ -42,24 +43,20 @@ export type ThreadNoticeProps =
       onRetry?: () => void;
       onNewChat: () => void;
     }
-  /** AD-02 (MC-19): a panel address opened without the administrator right. */
+  /** A panel address opened without the administrator right. */
   | { variant: 'no-access' }
-  /** AD-15 (MC-34): a panel record that does not exist; "Back to list" opens its section's list. */
+  /** A panel record that does not exist; "Back to list" opens its section's list. */
   | { variant: 'record-not-found'; section: AdminSection }
   /**
-   * RV-02 (MC-6): a library record page the API answered 404. One screen for a foreign personal, closed,
-   * deleted and missing record, naming nothing of the record (ADR-0016).
+   * A library record page the API answered 404. One screen for a foreign personal, closed, deleted and missing record,
+   * naming nothing of the record.
    */
   | { variant: 'library-not-found' }
-  /** RV-01, the error (MC-6): a library record page could not be read. */
+  /** The error: a library record page could not be read. */
   | { variant: 'library-load-error'; onRetry: () => void }
-  /** schedules SH-08 (MC-13): a foreign, deleted or missing schedule. */
-  | { variant: 'schedule-not-found' }
-  /** schedules SH-05 «Error» (MC-8): the schedule page could not be read. */
-  | { variant: 'schedule-load-error'; onRetry: () => void }
-  /** task-tracker TT-12 (MC-14): a foreign, deleted or missing task. */
+  /** A foreign, deleted or missing task; the list beside it names the tab. */
   | { variant: 'task-not-found' }
-  /** task-tracker TT-08 «Error» (MC-6): the task could not be read. */
+  /** The task could not be read. */
   | { variant: 'task-load-error'; onRetry: () => void }
   /** A project's page for a closed or missing project: one screen for both, naming nothing of it. */
   | { variant: 'project-not-found'; typedIn: SeedTarget }
@@ -83,8 +80,6 @@ const COPY = {
   'record-not-found': 'recordNotFound',
   'library-not-found': 'libraryNotFound',
   'library-load-error': 'libraryLoadError',
-  'schedule-not-found': 'scheduleNotFound',
-  'schedule-load-error': 'scheduleLoadError',
   'task-not-found': 'taskNotFound',
   'task-load-error': 'taskLoadError',
   'project-not-found': 'projectNotFound',
@@ -95,10 +90,9 @@ const COPY = {
 } as const satisfies Record<ThreadNoticeProps['variant'], string>;
 
 /**
- * TH-06 / TH-07 replace the feed: the same screen for a foreign, missing or deleted thread (AC-14.2), with focus on its h1.
- * The panel shows the same screen with MC-19 and MC-34,
- * a library record page with MC-6 (RV-02 and its load error), a schedule page with schedules MC-13 and MC-8, a tracker task with task-tracker MC-14 and MC-6.
- * `deleted` (E-8, TH-07 «Deleted while open») is the inline notice the feed shows in place of the TH-08 block.
+ * The missing or deleted chat screen replaces the feed: the same screen for a foreign, missing or deleted thread, with
+ * focus on its h1. The panel, a library record page and a tracker task show the same screen with their
+ * own texts. `deleted` is the inline notice the feed shows in place of the failed reply block.
  */
 export function ThreadNotice(props: ThreadNoticeProps) {
   const t = useTranslations('shell');
@@ -133,26 +127,10 @@ export function ThreadNotice(props: ThreadNoticeProps) {
           </AppLink>
         </NoticeScreen>
       );
-    case 'schedule-not-found':
-      return (
-        <NoticeScreen
-          variant={props.variant}
-          Icon={SearchXIcon}
-          tab={pageTitle(t('notice.scheduleNotFound.title'))}
-        >
-          <AppLink href={SCHEDULES_PATH} className={buttonVariants()}>
-            {t('notice.toSchedules')}
-          </AppLink>
-        </NoticeScreen>
-      );
     case 'task-not-found':
       return (
-        <NoticeScreen
-          variant={props.variant}
-          Icon={SearchXIcon}
-          tab={pageTitle(t('notice.taskNotFound.title'))}
-        >
-          <AppLink href={trackerPath()} className={buttonVariants()}>
+        <NoticeScreen variant={props.variant} Icon={SearchXIcon}>
+          <AppLink href={TRACKER_PATH} className={buttonVariants()}>
             {t('notice.toTasks')}
           </AppLink>
         </NoticeScreen>
@@ -195,7 +173,6 @@ export function ThreadNotice(props: ThreadNoticeProps) {
         </NoticeScreen>
       );
     case 'library-load-error':
-    case 'schedule-load-error':
     case 'task-load-error':
     case 'app-load-error':
     case 'item-load-error':
@@ -251,9 +228,12 @@ export function CopyTyped({ target }: { target: SeedTarget }) {
 
 type NoticeScreenProps = {
   variant: ScreenVariant;
-  /** 24 px above the heading (the panel's AD-02, AD-15). */
+  /** 24 px above the heading (the panel's screens). */
   Icon?: LucideIcon;
-  /** The tab title, where the screen owns the tab (RV-02 "Not found — Overture OS"); others leave it to the shell. */
+  /**
+   * The tab title, where the screen owns the tab (a library record's "Not found — Overture OS"); others leave it to the
+   * shell.
+   */
   tab?: string;
   children: ReactNode;
 };
@@ -300,8 +280,9 @@ function NoticeScreen({ variant, Icon, tab, children }: NoticeScreenProps) {
 }
 
 /**
- * E-8: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by it.
- * The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New chat" (UXRD 7.4).
+ * The deleted notice: h2 (the header keeps the page h1), the reason in an alert announced once, "New chat" described by
+ * it. The composer is hidden while this shows; when focus was in it, focus falls back to <body> and moves to "New
+ * chat".
  */
 function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   const headingId = useId();
@@ -339,7 +320,7 @@ function DeletedInlineNotice({ onNewChat }: { onNewChat: () => void }) {
   );
 }
 
-/** Slot `ThreadComponents.DeletedNotice`: the E-8 notice wired to the shell's "New chat". */
+/** Slot `ThreadComponents.DeletedNotice`: the deleted-chat notice wired to the shell's "New chat". */
 export function DeletedNotice() {
   const { newChat } = useShellActions();
   return <ThreadNotice variant="deleted" onNewChat={newChat} />;

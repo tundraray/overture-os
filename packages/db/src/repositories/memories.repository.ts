@@ -1,4 +1,3 @@
-import { MemoryVersionKindSchema } from '@overture-os/contracts';
 import {
   and,
   desc,
@@ -7,9 +6,12 @@ import {
   isNull,
   ne,
   or,
-  type SQL,
   sql,
+  type SQL,
 } from 'drizzle-orm';
+
+import { MemoryVersionKindSchema } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers, memories, memoryVersions } from '../schema';
 
@@ -109,7 +111,7 @@ const CURRENT_COLUMNS = {
 };
 
 /**
- * Drizzle queries of `memories` and `memory_versions` (memory-hygiene KD-1): a record is keyed by owner and
+ * Drizzle queries of `memories` and `memory_versions`: a record is keyed by owner and
  * description, its texts live in immutable versions, the record points to the current one. The version rule
  * (which number comes next, when the pointer moves) is the service's (`MemoryRecords`).
  */

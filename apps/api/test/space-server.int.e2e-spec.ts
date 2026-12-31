@@ -12,44 +12,46 @@
 // - `comment-view.spec.ts`, `comment-message.spec.ts`: who sees which mark on a comment, the kinds of line breaks.
 
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { ConversationFiles, NotepadDocuments } from '@overture-os/agents';
 import {
   DEEP_AGENT_TASK_TYPE,
-  type DocumentComment,
   DocumentCommentSchema,
   DocumentCommentsViewSchema,
   DocumentSchema,
   DocumentVersionsViewSchema,
   FileSummarySchema,
-  type ItemAudienceBody,
   ItemAudienceSchema,
+  SpacePageSchema,
+  ThreadDocumentsViewSchema,
+  TRAINER_TASK_TYPE,
+  type DocumentComment,
+  type ItemAudienceBody,
   type ItemLevel,
   type SharedItemKind,
   type SpaceFilter,
   type SpaceGroup,
   type SpaceItem,
   type SpacePage,
-  SpacePageSchema,
-  ThreadDocumentsViewSchema,
-  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
 import { Db, DocumentsRepository } from '@overture-os/db';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { allowRole, removeRunRows } from './support/access';
 import {
   answerOf,
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import { agentDocument } from './support/projects';
 import { apiRequest, seedSuperAdmin, type Session } from './support/session';
@@ -295,15 +297,21 @@ async function expectAccess<Item extends { readonly id: string }>(matrix: {
       row[actor] = answerOf(response);
       if (response.status >= 400 && (await stateOf(item.id)) !== before)
         problems.push(`${cell} is refused but changed the item`);
-      if (actor === 'stranger' || actor === 'admin') {
-        const missing = await api.raw(...call({ ...item, id: missingId }));
-        if (JSON.stringify(missing.body) !== JSON.stringify(response.body))
-          problems.push(`${cell} differs from a missing item`);
-      }
-      if (response.status < 400)
-        for (const secret of matrix.secrets[actor] ?? [])
-          if ((response.text ?? '').includes(secret))
-            problems.push(`${cell} shows ${secret}`);
+      const missing =
+        actor === 'stranger' || actor === 'admin'
+          ? await api.raw(...call({ ...item, id: missingId }))
+          : null;
+      if (
+        missing !== null &&
+        JSON.stringify(missing.body) !== JSON.stringify(response.body)
+      )
+        problems.push(`${cell} differs from a missing item`);
+      const secrets =
+        response.status < 400 ? (matrix.secrets[actor] ?? []) : [];
+      const shown = secrets.filter((secret) =>
+        (response.text ?? '').includes(secret),
+      );
+      problems.push(...shown.map((secret) => `${cell} shows ${secret}`));
     }
     answers[name] = row;
   }

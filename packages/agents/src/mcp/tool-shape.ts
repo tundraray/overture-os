@@ -1,9 +1,10 @@
-import { isJsonObject } from '../json-object';
+import { isJsonObject } from '../shared';
+
 import type { McpTool } from './mcp-tool';
 
 /**
  * The longest shape block in characters — header, text and truncation mark — appended to an MCP tool's
- * description for the model (tool-output-shapes KD-3). A code constant: no setting, no environment variable.
+ * description for the model. A code constant: no setting, no environment variable.
  */
 export const TOOL_SHAPE_LIMIT = 1_500;
 
@@ -92,7 +93,7 @@ function compoundOf(schema: unknown): 'union' | 'intersection' | null {
   return several('type') ? 'union' : null;
 }
 
-/** Writes the shape text of a stored schema by the rules of design-core.md. */
+/** Writes the shape text of a stored schema. */
 class ShapeText {
   constructor(
     private readonly writer: ShapeWriter,
@@ -116,17 +117,16 @@ class ShapeText {
     }
     const types = membersOf(node, 'type');
     if (types === undefined) return this.typed(node, node['type'], depth);
-    types.forEach((type, index) => {
+    for (const [index, type] of types.entries()) {
       if (index > 0) this.writer.write(' | ');
       this.typed(node, type, depth);
-    });
+    }
   }
 
   /** Definitions referenced from the root, then from those definitions, each written once after the root. */
   definitionsAfterRoot(): void {
     const { referenced } = this.definitions;
-    for (let index = 0; index < referenced.length; index += 1) {
-      const name = referenced[index] ?? '';
+    for (const name of referenced) {
       this.writer.write(`; ${name} = `);
       this.schema(this.definitionOf(name), 1);
       this.writer.fieldEnd();
@@ -164,13 +164,13 @@ class ShapeText {
       ),
     );
     this.writer.write('{ ');
-    properties.forEach(([name, property], index) => {
+    for (const [index, [name, property]] of properties.entries()) {
       if (index > 0) this.writer.write(', ');
       const key = IDENTIFIER.test(name) ? name : JSON.stringify(name);
       this.writer.write(`${key}${required.has(name) ? '' : '?'}: `);
       this.schema(property, depth + 1);
       this.writer.fieldEnd();
-    });
+    }
     this.writer.write(' }');
   }
 
@@ -188,14 +188,14 @@ class ShapeText {
     separator: ' | ' | ' & ',
     depth: number,
   ): void {
-    members.forEach((member, index) => {
+    for (const [index, member] of members.entries()) {
       if (index > 0) this.writer.write(separator);
       const parenthesized =
         separator === ' & ' && compoundOf(member) === 'union';
       if (parenthesized) this.writer.write('(');
       this.schema(member, depth + 1);
       if (parenthesized) this.writer.write(')');
-    });
+    }
   }
 
   /** A reference by the last part of its address; a root definition is queued to be written after the root. */
@@ -235,8 +235,8 @@ function definitionsOf(root: Schema): Definitions {
 }
 
 /**
- * The shape block of a declared `outputSchema` (design-core.md): the header, the TypeScript-style text and, when the text reached the limit, the mark. The text stops
- * being read at the limit and is cut at the end of the last whole field (DC-3).
+ * The shape block of a declared `outputSchema`: the header, the TypeScript-style text and, when the text reached the
+ * limit, the mark. The text stops being read at the limit and is cut at the end of the last whole field.
  */
 export function shapeBlockOf(
   outputSchema: Readonly<Record<string, unknown>>,
@@ -251,7 +251,7 @@ export function shapeBlockOf(
   } catch (error) {
     if (error !== OVERFLOW) throw error;
     const cut =
-      writer.fieldEnds.filter((end) => end <= TRUNCATED_TEXT_LIMIT).at(-1) ?? 0;
+      writer.fieldEnds.findLast((end) => end <= TRUNCATED_TEXT_LIMIT) ?? 0;
     return {
       block: `${SHAPE_HEADER}\n${writer.text.slice(0, cut)}\n${SHAPE_TRUNCATED}`,
       truncated: true,
@@ -260,7 +260,7 @@ export function shapeBlockOf(
 }
 
 /**
- * The description the model sees (DC-1): the server's description as it is, or — for a tool with a declared
+ * The description the model sees: the server's description as it is, or — for a tool with a declared
  * shape — the server's description whole, an empty line and the shape block.
  */
 export function mcpToolDescription(tool: McpTool): string {

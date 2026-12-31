@@ -1,36 +1,22 @@
-// chat-shell / web-shell Integration Test — Design Doc: docs/features/chat-shell/design-web-shell.md (v1.9);
-//   routes and stream: docs/features/agent-platform/design-web.md (v1.1, KD-1, KD-2)
-// File: shell.list.int.test.tsx — Test Strategy, "Integration Tests (I)"
-// Generated: 2026-10-30 | Budget Used: 10 skeletons in 7 files (design-mandated: Test Strategy lists 7 integration files; over the 3/5 per-part limit, see generation report), 0/2 E2E (L1 checklist instead)
-// Budget after the plan merges: 10 tests in 7 files, all implemented — no it.todo left (plan section on the integration test budget).
-// ROI = (Business Value x Frequency + Legal x 10 + Defect Detection) / 11 (integration cost total, integration-e2e-testing skill)
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime over the feed store)
-//
-// Harness (src/test/): renderWithRuntime(options) from '@/test/render-with-runtime'
-//   mounts ChatRuntimeProvider + ChatShell with mocked next/navigation (controlled pathname, router spy) and a test
-//   event source for LiveStore (`live`: what the shell opened, frames pushed by the test).
-//   MSW server from '@/test/msw-server' (onUnhandledRequest: 'error'); fixtures from '@/test/fixtures'
-//   (built from @overture-os/contracts types, pass their schemas).
-//   Page address in tests: jsdom url 'http://api.test' (vitest.config.ts); relative `/api/...` requests resolve against it.
-// Mock boundary: network only (MSW) + the live event source + next/navigation (framework boundary). Runtime, stores,
-//   adapters, ShellStatus, components — real. Do NOT mock features/shell/*, @overture-os/client, features/chat/feed/* or @assistant-ui/*.
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+
 import type {
   SendMessageResponse,
   ThreadForksResponse,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
-  historyEntry,
-  conversationView,
-  threadSummary,
-  fixtureId,
   agentNode,
+  conversationView,
+  fixtureId,
+  historyEntry,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -43,27 +29,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
-  // AC-01.7: "If the GET /api/threads answer fails ThreadListResponseSchema, then the system shall
-  //   put the list into the AC-01.5 state, while the composer and «New chat» keep working."
-  // AC-01.5: "If the first page request fails, then the system shall show
-  //   «Couldn't load chats» and «Retry», which re-requests the first page."
-  //   The «Retry» branch is merged into this test: the same list-error scenario continues after the composer check.
-  //   The button's look and its onRetry call are covered by the component test thread-history-list.test.tsx.
-  // EARS: If-then (branch: invalid payload path; valid path covered by shell.new-chat / C tests), then the retry branch of AC-01.5
-  // ROI: 2.3 | Business Value: 8 (shell must stay usable when list fails) | Frequency: 2 (rare) | Legal: false | Defect Detection: 9 (library swallows errors; adapter must map to loadError)
-  // ROI (AC-01.5 retry): 2.0 | Business Value: 7 | Frequency: 2 | Legal: false | Defect Detection: 8 (retry must call threads.reload, not no-op)
-  // Behavior: GET /api/threads → 200 with body failing schema → sidebar SB-09 Error in role="alert";
-  //   composer still accepts input and first send creates a new thread (POST /api/threads, then, once the stream watches it,
-  //   POST /api/threads/t-new/messages);
-  //   click «Retry» → second GET /api/threads (no cursor) → 200 → list rendered
-  // Fails when: the adapter passes the invalid payload through / throws into the React tree / blocks the composer;
-  //   «Retry» does not re-request page 1, requests with a cursor, or the error state persists after success
-  // @category: core-functionality
-  // @dependency: ThreadListAdapter, threadsApiClient, ShellStatus, AppSidebar, ThreadHistoryList, Thread (composer), FeedStore,
-  //   LiveStore (test source), MSW
-  // @complexity: high
-  it('AC-01.7 + AC-01.5: invalid list payload shows the sidebar error while the composer still sends a new chat; «Retry» re-requests page 1 and renders the list', async () => {
+describe('Shell: thread list errors', () => {
+  it('invalid list payload shows the sidebar error while the composer still sends a new chat; «Retry» re-requests page 1 and renders the list', async () => {
     // Arrange
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00+01:00'));
@@ -146,7 +113,7 @@ describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
     live.emit('ready', {});
     await screen.findByText('Hello!');
 
-    // Assert 1 (AC-01.7)
+    // Assert 1
     const history = screen.getByRole('navigation', { name: 'Chat history' });
     const alert = within(history).getByRole('alert');
     expect(alert).toHaveTextContent("Couldn't load chats");
@@ -168,7 +135,6 @@ describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
     expect(screen.getByText('Hello')).toBeInTheDocument();
     expect(screen.getByText('Hello!')).toBeInTheDocument();
 
-    // Act 2 (AC-01.5 retry)
     await user.click(retry);
     const link = await within(history).findByRole('link', {
       name: 'Release plan',
@@ -185,8 +151,6 @@ describe('Shell: thread list errors (FR-01, AC-01.5 / AC-01.7)', () => {
   });
 });
 
-// create-and-test / chat-web — Design Doc: docs/features/create-and-test/design-chat-web.md, Test Strategy UC-6, UC-8 (KD-8 – KD-10,
-//   Flow 3); UXRD FK-01 – FK-04, MC-18 – MC-20. Server-side proofs (who may fork, what the fork copies) are apps/api create-and-test-fork.
 describe('create-and-test / chat-web — branches from the list', () => {
   const SOURCE = fixtureId(91);
   const FORK = fixtureId(92);
@@ -215,9 +179,9 @@ describe('create-and-test / chat-web — branches from the list', () => {
     );
   };
 
-  // UC-6: AC-09.3, AC-11.3, AC-11.5, AC-11.8. Catches: a fork row without its icon, a fork without its divider, a link to a deleted
+  // Catches: a fork row without its icon, a fork without its divider, a link to a deleted
   //   source, «Forks · N» with no fork, an address change on a refusal.
-  it('UC-6: «Fork chat» opens the fork with its icon and divider; the source counts its forks; a refusal keeps the address', async () => {
+  it('«Fork chat» opens the fork with its icon and divider; the source counts its forks; a refusal keeps the address', async () => {
     const source = (forkCount: number) =>
       threadSummary({ id: SOURCE, title: 'Jira review', forkCount });
     const forkedFrom = (title: string | null) => ({
@@ -367,8 +331,8 @@ describe('create-and-test / chat-web — branches from the list', () => {
     expect(item).toHaveAttribute('href', `/chat/${FORK}`);
   });
 
-  // UC-8: AC-11.3. Catches: «Fork chat» on a conversation that is not a chat (a test run's or a training's).
-  it('UC-8: a row with forkable false has no «Fork chat»', async () => {
+  // Catches: «Fork chat» on a conversation that is not a chat (a test run's or a training's).
+  it('a row with forkable false has no «Fork chat»', async () => {
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
@@ -390,9 +354,9 @@ describe('create-and-test / chat-web — branches from the list', () => {
     expect(items).not.toContain('Fork chat');
   });
 
-  // improvements UC-10: AC-14.1, AC-14.2, FR-14 (design-web.md KD-2, KD-3, Flow 2; UXRD IM-13). Catches: an edit sent without
-  //   its chip or number, a refusal that loses the text, «Edit» on a busy conversation or on a schedule's message.
-  it('UC-10: «Edit» forks with the edited text and the chip and enters the branch; a refusal keeps the text', async () => {
+  // Catches: an edit sent without
+  //   its chip or number, a refusal that loses the text, «Edit» on a busy conversation or on a message a task sent at its time.
+  it('«Edit» forks with the edited text and the chip and enters the branch; a refusal keeps the text', async () => {
     const RECORD = fixtureId(93);
     const thread = threadSummary({ id: SOURCE, title: 'Payments' });
     const entries = [
@@ -414,7 +378,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
         seq: 3,
         content: {
           text: 'Payments summary',
-          schedule: { scheduleId: 's1', name: 'Morning', manual: false },
+          trackerTaskId: 't1',
         },
       }),
       historyEntry({
@@ -434,7 +398,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
           conversationView({
             thread,
             entries,
-            // A subagent still works: the server would refuse the fork (KD-3).
+            // A subagent still works: the server would refuse the fork.
             agents: busy
               ? [agentNode({ agentId: 'a1', status: 'working' })]
               : [],
@@ -477,7 +441,7 @@ describe('create-and-test / chat-web — branches from the list', () => {
     const scheduled = screen
       .getByText('Payments summary')
       .closest<HTMLElement>('[data-role="user"]');
-    if (scheduled === null) throw new Error('no schedule message');
+    if (scheduled === null) throw new Error('no message of the task');
     expect(
       within(scheduled).queryByRole('button', { name: 'Edit' }),
     ).toBeNull();
@@ -532,17 +496,13 @@ describe('create-and-test / chat-web — branches from the list', () => {
   });
 });
 
-// improvements UC-6: AC-11.1 (design-web.md KD-5; UXRD IM-09, MC-10). Catches: a state that never reaches its row, a list
-//   that does not re-read on a `tree` note for a listed conversation, «new answer» lit on the open conversation, a
-//   branch from «Ask aside» missing from the list, its stream left open once its tab is off screen (feed-widgets
-//   design-beside.md, Invariant 5).
 describe('improvements / web — conversation states in the list', () => {
   const SOURCE = fixtureId(94);
   const BRANCH = fixtureId(95);
   const WORKING = fixtureId(96);
   const DESKTOP = { '(min-width: 1024px)': true, '(min-width: 768px)': true };
 
-  it('UC-6: rows say their state in hidden text; a `tree` note re-reads page 1; the open conversation shows no «new answer»; a hidden beside conversation does', async () => {
+  it('rows say their state in hidden text; a `tree` note re-reads page 1; the open conversation shows no «new answer»; a hidden beside conversation does', async () => {
     const thread = threadSummary({ id: SOURCE, title: 'Incident analysis' });
     const branch = threadSummary({ id: BRANCH, title: 'Analysis' });
     const entries = [
@@ -648,7 +608,7 @@ describe('improvements / web — conversation states in the list', () => {
     );
     await user.click(within(panel).getByRole('button', { name: 'Hide panel' }));
     // Hidden, the beside conversation is off screen: its stream closes and its row shows its «new answer»
-    // (feed-widgets design-beside.md, Invariant 5, C3 «живой ответ»).
+    // (Invariant 5, C3 «живой ответ»).
     expect(view.live.current({ url: besideStream })).toBeUndefined();
     const listAgain = await screen.findByRole('navigation', {
       name: 'Chat history',

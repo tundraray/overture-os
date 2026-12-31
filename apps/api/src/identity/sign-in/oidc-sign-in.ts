@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import * as client from 'openid-client';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   isHttpsOrLocalhost,
@@ -6,12 +8,13 @@ import {
   type SignInError,
 } from '@overture-os/contracts';
 import { IdentityProvidersRepository } from '@overture-os/db';
-import * as client from 'openid-client';
+
 import { isUuid } from '../../common/is-uuid';
-import { IdentitySettings } from './identity-settings';
-import { issueLoginRequest } from './login-request';
 import { GOOGLE_ISSUER_URL } from '../identity.tokens';
 import { isComplete, toProvider } from '../providers/provider-options';
+
+import { IdentitySettings } from './identity-settings';
+import { issueLoginRequest } from './login-request';
 
 /** Scopes the sign-in asks the provider for (ProviderView.providerData). */
 export const SIGN_IN_SCOPES = 'openid email profile';
@@ -88,15 +91,15 @@ function describeError(error: unknown): Record<string, unknown> {
 }
 
 /**
- * The provider half of Flow 1 (KD-1, C3 api): authorization code with PKCE, `state` and `nonce` over
- * `openid-client`; the one-time sign-in request in `identity_login_requests`; the ID token checked by
- * issuer, audience, signature and `nonce`. The client configuration is the only thing kept in memory,
- * per provider and version, so an edit of the provider acts from the next sign-in (AC-03.3).
+ * The provider half of a sign-in: authorization code with PKCE, `state` and `nonce` over `openid-client`; the one-time
+ * sign-in request in `identity_login_requests`; the ID token checked by issuer, audience, signature and `nonce`. The
+ * client configuration is the only thing kept in memory, per provider and version, so an edit of the provider acts from
+ * the next sign-in.
  */
 @Injectable()
 export class OidcSignIn {
   private readonly logger: Logger;
-  /** Per provider id: the configuration of its current version (ADR-0001). */
+  /** Per provider id: the configuration of its current version. */
   private readonly configs = new Map<
     string,
     { version: number; config: Promise<client.Configuration> }

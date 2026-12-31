@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
-import { createTestLiveSource, silentAnnouncer } from './testing';
+
 import { createLiveStore, HIDDEN_CLOSE_DELAY_MS } from './live-store';
 import { createTabRelay } from './tab-relay';
+import { createTestLiveSource, silentAnnouncer } from './testing';
 
 const attention = { threadId: 'thread-x', event: 'answer' } as const;
 

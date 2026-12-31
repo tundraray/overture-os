@@ -1,16 +1,4 @@
-// deep-agents / task-list - agents-package integration test (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model)
-// Design Doc: docs/features/deep-agents/design-task-list.md, Test Strategy UC-3, KD-1 – KD-4, DC-3
-// PRD: docs/features/deep-agents/prd.md FR-13, FR-14 (AC-13.1, AC-14.5)
-// Test type: Integration, run with `pnpm --filter @overture-os/agents test:e2e`.
-//
-// Harness: `createAgentsHarness` of support/agentsHarness.ts (real Postgres, real runtime and agents, scripted `ModelClient` as the only model double), the library double with a `deep_agent` record.
-// "The restarted server" is a second harness over the same database; a lost step is a step held on the first harness (`ZOMBIE_RUNTIME`), which the start of the second requeues. A unique owner `newUser()` per test; no sleeps, `script.called(n)` and `waitForTaskStatus`
-// order the steps.
-//
-// Proven elsewhere (not restated here):
-// - unit, packages/agents/src/tools/task-list/task-list-rules.spec.ts - UC-1: numbering, blockers, cycles, deletion, limits.
-// - unit, packages/agents/src/agent/rules/turn-rules.spec.ts - AC-14.4: the open-tasks branch of `endOfTurn` and its order.
-// - existing, apps/api/test/agent-platform-chat.int.e2e-spec.ts INT-4 - UC-2: isolation of the list from another user.
+import { describe, expect, it } from 'vitest';
 
 import {
   COMPACTION_REQUEST,
@@ -21,31 +9,31 @@ import {
   platformMessages,
   scriptedSummary,
 } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
   fixtureCallsOf,
   holdCall,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   childNoticesOf,
   closeAll,
   createAgentsHarness,
-  ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
   sessionTaskRowsOf,
   START_TEST_DEEP_AGENT,
+  TEST_MODEL_DEFAULT,
   testDeepAgent,
   testRecord,
   testSubagent,
-  TEST_MODEL_DEFAULT,
   toolCallRowsOf,
   waitForTaskStatus,
+  ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import { LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -57,7 +45,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const CONTEXT_WINDOW = 50_000;
 /** The compaction threshold of {@link CONTEXT_WINDOW}, ceil(0.9 * 50 000): an answer that reports this many input tokens makes the next step a compaction. */
 const COMPACT_AT_TOKENS = 45_000;
-/** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window (context-compaction KD-2, KD-3). */
+/** The answer limit of `TEST_MODEL_DEFAULT`: the answer room of the request estimate, small beside the window. */
 const MAX_OUTPUT_TOKENS = 100;
 
 /** The fixture's read tool `get_trace` (the `logs` server) as the model names it, and its arguments. */
@@ -67,7 +55,7 @@ const TRACE_A = { traceId: 'a'.repeat(32) };
 /** The log record of a step result the runtime rejected because its attempt was lost. */
 const REJECTED_STEP = 'step result rejected: the attempt is no longer current';
 
-/** The deep agent's summary under the six headings (context-compaction KD-4); the step stores it as it is. */
+/** The deep agent's summary under the six headings; the step stores it as it is. */
 const TASK_WORK_SUMMARY = scriptedSummary('the task work so far');
 
 /** A scripted `task_create` call. */
@@ -104,20 +92,8 @@ async function startedDeepAgent(
 }
 
 describe('deep-agents / task-list - the list belongs to the session: written with the step, never lost or doubled', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // UC-3: the list survives a replayed step, a restart, compaction and a continuation
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-13.1 (the list is the same after a restart, a compaction and a new message), DC-3 (a replayed step does not create a task twice), DC-4 (the first call after
-  //   a compaction sees the list in the summary).
-  // Catches: (1) the list kept only in the history or in memory - lost by compaction or a restart; (2) a replayed step writing the three tasks twice (tasks 4-6), or the numbers restarting at 1 after the
-  //   restart; (3) the list missing from the compaction summary.
-  // Verification items (one scripted deep agent run, started by the root as a `deep_agent` record of the library):
-  // - Row A "lost step and restart": answer 1 creates three tasks together with a read call `get_trace` that the fixture holds, so the tool step of instance A (a zombie) is in flight before its commit.
-  //   Instance B over the same database replays the tool step: the rows are exactly three (numbers 1-3, pending), each `tool_result` stands once, the zombie's late commit writes nothing. After the run
-  //   ends, a message continues the deep agent on B: its model input shows the same list, and a further `task_create` gets number 4.
-  // - Row B "list in the summary": the compaction entry ends with the list as it stood at the compaction, under its heading, and the first call after it sees it in its start; the later change of the list comes in a platform message.
   it(
-    'UC-3: the task list is written with the step and survives a replayed step, a restart, compaction and a new message without a double or a renumbering',
+    'the task list is written with the step and survives a replayed step, a restart, compaction and a new message without a double or a renumbering',
     async () => {
       // Given: a deep agent record with one subagent and the `logs` server; the root starts it; the deep agent's
       // first read call is held on the fixture, and its second model call is held by a latch
@@ -265,7 +241,7 @@ describe('deep-agents / task-list - the list belongs to the session: written wit
         );
         expect(reports).toEqual(['completed all done']);
 
-        // Then (row B): the summary holds no list (context-compaction KD-6); the first call after it starts
+        // Then (row B): the summary holds no list; the first call after it starts
         // with the list as it stands, and the next one keeps that start and is told of the change in a platform message
         const taskList = [
           '1. [in_progress] Collect logs',

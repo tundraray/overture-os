@@ -1,22 +1,6 @@
 'use client';
 
-import { STAR_ICON_CLASS } from '../../message-actions';
-import { Button } from '../../button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import { Skeleton } from '../../skeleton';
-import {
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-} from '../../use-debounced-value';
-import { useLoadOnView } from '../../use-load-on-view';
-import { MarkedTextView } from '../../marked-text';
-import { Segments } from '../../segments';
-import { ComposerActionRow } from '../../composer-add-menu';
-import { useLogger } from '../../app-platform';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeApiError } from '@overture-os/client';
+import { SearchIcon, StarIcon } from 'lucide-react';
 import {
   useId,
   useRef,
@@ -24,18 +8,34 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react';
-import type { PromptHistoryRow } from '@overture-os/contracts';
-import { SearchIcon, StarIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { usePagedResource, type PagedResource } from '../../use-resource';
+import { describeApiError } from '@overture-os/client';
+import type { PromptHistoryRow } from '@overture-os/contracts';
+
+import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ComposerActionRow } from '../../composer-add-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../dialog';
 import { formatListTime } from '../../formats';
+import { Input } from '../../input';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useConversationName } from '../../lib/shell/use-assistant';
+import { MarkedTextView } from '../../marked-text';
+import { STAR_ICON_CLASS } from '../../message-actions';
+import { Segments } from '../../segments';
+import { Skeleton } from '../../skeleton';
+import {
+  useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
+} from '../../use-debounced-value';
+import { useLoadOnView } from '../../use-load-on-view';
+import { usePagedResource, type PagedResource } from '../../use-resource';
+import { cn } from '../../utils';
 
 /**
- * «Мои промпты» (composer-context PH-01, KD-7; my-prompts.md): the user's sent texts, starred first, searched by the
- * server; a chosen row's text goes to the composer. The body mounts with the open dialog, so each open starts on
- * «All conversations» with an empty search.
+ * «Мои промпты»: the user's sent texts, starred first, searched by the server; a chosen row's text goes to the
+ * composer. The body mounts with the open dialog, so each open starts on «All conversations» with an empty search.
  */
 
 type Scope = 'all' | 'thread';
@@ -45,7 +45,7 @@ const SCOPES: readonly Scope[] = ['all', 'thread'];
 /** Marks a row's button: ↑/↓ move between these, ↓ from the search field goes to the first. */
 const ROW_ATTRIBUTE = 'data-prompt-row';
 
-/** How much of the text starts a row's accessible name (my-prompts.md, Accessibility «Список»). */
+/** How much of the text starts a row's accessible name. */
 const ROW_NAME_TEXT_MAX = 80;
 
 export function MyPromptsAction({ onClick }: { onClick: () => void }) {
@@ -85,7 +85,7 @@ type MyPromptsDialogProps = {
   threadId: string | null;
   /** A row was chosen: its text, as sent. The dialog closes itself. */
   onChoose: (text: string) => void;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 
@@ -157,7 +157,7 @@ function PromptsBody({
       []),
   ];
 
-  // my-prompts.md, Accessibility «Клавиатура»: ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
+  // ↓ from the search to the first row, ↑/↓ between rows, ↑ from the first back.
   const onSearchKey = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key !== 'ArrowDown') return;
     const first = rows()[0];
@@ -168,7 +168,7 @@ function PromptsBody({
   const onListKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const all = rows();
-    const at = all.findIndex((row) => row === event.target);
+    const at = all.indexOf(event.target as HTMLElement);
     if (at === -1) return;
     event.preventDefault();
     const next = at + (event.key === 'ArrowDown' ? 1 : -1);
@@ -334,8 +334,8 @@ function useSetStar() {
 }
 
 /**
- * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next search
- * or open (my-prompts.md, States); a refused one turns back and says so under the row.
+ * One sent text: the row inserts it, the star beside it marks it. A changed star stays on this row until the next
+ * search or open; a refused one turns back and says so under the row.
  */
 function PromptRow({
   row,
@@ -358,7 +358,7 @@ function PromptRow({
   });
   const time = formatListTime(format, row.sentAt);
   // The list shows the text on its lines' room: line breaks as spaces, one character each, so the marks stay in place.
-  const flat = row.text.replace(/[\r\n]/g, ' ');
+  const flat = row.text.replaceAll(/[\r\n]/g, ' ');
 
   const toggle = async (): Promise<void> => {
     const next = !starred;

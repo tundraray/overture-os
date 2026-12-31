@@ -1,28 +1,30 @@
 'use client';
 
-import {
-  Button,
-  cn,
-  StateBadge,
-  type StateBadgeState,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Checkbox,
-  CAPTION,
-} from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+
 import type {
   GrantEffect,
   LevelTool,
   ToolCoverageState,
   ToolMark,
 } from '@overture-os/contracts';
+import {
+  Button,
+  CAPTION,
+  Checkbox,
+  cn,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  StateBadge,
+  type StateBadgeState,
+} from '@overture-os/ui';
 
 import { ClearableSearch } from '@/components/clearable-search';
+
 import {
   groupOf,
   matchesTool,
@@ -98,7 +100,7 @@ function PickerFrame({
   );
 }
 
-/** A search no tool matches: one line instead of the empty groups (UXRD MC-36). */
+/** A search no tool matches: one line instead of the empty groups. */
 function NoTools({ onReset }: { onReset: () => void }) {
   const t = useTranslations('admin.levels');
   return (
@@ -134,7 +136,7 @@ type ToolPickerProps = PickerSlot & {
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the role's servers (UXRD LV-02): the search, the groups "Change" and
+ * Parts 6–9 of access-level-editor, variant for the role's servers: the search, the groups "Change" and
  * "Read" with a three-state checkbox, the tools with their badges and the orphans under "Not on the server".
  */
 export function ToolPicker({
@@ -286,7 +288,7 @@ type PersonalToolPickerProps = PickerSlot & {
 };
 
 /**
- * Parts 6–9 of access-level-editor, variant for the user's servers (UXRD EA-01): every tool with its effective
+ * Parts 6–9 of access-level-editor, variant for the user's servers: every tool with its effective
  * access badge and source; under a personal "Selected" also the choice «—» / "Allowed" / "Denied". No group
  * checkbox.
  */

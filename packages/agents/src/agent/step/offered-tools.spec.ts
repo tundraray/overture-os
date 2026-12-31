@@ -1,21 +1,23 @@
+import { z } from 'zod';
+
 import {
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   RUN_CODE_TOOL,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
 import type { NewHistoryEntry, UserMessageEntry } from '../../session/history';
 import type { Attendance } from '../../tools/tool';
 import type { SessionTool } from '../../tools/tool-registry';
 import type { BaseAgent } from '../base-agent';
+
 import {
   candidateTools,
-  type MessageMarks,
   messageMarksOf,
+  type MessageMarks,
 } from './offered-tools';
 
-// turn-context KD-4, AC-03.3, AC-03.6, AC-03.7, Invariant 1. Catches: plan mode applied to a subagent's step, kept
+// 7, Invariant 1. Catches: plan mode applied to a subagent's step, kept
 // after the approved order of steps, or lost after a rejection; a message without the mark read as plan mode; the marks
 // of the previous message taken for the turn the delivered one starts.
 const ROOT = 'root-1';
@@ -29,7 +31,6 @@ const writtenMessage = (plan: boolean): UserMessageEntry => ({
   content: {
     text: 'create a task',
     tools: plan ? [{ kind: 'plan' }] : [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -58,7 +59,6 @@ const DELIVERED: NewHistoryEntry = {
   content: {
     text: 'and another one',
     tools: [{ kind: 'plan' }],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],

@@ -1,16 +1,16 @@
 import { isQuestion } from '@overture-os/agents';
 import {
   ActivityStatusSchema,
-  type ActivitySummary,
   parsePath,
+  type ActivityStatus,
   type PathTarget,
 } from '@overture-os/contracts';
 import type {
-  ActiveScheduleRow,
   ActivityListRow,
   TreeTaskRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
+
 import { assignmentScope } from './work-scope';
 import { isRootAtRest } from './work-state';
 
@@ -20,8 +20,8 @@ export interface LinkedWork {
   readonly trees: readonly TreeTaskRow[];
   /** The unfinished tasks of those trees. */
   readonly unfinished: readonly UnfinishedTaskRow[];
-  /** The user's active schedules, the nearest term first. */
-  readonly schedules: readonly ActiveScheduleRow[];
+  /** The linked tasks of the user that wait for him. */
+  readonly waitingTaskIds: ReadonlySet<string>;
 }
 
 export const targetsOf = (links: readonly string[]): PathTarget[] =>
@@ -41,32 +41,29 @@ function tasksAt(
 
 const { in_progress, needs_decision } = ActivityStatusSchema.enum;
 
-/**
- * The status the user sees: only an activity in progress is refined by its linked work. An open card there makes it
- * wait for the user; with nobody at work it is scheduled for the next run of a linked schedule.
- */
-export function shownState(
+/** Whether the assistant still works on an activity of this status. */
+export const isOpen = (status: ActivityStatus): boolean =>
+  status === in_progress || status === needs_decision;
+
+/** The status the user sees: an open card or a waiting task in the linked work of an activity in progress makes it wait for the user. */
+export function shownStatus(
   { status, links }: Pick<ActivityListRow, 'status' | 'links'>,
-  { trees, unfinished, schedules }: LinkedWork,
-): Pick<ActivitySummary, 'status' | 'scheduledAt'> {
-  if (status !== in_progress) return { status, scheduledAt: null };
+  { trees, unfinished, waitingTaskIds }: LinkedWork,
+): ActivityStatus {
+  if (status !== in_progress) return status;
   const targets = targetsOf(links);
   const inside = new Set(
     targets.flatMap((target) =>
       tasksAt(target, trees).map(({ taskId }) => taskId),
     ),
   );
-  const active = unfinished.filter(
-    (task) => inside.has(task.taskId) && !isRootAtRest(task),
-  );
-  if (active.some(isQuestion))
-    return { status: needs_decision, scheduledAt: null };
-  const next = schedules.find(({ id }) =>
-    targets.some((target) => target.kind === 'schedule' && target.id === id),
-  );
-  return {
-    status,
-    scheduledAt:
-      active.length > 0 ? null : (next?.nextRunAt?.toISOString() ?? null),
-  };
+  const asks =
+    targets.some(
+      (target) => target.kind === 'task' && waitingTaskIds.has(target.id),
+    ) ||
+    unfinished.some(
+      (task) =>
+        inside.has(task.taskId) && !isRootAtRest(task) && isQuestion(task),
+    );
+  return asks ? needs_decision : status;
 }

@@ -11,6 +11,8 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+
 import { AppStore, type AppStoreScope } from '@overture-os/agents';
 import {
   AppCallBodySchema,
@@ -27,7 +29,7 @@ import {
   type AppStoreRecord,
   type McpAppToolResult,
 } from '@overture-os/contracts';
-import type { Response } from 'express';
+
 import { httpError } from '../common/api-error';
 import {
   RouteOutcome,
@@ -37,6 +39,7 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { refuseCrossSite } from '../identity/session/session.guard';
+
 import { AppsService } from './apps.service';
 
 /**

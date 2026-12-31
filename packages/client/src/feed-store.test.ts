@@ -1,25 +1,18 @@
-// runtime-fixes / send - FeedStore unit test (no React, no network: `createFeedStore` over a stub `api`).
-// Design Doc: docs/features/runtime-fixes/design-send.md (KD-3, "C3 · Components: web"). PRD: docs/features/runtime-fixes/prd.md (AC-03.1).
-// Generated: 2026-11-28 | Part: send | Test type: Unit (provenAt: unit for the web half of AC-03.1)
-//
-// One table-driven test: the key rule is one rule with a few rows. The server half of the rule (a repeat creates nothing)
-// is proven by `apps/api/test/runtime-fixes-send.int.e2e-spec.ts`; this file proves only which key the web puts in the body.
-// Not tested: that `crypto.randomUUID` returns a UUID, the `messageId: null` handling (existing code, unchanged), the request
-// wiring of `threadsApiClient` (typecheck against the contracts schema).
-
 import { describe, expect, it, vi } from 'vitest';
+
 import type { AgentWaitReason, FileSummary } from '@overture-os/contracts';
 import {
   conversationView,
   fixtureId,
   historyEntry,
 } from '@overture-os/contracts/testing';
-import { silentAnnouncer } from './testing';
-import type { ComposerFile } from './composer-seed';
-import { createFeedStore } from './feed-store';
-import type { FeedSource } from './feed-source';
-import type { ThreadsApiClient } from './threads-api-client';
+
 import { ApiRequestError } from './api-request';
+import type { ComposerFile } from './composer-seed';
+import type { FeedSource } from './feed-source';
+import { createFeedStore } from './feed-store';
+import { silentAnnouncer } from './testing';
+import type { ThreadsApiClient } from './threads-api-client';
 
 /** One send of a row: from the composer or quiet, accepted or not. */
 type Step = {
@@ -52,12 +45,7 @@ function keyPattern(keys: readonly string[]): string[] {
   });
 }
 
-describe('feed-store - send key (KD-3)', () => {
-  // AC: AC-03.1 "…the interface repeats the send with the same key…" (the web half: the retry after an error carries the failed send's key)
-  // Catches: a key made anew on every request, which never catches the one retry the web really makes (the user sends the
-  //   returned text again after an error); or a key that outlives a success, so the NEXT, different message is swallowed
-  //   as a repeat; or a corrected message sent under the failed key, which the server drops as a
-  //   repeat; or a quiet send that takes or clears the composer's failed key.
+describe('feed-store - send key', () => {
   it.each([
     {
       row: 'A: retry after a failed send, conversation',
@@ -133,7 +121,7 @@ describe('feed-store - send key (KD-3)', () => {
       pattern: ['a', 'b'],
     },
   ])(
-    'KD-3 AC-03.1: $row — keys of the calls follow $pattern',
+    '$row — keys of the calls follow $pattern',
     async ({ source, steps, pattern }) => {
       const keys: string[] = [];
       let call = 0;
@@ -179,9 +167,7 @@ describe('feed-store - send key (KD-3)', () => {
   );
 });
 
-describe('feed-store - queue announcement (turn-context FR-11)', () => {
-  // AC: turn-context design-web §AC FR-11 "…the screen reader announces MC-8 once when the main agent is queued."
-  // Catches: an announcement on every re-read while the root stays queued (the reader repeats it every few seconds).
+describe('feed-store - queue announcement', () => {
   it('announces the queue once when the root moves from no wait reason to agent_limit, and not on the next re-read', async () => {
     const reasons: (AgentWaitReason | null)[] = [
       null,
@@ -229,12 +215,7 @@ describe('feed-store - queue announcement (turn-context FR-11)', () => {
   });
 });
 
-describe('feed-store - re-read after a closed trainer conversation (trainer-continue KD-3)', () => {
-  // AC: trainer-continue DC-7, §Risks (the first): the agent was deleted in another tab, the screen still shows the field.
-  // Catches: a refusal TRAINER_NOT_ACCEPTING that leaves the footer as it was until the next live event, or a re-read on
-  //   every refusal.
-  // context-compaction KD-10, §Risks "Экран отстал от сервера": a compact refused with COMPACT_NOT_AVAILABLE shows no error
-  //   and re-reads the view once, so the command disappears.
+describe('feed-store - re-read after a closed trainer conversation', () => {
   it.each([
     { command: 'send', code: 'TRAINER_NOT_ACCEPTING', reads: 1, shown: true },
     { command: 'retry', code: 'TRAINER_NOT_ACCEPTING', reads: 1, shown: true },
@@ -484,10 +465,7 @@ describe('feed-store - where a message for a CLI stands', () => {
   });
 });
 
-describe('feed-store - send order and waiting for files (conversation-files KD-3)', () => {
-  // AC: conversation-files DC-1, DC-2, DC-3, DC-6, Invariants 1-2.
-  // Catches: a second message that overtakes the one waiting for its files; a file lost when its message does not go;
-  //   a retry after a refusal that carries another key or other files; a message that goes before its files uploaded.
+describe('feed-store - send order and waiting for files', () => {
   it.each<{
     row: string;
     refused?: string;

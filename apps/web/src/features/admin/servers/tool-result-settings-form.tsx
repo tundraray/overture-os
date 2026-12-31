@@ -1,17 +1,19 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+
 import type { ToolResultSettings } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
-import { SettingsSection } from '@/features/admin/settings-section';
-import { adminApi } from '@/features/admin/admin-api';
 import {
+  AdminForm,
+  AdminTextField,
   toolResultSettingsBodyOf,
   toolResultSettingsRules,
   type ToolResultSettingsValues,
-  AdminForm,
-  AdminTextField,
 } from '@overture-os/ui';
+
+import { adminApi } from '@/features/admin/admin-api';
+import { SettingsSection } from '@/features/admin/settings-section';
+import { useResource } from '@/hooks/use-resource';
 
 /** Each field's label is `admin.servers.toolResults.<key>`, its hint `<key>Hint`. */
 const FIELDS = ['storeFromChars', 'previewChars', 'readMaxTokens'] as const;

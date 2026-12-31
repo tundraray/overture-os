@@ -1,12 +1,13 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  mentionedRootOf,
   type FileSummary,
   type Mention,
-  mentionedRootOf,
   type MentionRef,
   type ShownMentionRef,
 } from '@overture-os/contracts';
 import { ConversationsRepository, FilesRepository } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 import type { UserMessageEntry } from './history';
 import type { HistoryEntry } from './history-entries';

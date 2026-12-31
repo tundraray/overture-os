@@ -1,9 +1,11 @@
+import { describe, expect, it, vi } from 'vitest';
+
 import type {
   AgentHistoryEntry,
   ConversationFiles,
+  ConversationOperations,
   RootSession,
   ViewOperations,
-  ConversationOperations,
 } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import type { MentionRef } from '@overture-os/contracts';
@@ -11,10 +13,11 @@ import type {
   ConversationsRepository,
   DocumentsRepository,
   IdentityUsersRepository,
-  TrackerTaskRow,
+  TrackerTaskListRow,
   TrackerTasksRepository,
 } from '@overture-os/db';
-import { describe, expect, it, vi } from 'vitest';
+
+import type { TaskReader } from '../../tracker/task-reader';
 
 import { MentionsService } from './mentions.service';
 
@@ -59,7 +62,6 @@ function service(): MentionsService {
           content: {
             text: SECRET,
             tools: [],
-            schedule: null,
             sentAt: null,
             files: [],
             mentions: [],
@@ -75,29 +77,50 @@ function service(): MentionsService {
       ),
   } as unknown as DocumentsRepository;
   const trackerTasks = {
-    findOwned: (id: string, ownerId: string) =>
+    findListed: (id: string, ownerId: string) =>
       Promise.resolve(
         id === ANNA_TASK && ownerId === ANNA
           ? ({
-              id,
-              title: 'Secret task',
-              description: SECRET,
-              status: 'todo',
-              priority: 'none',
-              dueDate: null,
-              labels: [],
-              parentId: null,
-              ownerId,
-              ledBy: 'user',
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            } satisfies TrackerTaskRow)
+              agentName: null,
+              agentKind: null,
+              conversationTitle: null,
+              conversationOpen: false,
+              conversationOwn: false,
+              task: {
+                id,
+                title: 'Secret task',
+                status: null,
+                instruction: SECRET,
+                agentId: null,
+                rule: null,
+                timeZone: null,
+                ruleSetAt: null,
+                endsOn: null,
+                nextRunAt: null,
+                paused: false,
+                conversationId: null,
+                newChatPerRun: false,
+                access: 'read',
+                ownerId,
+                ledBy: 'user',
+                createdAt: new Date(),
+                updatedAt: new Date(),
+              },
+            } satisfies TrackerTaskListRow)
           : undefined,
       ),
-    subtasks: () => Promise.resolve([]),
-    events: () => Promise.resolve([]),
-    links: () => Promise.resolve([]),
   } as unknown as TrackerTasksRepository;
+  const taskReader = {
+    read: (rows: readonly TrackerTaskListRow[]) =>
+      Promise.resolve(
+        rows.map((row) => ({
+          row,
+          lastRun: undefined,
+          facts: undefined,
+          failure: null,
+        })),
+      ),
+  } as unknown as TaskReader;
   const files = {
     maxFileMb: () => Promise.resolve(10),
     upload: vi.fn(),
@@ -108,6 +131,7 @@ function service(): MentionsService {
     {} as ConversationsRepository,
     documents,
     trackerTasks,
+    taskReader,
     {} as IdentityUsersRepository,
     files,
     stubLogger(),

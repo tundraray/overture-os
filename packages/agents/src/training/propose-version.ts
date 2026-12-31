@@ -1,9 +1,8 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type AssessedAttempt,
-  type Attempt,
   CREATED_SUBAGENT_MAX_RUNS,
-  type DeepAgentContent,
   DeepAgentContentSchema,
   HypothesisSchema,
   ModelIdSchema,
@@ -13,34 +12,37 @@ import {
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
   RECORD_SKILLS_MAX,
-  type RecordPin,
   ScriptSchema,
   SessionTaskStatusSchema,
-  type SkillDraft,
   SkillDraftSchema,
-  type SkillVersion,
   TRAINER_TOOLS,
+  type AssessedAttempt,
+  type Attempt,
+  type DeepAgentContent,
+  type RecordPin,
+  type SkillDraft,
+  type SkillVersion,
 } from '@overture-os/contracts';
-import { roundFailed, roundJudged } from './test-run-phase';
 import type {
+  AgentsRepository,
   AgentTrainingRow,
   AgentVersionRow,
-  AgentsRepository,
   ConversationTasksRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
 
-import type { AccessGate } from '../access-gate';
-import type {
-  AttachableSkill,
-  RecordHeader,
-  RecordLibrary,
-} from '../start/record-library';
-import { done, type InCommitAgentTool, refused } from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+import type { AccessGate } from '../shared';
+import type { AttachableSkill, RecordHeader, RecordLibrary } from '../start';
+import {
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolRegistry,
+} from '../tools';
+
 import { FIX_TASK } from './pool';
 import { openAttemptOf } from './round-move';
+import { roundFailed, roundJudged } from './test-run-phase';
 import { trainingBase } from './training-reads';
 
 const PROPOSE_VERSION_TOOL = TRAINER_TOOLS[5];
@@ -169,7 +171,7 @@ function unknownSubagent(
   return null;
 }
 
-/** The first named server on which the user may call no tool now (access-levels KD-2), or `undefined`. */
+/** The first named server on which the user may call no tool now, or `undefined`. */
 async function unusableServer(
   deps: Pick<ProposeDeps, 'access' | 'registry'>,
   ownerId: string,
@@ -189,7 +191,7 @@ async function unusableServer(
 }
 
 /**
- * Why a test run may not propose a version now (create-and-test design-trainer-dialog.md, Flow 4), or `null`:
+ * Why a test run may not propose a version now, or `null`:
  * the last round judged whole, and either the automatic fix — a failure in round 1, one version, task 3 in
  * progress — or a request after the summary task is closed; never while a training of the agent runs or after
  * the agent is deleted.
@@ -252,7 +254,7 @@ function proposalAttempt(
   const built = training.attempts.find(
     (attempt) => attempt.round === training.round && attempt.number === from,
   );
-  return built === undefined || built.outcome === null
+  return built?.outcome == null
     ? {
         kind: 'refused',
         text: `from: ${from} is not an assessed attempt of this round.`,
@@ -351,13 +353,7 @@ function draftTargets(input: {
           `draftSkills: skill ${name} is not the user's: no new version of it can be written.`,
         );
       targets.push({ draft, recordId: based.recordId });
-    } else if (own !== undefined) {
-      if (!ownAgent)
-        return refused(
-          `draftSkills: skill ${name} cannot be attached to this agent.`,
-        );
-      targets.push({ draft, recordId: own.id });
-    } else {
+    } else if (own === undefined) {
       if (!ownAgent)
         return refused(
           `draftSkills: a new skill ${name} can be added only to the user's own agent.`,
@@ -367,6 +363,12 @@ function draftTargets(input: {
           `draftSkills: the name ${name} is taken by a record of the user.`,
         );
       targets.push({ draft, recordId: null });
+    } else {
+      if (!ownAgent)
+        return refused(
+          `draftSkills: skill ${name} cannot be attached to this agent.`,
+        );
+      targets.push({ draft, recordId: own.id });
     }
   }
   return { kind: 'targets', targets };
@@ -411,7 +413,7 @@ async function versionContent(
 }
 
 /**
- * `propose_version`, the trainer's proposal (design-training.md, KD-1): a new version of the trained agent — the one
+ * `propose_version`, the trainer's proposal: a new version of the trained agent — the one
  * it builds on with new prompts, models, servers, subagents, scripts, procedures, preloaded skills and turn limit —
  * created inactive with its hypothesis, together with the drafts of skills it preloads, in one commit. In a training
  * it is the version of the round's open attempt, written into that attempt.

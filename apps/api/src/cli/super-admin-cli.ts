@@ -1,5 +1,6 @@
 import { text } from 'node:stream/consumers';
 import { parseArgs } from 'node:util';
+
 import {
   AuditEventsRepository,
   createDatabase,
@@ -8,9 +9,10 @@ import {
   IdentitySessionsRepository,
   IdentityUsersRepository,
 } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
-import { createAppLogger } from '../logging/app-logger';
 import { seedSuperAdmin } from '../identity/users/super-admin';
+import { createAppLogger } from '../logging/app-logger';
 
 const logger = createAppLogger(process.env);
 
@@ -42,7 +44,7 @@ async function readPassword(): Promise<string> {
 }
 
 /**
- * Entry of `pnpm --filter api identity:super-admin` (KD-6, FR-32; run from `dist`, `apps/api/.env`
+ * Entry of `pnpm --filter api identity:super-admin` (run from `dist`, `apps/api/.env`
  * loaded by `--env-file-if-exists`): creates the super-administrator or repairs it by login.
  */
 async function main(): Promise<void> {

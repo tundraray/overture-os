@@ -1,4 +1,4 @@
-/** What the due rule of the nightly review reads (daily-learning design-core.md, KD-2). */
+/** What the due rule of the nightly review reads. */
 export interface NightlyReviewDueInput {
   /** The switch `nightlyReview` of `self_learning_settings`. */
   readonly enabled: boolean;

@@ -1,32 +1,9 @@
-// data-model / schema - integration skeleton (real Postgres, one scratch database migrated by the initial set)
-// Design Doc: docs/features/data-model/design-schema.md, Test Strategy UC-8 (covers DC-12).
-// No PRD and no UXRD for this feature (owner's decision): the Design Doc's acceptance criteria are the source.
-// Test Type: Integration. Budget of the part: 4 of 3 integration skeletons (this file 1, packages/agents 1, apps/api 2), 0 E2E.
-//   The fourth is the first-save race of the public address (apps/api file); it names a defect no other test catches (the
-//   shared file header lists it) and stays within the 5 the budget allows for a named defect.
-// Implementation timing: with step 3 of the Design Doc's build order (references, owners). First run: the feature's full run.
-//
-// File name and place follow the package convention: `test/*.e2e-spec.ts`, picked up by `vitest.config.e2e.ts` (no migration
-// setup: the row migrates its own scratch database through `ScratchDatabases`); the `.int.` infix marks it as integration.
-// Do NOT run it against the development database (packages/db/CLAUDE.md).
-//
-// Already proven elsewhere and NOT repeated here:
-// - `pnpm db:generate` on an unchanged schema
-//   creating nothing is a CI command, not a vitest case.
-// - DC-5 "every settings row exists and passes its key's schema": every API suite reads `sign_in_settings` on each request and the
-//   group suites read their own key from the migrated database; a missing or invalid seed breaks them all. No test of its own.
-// - DC-13, the platform's own work is written without an owner: the ledger row of INT-5 row C in
-//   `apps/api/test/model-providers-core.int.e2e-spec.ts`, written by the real code.
-// - DC-11 (runtime imports no table) is the lint of `packages/runtime`. DC-15 (dropped columns are absent) has no test:
-//   `typecheck` shows only that no code names a dropped column; that the columns are gone is checked by the schema review.
-// - Row counts, column lists and the names of foreign keys are not asserted: that would restate the schema file.
-//
-// Mock boundary: none. Real Postgres, the real migrator, raw SQL inserts.
-
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { applyMigrations } from '../src/index';
+
 import { ScratchDatabases, withDatabase } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */
@@ -53,7 +30,7 @@ async function outcomeOf(
 const insertTask = `INSERT INTO app.runtime_tasks (task_id, type, owner_id, root_id, depth, input)
   VALUES ($1, 'dc12.test', $2, $1, 0, '{}')`;
 
-/** Version 1 of the default agent `chat`, a row of the built-in rows migration (data-model design-agents.md, KD-4). */
+/** Version 1 of the default agent `chat`, a row of the built-in rows migration. */
 const CHAT_VERSION_ID = '90a4ae92-8807-4f4c-91da-83edcf45b5f0';
 
 const insertRootConversation = `INSERT INTO app.conversations
@@ -67,16 +44,20 @@ const insertLedgerRow = `INSERT INTO app.runtime_model_calls
 const insertGrant = `INSERT INTO app.access_grants (user_id, effect, target_kind, server) VALUES ($1, 'allow', 'server', $2)`;
 
 describe('data-model / schema: the database holds the references the design names', () => {
-  // AC (DC-12): "The database refuses a row whose owner is not a user, whose parent is not a conversation, or a grant on an
+  // AC: "The database refuses a row whose owner is not a user, whose parent is not a conversation, or a grant on an
   //   unregistered MCP server; deleting an MCP server deletes the grants on it."
-  // Behavior: a scratch database migrated by the initial set -> raw INSERTs with a dangling reference (UC-8) -> the database
-  //   rejects each with a foreign-key violation and the table stays unchanged; a null owner is refused for a conversation;
+  // Behavior: a scratch database migrated by the initial set -> raw INSERTs with a dangling reference -> the database
+  //   rejects each with a foreign-key violation and the table stays unchanged; a null owner is refused for a
+  //   conversation;
   //   deleting a registered MCP server removes its grants in the same statement.
-  // Catches: a reference left as free text or a missing foreign key - an invented owner id, a parent that is no conversation or a
-  //   grant on a server nobody registered is stored and the isolation rules built on those rows silently stop meaning anything;
+  // Catches: a reference left as free text or a missing foreign key - an invented owner id, a parent that is no
+  // conversation or a
+  //   grant on a server nobody registered is stored and the isolation rules built on those rows silently stop meaning
+  //   anything;
   //   a server delete that leaves orphan grants now that no code removes them by hand.
   // Verification items (rows of one table-driven case, one scratch database, cases do not share rows):
-  // - conversations: owner that is not in `identity_users`, parent that is not a conversation, null owner -> each rejected
+  // - conversations: owner that is not in `identity_users`, parent that is not a conversation, null owner -> each
+  //   rejected
   // - runtime_tasks and runtime_model_calls: owner that is not in `identity_users` -> rejected
   // - mcp_accounts: owner that is not in `identity_users` -> rejected
   // - access_grants: a grant on a server name that is not in `mcp_servers` -> rejected
@@ -96,7 +77,7 @@ describe('data-model / schema: the database holds the references the design name
   afterAll(() => scratch.dropAll(), ROW_TIMEOUT_MS);
 
   it(
-    'DC-12: the database rejects a foreign owner, a missing parent, a conversation without an owner and a grant on an unregistered server, and a server delete removes its grants',
+    'the database rejects a foreign owner, a missing parent, a conversation without an owner and a grant on an unregistered server, and a server delete removes its grants',
     async () => {
       await withDatabase(url, async (client) => {
         // Given: one user, one task of hers, two registered MCP servers, a provider with a model

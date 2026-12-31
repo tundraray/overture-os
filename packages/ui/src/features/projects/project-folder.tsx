@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { ProjectsOnComputer } from '../../app-platform';
 import { FolderRow } from '../../folder-row';
 import { TabError } from '../../panel-read';

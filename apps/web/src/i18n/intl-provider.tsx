@@ -1,11 +1,14 @@
 'use client';
 
-import { DialogCloseLabel, formats } from '@overture-os/ui';
-import { useEffect, type ReactNode } from 'react';
 import { NextIntlClientProvider, type IntlError } from 'next-intl';
+import { useEffect, type ReactNode } from 'react';
+
+import { DialogCloseLabel, formats } from '@overture-os/ui';
+
+import { logger } from '@/lib/logger';
+
 import type { Messages } from './catalog';
 import type { Locale, LocaleSource } from './pick-locale';
-import { logger } from '@/lib/logger';
 
 type IntlProviderProps = {
   locale: Locale;
@@ -22,12 +25,12 @@ const onError = (error: IntlError): void => {
   });
 };
 
-// The key name is never shown to the user (NFR-02); the failure is already logged by onError.
+// The key name is never shown to the user; the failure is already logged by onError.
 const getMessageFallback = (): string => '';
 
 /**
  * The only module that renders `NextIntlClientProvider`: imported from a server component, the
- * package resolves to its server provider, which needs the plugin (design-web.md, KD-1; ADR-0020).
+ * package resolves to its server provider, which needs the plugin.
  */
 export function IntlProvider({
   locale,

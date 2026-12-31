@@ -1,8 +1,9 @@
-import type { TrainingRow } from '@overture-os/db';
 import { createLogger } from '@overture-os/common';
+import type { TrainingRow } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../session/history-entries';
+
 import { POOL_TASKS } from './pool';
 import type { Trainer } from './trainer';
 import { lastAnswerText, runTrainerStep } from './trainer-step';
@@ -22,8 +23,9 @@ const answer = (seq: number, text: string, closes = false): HistoryEntry => ({
   },
 });
 
-// design-training.md, Flow 2: the explanation of a training without a version is the trainer's report.
-// Catches: an empty report (and the training tab's bare "nothing to improve") when the closing answer holds only the call.
+// the explanation of a training without a version is the trainer's report.
+// Catches: an empty report (and the training tab's bare "nothing to improve") when the closing answer holds only the
+// call.
 describe('lastAnswerText', () => {
   it.each([
     [

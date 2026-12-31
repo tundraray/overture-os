@@ -4,10 +4,11 @@ import {
   TaskStatusSchema,
 } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
+
 import type { Task } from './task-control';
 
 /**
- * How many agents of one owner may be `running` at once (turn-context KD-7): `running_agents_settings.perUser`,
+ * How many agents of one owner may be `running` at once: `running_agents_settings.perUser`,
  * read anew each time; `0` — no limit.
  */
 export async function readRunningLimit(

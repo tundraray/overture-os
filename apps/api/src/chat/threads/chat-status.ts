@@ -26,7 +26,7 @@ export interface ChatState {
 }
 
 /**
- * The chat status for the composer (design-chat.md, State Transitions). It follows the root's view,
+ * The chat status for the composer. It follows the root's view,
  * except that the view shows both waiting for messages and working as `working`, which the composer
  * tells apart by the root's task. A root stopped other than by delete is `idle`: a message revives it.
  */
@@ -75,7 +75,7 @@ export function isWorking({
 }
 
 /**
- * The state of a conversation in the list (improvements design-server.md, «How the conversation state works»): a
+ * The state of a conversation in the list: a
  * question open in its tree first, then the root or an agent under it working, then the later of the last answer
  * and the last failure if it comes after the «seen through» mark; `null` — read and idle.
  */
@@ -91,8 +91,9 @@ export function conversationState(
 }
 
 /**
- * When the event that gave the conversation its {@link conversationState} happened (attention-push KD-2): the last open
- * question's creation for `waiting_for_you`, the last answer for `new_answer`, the last failure for `failed`; `null` for
+ * When the event that gave the conversation its {@link conversationState} happened: the last open
+ * question's creation for `waiting_for_you`, the last answer for `new_answer`, the last failure for `failed`; `null`
+ * for
  * `working` and for a read, idle conversation.
  */
 export function conversationStateAt(

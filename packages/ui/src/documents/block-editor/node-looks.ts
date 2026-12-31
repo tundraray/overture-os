@@ -20,6 +20,7 @@ import {
   tableSchema,
 } from '@milkdown/kit/preset/gfm';
 import type { DOMOutputSpec, Node } from '@milkdown/kit/prose/model';
+
 import {
   BLOCKQUOTE_CLASS,
   BULLET_LIST_CLASS,
@@ -167,4 +168,4 @@ export const ownSchemas = [
 
 /** An image node as Markdown, for the reading view to draw as a link. */
 export const imageMarkdown = ({ attrs }: Node): string =>
-  `![${String(attrs.alt).replace(/[\\[\]]/g, '\\$&')}](<${String(attrs.src).replace(/[\\<>]/g, encodeURIComponent)}>)`;
+  `![${String(attrs.alt).replaceAll(/[\\[\]]/g, '\\$&')}](<${String(attrs.src).replaceAll(/[\\<>]/g, encodeURIComponent)}>)`;

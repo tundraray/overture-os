@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ScriptNameSchema } from '../agents/agents';
 import { PluginKeySchema } from '../agents/library';
+
 import { PluginActionSchema } from './apps';
 
 /** The actions of the shipped plugins and the presses of the buttons of a plugin's tab. */

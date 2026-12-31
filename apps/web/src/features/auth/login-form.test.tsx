@@ -1,11 +1,14 @@
-import { render, screen } from '@/test/render';
-import { TestIntlProvider } from '@/test/intl';
-import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+
 import type { ProviderButtonList } from '@overture-os/contracts';
+
+import { TestIntlProvider } from '@/test/intl';
 import { server } from '@/test/msw-server';
+import { render, screen } from '@/test/render';
+
 import { LoginForm, type LoginFormProps } from './login-form';
 
 const API = 'http://api.test';
@@ -37,7 +40,7 @@ describe('login page: form only without providers, divider and buttons with them
     expect(page.querySelector('button[type="submit"]')).toBeDisabled();
   });
 
-  it('shows only the form without providers (AC-01.1, AC-32.3)', async () => {
+  it('shows only the form without providers', async () => {
     serveProviders([]);
     render(<LoginForm />);
 
@@ -81,7 +84,7 @@ describe('login page: form only without providers, divider and buttons with them
     },
   );
 
-  it('gives one reason for a bad credential, keeps the login, clears the password and focuses it (AC-01.3)', async () => {
+  it('gives one reason for a bad credential, keeps the login, clears the password and focuses it', async () => {
     serveProviders([]);
     server.use(
       http.post(`${API}/api/auth/password`, () =>

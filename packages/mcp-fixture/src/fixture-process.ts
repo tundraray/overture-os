@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
 import type { FixtureSource } from './fixture-server';
 import type { AccountStats, RevokeWhich } from './http/authorization-server';
 import type { FixtureFiles } from './test-support';

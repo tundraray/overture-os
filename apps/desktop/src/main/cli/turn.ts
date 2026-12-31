@@ -1,12 +1,15 @@
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+
 import type { Logger } from '@overture-os/common';
 import type {
   CliFailure,
   CliTurn,
   CliTurnResult,
 } from '@overture-os/contracts';
+
 import type { AskServer } from '../command-channel';
+
 import { openActionServer } from './action-server';
 import {
   CliError,
@@ -19,11 +22,11 @@ import { findCli, type FoundCli } from './find-cli';
 import {
   filesFolder,
   keepFolder,
-  type Place,
   preparePlace,
   readPlace,
   readSession,
   saveSession,
+  type Place,
 } from './place';
 import { openTurnFeed } from './turn-feed';
 

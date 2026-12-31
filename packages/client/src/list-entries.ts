@@ -5,14 +5,15 @@ import {
   type ConversationState,
   type NotificationLevel,
 } from '@overture-os/contracts';
+
+import { entryActivityAt } from './entry-activity';
+import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 import {
   isRowShown,
   rowLevel,
   type AccessState,
   type SavedLevel,
 } from './shell-status-store';
-import { entryActivityAt } from './entry-activity';
-import type { ThreadListEntry, ThreadOrigin } from './history-selection';
 
 /** The fields of a library row the list reads. */
 export type ListItem = {
@@ -55,9 +56,9 @@ const originOf = (value: unknown): ThreadOrigin | null =>
   value === 'fork' || value === 'import' ? value : null;
 
 /**
- * The rows the conversation list shows, for the list and for Alt+↑ / Alt+↓ (history-organisation KD-4), and the level
- * each row is listed with, by item id: a save from the menu remembers it (live-feed KD-7). An archived conversation is
- * not listed (KD-2), even while it is open.
+ * The rows the conversation list shows, for the list and for Alt+↑ / Alt+↓, and the level
+ * each row is listed with, by item id: a save from the menu remembers it. An archived conversation is
+ * not listed, even while it is open.
  */
 export function listEntriesOf({
   items,

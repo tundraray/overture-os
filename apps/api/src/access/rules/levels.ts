@@ -4,9 +4,10 @@ import type {
   ToolMark,
   UserLevel,
 } from '@overture-os/contracts';
+
 import type { GrantRow, McpGrantRowTarget } from './grant-rows';
 
-/** A holder's level on one server with its marks (access-levels KD-1); a role's marks all allow. */
+/** A holder's level on one server with its marks; a role's marks all allow. */
 export interface ServerLevel {
   readonly level: UserLevel;
   readonly marks: readonly ToolMark[];
@@ -28,7 +29,7 @@ export const NO_LEVEL: ServerLevel = { level: 'none', marks: [] };
 /**
  * The level of one holder's MCP rows on one server (access-levels design): of mixed kinds the first
  * wins — a server deny, a server allow, `server_read`, then the tool rows as `pick`. A mark of a tool the server
- * no longer lists stays a mark (AC-37.7).
+ * no longer lists stays a mark.
  */
 export function levelOf(rows: readonly LevelRow[]): ServerLevel {
   const has = (effect: GrantEffect, kind: McpGrantRowTarget['kind']) =>

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createStore } from 'zustand/vanilla';
+
 import { currentUser } from '@overture-os/contracts/testing';
+
+import { NEW_THREAD_TARGET } from './composer-seed';
 import type { CurrentUserState } from './current-user';
+import { projectTarget } from './new-chat-target';
 import {
   besideTabOf,
   createPanelStore,
@@ -11,8 +15,6 @@ import {
   type PanelStore,
   type PanelTab,
 } from './panel-store';
-import { NEW_THREAD_TARGET } from './composer-seed';
-import { projectTarget } from './new-chat-target';
 
 const A = 'thread-a';
 const B = 'thread-b';
@@ -69,8 +71,6 @@ const panelOf = (store: PanelStore): Panel => {
   return { tabs: tabs.map(tabKey), selected, open };
 };
 
-// FR-06, FR-07, FR-08 (AC-04.3, AC-07.2, AC-07.3, AC-06.2, AC-06.3, AC-08.1 – AC-08.3), Invariants 2–4: catches a
-// duplicate tab, tabs lost after a reload and tabs leaking between conversations.
 describe('panel store', () => {
   it.each<{
     name: string;
@@ -92,7 +92,7 @@ describe('panel store', () => {
       },
     },
     {
-      // design-beside.md AC-13.1, AC-07.1: one beside tab, replaced in place, its conversation kept through a reload.
+      // one beside tab, replaced in place, its conversation kept through a reload.
       name: 'a conversation view opened again changes its params in place and keeps them through a reload',
       act: (store) => {
         store.open(A, BESIDE_1);

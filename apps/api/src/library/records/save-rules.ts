@@ -1,22 +1,24 @@
 import {
   ALL_SERVERS,
-  type AppProgramProblem,
   contentParts,
-  type ContentPart,
   FORK_AGENT,
+  type AppProgramProblem,
+  type ContentPart,
   type LibraryRejectReason,
   type RecordBody,
   type RecordNameTakenReason,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import type { SaveBody } from '../library.types';
+
+import { appProgramProblems } from './app-program';
 import {
   bodySkills,
   contentSkills,
   fieldPath,
   isNameTaken,
 } from './record-content';
-import { appProgramProblems } from './app-program';
 
 /** Agent records the content may start; only an agent holds them. */
 function contentAgents(body: RecordBody | SaveBody): readonly string[] {
@@ -24,7 +26,7 @@ function contentAgents(body: RecordBody | SaveBody): readonly string[] {
 }
 
 /**
- * What the author may choose (KD-4): a user — the servers usable to them, the models allowed to
+ * What the author may choose: a user — the servers usable to them, the models allowed to
  * them in "My access" order; an admin on a system record — the whole registry and catalogue.
  */
 export type SaveChoices =
@@ -64,12 +66,12 @@ export interface SaveInput {
     readonly system: readonly string[];
   };
   readonly choices: SaveChoices;
-  /** Chat models of the catalogue without tool calling: none becomes a record's new model (model-catalogue KD-5). */
+  /** Chat models of the catalogue without tool calling: none becomes a record's new model. */
   readonly toolLessModels: readonly string[];
 }
 
 /**
- * The part of the record a refusal is about (deep-agents KD-4): the path of the field, such as `name`,
+ * The part of the record a refusal is about: the path of the field, such as `name`,
  * `servers` or `subagents.1.servers`, and the values in it that broke the rule.
  */
 export interface RefusedField {
@@ -93,10 +95,10 @@ export type SaveDecision =
     };
 
 /**
- * Whether the author may save the record (KD-4, Flow 1; DC-8–DC-10, AC-06.1, AC-06.2, AC-07.1–AC-07.3).
+ * Whether the author may save the record.
  * Only what the author added is checked against their choices: a server they lost stays in the record.
  * The model is checked whole, and only when the user has an allowed model at all; a new model must call
- * tools (model-catalogue KD-5). Rights stay
+ * tools. Rights stay
  * with `AccessGate` at every call; this keeps the record in step with the editor. A refusal names the
  * first part of the record that breaks the rule and the values that break it. An app's program is checked whole,
  * and its refusal names every problem.
@@ -133,15 +135,15 @@ function takenNameReason({
   takenNames,
   choices,
 }: SaveInput): RecordNameTakenReason | null {
-  // `fork` names the fork of `start_agent`, never a record (data-model design-agents.md):
+  // `fork` names the fork of `start_agent`, never a record:
   // it is taken as a system name is, whatever the record was named before.
   if (isNameTaken(name, [FORK_AGENT]))
     return choices.scope === 'system' ? 'own' : 'system';
-  // An admin's own names are the system records' (design-library.md, RECORD_NAME_TAKEN).
+  // An admin's own names are the system records' (RECORD_NAME_TAKEN).
   if (choices.scope === 'system')
     return isNameTaken(name, takenNames.system) ? 'own' : null;
   if (isNameTaken(name, takenNames.own)) return 'own';
-  // A system record may take a user's name later; the user keeps it until they rename (DC-8).
+  // A system record may take a user's name later; the user keeps it until they rename.
   const renamed =
     previous === null || previous.name.toLowerCase() !== name.toLowerCase();
   return renamed && isNameTaken(name, takenNames.system) ? 'system' : null;
@@ -153,7 +155,7 @@ function contentRefusal({
   choices,
   toolLessModels,
 }: SaveInput): ContentRefusal | null {
-  // Only a catalogue deep agent learns: a default agent's version also runs temporary agents (self-learning KD-4).
+  // Only a catalogue deep agent learns: a default agent's version also runs temporary agents.
   if (
     previous !== null &&
     previous.builtinKey !== null &&
@@ -164,7 +166,7 @@ function contentRefusal({
   const parts = contentParts(body);
   const previousParts = previous ? contentParts(previous.body) : [];
   const keptServers = new Set(previousParts.flatMap((part) => part.servers));
-  // A `null` model is not checked: the start checks the default chat model (KD-5).
+  // A `null` model is not checked: the start checks the default chat model.
   const keptModels = new Set(chosenModels(previousParts));
 
   const serverRefusal =
@@ -196,7 +198,7 @@ function contentRefusal({
     modelBreaks(choices, keptModels),
   );
   if (modelRefusal) return modelRefusal;
-  // A model already in the record stays: its agent's step is refused by the verdict instead (model-catalogue KD-5).
+  // A model already in the record stays: its agent's step is refused by the verdict instead.
   const toolLess = new Set(toolLessModels);
   const toolsRefusal = refusedIn(
     parts,
@@ -217,7 +219,7 @@ function contentRefusal({
       values: hiddenAgents,
     };
 
-  // Only an added skill must be visible to the author (agent-guidance DC-4): one already in the list stays.
+  // Only an added skill must be visible to the author: one already in the list stays.
   const keptSkills = new Set(previous ? contentSkills(previous.body) : []);
   const hiddenSkills = bodySkills(body).filter(
     outside(
@@ -274,8 +276,7 @@ function chosenModels(parts: readonly ContentPart[]): string[] {
 }
 
 /**
- * Whether an agent may be deleted (AC-12.2): a default agent never (data-model design-agents.md, KD-4,
- * DC-22), every other one by whoever may change it.
+ * Whether an agent may be deleted: a default agent never, every other one by whoever may change it.
  */
 export function decideDelete(agent: {
   readonly builtinKey: string | null;

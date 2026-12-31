@@ -1,16 +1,18 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import {
   CLI_AGENT_TASK_TYPE,
   CONVERSATION_TASK_TYPES,
-  type ItemAccessLevel,
   ItemLevelSchema,
+  TRAINER_TASK_TYPE,
+  type ItemAccessLevel,
   type SharedItemKind,
   type SpaceFilter,
   type SpaceGroup,
   type SpaceItem,
-  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
-import { type SQL, sql } from 'drizzle-orm';
-import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
 import type { Db } from '../db';
 import {
   agents,
@@ -23,6 +25,7 @@ import {
   runtimeTasks,
 } from '../schema';
 import { isOneOf, literal } from '../schema/helpers';
+
 import { seesTree } from './project-visibility';
 import { holdsViewer, type LibraryViewer } from './shares.repository';
 

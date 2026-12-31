@@ -4,7 +4,9 @@ import type { Node } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
+
 import { findPlace, placeAt, type CommentPlace } from '../comment-place';
+
 import { COMMENT_MARK_ATTRIBUTE } from './comment-action';
 import type { SelectedText } from './text-menus';
 

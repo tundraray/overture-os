@@ -1,20 +1,24 @@
 'use client';
+
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { type SeedTarget, isBusy, models } from '@overture-os/client';
+
+import { isBusy, models, type SeedTarget } from '@overture-os/client';
+
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../model-picker';
 import { modelChoiceFailureText } from '../../../send-refusal';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import { useIsUnstarted } from './use-is-unstarted';
-import { pickerPlace } from '../model-choice';
 import { useResource } from '../../../use-resource';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { pickerPlace } from '../model-choice';
+
+import { useIsUnstarted } from './use-is-unstarted';
+
 /**
- * TC-01: the conversation's model and reasoning level in the composer's action row, and the menu that changes them
- * (turn-context KD-1, model-picker.md). A started conversation shows only what its view says and saves each choice at
+ * the conversation's model and reasoning level in the composer's action row, and the menu that changes them
+ * (model-picker.md). A started conversation shows only what its view says and saves each choice at
  * once through the feed store; a new one holds the choice in `composerSeed` until its first message takes it. A
- * started conversation's button stands only where the user writes, its skeleton only while the view is unread
- * (trainer-continue KD-4).
+ * started conversation's button stands only where the user writes, its skeleton only while the view is unread.
  */
 export function ModelPicker(props: MenuProps) {
   const place = useFeedSelector(pickerPlace, pickerPlace(null));
@@ -24,7 +28,7 @@ export function ModelPicker(props: MenuProps) {
   return <ModelMenu {...props} fresh={fresh} />;
 }
 
-/** The menu opens from its button, or from outside — «Choose another model» of the quota line (EL-05) — when held there. */
+/** The menu opens from its button, or from outside — «Choose another model» of the quota line — when held there. */
 type MenuProps = {
   target: SeedTarget;
   open?: boolean;
@@ -45,7 +49,7 @@ function ModelMenu({
     null,
   );
   const running = useFeedSelector((state) => isBusy(state.view), false);
-  // The variant «Trainer's conversation» (trainer-continue KD-4): the root of a training tree.
+  // The variant «Trainer's conversation»: the root of a training tree.
   const trainer = useFeedSelector(
     (state) =>
       state.view?.kind === 'thread' && state.view.training?.isRoot === true,
@@ -55,7 +59,7 @@ function ModelMenu({
     composerSeed,
     (state) => state.choices.get(target) ?? null,
   );
-  // read-on-open: read when the composer appears and again on each opening of the menu (KD-1).
+  // read-on-open: read when the composer appears and again on each opening of the menu.
   const list = useResource(models, 'access-models', 'chat');
   return (
     <ChatModelMenu

@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
@@ -8,8 +9,10 @@ import {
   type DecisionRequest,
 } from '@overture-os/contracts';
 import { confirmation, fixtureId } from '@overture-os/contracts/testing';
+
 import { WaitingFrameContext, type WaitingCardProps } from '../../card-parts';
 import { render, screen, ShellServicesProvider } from '../../test-support';
+
 import { OfferCard } from './offer-card';
 import { TrainerPlanCard } from './plan-card';
 

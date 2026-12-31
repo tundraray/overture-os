@@ -1,23 +1,24 @@
 'use client';
 
+import { SquareIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { SquareIcon } from 'lucide-react';
+
+import { trainingStatusKey } from '../../agent-status';
+import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import { focusShellTarget } from '../../focus';
-import { trainingStatusKey } from '../../agent-status';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { useFeed } from '../chat/feed/feed-context';
 import type { TrainerFooterProps } from '../../lib/shell/shell-slots';
+import { useFeed } from '../chat/feed/feed-context';
 import { ModelPicker } from '../chat/thread/model-picker';
+
 import { useTrainingView } from './use-training-view';
-import { useLogger } from '../../app-platform';
 
 /**
- * The footer of a training's own conversation (trainer-continue KD-1, TN-01), by `training.closedReason` alone: the
- * composer while it is empty; "The trainer is working" with the model and "Stop"; the deleted agent. Focus that was in
- * the field or on "Stop" follows the footer: the field to "Stop", "Stop" to the field, either to the closing line's text
- * (UXRD, Accessibility).
+ * The footer of a training's own conversation, by `training.closedReason` alone: the composer while it is empty; "The
+ * trainer is working" with the model and "Stop"; the deleted agent. Focus that was in the field or on "Stop" follows
+ * the footer: the field to "Stop", "Stop" to the field, either to the closing line's text.
  */
 export function TrainerFooter({
   training,
@@ -72,7 +73,7 @@ export function TrainerFooter({
         {reason === 'working' ? (
           <>
             <p className="min-w-0">{t('training.working')}</p>
-            {/* UXRD Accessibility: Tab goes model → "Stop". */}
+            {/* Tab goes model → "Stop". */}
             <div className="ml-auto flex items-center gap-1">
               {target !== undefined && <ModelPicker target={target} />}
               <Button ref={stopRef} variant="outline" size="sm" onClick={stop}>
@@ -102,7 +103,7 @@ export function TrainerFooter({
 }
 
 /**
- * trainer-continue MC-4: "Training finished: {status}" once, when the training stops running during this visit. The
+ * "Training finished: {status}" once, when the training stops running during this visit. The
  * status is the tab's: `TrainingView`, read on open and on each live change of the conversation (read-on-open).
  */
 function TrainingEnd({

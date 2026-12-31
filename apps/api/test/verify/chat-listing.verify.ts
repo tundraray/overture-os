@@ -1,22 +1,10 @@
-// custom-agents / runtime — on-demand measurement, not part of any suite (testing-principles: timing-sensitive
-// checks live in a separate script). Run: `pnpm --filter api test:verify` (builds the workspace packages the API uses first).
-// Design Doc: docs/features/custom-agents/design-runtime.md, Non-Functional Use Case UC-N1 (NFR-04).
-// Budget: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the time to the first token is no worse
-// than before plus 50 ms. The chat listing is what the root's step now does before its model call, so one build of it
-// (`listVisible` of the user, the count of his sessions per record, `chatListing` within `CHAT_LISTING_BUDGET`) must
-// take at most 50 ms (p95).
-//
-// One boot of the real `AppModule` with runtime workers and the real library. One user owns a hundred records (agents
-// and deep agents, each with the longest description, so the listing runs past its budget and drops descriptions) and
-// writes to his chat round after round. The tool registry times every build of the root's listing and logs it
-// (`chat listing built`, `durationMs`); the script reads those records. The model is the scripted double: no provider is
-// called.
-
 import { randomUUID } from 'node:crypto';
-import { RECORD_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+
+import { RECORD_DESCRIPTION_MAX_LENGTH } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -168,7 +156,7 @@ describe('UC-N1: the chat listing of a user who sees a hundred records stays in 
         const timed = builds.slice(WARM_UP_ROUNDS);
         const durationsMs = timed.map((build) => build.durationMs);
 
-        // Then: the listing saw the hundred records and ran past its budget; p95 is within the budget (NFR-04)
+        // Then: the listing saw the hundred records and ran past its budget; p95 is within the budget
         const [first] = timed;
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.

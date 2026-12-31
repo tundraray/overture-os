@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import {
   conversationMatch,
   searchResponse,
 } from '@overture-os/contracts/testing';
+
 import { createFeedTargetStore } from './feed-target-store';
 import { createSearchStore } from './search';
 
@@ -25,7 +27,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// chat-elements KD-5, AC-15.2, Flow 2: the conversation search of the find bar. Red when a next page loses the
+// the conversation search of the find bar. Red when a next page loses the
 // conversation and brings places of other conversations, when a title match is counted as a place in the feed, or
 // when `scope(null)` leaves the old text and matches behind.
 describe('createSearchStore — a search scoped to one conversation', () => {

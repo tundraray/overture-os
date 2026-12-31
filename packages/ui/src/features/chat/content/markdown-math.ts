@@ -29,7 +29,7 @@ const markLoneFormula = (node: MdNode) => {
     };
     return;
   }
-  node.children?.forEach(markLoneFormula);
+  for (const child of node.children ?? []) markLoneFormula(child);
 };
 const remarkLoneFormulaAsDisplay = () => markLoneFormula;
 

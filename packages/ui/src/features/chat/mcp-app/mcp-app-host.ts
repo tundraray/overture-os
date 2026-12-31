@@ -1,14 +1,16 @@
 'use client';
 
+import type { McpAppHostContext } from '@assistant-ui/react';
 import { useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import type { McpAppHostContext } from '@assistant-ui/react';
+
+import { apiRequest } from '@overture-os/client';
 import {
   McpAppResourceListSchema,
   McpAppResourceSchema,
   McpAppToolResultSchema,
 } from '@overture-os/contracts';
-import { apiRequest } from '@overture-os/client';
+
 import { subscribeThemeChange } from '../../../theme-change';
 
 /** The route every request of a widget in the agent's conversation goes to (chat-forms, «Операции»). */

@@ -9,6 +9,7 @@ import {
   requireBearerAuth,
   type JSONRPCRequest,
 } from '@modelcontextprotocol/server';
+
 import { CallLog } from '../call-log';
 import { argsHash } from '../canonical-json';
 import type { LogDataset } from '../dataset';
@@ -23,6 +24,7 @@ import {
   FixtureSourceSchema,
   type FixtureSource,
 } from '../fixture-server';
+
 import { FixtureAuthorizationServer } from './authorization-server';
 import { handleControl, type ControlTargets } from './controls';
 import { answerWithFault, type HttpAnswer } from './http-faults';
@@ -149,7 +151,7 @@ function protectedResourceMetadata(
   issuer: string,
 ): Response {
   const match = MCP_PATH.exec(resourcePath);
-  if (match === null || match[2] !== 'oauth') {
+  if (match?.[2] !== 'oauth') {
     return new Response(null, { status: 404 });
   }
   return Response.json({

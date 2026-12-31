@@ -1,8 +1,11 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
-import type { ToolSource } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '../../../test-support';
+
+import type { ToolSource } from '@overture-os/contracts';
+
 import { AnswerSourcesContext } from '../../../source-link';
+import { render, screen } from '../../../test-support';
+
 import { MarkdownText } from './markdown-text';
 import { sourcesBefore } from './source-link';
 
@@ -24,7 +27,6 @@ function renderAnswer(text: string, sources: readonly ToolSource[] | null) {
 
 const WEB = [source('https://wiki.test/runbook')];
 
-// chat-elements AC-04.3, NFR-01, DD §FR-04: which `[n]` becomes a mark, and which address may open from the conversation.
 describe('source marks in an answer', () => {
   it.each([
     ['a number in text', 'Restart it [2].', WEB, 'link'],
@@ -87,7 +89,7 @@ const sourcePart = (callId: string, number: number) => ({
   number,
 });
 
-// chat-aui-model DC-4, AC-06.3: `[n]` of a text leads to the nearest source numbered n that stands before the text.
+// `[n]` of a text leads to the nearest source numbered n that stands before the text.
 describe('sourcesBefore', () => {
   const parts = [
     { type: 'text', id: 'seq-1' },

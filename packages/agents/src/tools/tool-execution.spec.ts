@@ -1,8 +1,10 @@
-import { createLogger } from '@overture-os/common';
 import { describe, expect, it } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
 
 import type { McpCallResponse } from '../mcp/mcp-client';
 import type { SignInOutcome } from '../mcp/mcp-sign-in';
+
 import type { McpCall } from './call-check';
 import type { Attendance, ToolCaller } from './tool';
 import { McpCalls } from './tool-execution';
@@ -158,11 +160,11 @@ describe('a direct MCP call the server refused for want of a sign-in', () => {
       end: { outcome: 'auth_required', sent: 1, asked: 0 },
     },
     {
-      name: "asks nobody in a schedule's run",
+      name: "asks nobody in a task's run",
       answers: [NEEDS_SIGN_IN],
       attendance: {
-        kind: 'schedule',
-        scheduleId: 'schedule-1',
+        kind: 'tracker_task',
+        trackerTaskId: 'task-1',
         access: 'full',
       } as const,
       end: { outcome: 'auth_required', sent: 1, asked: 0 },

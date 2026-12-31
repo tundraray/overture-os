@@ -5,11 +5,12 @@ import { useEffect, useState } from 'react';
 import {
   createSeenMarker,
   describeApiError,
-  type ThreadsApiClient,
   type FeedState,
   type FeedStore,
+  type ThreadsApiClient,
   type UnreadRange,
 } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
 
 type Opened = { feed: FeedStore; range: UnreadRange };
@@ -18,7 +19,7 @@ type Opened = { feed: FeedStore; range: UnreadRange };
 const openedFeeds = new WeakSet<FeedStore>();
 
 /**
- * The «seen through» mark of a shown conversation feed (improvements KD-4, Flow 3). When the feed opens, it fixes the
+ * The «seen through» mark of a shown conversation feed. When the feed opens, it fixes the
  * unread range from the first read after opening — on a return to a conversation already opened in the tab its store
  * is read again first — from that read's `seenThroughSeq` to its last entry. Then every growth of the last
  * number sends `PUT seen`, one request in flight and one after it; a failure is only logged, and the next growth sends

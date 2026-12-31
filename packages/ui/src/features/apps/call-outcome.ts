@@ -1,4 +1,6 @@
 import { ZodError } from 'zod';
+
+import { isApiRequestError } from '@overture-os/client';
 import {
   AppFunctionFailReasonSchema,
   McpAppFailureReasonSchema,
@@ -6,7 +8,6 @@ import {
   McpAppToolResultSchema,
   type McpAppRefusalReason,
 } from '@overture-os/contracts';
-import { isApiRequestError } from '@overture-os/client';
 
 /** Why a call failed when no text of the tool or the function says it: a catalogue text names it. */
 export type FailureCause =

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSESSED_TASKS_MIN,
@@ -12,25 +14,22 @@ import type {
   SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
 
-import type { AccessGate } from '../access-gate';
-import type { History } from '../session/history';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
 import {
   done,
-  type InCommitAgentTool,
   refused,
+  type InCommitAgentTool,
+  type ToolRegistry,
   type ToolRunResult,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
-import { POOL_TASKS } from './pool';
-import {
-  type RoundTasks,
-  roundTasks,
-  selfLearningSettings,
-} from './training-reads';
+} from '../tools';
 
-/** The trainer's tool that starts a new round of a training (trainer-continue design-server.md, KD-4). */
+import { selfLearningSettings } from './mark';
+import { POOL_TASKS } from './pool';
+import { roundTasks, type RoundTasks } from './training-reads';
+
+/** The trainer's tool that starts a new round of a training. */
 const RETRAIN_TOOL = TRAINER_TOOLS[6];
 
 const NoArgsSchema = z.object({});
@@ -43,7 +42,7 @@ interface NewRound {
 }
 
 /**
- * `retrain`, the start of a training's next round (trainer-continue design-server.md, KD-4, Flow 1). Before the
+ * `retrain`, the start of a training's next round. Before the
  * commit it chooses the round's past tasks by the start's rule on as many places as the settings give, and takes the
  * user's last message as the round's goal. In the commit of its step it writes the agent's active version as the
  * round's base, the goal, the tasks with no replay yet, an empty end of the new round, the round's number one up and

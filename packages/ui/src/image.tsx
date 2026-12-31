@@ -4,11 +4,11 @@
 // conversation-file.md, «Картинка в ленте». Kept: the frame, the preview with its loading and error states, the name.
 // Removed: the variants and sizes, the source line, the actions, the generating and content-filter states and the
 // part component bound to the `image` part; the enlarged picture is the feed's one dialog, not this element's zoom.
-
-import { cn } from './utils';
-import { Skeleton } from './skeleton';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ImageIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+
+import { Skeleton } from './skeleton';
+import { cn } from './utils';
 
 type ImageRootProps = React.ComponentProps<'div'>;
 

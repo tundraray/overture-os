@@ -3,11 +3,11 @@ import {
   AppContentSchema,
   DeepAgentContentSchema,
   PluginContentSchema,
-  type PluginKey,
   PluginKeySchema,
   RecordKindSchema,
-  type RecordBody,
   SkillContentSchema,
+  type PluginKey,
+  type RecordBody,
 } from '@overture-os/contracts';
 import type { AgentRecordRow, AgentShareRow } from '@overture-os/db';
 
@@ -45,7 +45,7 @@ export interface StoredRecord {
     readonly name: string;
     readonly key: PluginKey | null;
   } | null;
-  /** On a plugin read from the viewer's list, whether he turned it on; `null` otherwise (KD-5). */
+  /** On a plugin read from the viewer's list, whether he turned it on; `null` otherwise. */
   readonly enabled: boolean | null;
 }
 

@@ -1,7 +1,23 @@
 import {
+  exchangeAuthorization,
+  isSpecType,
+  IssuerMismatchError,
+  OAuthError,
+  OAuthErrorCode,
+  refreshAuthorization,
+  startAuthorization,
+  UnauthorizedError,
+  type AuthorizationServerMetadata,
+  type OAuthClientInformationMixed,
+  type OAuthTokens,
+} from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
+import {
+  rememberSecret,
   type LogFields,
   type Logger,
-  rememberSecret,
 } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
@@ -23,61 +39,45 @@ import {
   type McpTokens,
 } from '@overture-os/db';
 import {
-  IssuerMismatchError,
-  OAuthError,
-  OAuthErrorCode,
-  UnauthorizedError,
-  exchangeAuthorization,
-  isSpecType,
-  refreshAuthorization,
-  startAuthorization,
-  type AuthorizationServerMetadata,
-  type OAuthClientInformationMixed,
-  type OAuthTokens,
-} from '@modelcontextprotocol/client';
-import {
   passDueRows,
   QUESTION_TASK_TYPE,
   TaskControl,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import {
-  type AccessAudit,
-  type AccessGate,
-  type McpTokenChangedEntry,
-  SYSTEM_ACTOR,
-  SECRET_MARK,
-  type ToolAccess,
-} from '../access-gate';
+import { signalConversation } from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { signalConversation } from '../session/conversation-signal';
+  SECRET_MARK,
+  SYSTEM_ACTOR,
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+  type McpTokenChangedEntry,
+  type ToolAccess,
+} from '../shared';
+
 import {
-  type ConnectedAccount,
+  ConnectRequests,
+  type ConnectRequest,
+  type ConnectTarget,
+} from './connect-requests';
+import { connectionNotice, type ConnectionEvent } from './connection-notice';
+import {
   isConnected,
   knownEnd,
   plannedWarning,
   warnedBy,
+  type ConnectedAccount,
 } from './connection-term';
-import { type ConnectionEvent, connectionNotice } from './connection-notice';
-import {
-  type ConnectRequest,
-  ConnectRequests,
-  type ConnectTarget,
-} from './connect-requests';
-import { type McpAuth, deadlineFetch } from './mcp-client';
+import { deadlineFetch, type McpAuth } from './mcp-client';
 import { notFound } from './mcp-errors';
 import {
-  type McpFailure,
   failureName,
   transportFailureReason,
+  type McpFailure,
 } from './mcp-failure';
 import {
   allowedServerTools,
@@ -85,7 +85,7 @@ import {
   isPersonalServer,
   usableServer,
 } from './mcp-tool';
-import { ServerSchedules } from './server-schedules';
+import { ServerTasks } from './server-tasks';
 import { checkServerUrl } from './server-url';
 
 /** A token closer than this to its end is refreshed before the call (Runtime settings). */
@@ -97,13 +97,13 @@ export type McpTokenSource = 'list' | 'card' | 'registration';
 /** Why a connection ended: the refresh was refused, the server answered 401, or its known end has passed. */
 type EndReason = 'refresh_refused' | 'unauthorized' | 'expired';
 
-/** What the owner was told of his connection, for the log: the schedules are counted, never named. */
+/** What the owner was told of his connection, for the log: the tasks are counted, never named. */
 interface Told {
   readonly notified: boolean;
-  readonly schedules: number;
+  readonly tasks: number;
 }
 
-/** A personal token to store for the pair «user — server» (personal-token KD-1); never logged. */
+/** A personal token to store for the pair «user — server»; never logged. */
 export interface McpTokenSave {
   readonly ownerId: string;
   readonly server: string;
@@ -111,7 +111,7 @@ export interface McpTokenSave {
   readonly source: McpTokenSource;
 }
 
-/** A server the user may use and the names of its tools he has the right to (deep-agents KD-3). */
+/** A server the user may use and the names of its tools he has the right to. */
 export interface UsableMcpServer {
   readonly server: string;
   readonly tools: readonly string[];
@@ -122,11 +122,11 @@ export interface McpConnectBegin {
   readonly server: string;
   readonly target: ConnectTarget;
   /**
-   * The id of the connection card the user connects from (personal-token KD-4): when it names his open
+   * The id of the connection card the user connects from: when it names his open
    * `agents.connect` card for this server, the return leads to the card's conversation; otherwise it does nothing.
    */
   readonly decision?: string;
-  /** The server's own return address, `<public address>/api/mcp/oauth/callback/<server>`, built by the controller (ADR-0014). */
+  /** The server's own return address, `<public address>/api/mcp/oauth/callback/<server>`, built by the controller. */
   readonly redirectUrl: string;
 }
 
@@ -141,7 +141,7 @@ export type McpConnectStart =
 /** The return from the authorization server, as the callback received it, with the session's user. */
 export interface McpConnectReturn {
   readonly ownerId: string;
-  /** The session's admin right at the moment of the return (DC-13). */
+  /** The session's admin right at the moment of the return. */
   readonly isAdmin: boolean;
   /** The server of the return address the callback arrived at (its path). */
   readonly server: string;
@@ -165,7 +165,7 @@ export interface McpConnectFinish {
   } | null;
 }
 
-/** The credentials of one call, or why the call gets none and is not sent (KD-5, DC-3). */
+/** The credentials of one call, or why the call gets none and is not sent. */
 export type McpCredentials =
   | {
       readonly kind: 'ready';
@@ -230,7 +230,7 @@ export function connectCardOf(input: unknown): McpConnectCard | undefined {
   return parsed.success ? parsed.data.payload.content : undefined;
 }
 
-/** The audit record of a personal token that was there before or not, and is there now or not (DC-5). */
+/** The audit record of a personal token that was there before or not, and is there now or not. */
 function tokenChanged(
   actor: string,
   server: string,
@@ -300,8 +300,8 @@ function passedEnd(account: McpAccountRow, now: Date): Date | null {
   return end !== null && end <= now ? end : null;
 }
 
-/** The list names the schedules of a connection that has ended or whose warning moment has passed. */
-function namesSchedules(account: McpAccountRow | undefined): boolean {
+/** The list names the tasks of a connection that has ended or whose warning moment has passed. */
+function namesTasks(account: McpAccountRow | undefined): boolean {
   return (
     account !== undefined &&
     (!isConnected(account) || account.expiryWarning === ExpiryWarning.passed)
@@ -312,7 +312,7 @@ function namesSchedules(account: McpAccountRow | undefined): boolean {
 function connectionOf(
   row: McpServerRow,
   account: McpAccountRow | undefined,
-  schedules: readonly string[],
+  tasks: readonly string[],
 ): McpConnection {
   const server = {
     server: row.name,
@@ -325,7 +325,7 @@ function connectionOf(
       ...server,
       status: 'connected',
       expiresAt: knownEnd(account)?.toISOString() ?? null,
-      schedules: [...schedules],
+      tasks: [...tasks],
     };
   if (account.expiresAt === null)
     throw new Error(`The ended connection to ${row.name} has no time of end`);
@@ -333,7 +333,7 @@ function connectionOf(
     ...server,
     status: 'ended',
     endedAt: account.expiresAt.toISOString(),
-    schedules: [...schedules],
+    tasks: [...tasks],
   };
 }
 
@@ -381,7 +381,7 @@ export class McpAccounts {
     @Inject(McpAccountsRepository)
     private readonly mcpAccountRows: McpAccountsRepository,
     @Inject(ConnectRequests) private readonly requests: ConnectRequests,
-    @Inject(ServerSchedules) private readonly schedules: ServerSchedules,
+    @Inject(ServerTasks) private readonly serverTasks: ServerTasks,
     /** The owner's open questions, the cards an account write closes, and the sender of his live events. */
     @Inject(RuntimeTasksRepository)
     private readonly taskRows: RuntimeTasksRepository,
@@ -403,7 +403,7 @@ export class McpAccounts {
 
   /**
    * Enabled `oauth` and `token` servers with at least one tool the gate allows the user, by name, with their
-   * mode and the state of his connection; none for a disabled user. The schedules are read once, and only when a
+   * mode and the state of his connection; none for a disabled user. The tasks are read once, and only when a
    * row names them.
    */
   async connections(ownerId: string): Promise<McpConnection[]> {
@@ -419,18 +419,18 @@ export class McpAccounts {
     );
     const naming = servers
       .map((row) => row.name)
-      .filter((name) => namesSchedules(accounts.get(name)));
-    const schedules: ReadonlyMap<string, readonly string[]> =
+      .filter((name) => namesTasks(accounts.get(name)));
+    const tasks: ReadonlyMap<string, readonly string[]> =
       naming.length === 0
         ? new Map()
-        : await this.schedules.namesByServer(ownerId, naming);
+        : await this.serverTasks.titlesByServer(ownerId, naming);
     return servers.map((row) =>
-      connectionOf(row, accounts.get(row.name), schedules.get(row.name) ?? []),
+      connectionOf(row, accounts.get(row.name), tasks.get(row.name) ?? []),
     );
   }
 
   /**
-   * Saves or replaces the user's own token on an enabled `token` server he may use (AC-41.2, KD-1): the token
+   * Saves or replaces the user's own token on an enabled `token` server he may use: the token
    * is not checked. A server that is missing, switched off, in another mode or not allowed to him is the same
    * `MCP_SERVER_NOT_FOUND`, and nothing is stored.
    */
@@ -479,8 +479,8 @@ export class McpAccounts {
   /**
    * Writes the pair's account with the token as its access token — no refresh token, no end — its
    * `mcp_token_changed` record and `{ approve: true }` to every open connection card of the pair, in the transaction
-   * open here or in its own (DC-2). Returns the ids of the cards it closed. The caller has decided the user may
-   * hold the token: `saveToken` by the right, the registration as the admin's own account (KD-6).
+   * open here or in its own. Returns the ids of the cards it closed. The caller has decided the user may
+   * hold the token: `saveToken` by the right, the registration as the admin's own account.
    */
   async storeToken(input: McpTokenSave): Promise<readonly string[]> {
     const { ownerId, server, token, source } = input;
@@ -515,7 +515,7 @@ export class McpAccounts {
 
   /**
    * Answers `{ approve: true }` to every open `agents.connect` card of the user for the server, in the
-   * transaction open here: the card leaves the stack once the server is connected by any path (DC-2, Invariant 2).
+   * transaction open here: the card leaves the stack once the server is connected by any path (Invariant 2).
    * Returns the ids of the cards this answer closed.
    */
   private async closeConnectCards(
@@ -559,7 +559,7 @@ export class McpAccounts {
   }
 
   /**
-   * Opens a connection request and gives the authorization address (Flow 2, PKCE `S256`, `resource` — the
+   * Opens a connection request and gives the authorization address (PKCE `S256`, `resource` — the
    * server's address). A user connects only to an enabled server he is allowed; the admin to his `oauth`
    * server in any status. Otherwise `refused`, and the authorization server gets nothing.
    */
@@ -622,7 +622,7 @@ export class McpAccounts {
   }
 
   /**
-   * The return from the authorization server (DC-5, DC-13): the request is taken once and only by its own
+   * The return from the authorization server: the request is taken once and only by its own
    * user; a return at another server's address than the request's, an `error` of the authorization
    * server, a missing or foreign `iss` (checked by the SDK before the code is redeemed), or an admin target
    * without the admin right end it without an exchange. Otherwise
@@ -832,15 +832,15 @@ export class McpAccounts {
     });
   }
 
-  /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name (KD-4). */
+  /** Names of enabled servers of any mode with at least one tool the gate allows the user, by name. */
   async usable(ownerId: string): Promise<string[]> {
     return (await this.usableServers(ownerId)).rows.map((row) => row.name);
   }
 
   /**
    * The servers of `usable` with the names of their tools the gate allows the user, in the server's
-   * list order (deep-agents KD-3, DC-7); none for a disabled user. A tool only a widget calls is left out: these
-   * names reach the model (chat-forms AC-05.6).
+   * list order; none for a disabled user. A tool only a widget calls is left out: these
+   * names reach the model.
    */
   async usableTools(ownerId: string): Promise<UsableMcpServer[]> {
     const { rows, access } = await this.usableServers(ownerId);
@@ -1058,19 +1058,19 @@ export class McpAccounts {
     event: ConnectionEvent,
   ): Promise<Told> {
     if (!usableServer(server, await this.access.tools(ownerId)))
-      return { notified: false, schedules: 0 };
-    const schedules =
-      (await this.schedules.namesByServer(ownerId, [server.name])).get(
+      return { notified: false, tasks: 0 };
+    const tasks =
+      (await this.serverTasks.titlesByServer(ownerId, [server.name])).get(
         server.name,
       ) ?? [];
     await signalConversation(this.taskRows, {
       ownerId,
       event: {
         type: 'notice',
-        data: connectionNotice(server.name, event, schedules),
+        data: connectionNotice(server.name, event, tasks),
       },
     });
-    return { notified: true, schedules: schedules.length };
+    return { notified: true, tasks: tasks.length };
   }
 
   /** Ends the connection; when its row changed meanwhile, gives the account the user has now, if he has one. */

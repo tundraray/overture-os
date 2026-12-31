@@ -1,22 +1,24 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
+  DocumentVersionKindSchema,
   type AcceptProposalBody,
   type DocumentVersionKind,
-  DocumentVersionKindSchema,
   type RejectProposalBody,
   type RevertDocumentBody,
   type SaveDocumentBody,
 } from '@overture-os/contracts';
 import {
   DocumentsRepository,
-  type NotepadDocumentRow,
   SharesRepository,
+  type NotepadDocumentRow,
   type StoredDocumentRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_LOGGER } from '../../agents.tokens';
-import { type DocumentEdit, editDocument } from './edit-document';
+import { AGENTS_LOGGER } from '../../shared';
+
+import { editDocument, type DocumentEdit } from './edit-document';
 
 const { created, changed, accepted, reverted } = DocumentVersionKindSchema.enum;
 
@@ -93,12 +95,12 @@ type NextVersion = {
 };
 
 /**
- * The one rule of changing a notepad document, for the agents' tools and the user's routes (document-coediting
- * KD-1, KD-4, KD-5). The saved text changes only by a new version, and the pointer moves to it. It opens no
+ * The one rule of changing a notepad document, for the agents' tools and the user's routes. The saved text changes
+ * only by a new version, and the pointer moves to it. It opens no
  * transaction: the tools call it in the step's commit, `apps/api` in its own.
  *
- * An agent's write first moves `updated_at` of the row it read; that conditional update is the staleness check
- * (KD-4) and locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
+ * An agent's write first moves `updated_at` of the row it read; that conditional update is the staleness check and
+ * locks the row. Only then the version is inserted and the pointer moved, so a refusal leaves nothing:
  * the step's savepoint is rolled back only when a tool throws, never on a refusal it returns.
  *
  * An agent's write lands in the pending proposal on the row instead, after the same check, when a person has edited
@@ -106,10 +108,10 @@ type NextVersion = {
  * saved text and the pointer stay.
  *
  * The user's save, revert and accept first move `updated_at` only while the current version is the one the
- * user saw (KD-4): that one conditional update checks and locks the row, so a version taken meanwhile is
+ * user saw: that one conditional update checks and locks the row, so a version taken meanwhile is
  * `changed`, and whatever is read next (the proposal, the source version) is read under the lock. `apps/api` rolls
  * back a refusal. Each of their versions names the user; saved and reverted ones have no author: that is the user's
- * edit of the document (KD-2).
+ * edit of the document.
  */
 @Injectable()
 export class NotepadDocuments {
@@ -124,7 +126,7 @@ export class NotepadDocuments {
     this.logger = logger.child({ service: 'agents.documents' });
   }
 
-  /** A saved document with version 1 `created` by its creator (AC-02.6). */
+  /** A saved document with version 1 `created` by its creator. */
   async create(
     document: NewDocument,
   ): Promise<{ readonly id: number; readonly title: string }> {
@@ -151,7 +153,7 @@ export class NotepadDocuments {
 
   /**
    * An agent's edit of the document it read, applied over the proposal when there is one, only when the row is
-   * unchanged since the read (Flow 2): a new version `changed` with the agent as its author, or — when the change
+   * unchanged since the read: a new version `changed` with the agent as its author, or — when the change
    * waits for a decision — the proposal's new text with the agent as its last author.
    */
   async writeByAgent(
@@ -249,7 +251,7 @@ export class NotepadDocuments {
     return write;
   }
 
-  /** The text of `body.version` back as a new version `reverted`, only from `body.expectedVersion` (FR-04). */
+  /** The text of `body.version` back as a new version `reverted`, only from `body.expectedVersion`. */
   async revertByUser(
     read: UserRead,
     body: RevertDocumentBody,
@@ -270,7 +272,7 @@ export class NotepadDocuments {
 
   /**
    * The proposal's text as a new version `accepted` by its last author, only from `body.expectedVersion` and only the
-   * proposal last changed at `body.expectedProposalAt`; the proposal is then empty (Flow 3).
+   * proposal last changed at `body.expectedProposalAt`; the proposal is then empty.
    */
   async acceptByUser(
     read: UserRead,
@@ -292,7 +294,7 @@ export class NotepadDocuments {
   }
 
   /**
-   * Empties the proposal last changed at `expectedProposalAt` without a version; the saved text stays (FR-03). The
+   * Empties the proposal last changed at `expectedProposalAt` without a version; the saved text stays. The
    * conditional update checks and locks together, so a parallel accept or an agent's new change refuses it.
    */
   async rejectByUser(

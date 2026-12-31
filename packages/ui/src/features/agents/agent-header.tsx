@@ -1,8 +1,16 @@
 'use client';
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { toast } from 'sonner';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  isApiRequestError,
+  recordPath,
+  selectAgent,
+  type FeedStore,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   ThreadsErrorCodeSchema,
@@ -10,32 +18,25 @@ import {
   type RecordSummary,
   type RunOrigin,
 } from '@overture-os/contracts';
-import { toast } from 'sonner';
 
 import {
-  isApiRequestError,
-  recordPath,
-  type FeedStore,
-  selectAgent,
-} from '@overture-os/client';
-import {
-  AgentHeader,
   AgentControlButton,
-  restartRefusalKey,
   agentControlOf,
-  STOP,
+  AgentHeader,
   RESTART,
+  restartRefusalKey,
+  STOP,
 } from '../../agent-controls';
-import { agentDescription } from '../../builtin-name';
 import { useAppPlatform } from '../../app-platform';
-import type { AgentsTranslator } from '../../translators';
-import { runRecord } from '../chat/cards/launch-context';
-import { useLiveRecord } from '../library/record-label';
-import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
-import { startRefusal } from '../../send-refusal';
-import { useCli } from '../chat/cli/use-cli';
+import { agentDescription } from '../../builtin-name';
 import { leaveTo } from '../../lib/shell/leave-to';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { startRefusal } from '../../send-refusal';
+import type { AgentsTranslator } from '../../translators';
+import { runRecord } from '../chat/cards/launch-context';
+import { useCli } from '../chat/cli/use-cli';
+import { useFeed, useFeedSelector } from '../chat/feed/feed-context';
+import { useLiveRecord } from '../library/record-label';
 
 /**
  * Runs the header's command: success needs nothing more (the store re-reads); a failure — 409
@@ -56,8 +57,8 @@ async function runControl(
 }
 
 /**
- * RN-03, MC-17: what "Start over" of a library run says and whether it can go. The new start takes
- * the live version; a record gone from the read list cannot start. An unread list says nothing yet.
+ * What "Start over" of a library run says and whether it can go. The new start takes the live version; a record gone
+ * from the read list cannot start. An unread list says nothing yet.
  */
 function restartHint(
   t: AgentsTranslator,
@@ -78,8 +79,8 @@ function restartHint(
 
 /**
  * The one control button of an agent's chat, by its status, and the notices of its failure. The button is a single
- * element that changes its label, so focus stays on it after "Stop" (UXRD, focus order). In a container narrower than
- * 448 px the control is in the «⋯» menu. No optimistic status: it follows what the store read.
+ * element that changes its label, so focus stays on it after "Stop". In a container narrower than 448 px the control is
+ * in the «⋯» menu. No optimistic status: it follows what the store read.
  */
 function AgentControl({
   agent,
@@ -122,7 +123,10 @@ function AgentControl({
   const hint = control === RESTART ? restartHint(tAgents, record, live) : null;
   const { leaveGuard } = useShellServices();
 
-  /** KD-6 toast; a refused start (409 `START_REFUSED`) says why by MC-16 and offers the record when it is the model. */
+  /**
+   * The toast of a failed control; a refused start (409 `START_REFUSED`) says why and offers the record when it is the
+   * model.
+   */
   const notifyFailure = (error: unknown): void => {
     if (
       control === RESTART &&

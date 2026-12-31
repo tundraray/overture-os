@@ -1,13 +1,12 @@
 import type {
-  ActiveScheduleRow,
   ActivityListRow,
-  ConversationScheduleRow,
   ConversationStateFactsRow,
   LatestRunRow,
   RootConversationRow,
-  TrackerTaskListRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
+
+import type { TaskReading } from '../tracker/tracker-view';
 
 /** A conversation that may be an item of work: it has a state, or a delayed message waits in it. */
 export interface WorkConversation {
@@ -32,6 +31,8 @@ export interface ActivityWork {
   readonly path: string;
   /** The items its links name: an agent by its latest run, an agent of another conversation by that conversation. */
   readonly itemPaths: readonly string[];
+  /** Why its last run was refused, and when; `null` — it was not, or there was none. */
+  readonly refusedRun: { readonly reason: string; readonly at: Date } | null;
 }
 
 /** The records of a user's work at one moment, as the tables hold them. */
@@ -45,15 +46,11 @@ export interface WorkRecords {
   readonly unfinished: readonly UnfinishedTaskRow[];
   /** Those of them that wait for a free place among the user's running agents. */
   readonly waitingForSlot: ReadonlySet<string>;
-  /** The open tracker tasks and subtasks. */
-  readonly trackerTasks: readonly TrackerTaskListRow[];
-  /** The tracker task of any status each of those conversations was delegated by. */
+  /** The user's tasks that are not done, with their last runs. */
+  readonly tasks: readonly TaskReading[];
+  /** The task whose run opened a conversation, for those of them a run opened. */
   readonly taskLinks: readonly {
     readonly conversationId: string;
     readonly taskId: string;
   }[];
-  /** The active schedules, the nearest term first. */
-  readonly schedules: readonly ActiveScheduleRow[];
-  /** The schedules of any state that answer or answered in those conversations. */
-  readonly scheduleLinks: readonly ConversationScheduleRow[];
 }

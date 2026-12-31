@@ -31,8 +31,10 @@ import {
 import { $prose } from '@milkdown/kit/utils';
 import { shallow } from 'zustand/shallow';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import { followLink, type LinkOpener } from '../../answer-link';
 import { linkPolicy } from '../../markdown-policy';
+
 import { emptyParagraphAt, insertBlock, type InsertKind } from './insert-block';
 
 export type InsertMenu = {
@@ -265,8 +267,7 @@ export function createTextMenus(hint: string) {
                   ? event.target.closest('a, [data-unsafe-href]')
                   : null;
               // A link inside a drawn chart or formula works as in the reading view.
-              if (place === null || place.closest('[data-drawn]') !== null)
-                return;
+              if (place?.closest('[data-drawn]') !== null) return;
               const link = linkAt(ctx, view.state, view.posAtDOM(place, 0));
               if (link === null) return;
               if (event.ctrlKey || event.metaKey || !view.editable) {

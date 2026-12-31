@@ -9,6 +9,7 @@ import {
   type SpacePage,
   type SpaceQuery,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 /** A document, a file or a picture as the routes of sharing and deleting name it. */

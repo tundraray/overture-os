@@ -7,9 +7,6 @@ const file = (tag: string, hash: string, folderMillis: number) => ({
 });
 const applied = (hash: string, createdAt: number) => ({ hash, createdAt });
 
-// ADR-0003 / AC-RT-3: a migration file is pending when the journal holds no record with the same
-// raw-bytes hash. Timestamps decide nothing: the drizzle migrator skips a file whose timestamp is
-// not after the last applied one, and such a file must still block the start.
 describe('findPendingMigrations', () => {
   it.each([
     {

@@ -1,7 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+
+import {
+  describeApiError,
+  isApiRequestError,
+  userApi,
+} from '@overture-os/client';
 import {
   IdentityErrorCode,
   type CurrentUser,
@@ -9,12 +15,9 @@ import {
   type DesktopLoginQuery,
 } from '@overture-os/contracts';
 import { Button } from '@overture-os/ui';
-import {
-  describeApiError,
-  isApiRequestError,
-  userApi,
-} from '@overture-os/client';
+
 import { logger } from '@/lib/logger';
+
 import { authApi } from './auth-api';
 import { loginPath } from './login-reason';
 

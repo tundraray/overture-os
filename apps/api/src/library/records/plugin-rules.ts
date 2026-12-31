@@ -1,4 +1,5 @@
 import type { PluginContent, RecordKind } from '@overture-os/contracts';
+
 import type { LibraryActor } from '../library.types';
 
 /**
@@ -13,7 +14,7 @@ interface OwnedRecord {
 }
 
 /**
- * The actor leads the plugin (KD-7): an administrator, or the plugin's owner with the right to lead plugins. A
+ * The actor leads the plugin: an administrator, or the plugin's owner with the right to lead plugins. A
  * record of a plugin is owned by the plugin's owner, so the same rule answers for the plugin's records. Nobody
  * leads a shipped plugin, which has no owner: only a migration changes it.
  */
@@ -27,7 +28,7 @@ export function leadsPlugin(
   );
 }
 
-/** The record is a plugin or a record of one: its lead's actions go through the panel condition (KD-8). */
+/** The record is a plugin or a record of one: its lead's actions go through the panel condition. */
 export function inPlugin(record: OwnedRecord): boolean {
   return record.body.kind === 'plugin' || record.plugin !== null;
 }
@@ -42,7 +43,7 @@ export function isSystem(record: OwnedRecord): boolean {
   return record.ownerId === null && !inPlugin(record);
 }
 
-/** The viewer owns the record and it is no plugin's record: `mine` of a row (KD-2). */
+/** The viewer owns the record and it is no plugin's record: `mine` of a row. */
 export function isMine(record: OwnedRecord, viewerId: string): boolean {
   return record.ownerId === viewerId && record.plugin === null;
 }
@@ -73,7 +74,7 @@ export type ReleaseDecision =
     };
 
 /**
- * The content of a new release (KD-4): each record of the plugin not deleted in its active version, and the
+ * The content of a new release: each record of the plugin not deleted in its active version, and the
  * servers the lead added, which must be in the registry. The pairs are built here, never taken from a body, and
  * checked before they are written: every record is a live record of this very plugin, every version is a version
  * of that record. A failed check is broken code or data, not a request — it throws. The bounds of the content

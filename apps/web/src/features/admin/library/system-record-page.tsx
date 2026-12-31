@@ -1,26 +1,28 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+
+import { adminNewPath, libraryApi, type FormKind } from '@overture-os/client';
 import type { CatalogModel, ModelProviderView } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
-import { adminNewPath, type FormKind, libraryApi } from '@overture-os/client';
 import {
-  catalogueReadiness,
-  type EditorRecord,
-  type ShownRecord,
-  RecordEditor,
-  useCreatedHandoff,
-  type RecordEditorSource,
   BLANK_SKILL,
   blankAgent,
-  RecordPlaceholder,
+  catalogueReadiness,
   DeepAgentCard,
+  RecordEditor,
+  RecordPlaceholder,
+  useCreatedHandoff,
+  type EditorRecord,
+  type RecordEditorSource,
+  type ShownRecord,
 } from '@overture-os/ui';
 
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+
 /**
- * `/admin/library/<id>` of a system record: AL-02, the record editor in mode `system` for an agent or
- * a skill (agent-guidance SK-05); a company deep agent opens in its card (deep-agents UXRD DA-13).
+ * `/admin/library/<id>` of a system record: the record editor in mode `system` for an agent or a skill; a company deep
+ * agent opens in its card.
  */
 export function SystemRecordPage({
   record,
@@ -34,13 +36,13 @@ export function SystemRecordPage({
   return <SystemEditor start={{ saved: record }} created={created} />;
 }
 
-/** `/admin/library/new/<kind>`: deep-agents DA-14, the empty editor of a new system agent or skill. */
+/** `/admin/library/new/<kind>`: the empty editor of a new system agent or skill. */
 export function NewSystemRecordPage({ kind }: { kind: FormKind }) {
   const created = useCreatedHandoff(adminNewPath('library', kind));
   return <SystemEditor start={{ blank: kind }} created={created} />;
 }
 
-/** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota (MK-07). */
+/** The catalogue's chat models as the editor's: off by their switch or provider, never with a quota. */
 function editorModels(
   catalogue: readonly CatalogModel[],
   providers: readonly ModelProviderView[],
@@ -62,7 +64,7 @@ function editorModels(
 }
 
 /**
- * The editor's data in the panel, read on open (design-web.md): the whole registry
+ * The editor's data in the panel, read on open: the whole registry
  * (`adminApi.servers.list`), the model catalogue (`adminApi.models.list`) and the model providers
  * (`adminApi.modelProviders.list`); the platform's default model and "Maximum steps" of a new record — from
  * `choices`. The editor waits for the registry and the default model; the catalogue and the providers fill the
@@ -111,7 +113,7 @@ function SystemEditor({
       choices={{
         ...choices.data,
         servers: servers.data.map((server) => server.name),
-        // Readiness by the providers' list (KD-5); the field waits for both reads, so no model shows as broken meanwhile.
+        // Readiness by the providers' list; the field waits for both reads, so no model shows as broken meanwhile.
         models:
           providerList === undefined || models.data === undefined
             ? undefined

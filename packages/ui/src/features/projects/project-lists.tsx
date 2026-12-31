@@ -1,10 +1,15 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { ProjectView, ThreadListItem } from '@overture-os/contracts';
+
+import {
+  threadPath,
+  type ProjectView,
+  type ThreadListItem,
+} from '@overture-os/contracts';
+
 import { Button } from '../../button';
 import { ConversationStateLabel } from '../../conversation-state';
 import { formatListTime } from '../../formats';

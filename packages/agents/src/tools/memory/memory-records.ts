@@ -1,14 +1,15 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  type MemoryVersionKind,
   MemoryVersionKindSchema,
+  type MemoryVersionKind,
   type RevertMemoryBody,
 } from '@overture-os/contracts';
 import {
-  type CurrentMemoryRow,
   MemoriesRepository,
+  type CurrentMemoryRow,
   type MemoryOwner,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
 const { created, changed, deleted, reverted } = MemoryVersionKindSchema.enum;
 
@@ -31,8 +32,8 @@ function isDeleted(record: CurrentMemoryRow): boolean {
 }
 
 /**
- * The one rule of changing a memory record, for the agent's tools and for the person on a memory screen
- * (memory-hygiene KD-3): a new version from the expected one, then the pointer moves; otherwise the record is
+ * The one rule of changing a memory record, for the agent's tools and for the person on a memory screen: a new
+ * version from the expected one, then the pointer moves; otherwise the record is
  * already on another version. It opens no transaction: the tools call it in the step's commit, the API in its own.
  *
  * Version `expected + 1` is inserted with `ON CONFLICT DO NOTHING` before the pointer moves (plan Notes 2.4): a
@@ -54,7 +55,7 @@ export class MemoryRecords {
     return record === undefined || isDeleted(record) ? undefined : record;
   }
 
-  /** A new record, or the record the agent deleted back as `created` (DC-3); a live one is `changed` (DC-2). */
+  /** A new record, or the record the agent deleted back as `created`; a live one is `changed`. */
   async create(
     owner: MemoryOwner,
     description: string,
@@ -108,7 +109,7 @@ export class MemoryRecords {
     });
   }
 
-  /** A person brings back the text of `version` as a `reverted` version authored by them (KD-6, KD-7). */
+  /** A person brings back the text of `version` as a `reverted` version authored by them. */
   async revert(
     owner: MemoryOwner,
     memoryId: string,

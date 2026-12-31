@@ -1,9 +1,11 @@
-import {
-  type DelayedMessageContent,
-  SendRefusalSchema,
-} from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import { check, index, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import {
+  SendRefusalSchema,
+  type DelayedMessageContent,
+} from '@overture-os/contracts';
+
 import { app } from './app';
 import { conversations } from './conversations';
 import { createdAt, externalJsonb, isOneOf } from './helpers';
@@ -15,9 +17,9 @@ export type StoredDelayedMessage = DelayedMessageContent & {
 };
 
 /**
- * A message a user delayed to a term (composer-context design-server.md, Data Model, KD-6): the conversation,
+ * A message a user delayed to a term: the conversation,
  * the term and the message as composed (`DelayedMessageContentSchema` of `@overture-os/contracts`, parsed by the
- * service). `refusal` — `null` while it waits, otherwise the reason its send was refused (KD-7). The row goes when
+ * service). `refusal` — `null` while it waits, otherwise the reason its send was refused. The row goes when
  * its message is sent or the user deletes it, and with the conversation and the user by cascade.
  */
 export const delayedMessages = app.table(

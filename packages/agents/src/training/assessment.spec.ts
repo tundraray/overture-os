@@ -4,8 +4,8 @@ import {
   assessOne,
   assessPair,
   countedOf,
-  type JudgeEnd,
   testVerdict,
+  type JudgeEnd,
 } from './assessment';
 
 const SCORES = {

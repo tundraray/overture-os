@@ -1,19 +1,24 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { FolderOpen, DownloadIcon, ImageIcon } from 'lucide-react';
-import type { FC } from 'react';
-import type { FileSummary } from '@overture-os/contracts';
-import { FileTileText, fileKindIcon } from './conversation-file';
-import { TooltipIconButton } from './tooltip-icon-button';
-import { cn } from './utils';
-import { useFormatter, useTranslations } from 'use-intl';
-import type { ThreadFile, ThreadFilesResponse } from '@overture-os/contracts';
-import type { Resource } from './use-resource';
-import { TabLoading } from './tab-state';
-import { TabError } from './panel-read';
-import { formatFileSize, formatListTime } from './formats';
 
-/** The line about a file (conversation-files MC-9): «{size} · {who} · {time}», in the list and on its tab. */
+import { DownloadIcon, FolderOpen, ImageIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type FC, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type {
+  FileSummary,
+  ThreadFile,
+  ThreadFilesResponse,
+} from '@overture-os/contracts';
+
+import { fileKindIcon, FileTileText } from './conversation-file';
+import { formatFileSize, formatListTime } from './formats';
+import { TabError } from './panel-read';
+import { TabLoading } from './tab-state';
+import { TooltipIconButton } from './tooltip-icon-button';
+import type { Resource } from './use-resource';
+import { cn } from './utils';
+
+/** The line about a file: «{size} · {who} · {time}», in the list and on its tab. */
 export function useFileLine(): (file: ThreadFile) => string {
   const t = useTranslations('chat.files.list');
   const tFormats = useTranslations('formats');
@@ -32,9 +37,9 @@ export function useFileLine(): (file: ThreadFile) => string {
 }
 
 /**
- * The view «Files» of the conversation (conversation-files CF-08, Screen 3): every file of the conversation, newest
+ * The view «Files» of the conversation (Screen 3): every file of the conversation, newest
  * first, each row downloading its file; loading, empty and error states. After "Try again" the focus goes to the first
- * row or to the empty state's line (UXRD, Accessibility).
+ * row or to the empty state's line (Accessibility).
  */
 export function ConversationFiles({
   files,
@@ -104,7 +109,7 @@ const ROW_CLASS =
   'group hover:bg-state-hover flex min-h-12 items-center gap-2 rounded-md px-2 py-1.5 max-md:min-h-14';
 
 /**
- * A row of the view «Files» (conversation-file.md, variant «List row»; CF-08, file-preview FP-03): a 32 px thumbnail
+ * A row of the view «Files» (conversation-file.md, variant «List row»): a 32 px thumbnail
  * of an image or the kind icon, the name and «{size} · {who} · {time}». The row of an image, a PDF or a text opens it
  * and its download icon is a button of its own; the row of any other file downloads it, the icon only marking that.
  */

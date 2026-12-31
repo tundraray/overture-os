@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+
 import {
   formatModel,
   isApiRequestError,
@@ -16,16 +17,17 @@ import {
   type ModelRefusedReason,
   type RecordKind,
 } from '@overture-os/contracts';
-import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
+
 import { runningLink, trainerRefusal } from './reply-error';
+import { firstMessageRefusal, type ErrorsTranslator } from './reply-failure';
 import { failedText } from './server-text';
 import { actionReasonText } from './tool-reason';
 import type { enErrors as errorMessages } from './translations';
 
 /**
- * model-providers MC-12 of a refused start: "{Reason} — the {kind} didn't start" for a start refused for the
- * model's provider, a disabled model, a model without tools or no default chat model; `null` — another reason. `model` is null only on
- * `model_not_configured`, or when the refusal names no model.
+ * A refused start of a provider reason: "{Reason} — the {kind} didn't start" for a start refused for the model's
+ * provider, a disabled model, a model without tools or no default chat model; `null` — another reason. `model` is null
+ * only on `model_not_configured`, or when the refusal names no model.
  */
 export function providerNotStarted(
   t: ErrorsTranslator,
@@ -48,7 +50,7 @@ export function providerNotStarted(
       });
 }
 
-/** MC-16 of a start refused for the model, with what the viewer can do: change its model, or copy it. */
+/** The text of a start refused for the model, with what the viewer can do: change its model, or copy it. */
 export function modelNotStarted(
   t: ErrorsTranslator,
   model: string | null,
@@ -66,7 +68,9 @@ export function modelNotStarted(
   });
 }
 
-/** 409 `START_REFUSED` of an agent: MC-16, or MC-12 for a provider reason; `open` — the record explains it. */
+/**
+ * 409 `START_REFUSED` of an agent: the model refusal's text, or the provider reason's; `open` — the record explains it.
+ */
 export function startRefusal(
   t: ErrorsTranslator,
   error: ApiRequestError,
@@ -85,7 +89,7 @@ export function startRefusal(
   return { text: modelNotStarted(t, model, kind, own), open: true };
 }
 
-/** The key of a `MODEL_REFUSED` reason's phrase (turn-context design-web.md, Error handling). */
+/** The key of a `MODEL_REFUSED` reason's phrase. */
 function modelRefusedKey(
   reason: ModelRefusedReason,
 ): keyof typeof errorMessages.modelChoice.reason {
@@ -110,7 +114,7 @@ function modelRefusedKey(
   }
 }
 
-/** The phrase of a 409 `MODEL_REFUSED` (turn-context MC-2, MC-3); `null` — another error, or a reason without one. */
+/** The phrase of a 409 `MODEL_REFUSED`; `null` — another error, or a reason without one. */
 function modelRefusedReasonText(
   t: ErrorsTranslator,
   error: unknown,
@@ -126,7 +130,7 @@ function modelRefusedReasonText(
     : null;
 }
 
-/** MC-2: the line under the model menu after a choice the server did not save. */
+/** The line under the model menu after a choice the server did not save. */
 export function modelChoiceFailureText(
   t: ErrorsTranslator,
   error: unknown,

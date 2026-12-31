@@ -12,7 +12,7 @@ const integer = (fallback: number, min: number) =>
     z.coerce.number().int().min(min).default(fallback),
   );
 
-/** Runtime settings (design-runtime.md): env names and defaults. */
+/** Runtime settings: env names and defaults. */
 const RuntimeEnvSchema = z.object({
   RUNTIME_WORKERS: onOff('on'),
   RUNTIME_CONCURRENCY: integer(16, 1),
@@ -52,7 +52,7 @@ export interface RuntimeConfig {
 }
 
 /**
- * Parses Runtime settings from the variables the composition root hands over (ADR-0004: only it
+ * Parses Runtime settings from the variables the composition root hands over (only it
  * reads the environment). Unknown keys are ignored; an invalid value throws, naming the variable.
  * `dbPoolMax` is parsed here too, but the composition root passes it to `createDatabase`.
  */

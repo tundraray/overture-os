@@ -1,23 +1,26 @@
 'use client';
-import * as React from 'react';
+
 import { Drawer } from '@base-ui/react/drawer';
 import { mergeProps } from '@base-ui/react/merge-props';
-import { XIcon, PanelLeftIcon, PanelLeftOpenIcon } from 'lucide-react';
+import { PanelLeftIcon, PanelLeftOpenIcon, XIcon } from 'lucide-react';
+import * as React from 'react';
 import { useStore } from 'zustand';
+
 import {
   createSidebarStore,
   sidebarSettingsOf,
   type SidebarStore,
 } from '@overture-os/client';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from '@overture-os/contracts';
+
 import { Button } from './button';
-import { cn } from './utils';
 import {
+  clampSidebarWidth,
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_DRAWN_WIDTH,
-  clampSidebarWidth,
   sidebarRoom,
 } from './shell';
+import { cn } from './utils';
 
 const MOBILE_BREAKPOINT = 768;
 const MOBILE_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`;
@@ -190,9 +193,11 @@ function SidebarProvider({
     });
   }, []);
 
-  const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
-  }, [isMobile, setOpen, setOpenMobile]);
+  const toggleSidebar = React.useCallback(
+    () =>
+      isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open),
+    [isMobile, setOpen, setOpenMobile],
+  );
 
   const state = open ? 'expanded' : 'collapsed';
 

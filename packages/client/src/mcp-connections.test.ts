@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+
 import type { McpConnection } from '@overture-os/contracts';
+
 import { createMcpConnectionsStore } from './mcp-connections';
 import { server } from './test-setup';
 
@@ -13,7 +15,7 @@ const JIRA = {
 } as const;
 const ROWS = {
   needs_auth: { ...JIRA, status: 'needs_auth' },
-  connected: { ...JIRA, status: 'connected', expiresAt: null, schedules: [] },
+  connected: { ...JIRA, status: 'connected', expiresAt: null, tasks: [] },
 } satisfies Record<string, McpConnection>;
 
 const createStore = () =>
@@ -38,7 +40,7 @@ describe('McpConnectionsStore.read keeps the rows of the newest successful read'
       expected: 'needs_auth',
     },
   ])('$name', async ({ first, second, expected }) => {
-    const answers: Array<(response: Response) => void> = [];
+    const answers: ((response: Response) => void)[] = [];
     server.use(
       http.get(
         `${API}/api/mcp/connections`,

@@ -1,23 +1,16 @@
-// context-compaction / manual compaction Integration Test - Design Doc: docs/features/context-compaction/design-core.md (KD-10, Flow 4);
-//   plan docs/features/context-compaction/core/20261205-feature-context-compaction-manual.md.
-// Test Type: Integration (Vitest + RTL + MSW, jsdom, the real shell over its services)
-//
-// Harness: renderWithRuntime from '@/test/render-with-runtime', MSW from '@/test/msw-server'.
-// Mock boundary: the network (MSW), the live event source and next/navigation. Real: the feed store, the composer and its `/` list.
-// Proven elsewhere and not repeated here: the palette's command by `compactable` (`palette-commands.test.ts`); when the server offers
-//   compaction and refuses it with 409 (API e2e).
-
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ConversationView } from '@overture-os/contracts';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+
+import type { ConversationView } from '@overture-os/contracts';
 import {
-  historyEntry,
   conversationView,
-  threadSummary,
+  historyEntry,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -41,8 +34,9 @@ const viewOf = (compactable: boolean): ConversationView => {
 };
 
 describe('context-compaction / web - «Compact context» in the `/` list', () => {
-  // KD-10, Flow 4. Catches: the row offered while the view is not `compactable`, choosing it not sending `POST .../compact`, a 409
-  //   `COMPACT_NOT_AVAILABLE` (the screen behind the server) left without a re-read, so the stale row stays, or shown as an error.
+  // Catches: the row offered while the view is not `compactable`, choosing it not sending `POST .../compact`, a 409
+  //   `COMPACT_NOT_AVAILABLE` (the screen behind the server) left without a re-read, so the stale row stays, or shown
+  //   as an error.
   it.each([
     { name: 'accepted (202)', status: 202 },
     { name: 'refused as no longer available (409)', status: 409 },
@@ -87,7 +81,6 @@ describe('context-compaction / web - «Compact context» in the `/` list', () =>
       expect(field).toHaveValue('');
       await user.clear(field);
       await user.type(field, '/');
-      await screen.findByRole('option', { name: /Schedule/ });
       await waitFor(() =>
         expect(
           screen.queryByRole('option', { name: /Compact context/ }),

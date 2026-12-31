@@ -1,34 +1,38 @@
 'use client';
+
 import { ArrowUpRight } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { useCallback, type ComponentProps } from 'react';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { ThreadDocumentsView } from '@overture-os/contracts';
+
 import {
-  documentPath,
   arrivingTextOf,
+  documentPath,
   feedThreadIdOf,
   type DocumentPartData,
   type NewDocumentData,
   type ShownDocument,
 } from '@overture-os/client';
-import { cn } from '../../../utils';
+import type { ThreadDocumentsView } from '@overture-os/contracts';
+
 import { buttonVariants } from '../../../button';
-import { Tooltip, TooltipTrigger, TooltipContent } from '../../../tooltip';
-import { useResource, type Resource } from '../../../use-resource';
-import { usePanelControls, type OpenCard } from './compact-card';
-import { ShellLink } from '../../../shell-link';
-import { ArrivingMarkdown } from '../content/document-markdown';
-import { useFeedSelector, useFeedStoreSelector } from '../feed/feed-context';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   DocumentCard,
   DocumentsListBody,
   DocumentTabBody,
 } from '../../../documents/conversation-documents';
 import { useConversationFeed } from '../../../lib/shell/main-view-state';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { useReloadOnThreadChange } from '../../../lib/shell/use-reload-on-thread-change';
+import { ShellLink } from '../../../shell-link';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
+import { useResource, type Resource } from '../../../use-resource';
+import { cn } from '../../../utils';
+import { ArrivingMarkdown } from '../content/document-markdown';
+import { useFeedSelector, useFeedStoreSelector } from '../feed/feed-context';
 import { useIsUnstarted } from '../thread/use-is-unstarted';
+
+import { usePanelControls, type OpenCard } from './compact-card';
 
 const NO_DOCUMENTS: ThreadDocumentsView = { documents: [] };
 
@@ -96,8 +100,8 @@ export function DocumentCompact({
 }
 
 /**
- * The tab "Documents" (UXRD DC-02, feed-widgets FW-01): the conversation's documents, newest first; a document opens as
- * its own tab (feed-widgets KD-1).
+ * The tab "Documents": the conversation's documents, newest first; a document opens as
+ * its own tab.
  */
 export function DocumentsTab({
   threadId,
@@ -140,7 +144,7 @@ export function DocumentTab(
   // A document of a trainer's conversation is not in Space: it has no page to share or delete it on.
   const inSpace = useFeedStoreSelector(
     useConversationFeed(),
-    ({ view }) => view !== null && view.training === null,
+    ({ view }) => view?.training === null,
     // A new chat's panel holds only documents opened from their project.
     true,
   );

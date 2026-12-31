@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ProviderTypeSchema,
@@ -8,11 +9,14 @@ import {
   type ProviderView,
   type UpdateProviderBody,
 } from '@overture-os/contracts';
-import { IdentityProvidersRepository, Db } from '@overture-os/db';
+import { Db, IdentityProvidersRepository } from '@overture-os/db';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { IdentitySettings } from '../sign-in/identity-settings';
 import { redirectUriOf, SIGN_IN_SCOPES } from '../sign-in/oidc-sign-in';
+
 import {
   isComplete,
   parseProviderType,
@@ -22,11 +26,10 @@ import {
   type Provider,
   type ProviderOptionsInput,
 } from './provider-options';
-import { httpError } from '../../common/api-error';
 
 /**
  * The provider fields an audit entry keeps. The secret appears only when the admin sent a new one,
- * under its own name, so `AuditLog` writes `secret_changed` (AC-11.2).
+ * under its own name, so `AuditLog` writes `secret_changed`.
  */
 function auditState(
   provider: Omit<Provider, 'id'>,
@@ -54,7 +57,7 @@ function stateFields(provider: Omit<Provider, 'id'>) {
 }
 
 /**
- * Sign-in providers under an administrator (KD-1, DC-6, AC-03.1, AC-03.5). A provider is created
+ * Sign-in providers under an administrator. A provider is created
  * disabled; the settings of its type are checked before anything is stored; the secret never leaves
  * the server in an answer, the log or the audit.
  */

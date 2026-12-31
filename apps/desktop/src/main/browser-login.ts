@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
+
+import type { Logger } from '@overture-os/common';
 import {
   DesktopExchangeBodySchema,
   desktopRedirectUri,
   type DesktopExchangeBody,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
+
 import { browserAnswer } from './browser-answer';
 
 /** The browser sees the challenge. Only this process holds the verifier. */

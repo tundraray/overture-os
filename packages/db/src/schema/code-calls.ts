@@ -1,8 +1,4 @@
 import {
-  ToolOutcomeSchema,
-  ToolRefusalReasonSchema,
-} from '@overture-os/contracts';
-import {
   check,
   integer,
   primaryKey,
@@ -10,11 +6,17 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
-import { externalJsonb, externalText, isOneOf } from './helpers';
-import { conversations } from './conversations';
 
-/** Audit of the tool calls a `run_code` script made; the result is seen only by the script (code-execution KD-6). */
+import {
+  ToolOutcomeSchema,
+  ToolRefusalReasonSchema,
+} from '@overture-os/contracts';
+
+import { app } from './app';
+import { conversations } from './conversations';
+import { externalJsonb, externalText, isOneOf } from './helpers';
+
+/** Audit of the tool calls a `run_code` script made; the result is seen only by the script. */
 export const codeCalls = app.table(
   'code_calls',
   {

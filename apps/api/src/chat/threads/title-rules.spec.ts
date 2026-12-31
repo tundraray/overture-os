@@ -4,7 +4,7 @@ import {
   normalizeGeneratedTitle,
 } from './title-rules';
 
-// conversation-files DC-4: a first message with files and no text is titled by the files' names, without the model.
+// a first message with files and no text is titled by the files' names, without the model.
 describe('the title of a first message with files', () => {
   const files = (...names: string[]) => names.map((name) => ({ name }));
   it.each([
@@ -29,7 +29,6 @@ describe('the title of a first message with files', () => {
   });
 });
 
-// AC-14.3 (title rules, as chat-shell FR-17): any model answer becomes a 1…80-char title or '' (no title).
 describe("generated title rules trim, unquote and cap the model's text", () => {
   it.each([
     ['strips «» quotes', '«План отпуска на Байкал»', 'План отпуска на Байкал'],
@@ -134,7 +133,7 @@ describe("generated title rules trim, unquote and cap the model's text", () => {
     expect(normalizeGeneratedTitle(input, sentTexts)).toBe(expected);
   });
 
-  // read-marks KD-5: the messages reach the title model as data, each in its own <message> block, oldest first, at
+  // the messages reach the title model as data, each in its own <message> block, oldest first, at
   // most 2 000 characters together.
   it.each([
     [

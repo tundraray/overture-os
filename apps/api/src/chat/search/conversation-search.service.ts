@@ -1,26 +1,29 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  MatchPlaceSchema,
+  SEARCH_PAGE_SIZE,
   type ConversationMatch,
   type ConversationSearchQuery,
   type ConversationSearchResponse,
-  MatchPlaceSchema,
-  SEARCH_PAGE_SIZE,
 } from '@overture-os/contracts';
 import {
+  ConversationSearchRepository,
   type ConversationSearchInput,
   type ConversationSearchRow,
-  ConversationSearchRepository,
 } from '@overture-os/db';
-import { z } from 'zod';
+
+import { httpError } from '../../common/api-error';
 import {
   CursorTimeSchema,
   decodeCursor,
   pageOf,
 } from '../../common/opaque-cursor';
+
 import { parseHeadline, snippetOf } from './search-snippet';
 import { strictThenLoose } from './strict-then-loose';
-import { httpError } from '../../common/api-error';
 
 /**
  * Position of the last place of a page: its time in ms, its key, and `l` when the pages are of the loose query —
@@ -56,8 +59,8 @@ function toMatch(row: ConversationSearchRow): ConversationMatch {
 
 /**
  * Search over the user's live conversations (conversation-search design, C3 api): reads one page of
- * found places, turns the headline marks into ranges (KD-6) and the extra row into the next cursor
- * (KD-5). One read, no transaction; a first page the strict query leaves empty is read again by the loose
+ * found places, turns the headline marks into ranges and the extra row into the next cursor. One read, no
+ * transaction; a first page the strict query leaves empty is read again by the loose
  * query, and its cursor keeps that mode.
  */
 @Injectable()
@@ -73,9 +76,9 @@ export class ConversationSearchService {
   }
 
   /**
-   * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's (KD-4). `archived` keeps only the
+   * A malformed cursor → 400 `INVALID_CURSOR`; the owner is always the session's. `archived` keeps only the
    * places of archived conversations and `threadId` the places of that one conversation, in the strict and the loose
-   * query alike (history-organisation KD-3, chat-elements KD-6); the cursor does not carry the conversation.
+   * query alike; the cursor does not carry the conversation.
    */
   async search(
     ownerId: string,

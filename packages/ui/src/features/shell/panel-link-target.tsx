@@ -3,8 +3,10 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { parseShellRoute } from '@overture-os/client';
 import { ACTIVITY_PARAM, AGENT_PARAM } from '@overture-os/contracts';
+
 import { useAppPath, useAppPlatform } from '../../app-platform';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useIsAssistant } from '../../lib/shell/use-assistant';

@@ -1,31 +1,33 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useEffect, useRef, useState } from 'react';
 import { BellOffIcon, CheckIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import type { ConversationState } from '@overture-os/contracts';
+
 import { cliNameOf } from '@overture-os/client';
-import { CLI_ICON } from '../../../composer-records';
+import { threadPath, type ConversationState } from '@overture-os/contracts';
+
 import { useLogger } from '../../../app-platform';
-import { focusShellTarget } from '../../../focus';
-import { ShellLink } from '../../../shell-link';
-import { useSidebar } from '../../../sidebar';
-import { SidebarMenuItem } from '../../../sidebar-menu';
-import { PROJECT_ICON } from '../../../project-icon';
-import { useProjectName } from '../../../lib/shell/use-project-name';
-import { isFinePointer } from '../../../use-media-query';
-import { cn } from '../../../utils';
 import { ChatHistoryButton } from '../../../chat-sidebar';
+import { CLI_ICON } from '../../../composer-records';
+import { ConversationStateGlyph } from '../../../conversation-state';
+import { focusShellTarget } from '../../../focus';
 import {
   THREAD_LINK_ATTRIBUTE,
   THREAD_LINK_SELECTOR,
   THREAD_ROW_ATTRIBUTE,
 } from '../../../history-focus';
+import { useProjectName } from '../../../lib/shell/use-project-name';
+import { PROJECT_ICON } from '../../../project-icon';
+import { ShellLink } from '../../../shell-link';
+import { useSidebar } from '../../../sidebar';
+import { SidebarMenuItem } from '../../../sidebar-menu';
 import { ThreadTitleField } from '../../../thread-title-field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
-import { ConversationStateGlyph } from '../../../conversation-state';
+import { isFinePointer } from '../../../use-media-query';
+import { cn } from '../../../utils';
 import { isSilent } from '../notifications/thread-notifications-menu';
+
 import { ThreadRowMenu, type ThreadRowMenuProps } from './thread-row-menu';
 
 const TOOLTIP_DELAY_MS = 500;
@@ -191,9 +193,9 @@ function ThreadRowLink({
         leading={
           selection.selected ? (
             <CheckIcon aria-hidden className="text-foreground" />
-          ) : cliName !== null ? (
+          ) : cliName === null ? undefined : (
             <CLI_ICON aria-hidden className="text-muted-foreground size-3.5" />
-          ) : undefined
+          )
         }
         afterLabel={
           <>

@@ -1,34 +1,5 @@
 'use client';
 
-import { Button } from '../../button';
-import { Input } from '../../input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../select';
-import { FieldRow } from '../../question-form/form-fields';
-import { typedNumber, type FieldDraft } from '../../question-form/form-draft';
-import { StatusGlyph } from '../../status-glyph';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import { useTranslations } from 'use-intl';
-import {
-  LoaderCircleIcon,
-  MessageSquareShareIcon,
-  SearchIcon,
-} from 'lucide-react';
 import {
   FormNameContext,
   useFormName,
@@ -40,11 +11,42 @@ import {
   type ParseResult,
   type StateField,
 } from '@openuidev/react-lang';
+import {
+  LoaderCircleIcon,
+  MessageSquareShareIcon,
+  SearchIcon,
+} from 'lucide-react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useTranslations } from 'use-intl';
+
 import type { FormField } from '@overture-os/contracts';
 
+import { Button } from '../../button';
+import { Input } from '../../input';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { typedNumber, type FieldDraft } from '../../question-form/form-draft';
+import { FieldRow } from '../../question-form/form-fields';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../select';
+import { StatusGlyph } from '../../status-glyph';
+
+import { callKindOf } from './app-call-client';
 import { FixFailureButton } from './app-fix';
 import { useAppScreen, type ChatMessage } from './app-screen-context';
-import { callKindOf } from './app-call-client';
 import {
   isFailure,
   type CallFailure,
@@ -73,10 +75,9 @@ export function mutationOf(
 /** Whether the plan runs an action of the plugin in a tab without a conversation to run it in. */
 function useNeedsChat(plan: ActionPlan | undefined): boolean {
   const { plugin, program } = useAppScreen();
+  if (plugin === null || plan === undefined) return false;
   return (
-    plugin !== null &&
     plugin.place.threadId === undefined &&
-    plan !== undefined &&
     plan.steps.some((step) => mutationOf(step, program) !== undefined)
   );
 }
@@ -149,7 +150,7 @@ function useActionRun(onSaved: () => void): ActionRun {
             });
           if (outcome.kind !== 'ok') {
             done = false;
-            if (write) saved = false;
+            saved &&= !write;
             break;
           }
           saved ||= write;
@@ -513,7 +514,7 @@ export function FilterSelect({
 }) {
   const t = useTranslations('apps.control');
   const id = useId();
-  const state = useStateField<unknown>(label, bound);
+  const state = useStateField(label, bound as unknown);
   const disabled = useIsStreaming();
   const items = [
     { value: ALL, label: t('all') },
@@ -557,7 +558,7 @@ export function SearchFilter({
   bound: string;
 }) {
   const id = useId();
-  const state = useStateField<unknown>(label, bound);
+  const state = useStateField(label, bound as unknown);
   const disabled = useIsStreaming();
   const current = typeof state.value === 'string' ? state.value : '';
   const [text, setText] = useState(current);

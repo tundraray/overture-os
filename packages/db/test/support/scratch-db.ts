@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
+
 import { databaseUrl } from '../../src/testing';
 
 /** Runs `use` on a dedicated connection to `url`, closed afterwards. */

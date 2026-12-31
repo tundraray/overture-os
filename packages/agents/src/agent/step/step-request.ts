@@ -1,26 +1,26 @@
 import type { StepContext } from '@overture-os/runtime';
 
-import type { NewHistoryEntry } from '../../session/history';
-import type { RequestTool, StateSection } from '../../session/history-entries';
-import type { Attendance } from '../../tools/tool';
+import type { NewHistoryEntry, RequestTool, StateSection } from '../../session';
+import type { Attendance } from '../../tools';
 import type { AgentState } from '../agent-state';
 import type { BaseAgent } from '../base-agent';
 import { constantPrompt } from '../platform-rules';
-import { type RequestState, requestStateOf } from '../rules/request-start';
+import { requestStateOf, type RequestState } from '../rules/request-start';
 import {
   requestTools,
   startTools,
   toolsToLoad,
   unavailableTools,
 } from '../rules/request-tools';
+
 import { catalogueSections, unavailableSections } from './catalogue-sections';
 import { entriesOf } from './deliver';
 import { hiddenMaterialSection } from './message-materials';
 import { modeSections } from './mode-sections';
-import { attendanceOf, messageMarksOf } from './offered-tools';
+import { messageMarksOf, turnWorkOf } from './offered-tools';
 import { skillSections } from './skill-block';
 import { listSections, readLists } from './state-message';
-import { type StepTools, stepToolsOf, type TurnTools } from './turn-tools';
+import { stepToolsOf, type StepTools, type TurnTools } from './turn-tools';
 
 /**
  * What a step with no open call read once, before it chose its work: the model step and the compaction step take their
@@ -81,12 +81,12 @@ export async function readStepRequest(
     ctx,
     delivered,
   );
-  const attendance = await attendanceOf(agent, ctx, delivered);
+  const { attendance } = await turnWorkOf(agent, ctx, delivered);
   const instructions = await agent.instructionBlocks(ctx);
   const memory = await agent.promptBlocks.memory(agent.caller, ctx.logger);
   const context = await agent.promptBlocks.turnContext(
     ctx,
-    attendance.kind === 'schedule' ? attendance.scheduleId : null,
+    attendance.kind === 'tracker_task' ? attendance.trackerTaskId : null,
   );
   const lists = await readLists(agent, ctx, delivered);
   const lines = await agent.catalogueLines(ctx, tools.listed);

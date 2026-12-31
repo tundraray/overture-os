@@ -1,29 +1,28 @@
-// UXRD 10.2 / DD «Локализация»: key screens rendered in Russian, the selectable language, carry no English scaffold strings —
-// neither in visible text nor in what a screen reader announces (aria-label, title, placeholder, alt, aria-valuetext).
-// First: registers the next/navigation mock before any other module loads the real one.
-import { renderWithRuntime } from '@/test/render-with-runtime';
-import { render, screen, waitFor, within } from '@/test/render';
-import userEvent from '@testing-library/user-event';
 import {
   AssistantRuntimeProvider,
   useLocalRuntime,
   type ChatModelAdapter,
   type ThreadMessageLike,
 } from '@assistant-ui/react';
+import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { useState, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { TooltipProvider, ShellServicesContext, Thread } from '@overture-os/ui';
-import { threadSummary, threadList } from '@overture-os/contracts/testing';
+
+import { threadList, threadSummary } from '@overture-os/contracts/testing';
+import { ShellServicesContext, Thread, TooltipProvider } from '@overture-os/ui';
+
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 import { TestIntlProvider } from '@/test/intl';
 import { server, threadListHandler } from '@/test/msw-server';
-import { createWebShellServices } from '@/features/shell/create-web-shell-services';
+import { render, screen, waitFor, within } from '@/test/render';
+import { renderWithRuntime } from '@/test/render-with-runtime';
 
 /** These screens are checked in Russian: the stop-list catches English scaffold text left untranslated. */
 const renderRu = (ui: ReactNode) =>
   render(<TestIntlProvider locale="ru">{ui}</TestIntlProvider>);
 
-/** DD «Локализация» stop-list. */
+/** English strings that must not appear on a localised screen. */
 const STOP_LIST = [
   'Send',
   'Copy',
@@ -34,7 +33,6 @@ const STOP_LIST = [
   'tool call',
 ] as const;
 
-/** Further scaffold words the translated files used to render (UXRD 14.4, DD «Локализация»). */
 const SCAFFOLD_WORDS = [
   'Stop',
   'Scroll',
@@ -132,22 +130,22 @@ function ThreadHarness({
   );
 }
 
-describe('Scaffold localisation (UXRD 10.2): key screens carry no English strings', () => {
+describe('Scaffold localisation: key screens carry no English strings', () => {
   it('new chat and the conversation menus', async () => {
     const user = userEvent.setup();
     server.use(
       threadListHandler(() =>
         HttpResponse.json(
-          threadList([threadSummary({ id: 'a', title: 'Беседа A' })]),
+          threadList([threadSummary({ id: 'a', title: 'Чат A' })]),
         ),
       ),
     );
 
     renderWithRuntime({ pathname: '/', locale: 'ru' });
     const history = await screen.findByRole('navigation', {
-      name: 'История бесед',
+      name: 'История чатов',
     });
-    await within(history).findByRole('link', { name: /Беседа A/ });
+    await within(history).findByRole('link', { name: /Чат A/ });
     expect(
       screen.getByRole('textbox', { name: 'Сообщение' }),
     ).toBeInTheDocument();
@@ -155,7 +153,7 @@ describe('Scaffold localisation (UXRD 10.2): key screens carry no English string
 
     await user.click(
       within(history).getByRole('button', {
-        name: 'Действия с беседой «Беседа A»',
+        name: 'Действия с чатом «Чат A»',
       }),
     );
     expect(

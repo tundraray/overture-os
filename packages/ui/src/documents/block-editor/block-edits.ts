@@ -7,6 +7,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@milkdown/kit/prose/state';
+
 import type { TextKind } from './block-kinds';
 import { turnedInto } from './turn-into';
 

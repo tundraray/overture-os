@@ -1,37 +1,40 @@
 'use client';
 
-import { buttonVariants } from '../../button';
-import { builtinName } from '../../builtin-name';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { MemoryTable } from '../../memory-table';
-import { PageContainer } from '../../page-container';
-import { ShellLink } from '../../shell-link';
-import { isHiddenFromViewer } from './library-errors';
-import { useAdminTitles } from '../../lib/shell/use-admin-titles';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { RecordSkeleton } from './record-skeleton';
-import { useState } from 'react';
 import { Info } from 'lucide-react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
-import { RecordPlaceholder } from '../../record-placeholder';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useResource } from '../../use-resource';
+
 import {
   adminRecordPath,
   LIBRARY_PATH,
-  recordPath,
   libraryApi,
+  recordPath,
   systemLibraryApi,
 } from '@overture-os/client';
+import { LanguageSchema, type RecordDetail } from '@overture-os/contracts';
+
+import { builtinName } from '../../builtin-name';
+import { buttonVariants } from '../../button';
+import { useAdminTitles } from '../../lib/shell/use-admin-titles';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { MemoryTable } from '../../memory-table';
+import { PageContainer } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { RecordPlaceholder } from '../../record-placeholder';
+import { ShellLink } from '../../shell-link';
+import { ThreadNotice } from '../../thread-notice';
+import { useResource } from '../../use-resource';
+
+import { isHiddenFromViewer } from './library-errors';
+import { RecordSkeleton } from './record-skeleton';
 
 export type MemoryPageProps = { id: string; variant: 'library' | 'panel' };
 
 /**
- * UXRD ME-01: a deep agent's memory in the library and in the panel. The record and the memory are read in
+ * a deep agent's memory in the library and in the panel. The record and the memory are read in
  * parallel on open (read-on-open). A 404 of either read, the memory's 403 `MEMORY_FORBIDDEN` or an agent at this
- * address is the place's "Not found" (ME-04), which names nothing; until the memory has answered nothing of the
+ * address is the place's "Not found", which names nothing; until the memory has answered nothing of the
  * record is drawn, so a closed memory never shows its deep agent's name first.
  */
 export function MemoryPage({ id, variant }: MemoryPageProps) {
@@ -124,7 +127,7 @@ export function MemoryPage({ id, variant }: MemoryPageProps) {
   return <PageContainer variant="narrow">{page}</PageContainer>;
 }
 
-/** MC-2: the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
+/** the `h1`, the parent of the place and "Open deep agent"; focus lands on the `h1` once it is drawn. */
 function MemoryHeader({
   record,
   title,

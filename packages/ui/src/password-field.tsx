@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type ComponentProps } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { useState, type ComponentProps } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { Button } from './button';
 import { Field, FieldError, FieldLabel } from './field';
 import { Input } from './input';
@@ -111,7 +112,7 @@ export function PasswordField({
         value={value}
         disabled={disabled}
         aria-invalid={error !== undefined}
-        aria-describedby={error !== undefined ? errorId : undefined}
+        aria-describedby={error === undefined ? undefined : errorId}
         onChange={(event) => onChange(event.target.value)}
       />
       <FieldError id={errorId} className={cn(panel && 'text-caption')}>

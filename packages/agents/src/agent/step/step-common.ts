@@ -1,12 +1,12 @@
 import {
   AgentFailureReasonSchema,
+  chosenRecords,
+  HistoryEventSchema,
+  isStartableKind,
   type AttentionEvent,
   type ChipRecord,
   type CliFailure,
   type CliInterruption,
-  chosenRecords,
-  HistoryEventSchema,
-  isStartableKind,
 } from '@overture-os/contracts';
 import type { SessionPatch } from '@overture-os/db';
 import type {
@@ -15,34 +15,39 @@ import type {
   StepResult,
 } from '@overture-os/runtime';
 
-import type { AccessAudit } from '../../access-gate';
-import { signalConversation } from '../../session/conversation-signal';
-import type { HistoryEntry, RequestTool } from '../../session/history-entries';
 import {
+  buildProviderMessages,
   modelDeniedEntry,
-  type ModelError,
   modelErrorMessage,
-  type ModelNotStarted,
-  type ModelRefusal,
   modelRefusalMessage,
   refusalFields,
-} from '../../model/model-client';
-import type { AgentTurnMessage } from '../../model/mastra-turn';
-import { buildProviderMessages } from '../../model/provider-messages';
+  type AgentTurnMessage,
+  type ModelError,
+  type ModelNotStarted,
+  type ModelRefusal,
+} from '../../model';
+import {
+  agentOwner,
+  signalConversation,
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type RequestTool,
+  type Session,
+} from '../../session';
+import type { AccessAudit } from '../../shared';
+import { type SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { withoutRefusedMessages } from '../rules/refused-turn';
+
 import { mentionText, openMaterialText } from './message-materials';
 import { sentLine } from './turn-context';
-import type { NewHistoryEntry } from '../../session/history';
-import type { Session } from '../../session/sessions';
-import type { BaseAgent } from '../base-agent';
-import { agentOwner, type SessionHistory } from '../agent-state';
 
-/** Failure reasons of the package (design-agents.md, AgentView `failureReason`). */
+/** Failure reasons of the package (AgentView `failureReason`). */
 export const FAILURE_REASONS = AgentFailureReasonSchema.enum;
 
 /**
- * What the agent writes before the step's own entries — a continuation (Flow 6, Flow 7) or
- * the closings of an interrupt (KD-3). The model sees `entries` in this step's call; `write` makes the
+ * What the agent writes before the step's own entries — a continuation or
+ * the closings of an interrupt. The model sees `entries` in this step's call; `write` makes the
  * real writes in the commit transaction and returns the entries to append, ahead of the delivered
  * messages. `patch` — session fields the agent changes (the turn counter from zero, the
  * `interrupted` mark cleared); the step's own fields are applied over it.
@@ -120,10 +125,12 @@ function asModelReads(
 
 /**
  * The provider messages of a step: the history read, then the entries not written yet (`shown`); `timeZone` — the
- * zone the send times are shown in from the start (turn-context KD-1); `startSeq` — the last own entry older than the
+ * zone the send times are shown in from the start; `startSeq` — the last own entry older than the
  * start the request goes with, `startTools` — the tools of that start; `toolResultPreviewChars` — a separate summary
- * request shows long tool results by their start; `throughSeq` — a separate summary request takes the own entries through
- * it and the previous summary; `reportPathOf` — the address put after a subagent's report (`BaseAgent.reportPath`). What the model declined to answer is left out before anything is cut.
+ * request shows long tool results by their start; `throughSeq` — a separate summary request takes the own entries
+ * through
+ * it and the previous summary; `reportPathOf` — the address put after a subagent's report (`BaseAgent.reportPath`).
+ * What the model declined to answer is left out before anything is cut.
  */
 export function providerMessagesOf(
   view: SessionHistory,
@@ -177,7 +184,7 @@ export function providerMessagesOf(
 }
 
 /**
- * The `failed` event that ends the turn in the history: it names the model of the failed call (turn-context KD-8), or
+ * The `failed` event that ends the turn in the history: it names the model of the failed call, or
  * `null` when the runtime failed the task or the turn is of a CLI, whose program tells the text and the time of
  * `failure`.
  */
@@ -213,7 +220,7 @@ export function interruptedEvent(
 }
 
 /**
- * Sends an `attention` event about the step's conversation to its owner (live-feed design-server.md KD-4); called in
+ * Sends an `attention` event about the step's conversation to its owner; called in
  * the step's commit, so a repeated step gives one event — from the commit that succeeded. The conversation is the
  * tree's root, whatever agent of the tree commits.
  */
@@ -237,9 +244,9 @@ export async function signalAttention(
 }
 
 /**
- * A failure of the agent itself (DC-1): the step's entries, then the `failed` event with the reason;
+ * A failure of the agent itself: the step's entries, then the `failed` event with the reason;
  * the session is closed and its turn counter reset. The model sees the delivered messages after a
- * continuation (KD-1). A root's failure also sends `attention` `failure` (live-feed KD-4).
+ * continuation. A root's failure also sends `attention` `failure`.
  */
 export function failResult(input: {
   readonly agent: Pick<BaseAgent, 'history' | 'sessions' | 'attention'>;
@@ -272,9 +279,9 @@ export function failResult(input: {
 }
 
 /**
- * The first provider overflow of a model or compaction call (runtime-fixes design-steps.md, KD-5, Flow 2): the commit
- * writes what the step owes and sets the session's overflow mark, by which the next step compacts (context-compaction
- * KD-1); `last_input_tokens` stays the provider's count. No turn is counted, the step continues.
+ * The first provider overflow of a model or compaction call: the commit
+ * writes what the step owes and sets the session's overflow mark, by which the next step compacts;
+ * `last_input_tokens` stays the provider's count. No turn is counted, the step continues.
  */
 function overflowResult(input: {
   readonly agent: Pick<BaseAgent, 'history' | 'conversationRows'>;
@@ -319,9 +326,9 @@ function overflowResult(input: {
 }
 
 /**
- * `AccessGate` refused the agent's call (KD-4, KD-5, DC-3): no call started, and the agent fails with the
+ * `AccessGate` refused the agent's call: no call started, and the agent fails with the
  * verdict's reason by `failResult`, as on `model_error` — no pause. Every reason but `owner_disabled` is
- * written to the audit first (KD-6, plan Notes 3): a failing hook rejects, and the runtime repeats the step.
+ * written to the audit first (plan Notes 3): a failing hook rejects, and the runtime repeats the step.
  */
 export async function refusedResult(input: {
   readonly agent: Pick<BaseAgent, 'history' | 'sessions' | 'attention'>;

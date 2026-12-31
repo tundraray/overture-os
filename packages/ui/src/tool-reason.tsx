@@ -1,21 +1,24 @@
 import type { ReactNode } from 'react';
 import { type useTranslations } from 'use-intl';
+
 import { formatModel } from '@overture-os/client';
 import {
   CONNECT_SERVER_TOOL,
   CREATE_RECORD_TOOL,
-  EDIT_RECORD_TOOL,
   DELETE_RECORD_TOOL,
+  EDIT_RECORD_TOOL,
   RefusalDetailSchema,
   RunInterruptionSchema,
   ToolInterruptionSchema,
   ToolRefusalReasonSchema,
-  type ToolRefusalReason,
   type ChatRecordTool,
+  type ToolRefusalReason,
 } from '@overture-os/contracts';
+
 import { hasMessage } from './has-message';
-import { enErrors as errorMessages } from './translations';
 import { field, type CallOutcome } from './tool-outcome';
+import { enErrors as errorMessages } from './translations';
+
 type ErrorsTranslator = ReturnType<typeof useTranslations<'errors'>>;
 type ChatTranslator = ReturnType<typeof useTranslations<'chat'>>;
 type AgentsTranslator = ReturnType<typeof useTranslations<'agents'>>;

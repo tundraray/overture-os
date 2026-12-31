@@ -1,20 +1,6 @@
-// deep-agents / task - agents-package integration test (in-process `RuntimeModule` + `createAgents` over real Postgres, scripted model)
-// Design Doc: docs/features/deep-agents/design-task.md, Test Strategy UC-1, UC-2; KD-4, KD-5, KD-8; DC-1, DC-3, DC-7
-// PRD: docs/features/deep-agents/prd.md FR-18, FR-19, FR-22 (AC-18.1 – AC-18.3, AC-19.1, AC-19.2, AC-22.4)
-// Test type: Integration, run with `pnpm --filter @overture-os/agents test:e2e`.
-//
-// Harness: `createAgentsHarness` of support/agentsHarness.ts, the library double with a `deep_agent` record the root starts through
-// `start_test_deep_agent` (a plain task, so a subagent's task is its description alone). A subagent fails as in deep-agents-run
-// INT-2 A: its model errors on every attempt, held on a latch until the other subagent has completed (a failed awaited child wakes the
-// deep agent at once, so the order is the test's, not the timing's). A unique owner `newUser()` per run; no sleeps, `waitForTaskStatus` orders the steps.
-//
-// Proven elsewhere (not restated here):
-// - unit, packages/agents/src/tools/builtin/delegation-rules.spec.ts - UC-7, UC-8: every refusal of a task call, list items outside maxRuns,
-//   and the cut of the result table.
-// - unit, packages/agents/src/agent/rules/turn-rules.spec.ts - UC-6: the answer fields.
-// - integration, packages/runtime/test/deep-agents-task.*.e2e-spec.ts - waiting for awaited children: restarts, stop, one wake.
+import { and, eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 
-import { toolResults } from '@overture-os/db';
 import {
   conversationMessages,
   createLatch,
@@ -24,23 +10,23 @@ import {
   type ReplyFromInput,
   type ScriptedModel,
 } from '@overture-os/agents/testing';
-import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { toolResults } from '@overture-os/db';
+import { newUser, waitFor } from '@overture-os/db/testing';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   START_TEST_DEEP_AGENT,
   taskCall,
+  TEST_MODEL_DEFAULT,
   testDeepAgent,
   testRecord,
   testSubagent,
-  TEST_MODEL_DEFAULT,
   toolCallRowsOf,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -159,15 +145,8 @@ const taskCallId: (messages: Parameters<ReplyFromInput>[0]) => string = (
 };
 
 describe('deep-agents / task - a deep agent gives work to its subagents with task and is woken once with every result', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // UC-1: two task calls in one answer - one wake, a failed subagent does not fail the deep agent
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-18.1 (the result of task is the subagent's last message), AC-18.2 (one assignment in the subagent's history), AC-22.4 (a failed
-  //   subagent is the call's error, the deep agent works on), DC-1 (the task calls of one answer, awaited children, one wake).
-  // Catches: (1) a wake per subagent instead of one; (2) a failed subagent that fails the deep agent; (3) the assignment written twice
-  //   into the subagent's history.
   it(
-    'UC-1: two task calls wake the deep agent once, the failed first one is an error, the second the answer',
+    'two task calls wake the deep agent once, the failed first one is an error, the second the answer',
     async () => {
       // Given: a deep agent whose first answer gives scout-a and scout-b a task
       const ownerId = await newUser();
@@ -221,7 +200,6 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
             : [],
         ).toEqual(['task', 'task']);
         const results = await taskResultsOf(harness, deepAgentId, ownerId);
-        // data-model design-runtime.md, the `task` tool: the reason and the failure's text.
         const failedText = 'The subagent failed: provider_unavailable: ';
         expect(results).toEqual([
           {
@@ -256,15 +234,8 @@ describe('deep-agents / task - a deep agent gives work to its subagents with tas
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // UC-2: a list of five items - five subagents, a table of five rows, the failed one with its reason, the full answers stored
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-19.1 (one subagent per item, none skipped), AC-19.2 (the table: item, status, answer or reason), DC-3 (a cut table is read whole
-  //   with read_tool_result).
-  // Catches: (1) an item without its subagent or its row; (2) a failed item that drops out of the table or loses its reason; (3) a cut table
-  //   whose full answers are lost - not stored under the call, or not readable by read_tool_result.
   it(
-    'UC-2: a list of five items starts five subagents and returns a cut table of five rows, the failed one with its reason, the full one read with read_tool_result',
+    'a list of five items starts five subagents and returns a cut table of five rows, the failed one with its reason, the full one read with read_tool_result',
     async () => {
       // Given: five items whose answers are longer than their share of the table; the third item's subagent fails
       const ownerId = await newUser();

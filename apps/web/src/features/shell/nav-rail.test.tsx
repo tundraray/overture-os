@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+
 import { currentUser, threadList } from '@overture-os/contracts/testing';
+import { SIDEBAR_ID } from '@overture-os/ui';
+
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
-import { SIDEBAR_ID } from '@overture-os/ui';
 
 const API = 'http://api.test';
 
@@ -18,7 +20,7 @@ function serveShell(): void {
   );
 }
 
-describe('NavRail — HD-02 sidebar toggle (AC-07.1, shell-layout AC-04.3)', () => {
+describe('NavRail — sidebar toggle', () => {
   it('«Sidebar» collapses the card to the rail alone and reports it in aria-expanded', async () => {
     serveShell();
     const user = userEvent.setup();

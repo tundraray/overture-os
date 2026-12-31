@@ -1,17 +1,19 @@
 import { Injectable } from '@nestjs/common';
+
 import type {
   LibrarySettings,
   UpdateLibrarySettingsBody,
 } from '@overture-os/contracts';
+
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
 } from '../settings/settings.service';
 
 const LIBRARY_SETTINGS = 'library_settings';
 
 /**
- * The library's settings, the key `library_settings` of `settings` (data-model KD-3): "Maximum steps" a new agent
+ * The library's settings, the key `library_settings` of `settings`: "Maximum steps" a new agent
  * or deep agent starts with. The editor reads it through `GET /api/library/choices`; a saved record keeps its own
  * value.
  */

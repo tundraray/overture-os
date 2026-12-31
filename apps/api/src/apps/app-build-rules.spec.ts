@@ -3,6 +3,7 @@ import type {
   AppFunction,
   RecordBody,
 } from '@overture-os/contracts';
+
 import { appEditTarget, mergeAppEdit } from './app-build-rules';
 
 // edit_app takes only the user's own app: a hidden app and a record of another kind read alike as

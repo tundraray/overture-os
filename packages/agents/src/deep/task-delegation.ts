@@ -1,43 +1,52 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type ChildFinishedPayload,
   RecordNameSchema,
-  ToolOutcomeSchema,
-  type SettingsValue,
   TASK_TOOL,
   ToolFileIdsSchema,
+  ToolOutcomeSchema,
+  type ChildFinishedPayload,
   type FileSummary,
+  type SettingsValue,
 } from '@overture-os/contracts';
 import type { StoredToolResult } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { descriptionLine } from '../start/chat-listing';
-import type { CallState } from '../session/call-state';
-import type { HistoryEntry } from '../session/history-entries';
-import type { CallEnding } from '../session/call-records';
-import type { History } from '../session/history';
-import { AnswerFieldSchema } from '../session/sessions';
-import { childTooDeep, startChild } from '../tools/agents/start-child';
-import { resultForModel } from '../tools/results/large-result';
-import type {
-  InCommitAgentTool,
-  ToolCaller,
-  ToolDeclaration,
-} from '../tools/tool';
-import { briefOfTask, type DeepAgentBrief } from '../start/brief';
-import type { DeepAgent } from './deep-agent';
-import { delegationTeam, subagentStart } from './deep-definition';
 import {
-  type AcceptedDelegation,
-  type DelegationCall,
-  type DelegationDecision,
+  AnswerFieldSchema,
+  type CallState,
+  type History,
+  type HistoryEntry,
+} from '../session';
+import {
+  briefOfTask,
+  delegationTeam,
+  descriptionLine,
+  subagentStart,
+  type DeepAgentBrief,
+} from '../start';
+import {
+  childTooDeep,
+  resultForModel,
+  startChild,
+  type CallEnding,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolDeclaration,
+} from '../tools';
+
+import type { DeepAgent } from './deep-agent';
+import {
   decideDelegations,
   itemText,
   resultTable,
-  type SubagentEnd,
   subagentEnd,
   TASK_TABLE_MAX_CHARS,
+  type AcceptedDelegation,
+  type DelegationCall,
+  type DelegationDecision,
+  type SubagentEnd,
   type TaskArgs,
 } from './delegation-rules';
 
@@ -46,7 +55,7 @@ const ASSIGNMENT_MAX_LENGTH = 8_000;
 const ITEM_MAX_LENGTH = 2_000;
 const ANSWER_FIELDS_MAX = 10;
 
-/** An item: its text, or its text with the files only its subagent gets (conversation-files KD-6). */
+/** An item: its text, or its text with the files only its subagent gets. */
 const TaskItemSchema = z.union([
   z.string().trim().min(1).max(ITEM_MAX_LENGTH),
   z.strictObject({
@@ -97,7 +106,7 @@ const TaskArgsSchema = z.strictObject({
 }) satisfies z.ZodType<TaskArgs>;
 
 /**
- * The schema of `task` a session is offered (DC-6): without the list fields when the list form is off. A key
+ * The schema of `task` a session is offered: without the list fields when the list form is off. A key
  * outside it is refused, as any extra key is.
  */
 function taskArgsSchema(
@@ -135,11 +144,11 @@ function loggedTaskArgs({
   return {
     subagentType: descriptionLine(subagentType).slice(0, 80),
     form:
-      description !== undefined
-        ? 'single'
-        : items !== undefined
-          ? 'list'
-          : null,
+      description === undefined
+        ? items === undefined
+          ? null
+          : 'list'
+        : 'single',
     items: items?.length ?? null,
     answerFields: answerFields?.length ?? null,
     files: files ?? null,
@@ -147,11 +156,10 @@ function loggedTaskArgs({
 }
 
 /**
- * `task` as the registry holds it: its schema, description and log rule; a deep
- * agent sees it by its declaration — its subagents, and the fields its flags allow. Its
- * calls never run one by one — the tool step hands all `task` calls of an answer to `DeepAgent`, which checks
- * them together (`checkDelegations`) and starts their subagents as awaited children (`openDelegations`) — so
- * `execute` is never reached.
+ * `task` as the registry holds it: its schema, description and log rule; a deep agent sees it by its declaration — its
+ * subagents, and the fields its flags allow. Its calls never run one by one — the tool step hands all `task` calls of
+ * an answer to `DeepAgent`, which checks them together (`checkDelegations`) and starts their subagents as awaited
+ * children (`openDelegations`) — so `execute` is never reached.
  */
 export function createTaskTool(): InCommitAgentTool<TaskArgs> {
   return {
@@ -192,8 +200,8 @@ async function briefOf(
 }
 
 /**
- * The one `task` entry of a subagent (C3): the brief of the deep agent's start, then the description or the
- * instruction with the item. `startChild` adds the rule of the answer when fields are named.
+ * The one `task` entry of a subagent: the brief of the deep agent's start, then the description or the instruction with
+ * the item. `startChild` adds the rule of the answer when fields are named.
  */
 function assignmentOf(brief: DeepAgentBrief | null, body: string): string {
   const briefLines =
@@ -307,7 +315,7 @@ export async function checkDelegations(
 /**
  * In the step's commit: each subagent an awaited child with its session and assignment, and the `tool_sent` of
  * each accepted call with its task ids. The step then ends with `wait`, and the runtime wakes the agent by the rule
- * of awaited children. `caller` is the step's own: a schedule's permission goes on to the subagents from it.
+ * of awaited children. `caller` is the step's own: a task's permission goes on to the subagents from it.
  */
 export async function openDelegations(
   agent: DeepAgent,
@@ -384,17 +392,17 @@ export async function delegationClosings(
     const taskIds = call.delegation?.taskIds ?? [];
     const ends = taskIds.map((taskId) => subagentEnd(finished.get(taskId)));
     const args = TaskArgsSchema.parse(call.args);
-    for (const [index, taskId] of taskIds.entries()) {
-      logger.info('task delegation closed', {
-        agentId,
-        ownerId,
-        callId: call.callId,
+    logger.info('task delegation closed', {
+      agentId,
+      ownerId,
+      callId: call.callId,
+      subagent: args.subagentType,
+      tasks: taskIds.map((taskId, index) => ({
         taskId,
-        subagent: args.subagentType,
         status: ends[index]?.status ?? null,
         reason: finished.get(taskId)?.failure?.reason ?? null,
-      });
-    }
+      })),
+    });
     const [childTaskId] = taskIds;
     const [end] = ends;
     const single =

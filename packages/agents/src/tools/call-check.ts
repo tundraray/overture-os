@@ -1,15 +1,15 @@
-import type { Logger } from '@overture-os/common';
-import type { ToolRefusalReason } from '@overture-os/contracts';
 import {
   Ajv,
   AjvJsonSchemaValidator,
 } from '@modelcontextprotocol/client/validators/ajv';
 import { z } from 'zod';
 
-import type { AccessAudit } from '../access-gate';
-import { isJsonObject } from '../json-object';
-import type { McpTool } from '../mcp/mcp-tool';
-import { cutText } from './results/large-result';
+import type { Logger } from '@overture-os/common';
+import type { ToolRefusalReason } from '@overture-os/contracts';
+
+import type { McpTool } from '../mcp';
+import { cutText, isJsonObject, type AccessAudit } from '../shared';
+
 import {
   PROCEDURE_READ_ONLY_TEXT,
   procedureReadTool,
@@ -49,13 +49,13 @@ export type CallCheck =
   | {
       readonly kind: 'allowed';
       readonly call: ResolvedCall;
-      /** Why the MCP arguments went unchecked: the tool's schema could not be built (AC-02.3). */
+      /** Why the MCP arguments went unchecked: the tool's schema could not be built. */
       readonly unchecked?: string;
     }
   | {
       readonly kind: 'refused';
       readonly reason: ToolRefusalReason;
-      /** With `invalid_arguments`: each wrong argument by its path and what was expected (AC-02.2). */
+      /** With `invalid_arguments`: each wrong argument by its path and what was expected. */
       readonly text?: string;
       /** Why the text names no allowed values: the second check could not build the tool's schema. */
       readonly valuesUnread?: string;
@@ -71,9 +71,9 @@ export interface CheckReportScope {
 
 /**
  * What a decided check of an MCP call owes besides the call's ending, for a direct call and a call from code
- * alike (KD-6, AC-02.3): one `tool_call_refused` record of a refusal for its arguments; the warning of a call
+ * alike: one `tool_call_refused` record of a refusal for its arguments; the warning of a call
  * whose arguments went unchecked, or whose refusal could not name the allowed values — server, tool and why the
- * schema could not be built, never the arguments (NFR-01). A built-in tool owes neither.
+ * schema could not be built, never the arguments. A built-in tool owes neither.
  */
 export async function reportCheck(
   checked: CallCheck,
@@ -127,7 +127,7 @@ export async function reportCheck(
 /** The arguments of an MCP call are an object; `checkCall` then holds them against the tool's own schema. */
 export const MCP_ARGS_SCHEMA = z.record(z.string(), z.unknown());
 
-/** The longest argument error a refusal's text carries (design-core.md). */
+/** The longest argument error a refusal's text carries. */
 const ARGUMENT_ERROR_MAX_CHARS = 1_000;
 
 /** The most enumeration errors given their values: each takes over 50 characters, so later ones are cut off anyway. */
@@ -137,7 +137,7 @@ const ENUM_ERRORS_MAX = 20;
 const NOT_JSON_TEXT =
   'arguments: not valid JSON or cut off before their end, so the call did not run. Send all arguments again as one whole JSON object with every quote and line break inside strings escaped; if the object is large, make it smaller.';
 
-/** What the tool's JSON Schema says of an MCP call's arguments (KD-2). */
+/** What the tool's JSON Schema says of an MCP call's arguments. */
 type SchemaCheck =
   | { readonly kind: 'valid' }
   | {
@@ -288,7 +288,7 @@ function invalidArguments(
  * are not JSON: the model is told so, not that an object was expected, or it repeats the same broken call.
  */
 export function parseArgs(
-  schema: z.ZodType<unknown>,
+  schema: z.ZodType,
   args: unknown,
 ): { readonly kind: 'parsed'; readonly args: unknown } | InvalidArguments {
   if (args === null) return invalidArguments(NOT_JSON_TEXT);
@@ -299,9 +299,9 @@ export function parseArgs(
 }
 
 /**
- * Checks a call (C3; Flow 1, Failure handling; DC-6): the tool is in the set — else `tool_not_in_definition`; for the
+ * Checks a call (Failure handling): the tool is in the set — else `tool_not_in_definition`; for the
  * tool step the set is the agent's list of the turn, so the call is not available — and the arguments fit the tool's
- * schema: a zod schema of a platform tool, an MCP tool's stored JSON Schema (agent-harness KD-2). An
+ * schema: a zod schema of a platform tool, an MCP tool's stored JSON Schema. An
  * `invalid_arguments` refusal carries the error text; an MCP schema that cannot be built lets the call through
  * `unchecked`. A refused call never reaches the server; allowed arguments are the parsed ones. What the check owes
  * the audit is `reportCheck`'s.

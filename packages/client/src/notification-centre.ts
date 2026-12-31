@@ -1,10 +1,11 @@
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type {
   AttentionCounts,
   ConversationState,
   ThreadListItem,
   ThreadListResponse,
 } from '@overture-os/contracts';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { describeApiError } from './api-request';
 import { createLiveReads } from './live-reads';
@@ -31,8 +32,9 @@ export type NotificationCentreState = {
 
 export type NotificationCentreStore = StoreApi<NotificationCentreState> & {
   /**
-   * Reads the centre now and again on every `ready` of the stream and on any conversation's state, summary or deletion
-   * (KD-4). One shell piece calls it while the shell is mounted, so the reads are never doubled; the returned function
+   * Reads the centre now and again on every `ready` of the stream and on any conversation's state, summary or
+   * deletion. One shell piece calls it while the shell is mounted, so the reads are never doubled; the returned
+   * function
    * stops them.
    */
   follow: () => () => void;
@@ -42,7 +44,7 @@ export type NotificationCentreStore = StoreApi<NotificationCentreState> & {
   loadMore: () => Promise<void>;
   /** After a failed first read: back to `loading` and reads again. */
   retry: () => void;
-  /** PUT /api/threads/seen, then the centre read again; `false` — the mark failed and the rows stay (DC-7). */
+  /** PUT /api/threads/seen, then the centre read again; `false` — the mark failed and the rows stay. */
   markAllSeen: () => Promise<boolean>;
 };
 
@@ -80,7 +82,7 @@ function centrePage(page: ThreadListResponse): {
 }
 
 /**
- * attention-push KD-4: the one read of the notification centre that the bell and the screen show, so the bell's number
+ * the one read of the notification centre that the bell and the screen show, so the bell's number
  * is always the sum of the screen's groups. A failed re-read keeps the rows and logs; a failed first read shows Error.
  */
 export function createNotificationCentreStore({

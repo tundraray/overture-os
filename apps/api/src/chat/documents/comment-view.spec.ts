@@ -1,5 +1,7 @@
-import type { DocumentCommentRow } from '@overture-os/db';
 import { describe, expect, it } from 'vitest';
+
+import type { DocumentCommentRow } from '@overture-os/db';
+
 import { toDocumentComments } from './comment-view';
 
 const ANNA = 'user-anna';

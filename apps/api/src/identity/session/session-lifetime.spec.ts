@@ -7,7 +7,7 @@ const MINUTE_MS = 60_000;
 const ago = (minutes: number, extraMs = 0): Date =>
   new Date(NOW.getTime() - minutes * MINUTE_MS - extraMs);
 
-// DC-2, AC-07.5: a session ends after the idle limit or the absolute limit, whichever comes first.
+// a session ends after the idle limit or the absolute limit, whichever comes first.
 describe('a session expires by idle or absolute limit, whichever comes first', () => {
   it.each([
     // created (min ago, extra ms), last request (min ago, extra ms), expired

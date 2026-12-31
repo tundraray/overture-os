@@ -1,21 +1,12 @@
-// plugins / plugins - integration (real Postgres, the real AppModule over HTTP)
-// Design Doc: docs/features/plugins/design-plugins.md, KD-4 (release and rollback), KD-6 (who shares with whom), KD-7 (who leads),
-//   KD-9 (what a plugin's record may name), Tests, Security Considerations.
-// Test Type: Integration. What the visibility condition answers for each state of the rows is proven once, below HTTP, in
-//   `packages/db/test/plugins-visibility.int.e2e-spec.ts`; the pure rules of the release and the rollback in `src/library/plugin-rules.spec.ts`;
-//   who may give a plugin to whom in `src/library/audience-rules.spec.ts`. This file proves what only the service and the routes see: the
-//   50-record bound, that a rollback reaches a recipient's list, and the refusals of every lead action to the wrong user. That no route
-//   writes a record without an owner is a row of INT-1 in `custom-agents-library.int.e2e-spec.ts`.
-// Harness (apps/api/test/support/*): one `createTestApp()` per file, workers off (nothing runs a model), against the test database of
-//   `vitest.config.e2e.ts`; never the development database (CLAUDE.md, Tests).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   RecordDetailSchema,
   type RecordDetail,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { allowRole, removeRunRows } from './support/access';
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -133,7 +124,6 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
   it(
     'release: a plugin with 51 records is refused with 400 and no version is made (PLUGIN_RECORDS_MAX)',
     async () => {
-      // AC: design-plugins.md, plugin composition — at most 50 records; catches a release past the bound written as a version.
       const plugin = await createPlugin(harness.app, lead, pluginName('big'));
       const source = await skill(lead, 'Instruction');
       const member = await copyIntoPlugin(
@@ -181,9 +171,9 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
   );
 
   it(
-    'rollback: the recipient gets the previous release back, the next release takes the next number (KD-4)',
+    'rollback: the recipient gets the previous release back, the next release takes the next number',
     async () => {
-      // AC-12.1, AC-13.1, AC-14.1, AC-14.2. Catches: a list that serves the record's active version instead of the release's; a rollback that
+      // Catches: a list that serves the record's active version instead of the release's; a rollback that
       //   does not reach the recipient; a release after a rollback that reuses a number.
       const { plugin, member } = await givenPlugin();
       expect(plugin.version).toBe(2);
@@ -239,12 +229,14 @@ describe('plugins: release, rollback and the lead rights over HTTP', () => {
   );
 
   it(
-    'rights: every lead action from the wrong user is refused and changes nothing (NFR-02, AC-15.2, AC-16.1)',
+    'rights: every lead action from the wrong user is refused and changes nothing',
     async () => {
       // Catches: a recipient who edits, releases, rolls back, deletes or reshares a plugin he only holds; a user without the right who
-      //   creates a plugin; a lead without the admin right who gives a plugin to a role (the rule's other rows: audience-rules.spec.ts);
-      //   an owner without the admin right who gives his own record to a role (design-library KD-10); a plugin's agent that preloads the lead's personal skill, which recipients would then get
-      //   (FR-10, KD-9: 422 `skill_not_visible`); a user who turns on, reads or releases a plugin he cannot see (404, as a missing one).
+      //   creates a plugin; a lead without the admin right who gives a plugin to a role (the rule's other rows:
+      //   audience-rules.spec.ts);
+      //   an owner without the admin right who gives his own record to a role; a plugin's agent that preloads the lead's
+      //   personal skill, which recipients would then get
+      //   (422 `skill_not_visible`); a user who turns on, reads or releases a plugin he cannot see (404, as a missing one).
       const { plugin, member } = await givenPlugin();
       const personal = await skill(lead, 'Personal instruction');
       const memberNow = await getRecord(harness.app, lead, member.id);

@@ -1,23 +1,25 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import {
   AgentsProviders,
-  type ModelProviderAuditState,
   ModelProviderError,
+  type ModelProviderAuditState,
   type ProviderRegistryView,
 } from '@overture-os/agents';
 import {
+  ModelProviderErrorCode,
   type CreateModelProviderBody,
   type ModelProviderCheck,
-  ModelProviderErrorCode,
   type ModelProviderView,
   type ProviderModelsLoad,
   type UpdateModelProviderBody,
 } from '@overture-os/contracts';
 import { ModelsRepository } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 import { apiError } from '../common/api-error';
 
-/** HTTP status of each refusal of `AgentsProviders` (design-core.md of model-providers, Error handling). */
+/** HTTP status of each refusal of `AgentsProviders`. */
 const STATUS_OF: Record<ModelProviderErrorCode, number> = {
   MODEL_PROVIDER_NOT_FOUND: 404,
   MODEL_PROVIDER_NAME_TAKEN: 409,
@@ -37,7 +39,7 @@ async function providerAnswer<T>(operation: Promise<T>): Promise<T> {
   }
 }
 
-/** 409 `MODEL_PROVIDER_HAS_MODELS` with the number of the provider's catalogue models in `count` (AC-01.3). */
+/** 409 `MODEL_PROVIDER_HAS_MODELS` with the number of the provider's catalogue models in `count`. */
 function providerHasModels(name: string, count: number): HttpException {
   const code = ModelProviderErrorCode.MODEL_PROVIDER_HAS_MODELS;
   const answer = apiError(
@@ -65,7 +67,7 @@ function withCatalogModels(
 const MODEL_PROVIDER_OBJECT_TYPE = 'model_provider';
 
 /**
- * The `admin_change` record of a registry write, made after it (ADR-0014, ADR-0019): the before and after samples carry no
+ * The `admin_change` record of a registry write, made after it: the before and after samples carry no
  * key value — a set, replaced or removed key is the mark `changed` in `apiKey`, which `AuditLog` writes as
  * `secret_changed`.
  */
@@ -96,10 +98,9 @@ async function recordProviderChange(
 }
 
 /**
- * The model provider registry for an administrator (design-core.md of model-providers, Contract
- * Definitions). Every write goes through `AgentsProviders` and is audited after it as `admin_change` on
- * `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4` (DC-2). The provider's
- * catalogue models are read here from `ModelsRepository` (KD-1): the registry does not read the catalogue.
+ * The model provider registry for an administrator. Every write goes through `AgentsProviders` and is audited after it
+ * as `admin_change` on `model_provider`; no answer carries a key value, only `apiKeySet` and `apiKeyLast4`. The
+ * provider's catalogue models are read here from `ModelsRepository`: the registry does not read the catalogue.
  */
 @Injectable()
 export class ModelProvidersAdminService {
@@ -153,7 +154,7 @@ export class ModelProvidersAdminService {
     );
   }
 
-  /** 409 MODEL_PROVIDER_HAS_MODELS with `count` while the catalogue has its models (AC-01.3); 404. */
+  /** 409 MODEL_PROVIDER_HAS_MODELS with `count` while the catalogue has its models; 404. */
   async remove(actor: string, name: string): Promise<void> {
     const { length: catalogModels } = await this.catalogue.idsOfProviders([
       name,
@@ -167,15 +168,14 @@ export class ModelProvidersAdminService {
     });
   }
 
-  /** One request with the stored address and key, no model call (FR-15): no ledger row, no audit. 404. */
+  /** One request with the stored address and key, no model call: no ledger row, no audit. 404. */
   check(name: string): Promise<ModelProviderCheck> {
     return providerAnswer(this.providers.check(name));
   }
 
   /**
-   * The provider's model list with the stored address and key, each model marked `inCatalogue` (model-catalogue
-   * KD-2, Flow 1). Nothing is written, neither a row nor an audit entry; a refusal of the provider comes in
-   * `result`. 404 MODEL_PROVIDER_NOT_FOUND.
+   * The provider's model list with the stored address and key, each model marked `inCatalogue`. Nothing is written,
+   * neither a row nor an audit entry; a refusal of the provider comes in `result`. 404 MODEL_PROVIDER_NOT_FOUND.
    */
   async models(name: string): Promise<ProviderModelsLoad> {
     const load = await providerAnswer(this.providers.loadModels(name));

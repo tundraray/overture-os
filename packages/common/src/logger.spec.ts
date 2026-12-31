@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   createLogger,
   errorText,
@@ -9,7 +10,7 @@ import {
 } from './index';
 import { memorySink, type MemorySink } from './testing';
 
-// DC-11 / UC-9: the logger redacts, expands and truncates before both sinks.
+// the logger redacts, expands and truncates before both sinks.
 
 const SECRET = 'sk-live-123';
 

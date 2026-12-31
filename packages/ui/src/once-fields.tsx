@@ -1,7 +1,14 @@
 'use client';
+
 import { useId } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { Input } from './input';
+
+/**
+ * A 24-hour `HH:MM` typed as text: a native time field follows the browser's locale (AM/PM), not the interface's. The
+ * caller reads what was typed. `errorId` — the error line that names this field; absent while it has none.
+ */
 export function TimeInput({
   id,
   value,
@@ -13,7 +20,7 @@ export function TimeInput({
   onChange: (time: string) => void;
   errorId: string | undefined;
 }) {
-  const t = useTranslations('schedules.rule');
+  const t = useTranslations('tracker.rule');
   return (
     <Input
       id={id}
@@ -39,8 +46,8 @@ export type OnceFieldsProps = {
 };
 
 /**
- * «Date» and «Time» of the kind «Once» in one row (schedule-rule.md, «Только дата и время»): the schedule rule and the
- * dialog «Send later» take the same fields. An emptied date keeps the last value: the moment always has one.
+ * «Date» and «Time» of the kind «Once» in one row: a task's time and the dialog «Send later» take the same
+ * fields. An emptied date keeps the last value: the moment always has one.
  */
 export function OnceFields({
   value,
@@ -48,7 +55,7 @@ export function OnceFields({
   error,
   errorId,
 }: OnceFieldsProps) {
-  const t = useTranslations('schedules.rule');
+  const t = useTranslations('tracker.rule');
   const id = useId();
   return (
     <div className="flex flex-wrap items-end gap-x-4 gap-y-2">

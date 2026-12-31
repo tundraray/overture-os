@@ -1,4 +1,5 @@
 import { asc, eq, inArray } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { modelProviders } from '../schema';
 
@@ -23,8 +24,8 @@ export interface ModelProviderChange {
 }
 
 /**
- * Drizzle queries of `model_providers` (ADR-0019): the registry is
- * read from the database on every use, without a cache (KD-1). No method opens a transaction or calls out
+ * Drizzle queries of `model_providers`: the registry is
+ * read from the database on every use, without a cache. No method opens a transaction or calls out
  * of the process.
  */
 export class ModelProvidersRepository {

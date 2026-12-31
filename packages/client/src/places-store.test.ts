@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import { createShellStatusStore } from './shell-status-store';
-import { threadsApiClient } from './threads-api-client';
+
 import { createPlacesStore, type OperationNotifier } from './places-store';
+import { createShellStatusStore } from './shell-status-store';
 import { server } from './test-setup';
+import { threadsApiClient } from './threads-api-client';
 
 const API = 'http://api.test';
 const logger = { info: () => {}, warn: () => {}, error: () => {} };

@@ -1,14 +1,17 @@
+import { describe, expect, it } from 'vitest';
+
 import type { McpToolSettings } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
-import type { ToolAccess } from '../access-gate';
+
+import type { ToolAccess } from '../shared/access-gate';
+
 import {
-  type ListedMcpTool,
-  type McpTool,
   mcpAppCallVerdict,
   newToolsAfterRefresh,
   storedMcpTools,
   toMcpTool,
+  type ListedMcpTool,
+  type McpTool,
 } from './mcp-tool';
 
 // Catches: the server's mark winning over the admin's correction, a tool without a mark not read as changing, a
@@ -243,7 +246,7 @@ describe('newToolsAfterRefresh', () => {
   });
 });
 
-// chat-forms AC-05.4, KD-6: a widget calls only a tool of its own server that the user may use as in the turn's list.
+// a widget calls only a tool of its own server that the user may use as in the turn's list.
 // Catches: a tool of another server, one the admin switched off, a switched-off server or a disabled user let through.
 describe('mcpAppCallVerdict', () => {
   /** The `tracker` server with a reading `read` and a reading `off` the admin switched off. */

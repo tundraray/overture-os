@@ -1,19 +1,6 @@
-// agent-platform / chat - the former conversation routes over the root sessions
-// Design Doc: docs/features/agent-platform/design-chat.md (v1.2), Contract Definitions (the former list, create,
-// rename and delete keep their routes and shapes); AC-14.3 (list, rename, delete).
-// Rewritten from the Mastra-based `threads.e2e-spec.ts` (work plan T6.4): the data is created through the API
-// (`POST /threads` and the first message, which creates the conversation; `PATCH /threads/:id`) one request after
-// another, so the rows get their own `updatedAt`.
-// Proven elsewhere: isolation of the owners (INT-4 of `agent-platform-chat.int.e2e-spec.ts`); the move to the top on a send and a
-// deleted conversation, gone from the list and 404 on every route (INT-3 A of that file); the cursor's shapes
-// (`thread-cursor.spec.ts`).
-//
-// Harness: one `createTestApp()` per file (no runtime workers: a first message only creates the root, nothing
-// answers it), the run's default chat model and role of `conversationsSetup`, real Postgres
-// (`pnpm db:up`), real session check; every case uses its own user (`createUser` of support/session.ts), so rows of one case never meet
-// another's. Response bodies are parsed with the `@overture-os/contracts` schemas.
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AdminUserDetailSchema,
   DEEP_AGENT_TASK_TYPE,
@@ -23,21 +10,21 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+
 import { removeRunRows } from './support/access';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
-  type ConversationsSetup,
   conversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import {
   apiRequest,
   createUser,
   seedSuperAdmin,
-  type Session,
   signInWithPassword,
+  type Session,
 } from './support/session';
 
 /** Creating 120 conversations one by one plus a page walk exceeds the default 5 s. */
@@ -102,8 +89,8 @@ async function createConversations(
 }
 
 /**
- * The root of the conversation answered and waits for the next message (improvements design-server.md, «How the
- * conversation state works»): an answer without calls at seq 2, written as the step would, since no worker runs here.
+ * The root of the conversation answered and waits for the next message: an answer without calls at seq 2, written as
+ * the step would, since no worker runs here.
  */
 async function answerAndWait(rootId: string): Promise<void> {
   await entryAndWait(rootId, 'model_answer', {
@@ -171,11 +158,11 @@ async function openSubagentCard(
 function listOrder(summaries: readonly ThreadSummary[]): string[] {
   return summaries
     .toSorted((a, b) =>
-      a.updatedAt !== b.updatedAt
-        ? a.updatedAt < b.updatedAt
+      a.updatedAt === b.updatedAt
+        ? a.id < b.id
           ? 1
           : -1
-        : a.id < b.id
+        : a.updatedAt < b.updatedAt
           ? 1
           : -1,
     )
@@ -211,9 +198,6 @@ describe('agent-platform / chat - the former conversation routes over the root s
   // GET /threads - pages, cursor, owner header
   // ---------------------------------------------------------------------------------------------------------------
   describe('GET /threads', () => {
-    // AC-14.3 (list), former AC-13.2a: a delete and a rename between pages 2 and 3.
-    // Catches: a positional (offset) cursor that skips a conversation after a delete, or a renamed (raised) conversation
-    //   returned again on a later page of the same walk.
     it(
       'continues after the cursor when a page-1 conversation is deleted and a page-5 one is renamed to the top between pages 2 and 3',
       async () => {
@@ -253,7 +237,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
       BULK_TEST_TIMEOUT_MS,
     );
 
-    // improvements UC-11 (AC-06.1, AC-06.2, NFR-02): the page's facts reach `state`, a mark from another session of
+    // the page's facts reach `state`, a mark from another session of
     // the same user clears it, and another user can neither mark nor see the mark. The order of the states and
     // a read failure are rows of the `conversationState` table test (chat-status.spec.ts).
     // Catches: facts read for the wrong conversation or not read at all, a subagent's card shown as plain work, a mark
@@ -341,11 +325,11 @@ describe('agent-platform / chat - the former conversation routes over the root s
   // ---------------------------------------------------------------------------------------------------------------
   // GET /threads?filter=attention and PUT /threads/seen - the notification centre
   // ---------------------------------------------------------------------------------------------------------------
-  // attention-push design-notification-centre.md UC-1 (AC-10.1, AC-10.2, AC-10.4, AC-12.1, AC-12.2, DC-2, DC-6) and
-  // UC-E1 (NFR-05, DC-8). Isolation: the second user is the super administrator with no conversations of his own,
+  // UC-E1. Isolation: the second user is the super administrator with no conversations of his own,
   // so his rights give no bypass. The order inside one group and the state rule are the unit tables of
   // `attention-page.spec.ts` and `chat-status.spec.ts`; here one conversation per group proves the wiring.
-  // Catches: (1) a group missing, out of order, or a working / read conversation listed; an archived or pinned conversation
+  // Catches: (1) a group missing, out of order, or a working / read conversation listed; an archived or pinned
+  // conversation
   //   left out of the centre; `counts` counted on the page instead of every group, or `pinned` / `sections` sent with the
   //   filter; (2) mark-all that leaves a new answer or a failure (archived or pinned included) unread, or touches a
   //   conversation waiting for the user; (3) the centre read or mark-all without the owner condition: the super
@@ -404,7 +388,7 @@ describe('agent-platform / chat - the former conversation routes over the root s
     expect((await superAdmin.raw('put', '/threads/seen')).status).toBe(204);
     expect(await centre(anna)).toEqual(before);
 
-    // UC-1: Anna's mark-all leaves only the conversation waiting for her; the pinned failure is read in the list too.
+    // Anna's mark-all leaves only the conversation waiting for her; the pinned failure is read in the list too.
     expect((await anna.raw('put', '/threads/seen')).status).toBe(204);
     const after = await centre(anna);
     expect([rowsOf(after), after.counts]).toEqual([

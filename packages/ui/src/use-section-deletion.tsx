@@ -8,8 +8,10 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { ConfirmDialog } from './confirm-dialog';
+
 import type { ListPlaceActions, ThreadGroup } from '@overture-os/client';
+
+import { ConfirmDialog } from './confirm-dialog';
 import { linkOfRow, THREAD_LINK_SELECTOR } from './history-focus';
 import { SECTION_ACTIONS_ATTRIBUTE } from './section-header';
 
@@ -31,7 +33,7 @@ function sectionActionsOf(
 /** The stops of the list in focus order that the section deletion's focus may land on. */
 const LIST_STOP_SELECTOR = `${THREAD_LINK_SELECTOR}, [${SECTION_ACTIONS_ATTRIBUTE}]`;
 
-/** A section asked to be deleted, and where focus goes once the MC-4 dialog closes. */
+/** A section asked to be deleted, and where focus goes once the confirmation dialog closes. */
 type SectionDeletion = {
   section: { id: string; name: string };
   /** The conversation first in the section: its link in the date groups takes focus after the deletion. */
@@ -47,7 +49,7 @@ type SectionDeletionInput = {
 };
 
 /**
- * MC-4: a section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
+ * A section's deletion — the request from its menu, the confirmation dialog and where focus goes once the
  * dialog closes. Returns the request and the dialog to render.
  */
 export function useSectionDeletion({
@@ -109,7 +111,7 @@ export function useSectionDeletion({
           name: sectionDeletion.section.name,
         })}
         confirmLabel={t('section.deleteConfirm')}
-        // The store reports a refusal itself (MC-6) and never rejects: the dialog closes either way.
+        // The store reports a refusal itself and never rejects: the dialog closes either way.
         onConfirm={async () => {
           const deleted = await deleteSection(sectionDeletion.section.id);
           sectionDeletionRef.current = { ...sectionDeletion, deleted };

@@ -1,11 +1,11 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { FolderInputIcon, FolderMinusIcon, FolderPlusIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
-import { useMediaQuery } from './use-media-query';
+
 import {
-  MENU_ROW,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -13,9 +13,11 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  MENU_ROW,
 } from './dropdown-menu';
+import { useMediaQuery } from './use-media-query';
 
-/** The row's place in the list and what its menu does with it (history-organisation HO-03). */
+/** The row's place in the list and what its menu does with it. */
 export type RowPlace = {
   pinned: boolean;
   /** The section the conversation lies in; `null` — pinned or in the date groups. */
@@ -29,8 +31,8 @@ export type RowPlace = {
 };
 
 /**
- * HO-03 "Move to section": the sections in their order with the current one checked, then under a line "New section"
- * and, for a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
+ * "Move to section": the sections in their order with the current one checked, then under a line "New section" and, for
+ * a conversation in a section, "Remove from section". Opens like "Notifications" beside the menu from 640 px.
  */
 export function MoveToSectionMenu({
   place,

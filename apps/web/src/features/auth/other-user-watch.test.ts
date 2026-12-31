@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
+
 import { watchOtherUser } from './other-user-watch';
 
 const stops: (() => void)[] = [];

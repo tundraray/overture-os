@@ -1,6 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { ThreadSummarySchema } from '@overture-os/contracts';
+import { currentUser } from '@overture-os/contracts/testing';
 import {
   createShellServices,
   formats,
@@ -8,8 +11,7 @@ import {
   useAttentionNotifications,
   type AttentionNotificationsInput,
 } from '@overture-os/ui';
-import { ThreadSummarySchema } from '@overture-os/contracts';
-import { currentUser } from '@overture-os/contracts/testing';
+
 import { DesktopAppPlatform } from './app-platform';
 import { logger } from './logger';
 import { createNotificationsStore } from './notifications';

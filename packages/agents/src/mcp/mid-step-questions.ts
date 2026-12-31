@@ -1,19 +1,19 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
-  type RuntimeTreeSignal,
   RuntimeTreeSignalSchema,
+  type RuntimeTreeSignal,
 } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import {
   Dispatcher,
   isFinished,
-  type Task,
   TaskControl,
+  type Task,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { ConversationNews } from '../session/conversation-news';
-import { signalConversation } from '../session/conversation-signal';
+import { ConversationNews, signalConversation } from '../session';
 
 /** The call a card asks the user about in the middle of a step, as every card of it names it. */
 export interface AskedCall {

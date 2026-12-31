@@ -1,6 +1,5 @@
 'use client';
 
-import { SCHEDULES_PATH, threadPath } from '@overture-os/contracts';
 import {
   ConciergeBellIcon,
   MessagesSquareIcon,
@@ -17,36 +16,37 @@ import {
   parseShellRoute,
   shownState,
   spacePath,
-  trackerPath,
   type NamedAssistant,
 } from '@overture-os/client';
-import { RAIL_BUTTON, SidebarToggle, useSidebar } from '../../sidebar';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+import { threadPath, TRACKER_PATH } from '@overture-os/contracts';
+
 import { useAppPath, useLogger } from '../../app-platform';
 import { ConversationStateMark } from '../../conversation-state';
 import { focusShellTarget } from '../../focus';
-import { ShellLink } from '../../shell-link';
-import { useShortcutLabel } from './use-global-shortcuts';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
 import { useAssistant } from '../../lib/shell/use-assistant';
+import { ShellLink } from '../../shell-link';
+import { RAIL_BUTTON, SidebarToggle, useSidebar } from '../../sidebar';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../tooltip';
+
 import { NotificationBell } from './notification-bell';
+import { sectionOf, SECTIONS } from './section-list';
+import { useShortcutLabel } from './use-global-shortcuts';
 import { UserMenu } from './user-menu';
 import { WhatsNewButton } from './whats-new';
-import { SECTIONS, sectionOf } from './section-list';
 
-/** `id` of SB-01, the card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
+/** `id` of the sidebar card the rail's "Sidebar" button controls (rendered expanded and collapsed). */
 export const SIDEBAR_ID = 'shell-sidebar';
 
 /** The sections in the rail's order, each with the address of its list. */
 const RAIL_SECTIONS = [
-  { section: SECTIONS.tasks, href: trackerPath() },
+  { section: SECTIONS.tasks, href: TRACKER_PATH },
   { section: SECTIONS.library, href: LIBRARY_PATH },
   { section: SECTIONS.space, href: spacePath() },
-  { section: SECTIONS.schedules, href: SCHEDULES_PATH },
 ];
 
-/** Hover shows the name after 300 ms; focus shows it at once (design system, rail-button). */
+/** Hover shows the name after 300 ms; focus shows it at once. */
 const TOOLTIP_DELAY_MS = 300;
 
 type NavRailProps = {
@@ -55,10 +55,10 @@ type NavRailProps = {
 };
 
 /**
- * RL-01: the rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row
- * cell with the sidebar toggle HD-02 (not in the drawer: there "Menu" in the header opens it); below, the assistant,
- * the sections RL-02, the admin panel RL-03 while the user has the right (nothing, no room kept, while it is unknown), and at
- * the bottom the bell, "What's new" WN-01 and the avatar RL-04 that opens the user menu SB-11.
+ * The rail on the frame left of the sidebar card, and the left column of the drawer. On top, the chrome-row cell with
+ * the sidebar toggle (not in the drawer: there "Menu" in the header opens it); below, the assistant, the sections, the
+ * admin panel while the user has the right (nothing, no room kept, while it is unknown), and at the bottom the bell,
+ * "What's new" and the avatar that opens the user menu.
  */
 export function NavRail({ onMobilePick }: NavRailProps) {
   const logger = useLogger();
@@ -71,7 +71,7 @@ export function NavRail({ onMobilePick }: NavRailProps) {
     assistant !== null &&
     route.kind === 'chat' &&
     route.threadId === assistant.threadId;
-  // As a thread link (UXRD 7.4): a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
+  // As a thread link: a pick from the drawer focuses the page h1; a fine pointer leaves focus be.
   const onPick = isMobile
     ? (): void => {
         onMobilePick();
@@ -139,7 +139,7 @@ export function NavRail({ onMobilePick }: NavRailProps) {
           </div>
         )}
         <div className="mt-auto flex flex-col items-center gap-1.5">
-          {/* Below 768 px the bell stands in the header, not on the shelf (attention-push AP-08). */}
+          {/* Below 768 px the bell stands in the header, not on the shelf. */}
           {!isMobile && (
             <NotificationBell
               variant="rail"
@@ -215,7 +215,7 @@ function AssistantLink({
   );
 }
 
-/** RL-02 / RL-03: a link with its name in a tooltip to the right. */
+/** A link with its name in a tooltip to the right. */
 function RailLink({
   href,
   label,

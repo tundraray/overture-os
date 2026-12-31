@@ -1,8 +1,11 @@
 import { join, resolve } from 'node:path';
+import { expect, it } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import type { CliPermission } from '@overture-os/contracts';
-import { expect, it } from 'vitest';
+
 import type { CliReply } from '../adapter';
+
 import { openRequests } from './requests';
 import { openTranslator } from './translator';
 

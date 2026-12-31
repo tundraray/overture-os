@@ -2,31 +2,31 @@ import { randomUUID } from 'node:crypto';
 
 import {
   AgentContentSchema,
-  type AgentVersion,
   DeepAgentContentSchema,
-  ModelProviderKindSchema,
   McpErrorCode,
-  type McpServerMode,
-  type ModelProviderState,
+  modelProvider,
+  ModelProviderKindSchema,
   RecordKindSchema,
-  type StartableBody,
+  type AgentVersion,
+  type ChatCatalogModel,
+  type McpServerMode,
+  type ModelPrice,
+  type ModelProviderState,
+  type ProviderReadiness,
+  type ReasoningLevel,
   type RefusalDetail,
+  type StartableBody,
   type ToolCallState,
   type ToolOutcome,
   type ToolRefusalReason,
-  type ReasoningLevel,
-  type ChatCatalogModel,
-  type ModelPrice,
-  modelProvider,
-  type ProviderReadiness,
 } from '@overture-os/contracts';
 import {
   agents,
   AgentsRepository,
   agentVersions,
+  Db,
   MessagesRepository,
   type Database,
-  Db,
 } from '@overture-os/db';
 import {
   FIXTURE_SHARED_TOKEN,
@@ -37,47 +37,39 @@ import type { CallUsage } from '@overture-os/runtime';
 
 import {
   CATALOGUE_HEADINGS,
+  COMPACTION_REQUEST,
+  LEADING_SENT_LINE,
+  MODE_HEADINGS,
   serverToolsHeading,
   UNAVAILABLE_HEADING,
-} from './agent/step/catalogue-sections';
-import { COMPACTION_REQUEST } from './agent/step/compaction-step';
-import { MODE_HEADINGS } from './agent/step/mode-sections';
-import { LEADING_SENT_LINE } from './agent/step/turn-context';
-import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './access-gate';
-import type { EmbeddingClient } from './model/embeddings/embedding-client';
+} from './agent';
+import { McpError, type McpRegistry, type McpServerWrite } from './mcp';
 import {
   OPENED_RESULT_HEADING,
-  SUMMARY_HEADING,
-} from './model/provider-messages';
-import { foldCalls } from './session/call-state';
-import type { VectorStore } from './tools/memory/vector-store';
-import { LOAD_TOOLS_TOOL } from './tools/load-tools';
-import type { McpRegistry } from './mcp/mcp-registry';
-import { McpError } from './mcp/mcp-errors';
-import type { McpServerWrite } from './mcp/mcp-registry';
-import { History } from './session/history';
-import type { EmbeddingInputType } from './model/providers/adapters';
-import {
-  type AgentsProviders,
   readyConnectionOf,
-} from './model/providers/provider-registry';
-import { cliExecutorOf } from './start/cli-start';
+  SUMMARY_HEADING,
+  type AgentsProviders,
+  type AgentToolCall,
+  type AgentTurnCall,
+  type AgentTurnGeneration,
+  type AgentTurnMessage,
+  type AgentTurnModelClient,
+  type EmbeddingClient,
+  type EmbeddingInputType,
+  type StreamTurnOptions,
+} from './model';
+import { foldCalls, History } from './session';
+import type { AccessGate, EmbeddingVerdict, ModelVerdict } from './shared';
 import {
-  type RecordLibrary,
+  cliExecutorOf,
   type RecordHeader,
+  type RecordLibrary,
   type ResolvedAgent,
-} from './start/record-library';
-import type {
-  AgentToolCall,
-  AgentTurnCall,
-  AgentTurnGeneration,
-  AgentTurnMessage,
-  AgentTurnModelClient,
-  StreamTurnOptions,
-} from './model/mastra-turn';
+} from './start';
+import { LOAD_TOOLS_TOOL, type VectorStore } from './tools';
 
 /**
- * The scripted model of the integration tests (ADR-0004: a test double of the package's contract,
+ * The scripted model of the integration tests (a test double of the package's contract,
  * `@overture-os/agents/testing`): an `AgentTurnModelClient` behind `AGENT_TURN_CLIENT`, so it stands
  * INSIDE `ModelClient`, below its ledger write — the token ledger, the text parts with
  * their offsets and the provider messages are the package's own. A script is a list of replies of one
@@ -179,7 +171,7 @@ export interface ScriptedAnswer {
   readonly latch?: Latch;
   /** Waited on after the text parts streamed, so a step is held with its text already in the feed. */
   readonly latchAfterText?: Latch;
-  /** The answer ends at the output length limit: the double reports `finishReason: 'length'` (KD-3). */
+  /** The answer ends at the output length limit: the double reports `finishReason: 'length'`. */
   readonly cutOff?: true;
 }
 
@@ -193,7 +185,7 @@ export interface ScriptedModelError {
   readonly statusCode: number;
   /** Each failing call waits on it first, so a test decides when the agent fails. */
   readonly latch?: Latch;
-  /** The provider's response body, as the adapter rules read it (a context overflow, runtime-fixes KD-4). */
+  /** The provider's response body, as the adapter rules read it (a context overflow). */
   readonly body?: string;
 }
 
@@ -224,7 +216,7 @@ export type ScriptedReply =
 export interface RecordedModelCall {
   readonly agentName: string;
   readonly model: string;
-  /** The reasoning level the request goes with (turn-context KD-3). */
+  /** The reasoning level the request goes with. */
   readonly reasoning: ReasoningLevel;
   /** The system text exactly as the provider would get it: the start of the conversation's requests. */
   readonly instructions: string;
@@ -541,7 +533,7 @@ export interface RecordedEmbeddingCall {
 }
 
 /**
- * The embeddings seam double (ADR-0004), behind `EMBEDDING_CLIENT`: it stands below the service,
+ * The embeddings seam double, behind `EMBEDDING_CLIENT`: it stands below the service,
  * so the batches, ledger rows and checks are the package's own. The switches are read on every call.
  */
 export interface ScriptedEmbeddings {
@@ -731,11 +723,11 @@ export function typedText(
 
 export { LOAD_TOOLS_TOOL };
 
-/** The request a compaction call ends with and the platform's line before a summary (context-compaction KD-4). */
+/** The request a compaction call ends with and the platform's line before a summary. */
 export { COMPACTION_REQUEST, SUMMARY_HEADING };
 
 /**
- * A scripted compaction summary under the six headings (context-compaction KD-4), `done` under `Done` and `None.`
+ * A scripted compaction summary under the six headings, `done` under `Done` and `None.`
  * under the rest: the step takes it and stores it unchanged.
  */
 export function scriptedSummary(done: string): string {
@@ -763,10 +755,10 @@ function toldLists(
 ): Map<string, string[]> {
   const lines = toldState(call).split('\n');
   const lists = new Map<string, string[]>();
-  lines.forEach((line, index) => {
+  for (const [index, line] of lines.entries()) {
     const gone = GONE_LINE.exec(line)?.[1];
     if (gone !== undefined) lists.delete(gone);
-    if (lines[index + 1]?.startsWith('<data ') !== true) return;
+    if (!lines[index + 1]?.startsWith('<data ')) continue;
     const end = lines.indexOf('</data>', index);
     lists.set(
       line,
@@ -775,7 +767,7 @@ function toldLists(
         .filter((item) => item.startsWith('- '))
         .map((item) => item.slice(2)),
     );
-  });
+  }
   return lists;
 }
 
@@ -867,15 +859,15 @@ export interface AccessGateDoubleOptions {
   readonly ownerModelRefusals?: Readonly<
     Record<string, Readonly<Record<string, ModelRefusal>>>
   >;
-  /** Models with the reasoning levels `low`, `medium`, `high` in the catalogue (model-catalogue KD-1); none by default. */
+  /** Models with the reasoning levels `low`, `medium`, `high` in the catalogue; none by default. */
   readonly reasoningModels?: readonly string[];
-  /** Models the catalogue marks as seeing images (conversation-files KD-4); none by default. */
+  /** Models the catalogue marks as seeing images; none by default. */
   readonly visionModels?: readonly string[];
   /** The default chat model; `null` (no model chosen) by default. */
   readonly defaultChatModel?: string | null;
   /**
-   * `{ <model>: <limits> }`: the context window and the longest answer an allowed verdict on the model carries
-   * (context-compaction KD-3); a model not listed has neither. Read on every question, so a test may change them
+   * `{ <model>: <limits> }`: the context window and the longest answer an allowed verdict on the model carries; a
+   * model not listed has neither. Read on every question, so a test may change them
    * mid-run.
    */
   readonly contextLimits?: Readonly<
@@ -898,7 +890,7 @@ type AllowedVerdict = Extract<ModelVerdict, { readonly kind: 'allowed' }>;
 const EVERY_OWNER = '*';
 
 /**
- * An `AccessGate` for the package's tests (ADR-0004: a double of the package's own contract): rights by
+ * An `AccessGate` for the package's tests (a double of the package's own contract): rights by
  * server from a table, prices from literals, no database. `apps/api` implements the real one over its tables.
  */
 export function createAccessGateDouble(
@@ -994,7 +986,7 @@ export function createAccessGateDouble(
 const DOUBLE_PROVIDER_KEY = 'test-provider-key';
 
 /**
- * The provider registry as `ModelClient` and the start read it (ADR-0004: a double of the package's own
+ * The provider registry as `ModelClient` and the start read it (a double of the package's own
  * contract), without a database. `states` names the registered providers and the state of each; any other
  * name is `missing`. A provider named after a kind (`anthropic`, `gemini`, `openai_compatible`) is of that
  * kind, any other is `anthropic`. Read on every call, so a test may change a state mid-run.
@@ -1041,7 +1033,7 @@ export type LibraryDoubleRecord = StartableBody & {
   readonly everyone?: boolean;
   /** Users besides the owner who see it. */
   readonly viewers?: readonly string[];
-  /** The record has holders (AC-18.5). */
+  /** The record has holders. */
   readonly shared?: boolean;
   readonly offerInChat?: boolean;
   readonly builtinKey?: string | null;
@@ -1055,7 +1047,7 @@ export interface LibraryDoubleEdit {
 }
 
 /**
- * The `RecordLibrary` double (ADR-0004; data-model design-agents.md, the `RecordLibrary` port): records and
+ * The `RecordLibrary` double (the `RecordLibrary` port): records and
  * their versions in memory, and the changes an author or an admin makes while runs go on. A record is visible
  * to its owner always, to others while they are its audience. A
  * version is never dropped: a removed record's conversations still read theirs.
@@ -1397,7 +1389,7 @@ export async function toolCallRowsOf(
 }
 
 /**
- * MCP servers of the tests in the registry (design-mcp-connect.md, KD-7). The tests run on the developer's
+ * MCP servers of the tests in the registry. The tests run on the developer's
  * database, whose registry holds the developer's own `logs`, `backoffice` and `tracker` (`seed:mcp`), so a
  * test never registers those names: every server of a test run is `<source>-t<runId>` (`runName` of the
  * suite's `mcp-servers.ts`), and the suite's global setup deletes the run's servers in its teardown.

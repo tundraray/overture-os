@@ -1,19 +1,21 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+
 import {
   done,
-  type InCommitAgentTool,
   ToolRegistry,
+  type InCommitAgentTool,
 } from '@overture-os/agents';
 import {
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   INSTRUCTIONS_MAX_LENGTH,
   SET_PERSONAL_INSTRUCTIONS_TOOL,
-  type SetPersonalInstructionsArgs,
   SetPersonalInstructionsArgsSchema,
+  type SetPersonalInstructionsArgs,
 } from '@overture-os/contracts';
+
 import { UsersService } from '../../identity/users/users.service';
 
-/** What the model reads of the tool (agent-guidance AC-04.7). */
+/** What the model reads of the tool. */
 const DESCRIPTION = [
   'Replace the personal instruction of the user you talk to: the text every agent working for them gets.',
   'Its current text stands after the line "Instructions from the user you work for:", in the newest platform message that has it, or else in your system prompt; without that line, or when a newer platform message says it is no longer in effect, it is empty.',
@@ -26,7 +28,7 @@ const DESCRIPTION = [
  * the card `identity.instructions` shows `{text}`, which the user may edit. On his approval the step sends the
  * call with the arguments of the decision, and the tool writes that text into the caller's own row — no argument
  * names a user. Neither the result nor the log carries the text, only its length; in a
- * schedule's run the call rule refuses it `unattended` before the card.
+ * task's run at its time the call rule refuses it `unattended` before the card.
  */
 @Injectable()
 export class PersonalInstructionsTool implements OnModuleInit {

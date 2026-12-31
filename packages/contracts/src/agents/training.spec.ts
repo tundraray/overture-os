@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type AttemptOutcome, costSaving } from './training';
+
+import { costSaving, type AttemptOutcome } from './training';
 
 type Side = AttemptOutcome['attempt'];
 

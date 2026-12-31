@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, renderHook } from '../../test-support';
+
 import {
   ShellActionsContext,
   type ShellActions,
 } from '../../lib/shell/shell-actions';
 import { SidebarProvider } from '../../sidebar';
+import { fireEvent, renderHook } from '../../test-support';
+
 import { useGlobalShortcuts } from './use-global-shortcuts';
 
 const newChat = vi.fn();
@@ -22,8 +24,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('useGlobalShortcuts — Ctrl/⌘+Shift+O wiring (AC-22.1)', () => {
-  it('opens a new chat and takes the key from the browser; inside SB-08 it does neither', () => {
+describe('useGlobalShortcuts — Ctrl/⌘+Shift+O wiring', () => {
+  it('opens a new chat and takes the key from the browser; inside a rename field it does neither', () => {
     renderHook(() => useGlobalShortcuts(), { wrapper });
     const composer = document.body.appendChild(
       document.createElement('textarea'),
@@ -49,8 +51,6 @@ describe('useGlobalShortcuts — Ctrl/⌘+Shift+O wiring (AC-22.1)', () => {
   });
 });
 
-// chat-elements EL-10, DD §Risks (Ctrl/⌘+F): red when the browser's own find is taken off a conversation's screen, or
-// left to the browser on one.
 describe('useGlobalShortcuts — Ctrl/⌘+F', () => {
   it.each([
     { where: 'a conversation', opens: true, prevented: true },

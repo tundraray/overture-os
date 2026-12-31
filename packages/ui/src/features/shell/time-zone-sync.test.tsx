@@ -1,13 +1,16 @@
 import { http, HttpResponse } from 'msw';
 import { IntlProvider } from 'use-intl';
 import { expect, it } from 'vitest';
+
 import { createCurrentUserStore } from '@overture-os/client';
 import { currentUser } from '@overture-os/contracts/testing';
+
 import { render, server, waitFor } from '../../test-support';
 import { silentLogger } from '../../testing/app-platform';
+
 import { TimeZoneSync } from './time-zone-sync';
 
-// Catches: after the computer's zone changes under an open window, the agent and new schedules keep the old one.
+// Catches: after the computer's zone changes under an open window, the agent and new tasks keep the old one.
 // A save lost with the connection would leave the old zone until the window is opened again.
 it('a zone that changed after the user was read reaches the server, each zone once, a failed save again on reconnection', async () => {
   const sent: unknown[] = [];

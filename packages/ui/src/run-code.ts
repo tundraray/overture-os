@@ -8,19 +8,20 @@ import {
   TryScriptArgsSchema,
   type RunCodeArgs,
 } from '@overture-os/contracts';
+
 import { builtinToolLabels, type ToolLabels } from './tool-labels';
 import { valueRows, type ValueRow } from './value-row-format';
 
-/** The run's end when the script returned nothing (code-execution UXRD, KD-5). */
+/** The run's end when the script returned nothing. */
 export const NO_RUN_VALUE = '—';
 
 /** A code run as the tool-call block and the decision card show it. */
 export type RunCodeView = {
   /** The second header line: a `run_code` description or the draft's name; null for a saved script. */
   description: string | null;
-  /** The arguments in the order of the tool's fields, not of the model's keys (KD-2). */
+  /** The arguments in the order of the tool's fields, not of the model's keys. */
   rows: ValueRow[];
-  /** The last row: the code behind "Show script" (KD-1); absent for a saved script the view does not know. */
+  /** The last row: the code behind "Show script"; absent for a saved script the view does not know. */
   script?: { label: string; text: string };
 };
 
@@ -32,8 +33,8 @@ type CodeRunCall = {
 };
 
 /**
- * A code run — `run_code`, `try_script` or a saved script — as rows; the labels (MC-2) are the catalogue's, a
- * saved script's those of `try_script`, and the class reads in words (MC-3) from the `agents` messages. Null
+ * A code run — `run_code`, `try_script` or a saved script — as rows; the labels are the catalogue's, a
+ * saved script's those of `try_script`, and the class reads in words from the `agents` messages. Null
  * for any other call and when the arguments do not parse: they are then ordinary rows.
  */
 export function runCodeView(

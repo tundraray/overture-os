@@ -27,7 +27,7 @@ const NETWORK_ERRORS = new Set([
 const DRIVER_CONNECTION_ERROR =
   /^(?:Connection terminated|timeout exceeded when trying to connect|Client has encountered a connection error|Client was closed)/;
 
-/** Repeats of a transaction after a deadlock; the next deadlock is thrown (KD-7). */
+/** Repeats of a transaction after a deadlock; the next deadlock is thrown. */
 const DEADLOCK_RETRIES = 3;
 
 /** The SQLSTATE of the error or of a cause of it (drizzle wraps the driver's error); `undefined` — none. */
@@ -53,7 +53,7 @@ function isDriverConnectionError(error: unknown): boolean {
  * Whether after this error the transaction cannot go on and must be repeated whole: a deadlock or
  * another transaction rollback (class `40`), a failed transaction (`25P02`) or a lost connection
  * (class `08`, `57P01`–`57P03`, an error of the driver itself), or a server out of resources (class `53`,
- * such as too many connections). A savepoint never swallows such an error (KD-6, KD-7).
+ * such as too many connections). A savepoint never swallows such an error.
  */
 export function mustRetryTransaction(error: unknown): boolean {
   // First: `EPIPE` has the form of a SQLSTATE.
@@ -80,7 +80,7 @@ export interface TxRetryOptions {
 }
 
 /**
- * Runs `fn` in a transaction of an engine operation (KD-7). Inside a transaction open here `fn`
+ * Runs `fn` in a transaction of an engine operation. Inside a transaction open here `fn`
  * joins it and nothing is caught: the caller's transaction rolls back whole and the caller decides.
  * Otherwise the operation opened the transaction itself and repeats it after a deadlock up to
  * {@link DEADLOCK_RETRIES} times, logging each repeat; any other error, and the next deadlock, is

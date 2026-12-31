@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+
+import { formatModel, isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   GrantInvalidReasonSchema,
@@ -11,12 +13,11 @@ import {
   type GrantEffect,
 } from '@overture-os/contracts';
 
-import { formatModel, isApiRequestError } from '@overture-os/client';
 import { fieldErrorText } from './form-rules';
-import type { ErrorsTranslator } from './translators';
-import { failedText } from './server-text';
 import { hasMessage } from './has-message';
+import { failedText } from './server-text';
 import { enErrors as errorMessages } from './translations';
+import type { ErrorsTranslator } from './translators';
 
 /** A field of a panel form that a refusal can name. */
 export type AdminFieldTarget =
@@ -34,7 +35,7 @@ export type AdminErrorText =
 export type AdminErrorContext = {
   /** The effect of the grant being added: `GRANT_EXISTS` names a permission or a block by it. */
   grantEffect?: GrantEffect;
-  /** The form's phrase around a failed server check (MC-29): "Couldn't register" or "Couldn't save". */
+  /** The form's phrase around a failed server check: "Couldn't register" or "Couldn't save". */
   checkFailed?: 'register' | 'save';
   /** The model provider the form saves or adds a model of: "the {provider} provider is gone" names it. */
   providerName?: string;
@@ -80,10 +81,9 @@ const FIELD_OF_CODE: Readonly<Partial<Record<string, AdminFieldTarget>>> = {
 const form = (text: ReactNode): AdminErrorText => ({ target: 'form', text });
 
 /**
- * design-admin.md, C3 · web and Error handling: a refused panel request as the UXRD text at its field or
- * form, in the page's language. `null` for `ADMIN_REQUIRED` — the shared 403 handler takes the screen away,
- * the form shows nothing. A code or reason without a message reads "Couldn't save: {reason}" with the
- * server's own text marked English.
+ * A refused panel request as the panel's own message at its field or form, in the page's language. `null` for
+ * `ADMIN_REQUIRED` — the shared 403 handler takes the screen away, the form shows nothing. A code or reason without a
+ * message reads "Couldn't save: {reason}" with the server's own text marked English.
  */
 export function describeAdminError(
   t: ErrorsTranslator,

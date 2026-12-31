@@ -1,9 +1,10 @@
 import type { OnModuleDestroy } from '@nestjs/common';
+
 import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import type { CancelTimer, Clock } from '@overture-os/runtime';
 
-/** The NOTIFY channel of text parts (design-chat.md, KD-3); `LiveHub` listens on it. */
+/** The NOTIFY channel of text parts; `LiveHub` listens on it. */
 export const AGENT_TEXT_DELTA_CHANNEL = 'agent_text_delta';
 
 /** How long the parts after the first one are coalesced before they go out together. */
@@ -31,7 +32,7 @@ interface AgentWindow {
  * of each tool call in a window of their own. A part opening its text (`offset` 0) or arriving after a pause goes at
  * once and opens a 100 ms window; the parts of the same window arriving within it go out as one coalesced part with
  * the offset of its first part, and that opens the next window. A part with `offset` 0 (a new call) drops the unsent
- * parts of its window from the earlier call. Parts live only in this buffer (ADR-0001): a lost one
+ * parts of its window from the earlier call. Parts live only in this buffer: a lost one
  * is healed by the reader rereading the history, so a failed send is a `warn` and nothing more.
  */
 export class DeltaPublisher implements OnModuleDestroy {

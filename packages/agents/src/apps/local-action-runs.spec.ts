@@ -1,6 +1,6 @@
 import type { FileSummary } from '@overture-os/contracts';
 
-import { type LocalAction, LocalActionRuns } from './local-action-runs';
+import { LocalActionRuns, type LocalAction } from './local-action-runs';
 import type { LocalActionAnswer, LocalActionRun } from './local-actions';
 
 const STORE_FROM_CHARS = 1000;

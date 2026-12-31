@@ -1,8 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import { Workflow } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
+import {
+  isApiRequestError,
+  libraryApi,
+  recordCardOf,
+  recordPath,
+  selectThreadId,
+  type FeedState,
+  type FeedStore,
+} from '@overture-os/client';
 import type {
   Confirmation,
   ConversationTraining,
@@ -10,30 +20,21 @@ import type {
   RecordKind,
 } from '@overture-os/contracts';
 
-import {
-  isApiRequestError,
-  recordPath,
-  recordCardOf,
-  type FeedState,
-  type FeedStore,
-  selectThreadId,
-  libraryApi,
-} from '@overture-os/client';
-import { PanelReadError } from '../../../panel-read';
-import { Skeleton } from '../../../skeleton';
 import { formatListTime } from '../../../formats';
-import { useAgentTasks } from '../../../session-task-list';
-import { RecordLabel } from '../../library/record-label';
 import type { ChatTasks } from '../../../lib/shell/chat-tasks';
+import { PanelReadError } from '../../../panel-read';
+import { useAgentTasks } from '../../../session-task-list';
+import { ShellLink } from '../../../shell-link';
+import { Skeleton } from '../../../skeleton';
+import { useResource } from '../../../use-resource';
 import {
   useFeedSelector,
   useFeedStoreSelector,
 } from '../../chat/feed/feed-context';
-import { ShellLink } from '../../../shell-link';
 import { DefinitionView } from '../../library/definition-view';
-import { useResource } from '../../../use-resource';
+import { RecordLabel } from '../../library/record-label';
 
-/** Skeleton rows of the loading state (UXRD DA-12: the header and six rows). */
+/** Skeleton rows of the loading state: the header and six rows. */
 const SKELETON_ROWS = ['w-11/12', 'w-2/3', 'w-5/6', 'w-1/2', 'w-3/4', 'w-2/5'];
 
 const NO_DECISIONS: readonly Confirmation[] = [];
@@ -41,7 +42,7 @@ const NO_DECISIONS: readonly Confirmation[] = [];
 const LINK_CLASS =
   'text-foreground self-start rounded-sm text-ui underline underline-offset-2';
 
-/** The record the conversation last touched (KD-6); null off a conversation and while it touched none. */
+/** The record the conversation last touched; null off a conversation and while it touched none. */
 export const selectFocus = (state: FeedState): RecordFocus | null =>
   state.view?.kind === 'thread' ? state.view.focus : null;
 const selectRoot = (state: FeedState): string | null =>
@@ -50,7 +51,7 @@ const selectThread = (state: FeedState): string | null =>
   selectThreadId(state.view);
 /**
  * A training's own conversation, or a chat with the test run it started: its run, shown on the tab «Test» or
- * «Training» (KD-6).
+ * «Training».
  */
 export const selectRun = (state: FeedState): ConversationTraining => {
   const training = state.view?.training ?? null;
@@ -59,7 +60,7 @@ export const selectRun = (state: FeedState): ConversationTraining => {
 
 /**
  * The open conversation's task list — its root's list, read once for the shell and re-read on every live change of
- * the conversation (design-task-list.md, KD-5). `feed` is null where the panel is not offered.
+ * the conversation. `feed` is null where the panel is not offered.
  */
 export function useChatTasks(feed: FeedStore | null): ChatTasks {
   const rootAgentId = useFeedStoreSelector(feed, selectRoot, null);
@@ -101,7 +102,7 @@ type KnownRecord = { kind: RecordKind; name: string };
 
 /**
  * The record in focus, read by `GET /api/library/:id` and read again when the focus time changes (a new edit of
- * the same record, AC-28.2); the version on screen stays until the new one replaces it.
+ * the same record); the version on screen stays until the new one replaces it.
  */
 function FocusRecord({ focus }: { focus: RecordFocus }) {
   const t = useTranslations('shell.schema');
@@ -189,9 +190,7 @@ function knownFromCards(
 ): KnownRecord | null {
   const card = decisions
     .map(recordCardOf)
-    .findLast(
-      (candidate) => candidate !== null && candidate.recordId === recordId,
-    );
+    .findLast((candidate) => candidate?.recordId === recordId);
   const shown = card?.next ?? card?.previous;
   return card == null || shown == null
     ? null

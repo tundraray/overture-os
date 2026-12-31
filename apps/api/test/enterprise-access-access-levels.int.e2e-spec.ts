@@ -1,29 +1,15 @@
-// enterprise-access / access-levels - API integration (real AppModule + real Postgres + MCP fixture process)
-// Design Doc: docs/features/enterprise-access/design-access-levels.md, Test Strategy UC-4 (a switched-off tool is not called), UC-5 (the
-//   base access of "All users"), UC-6 (save and isolation) and UC-7 (built-in roles and the copy); PRD AC-36.1, AC-36.5, AC-37.2,
-//   AC-37.5, AC-37.6, AC-37.8, AC-38.1, AC-38.2, AC-39.2, AC-40.3, DC-1, DC-2.
-// Test Type: Integration. Not run locally: CI runs it.
-//
-// Harness: one `createTestApp({ workers: true, mcpServers: ['logs', 'backoffice', 'tracker'] })` — the fixture process registered under
-//   the run's names, so three servers with lists, and its journal proves what reached a server; `seedSuperAdmin` is the administrator,
-//   users come from `POST /api/admin/users`, roles from `POST /api/admin/roles`. Every role and user is the file's own (run-named
-//   roles), so rows of the developer never meet the assertions; `afterAll` deletes them (their grants and memberships go by cascade) with
-//   their audit rows. The one shared row a case changes is "All users": UC-5 gives it a level on the run's `backoffice` only and sets
-//   it back to `none`. Responses are parsed with `@overture-os/contracts` schemas. Mock boundary: the model only (the scripted chat model on
-//   the run's model; the built-in records point at it).
-//
-// Proven elsewhere, not repeated here: the derivation rows -> level and back (UC-1, `apps/api/src/access/levels.spec.ts`), the coverage
-//   rule (UC-2, `packages/contracts/src/access/access-levels.spec.ts`).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   availableTools,
   type RecordedModelCall,
   type ScriptedToolCall,
 } from '@overture-os/agents/testing';
 import {
-  AGENTS_TOOL_CONFIRMATION,
   AdminUserDetailSchema,
+  AGENTS_TOOL_CONFIRMATION,
   GrantSchema,
   McpToolViewSchema,
   RoleDetailSchema,
@@ -38,8 +24,7 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   auditOf,
   grantTo,
@@ -55,8 +40,8 @@ import { BACKOFFICE_SERVER, LOGS_SERVER, runName } from './support/mcp-servers';
 import {
   apiRequest,
   createUser,
-  type Method,
   seedSuperAdmin,
+  type Method,
   type Session,
 } from './support/session';
 
@@ -277,10 +262,10 @@ describe('enterprise-access / access-levels - integration', () => {
     }
   }, TEST_TIMEOUT_MS);
 
-  // UC-4 — catches: a switched-off tool left in the turn's tools for "All" or the super-administrator, its call reaching the
+  // catches: a switched-off tool left in the turn's tools for "All" or the super-administrator, its call reaching the
   //   server, or an `access_denied` row written for a call that only names a tool outside the turn's tools.
   it(
-    'UC-4: a switched-off tool is not in the turn tools for a user with "All" and for the super-administrator, and the server is not called',
+    'a switched-off tool is not in the turn tools for a user with "All" and for the super-administrator, and the server is not called',
     async () => {
       const app = harness.app;
       const anya = await chatter(await user('Anna'));
@@ -312,8 +297,8 @@ describe('enterprise-access / access-levels - integration', () => {
             `UC-4: ${who} reads the trace`,
             [traceCall],
           );
-          // Not offered (AC-36.2); the call the model still asks is outside the turn's tools: refused
-          // `tool_not_in_definition` as its result (AC-36.1, DC-1)
+          // Not offered; the call the model still asks is outside the turn's tools: refused
+          // `tool_not_in_definition` as its result
           expect(offeredOf(modelCalls[0], LOGS_SERVER)).not.toContain(
             GET_TRACE,
           );
@@ -336,10 +321,10 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-5 — catches: "All users" left out of a user's roles on the call path; `read` giving a changing tool; the
+  // catches: "All users" left out of a user's roles on the call path; `read` giving a changing tool; the
   //   administrator's class correction not reaching the set and the confirmation decision, or not audited.
   it(
-    'UC-5: "All users" gives a newcomer its level, and a tool corrected to "reads" runs without confirmation',
+    '"All users" gives a newcomer its level, and a tool corrected to "reads" runs without confirmation',
     async () => {
       const app = harness.app;
       const everyone = await builtinRole('everyone');
@@ -359,7 +344,7 @@ describe('enterprise-access / access-levels - integration', () => {
       await saveEveryone('read');
       try {
         // No roles of his own: the read tool runs, the changing one is not in his turn's tools — `tool_not_in_definition`
-        // — and reaches no server (AC-38.1, AC-37.2)
+        // — and reaches no server
         const first = await turn(
           newcomer,
           'UC-5: read the order, write a note',
@@ -374,7 +359,7 @@ describe('enterprise-access / access-levels - integration', () => {
         ]);
         expect(callsReached('create_incident_note')).toBe(0);
 
-        // The administrator corrects the class to "reads", audited with the class before and after (AC-36.5)
+        // The administrator corrects the class to "reads", audited with the class before and after
         expect(
           await patchTool(BACKOFFICE_SERVER, 'create_incident_note', {
             readOnly: true,
@@ -424,14 +409,14 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-6 — catches: a 422 that leaves changed rows; audit written per row
+  // catches: a 422 that leaves changed rows; audit written per row
   //   instead of per level; a server-page save that does not reach the role; a personal save that touches another user.
   it(
-    'UC-6: saves levels in one transaction, audits each level and keeps holders apart',
+    'saves levels in one transaction, audits each level and keeps holders apart',
     async () => {
       const app = harness.app;
       const role = await createRole('sre');
-      // Three levels, one on an unknown server: 422 and not one row changed (AC-37.5, DC-2).
+      // Three levels, one on an unknown server: 422 and not one row changed.
       const invalid = await expectError(
         apiRequest(app, admin, 'put', `/admin/roles/${role.id}/levels`, {
           servers: [
@@ -453,7 +438,7 @@ describe('enterprise-access / access-levels - integration', () => {
       });
       expect(await levelAudit(role.id)).toEqual([]);
 
-      // Three valid levels: saved, and one audit record per level with the level before and after (AC-37.6).
+      // Three valid levels: saved, and one audit record per level with the level before and after.
       const saved = await expectBody(
         apiRequest(app, admin, 'put', `/admin/roles/${role.id}/levels`, {
           servers: [
@@ -481,7 +466,7 @@ describe('enterprise-access / access-levels - integration', () => {
         { server: TRACKER_SERVER, before: 'none', after: 'all' },
       ]);
 
-      // From the server page: two roles get "Read only"; each role's page shows it, one record per role (AC-39.2).
+      // From the server page: two roles get "Read only"; each role's page shows it, one record per role.
       const onCall = await createRole('on-call');
       const access = await expectBody(
         apiRequest(
@@ -516,7 +501,7 @@ describe('enterprise-access / access-levels - integration', () => {
         ).toBe(held === role ? 2 : 1);
       }
 
-      // A personal level of Anna leaves Boris's personal level as it was (AC-40.3).
+      // A personal level of Anna leaves Boris's personal level as it was.
       const anya = await user('Anna');
       const boris = await user('Boris');
       await expectBody(
@@ -551,10 +536,10 @@ describe('enterprise-access / access-levels - integration', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // UC-7 — catches: "All users" assignable, renamable, deletable or given the admin right past the panel; a copy that
+  // catches: "All users" assignable, renamable, deletable or given the admin right past the panel; a copy that
   //   loses levels or model quotas, or carries the template's users or admin right; a copy of "Super administrator".
   it(
-    'UC-7: protects "All users" and copies a role without its people and rights',
+    'protects "All users" and copies a role without its people and rights',
     async () => {
       const app = harness.app;
       const everyone = await builtinRole('everyone');
@@ -562,7 +547,7 @@ describe('enterprise-access / access-levels - integration', () => {
       const member = await user('User');
       expect(everyone.memberCount).toBeNull();
 
-      // Every change of "All users" the panel hides is refused by the server too (AC-38.2).
+      // Every change of "All users" the panel hides is refused by the server too.
       const refusals: [Method, string, object?][] = [
         ['put', `/admin/users/${member.id}/roles/${everyone.id}`],
         ['delete', `/admin/users/${member.id}/roles/${everyone.id}`],
@@ -622,7 +607,7 @@ describe('enterprise-access / access-levels - integration', () => {
         RoleDetailSchema,
       );
 
-      // The copy has the same levels and model grant with its quota, and no users or admin right (AC-37.8).
+      // The copy has the same levels and model grant with its quota, and no users or admin right.
       const copy = await createRole('sre-intern', sre.id);
       expect(copy).toMatchObject({ isAdmin: false, memberCount: 0 });
       expect(levelsOf(await roleLevels(copy.id))).toEqual(
@@ -637,7 +622,7 @@ describe('enterprise-access / access-levels - integration', () => {
         200,
         z.array(GrantSchema),
       );
-      // Only the model grant: `/api/admin/grants` lists none of the copy's level rows (access-levels KD-6)
+      // Only the model grant: `/api/admin/grants` lists none of the copy's level rows
       expect(copyGrants.map((grant) => [grant.effect, grant.quotaUsd])).toEqual(
         [['allow', 50]],
       );

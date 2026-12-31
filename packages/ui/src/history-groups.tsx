@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
   historyGroupKey,
   type ListPlaceActions,
@@ -15,22 +16,23 @@ import {
   type ThreadListEntry,
 } from '@overture-os/client';
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
-import { cn } from './utils';
+
 import { ChatHistoryGroup } from './chat-sidebar';
 import {
   actionsButtonOf,
   linkOfRow,
   THREAD_LINK_SELECTOR,
 } from './history-focus';
-import { ThreadTitleField } from './thread-title-field';
-import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
-import { useSectionDeletion, type SectionGroup } from './use-section-deletion';
+import type { RowPlace } from './move-to-section-menu';
 import {
   SECTION_DROP_TARGET_ATTRIBUTE,
   SectionHeader,
   type SectionHeaderProps,
 } from './section-header';
-import type { RowPlace } from './move-to-section-menu';
+import { ThreadTitleField } from './thread-title-field';
+import { SECTION_GROUP_ATTRIBUTE, useListDrag } from './use-list-drag';
+import { useSectionDeletion, type SectionGroup } from './use-section-deletion';
+import { cn } from './utils';
 
 type PlacementControls = {
   dragged: boolean;
@@ -46,7 +48,7 @@ const isPlaceOf =
     return group.kind === 'section' && group.section.id === request.sectionId;
   };
 
-/** A conversation whose link takes focus once it is drawn in a group `into` accepts (UXRD, «Фокус после действий»). */
+/** A conversation whose link takes focus once it is drawn in a group `into` accepts. */
 type FocusWhenPlaced = {
   entryId: string;
   into: (group: ThreadGroup) => boolean;
@@ -87,7 +89,7 @@ export function HistoryGroups({
 }) {
   const t = useTranslations('shell');
   const rootRef = useRef<HTMLDivElement>(null);
-  // HO-02 "New section": the conversation the field's section is made for.
+  // "New section": the conversation the field's section is made for.
   const [newSectionFor, setNewSectionFor] = useState<ThreadListEntry | null>(
     null,
   );
@@ -230,15 +232,15 @@ type SectionControls = Pick<
   SectionHeaderProps,
   'first' | 'last' | 'onRename' | 'onMove' | 'onRequestDelete'
 > & {
-  /** The section is being dragged: its header and rows fade to 50 % (history-group.md, «Тащат раздел»). */
+  /** The section is being dragged: its header and rows fade to 50 %. */
   dragged: boolean;
-  /** A conversation dragged over the section would go in it (history-group.md, «Приёмник»). */
+  /** A conversation dragged over the section would go in it. */
   dropTarget: boolean;
   /** Where the 2 px line of a dragged section's new place stands. */
   insertLine: 'before' | 'after' | null;
 };
 
-/** One group of the list: a date group or the pinned ones under their label, a section under its header (HO-01, HO-02). */
+/** One group of the list: a date group or the pinned ones under their label, a section under its header. */
 function ListGroup({
   group,
   before,
@@ -299,10 +301,7 @@ function ListGroup({
   );
 }
 
-/**
- * history-group.md, «Тащат раздел»: the 2 px `--ring` line in the 12 px gap between two groups — above the group, or
- * below the last section.
- */
+/** The 2 px `--ring` line in the 12 px gap between two groups — above the group, or below the last section. */
 function InsertLine({ edge }: { edge: 'top' | 'bottom' }) {
   return (
     <div

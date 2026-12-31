@@ -1,7 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { createLogger } from '@overture-os/common';
 import { afterEach, expect, it } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
+
 import { openActionHttp, type ActionHttp } from './action-http';
 import { openActionServer } from './action-server';
 

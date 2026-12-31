@@ -1,10 +1,12 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
-  choosesTrainer,
-  type FileSummary,
   START_TRAINER_TOOL,
   TEST_RUN_DESCRIPTION_MAX,
   TRAINER_BUILTIN_KEY,
+  type FileSummary,
 } from '@overture-os/contracts';
 import {
   ConversationTasksRepository,
@@ -12,51 +14,44 @@ import {
   SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
+import { ConversationFiles } from '../files';
+import { AgentsProviders } from '../model';
+import { History, Sessions } from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import type { AgentsConfig } from '../config';
-import { ConversationFiles } from '../files/conversation-files';
-import { AgentsProviders } from '../model/providers/provider-registry';
-import { History, type UserMessageEntry } from '../session/history';
-import { Sessions } from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+} from '../shared';
 import {
   auditStartRefusal,
   resolveStart,
+  startLogFields,
+  type RecordLibrary,
   type StartResolution,
-} from '../start/resolve-start';
-import { CHILD_FILES_ARG, WAITING_RULE } from '../tools/agents/start-agent';
+} from '../start';
 import {
+  CHILD_FILES_ARG,
+  refused,
   refuseMissingFile,
   refuseStart,
   startChild,
-  startLogFields,
-} from '../tools/agents/start-child';
-import { type AgentTool, type InCommitAgentTool, refused } from '../tools/tool';
-import { TEST_RUN_POOL_TASKS } from './pool';
-import { testRunRunningText } from './trainer-revival';
-import { selfLearningSettings } from './training-reads';
+  WAITING_RULE,
+  type AgentTool,
+  type InCommitAgentTool,
+} from '../tools';
 
-/** The root's last message asks for the trainer, and none was started since it. */
-export async function awaitsTrainer(
-  messageRows: Pick<MessagesRepository, 'succeededSinceLastMessage'>,
-  rootId: string,
-  last: UserMessageEntry,
-): Promise<boolean> {
-  return (
-    choosesTrainer(last.content.tools) &&
-    !(await messageRows.succeededSinceLastMessage(rootId, START_TRAINER_TOOL))
-  );
-}
+import {
+  awaitsTrainer,
+  selfLearningSettings,
+  testRunRunningText,
+} from './mark';
+import { TEST_RUN_POOL_TASKS } from './pool';
 
 const StartTrainerArgsSchema = z.object({
   description: z

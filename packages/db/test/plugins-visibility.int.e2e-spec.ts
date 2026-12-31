@@ -1,17 +1,6 @@
-// plugins / plugins - integration (real Postgres, one scratch database migrated by the initial set)
-// Design Doc: docs/features/plugins/design-plugins.md, KD-3 (how visibility is decided: three sources of one list), KD-4 (the release), KD-5
-//   (the enablement), Tests and Risks (one wrong visibility condition would open a draft or another user's record everywhere).
-// Test Type: Integration, the lowest level that sees the one visibility condition: `AgentsRepository.findVisible` on real rows; every read of the
-//   user routes, the catalogue, `read_skill`, the preload and the start by name goes through it (KD-2), so its rows are not repeated over HTTP.
-//
-// Rows are written with plain SQL (no service rule in between): the world is a set of states the services may reach, and the condition must
-//   answer each of them. Ids are the database's own uuids, so the release's `jsonb` holds real ids, compared with `@>` against `jsonb_build_object`
-//   of a uuid column — the comparison a text/uuid mismatch would silently break.
-// The admin right takes no part: `LibraryViewer` carries none (data-model DC-3), so no row of an administrator is needed.
-// Do NOT run it against the development database (packages/db/CLAUDE.md).
-
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AgentsRepository,
   applyMigrations,
@@ -22,6 +11,7 @@ import {
   type LibraryViewer,
   type VisibleAgentRow,
 } from '../src/index';
+
 import { ScratchDatabases } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */
@@ -174,11 +164,14 @@ async function enable(
 }
 
 /**
- * The world (all of the plugins' records are owned by `lead`, KD-2):
- * - P1, released twice: release 1 names a2; release 2 (active) names a1 in version 1 while a1 is active in version 2 (the draft), the
- *   deleted `gone`, both `Twin` (deleted) and `twin` (live), b1 of plugin P2b, the personal record pr, and a3 paired with a2's version.
+ * The world (all of the plugins' records are owned by `lead`):
+ * - P1, released twice: release 1 names a2; release 2 (active) names a1 in version 1 while a1 is active in version 2
+ *   (the draft), the
+ *   deleted `gone`, both `Twin` (deleted) and `twin` (live), b1 of plugin P2b, the personal record pr, and a3 paired
+ *   with a2's version.
  * - PE, a plugin held by "everyone" only, releasing its e1; P1 is held by a user and a role, never by "everyone".
- * - P2b, a plugin nobody holds, releasing its own b1. P2, a deleted plugin held by everyone and turned on, releasing c1.
+ * - P2b, a plugin nobody holds, releasing its own b1. P2, a deleted plugin held by everyone and turned on, releasing
+ *   c1.
  */
 async function buildWorld(client: pg.Client): Promise<World> {
   const lead = await user(client);
@@ -363,12 +356,6 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     await scratch.dropAll();
   }, WORLD_TIMEOUT_MS);
 
-  // AC: plugins AC-01.1, AC-12.1, AC-13.1, AC-16.1, NFR-01; risk: one wrong visibility condition.
-  // Catches, by row: the record's active version (the draft a1@2) instead of the release's; records shown without the enablement or after the
-  //   holder row is gone; a role or "everyone" holder not reached ("everyone" missing a viewer without assignments); a record of the plugin outside the
-  //   active release (a2, named only by release 1); a release that opens another plugin's record (b1), a personal record (pr) or a pair with a
-  //   version of another record (a3); a deleted record dropped while the release names it (gone), or shown beside a live namesake (Twin); a
-  //   deleted plugin's records (c1); anything at all for a disabled viewer; a personal record for anyone but its owner (pr).
   it.each<{
     viewer: ViewerLabel;
     expected: string[];
@@ -377,7 +364,7 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     { viewer: 'userHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'roleHolder', expected: P1_RELEASED, builtins: true },
     { viewer: 'everyoneWithRole', expected: PE_RELEASED, builtins: true },
-    // "All users" reaches every user, one without an assignment too, as in the rights check (access-levels KD-5).
+    // "All users" reaches every user, one without an assignment too, as in the rights check.
     { viewer: 'everyoneWithoutRoles', expected: PE_RELEASED, builtins: true },
     { viewer: 'notEnabled', expected: ['P1@3', 'PE@2'], builtins: true },
     { viewer: 'shareRemoved', expected: ['PE@2'], builtins: true },
@@ -394,9 +381,6 @@ describe('plugins: the one visibility condition of the viewer list (findVisible)
     expect(rows.some((row) => row.ownerId === null)).toBe(builtins);
   });
 
-  // AC: plugins KD-3 — the one-row read (`GET /api/library/:id`, `read_skill`, the chip) is the same condition, not a looser one.
-  // Catches: a read by id that finds what the list shuts out — the draft version (a1), a record outside the active release (a2); the other
-  //   shut rows of the list table are the same condition and are not repeated here.
   it.each<{ label: Label; expected: string[] }>([
     { label: 'a1', expected: ['a1@1'] },
     { label: 'a2', expected: [] },

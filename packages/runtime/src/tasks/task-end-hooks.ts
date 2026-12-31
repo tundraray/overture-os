@@ -1,13 +1,16 @@
-import type { TaskEndStatusSchema } from '@overture-os/contracts';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
+
+import type { TaskEndStatusSchema } from '@overture-os/contracts';
+
 import type { StepMessage } from '../steps/step-contract';
+
 import type { TaskFailure } from './guarded-transition';
 
 /** How a task ended: `completed`, `failed` or `stopped`. */
 export type TaskEndStatus = z.infer<typeof TaskEndStatusSchema>;
 
-/** The end of a task as a hook receives it (design-runtime.md). */
+/** The end of a task as a hook receives it. */
 export interface TaskEndHookInput {
   readonly taskId: string;
   readonly rootId: string;

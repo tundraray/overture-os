@@ -2,9 +2,9 @@ import { isDraftKey } from '@overture-os/client';
 import type { ThemeId } from '@overture-os/contracts';
 import {
   paintTheme,
-  THEME_ATTRIBUTE,
   parseSidebarOpen,
   parseSidebarWidth,
+  THEME_ATTRIBUTE,
 } from '@overture-os/ui';
 
 /** The employee who signed in last. */

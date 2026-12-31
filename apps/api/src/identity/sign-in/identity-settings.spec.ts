@@ -1,8 +1,10 @@
 import type { Logger } from '@overture-os/common';
+
 import type {
   SettingsService,
   StoredSettings,
 } from '../../settings/settings.service';
+
 import { IdentitySettings } from './identity-settings';
 
 const readSettings = vi.fn<SettingsService['read']>();
@@ -25,9 +27,9 @@ function stored(publicUrl: string | null): StoredSettings<'sign_in_settings'> {
   };
 }
 
-// KD-3, Flow 3: behind the web's /api forwarding the request's Host is the API's internal address,
+// behind the web's /api forwarding the request's Host is the API's internal address,
 // so the fallback public address is FRONTEND_ORIGIN, saved once, and only when it is a valid one.
-// data-model DC-8: a first save that lost to a concurrent one answers with the address the other request stored.
+// a first save that lost to a concurrent one answers with the address the other request stored.
 describe('public address without a saved one: the saved one wins, a valid FRONTEND_ORIGIN is returned and saved, a save lost to another request returns the stored address, http on another host is refused and nothing is saved', () => {
   const settings = new IdentitySettings(
     { read: readSettings, replaceIf } as unknown as SettingsService,

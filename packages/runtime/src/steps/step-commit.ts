@@ -1,30 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  type RuntimeFailureReason,
   RuntimeFailureReasonSchema,
   TaskStatusSchema,
   WaitReasonSchema,
+  type RuntimeFailureReason,
 } from '@overture-os/contracts';
 import { Db, type RuntimeTaskRow } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { CrashPoints } from '../crash-points';
 import { RuntimeError } from '../errors';
-import { failureMessage, type TaskValues } from '../tasks/guarded-transition';
-import {
-  taskEndLog,
-  type TaskEndCause,
-  type TaskEndRecord,
-  writeHeld,
-} from '../tasks/task-end';
-import {
-  type ChildTask,
-  type EnqueueMessage,
-  type EnqueuedMessage,
-  type Question,
-  type StepEffects,
-  type StepResult,
-} from './step-contract';
-import { HandlerRegistry } from './handler.registry';
 import {
   Inbox,
   jsonByteLength,
@@ -33,6 +19,13 @@ import {
 } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG } from '../runtime.tokens';
+import { failureMessage, type TaskValues } from '../tasks/guarded-transition';
+import {
+  taskEndLog,
+  writeHeld,
+  type TaskEndCause,
+  type TaskEndRecord,
+} from '../tasks/task-end';
 import { TaskEnder } from '../tasks/task-ender';
 import { Tasks } from '../tasks/tasks';
 import {
@@ -40,7 +33,17 @@ import {
   mustRetryTransaction,
   withTxRetry,
 } from '../tasks/transaction-retry';
+
+import { HandlerRegistry } from './handler.registry';
 import type { TaskStepContext } from './step-context';
+import {
+  type ChildTask,
+  type EnqueuedMessage,
+  type EnqueueMessage,
+  type Question,
+  type StepEffects,
+  type StepResult,
+} from './step-contract';
 
 const { queued, running, completed, failed } = TaskStatusSchema.enum;
 const { messages, children: childrenReason } = WaitReasonSchema.enum;
@@ -48,7 +51,7 @@ const FAILURE = RuntimeFailureReasonSchema.enum;
 
 /**
  * Retries of a commit transaction after a passing error ({@link mustRetryTransaction}); then the step
- * is left to the recovery sweeper (Flow 1).
+ * is left to the recovery sweeper.
  */
 const COMMIT_RETRIES = 3;
 
@@ -178,13 +181,17 @@ export class StepCommitter {
         }
         crashPoints.hit('step.after-commit');
         this.ender.cutOff(outcome.stopped, 'stopped');
-        // After the commit: one record per child created, one for the question asked, the step, one per task ended.
-        for (const child of outcome.children) {
-          logger.info('child task created in step', {
-            childId: child.taskId,
-            childType: child.type,
-            depth: child.depth,
-            awaitedStep: child.awaitedStep,
+        // After the commit: one record for the children created, the question asked, the step, one per task ended.
+        if (outcome.children.length > 0) {
+          logger.info('child tasks created in step', {
+            children: outcome.children.map(
+              ({ taskId, type, depth, awaitedStep }) => ({
+                taskId,
+                type,
+                depth,
+                awaitedStep,
+              }),
+            ),
           });
         }
         if (outcome.question !== undefined) {
@@ -447,6 +454,7 @@ export class StepCommitter {
           kind: message.kind,
           payload: message.payload,
           revive: message.revive ?? false,
+          revivedInput: message.revivedInput,
           wakesAwaiting: message.wakesAwaiting ?? false,
         });
         state.sent.push({

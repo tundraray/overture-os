@@ -1,6 +1,11 @@
 'use client';
 
+import { useFormatter, useTranslations } from 'next-intl';
+
+import type { Grant } from '@overture-os/contracts';
 import {
+  AdminForm,
+  AdminTextField,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -9,11 +14,8 @@ import {
   quotaRules,
   quotaUsdOf,
   type Formatter,
-  AdminForm,
-  AdminTextField,
 } from '@overture-os/ui';
-import { useFormatter, useTranslations } from 'next-intl';
-import type { Grant } from '@overture-os/contracts';
+
 import { adminApi } from '@/features/admin/admin-api';
 
 /** The quota as the field shows it: the dollars the admin set, the page's decimal mark, no grouping; none → empty. */
@@ -31,7 +33,7 @@ type QuotaDialogProps = {
   onSaved: () => void;
 };
 
-/** DC-14: "Change quota" of a model allow — the same field as GR-01; empty removes the quota. */
+/** "Change quota" of a model allow — the same field as in the grant dialog; empty removes the quota. */
 export function QuotaDialog({
   open,
   onOpenChange,

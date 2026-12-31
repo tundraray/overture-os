@@ -1,21 +1,24 @@
-import type { ComponentProps, ReactElement } from 'react';
-import userEvent from '@testing-library/user-event';
 import type { ThreadMessageLike } from '@assistant-ui/react';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps, ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  fixtureTime,
-  historyEntry,
-  conversationView,
-  confirmation,
-} from '@overture-os/contracts/testing';
+
 import { feedViewOf } from '@overture-os/client';
 import { feedMessages } from '@overture-os/client/testing';
-import { render, within, ShellServicesProvider } from '../../../test-support';
+import {
+  confirmation,
+  conversationView,
+  fixtureTime,
+  historyEntry,
+} from '@overture-os/contracts/testing';
+
 import {
   WaitingFrameContext,
   type WaitingCardProps,
 } from '../../../card-parts';
+import { render, ShellServicesProvider, within } from '../../../test-support';
 import { ToolFallback } from '../thread/tool-fallback.aui';
+
 import { ActionCard } from './decision/action-card';
 
 // The block reads only the message time and the message's parts from the assistant-ui store.
@@ -54,7 +57,7 @@ const WRITE_ARGS = {
   class: 'write',
   script: SCRIPT,
 };
-/** The platform's order (KD-10): an alphabetical sort would move `count` above `search_logs`. */
+/** The platform's order: an alphabetical sort would move `count` above `search_logs`. */
 const CAN_CALL = [
   { name: 'mcp__backoffice__create_incident_note', changes: true },
   { name: 'mcp__logs__search_logs', changes: false },
@@ -203,14 +206,11 @@ const canCallItems = (view: ReturnType<typeof within>): string[] =>
     .getAllByRole('listitem')
     .map((item) => item.textContent ?? '');
 
-describe('run_code in the web (UC-5)', () => {
-  // AC-05.2, AC-08.1, UXRD KD-1–KD-7, MC-1–MC-9.
+describe('run_code in the web', () => {
   it('a code run shows its description, class in words, collapsed script, output and the "Can call" list', async () => {
     const user = userEvent.setup();
     const messages = feed();
 
-    // Successful run: the description on the second header line, the rows in KD-2 order, the script
-    // collapsed, then its end and «Script output».
     const ok = renderBlock(messages, 'ok');
     const okTrigger = ok.getByRole('button', {
       name: /^Run code: Counting 5xx errors by service, done/,
@@ -246,8 +246,6 @@ describe('run_code in the web (UC-5)', () => {
     expect(bad.queryByRole('region', { name: 'Result' })).toBeNull();
     expect(bad.queryByRole('region', { name: 'Script output' })).toBeNull();
 
-    // Open `write` request: MC-1 alone, the class in words, the script collapsed and opening as it went
-    // to the tool, the list in the given order with MC-8, right above the actions.
     const card = renderCard(writeRequest({ content: { canCall: CAN_CALL } }));
     const group = card.getByRole('group', {
       name: 'Decision needed: Run code',
@@ -305,10 +303,9 @@ describe('run_code in the web (UC-5)', () => {
     );
   });
 
-  // MC-9, DC-16: an empty list reads MC-9, foreign content gives none.
   it.each([
     {
-      name: 'a run naming no tool reads MC-9',
+      name: 'a run naming no tool says so',
       overrides: { content: { canCall: [] } },
       none: true,
     },

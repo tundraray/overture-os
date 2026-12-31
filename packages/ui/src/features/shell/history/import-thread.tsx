@@ -1,14 +1,16 @@
 'use client';
 
-import type { Ref } from 'react';
 import { FileUpIcon } from 'lucide-react';
-import { threadImportSizeRefusal, describeApiError } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
+import type { Ref } from 'react';
 import { toast } from 'sonner';
-import { useThreadTransferErrors } from '../../../thread-transfer-errors';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useTranslations } from 'use-intl';
+
+import { describeApiError, threadImportSizeRefusal } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { SidebarMenuAction } from '../../../sidebar-menu';
+import { useThreadTransferErrors } from '../../../thread-transfer-errors';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../tooltip';
 
 /** The button by "New chat" that opens the file choice. */
@@ -36,10 +38,9 @@ type ThreadImportInputProps = {
 };
 
 /**
- * HO-10, Flow 4: the hidden file choice of JSON files. A file over `MAX_FILE_MB_MAX` is refused before sending (DC-8):
- * the API behind the Next forwarding would never see it whole. While the server takes the file a status MC-11 with a
- * spinner stands at the bottom; a refusal replaces it with the reason MC-11. The log holds the size, never the file's
- * name or text.
+ * The hidden file choice of JSON files. A file over `MAX_FILE_MB_MAX` is refused before sending: the API behind the
+ * Next forwarding would never see it whole. While the server takes the file a status with a spinner stands at the
+ * bottom; a refusal replaces it with the reason. The log holds the size, never the file's name or text.
  */
 export function ThreadImportInput({ ref, onImported }: ThreadImportInputProps) {
   const logger = useLogger();

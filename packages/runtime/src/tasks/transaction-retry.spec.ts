@@ -1,13 +1,14 @@
 import { createLogger } from '@overture-os/common';
 import { memorySink } from '@overture-os/common/testing';
+
 import {
   inSavepoint,
   mustRetryTransaction,
   withTxRetry,
 } from './transaction-retry';
 
-// DC-45 (KD-7): the retry rule of an engine operation that opened its own transaction, and what a
-// savepoint may not swallow (KD-6).
+// the retry rule of an engine operation that opened its own transaction, and what a
+// savepoint may not swallow.
 
 /** A Postgres error as drizzle throws it: the driver's error with its SQLSTATE as the cause. */
 function pgError(code: string): Error {

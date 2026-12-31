@@ -1,13 +1,14 @@
 'use client';
 
-import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useRender } from '@base-ui/react/use-render';
-import { PageFade, pageColumn, useScrolled } from './page-column';
-import { cn } from './utils';
-import { Button } from './button';
-import { TooltipIconButton } from './tooltip-icon-button';
 import { CornerDownLeftIcon, SquareIcon } from 'lucide-react';
+import type { ComponentProps, ReactElement, ReactNode, Ref } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { Button } from './button';
+import { pageColumn, PageFade, useScrolled } from './page-column';
+import { TooltipIconButton } from './tooltip-icon-button';
+import { cn } from './utils';
 
 type ChatFrameProps = ComponentProps<'div'> & {
   viewport: ReactElement;
@@ -165,7 +166,7 @@ export function ChatComposer({
   );
 }
 
-/** "Send" stays available while the agent works (FR-16); stopping the agent is "Interrupt". */
+/** "Send" stays available while the agent works; stopping the agent is "Interrupt". */
 export function ComposerToolbar({
   sendDisabled,
   sendHint,
@@ -176,7 +177,7 @@ export function ComposerToolbar({
 }: {
   interrupt: ReactNode;
   sendDisabled: boolean;
-  /** The send button's tooltip: MC-4 while a tile failed to upload. */
+  /** The send button's tooltip: the upload hint while a tile failed to upload. */
   sendHint: string;
   /** The tooltip explains why the button is unavailable, so it shows on the disabled button too. */
   sendBlockedHint: boolean;
@@ -191,7 +192,7 @@ export function ComposerToolbar({
       <div className="flex min-w-0 items-center gap-1">
         {picker}
         {interrupt}
-        {/* The form's own submit button (conversation-files KD-2): the library's "Send" stays disabled without
+        {/* The form's own submit button: the library's "Send" stays disabled without
             text, so a message with only files could not go. */}
         <TooltipIconButton
           tooltip={sendHint}
@@ -203,7 +204,7 @@ export function ComposerToolbar({
           className="size-auto h-8 px-2 touch:h-10 touch:px-3 aria-disabled:opacity-50"
           aria-label={t('composer.send')}
           disabled={sendDisabled}
-          // A native disabled button gets no hover: the MC-4 hint of a failed tile must still show.
+          // A native disabled button gets no hover: the hint of a failed tile must still show.
           focusableWhenDisabled={sendBlockedHint}
         >
           <CornerDownLeftIcon className="size-4" />

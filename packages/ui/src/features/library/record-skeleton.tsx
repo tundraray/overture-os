@@ -2,7 +2,7 @@ import { Skeleton } from '../../skeleton';
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const;
 
-/** RV-01 Loading: the header's actions and the definition rows as skeletons. */
+/** Loading: the header's actions and the definition rows as skeletons. */
 export function RecordSkeleton() {
   return (
     <div aria-busy className="flex flex-col gap-4">

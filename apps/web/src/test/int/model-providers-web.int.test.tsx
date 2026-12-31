@@ -1,62 +1,16 @@
-// model-providers / web - integration test skeletons (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/model-providers/design-web.md (v1.0), Test Strategy UC-1, UC-2, UC-4, UC-E1, UC-E2;
-//   upstream contract: docs/features/model-providers/design-core.md ("For the web part");
-//   PRD: docs/features/model-providers/prd.md FR-12, FR-13, FR-14; UXRD: docs/features/model-providers/uxrd.md.
-// Generated: 2026-11-20 | Budget Used: 5/5 integration skeletons (INT-1 .. INT-5): the default 3 plus 2 extra, each naming a defect no other
-//   test catches (see "Catches"). The design lists six automated cases (UC-1, UC-2, UC-3, UC-4, UC-E1, UC-E2): UC-3 is dropped (below).
-//   0/2 E2E: the repo has no browser tool, so the design's «L1 browser scenarios» table stays the manual real-browser acceptance, as in
-//   custom-agents-web, self-learning-web and agent-platform-web.
-// Test Type: Integration. All five cases are implemented (work plan Tasks 7.1-7.3).
-//
-// Harness (src/test/, same as self-learning-web.int.test.tsx and enterprise-access-admin.int.test.tsx):
-//   `renderWithRuntime({ pathname })` from '@/test/render-with-runtime' mounts ChatRuntimeProvider + ChatShell + Toaster with mocked
-//   next/navigation. MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`: a request a screen must NOT send fails the test);
-//   `trackRequests`, `expectNowhere` (sweeps the DOM, inputs, storage and `logRecords`), `loggerModule` from '@/test/admin-support'; fixtures of '@/test/fixtures' (the catalogue model fixture is
-//   rebuilt by the response schema of `packages/contracts`, per the design's Fact Disposition P15).
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore, `@/lib/logger`. Real: shell route parsing, `adminApi`,
-//   `accessApi`, `libraryApi`, `apiRequest` with its handlers, `useResource`, `ModelsScreen` and its three blocks, `DataTable`, `AdminForm`,
-//   `SecretField`, `ConfirmDialog`, `AlertDialog`, `RecordEditor`, toast. Do NOT mock any of them.
-//
-// Server-side proofs are NOT repeated here: the key is stored and masked (`apiKeyLast4`), a provider with models cannot be deleted
-//   (409 MODEL_PROVIDER_HAS_MODELS), an embeddings model on an Anthropic provider is refused, a default must be a model of its purpose, a
-//   disabled provider makes `unavailableReason`, the failure reason of an agent run. All belong to `core`'s API tests. Every server answer
-//   below is a scripted MSW response; the tests prove what the browser shows, sends and re-reads for it.
-//
-// Proven by unit tests (NOT repeated here; named for the plan):
-//   - `modelUnavailableReason` rows: provider absent / `disabled` / `key_missing` / working (features/admin/model-providers.test.ts, one table).
-//   - Option building of the model pickers and of MP-01 by purpose (chat vs embedding, sorted by provider name, then title) - the same file
-//     (this is design UC-3: the filter rule, one table; the PUT of MP-01 is the manual row «Model and default»).
-//   - `modelProviderRules` rows: name, key length 8..512, address (lib/form-rules.test.ts, existing table; the `openai/x is rejected`
-//     row is deleted with the rule).
-//   - `describeAdminError` rows for `MODEL_PROVIDER_*`, `MODEL_DEFAULT_INVALID` (lib/admin-errors.test.ts, existing table).
-//   - `providerReasonText` / `failureReasonText` / `chatFailureText` / `startRefused` / `describeRefusal` / `refusalText`: one row per reason
-//     in the existing reason-text tables (MC-9, MC-10, MC-11, MC-12 wording, design Test Strategy closing paragraph).
-//   - `formatRecordModel` rows incl. `null` -> «Default model» (lib/agent-format.test.ts, existing table).
-//
-// `not automated` (design UC-5, UC-6 and the L1 table): the connection check with its result row and announcements (AC-16.1, AC-15.1),
-//   the MC-3 confirmation on disabling a provider and the «No provider» mark (AC-05.4, AC-06.2), focus after dialogs and delete, the MP-01
-//   default save, 360 px width and touch targets, light/dark theme.
-//
-// Supersedes: the catalogue part of INT-2 in `enterprise-access-admin.int.test.tsx` (the row that opens the «Models» table, creates a model
-//   by a whole `anthropic/…` id and checks the `openai/x` rejection). When the work plan implements INT-3 below, that part of INT-2 is rewritten
-//   into it and deleted from INT-2; this file does not edit the old test. The rest of INT-2 (accounts, roles, rights) stays.
-//
-// AC proof map (one proof per AC; DC rows of the design are listed beside):
-//   AC-12.1 INT-1 | AC-12.2 INT-1 | AC-01.1 INT-1 | DC-1 INT-1 | AC-12.3 INT-2 | AC-01.3 INT-2 |
-//   AC-13.1 INT-3 | AC-13.2 INT-3 | AC-05.1 INT-3 | AC-05.2 INT-3 | AC-05.3 INT-3 | DC-2 INT-3 |
-//   AC-14.1 INT-4 | AC-14.2 INT-4 | AC-14.3 INT-4 | DC-3 INT-4 |
-//   AC-09.2 INT-5 (wiring) + unit (words) | AC-09.3 INT-5 + unit | AC-09.4 INT-5 + unit | AC-09.5 INT-5 + unit | AC-04.2 INT-5 + unit |
-//   AC-02.1 INT-5 + unit | AC-09.1 INT-5 + unit | DC-4 INT-5 | DC-5 INT-5 |
-//   AC-13.3 unit (option building) + manual (MP-01 PUT) | AC-06.1 unit + manual |
-//   AC-16.1, AC-15.1, AC-05.4, AC-06.2 not automated (design UC-5, UC-6, L1)
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   AccessErrorCode,
   CreateCatalogModelsBodySchema,
   CreateModelProviderBodySchema,
   LibraryErrorCode,
-  ProviderModelSchema,
   ModelProviderErrorCode,
+  ProviderModelSchema,
   UpdateModelProviderBodySchema,
   type CatalogModel,
   type HistoryEntry,
@@ -67,28 +21,24 @@ import {
   type MyModel,
   type ProviderModel,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  agentContent,
+  catalogModel,
+  conversationView,
+  currentUser,
+  fixtureId,
+  historyEntry,
+  modelProviderView,
+  PLAIN_MY_MODEL,
+  threadList,
+  threadSummary,
+} from '@overture-os/contracts/testing';
+
 import {
   expectNowhere,
   trackRequests,
   type TrackedRequests,
 } from '@/test/admin-support';
-import {
-  currentUser,
-  historyEntry,
-  conversationView,
-  threadSummary,
-  catalogModel,
-  fixtureId,
-  modelProviderView,
-  PLAIN_MY_MODEL,
-  agentContent,
-  threadList,
-} from '@overture-os/contracts/testing';
 import { modelDefaults, recordDetail, roleDetail } from '@/test/fixtures';
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
@@ -122,7 +72,7 @@ const changesSince = ({ requests }: TrackedRequests, from: number): Sent[] =>
     )
     .map(({ method, path, body }) => ({ method, path, body }));
 
-/** KD-1: the three reads of «Models», sorted; after each change the page makes each of them exactly once. */
+/** the three reads of «Models», sorted; after each change the page makes each of them exactly once. */
 const SECTION_READS = [
   '/api/admin/model-defaults',
   '/api/admin/model-providers',
@@ -155,7 +105,7 @@ async function expectSentThenReread(
   );
 }
 
-/** The property names of a sent JSON body, sorted: «no `apiKey`» is the absence of the property, not an empty or null value (KD-4). */
+/** The property names of a sent JSON body, sorted: «no `apiKey`» is the absence of the property, not an empty or null value. */
 function bodyKeys(sent: Sent | undefined): string[] {
   const body = sent?.body;
   return typeof body === 'object' && body !== null
@@ -163,7 +113,7 @@ function bodyKeys(sent: Sent | undefined): string[] {
     : [];
 }
 
-/** The property names of the one model a `POST /api/admin/models` sent, sorted (model-catalogue KD-3: a list of one). */
+/** The property names of the one model a `POST /api/admin/models` sent, sorted (a list of one). */
 function createdModelKeys(sent: Sent | undefined): string[] {
   const body = sent?.body as { models?: unknown[] } | undefined;
   return bodyKeys(sent && { ...sent, body: body?.models?.[0] });
@@ -327,25 +277,7 @@ function providerModel(
 }
 
 describe('model-providers / web - integration (jsdom + MSW)', () => {
-  // AC: AC-12.1 "The administrator adds a model provider in the panel"; AC-12.2 "The administrator changes a provider"; AC-01.1 "The provider
-  //   key is shown only by its ending" (DC-1: a provider change without a typed key sends a PATCH without the apiKey field)
-  // Behavior: administrator in «Models» with no providers adds Google Gemini with a key ending `x9Qz` -> body of the first POST carries `apiKey`
-  //   -> adds OpenAI-compatible `local` with an address and no key -> body of the second POST has no `apiKey` -> after each write the three
-  //   resources of the screen are read again -> row `google` shows «…x9Qz», row `local` «no key», both on -> opens «Edit» of `google`,
-  //   changes only the address, presses «Save» -> the dialog showed the group «Key» with «Set», «…x9Qz» and «Replace: Key», and no
-  //   input holding the key -> the PATCH body has `baseUrl` and has no `apiKey`.
-  // Verification items:
-  // - POST 1 body contains `apiKey` equal to the typed value; POST 2 body has no `apiKey` key at all (not an empty string, not null)
-  // - the PATCH body has `baseUrl` and no `apiKey` key; the scripted PATCH response is read back and the row keeps «…x9Qz»
-  // - the full key text appears nowhere in the DOM after the dialog closes, and in no `logRecords` entry (literal key string in the assertion)
-  // - after each of the three writes the log of requests shows one GET of each of the three resources (model-defaults, model-providers, models)
-  // Catches: the key travelling in a PATCH the administrator never changed it in (an empty field sent as `apiKey: ""` erases the stored key, the
-  //   design's main risk, KD-4), or the key shown back in the dialog; and a block left stale because only its own resource was re-read after a
-  //   write (KD-1). No server test sees what the browser puts in the body, and no unit row sees the real `AdminForm` + `SecretField` wiring.
-  // @category: core-functionality
-  // @dependency: ModelsScreen, ModelProvidersTable, ModelProviderDialog, SecretField, AdminForm, adminApi.modelProviders, useResource, logger, trackRequests, MSW
-  // @complexity: high
-  it('INT-1: a provider is created with a key, then shown only by its ending; editing with an empty key field sends a PATCH without apiKey', async () => {
+  it('a provider is created with a key, then shown only by its ending; editing with an empty key field sends a PATCH without apiKey', async () => {
     // Arrange: an administrator in «Models» with no providers and an empty catalogue
     const key = 'AIzaFAKE-int1-gemini-x9Qz';
     const { handlers } = modelsBackend([]);
@@ -488,23 +420,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     expectNowhere(key, { spies });
   });
 
-  // AC: AC-12.3 "A provider with catalog models cannot be deleted"; AC-01.3 "The delete refusal names the number of models"
-  // Behavior: rows, one test with `resetRow()` between them:
-  //   row A: `google` has `catalogModels: 2` -> «Delete» in its row menu opens the window «Can't delete “google”» with «Models of this
-  //     provider in the catalog: 2. …» and the single button «Got it» -> «Got it» closes it -> the provider row is still in the table.
-  //   row B: `local` has `catalogModels: 0` but the server answers the DELETE 409 MODEL_PROVIDER_HAS_MODELS (a model added in another tab) ->
-  //     the confirm dialog «Delete the “local” provider?» stays open with «Couldn't delete: the provider has models in the catalog. Remove
-  //     them first.» (MC-5) -> the three resources are read again (the row now counts 1 model) -> the provider row is still there.
-  // Verification items:
-  // - row A: the request log has no DELETE at all (MSW `onUnhandledRequest: 'error'` would also fail one); the window has exactly one button
-  // - row B: exactly one DELETE `/api/admin/model-providers/local`; the dialog is still open with the MC-5 text; one more GET of each resource
-  // Catches: «Delete» sending a DELETE for a provider the table already knows has models (and showing the raw server error instead of the
-  //   «Can't delete» window), or closing the confirm dialog on the 409 as if the provider were gone - the list state and the real error
-  //   mapping meet only here; the server's 409 itself is proven by `core`.
-  // @category: edge-case
-  // @dependency: ModelProvidersTable, DataTable (row menu), AlertDialog, ConfirmDialog, describeAdminError, adminApi.modelProviders, useResource, trackRequests, MSW
-  // @complexity: medium
-  it('INT-2: deleting a provider with catalog models shows the «Can’t delete» window and sends no DELETE; a late 409 keeps the confirm dialog open', async () => {
+  it('deleting a provider with catalog models shows the «Can’t delete» window and sends no DELETE; a late 409 keeps the confirm dialog open', async () => {
     // Arrange: `google` with two catalogue models, `local` shown without models
     const providers = [
       modelProviderView({
@@ -594,7 +510,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
-    // Assert (row B): exactly one DELETE, the dialog stays open with the MC-5 refusal, the three resources are read again
     expect(
       await within(confirm).findByText(
         "Couldn't delete: the provider has models in the catalog. Remove them first.",
@@ -620,26 +535,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     );
   });
 
-  // AC: AC-13.1 "The administrator adds a provider's chat model"; AC-13.2 "An embedding model only for a provider that computes them";
-  //   AC-05.1, AC-05.2, AC-05.3 (an embedding model in the catalog: input price and dimensions) (DC-2)
-  // Behavior: providers `anthropic` and `google` exist -> administrator picks `anthropic` in «Add model» -> the purpose radio offers
-  //   «Chat» and no «Embeddings» -> picks `google`, «Chat», name `gemini-2.5-flash`, the four prices -> POST -> picks `google`, «Embeddings»,
-  //   name `gemini-embedding-001`, input price, dimensions 768 (the form shows no output or cache price field) -> POST -> the catalogue shows a
-  //   row with provider `google` and «Embeddings · 768» -> a third `google` model answered 422 MODEL_PROVIDER_INVALID `provider_unknown`, then
-  //   `embeddings_not_supported` -> the dialog stays open with the MC-7 form error each time.
-  // Verification items:
-  // - for `anthropic` the radio has no «Embeddings» option
-  // - POST 1 body: `id: "google/gemini-2.5-flash"`, `purpose: "chat"`, the prices; POST 2 body: `id: "google/gemini-embedding-001"`,
-  //   `purpose: "embedding"`, `inputUsdPerMTok`, `dimensions: 768`, and none of the output / cache price fields (literal values in the assertions)
-  // - the new embedding row shows «Embeddings · 768»; the chat row «Chat»; the list is parsed by the response schema (a fixture of both purposes)
-  // - the two 422 answers show «the google provider no longer exists» and «a provider of this type doesn't compute embeddings»; the typed values stay in the form
-  // Catches: the old whole-id dialog surviving (`anthropic/`-only id rule, a body with four chat prices on an embeddings model, or a bare name
-  //   without the provider prefix) - the request body of the dialog is the contract with `core` and only this test sees the real form build it;
-  //   and the catalogue list failing to parse an embeddings row. (Supersedes the catalogue part of INT-2 of enterprise-access-admin.)
-  // @category: core-functionality
-  // @dependency: CatalogSection, ModelDialog, AdminSelectField, adminApi.models, describeAdminError, useResource, trackRequests, MSW
-  // @complexity: high
-  it('INT-3: the model dialog creates a chat model and an embedding model with the right request bodies and shows the 422 reasons', async () => {
+  it('the model dialog creates a chat model and an embedding model with the right request bodies and shows the 422 reasons', async () => {
     // Arrange: providers `anthropic` and `google`, an empty catalogue; `POST /api/admin/models` builds the row with the response schema
     const providers = [
       modelProviderView(),
@@ -700,7 +596,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     );
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 
-    // Assert (AC-13.2): no «Embeddings» radio exists for an Anthropic provider; «Chat» is chosen, the caption says why
+    // Assert: no «Embeddings» radio exists for an Anthropic provider; «Chat» is chosen, the caption says why
     expect(
       within(dialog).queryByRole('radio', { name: 'Embeddings' }),
     ).toBeNull();
@@ -732,7 +628,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     let mark = api.requests.length;
     await user.click(within(dialog).getByRole('button', { name: 'Add model' }));
 
-    // Assert (AC-13.1, DC-2): the chat body is the whole id, `purpose: 'chat'` and the prices - no embedding field; the three resources are read again
+    // Assert: the chat body is the whole id, `purpose: 'chat'` and the prices - no embedding field; the three resources are read again
     await expectSentThenReread(api, mark, [
       {
         method: 'POST',
@@ -796,7 +692,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     mark = api.requests.length;
     await user.click(within(dialog).getByRole('button', { name: 'Add model' }));
 
-    // Assert (AC-05.1..AC-05.3, DC-2): the embedding body carries the input price and the dimensions and no chat price field
+    // Assert: the embedding body carries the input price and the dimensions and no chat price field
     await expectSentThenReread(api, mark, [
       {
         method: 'POST',
@@ -887,7 +783,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
         within(dialog).getByRole('button', { name: 'Add model' }),
       );
 
-      // Assert (MC-7): the dialog stays open with the form error, and every typed value is still there
+      // Assert: the dialog stays open with the form error, and every typed value is still there
       expect(await within(dialog).findByText(refusal.text)).toBeInTheDocument();
       expect(screen.getByRole('dialog', { name: 'Add model' })).toBe(dialog);
       expect(
@@ -905,28 +801,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     }
   });
 
-  // AC: AC-14.1 "The model choice offers only chat models, with the provider's name"; AC-14.2 "The permission dialog offers only chat models of
-  //   working providers"; AC-14.3 "A record on a model of a provider that does not work is saved" (DC-3)
-  // Behavior: user has rights on Claude Haiku 4.5 (`anthropic`) and Gemini 2.5 Flash (`google`, `unavailableReason: provider_disabled`);
-  //   his agent is on Gemini 2.5 Flash -> author opens the editor, expands «More» -> «Model» lists Gemini first, not selectable, with
-  //   provider `google` and «provider off», then Claude Haiku 4.5 with `anthropic`; the banner MC-12 with «Replace with Claude Haiku 4.5»
-  //   -> author edits the instruction, presses «Save» -> the PUT keeps `google/gemini-2.5-flash` and the save succeeds -> administrator
-  //   opens «Allow a model» on the role «SRE», «Model» -> only chat models of working providers are offered, while the catalogue also holds
-  //   a chat model of the disabled `google` and an embedding model of the working `local`.
-  //   `GET /api/access/models` holds chat models only by its contract, so the web's own purpose filter is proven in the grant dialog.
-  // Verification items:
-  // - the editor list holds exactly Gemini (first, disabled, with the label) and Claude Haiku 4.5 (selectable, with provider caption)
-  // - the PUT body has `model: "google/gemini-2.5-flash"` (the record did not silently switch to Haiku) and the panel reads «Saved»
-  // - the grant dialog list has no embedding model and no model of the disabled provider
-  // - a short row: a model with no right at all keeps today's label «not available to you», a model of the disabled provider is not offered, and
-  //   the save is refused 422 `model_not_allowed` at the field
-  // Catches: the replaced-model dead end (a record on a disabled provider that cannot be saved until the author swaps the model, or is saved
-  //   with a silently changed model), and embedding models leaking into a chat model picker. The readiness rule itself is the unit table
-  //   `modelUnavailableReason`; the editor + `unavailableReason` of `GET /api/access/models` + the PUT meet only here.
-  // @category: core-functionality
-  // @dependency: RecordPage, RecordEditor, ModelField, ModelBanner, GrantForm, accessApi.models, libraryApi, adminApi.models, adminApi.modelProviders, MSW, next/navigation mock
-  // @complexity: high
-  it('INT-4: model pickers offer chat models with the provider name; a record on a disabled provider keeps its model and still saves', async () => {
+  it('model pickers offer chat models with the provider name; a record on a disabled provider keeps its model and still saves', async () => {
     const user = userEvent.setup({ delay: null });
     const api = trackRequests(server);
     const HAIKU = 'anthropic/claude-haiku-4-5';
@@ -1031,7 +906,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       );
     const broken = await openEditor(GEMINI);
 
-    // Assert (AC-14.3, MC-12): the banner names the reason and offers the working default; nothing is replaced by itself
+    // Assert: the banner names the reason and offers the working default; nothing is replaced by itself
     const banner = await screen.findByText(
       "The Gemini 2.5 Flash model's provider is turned off — the agent won't start",
     );
@@ -1044,7 +919,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       expect(field).toHaveTextContent('Gemini 2.5 Flash · google'),
     );
 
-    // Assert (AC-14.1, MP-08): the record's own model first, not choosable, with provider and reason; then the working model with its provider
+    // Assert: the record's own model first, not choosable, with provider and reason; then the working model with its provider
     let options = await modelOptionsShown();
     expect(options.map((option) => option.textContent)).toEqual([
       'Gemini 2.5 Flashprovider off',
@@ -1058,7 +933,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     expect(options[1]).not.toHaveAttribute('aria-disabled', 'true');
     await closeList();
 
-    // Act (DC-3, Flow 4): only the instruction changes; «Save»
+    // Act: only the instruction changes; «Save»
     await user.clear(broken.prompt);
     await user.type(broken.prompt, TYPED);
     expect(broken.panel).toHaveTextContent('Unsaved changes');
@@ -1067,7 +942,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       within(broken.panel).getByRole('button', { name: 'Save' }),
     );
 
-    // Assert (DC-3): one PUT with the same model and the version the edit started from; the save went through, the form is clean
+    // Assert: one PUT with the same model and the version the edit started from; the save went through, the form is clean
     expect(await within(broken.panel).findByText('Saved')).toBeInTheDocument();
     await waitFor(() =>
       expect(putBodiesSince(mark)).toEqual([
@@ -1134,7 +1009,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     ]);
     lost.view.unmount();
 
-    // Arrange (AC-14.2): the administrator on the role «SRE»; the catalogue holds a chat model of each provider and an embedding model of
+    // Arrange: the administrator on the role «SRE»; the catalogue holds a chat model of each provider and an embedding model of
     //   the working `local`; `google` is off
     resetRow();
     const SRE = fixtureId(100);
@@ -1190,7 +1065,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       await screen.findByRole('heading', { level: 1, name: 'SRE' }),
     ).toBeInTheDocument();
 
-    // Act (AC-14.2): «Allow a model» -> open «Model»
+    // Act: «Allow a model» -> open «Model»
     await user.click(
       await screen.findByRole('button', { name: 'Allow a model' }),
     );
@@ -1201,7 +1076,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       within(grantDialog).getByRole('combobox', { name: 'Model' }),
     );
 
-    // Assert (AC-14.2): chat models of working providers only - neither Gemini (provider off) nor BGE M3 (embedding)
+    // Assert: chat models of working providers only - neither Gemini (provider off) nor BGE M3 (embedding)
     await waitFor(() =>
       expect(
         screen.getAllByRole('option').map((option) => option.textContent),
@@ -1213,44 +1088,24 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     view.unmount();
   });
 
-  // AC: AC-09.2, AC-09.3, AC-09.4, AC-09.5 "A failure caused by the provider names the reason"; AC-04.2, AC-02.1, AC-09.1 (the first message
-  //   without a default model) (DC-4, DC-5)
-  // Behavior: rows, one test with `resetRow()` between them:
-  //   row A (running conversation, root agent on `anthropic/claude-haiku-5-5`): the root ends failed with `provider_disabled`, then in a second
-  //     run with `provider_unavailable` -> the thread shows the reply error block «The model's provider is turned off. Contact your Overture OS
-  //     administrator.», then «The model's provider isn't responding. Try again later or choose another model.»; no event line is drawn for the failure.
-  //   row B (new conversation on a deployment without a default chat model): the user types the first message and sends -> the
-  //     conversation is created and watched, the server answers the message 409 START_REFUSED `model_not_configured` (the empty conversation
-  //     is removed, the address goes back to `/`) -> the typed text stays in the field and under it stands MC-11 «No chat model is set
-  //     up. Contact your Overture OS administrator.» with `role="alert"`, describing the field; no reply error block exists.
-  // Verification items:
-  // - row A: the reply error block text equals the literal string above for each reason; the document has no event line for that failure
-  // - row B: the field value equals the typed text; the MC-11 text is the field's error (visible under it), not a block in the thread
-  // - the block names no model: the conversation's model is the next turn's, not necessarily the one that failed
-  // Catches: a provider failure drawn as an event line instead of the reply error block (`CHAT_FAILURE_REASONS` missing the six `provider_*`
-  //   reasons), and the first-message refusal wiped from the field or put where the thread has no row for it. The words per reason are a unit
-  //   table; only this test sees the failure travel through the real feed -> thread -> block, and the 409 through the real message field.
-  // @category: edge-case
-  // @dependency: ChatRuntimeProvider, ChatShell, thread feed (event source mock), reply error block, message field, replyFailureText, startRefused, MSW, next/navigation mock
-  // @complexity: high
-  it('INT-5: a provider failure shows its words in the reply block inside a conversation and at the message field for a refused first message', async () => {
+  it('a provider failure shows its words in the reply block inside a conversation and at the message field for a refused first message', async () => {
     const user = userEvent.setup({ delay: null });
     const api = trackRequests(server);
     const DISABLED =
       "The Haiku model's provider is turned off. Contact your Overture OS administrator.";
-    // turn-context KD-8: the block names the model of the failed call, not the conversation's next-turn model.
+    // the block names the model of the failed call, not the conversation's next-turn model.
     const UNAVAILABLE =
       "The Sonnet model's provider isn't responding. Try again later or choose another model.";
     const NOT_CONFIGURED =
       'No chat model is set up. Contact your Overture OS administrator.';
 
-    /** The texts of the reply error blocks (TH-08) in the feed, in order. */
+    /** The texts of the reply error blocks in the feed, in order. */
     const replyErrors = (): string[] =>
       Array.from(
         document.querySelectorAll('[data-slot="message-error"]'),
         (block) => block.textContent ?? '',
       );
-    /** DC-4: a provider failure of the root is no event line - neither the provider failure line nor any «Failed: …». */
+    /** a provider failure of the root is no event line - neither the provider failure line nor any «Failed: …». */
     const expectNoFailureLine = (): void => {
       expect(
         document.querySelector('[data-slot="provider-failure"]'),
@@ -1317,7 +1172,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       expect(live.current()?.url).toBe(`${API}/api/events?watch=thread%3Aa`),
     );
 
-    // Assert (row A, DC-4): the reply error block with the MC-11 words, read out as an alert; no event line for the failure
     await waitFor(() => expect(replyErrors()).toEqual([DISABLED]));
     expect(screen.getByText(DISABLED)).toHaveAttribute('role', 'alert');
     expectNoFailureLine();
@@ -1343,7 +1197,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     expectNoFailureLine();
     conversation.unmount();
 
-    // Arrange (row B, DC-5): no default chat model - the first message of a new conversation is refused 409 `model_not_configured`
+    // Arrange (row B): no default chat model - the first message of a new conversation is refused 409 `model_not_configured`
     resetRow();
     const TYPED = 'Make a plan for the week';
     const fresh = createTestLiveSource();
@@ -1387,7 +1241,6 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     window.history.replaceState(null, '', '/');
     newChat.setPathname('/');
 
-    // Assert (row B, DC-5): MC-11 under the field as an alert that describes it; the typed text is still there; no reply error block
     const refusal = await screen.findByText(NOT_CONFIGURED);
     expect(refusal).toHaveAttribute('role', 'alert');
     await waitFor(() => expect(composer()).toHaveValue(TYPED));
@@ -1408,16 +1261,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     ).toEqual([{ text: TYPED, sendKey: expect.any(String) }]);
   });
 
-  // model-catalogue / web: the load window (docs/features/model-catalogue/design-web.md; plan web, Notes «Входы для тестов»)
-  // AC: model-catalogue AC-16.1 (the provider's list, models ticked), AC-16.2 (a model already in the catalogue cannot be ticked),
-  //   AC-16.3 (a required field left empty blocks the request and names the model and the field), AC-16.4 (a refused add names
-  //   the model and keeps every edit), AC-02.1 / KD-3 (one `POST /api/admin/models` with the list), KD-1 (the catalogue is read again).
-  // Catches: a request sent with an empty price (the server would refuse the whole list, or a free model lands in the catalogue),
-  //   a 409 that wipes the administrator's typed prices or closes the window, a model already in the catalogue ticked into the list,
-  //   and an added list the catalogue table does not show until a reload. The rules of the rows are unit tables
-  //   (provider-models.test.ts); the server's all-or-none is the api spec's.
-  // @category: core-functionality
-  it('model-catalogue AC-16: the load window blocks an empty price, keeps the edits on a 409 that names the model, and adds the rest in one request', async () => {
+  it('the load window blocks an empty price, keeps the edits on a 409 that names the model, and adds the rest in one request', async () => {
     const OLD = providerModel({
       id: 'anthropic/claude-old',
       name: 'Claude Old',
@@ -1483,7 +1327,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       name: 'Models of anthropic',
     });
 
-    // Assert (AC-16.2): the model already in the catalogue is shown and cannot be ticked
+    // Assert: the model already in the catalogue is shown and cannot be ticked
     const old = await within(dialog).findByRole('checkbox', {
       name: 'Claude Old',
     });
@@ -1505,7 +1349,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       await within(dialog).findByRole('button', { name: 'Add 2 models' }),
     );
 
-    // Assert (AC-16.3): no request, the window names the model and the field
+    // Assert: no request, the window names the model and the field
     expect(
       await within(dialog).findByText(
         'No model was added: Claude Priceless has no “Input”.',
@@ -1522,7 +1366,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       within(dialog).getByRole('button', { name: 'Add 2 models' }),
     );
 
-    // Assert (AC-16.4, KD-3): one request with both models; the window stays, names the model and keeps the typed price
+    // Assert: one request with both models; the window stays, names the model and keeps the typed price
     expect(
       await within(dialog).findByText(
         'No model was added: Claude Priceless is already in the catalog.',
@@ -1549,7 +1393,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
       within(dialog).getByRole('button', { name: 'Add 1 model' }),
     );
 
-    // Assert (AC-16.1, KD-1): one more request with the one model, the window closes, the three resources are read again
+    // Assert: one more request with the one model, the window closes, the three resources are read again
     // and the catalogue table shows the added model
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(posted.at(-1)).toEqual([{ id: FULL.id, input: 1 }]);

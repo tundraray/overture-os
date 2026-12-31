@@ -3,6 +3,7 @@
 // The plugins of the users themselves, their holders and releases: `plugins-visibility.int.e2e-spec.ts`.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AgentsRepository,
   applyMigrations,
@@ -12,6 +13,7 @@ import {
   type LibraryViewer,
 } from '../src/index';
 import { insertTestPlugin, type TestPlugin } from '../src/testing';
+
 import { ScratchDatabases } from './support/scratch-db';
 
 /** Creating, migrating and dropping a scratch database. */

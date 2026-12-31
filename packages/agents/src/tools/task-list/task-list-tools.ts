@@ -1,4 +1,5 @@
-import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   SessionTaskStatusSchema,
@@ -7,24 +8,25 @@ import {
   TASK_LIST_TOOL,
   TASK_UPDATE_TOOL,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+import type { ConversationTasksRepository, SessionTask } from '@overture-os/db';
 
-import { descriptionLine } from '../../start/chat-listing';
+import { descriptionLine } from '../../start';
 import {
-  taskLine,
+  done,
+  refused,
+  type InCommitAgentTool,
+  type ToolCaller,
+  type ToolRunResult,
+} from '../tool';
+
+import {
   decideTaskChange,
   TASK_DELETED,
+  taskLine,
   type TaskChangeCall,
   type TaskCreateArgs,
   type TaskUpdateArgs,
 } from './task-list-rules';
-import {
-  done,
-  type InCommitAgentTool,
-  refused,
-  type ToolCaller,
-  type ToolRunResult,
-} from '../tool';
 
 /** Field limits of the tools contract. */
 const SUBJECT_MAX_LENGTH = 200;
@@ -113,9 +115,9 @@ const LIST_DESCRIPTION =
   'Show the whole task list, one line per task: number, status and title, no descriptions. Look at it after finishing a task to pick the next one.';
 
 /**
- * The trainer's own rule over its fixed pool (design-task-list.md «Список тренера»), checked before the list's
+ * The trainer's own rule over its fixed pool, checked before the list's
  * rules: its model creates and deletes no task, and the tasks with these numbers — and any above them, which code
- * added (create-and-test design-trainer-dialog.md, KD-7) — are moved by code only. `true` — the call breaks it.
+ * added — are moved by code only. `true` — the call breaks it.
  */
 function breaksFixedList(
   call: TaskChangeCall,
@@ -154,9 +156,9 @@ function taskDetails(task: SessionTask): string {
 }
 
 /**
- * The four task tools (design-task-list.md KD-1 – KD-3, Contract). Each runs in the step's commit: the list and the
+ * The four task tools. Each runs in the step's commit: the list and the
  * session's counter are read in that transaction, the rules decide, and the change is written with the call's
- * `tool_result`, so a replayed step never writes a task twice (DC-3). The session is the caller's own — its id
+ * `tool_result`, so a replayed step never writes a task twice. The session is the caller's own — its id
  * comes from the call's context, never from the arguments. The log names the numbers, statuses and field names
  * only; `loggedArgs` likewise.
  */

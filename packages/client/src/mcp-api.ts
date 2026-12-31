@@ -1,9 +1,11 @@
 import { z } from 'zod';
+
 import {
   McpConnectionSchema,
   type McpConnection,
   type SaveMcpTokenBody,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
 const McpConnectionListSchema = z.array(McpConnectionSchema);
@@ -24,7 +26,7 @@ async function disconnect(server: string): Promise<void> {
   });
 }
 
-/** 204: saves or replaces the user's own token on a personal-token server (personal-token KD-1). */
+/** 204: saves or replaces the user's own token on a personal-token server. */
 async function saveToken(server: string, token: string): Promise<void> {
   const body: SaveMcpTokenBody = { token };
   await apiRequest({

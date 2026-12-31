@@ -1,4 +1,10 @@
 import type { ReactNode } from 'react';
+
+import {
+  formatModel,
+  isApiRequestError,
+  type ApiRequestError,
+} from '@overture-os/client';
 import {
   LibraryErrorCode,
   LibraryRejectReasonSchema,
@@ -8,14 +14,9 @@ import {
   type ToolRefusalReason,
 } from '@overture-os/contracts';
 
-import {
-  formatModel,
-  isApiRequestError,
-  type ApiRequestError,
-} from '@overture-os/client';
-import { failedText } from '../../server-text';
-import { modelNotStarted, providerNotStarted } from '../../send-refusal';
 import { isNotFound } from '../../admin-errors';
+import { modelNotStarted, providerNotStarted } from '../../send-refusal';
+import { failedText } from '../../server-text';
 import type { ErrorsTranslator } from '../../translators';
 
 /**
@@ -25,8 +26,8 @@ import type { ErrorsTranslator } from '../../translators';
 
 /**
  * The memory and training result screens show "Not found" only for this: a 404, or a 403 `MEMORY_FORBIDDEN`
- * or `TRAINING_FORBIDDEN` of a deep agent the viewer sees but whose memory or training is closed to them
- * (UXRD ME-04). Any other refusal stays an error.
+ * or `TRAINING_FORBIDDEN` of a deep agent the viewer sees but whose memory or training is closed to them. Any other
+ * refusal stays an error.
  */
 export const isHiddenFromViewer = (error: unknown): boolean =>
   isNotFound(error) ||
@@ -146,7 +147,7 @@ function nameTaken(
   error: ApiRequestError,
   context: LibraryErrorContext,
 ): LibraryErrorText {
-  // `own` names the group the name is taken in; the place says which: the plugins (MC-26) or one plugin's records (MC-25).
+  // `own` names the group the name is taken in; the place says which: the plugins or one plugin's records.
   if (context.name !== undefined) {
     if (context.where === 'new_plugin' || context.where === 'plugin_release')
       return at(
@@ -166,7 +167,7 @@ function nameTaken(
   const reason = RecordNameTakenReasonSchema.safeParse(error.reason);
   if (reason.success && reason.data === 'system')
     return at(place, t('library.systemName'));
-  // In the panel an administrator's own names are the system records' (deep-agents MC-29).
+  // In the panel an administrator's own names are the system records'.
   if (
     reason.success &&
     reason.data === 'own' &&
@@ -226,15 +227,15 @@ export function describeLibraryError(
     const skill = isApiRequestError(error) ? error.unavailableSkill : undefined;
     return at(
       FORM_PLACE,
-      skill !== undefined
-        ? t(`library.skillUnavailable.${skill.reason}`, { name: skill.name })
-        : isApiRequestError(error) &&
-            error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
+      skill === undefined
+        ? isApiRequestError(error) &&
+          error.code === TrainingErrorCode.TRAINING_NO_PAST_TASKS
           ? t('library.noPastTasks')
           : isApiRequestError(error) &&
               error.code === TrainingErrorCode.TRAINING_BASE_CHANGED
             ? t('library.activeVersionChanged')
-            : failedText(t, context.where, error),
+            : failedText(t, context.where, error)
+        : t(`library.skillUnavailable.${skill.reason}`, { name: skill.name }),
     );
   }
   const fallback = at(FORM_PLACE, failedText(t, 'save', error));
@@ -275,8 +276,8 @@ export type RefusalText = {
 };
 
 /**
- * The text and action of a refused library call (MC-16, MC-17; model-providers MC-12). `null` — not the library's refusal,
- * or one without a UXRD text: the block shows the platform's general refusal text.
+ * The text and action of a refused library call. `null` — not the library's refusal, or one without a text of its own:
+ * the block shows the platform's general refusal text.
  */
 export function describeRefusal(
   t: ErrorsTranslator,

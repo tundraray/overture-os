@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { pickLocale, type LocalePick } from './pick-locale';
 
 // The user's choice wins; anything else is English, never request text.

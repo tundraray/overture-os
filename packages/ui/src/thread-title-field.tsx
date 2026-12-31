@@ -1,9 +1,11 @@
 'use client';
 
-import { Input } from './input';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { THREAD_TITLE_MAX_LENGTH } from '@overture-os/contracts';
+
+import { Input } from './input';
 
 export type ThreadTitleFieldProps = {
   /** The field's accessible name: what is being renamed. */
@@ -24,8 +26,8 @@ export type ThreadTitleFieldProps = {
 };
 
 /**
- * SB-08: in-place rename field. Enter saves the trimmed title, Esc cancels, leaving the field saves when the
- * value is valid and changed. An empty value on Enter keeps the field open with "Enter a title" (AC-05.3).
+ * in-place rename field. Enter saves the trimmed title, Esc cancels, leaving the field saves when the
+ * value is valid and changed. An empty value on Enter keeps the field open with "Enter a title".
  */
 export function ThreadTitleField({
   label,

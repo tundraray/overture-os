@@ -1,8 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { turnZoneOf } from '@overture-os/agents';
+
 import {
   activityPath,
-  ActivityStatusSchema,
   ASSISTANT_TASK_TYPE,
   LIST_WORK_TOOL,
   parsePath,
@@ -11,42 +10,42 @@ import {
   threadPath,
 } from '@overture-os/contracts';
 import {
-  type ActivityListRow,
   AssistantActivitiesRepository,
   ConversationsRepository,
   DelayedMessagesRepository,
-  IdentityUsersRepository,
   MessagesRepository,
-  type RootConversationRow,
   RuntimeTasksRepository,
-  SchedulesRepository,
   TrackerTasksRepository,
+  type ActivityListRow,
+  type RootConversationRow,
 } from '@overture-os/db';
 import {
   CLOCK,
-  type Clock,
   QUESTION_TASK_TYPE,
   TaskControl,
+  type Clock,
 } from '@overture-os/runtime';
+
 import { conversationState } from '../chat/threads/chat-status';
-import { OPEN_STATUSES } from '../tracker/tracker.service';
-import { targetsOf } from './activity-state';
-import { ownCards, type OwnCard, type WorkItem, workItems } from './work-items';
-import { assignmentScope } from './work-scope';
+import { TaskReader } from '../tracker/task-reader';
+import { stateOf } from '../tracker/tracker-view';
+import { TrackerService } from '../tracker/tracker.service';
+
+import { isOpen, targetsOf } from './activity-state';
+import { ownCards, workItems, type OwnCard, type WorkItem } from './work-items';
 import type {
   ActivityWork,
   AssistantWork,
   WorkConversation,
   WorkRecords,
 } from './work-records';
-
-const { in_progress, needs_decision } = ActivityStatusSchema.enum;
+import { assignmentScope } from './work-scope';
 
 /** What an overview is read for. */
 export interface OverviewRequest {
   readonly ownerId: string;
-  /** The schedule whose turn asks, for its time zone; `null` — the user's own turn. */
-  readonly scheduleId: string | null;
+  /** The tracker task whose run at its time asks, for its time zone; `null` — the user's own turn. */
+  readonly trackerTaskId: string | null;
 }
 
 /** When and in what time zone a user's work was read. */
@@ -74,43 +73,40 @@ export class WorkOverviewService {
     private readonly tasks: RuntimeTasksRepository,
     private readonly messages: MessagesRepository,
     private readonly trackerTasks: TrackerTasksRepository,
-    private readonly schedules: SchedulesRepository,
     private readonly delayedMessages: DelayedMessagesRepository,
     private readonly activities: AssistantActivitiesRepository,
-    private readonly users: IdentityUsersRepository,
+    private readonly taskReader: TaskReader,
+    private readonly tracker: TrackerService,
     private readonly control: TaskControl,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   async overview({
     ownerId,
-    scheduleId,
+    trackerTaskId,
   }: OverviewRequest): Promise<WorkOverview> {
     const [{ readAt, records }, timeZone] = await Promise.all([
       this.read(ownerId),
-      this.timeZone(ownerId, scheduleId),
+      this.timeZone(ownerId, trackerTaskId),
     ]);
     return {
       readAt,
       timeZone,
-      items: workItems(records, timeZone),
+      items: workItems(records),
       ownCards: ownCards(records),
     };
   }
 
   /** The zone the date section of the turn's request is written in. */
-  async timeZone(ownerId: string, scheduleId: string | null): Promise<string> {
-    const [profile, schedule] = await Promise.all([
-      this.users.turnProfile(ownerId),
-      scheduleId === null
+  async timeZone(
+    ownerId: string,
+    trackerTaskId: string | null,
+  ): Promise<string> {
+    const task =
+      trackerTaskId === null
         ? undefined
-        : this.schedules.findOwned(scheduleId, ownerId),
-    ]);
-    return turnZoneOf({
-      scheduleZone: schedule?.schedule.timeZone ?? null,
-      userZone: profile?.timeZone ?? null,
-      systemZone: Temporal.Now.timeZoneId(),
-    }).timeZone;
+        : await this.trackerTasks.findWork(trackerTaskId, ownerId);
+    return task?.timeZone ?? this.tracker.timeZoneOf(ownerId);
   }
 
   /** The records of the user's work, and every conversation he sees with them. */
@@ -120,18 +116,12 @@ export class WorkOverviewService {
     readonly roots: readonly RootConversationRow[];
   }> {
     const readAt = this.clock.now();
-    const [roots, delayed, trackerTasks, schedules, activities] =
-      await Promise.all([
-        this.conversations.roots(ownerId),
-        this.delayedMessages.nextTerms(ownerId),
-        this.trackerTasks.listOwned({
-          ownerId,
-          statuses: OPEN_STATUSES,
-          sort: 'updated',
-        }),
-        this.schedules.listActive(ownerId),
-        this.activities.listOwned(ownerId),
-      ]);
+    const [roots, delayed, taskRows, activities] = await Promise.all([
+      this.conversations.roots(ownerId),
+      this.delayedMessages.nextTerms(ownerId),
+      this.trackerTasks.list(ownerId),
+      this.activities.listOwned(ownerId),
+    ]);
     const assistantRoot = roots.find(
       ({ type }) => type === ASSISTANT_TASK_TYPE,
     );
@@ -140,7 +130,7 @@ export class WorkOverviewService {
       new Map(delayed.map((row) => [row.conversationId, row.sendAt])),
     );
     const ids = conversations.map(({ root }) => root.rootId);
-    const [assistant, activityWork, unfinished, taskLinks, scheduleLinks] =
+    const [assistant, activityWork, unfinished, taskLinks, tasks] =
       await Promise.all([
         assistantRoot === undefined
           ? null
@@ -152,8 +142,8 @@ export class WorkOverviewService {
           assistantRoot === undefined ? ids : [...ids, assistantRoot.rootId],
           ownerId,
         ),
-        this.trackerTasks.tasksOfConversations(ids, ownerId),
-        this.schedules.listOfConversations(ids, ownerId),
+        this.trackerTasks.openedBy(ids, ownerId),
+        this.taskReader.read(taskRows, ownerId),
       ]);
     const records = {
       conversations,
@@ -167,10 +157,8 @@ export class WorkOverviewService {
           status: TaskStatusSchema.parse(task.status),
         })),
       ),
-      trackerTasks,
+      tasks: tasks.filter((task) => stateOf(task) !== 'done'),
       taskLinks,
-      schedules,
-      scheduleLinks,
     };
     return { readAt, records, roots };
   }
@@ -204,9 +192,15 @@ export class WorkOverviewService {
     assistantId: string,
     ownerId: string,
   ): Promise<ActivityWork[]> {
-    const open = rows.filter(
-      ({ status }) => status === in_progress || status === needs_decision,
+    const open = rows.filter(({ status }) => isOpen(status));
+    const lastRuns = await this.taskReader.lastRuns(
+      open.map(({ id }) => id),
+      ownerId,
     );
+    const refusedRunOf = (id: string): ActivityWork['refusedRun'] => {
+      const run = lastRuns.get(id)?.run;
+      return run?.refusal ? { reason: run.refusal, at: run.createdAt } : null;
+    };
     const tree = open.some(({ links }) =>
       targetsOf(links).some(({ kind }) => kind === 'agent'),
     )
@@ -225,6 +219,7 @@ export class WorkOverviewService {
       row,
       path: activityPath(assistantId, row.id),
       itemPaths: row.links.map(itemPathOf),
+      refusedRun: refusedRunOf(row.id),
     }));
   }
 

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+
 import { DatasetVersionSchema } from './versions';
 
 const RuleMatchShape = {

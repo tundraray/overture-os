@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Registry of model providers (design-core.md of model-providers, Contract Definitions). */
+/** Registry of model providers. */
 
 /** Max length of a provider name: the first part of the ids of its models. */
 export const MODEL_PROVIDER_NAME_MAX_LENGTH = 32;
@@ -136,7 +136,7 @@ export type UpdateModelProviderBody = z.infer<
 /** Why an embeddings call gave no vectors. */
 export const EmbeddingFailureReasonSchema = z.enum([
   'model_not_configured',
-  /** The default embedding model is disabled (model-catalogue KD-4). */
+  /** The default embedding model is disabled. */
   'model_disabled',
   'owner_disabled',
   ...ProviderRefusalReasonSchema.options,

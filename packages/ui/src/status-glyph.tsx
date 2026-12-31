@@ -1,7 +1,10 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+
 import { CircleDashedIcon, type LucideIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+
 import { cn } from './utils';
+
 /** One turn of a working icon (foundations, Motion: one turn per second). */
 const SPIN_PERIOD_MS = 1000;
 /**

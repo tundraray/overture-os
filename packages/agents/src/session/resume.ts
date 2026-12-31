@@ -1,6 +1,7 @@
+import { z } from 'zod';
+
 import { HistoryEventSchema, TaskStatusSchema } from '@overture-os/contracts';
 import type { Task } from '@overture-os/runtime';
-import { z } from 'zod';
 
 import type { NewHistoryEntry } from './history';
 
@@ -8,7 +9,7 @@ const { stopped } = TaskStatusSchema.enum;
 
 /**
  * Marks a message to an agent that the runtime stopped (plan Notes 5): the first step that delivers
- * it writes the stop entries and `continued` (Flow 6, Flow 7). `withParent` — the same command
+ * it writes the stop entries and `continued`. `withParent` — the same command
  * stopped the agent's parent.
  */
 export const ResumeMarkSchema = z.object({
@@ -67,7 +68,7 @@ export function stoppedTogether(
 }
 
 /**
- * The stop event of an agent the runtime stopped (Flow 7), which follows the results of its open calls:
+ * The stop event of an agent the runtime stopped, which follows the results of its open calls:
  * `stopped`, or `stopped_with_parent` when the same command stopped its parent.
  */
 export function stopEvent(

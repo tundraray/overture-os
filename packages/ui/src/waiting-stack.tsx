@@ -1,32 +1,35 @@
 'use client';
+
+import { ChevronDownIcon } from 'lucide-react';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
-  useId,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useTranslations, useFormatter, useLocale } from 'use-intl';
-import { ChevronDownIcon } from 'lucide-react';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
+import type { FeedView } from '@overture-os/client';
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   LanguageSchema,
   type Confirmation,
 } from '@overture-os/contracts';
+
 import { agentDescription } from './builtin-name';
-import { useIsAssistant } from './lib/shell/use-assistant';
 import { WaitingFrameContext } from './card-parts';
-import { useHeightFollow } from './use-height-follow';
-import { prefersReducedMotion } from './motion';
-import type { FeedView } from '@overture-os/client';
-import { askedByChat, waitingSource } from './waiting-title';
-import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { formatListTime } from './formats';
-import { WAITING_GLYPH } from './tool-outcome';
+import { useIsAssistant } from './lib/shell/use-assistant';
+import { prefersReducedMotion } from './motion';
 import { StatusGlyph } from './status-glyph';
+import { WAITING_GLYPH } from './tool-outcome';
+import { useHeightFollow } from './use-height-follow';
+import { useWaitingAsker, useWaitingTitle } from './use-waiting-title';
 import { cn } from './utils';
+import { askedByChat, waitingSource } from './waiting-title';
 
 /** The message field under the stack: a card may hold a focus target of its own, such as its folder button. */
 const COMPOSER_FIELD = '[data-shell-focus$="composer"]';
@@ -39,8 +42,8 @@ type Tracked = {
 };
 
 /**
- * message-queue.md, the stack's States: the earliest card opens unless the user folded the stack; an answered open
- * card hands the opening to the next one in order; a new card stays folded while another is open.
+ * The earliest card opens unless the user folded the stack; an answered open card hands the opening to the next one in
+ * order; a new card stays folded while another is open.
  */
 function follow(state: Tracked, ids: readonly string[]): Tracked {
   if (state.expanded !== null && ids.includes(state.expanded))
@@ -60,8 +63,8 @@ export type StackItem =
   | { decision: Confirmation; leaving: true; expanded: boolean };
 
 /**
- * message-queue.md, the stack's «Ответ»: a card gone from the open decisions stays in its place while it collapses over
- * 150 ms; under reduced motion it goes at once. New decisions come last, in the order they were made.
+ * A card gone from the open decisions stays in its place while it collapses over 150 ms; under reduced motion it goes
+ * at once. New decisions come last, in the order they were made.
  */
 function settle(
   items: readonly StackItem[],
@@ -104,14 +107,13 @@ export type WaitingStackModel = {
   toggle: (decisionId: string) => void;
   /** Opens the card and moves the focus onto its head: "To the request" and the Overview's «Waiting for you». */
   reveal: (decisionId: string) => void;
-  /** Esc in a card: folds it into its head and puts the focus into the composer (question-card.md, Keyboard). */
+  /** Esc in a card: folds it into its head and puts the focus into the composer. */
   fold: (decisionId: string) => void;
 };
 
 /**
- * The state of the waiting stack above the composer (feed-widgets KD-5, Flow 2). `area` holds the agents' tree, the tray and
- * the stack: after an answer taken there the focus goes to the next open head, or into the composer beside it when
- * the stack is empty (message-queue.md, «Фокус в стопке»).
+ * The state of the waiting stack above the composer. `area` holds the agents' tree, the tray and the stack: after an
+ * answer taken there the focus goes to the next open head, or into the composer beside it when the stack is empty.
  */
 export function useWaitingStack(
   decisions: readonly Confirmation[],
@@ -180,7 +182,7 @@ export function useWaitingStack(
       !reveal &&
       active !== document.body &&
       !(root?.contains(active) ?? false) &&
-      (active === null || active.closest('[data-waiting-sheet]') === null)
+      active?.closest('[data-waiting-sheet]') == null
     )
       return;
     const target =
@@ -223,7 +225,7 @@ export function useWaitingStack(
   };
 }
 
-/** The collapse of an answered card (message-queue.md, «Ответ»). */
+/** The collapse of an answered card. */
 const COLLAPSE_MS = 150;
 
 /**
@@ -268,7 +270,7 @@ function StackRow({
   );
 }
 
-/** Part 4: the head — the waiting icon, who asks and the card's title on one line, the time and the chevron. */
+/** The head: the waiting icon, who asks and the card's title on one line, the time and the chevron. */
 function WaitingHead({
   view,
   decision,
@@ -383,9 +385,9 @@ function WaitingItem({
 }
 
 /**
- * The stack "Waiting for your answer" between the queue tray and the composer (feed-widgets UXRD FW-07, message-queue.md):
- * the open decisions of the run tree in the order they were made, one open, the others as heads. Nothing without
- * waiting cards. Its appearing takes no focus and leaves the panel as it is (AC-05.7).
+ * The stack "Waiting for your answer" between the queue tray and the composer: the open decisions of the run tree in
+ * the order they were made, one open, the others as heads. Nothing without waiting cards. Its appearing takes no focus
+ * and leaves the panel as it is.
  */
 export function WaitingStackView({
   stack,

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { useLogger } from './app-platform';
 import { PageContainer } from './page-container';
 import { TabError } from './panel-read';

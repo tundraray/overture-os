@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
@@ -6,6 +7,7 @@ import {
   type SettingsValue,
 } from '@overture-os/contracts';
 import { Db, SettingsRepository, type SettingsRow } from '@overture-os/db';
+
 import { AuditLog } from '../audit/audit-log';
 
 /** The value of a key, parsed by its schema, with the time of the last administrator's change. */
@@ -40,9 +42,10 @@ function storedOf<K extends SettingsKey>(
 }
 
 /**
- * The one writer of `settings` (data-model design-schema.md KD-3). Every value is parsed by its key's schema of
+ * The one writer of `settings`. Every value is parsed by its key's schema of
  * `@overture-os/contracts`, so a stored value outside it is a fault, never a default. An administrator's write and
- * its `admin_change` (object = the key, the before and after values) go in the caller's transaction; a rule of a group above
+ * its `admin_change` (object = the key, the before and after values) go in the caller's transaction; a rule of a
+ * group above
  * the schema is the group's service's, checked before the write in the same transaction. The conditional replace
  * is the service writes' (the first save of the public address, clearing a deleted default model): no audit, the
  * time and the author stay.
@@ -62,7 +65,7 @@ export class SettingsService {
 
   /**
    * Holds the key's row as the first write of the caller's transaction and returns it fresh, so claims of one key
-   * go one after the other (the nightly review's claim, daily-learning KD-1).
+   * go one after the other (the nightly review's claim).
    */
   async hold<K extends SettingsKey>(key: K): Promise<StoredSettings<K>> {
     return storedOf(key, await this.rows.hold(key));

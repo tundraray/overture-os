@@ -1,50 +1,41 @@
-// Projects, the server side: who sees and changes a project, what an open document or file may be in a message, and what a
-// closed project hides. Integration over the real AppModule and Postgres, workers on, scripted model, run by
-// `pnpm --filter api test:e2e` against a test database.
-//
-// Design Doc: docs/features/hybrid-workspace/design-workspace.md, Testing.
-//
-// Proven elsewhere and not repeated here:
-// - `self-learning-training.int.e2e-spec.ts`: the past tasks of a closed project and the trainer;
-// - `space-server.int.e2e-spec.ts`: the levels of a document and a file;
-// - unit `message-materials.spec.ts`: which message's open document a step reads.
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { ConversationFiles } from '@overture-os/agents';
 import { createLatch } from '@overture-os/agents/testing';
 import {
   ConversationSearchResponseSchema,
-  type ConversationView,
   DelayedMessageSchema,
-  type ForkRequest,
   ItemAudienceSchema,
   MentionOptionsResponseSchema,
   ProjectListResponseSchema,
   ProjectSchema,
   ProjectViewSchema,
   PromptHistoryResponseSchema,
-  type Screen,
   SendDelayedResponseSchema,
   START_AGENT_TOOL,
   ThreadFilesResponseSchema,
   ThreadSummarySchema,
+  type ConversationView,
+  type ForkRequest,
+  type Screen,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import { removeRunRows } from './support/access';
 import {
   answerOf,
-  type ChatApi,
   chatApi,
   expectBody,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   BUILTIN,
-  type ConversationsSetup,
   conversationsSetup,
+  type ConversationsSetup,
 } from './support/library';
 import {
   agentDocument,

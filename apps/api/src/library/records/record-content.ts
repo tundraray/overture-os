@@ -1,13 +1,14 @@
 import {
-  type ContentPart,
   isStartable,
   pinnedRecordIds,
+  type ContentPart,
   type RecordBody,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import type { SaveBody } from '../library.types';
 
-/** The path of a field of a part, as a refusal names it (deep-agents KD-4): `servers`, `subagents.1.model`. */
+/** The path of a field of a part, as a refusal names it: `servers`, `subagents.1.model`. */
 export function fieldPath(
   part: ContentPart,
   field: 'servers' | 'model',
@@ -63,7 +64,7 @@ export function pinnedContent(
     : { ...body.content, skills };
 }
 
-/** Names are unique without regard to case, as the unique indexes compare `lower(name)` (DC-8). */
+/** Names are unique without regard to case, as the unique indexes compare `lower(name)`. */
 export function isNameTaken(
   name: string,
   takenNames: readonly string[],

@@ -2,9 +2,11 @@
 
 import { useEffect } from 'react';
 import { z } from 'zod';
-import { ACCOUNT_PATH, threadPath } from '@overture-os/contracts';
+
 import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
-import { useAppPlatform, useShellServices, useOpenPath } from '@overture-os/ui';
+import { ACCOUNT_PATH, threadPath } from '@overture-os/contracts';
+import { useAppPlatform, useOpenPath, useShellServices } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 /** The message `/sw.js` posts to a window when its notification is clicked. */

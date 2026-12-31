@@ -1,12 +1,13 @@
 import type { HistoryEntry } from '@overture-os/contracts';
+
 import type { FeedSource } from './feed-source';
 import type { ThreadsApiClient } from './threads-api-client';
 
-/** One history entry and whether a fork copied it from its source (KD-9 of create-and-test). */
+/** One history entry and whether a fork copied it from its source. */
 type ReadEntry = { entry: HistoryEntry; inherited: boolean };
 
 /**
- * The entry at `seq` of a feed's source, read as the one history page after `seq − 1` (feed-widgets KD-4): what an
+ * The entry at `seq` of a feed's source, read as the one history page after `seq − 1`: what an
  * item tab reads by its key. Null when no entry stands there.
  */
 export async function readEntry(

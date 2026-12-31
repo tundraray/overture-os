@@ -1,10 +1,12 @@
-import { createSearchStore } from '@overture-os/client';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
+
+import { createSearchStore } from '@overture-os/client';
 import {
   conversationMatch,
   searchResponse,
 } from '@overture-os/contracts/testing';
+
 import {
   ConversationFind,
   ConversationFindButton,

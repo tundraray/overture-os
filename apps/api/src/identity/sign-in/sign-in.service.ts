@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { calculatePKCECodeChallenge } from 'openid-client';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   desktopRedirectUri,
@@ -14,22 +16,23 @@ import {
   type ThemeId,
 } from '@overture-os/contracts';
 import {
-  IdentityProvidersRepository,
-  type IdentityUserRow,
-  IdentityUsersRepository,
   Db,
+  IdentityProvidersRepository,
+  IdentityUsersRepository,
+  type IdentityUserRow,
 } from '@overture-os/db';
-import { calculatePKCECodeChallenge } from 'openid-client';
+
 import { AuditLog, SYSTEM_ACTOR } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { SettingsService } from '../../settings/settings.service';
 import type { AuthUser } from '../auth-user';
 import { normalizeIdentifier } from '../identity-fields';
 import { hashToken, newToken } from '../opaque-token';
+import { SessionStore, type OpenedSession } from '../session/session.store';
+
 import { issueLoginRequest } from './login-request';
 import { OidcSignIn, type ReturnFromProvider } from './oidc-sign-in';
 import { PasswordSignIn } from './password-sign-in';
-import { SessionStore, type OpenedSession } from '../session/session.store';
-import { httpError } from '../../common/api-error';
 
 /** One sign-in attempt: how the user signs in and what the audit and the log say about it besides the outcome. */
 type Attempt = {
@@ -56,8 +59,8 @@ export type ProviderStart =
   | { ok: false; reason: 'provider_unavailable' };
 
 /**
- * An opened session with the user's interface language, for the `aos_locale` cookie (i18n KD-2), and his
- * effective theme — his own, without it the organisation's — for the `aos_theme` cookie (theming KD-3).
+ * An opened session with the user's interface language, for the `aos_locale` cookie, and his effective theme — his own,
+ * without it the organisation's — for the `aos_theme` cookie.
  */
 export interface SignedIn extends OpenedSession {
   language: Language | null;
@@ -75,10 +78,9 @@ export type ProviderSignIn =
   | { ok: false; reason: SignInError };
 
 /**
- * Where every way of signing in meets (C3 api): refuses a disabled provider, a provider answer
- * without an email and a disabled user, finds the user by email or creates one without
- * roles, opens the session, records the sign-in time, and writes the attempt to the audit with its
- * real reason (FR-11).
+ * Where every way of signing in meets: refuses a disabled provider, a provider answer without an email and a disabled
+ * user, finds the user by email or creates one without roles, opens the session, records the sign-in time, and writes
+ * the attempt to the audit with its real reason.
  */
 @Injectable()
 export class SignInService {
@@ -158,8 +160,8 @@ export class SignInService {
   }
 
   /**
-   * Flow 2: 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike (AC-01.3);
-   * 401 ACCOUNT_DISABLED only after the right password of a disabled user (Invariant 2).
+   * 401 INVALID_CREDENTIALS for an unknown login and a wrong password alike; 401 ACCOUNT_DISABLED only after the right
+   * password of a disabled user.
    */
   async signInWithPassword(login: string, password: string): Promise<SignedIn> {
     const attempt: Attempt = { method: 'password', startedAt: Date.now() };
@@ -173,7 +175,7 @@ export class SignInService {
     return opened;
   }
 
-  /** Flow 1, start: a disabled or unknown provider is refused with `provider_unavailable` (AC-03.2). */
+  /** Starts a provider sign-in: a disabled or unknown provider is refused with `provider_unavailable`. */
   async startWithProvider(
     providerId: string,
     next: string,
@@ -208,8 +210,8 @@ export class SignInService {
   }
 
   /**
-   * Flow 1, return: the user with the ID token's email ignoring case, or a new one without roles
-   * (JIT, AC-04.1, AC-04.2, AC-06.1); every refusal carries its reason (Failure handling, AC-11.3).
+   * Finishes a provider sign-in: the user with the ID token's email ignoring case, or a new one without roles (JIT);
+   * every refusal carries its reason.
    */
   async signInWithProvider(
     callback: ReturnFromProvider,

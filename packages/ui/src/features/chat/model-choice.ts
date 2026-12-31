@@ -1,4 +1,4 @@
-/** What stands in the model picker's place of a started conversation (trainer-continue KD-4, Invariant 3). */
+/** What stands in the model picker's place of a started conversation (Invariant 3). */
 export type PickerPlace = 'skeleton' | 'none' | 'button';
 
 /**

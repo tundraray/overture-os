@@ -1,15 +1,12 @@
-// design-steps.md KD-4; AC-02.5, AC-02.4 (rule). Pure rule: one recorded body per provider row of the table and one other 400 per adapter kind.
-// The adapters and `classifyRejection` are real; no network. The wiring (model step, compaction) is INT-3 of packages/agents/test/runtime-fixes-steps.int.e2e-spec.ts, which uses ONE overflow body, not these variants.
-// Catches: a recognised status alone (any 400 starting a compaction); the rule reading fields in the wrong place (`error` vs the body root); a provider's text change that goes unseen; the overflow
-//   rule placed after the tools rule, which takes the body first.
-// @category: edge-case  @dependency: none  @complexity: low
-import type { ModelProviderKind } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ModelProviderKind } from '@overture-os/contracts';
+
 import {
-  type ProviderRejectionReason,
   classifyRejection,
+  type ProviderRejectionReason,
 } from '../provider-rejection';
+
 import { providerAdapter } from './adapters';
 
 interface Row {

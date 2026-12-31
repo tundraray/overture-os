@@ -1,15 +1,17 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+
 import {
+  AdminForm,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  passwordResetRules,
-  AdminForm,
   PasswordField,
+  passwordResetRules,
 } from '@overture-os/ui';
-import { useTranslations } from 'next-intl';
+
 import { adminApi } from '@/features/admin/admin-api';
 
 type ResetPasswordDialogProps = {
@@ -24,7 +26,6 @@ type ResetPasswordDialogProps = {
 };
 
 /**
- * UXRD AD-04 "Reset password" of a local account. The form mounts with the dialog's content, so the new
  * password lives only in the open dialog's state: a reopened dialog starts empty (Invariant 3).
  */
 export function ResetPasswordDialog({

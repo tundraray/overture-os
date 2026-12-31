@@ -1,45 +1,40 @@
-// chat-library / phase 2 - the conversation's composer over a feed runtime: "Interrupt" is the library's cancel and
-// every send goes through the form (unit: a real FeedStore over a stub api, the shell's real services).
-// PRD: docs/features/chat-library/prd.md (AC-08.1, FR-09); design: agent-platform design-web.md KD-1.
-//
-// Not tested: the queue tray (queue-tray), the store's own send and interrupt (feed-store tests), the library's queue
-// adapter (use-feed-runtime.test.tsx).
-
-import { describe, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
-import userEvent from '@testing-library/user-event';
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import type { ChipRecord, ConversationView } from '@overture-os/contracts';
-import type { ThreadsApiClient } from '@overture-os/client';
-import {
-  confirmation,
-  currentUser,
-  conversationView,
-} from '@overture-os/contracts/testing';
+import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createFeedStore,
   NEW_THREAD_TARGET,
+  type FeedStore,
   type Pill,
   type SendFailure,
-  createFeedStore,
-  type FeedStore,
+  type ThreadsApiClient,
 } from '@overture-os/client';
-import { TooltipProvider } from '../../../tooltip';
+import type { ChipRecord, ConversationView } from '@overture-os/contracts';
+import {
+  confirmation,
+  conversationView,
+  currentUser,
+} from '@overture-os/contracts/testing';
+
 import { createAnnouncerStore } from '../../../announcer-store';
 import {
   ShellServicesContext,
   type ShellServices,
 } from '../../../lib/shell/shell-services';
-import { FeedProvider } from '../feed/feed-context';
-import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
-import { Composer } from './composer.aui';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
-  createTestShellServices,
 } from '../../../test-support';
+import { TooltipProvider } from '../../../tooltip';
+import { FeedProvider } from '../feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../feed/use-feed-runtime';
+
+import { Composer } from './composer.aui';
 
 const LOGS: ChipRecord = {
   id: '7f3c1a52-4b8e-4c1d-9a0e-2d6b5f8e1c40',
@@ -139,7 +134,7 @@ function renderFeed(feed: FeedStore, services: ShellServices, target: string) {
   return submitted;
 }
 
-describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, AC-08.2)', () => {
+describe('Composer - "Interrupt" is the library cancel of this place', () => {
   // Catches: the cancel going to the library's local cancel instead of this feed's interrupt, clearing the field, or
   //   standing while the agent is idle.
   it('while the agent works «Interrupt» interrupts this conversation and keeps the typed text', async () => {
@@ -183,7 +178,7 @@ describe('Composer - "Interrupt" is the library cancel of this place (AC-08.1, A
   });
 });
 
-describe('Composer - Ctrl/⌘+Shift+Enter goes through the form (FR-09, agent-platform KD-1)', () => {
+describe('Composer - Ctrl/⌘+Shift+Enter goes through the form', () => {
   // Catches: the combination taking the library's `steer` path past the form, which takes the chip, pills, files and
   //   quote of the message.
   it.each([

@@ -2,10 +2,11 @@ import type { PluginAction } from '@overture-os/contracts';
 
 import type { RecordHeader } from '../start/record-library';
 import type { OutsideToolInput } from '../tools/tool';
+
 import {
-  type ActionCheckFacts,
   checkAction,
   namedAction,
+  type ActionCheckFacts,
 } from './action-check';
 import { PluginActionTools } from './plugin-action-tools';
 
@@ -64,7 +65,7 @@ const model = (
 });
 const refused = (reason: string) => ({ kind: 'refuse', reason });
 
-// Red if an action runs after its plugin is off or in a closed project, a schedule that may only read changes data, or
+// Red if an action runs after its plugin is off or in a closed project, a task that may only read changes data, or
 // the user's own press meets a rule written for the model.
 it.each<
   [
@@ -91,17 +92,17 @@ it.each<
     { kind: 'run' },
   ],
   [
-    "a reading schedule's run refuses a changing action of an agent",
+    "a reading task's run refuses a changing action of an agent",
     { source: model({ readOnlyRun: true }) },
     refused('unattended'),
   ],
   [
-    "a reading schedule's run refuses a changing action of a CLI",
+    "a reading task's run refuses a changing action of a CLI",
     { source: { kind: 'cli', readOnlyRun: true } },
     refused('unattended'),
   ],
   [
-    "a reading schedule's run runs a reading action",
+    "a reading task's run runs a reading action",
     { action: READ, args: {}, source: { kind: 'cli', readOnlyRun: true } },
     { kind: 'run' },
   ],

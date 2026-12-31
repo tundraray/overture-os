@@ -2,11 +2,13 @@
 
 import { ExternalLinkIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
-import type { CliExecutor } from '@overture-os/contracts';
+
 import { cliNameOf } from '@overture-os/client';
+import type { CliExecutor } from '@overture-os/contracts';
+
 import { AnswerLink } from './answer-link';
-import { LINK_CLASS } from './markdown-classes';
 import { CLI_COMMANDS } from './cli-commands';
+import { LINK_CLASS } from './markdown-classes';
 
 /** How to install the program, in the browser. */
 export function GuideLink({ executor }: { executor: CliExecutor }) {

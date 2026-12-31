@@ -1,36 +1,29 @@
 import {
-  type BaseReplay,
-  type DeepAgentContent,
   DeepAgentContentSchema,
-  parseSettingsValue,
   START_AGENT_TOOL,
   START_DEEP_AGENT_TOOL,
   TaskStatusSchema,
+  type BaseReplay,
+  type DeepAgentContent,
 } from '@overture-os/contracts';
 import type {
-  AgentTrainingRow,
   AgentsRepository,
+  AgentTrainingRow,
   ConversationsRepository,
   RuntimeModelCallsRepository,
-  SettingsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
 
-import type { AccessGate } from '../access-gate';
-import type { History } from '../session/history';
-import { refused, type ToolCaller, type ToolRefusal } from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
-import { pickPastTasks } from './round-rules';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
+import {
+  refused,
+  type ToolCaller,
+  type ToolRefusal,
+  type ToolRegistry,
+} from '../tools';
 
-/** The administrator's `self_learning_settings`, read where a training or a test run needs them. */
-export async function selfLearningSettings(
-  settingsRows: Pick<SettingsRepository, 'read'>,
-) {
-  return parseSettingsValue(
-    'self_learning_settings',
-    (await settingsRows.read('self_learning_settings')).value,
-  );
-}
+import { pickPastTasks } from './round-rules';
 
 /** The options of `ConversationsRepository.pastTasks`. */
 type PastTasksOptions = Parameters<ConversationsRepository['pastTasks']>[1];
@@ -50,12 +43,11 @@ const PAST_TASKS_SCANNED = 50;
 
 /**
  * The past tasks of the agent outside the projects the owner does not see, newest first, whose runs called no MCP tool
- * he has no right to
- * (design-training.md, KD-2): the tasks of a round and every trainer's read take them by this one rule.
+ * he has no right to: the tasks of a round and every trainer's read take them by this one rule.
  * A past call names only its server and tool, so the gate is asked of the tool in the server's current list;
- * a tool gone from the list, of a switched-off server, or switched off is not available (access-levels KD-4).
+ * a tool gone from the list, of a switched-off server, or switched off is not available.
  * `filter` narrows the scan (`ConversationsRepository.pastTasks`): only that conversation when it is one, only the
- * runs of one owner, only the runs that ended in a window (daily-learning KD-6). The trainer gives no owner and no
+ * runs of one owner, only the runs that ended in a window. The trainer gives no owner and no
  * window.
  */
 async function pastTaskRows(
@@ -160,7 +152,7 @@ export interface TrainingBase {
 
 /**
  * The trainer's training — the row under its id — with the version the trainer works on: a training's base,
- * a test run's latest (design-trainer-dialog.md, KD-7); never from the model's arguments. A test run before its
+ * a test run's latest; never from the model's arguments. A test run before its
  * agent is created gets a refusal for the model.
  */
 export async function trainingBase(

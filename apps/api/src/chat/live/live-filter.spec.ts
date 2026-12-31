@@ -96,9 +96,6 @@ const state: LiveChangeEvent = {
   data: { threadId: THREAD, kind: 'state' },
 };
 
-// live-feed design-server.md, «How the change kinds are derived»; AC-01.1, AC-01.2 (`state`), AC-01.4 (`running`
-// gives nothing). Catches: a claim that makes every tab reread, a step commit that rereads the conversation's state,
-// a message or a new task that does not, or `entries` naming another agent than the task of the signal.
 describe('a runtime signal becomes the change events of its task by the status it wrote', () => {
   it.each<{
     name: string;
@@ -137,7 +134,6 @@ describe('a runtime signal becomes the change events of its task by the status i
   });
 });
 
-// DC-4, Invariant 3 (design-chat.md, Contract Definitions; INT-1 A): the rule; its wiring is INT-4.
 describe("live events go to the owner's streams and text parts only to the owner's stream that watches the agent", () => {
   it.each<Row>([
     {

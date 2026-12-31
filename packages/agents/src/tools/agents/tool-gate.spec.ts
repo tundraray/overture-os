@@ -1,52 +1,55 @@
+import { z } from 'zod';
+
 import { createLogger } from '@overture-os/common';
 import {
-  type AgentContent,
-  type AgentVersion,
   CLI_AGENT_TASK_TYPE,
   CODE_RUN_TASK_TYPE,
   RUN_CODE_TOOL,
   RunCodeArgsSchema,
+  type AgentContent,
+  type AgentVersion,
 } from '@overture-os/contracts';
 import {
   CodeCallsRepository,
+  Db,
   MessagesRepository,
   ToolResultsRepository,
   type Database,
-  Db,
 } from '@overture-os/db';
 import type { StepContext, Task } from '@overture-os/runtime';
-import { z } from 'zod';
+
+import type { BaseAgent } from '../../agent/base-agent';
+import { ChatAgent } from '../../chat/chat-agent';
+import type { McpAccounts } from '../../mcp/mcp-accounts';
+import type { JsonSchemaObject } from '../../model/mastra-turn';
+import type { CallState } from '../../session/call-state';
+import { History } from '../../session/history';
+import type { RunStart } from '../../session/run-start';
+import type { AgentTaskInput, Session } from '../../session/sessions';
 import {
+  OwnerDisabledError,
   type AccessDeniedEntry,
   type AccessGate,
   type AuditRecord,
   type GateTool,
-  OwnerDisabledError,
-} from '../../access-gate';
-import type { JsonSchemaObject } from '../../model/mastra-turn';
-import type { RunStart } from '../../start/run-definition';
-import type { CallState } from '../../session/call-state';
-import type { McpAccounts } from '../../mcp/mcp-accounts';
-import { CallRecords } from '../../session/call-records';
-import { History } from '../../session/history';
-import type { AgentTaskInput, Session } from '../../session/sessions';
-import type { BaseAgent } from '../../agent/base-agent';
-import { ChatAgent } from '../../agent/chat-agent';
-import type { AgentTool, ToolCaller } from '../tool';
+} from '../../shared/access-gate';
+import { checkCall } from '../call-check';
+import { CallRecords } from '../call-records';
+import { CodeCalls } from '../code-call';
 import { BackgroundRuns } from '../run-code/background-runs';
+import type { AgentTool, ToolCaller } from '../tool';
+import { McpCalls } from '../tool-execution';
+import {
+  sessionToolOf,
+  type McpSessionTool,
+  type SessionTool,
+} from '../tool-registry';
+import { ToolRunner } from '../tool-runner';
+
 import {
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
-import {
-  type McpSessionTool,
-  type SessionTool,
-  sessionToolOf,
-} from '../tool-registry';
-import { checkCall } from '../call-check';
-import { CodeCalls } from '../code-call';
-import { McpCalls } from '../tool-execution';
-import { ToolRunner } from '../tool-runner';
 
 // A refused call never reaches the server and carries its reason; the server–tool pair of a call from code is checked,
 // with one audit record per refusal; a call runs only from the turn's tools, with no second check of the gate.
@@ -72,7 +75,7 @@ const NO_TOOLS_CONTENT: AgentContent = {
   skills: [],
 };
 
-/** An agent's run whose version names no tool and no server (code-execution AC-01.2, UC-3). */
+/** An agent's run whose version names no tool and no server. */
 const NO_TOOLS: RunStart = {
   version: {
     id: id(901),
@@ -95,6 +98,7 @@ const CALLER: ToolCaller = {
   root: true,
   depth: 0,
   run: NO_TOOLS,
+  trackerTaskIds: [],
   servers: [],
   trainingId: null,
   fixedTasks: null,
@@ -292,9 +296,9 @@ function checkRunCode(runClass: 'read' | 'write', script: string): Gate {
   );
 }
 
-// code-execution AC-01.5, KD-9: direction-override and zero-width characters hide what a script does.
+// direction-override and zero-width characters hide what a script does.
 const HIDDEN_CODE_POINTS = [0x202e, 0x2067, 0x200b, 0x2060, 0xfeff];
-// KD-9 (security review): a line terminator the card draws inside a line lets code after a `//` comment run unseen.
+// a line terminator the card draws inside a line lets code after a `//` comment run unseen.
 const INLINE_LINE_BREAKS = [
   ['a lone CR', String.fromCodePoint(0x0d)],
   ['U+2028', String.fromCodePoint(0x2028)],
@@ -607,7 +611,7 @@ describe("a call from code is admitted only when the gate allows its server–to
   });
 });
 
-// agent-harness AC-02.2, AC-02.3, DC-2, KD-6: MCP arguments are held against the tool's stored JSON Schema; a
+// MCP arguments are held against the tool's stored JSON Schema; a
 // refusal names each wrong argument and what was expected, its text bounded; a schema that cannot be built lets
 // the call through unchecked, with the reason; a call from code gets the same text and one audit record.
 

@@ -1,6 +1,7 @@
 'use client';
 
 import type { CliCall } from '@overture-os/contracts';
+
 import { diffFromPatch, type LineDiff } from '../../../documents/line-diff';
 import { FileEdit } from '../../../documents/text-diff';
 import { CutLine } from '../../../folder-result-view';

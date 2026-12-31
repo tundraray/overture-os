@@ -27,7 +27,6 @@ const invalid = (
 
 type Row = { name: string; input: GrantRuleInput; expected: GrantRuleResult };
 
-// DC-2 (GRANT_INVALID), design-access.md «Grant»: quotaUsd 0.01…1 000 000 in cents, only on a model allow.
 describe('a grant is invalid when a role gets a deny or a quota is not on a model allow or outside 0.01…1 000 000 in cents', () => {
   it.each<Row>([
     {
@@ -59,7 +58,7 @@ describe('a grant is invalid when a role gets a deny or a quota is not on a mode
       expected: invalid('quota_not_on_model_allow'),
     },
     {
-      // model-providers DC-5: an embedding model takes no right and no quota.
+      // an embedding model takes no right and no quota.
       name: 'an allow on an embedding model',
       input: { ...modelAllow(null), modelPurpose: 'embedding' },
       expected: invalid('embedding_model'),

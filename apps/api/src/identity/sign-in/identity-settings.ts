@@ -1,15 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import { PublicUrlSchema } from '@overture-os/contracts';
+
+import { httpError } from '../../common/api-error';
 import { SettingsService } from '../../settings/settings.service';
 import { frontendOrigin } from '../session/session-cookie';
-import { httpError } from '../../common/api-error';
 
 export const SIGN_IN_SETTINGS = 'sign_in_settings';
 
 /**
- * The public address for return URLs from the sign-in settings, the key `sign_in_settings` of `settings` (KD-2;
- * data-model KD-3). The administrator reads and writes the key through `SettingsService`.
+ * The public address for return URLs from the sign-in settings, the key `sign_in_settings` of `settings`. The
+ * administrator reads and writes the key through `SettingsService`.
  */
 @Injectable()
 export class IdentitySettings {

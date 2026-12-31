@@ -1,28 +1,27 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import { errorText, type Logger } from '@overture-os/common';
 import { CODE_RUN_TASK_TYPE } from '@overture-os/contracts';
 import {
-  type CallKey,
   CodeCallsRepository,
   SettingsRepository,
+  type CallKey,
 } from '@overture-os/db';
 import {
   jsonByteLength,
   RUNTIME_CONFIG,
+  TaskControl,
   type RuntimeConfig,
   type StepContext,
   type StepEffects,
   type StepResult,
   type Task,
-  TaskControl,
   type TaskEndHookInput,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { agentOwner } from '../../agent/agent-state';
-import { AGENTS_LOGGER } from '../../agents.tokens';
-import { CallRecords } from '../../session/call-records';
-import { SCRIPT_FAILURE, type ScriptResult } from '../../session/script-ending';
-import { ScriptTaskInputSchema } from '../../session/task-tree';
+import { agentOwner, ScriptTaskInputSchema } from '../../session';
+import { AGENTS_LOGGER } from '../../shared';
+import { CallRecords } from '../call-records';
 import {
   readToolResultSettings,
   resultForModel,
@@ -30,6 +29,7 @@ import {
 import type { BackgroundExecution } from '../tool';
 import type { ToolExecution } from '../tool-execution';
 import { failureTextOf } from '../tool-runner';
+
 import {
   BackgroundRuns,
   type FinishedScript,
@@ -40,6 +40,7 @@ import {
   INTERRUPTED_RUN_TEXTS,
   partlyDone,
 } from './run-texts';
+import { SCRIPT_FAILURE, type ScriptResult } from './script-ending';
 
 /**
  * Creates the task of a script that goes on in the background and gives the call's result, which names the task. Runs

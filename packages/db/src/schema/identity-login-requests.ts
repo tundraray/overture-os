@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
 import { app } from './app';
 import { createdAt } from './helpers';
 import { identityProviders } from './identity-providers';

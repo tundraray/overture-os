@@ -1,6 +1,6 @@
 import {
-  useResource as useSharedResource,
   usePagedResource as useSharedPagedResource,
+  useResource as useSharedResource,
   type Page,
 } from '@overture-os/ui';
 

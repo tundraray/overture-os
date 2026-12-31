@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WebPushError } from 'web-push';
+
 import { settledOutcome } from './push-sender';
 
 const refused = (statusCode: number): PromiseSettledResult<never> => ({
@@ -18,9 +19,6 @@ const failed = (error: Error): PromiseSettledResult<never> => ({
   reason: error,
 });
 
-// KD-7, DC-3 of attention-push design-server.md: only 404 and 410 say the subscription is gone and delete it; any
-// other answer, a network error or the socket timeout keep it.
-// Catches: a 5xx or a timeout taken for `gone`, which would delete a live subscription.
 describe('settledOutcome: the push service answer or the library error -> outcome', () => {
   it.each([
     {

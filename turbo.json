@@ -3,6 +3,7 @@
   "globalDependencies": [
     "tsconfig.base.json",
     ".oxlintrc.json",
+    "oxlint-rules.mjs",
     "vitest.shared.mts"
   ],
   "cacheMaxAge": "1d",

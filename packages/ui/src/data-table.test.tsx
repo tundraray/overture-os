@@ -1,8 +1,9 @@
 import { UsersIcon } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { DataTable, type DataTableRow } from './data-table';
 import { render, screen, waitFor } from './test-support';
 import { setTestMedia } from './testing';
-import { DataTable, type DataTableRow } from './data-table';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -38,7 +39,6 @@ function Screen({ names }: { names: readonly string[] }) {
   );
 }
 
-// UXRD Accessibility «A table row left», design-admin.md C3 · web.
 describe('DataTable', () => {
   it.each([
     {
@@ -81,8 +81,8 @@ describe('DataTable', () => {
   it('a standing failure shows its text and is read with the row, not announced', () => {
     render(
       <DataTable
-        caption="Schedules"
-        columns={[{ header: 'Schedule' }]}
+        caption="Tasks"
+        columns={[{ header: 'Task' }]}
         state={{
           status: 'ready',
           rows: [
@@ -93,7 +93,7 @@ describe('DataTable', () => {
               result: {
                 state: 'standing_failure',
                 text: 'Not sent: no agent',
-                announcement: 'Schedule “Payments summary” didn’t run',
+                announcement: 'Task “Payments summary” didn’t run',
               },
             },
           ],
@@ -104,7 +104,7 @@ describe('DataTable', () => {
     expect(screen.getByText('Not sent: no agent')).toBeVisible();
     expect(
       screen.getByRole('row', {
-        name: 'Schedule “Payments summary” didn’t run',
+        name: 'Task “Payments summary” didn’t run',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();

@@ -5,8 +5,11 @@ import {
 } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
+
 import type { Logger } from '@overture-os/common';
+
 import { isRunning, stopTree, systemProgram } from '../project-folder/process';
+
 import type { CliRun } from './adapter';
 import { cliEnvironment } from './environment';
 
@@ -58,7 +61,7 @@ function treesOf(roots: readonly Process[], all: readonly Process[]) {
       )
         visit(child);
   };
-  roots.forEach(visit);
+  for (const root of roots) visit(root);
   return [...found.values()];
 }
 

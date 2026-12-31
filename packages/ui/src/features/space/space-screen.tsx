@@ -1,29 +1,32 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoaderCircle, PlusIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { spaceApi, spacePath } from '@overture-os/client';
 import {
   SpaceFilterSchema,
   type SpaceFilter,
   type SpaceGroup,
   type SpaceItem,
 } from '@overture-os/contracts';
-import { usePagedResource } from '../../use-resource';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { SpaceCard } from './space-card';
-import { spaceApi, spacePath } from '@overture-os/client';
+
 import { useAppPlatform } from '../../app-platform';
-import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
 import { Button } from '../../button';
-import { Segments } from '../../segments';
-import { PageContainer } from '../../page-container';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { useInChat } from '../library/use-in-chat';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
+import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { useSpaceFilter } from '../../lib/shell/use-space-filter';
+import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
+import { Segments } from '../../segments';
+import { usePagedResource } from '../../use-resource';
 import { CardGrid } from '../library/record-card';
 import { LoadingGroups, RecordGroup } from '../library/record-group';
+import { useInChat } from '../library/use-in-chat';
+
+import { SpaceCard } from './space-card';
 
 const itemKey = ({ kind, id }: SpaceItem): string => `${kind}:${id}`;
 
@@ -203,9 +206,7 @@ function GroupSection({
             ))}
           </CardGrid>
         )}
-        {group.loadMoreError !== undefined ? (
-          <LoadError onRetry={group.loadMore} />
-        ) : (
+        {group.loadMoreError === undefined ? (
           group.nextCursor !== null && (
             <Button
               variant="outline"
@@ -223,6 +224,8 @@ function GroupSection({
               {t('showMore')}
             </Button>
           )
+        ) : (
+          <LoadError onRetry={group.loadMore} />
         )}
       </RecordGroup>
     </div>

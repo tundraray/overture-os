@@ -1,13 +1,15 @@
 'use client';
 
-import { useRef, type MouseEvent } from 'react';
 import { MoreHorizontalIcon } from 'lucide-react';
+import { useRef, type MouseEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   threadPath,
   type ConversationMatch,
   type ThreadSummary,
 } from '@overture-os/contracts';
+
 import { useLogger } from '../../app-platform';
 import { Button } from '../../button';
 import {

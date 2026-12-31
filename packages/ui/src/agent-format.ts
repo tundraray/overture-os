@@ -3,11 +3,12 @@ import {
   type ProviderFailureReason,
 } from '@overture-os/client';
 import { AgentFailureReasonSchema } from '@overture-os/contracts';
+
 import type { ErrorsTranslator } from './translators';
 
 /**
- * The MC-9 words of a provider reason (model-providers design-web.md, KD-7), lowercase as after "Failed:" and
- * "Reason:"; `model` is the model's label, and without it the words name no model.
+ * The words for a provider reason, lowercase as after "Failed:" and "Reason:"; `model` is the model's label, and
+ * without it the words name no model.
  */
 export function providerFailureText(
   t: ErrorsTranslator,
@@ -19,7 +20,7 @@ export function providerFailureText(
     : t(`providerReason.named.${reason}`, { model });
 }
 
-/** MC-10: the second line under a provider failure — who can fix it, or that a retry may help. */
+/** The second line under a provider failure — who can fix it, or that a retry may help. */
 export function providerFailureHint(
   t: ErrorsTranslator,
   reason: ProviderFailureReason,
@@ -33,7 +34,7 @@ export function providerFailureHint(
 
 /**
  * The words after "Failed:" (event line) and "Reason:" (report) for a failure reason, and the code to show as
- * the hint when the words do not name it (KD-6): every reason an agent fails with by itself has its message,
+ * the hint when the words do not name it: every reason an agent fails with by itself has its message,
  * so a new one does not compile without it; any other reads "platform error". `model` — the label a
  * provider reason names.
  */

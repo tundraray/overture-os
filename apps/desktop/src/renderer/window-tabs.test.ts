@@ -1,11 +1,13 @@
-import { threadPath } from '@overture-os/contracts';
 import { expect, it } from 'vitest';
+
 import {
   createShellStatusStore,
   NEW_THREAD_TARGET,
   projectPath,
   projectTarget,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+
 import {
   activeAddress,
   createWindowTabs,
@@ -47,13 +49,13 @@ it.each<{
   {
     name: 'a page replaced by its list, open in another tab, closes',
     act: (tabs) => {
-      tabs.open('/schedules');
+      tabs.open('/tasks');
       tabs.open(A);
-      tabs.open('/schedules/s1');
-      tabs.move(keyOf(tabs, '/schedules/s1'), '/schedules');
+      tabs.open('/tasks/t1');
+      tabs.move(keyOf(tabs, '/tasks/t1'), '/tasks');
     },
-    opened: ['/', '/schedules', A],
-    active: '/schedules',
+    opened: ['/', '/tasks', A],
+    active: '/tasks',
   },
   {
     name: 'closing the tab on view selects its right neighbour',
@@ -172,8 +174,8 @@ it.each<{
 it.each([
   { address: '/', inTab: true },
   { address: A, inTab: true },
-  { address: '/schedules', inTab: true },
-  { address: '/schedules/s1?from=list#history', inTab: true },
+  { address: '/tasks', inTab: true },
+  { address: '/tasks/t1?from=list#history', inTab: true },
   { address: '/admin/users', inTab: false },
   { address: '/unknown', inTab: false },
 ])('$address opens in a tab: $inTab', ({ address, inTab }) => {

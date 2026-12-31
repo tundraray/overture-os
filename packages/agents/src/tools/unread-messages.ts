@@ -1,23 +1,18 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
   AgentMessageKindSchema,
   ASSISTANT_TASK_TYPE,
-  ScheduleMarkSchema,
 } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { Inbox, type StepMessage } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
+
+import { MessageMarksSchema } from '../session';
 
 import type { ToolCaller } from './tool';
 
 const { user_message: userMessage, agent_message: agentMessage } =
   AgentMessageKindSchema.enum;
-
-/** The marks of a queued user's message that say whose words it holds. */
-const MessageMarksSchema = z.object({
-  schedule: ScheduleMarkSchema.optional(),
-  fromAssistant: z.literal(true).optional(),
-});
 
 /** What the model reads for an external change that was not sent. */
 export const UNREAD_MESSAGE_REFUSAL = {
@@ -43,8 +38,10 @@ export function holdsExternalChange({
   return waiting.some(({ kind, payload }) => {
     if (kind === agentMessage) return inAssistant;
     if (kind !== userMessage) return false;
-    const { schedule, fromAssistant } = MessageMarksSchema.parse(payload);
-    return fromAssistant === true || (inAssistant && schedule === undefined);
+    const { trackerTaskId, fromAssistant } = MessageMarksSchema.parse(payload);
+    return (
+      fromAssistant === true || (inAssistant && trackerTaskId === undefined)
+    );
   });
 }
 

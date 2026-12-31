@@ -1,23 +1,26 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import type { RecordKind, RecordSummary } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import {
-  type EditorMode,
-  libraryClientOf,
   adminLibraryTabPath,
   LIBRARY_PATH,
+  libraryClientOf,
   spacePath,
+  type EditorMode,
 } from '@overture-os/client';
-import { shellTargetElement } from '../../focus';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { failedText } from '../../server-text';
-import { SCREEN_EDIT } from '../../documents/leave-guard';
+import type { RecordKind, RecordSummary } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { SCREEN_EDIT } from '../../documents/leave-guard';
+import { shellTargetElement } from '../../focus';
+import { FormError } from '../../form-feedback';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { failedText } from '../../server-text';
+
 import { useRecordAction } from './record-action';
 
 /** What the dialog reads of a record: a library row and a record page both fit. */
@@ -27,7 +30,7 @@ export type DeleteRecordDialogProps = {
   record: DeleteRecord;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `system` — the administrator deletes a system record he created, in the panel (deep-agents DA-14). */
+  /** `system` — the administrator deletes a system record he created, in the panel. */
   mode?: EditorMode;
   /**
    * The editor, the record page and the app page: after the deletion their unsaved hold is dropped and the shell goes
@@ -45,10 +48,9 @@ function listPathOf(kind: RecordKind, mode: EditorMode): string {
 }
 
 /**
- * LB-04: confirms deleting the viewer's own record, a plugin its lead deletes (plugins MC-24), or a system record the
- * administrator created (deep-agents DA-14). One `DELETE` through `recordAction`; then `libraryIndex`
- * is re-read (the row goes), the notice of MC-5 shows, and focus moves to the page title because the control
- * that opened the dialog is gone. A refusal stays in the dialog.
+ * Confirms deleting the viewer's own record, a plugin its lead deletes, or a system record the administrator created.
+ * One `DELETE` through `recordAction`; then `libraryIndex` is re-read (the row goes), a notice shows, and focus moves
+ * to the page title because the control that opened the dialog is gone. A refusal stays in the dialog.
  */
 export function DeleteRecordDialog({
   record,

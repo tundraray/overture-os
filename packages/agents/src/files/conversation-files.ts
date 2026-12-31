@@ -1,19 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   CONVERSATION_TASK_TYPES,
-  type FileKind,
   FileKindSchema,
-  type FileSummary,
   parseSettingsValue,
+  type FileKind,
+  type FileSummary,
   type ThreadFile,
 } from '@overture-os/contracts';
 import {
   FilesRepository,
-  type NewFileRow,
   SettingsRepository,
+  type NewFileRow,
 } from '@overture-os/db';
-import { History, type NewHistoryEntry } from '../session/history';
-import { Sessions } from '../session/sessions';
+
+import { History, Sessions, type NewHistoryEntry } from '../session';
+
 import { agentFiles, givenFiles } from './agent-files';
 import {
   exceedsFileLimit,
@@ -36,7 +38,7 @@ export interface FileUpload {
 }
 
 /**
- * A file of an export file the import writes (history-organisation KD-6): its new id, chosen before the transaction so
+ * A file of an export file the import writes: its new id, chosen before the transaction so
  * the entries can refer to it; `addedBy` — the new root when an agent saved it; `declaredType` — the type the export
  * file names, taken only where the bytes decide nothing, as an upload's declared type.
  */
@@ -61,7 +63,7 @@ export interface FileSave {
 }
 
 /**
- * Bytes an agent's call brought, saved as a file (chat-elements KD-3): `baseName` gets the extension of the type the
+ * Bytes an agent's call brought, saved as a file: `baseName` gets the extension of the type the
  * bytes' signature names; `declaredType` — the type the source named, taken only where the bytes decide nothing.
  */
 export interface BytesSave {
@@ -128,7 +130,7 @@ function threadFileOf(
 }
 
 /**
- * The one service of conversation files (conversation-files design-server.md, KD-1, KD-3, KD-4): the write with its
+ * The one service of conversation files: the write with its
  * kind and the limit of `file_settings`, read on every write, and the files of a conversation tree. It opens no
  * transaction; routes call it as is, tools in the step's commit.
  */
@@ -170,7 +172,7 @@ export class ConversationFiles {
     return summaryOf(row);
   }
 
-  /** Writes a file of an export file: its kind and type by the bytes, as an upload's (KD-6). */
+  /** Writes a file of an export file: its kind and type by the bytes, as an upload's. */
   async importFile({ bytes, declaredType, ...row }: FileImport): Promise<void> {
     await this.rows.insert({
       ...row,
@@ -181,7 +183,7 @@ export class ConversationFiles {
   }
 
   /**
-   * Writes a text an agent saves (KD-5, AC-04.1–AC-04.4): its UTF-8 bytes against the limit read now, kind `text`,
+   * Writes a text an agent saves: its UTF-8 bytes against the limit read now, kind `text`,
    * media type by the name's extension; a second save under the same name is a second file.
    */
   save({ ownerId, agentId, name, content }: FileSave): Promise<FileWrite> {
@@ -195,7 +197,7 @@ export class ConversationFiles {
   }
 
   /**
-   * Writes bytes an agent's call brought (chat-elements KD-3, NFR-02): against the limit read now, kind and type by the
+   * Writes bytes an agent's call brought: against the limit read now, kind and type by the
    * bytes, as an upload's, named by `signedFileName`.
    */
   saveBytes({
@@ -242,7 +244,7 @@ export class ConversationFiles {
   }
 
   /**
-   * The agent's files (KD-2): those its whole history refers to and, for a fork subagent, those of its parent's
+   * The agent's files: those its whole history refers to and, for a fork subagent, those of its parent's
    * entries through the fork point; read now, so a file saved by an earlier step is among them.
    */
   async ofAgent(agentId: string): Promise<FileSummary[]> {
@@ -258,7 +260,7 @@ export class ConversationFiles {
   }
 
   /**
-   * The summaries of the files a start hands a child (KD-6, DC-11), checked against the caller's files;
+   * The summaries of the files a start hands a child, checked against the caller's files;
    * `undefined` when any is not among them. No history is read for a call without files.
    */
   async givenBy(
@@ -293,7 +295,7 @@ export class ConversationFiles {
 
   /**
    * The text of a file among `visible`, the agent's files (`ofAgent`), whose task belongs to `ownerId` (Invariant 2):
-   * another's, a missing and an unreferenced id read alike, as `not_found` (AC-03.4).
+   * another's, a missing and an unreferenced id read alike, as `not_found`.
    */
   async agentText(
     visible: readonly FileSummary[],
@@ -324,7 +326,7 @@ export class ConversationFiles {
     );
   }
 
-  /** The bytes of the owner's file for a model call (KD-4) and for a download; `undefined` when it is missing or another's. */
+  /** The bytes of the owner's file for a model call and for a download; `undefined` when it is missing or another's. */
   async bytesOf(fileId: string, ownerId: string): Promise<Buffer | undefined> {
     return (await this.rows.find(fileId, ownerId))?.bytes;
   }

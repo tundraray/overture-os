@@ -2,14 +2,16 @@
 
 import { createContext, useContext } from 'react';
 import { useTranslations } from 'use-intl';
+
 import {
-  type AgentTasksView,
   attemptTaskOf,
   requestedFixOf,
-  type SessionTaskView,
   TEST_RUN_TASK_SUBJECTS,
   TRAINING_TASK_SUBJECTS,
+  type AgentTasksView,
+  type SessionTaskView,
 } from '@overture-os/contracts';
+
 import type { PlanTodo } from '../../plan';
 import type { Resource } from '../../use-resource';
 
@@ -18,12 +20,12 @@ export type ChatTasks = {
   /** The conversation's root; null off a conversation and before its first read. */
   rootAgentId: string | null;
   tasks: Resource<AgentTasksView>;
-  /** «Plan» is in the menu «+»: it comes with the conversation's first task and stays (feed-widgets FW-01). */
+  /** «Plan» is in the menu «+»: it comes with the conversation's first task and stays. */
   tabShown: boolean;
 };
 
 /**
- * The task list of the conversation whose feed it surrounds (chat-elements KD-2): the shell fills it for the main
+ * The task list of the conversation whose feed it surrounds: the shell fills it for the main
  * conversation, the beside conversation's tab for its own, so the list is read once per conversation (Invariant 2).
  */
 export const ChatTasksContext = createContext<ChatTasks | null>(null);

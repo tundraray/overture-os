@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent } from 'react';
+
 import { createCoalescedRunner, REREAD_INTERVAL_MS } from '@overture-os/client';
 
 /**

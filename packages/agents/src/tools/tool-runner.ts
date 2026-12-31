@@ -1,16 +1,18 @@
-import { errorText, type Logger, maskSecrets } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+
+import { errorText, maskSecrets, type Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   type FormAnswers,
 } from '@overture-os/contracts';
 import type { CallKey } from '@overture-os/db';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { OwnerDisabledError } from '../access-gate';
-import { CallRecords } from '../session/call-records';
-import type { ToolGrant } from '../session/history-entries';
-import { type InCommitCall, isInCommit, type ResolvedCall } from './call-check';
+import type { ToolGrant } from '../session';
+import { OwnerDisabledError } from '../shared';
+
+import { isInCommit, type InCommitCall, type ResolvedCall } from './call-check';
+import { CallRecords } from './call-records';
 import type {
   BackgroundExecution,
   InCommitToolInput,
@@ -18,10 +20,10 @@ import type {
   ToolReview,
 } from './tool';
 import {
-  type AbortedExecution,
   callLog,
   loggedCall,
   McpCalls,
+  type AbortedExecution,
   type NotSent,
   type ToolExecution,
 } from './tool-execution';
@@ -52,7 +54,7 @@ export type ConfirmedSend =
       ) => Promise<ToolExecution | NotSent>;
     };
 
-/** The decision request of a tool with confirmation (design-agents.md). */
+/** The decision request of a tool with confirmation. */
 export interface ConfirmationRequest {
   readonly kind: string;
   readonly payload: {
@@ -66,7 +68,7 @@ export interface ConfirmationRequest {
   };
 }
 
-/** The card of a call that needs a decision, or what its tool's `review` said before any card (deep-agents KD-3). */
+/** The card of a call that needs a decision, or what its tool's `review` said before any card. */
 export type ConfirmationCard =
   | { readonly kind: 'request'; readonly request: ConfirmationRequest }
   | Exclude<ToolReview, { readonly kind: 'card' }>;
@@ -113,7 +115,7 @@ export class ToolRunner {
 
   /**
    * A changing MCP tool (not `readOnlyHint`), or a tool with `confirmation` whose `required(args)` is
-   * true or not set (KD-4; code-execution KD-4).
+   * true or not set.
    */
   needsConfirmation(call: ResolvedCall): boolean {
     if (isMcp(call.tool)) return !call.tool.mcp.readOnly;
@@ -125,9 +127,9 @@ export class ToolRunner {
   }
 
   /**
-   * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with
-   * `review` is asked first, outside any transaction: its refusal is the answer and no request is made; its card is the request's content (deep-agents KD-3). Without `review` the content is the tool's
-   * `content(args, tools)` — `tools` the step's tools (code-execution KD-10).
+   * The question (`effects.ask`) of the call; `agents.tool_confirmation` for an MCP tool. A tool with `review` is asked
+   * first, outside any transaction: its refusal is the answer and no request is made; its card is the request's
+   * content. Without `review` the content is the tool's `content(args, tools)` — `tools` the step's tools.
    */
   async confirmationRequest(
     call: ResolvedCall,
@@ -182,7 +184,7 @@ export class ToolRunner {
 
   /**
    * The closure an `in_commit` tool runs in `commit(effects)`. The tool's `prepare` runs first, outside the
-   * transaction; a `prepare` that throws ends the call as a tool error (KD-6). The step runs the closure in a
+   * transaction; a `prepare` that throws ends the call as a tool error. The step runs the closure in a
    * savepoint.
    */
   async planInCommit(
@@ -212,9 +214,9 @@ export class ToolRunner {
   }
 
   /**
-   * The execution of a call whose tool threw unexpectedly (data-model/design-runtime.md KD-6): `tool_error`
-   * with the error's safe text (a failed query gives only the database's message), masked and cut, for the model to decide what to do next; the error is logged whole with the
-   * call's id.
+   * The execution of a call whose tool threw unexpectedly: `tool_error` with the error's safe text (a failed query
+   * gives only the database's message), masked and cut, for the model to decide what to do next; the error is logged
+   * whole with the call's id.
    */
   toolError(call: ResolvedCall, error: unknown, logger: Logger): ToolExecution {
     logger.error('tool threw; the call ends as a tool error', {
@@ -229,13 +231,12 @@ export class ToolRunner {
   }
 
   /**
-   * Sends a confirmed call once (Flow 5): first the `tool_sent` intent through `ctx.guard`; `fenced`, or a
-   * call no longer awaiting confirmation, is not sent (Invariant 2). A changing MCP call or plugin action that unread messages hold is
-   * refused in the same transaction, without an intent. `editedArgs` are the arguments the
-   * user edited; they replace the call's. `confirmed` — `content` of the resolved request, given to
-   * the tool in its input, `outside` or `in_commit` (code-execution KD-10; deep-agents KD-3). `answers` — the
-   * user's answers of the decision, given to an `outside` tool (agent-guidance KD-1). `grant` — the
-   * conversation's, for the third answer «allow in this conversation»: the decision carries it.
+   * Sends a confirmed call once: first the `tool_sent` intent through `ctx.guard`; `fenced`, or a call no longer
+   * awaiting confirmation, is not sent. A changing MCP call or plugin action that unread messages hold is refused in
+   * the same transaction, without an intent. `editedArgs` are the arguments the user edited; they replace the call's.
+   * `confirmed` — `content` of the resolved request, given to the tool in its input, `outside` or `in_commit`.
+   * `answers` — the user's answers of the decision, given to an `outside` tool. `grant` — the conversation's, for the
+   * third answer «allow in this conversation»: the decision carries it.
    */
   sendConfirmed(
     call: ResolvedCall,
@@ -253,10 +254,9 @@ export class ToolRunner {
   }
 
   /**
-   * Sends a call that needs a decision without asking anyone, as `sendConfirmed` with `confirmed` the card's
-   * content: a training tree's, whose intent is written alone (self-learning design-training.md KD-3, place 1),
-   * or one a permission allows (`grant`), whose intent comes with the decision «confirmed» carrying it
-   * (improvements design-server.md KD-3, KD-4).
+   * Sends a call that needs a decision without asking anyone, as `sendConfirmed` with `confirmed` the card's content: a
+   * training tree's, whose intent is written alone, or one a permission allows (`grant`), whose intent comes with the
+   * decision «confirmed» carrying it.
    */
   sendUnasked(
     call: ResolvedCall,
@@ -393,7 +393,7 @@ export class ToolRunner {
   }
 
   /**
-   * Runs the tool's own code outside any transaction (KD-6): an exception ends the call as a tool error and
+   * Runs the tool's own code outside any transaction: an exception ends the call as a tool error and
    * the step goes on; a disabled owner still ends the step. A cut by the step's signal is the caller's.
    */
   private async caught<T>(
@@ -449,7 +449,7 @@ export class ToolRunner {
   }
 }
 
-/** The longest failure text the model reads (data-model/design-runtime.md, KD-6); the log keeps it whole. */
+/** The longest failure text the model reads; the log keeps it whole. */
 const FAILURE_TEXT_MAX_CHARS = 1_000;
 
 /**

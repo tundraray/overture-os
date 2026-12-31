@@ -5,6 +5,7 @@ import type { Task } from '@overture-os/runtime';
 import type { HistoryEntry } from '../../session/history-entries';
 import { createToolResultTools } from '../results/tool-result-tools';
 import type { OutsideAgentTool, ToolCaller, ToolRunResult } from '../tool';
+
 import { createReadAgentHistoryTool, historyText } from './read-agent-history';
 
 const AT = new Date('2026-12-05T10:00:00.000Z');
@@ -28,8 +29,6 @@ const RESULT_BASE = {
   file: null,
 } as const;
 
-// descendant-history KD-4 (the page table), AC-01.2, AC-01.6: the call records the feed hides, the reasoning
-// of an answer and platform messages are not shown; a stored result keeps its wrapper and callId; a compaction hides its summary.
 describe('historyText keeps the page rules', () => {
   it.each<[string, Pick<HistoryEntry, 'kind' | 'content'>, string]>([
     [
@@ -168,7 +167,7 @@ const historyTool = createReadAgentHistoryTool({
   settingsRows: SETTINGS,
   history: {
     after: async (agentId) => {
-      // The history of an agent that is not the reader's descendant is never read (KD-5).
+      // The history of an agent that is not the reader's descendant is never read.
       if (agentId !== 'grandchild') throw new Error(`read ${agentId}`);
       return [
         entry(1, {
@@ -208,7 +207,7 @@ function run(
   });
 }
 
-// descendant-history FR-02, FR-03, DC-4, AC-02.1, AC-03.3: only a descendant of the reader is read; the parent, a
+// only a descendant of the reader is read; the parent, a
 // sibling and a missing agent answer the same refusal, and a stored result of a non-descendant as a missing one.
 describe('an agent reads only its descendants', () => {
   it.each<[string, OutsideAgentTool<unknown>, unknown, Partial<ToolRunResult>]>(

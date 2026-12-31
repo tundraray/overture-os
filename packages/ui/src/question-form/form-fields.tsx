@@ -1,35 +1,25 @@
 'use client';
 
-import { Input } from '../input';
-import { cn } from '../utils';
+import { CircleXIcon } from 'lucide-react';
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { CircleXIcon } from 'lucide-react';
+
 import {
   FORM_MULTILINE_MAX_LENGTH,
   FORM_TEXT_MAX_LENGTH,
   type FieldsStep,
   type FormField,
 } from '@overture-os/contracts';
+
 import { Checkbox } from '../checkbox';
+import { Input } from '../input';
 import { Textarea } from '../textarea';
-import { typedNumber, type FieldDraft, type FormDraft } from './form-draft';
+import { cn } from '../utils';
+
 import { DateField } from './date-field';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
+import { typedNumber, type FieldDraft, type FormDraft } from './form-draft';
 import { SelectField } from './select-field';
-
-/** Fields stand on `--background`, not on the stack's tint, where a field without its own fill is lost (part 12). */
-export const FIELD_SURFACE = 'bg-background';
-
-/** What a field's input receives from its row: ids, the error state and the change of its value. */
-export type FieldInputProps<Draft extends FieldDraft> = {
-  id: string;
-  describedBy: string | undefined;
-  invalid: boolean;
-  disabled: boolean;
-  value: Draft;
-  onChange: (value: Draft) => void;
-  onBlur: () => void;
-};
 
 const TEXT_TYPE = { plain: 'text', email: 'email', url: 'url' } as const;
 

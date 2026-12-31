@@ -1,18 +1,14 @@
-import { type HttpException, Injectable } from '@nestjs/common';
+import { Injectable, type HttpException } from '@nestjs/common';
+
 import {
   NEW_RECORD_OFFER_IN_CHAT,
   type RecordBody,
   type RecordDetail,
 } from '@overture-os/contracts';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
+
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
-import {
-  LibraryRecords,
-  notFound,
-  placeOf,
-  present,
-  readOnly,
-} from './library-records';
 import { kindChangedError } from '../library.errors';
 import type {
   LibraryActor,
@@ -25,11 +21,18 @@ import type {
   SaveScope,
   ServerFacts,
 } from '../library.types';
+
+import {
+  LibraryRecords,
+  notFound,
+  placeOf,
+  present,
+  readOnly,
+} from './library-records';
 import { inPlugin, isPersonalOf, isShipped, leadsPlugin } from './plugin-rules';
 import { bodySkills, pinnedContent } from './record-content';
 import type { ViewContext } from './record-view';
 import { decideSave, type SaveChoices, type SaveInput } from './save-rules';
-import { httpError } from '../../common/api-error';
 
 type ViewScope = ViewContext['scope'];
 
@@ -60,12 +63,12 @@ function saveRefusalError({ refusal }: Refused): HttpException {
   }
 }
 
-/** A skill's body carries its auto-invocation (KD-3); an agent's save leaves the flag to the "Access" window. */
+/** A skill's body carries its auto-invocation; an agent's save leaves the flag to the "Access" window. */
 function offerInChatOf(body: SaveBody): boolean | undefined {
   return body.kind === 'skill' ? body.offerInChat : undefined;
 }
 
-/** The save of a record, shared by the user's routes, the panel's and the main chat (Flow 1). */
+/** The save of a record, shared by the user's routes, the panel's and the main chat. */
 @Injectable()
 export class LibrarySave {
   constructor(
@@ -75,13 +78,12 @@ export class LibrarySave {
   ) {}
 
   /**
-   * The one save path of POST and PUT (user and panel) and of the chat's save (Flow 1): visibility →
-   * the right to change → the rule → the versioned write and its audit event in one transaction. An edit
-   * writes two rows (data-model design-agents.md, KD-2): a new version by the author, and the agent pointed
-   * at it with its name and description, only while the version the edit started from is still active. A
-   * refusal writes nothing. With no transaction open the write opens its own; inside the caller's
-   * transaction it is a savepoint, so a refusal after a write rolls back only the save and the caller's
-   * transaction goes on.
+   * The one save path of POST and PUT (user and panel) and of the chat's save: visibility → the right to change → the
+   * rule → the versioned write and its audit event in one transaction. An edit writes two rows: a new version by the
+   * author, and the agent pointed at it with its name and description, only while the version the edit started from is
+   * still active. A refusal writes nothing. With no transaction open the write opens its own; inside the caller's
+   * transaction it is a savepoint, so a refusal after a write rolls back only the save and the caller's transaction
+   * goes on.
    */
   async save(request: SaveRequest): Promise<SaveResult> {
     const check = await this.checkSave(request);
@@ -103,7 +105,7 @@ export class LibrarySave {
 
   /** The checks of {@link save} before its write; writes nothing, so the chat asks it before the card. */
   async checkSave(request: SaveRequest): Promise<SaveCheck> {
-    // A disabled author sees no record, so whatever was written could not be read back (KD-2).
+    // A disabled author sees no record, so whatever was written could not be read back.
     if (!request.author.active)
       return { outcome: 'refused', refusal: 'not_found' };
     let previous: LibraryRecord | null = null;
@@ -156,8 +158,8 @@ export class LibrarySave {
 
   /**
    * Whether the author may change the record he found: his own personal record (user), a built-in one
-   * (system), a plugin's record of a plugin he leads (plugin, KD-7) — a holder who does not lead it gets
-   * `read_only`, anyone else `not_found` (KD-8).
+   * (system), a plugin's record of a plugin he leads (plugin) — a holder who does not lead it gets
+   * `read_only`, anyone else `not_found`.
    */
   private async changeRefusal(
     request: SaveRequest,
@@ -171,7 +173,7 @@ export class LibrarySave {
     }
     if (request.scope === 'user')
       return isPersonalOf(record, request.author.id) ? null : 'read_only';
-    // The panel changes only a built-in record; a plugin's is led on the library's routes (plugins KD-8).
+    // The panel changes only a built-in record; a plugin's is led on the library's routes.
     if (isShipped(record)) return 'read_only';
     return record.ownerId === null ? null : 'not_found';
   }
@@ -179,7 +181,7 @@ export class LibrarySave {
   /**
    * The input of the save rule: other records' names, the author's choices, the agents he sees. A plugin's
    * record is named within its plugin and names only the plugin's and the built-in records; its servers and
-   * models are the lead's as a user (plugins KD-2, KD-9).
+   * models are the lead's as a user.
    */
   private async saveInput(
     request: SaveRequest,
@@ -216,18 +218,18 @@ export class LibrarySave {
     // A system record chooses from the whole catalogue unless the request names the models.
     const models = allowedModels ?? chatModels.map((model) => model.id);
     const choices: SaveChoices =
-      scope !== 'system'
+      scope === 'system'
         ? {
-            scope: 'user',
-            usableServers: request.servers,
-            allowedModels: models,
+            scope,
+            registryServers: request.servers,
+            catalogueModels: models,
             visibleAgentIds: agentIds,
             attachableSkills: skills,
           }
         : {
-            scope,
-            registryServers: request.servers,
-            catalogueModels: models,
+            scope: 'user',
+            usableServers: request.servers,
+            allowedModels: models,
             visibleAgentIds: agentIds,
             attachableSkills: skills,
           };
@@ -247,7 +249,7 @@ export class LibrarySave {
     };
   }
 
-  /** The names taken in the group the record is named in (KD-2): the author's own, or its plugin's records. */
+  /** The names taken in the group the record is named in: the author's own, or its plugin's records. */
   private ownNames(
     request: SaveRequest,
     exceptId: string | undefined,
@@ -266,7 +268,7 @@ export class LibrarySave {
     const { scope, author, body } = request;
     const inserted = await this.repository.insert({
       ...(request.newId === undefined ? {} : { id: request.newId }),
-      // A system record has no owner (KD-11); the plugin scope always edits (`SaveRequest`).
+      // A system record has no owner; the plugin scope always edits (`SaveRequest`).
       ownerId: scope === 'system' ? null : author.id,
       name: body.name,
       description: body.description,
@@ -286,7 +288,7 @@ export class LibrarySave {
 
   /**
    * Every refusal is thrown, so the savepoint rolls back the version it may have written: `name_taken`,
-   * `number_taken` and a `stale` activation alike (DC-17).
+   * `number_taken` and a `stale` activation alike.
    */
   private async updateSaved(
     request: SaveRequest,
@@ -331,10 +333,7 @@ export class LibrarySave {
     return this.records.detail(result.record, author, actor, scope, facts);
   }
 
-  /**
-   * The one record a user route (visibility) or a panel route and a plugin's lead (panel condition, plugins
-   * KD-8) may touch.
-   */
+  /** The one record a user route (visibility) or a panel route and a plugin's lead (panel condition) may touch. */
   private readOne(
     scope: SaveScope,
     viewer: LibraryViewer,

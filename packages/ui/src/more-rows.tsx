@@ -1,10 +1,12 @@
 'use client';
-import { useTranslations } from 'use-intl';
-import type { ReactNode } from 'react';
+
 import { MoreHorizontal } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
-  CollapsibleRoot,
   CollapsibleContent,
+  CollapsibleRoot,
   CollapsibleTrigger,
 } from './collapsible-root';
 

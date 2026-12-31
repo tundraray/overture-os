@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState, type RefObject } from 'react';
+
 import type { ThreadGroup, ThreadListEntry } from '@overture-os/client';
+
 import { useLogger } from '../../../app-platform';
 import { focusShellTarget } from '../../../focus';
 import {

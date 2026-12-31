@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 import {
   CliTurnEventsSchema,
@@ -18,7 +19,9 @@ import {
   type CliTurnEvents,
   type FileSummary,
 } from '@overture-os/contracts';
+
 import type { AskServer } from '../command-channel';
+
 import type { CliAdapter, CliEnd } from './adapter';
 
 // Real programs are slow to start on a busy computer.
@@ -384,16 +387,17 @@ it.concurrent.each([
     await expect(started).rejects.toThrow('channel lost');
   }
 
-  if (!end)
-    // The turn ends by itself; the time is for a computer slow to list its processes.
-    await vi.waitFor(() => expect(isRunning(pid)).toBe(false), 50_000);
-  else {
+  if (end)
+  // The turn ends by itself; the time is for a computer slow to list its processes.
+  {
     // Its end is told only after the last process has gone.
     expect(isRunning(pid)).toBe(false);
     expect(server.history.slice(2)).toEqual([
       { kind: 'end', number: 3, messageIds: ['m-work'], ...end },
     ]);
     await expect(started).resolves.toEqual({ status: 'ended' });
+  } else {
+    await vi.waitFor(() => expect(isRunning(pid)).toBe(false), 50_000);
   }
   await turns.close();
 });

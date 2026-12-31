@@ -17,6 +17,7 @@ import {
 } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   chooseBlock,
   chosenBlock,
@@ -278,11 +279,11 @@ export function createBlocks(onChange: (change: BlockChange) => void) {
                   ? tr.mapping.map(caret)
                   : tr.selection.head,
               dragged:
-                taken !== undefined
-                  ? taken
-                  : dragged === null
+                taken === undefined
+                  ? dragged === null
                     ? null
-                    : placeAfter(tr, dragged),
+                    : placeAfter(tr, dragged)
+                  : taken,
             };
           },
         },

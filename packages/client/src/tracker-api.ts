@@ -1,23 +1,20 @@
 import {
-  TrackerDelegationResponseSchema,
+  TrackerNextRunResponseSchema,
+  TrackerRunsPageSchema,
   TrackerTaskListResponseSchema,
   TrackerTaskViewSchema,
-  type TrackerCommentBody,
-  type TrackerDelegationBody,
-  type TrackerDelegationResponse,
+  type TrackerNextRunResponse,
+  type TrackerRunsPage,
   type TrackerTaskCreateBody,
-  type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
   type TrackerTaskView,
+  type TrackerWhen,
 } from '@overture-os/contracts';
+
 import { apiRequest } from './api-request';
 
-/**
- * The user's tracker client (task-tracker design-server.md, Contract Definitions): one function per
- * route, each one `apiRequest` parsed by the contract schema. The owner is never sent: the server takes them from
- * the session.
- */
+/** The user's tasks: one function per route, its answer parsed by the contract schema. */
 
 const TASKS_ROUTE = '/api/tracker/tasks';
 
@@ -25,16 +22,17 @@ const taskRoute = (id: string): string =>
   `${TASKS_ROUTE}/${encodeURIComponent(id)}`;
 
 export const trackerApi = {
-  /** Without `status` — the open tasks, `all` — every status; `label` — only its tasks; `sort` — their order. */
-  list: (query: TrackerTaskListQuery): Promise<TrackerTaskListResponse> => {
-    const params = new URLSearchParams({ sort: query.sort });
-    if (query.status !== undefined) params.set('status', query.status);
-    if (query.label !== undefined) params.set('label', query.label);
-    return apiRequest({
-      path: `${TASKS_ROUTE}?${params.toString()}`,
+  /** The tasks in every state with `q` in the title or the instruction, recently changed first; an empty `q` is not sent. */
+  list: (q: string): Promise<TrackerTaskListResponse> =>
+    apiRequest({
+      path:
+        q === ''
+          ? TASKS_ROUTE
+          : `${TASKS_ROUTE}?${new URLSearchParams({ q }).toString()}`,
       schema: TrackerTaskListResponseSchema,
-    });
-  },
+    }),
+  get: (id: string): Promise<TrackerTaskView> =>
+    apiRequest({ path: taskRoute(id), schema: TrackerTaskViewSchema }),
   create: (body: TrackerTaskCreateBody): Promise<TrackerTaskView> =>
     apiRequest({
       path: TASKS_ROUTE,
@@ -42,32 +40,31 @@ export const trackerApi = {
       body,
       schema: TrackerTaskViewSchema,
     }),
-  get: (id: string): Promise<TrackerTaskView> =>
-    apiRequest({ path: taskRoute(id), schema: TrackerTaskViewSchema }),
-  update: (id: string, body: TrackerTaskPatchBody): Promise<TrackerTaskView> =>
+  /** Changes only the fields of `patch`. */
+  change: (id: string, patch: TrackerTaskPatchBody): Promise<TrackerTaskView> =>
     apiRequest({
       path: taskRoute(id),
       method: 'PATCH',
-      body,
+      body: patch,
       schema: TrackerTaskViewSchema,
+    }),
+  /** The task's runs, the latest first; the first page's `null` cursor is not sent. */
+  runs: (id: string, cursor: string | null): Promise<TrackerRunsPage> =>
+    apiRequest({
+      path:
+        cursor === null
+          ? `${taskRoute(id)}/runs`
+          : `${taskRoute(id)}/runs?${new URLSearchParams({ cursor }).toString()}`,
+      schema: TrackerRunsPageSchema,
     }),
   remove: (id: string): Promise<void> =>
     apiRequest({ path: taskRoute(id), method: 'DELETE' }),
-  comment: (id: string, body: TrackerCommentBody): Promise<TrackerTaskView> =>
+  /** The nearest run of a time; writes nothing. */
+  nextRun: (when: TrackerWhen): Promise<TrackerNextRunResponse> =>
     apiRequest({
-      path: `${taskRoute(id)}/comments`,
+      path: `${TASKS_ROUTE}/next-run`,
       method: 'POST',
-      body,
-      schema: TrackerTaskViewSchema,
-    }),
-  delegate: (
-    id: string,
-    body: TrackerDelegationBody,
-  ): Promise<TrackerDelegationResponse> =>
-    apiRequest({
-      path: `${taskRoute(id)}/delegations`,
-      method: 'POST',
-      body,
-      schema: TrackerDelegationResponseSchema,
+      body: when,
+      schema: TrackerNextRunResponseSchema,
     }),
 };

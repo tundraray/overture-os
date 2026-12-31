@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type {
   BridgeRequest,
   CodeRunner,
@@ -10,12 +13,12 @@ import type { Logger } from '@overture-os/common';
 import {
   AGENTS_TOOL_CONFIRMATION,
   RUN_CODE_TOOL,
-  type RunCodeArgs,
   RunCodeArgsSchema,
   RunCodeConfirmationContentSchema,
-  ToolOutcomeSchema,
-  type SkillScript,
   ScriptToolArgsSchema,
+  ToolOutcomeSchema,
+  type RunCodeArgs,
+  type SkillScript,
   type TypedField,
 } from '@overture-os/contracts';
 import {
@@ -23,39 +26,40 @@ import {
   SettingsRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import { OwnerDisabledError } from '../../access-gate';
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import { ConversationFiles } from '../../files/conversation-files';
-import { AGENTS_CONFIG, CODE_RUNNER, MASK_SECRETS } from '../../agents.tokens';
+import { ConversationFiles, FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files';
 import {
-  type AgentsConfig,
+  AGENTS_CONFIG,
   CODE_RUN_RESULT_MAX_BYTES,
+  CODE_RUNNER,
+  MASK_SECRETS,
+  maskValue,
+  OwnerDisabledError,
+  type AgentsConfig,
   type CodeRunConfig,
-} from '../../config';
-import { CallRecords } from '../../session/call-records';
+} from '../../shared';
+import { CallRecords } from '../call-records';
 import { CodeCalls, type CodeCallScope } from '../code-call';
 import {
-  maskValue,
   readToolResultSettings,
   resultForModel,
 } from '../results/large-result';
+import { valueResult } from '../results/value-result';
+import { searchTools } from '../search-tools';
 import {
+  inheritedWork,
+  refused,
   type AgentTool,
   type BackgroundExecution,
-  inheritedSchedule,
   type OutsideAgentTool,
   type OutsideToolInput,
-  refused,
   type ToolCaller,
   type ToolRunResult,
 } from '../tool';
-import { searchTools } from '../search-tools';
 import { isMcp, targetOfName, ToolRegistry } from '../tool-registry';
 import { failureTextOf } from '../tool-runner';
 import { UNREAD_MESSAGE_REFUSAL, UnreadMessages } from '../unread-messages';
+
 import {
   BackgroundRuns,
   createRunHold,
@@ -64,12 +68,11 @@ import {
   type RunHold,
   type ScriptEnd,
 } from './background-runs';
-import { type CanCallEntry, canCallOf } from './can-call';
-import { valueResult } from '../results/value-result';
+import { canCallOf, type CanCallEntry } from './can-call';
 import { partlyDone, runTexts, type RunTexts } from './run-texts';
 import { checkFields } from './typed-fields';
 
-/** The text of a `write` run whose decided request has no readable list (DC-16). */
+/** The text of a `write` run whose decided request has no readable list. */
 const NO_CONFIRMED_LIST =
   'the decided request has no list of tools the script may call';
 
@@ -140,7 +143,7 @@ export type ConfirmedCalls =
 
 /**
  * The tools a confirmed `write` run may call, as the card showed them: only the "Can call" list of the decided
- * request (KD-10, DC-16). A request without a readable list gives none, and the run does not start.
+ * request. A request without a readable list gives none, and the run does not start.
  */
 export function confirmedCallsOf(confirmed: unknown): ConfirmedCalls {
   const parsed = RunCodeConfirmationContentSchema.safeParse(confirmed);
@@ -198,13 +201,13 @@ const ReadRunArgsSchema = RunCodeArgsSchema.extend({
   class: z.literal('read'),
 });
 
-/** A run the step can no longer write: the runtime fences its commit too, so nothing is stored (Flow 4). */
+/** A run the step can no longer write: the runtime fences its commit too, so nothing is stored. */
 function interrupted(texts: RunTexts): DoneResult {
   return failure(texts.failures.aborted);
 }
 
 /**
- * The places of users' runs in this API process (KD-11): taken right before the run, freed when
+ * The places of users' runs in this API process: taken right before the run, freed when
  * it ends. Each API process keeps its own count.
  */
 function createSeats(maxPerOwner: number) {
@@ -244,7 +247,7 @@ function mismatchText(
     : `the ${what} field ${field.name} is missing or not of type ${field.type}`;
 }
 
-/** What one code run executes: `run_code`'s script, a saved script or a draft (self-learning scripts KD-5). */
+/** What one code run executes: `run_code`'s script, a saved script or a draft. */
 export interface CodeRunRequest {
   readonly code: string;
   readonly runClass: RunCodeArgs['class'];
@@ -292,9 +295,9 @@ interface ScriptInput {
 }
 
 /**
- * The script's `input` of a `run_code` call (conversation-files KD-7): the text of each named file by id, read as
+ * The script's `input` of a `run_code` call: the text of each named file by id, read as
  * `read_file` reads it; `null` without files; a file the agent does not see or not a text fails the call, and the
- * script does not run. The log names the files by id, name and size, never their texts (NFR-01).
+ * script does not run. The log names the files by id, name and size, never their texts.
  */
 async function inputOfFiles(
   files: Pick<ConversationFiles, 'ofAgent' | 'agentText'>,
@@ -517,7 +520,7 @@ export class RunCodeTool {
         title: scriptName ?? request.description,
         script: scriptName,
         startedAt,
-        ...inheritedSchedule(caller.attendance),
+        ...inheritedWork(caller),
       },
     };
   }

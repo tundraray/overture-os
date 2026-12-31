@@ -1,7 +1,9 @@
 'use client';
 
-import { Button, cn, TableCell, TableRow } from '@overture-os/ui';
 import { useTranslations } from 'next-intl';
+
+import { Button, cn, TableCell, TableRow } from '@overture-os/ui';
+
 import type { LevelTableClasses } from './level-table';
 
 /** The row of a level table that says nothing matches, with "Reset the filter". */

@@ -23,7 +23,8 @@ export function roundFailed(tests: readonly TestRunTest[], k: number): boolean {
 }
 
 /**
- * The phase of a test run from stored facts, by the rules in their order (KD-1): `ended` — the trainer finished without an agent,
+ * The phase of a test run from stored facts, by the rules in their order: `ended` — the trainer finished without an
+ * agent,
  * was stopped, at the cap too, or failed. `versions` — the run's versions,
  * version 1 included; `fixTaskInProgress` — task 3 of the pool is in progress.
  */

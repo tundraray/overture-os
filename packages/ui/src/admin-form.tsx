@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,27 +9,20 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
 
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+
+import {
+  describeAdminError,
+  type AdminErrorContext,
+  type AdminErrorText,
+} from './admin-errors';
 import { useLogger, type AppLogger } from './app-platform';
-import { CAPTION } from './documents/form-parts';
-import { cn } from './utils';
-import { FormError } from './form-feedback';
 import { Button } from './button';
 import { DialogClose, DialogFooter } from './dialog';
-import { Input } from './input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
-import { Textarea } from './textarea';
-import { RadioGroup, RadioGroupItem } from './radio-group';
+import { CAPTION } from './documents/form-parts';
 import {
   Field,
   FieldDescription,
@@ -38,19 +32,26 @@ import {
   FieldLegend,
   FieldSet,
 } from './field';
-import { Label } from './label';
-import {
-  describeAdminError,
-  type AdminErrorContext,
-  type AdminErrorText,
-} from './admin-errors';
-import { fieldErrorText, type FieldRuleKey } from './form-rules';
 import { focusShellTarget } from './focus';
+import { FormError } from './form-feedback';
+import { fieldErrorText, type FieldRuleKey } from './form-rules';
+import { Input } from './input';
+import { Label } from './label';
+import { RadioGroup, RadioGroupItem } from './radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './select';
+import { Textarea } from './textarea';
 import type { ErrorsTranslator } from './translators';
+import { cn } from './utils';
 
 /**
- * The one handling of a refused change for the panel's forms, confirmations and switches: logged once,
- * here, with the request's shape only (no body, so no secret), and turned into the UXRD text.
+ * The one handling of a refused change for the panel's forms, confirmations and switches: logged once, here, with the
+ * request's shape only (no body, so no secret), and turned into the message shown to the user.
  */
 export function describeRefusal(
   t: ErrorsTranslator,
@@ -67,7 +68,7 @@ export function describeRefusal(
   return describeAdminError(t, error, context);
 }
 
-/** settings-form, warning: the consequence of a setting, placed at its field; it does not block saving. */
+/** A warning: the consequence of a setting, placed at its field; it does not block saving. */
 export function FormWarning({ children }: { children: ReactNode }) {
   return (
     <div className="flex items-start gap-2 rounded-md border border-warning-border bg-warning-subtle px-3 py-2 text-ui text-foreground">
@@ -94,7 +95,7 @@ export type AdminTextFieldProps = {
   maxLength?: number;
   /** The unit after the input, e.g. "hours". */
   suffix?: string;
-  /** A button in the input's row: settings-form, "Save in place" with one field. */
+  /** A button in the input's row, for saving one field in place. */
   action?: ReactNode;
   /** The input's own width, e.g. `w-24` for a short number. */
   inputClassName?: string;
@@ -106,7 +107,7 @@ export type AdminTextFieldProps = {
   placeholder?: string;
 };
 
-/** One text field of a form: label, input, hint and field error (settings-form). */
+/** One text field of a form: label, input, hint and field error. */
 export function AdminTextField({
   id,
   label,
@@ -128,8 +129,8 @@ export function AdminTextField({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [
-    hint !== undefined ? hintId : null,
-    error !== undefined ? errorId : null,
+    hint === undefined ? null : hintId,
+    error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
     .join(' ');
@@ -205,12 +206,12 @@ export type AdminRadioFieldProps<Value extends string> = {
   value: Value;
   options: readonly AdminRadioOption<Value>[];
   onChange: (value: Value) => void;
-  /** settings-form warning under the radios: the consequence of the choice; it does not block saving. */
+  /** The warning under the radios: the consequence of the choice; it does not block saving. */
   warning?: ReactNode;
 };
 
 /**
- * A one-of-several field of a form (settings-form, shadcn `radio-group`): legend, radios, a hint per choice, a
+ * A one-of-several field of a form (shadcn `radio-group`): legend, radios, a hint per choice, a
  * warning of the group.
  */
 export function AdminRadioField<Value extends string>({
@@ -295,12 +296,12 @@ export type AdminSelectFieldProps = {
   onChange: (value: string) => void;
   error: string | undefined;
   hint?: string;
-  /** settings-form warning under the field: the consequence of the choice; it does not block saving. */
+  /** The warning under the field: the consequence of the choice; it does not block saving. */
   warning?: ReactNode;
   disabled?: boolean;
 };
 
-/** A drop-down field of a form (settings-form, shadcn `select`): label, trigger, hint, warning, field error. */
+/** A drop-down field of a form (shadcn `select`): label, trigger, hint, warning, field error. */
 export function AdminSelectField({
   id,
   label,
@@ -317,9 +318,9 @@ export function AdminSelectField({
   const warningId = `${id}-warning`;
   const errorId = `${id}-error`;
   const describedBy = [
-    hint !== undefined ? hintId : null,
-    warning !== undefined ? warningId : null,
-    error !== undefined ? errorId : null,
+    hint === undefined ? null : hintId,
+    warning === undefined ? null : warningId,
+    error === undefined ? null : errorId,
   ]
     .filter((part) => part !== null)
     .join(' ');
@@ -381,7 +382,7 @@ export function AdminSelectField({
 
 export type AdminFormApi<Values> = {
   values: Values;
-  /** Sets a field's value and clears the error shown at it (settings-form, field error). */
+  /** Sets a field's value and clears the error shown at it. */
   set: <Key extends keyof Values>(name: Key, value: Values[Key]) => void;
   /** Clears an error whose key is not a value of its own (e.g. `long.inputUsdPerMTok`). */
   clearError: (key: string) => void;
@@ -433,7 +434,7 @@ const shownErrorText = (
       : shown.text;
 
 /**
- * KD-5: the panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
+ * The panel's form. Checks on submit and sends nothing with field errors (focus on the first one in
  * order); disables itself while saving, so a second press sends nothing; shows a refusal at its field or
  * above the actions, keeping what was typed.
  */
@@ -571,7 +572,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
       >
         {t('cancel')}
       </DialogClose>
-    ) : onCancel !== undefined ? (
+    ) : onCancel === undefined ? null : (
       <Button
         type="button"
         variant="outline"
@@ -580,7 +581,7 @@ export function AdminForm<Values extends Record<string, unknown>>({
       >
         {t('cancel')}
       </Button>
-    ) : null;
+    );
 
   return (
     <form

@@ -1,23 +1,25 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
+  AgentMessageKindSchema,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_TOOL_CONFIRMATION,
-  AgentMessageKindSchema,
   CLI_AGENT_TASK_TYPE,
   CliPermissionSchema,
-  type DecisionResponse,
-  type FormAnswers,
   FormSchema,
-  type FormViolation,
   formViolations,
   McpConnectCardSchema,
   TaskStatusSchema,
+  type DecisionResponse,
+  type FormAnswers,
+  type FormViolation,
   type ToolPair,
 } from '@overture-os/contracts';
-import { interruptActionOf, isRetryable } from './control-rules';
 import {
   ConversationsRepository,
   Db,
@@ -28,30 +30,42 @@ import {
   Inbox,
   RuntimeError,
   TaskControl,
-  type TaskFailure,
   withTxRetry,
+  type TaskFailure,
 } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
-import type { z } from 'zod';
 
-import { type AccessAudit, conversationGrantEntry } from '../access-gate';
-import { ACCESS_AUDIT, AGENTS_LOGGER } from '../agents.tokens';
-import { AgentsError } from '../errors';
-import { McpAccounts } from '../mcp/mcp-accounts';
-import { connectMismatch } from '../tools/connect-server';
-import { hasOpenDelegation } from '../session/call-state';
-import { signalChange } from '../session/conversation-signal';
-import { History } from '../session/history';
-import { messagePayload } from '../session/resume';
+import { OwnTools } from '../agent';
+import { McpAccounts } from '../mcp';
+import {
+  hasOpenDelegation,
+  History,
+  isQuestion,
+  isScript,
+  messagePayload,
+  revivedInputOf,
+  signalChange,
+} from '../session';
+import {
+  ACCESS_AUDIT,
+  AGENTS_LOGGER,
+  AgentsError,
+  conversationGrantEntry,
+  type AccessAudit,
+} from '../shared';
+import {
+  connectMismatch,
+  RuntimeTools,
+  STOPPED_BY_USER,
+  ToolRegistry,
+} from '../tools';
+import { trainingMember } from '../training/mark';
 
-import { OwnTools } from '../agent/own-tools';
-import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { ToolRegistry } from '../tools/tool-registry';
 import type {
   AgentRef,
   ResolveConfirmationRequest,
   SendRequest,
 } from './agent-sessions';
+import { interruptActionOf, isRetryable } from './control-rules';
 import {
   agentNotFound,
   agentTask,
@@ -60,9 +74,6 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import { STOPPED_BY_USER } from '../session/script-ending';
-import { isQuestion, isScript } from '../session/task-tree';
-import { trainingMember } from '../training/training-tree';
 
 const { waiting, stopped, failed } = TaskStatusSchema.enum;
 const {
@@ -90,7 +101,7 @@ function offersSession(card: z.infer<typeof QuestionInputSchema>): boolean {
   );
 }
 
-/** The cards whose content is a form the user fills (chat-forms KD-2, KD-4). */
+/** The cards whose content is a form the user fills. */
 const FORM_CARDS: ReadonlySet<string> = new Set([
   AGENTS_QUESTION_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
@@ -158,7 +169,7 @@ export class ControlOperations {
       MessagesRepository,
       'answeredSinceCompaction'
     >,
-    /** The user's token from a connection card goes to his account (personal-token DC-3). */
+    /** The user's token from a connection card goes to his account. */
     @Inject(McpAccounts)
     private readonly accounts: Pick<McpAccounts, 'saveToken'>,
     @Inject(ConversationsRepository)
@@ -175,16 +186,16 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the user's message in the agent's queue; a schedule's message carries its mark (schedules KD-5).
-   * Inside a transaction the caller opened the message joins it (the queue's `withTxRetry` catches nothing
-   * there), so the caller's other writes and the message commit together (KD-2).
+   * Puts the user's message in the agent's queue; a message a tracker task sends at its time names the task. Inside a transaction the
+   * caller opened the message joins it (the queue's `withTxRetry` catches nothing there), so the caller's other writes
+   * and the message commit together.
    */
   async send({
     agentId,
     ownerId,
     text,
     tools = [],
-    schedule,
+    trackerTaskId,
     fromAssistant,
     files = [],
     mentions = [],
@@ -193,8 +204,8 @@ export class ControlOperations {
   }: SendRequest): Promise<{ messageId: string }> {
     const target = await agentTask(this.tasks, agentId, ownerId);
     if (await trainingMember(this.tasks, target)) throw agentNotFound(agentId);
-    // Notes 5: a message to a stopped agent carries the `resume` mark; the window between this
-    // read and the write is a known low risk.
+    // A message to a stopped agent carries the `resume` mark; the window between this read and the write is a known low
+    // risk.
     const parent =
       target.status === stopped
         ? await parentOf(this.tasks, target, ownerId)
@@ -207,7 +218,7 @@ export class ControlOperations {
         payload: {
           ...messagePayload(text, target, parent),
           tools,
-          ...(schedule === undefined ? {} : { schedule }),
+          ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
           ...(fromAssistant === undefined ? {} : { fromAssistant }),
           files,
           mentions,
@@ -215,17 +226,18 @@ export class ControlOperations {
           installationId,
         },
         revive: true,
+        // The user's own words: a finished subagent keeps no task's permission.
+        revivedInput: revivedInputOf(target.input, {}),
       }),
     );
     return { messageId };
   }
 
   /**
-   * Retries the failed turn of a conversation's root (turn-context KD-5, Flow 3): the `retry` message with `revive` wakes
-   * the root as a new message would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable
-   * (`isRetryable`) in the row the message's insert held, and the message woke it: a second retry or a message that came
-   * first has woken the root already, so the whole transaction rolls back (AC-04.3, AC-04.4).
-   * In a training tree only its root is retried, as on `send` (trainer-continue design-server.md, KD-1).
+   * Retries the failed turn of a conversation's root: the `retry` message with `revive` wakes the root as a new message
+   * would, and writes no history entry. `RETRY_NOT_AVAILABLE` unless the root was retryable (`isRetryable`) in the row
+   * the message's insert held, and the message woke it: a second retry or a message that came first has woken the root
+   * already, so the whole transaction rolls back. In a training tree only its root is retried, as on `send`.
    */
   async retry({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -269,13 +281,12 @@ export class ControlOperations {
   }
 
   /**
-   * Puts the user's command to compact the history in the queue of a conversation's root (context-compaction
-   * KD-8, Flow 4): the `compact` message with `revive` wakes the root as a new message would and writes no history
-   * entry; to a stopped root it carries the `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE`
-   * unless the message woke the root and the row its insert held was not `failed`: a working root, one waiting on a
-   * card, or one a message woke first stays as it is, and the whole transaction rolls back with the message. Nor
-   * when the root has no model answer since its last compaction or a sent `task` call still open.
-   * In a training tree only its root takes it, as on `send`.
+   * Puts the user's command to compact the history in the queue of a conversation's root: the `compact` message with
+   * `revive` wakes the root as a new message would and writes no history entry; to a stopped root it carries the
+   * `resume` mark, as the user's message does. `COMPACT_NOT_AVAILABLE` unless the message woke the root and the row its
+   * insert held was not `failed`: a working root, one waiting on a card, or one a message woke first stays as it is,
+   * and the whole transaction rolls back with the message. Nor when the root has no model answer since its last
+   * compaction or a sent `task` call still open. In a training tree only its root takes it, as on `send`.
    */
   async compact({ agentId, ownerId }: AgentRef): Promise<void> {
     const notAvailable = (): AgentsError =>
@@ -359,7 +370,7 @@ export class ControlOperations {
   async stop({ agentId, ownerId }: AgentRef): Promise<string[]> {
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
-    // Flow 7: `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
+    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
     return asAgent(
       this.tasks.stop(
         agentId,
@@ -527,7 +538,7 @@ export class ControlOperations {
   }
 
   /**
-   * A decision that brings a token or answers a connection card, open or closed (personal-token DC-2, DC-3): a
+   * A decision that brings a token or answers a connection card, open or closed: a
    * decision that does not fit the card is `connect_mismatch`; an approval with a token saves it to the user's
    * account, which closes his open cards of the server in the same transaction — this one among them while it is
    * open, else `already_resolved`. `undefined` — any other decision (a refusal among them), answered as before; the

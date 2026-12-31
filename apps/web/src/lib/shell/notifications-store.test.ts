@@ -1,14 +1,12 @@
-import type { NotificationPermissionState } from '@overture-os/ui';
-// attention-push / web - the device's connection to push in the `notifications` store (DD KD-2, Flow 1, State Transitions).
-// Unit: the browser's `navigator.serviceWorker` and `PushManager` are fakes set by the test; MSW answers /api/push/key,
-// PUT /api/push/subscription and POST /api/push/test. The service worker script itself is checked in the browser.
-
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import type { PushOutcome } from '@overture-os/contracts';
-import { server } from '@/test/msw-server';
+import type { NotificationPermissionState } from '@overture-os/ui';
+
 import { pushApi } from '@/features/shell/notifications/push-api';
 import { createNotificationsStore } from '@/lib/shell/notifications-store';
+import { server } from '@/test/msw-server';
 
 const API = 'http://api.test';
 const SERVER_KEY = Buffer.from('server-key-now').toString('base64url');
@@ -316,12 +314,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'isSecureContext');
 });
 
-describe('notifications store: device connection (attention-push KD-2)', () => {
-  // AC: AC-03.1, AC-03.3, AC-04.3, AC-04.4; DC-1 (language), DC-2 (another key), DC-3 (a failed step), DC-6 (gone),
-  //   DC-7 (unreachable, a failed request); DD State Transitions.
-  // Catches: a refused write left as "connected"; an old subscription written under the new key; a language change
-  //   that does not rewrite the subscription; a tab that keeps "connected" after another tab dropped the subscription;
-  //   `gone` that leaves "connected" or the browser subscribed; `unreachable` or a failed request that disconnects.
+describe('notifications store: device connection', () => {
   it.each(ROWS)(
     '$name',
     async ({ browserKey, run, result, device, subscribed, written }) => {

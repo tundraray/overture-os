@@ -33,7 +33,7 @@ const blockClick = (event: MouseEvent): void => {
 };
 
 /**
- * Drags an element to a drop target with a mouse or touchpad (pointer-drag.md). A finger never drags: it scrolls, and
+ * Drags an element to a drop target with a mouse or touchpad. A finger never drags: it scrolls, and
  * the same action is in a menu. The drag starts once the pointer moved `threshold` px, captures the pointer on the
  * source and stops the browser's own drag of a link. The click that follows a drag is swallowed, so a link in the
  * source does not open; a press without a drag clicks as usual. The caller draws the drag and acts on the drop.

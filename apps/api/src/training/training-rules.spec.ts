@@ -1,4 +1,5 @@
 import type { Attempt, AttemptOutcome } from '@overture-os/contracts';
+
 import {
   activatableAttempt,
   canTrain,
@@ -6,8 +7,9 @@ import {
   trainerClosedReason,
 } from './training-rules';
 
-// design-training.md KD-8: who may train an agent and switch on its training's version.
-// Catches: an author without the right, or a holder of the right to train any agent on a private agent, let through; the admin right
+// who may train an agent and switch on its training's version.
+// Catches: an author without the right, or a holder of the right to train any agent on a private agent, let through;
+// the admin right
 //   counted as a training right.
 describe('canTrain', () => {
   it.each([
@@ -47,7 +49,7 @@ describe('canTrain', () => {
   });
 });
 
-// trainer-continue design-server.md KD-1, AC-01.3 – AC-01.5, DC-2: whether a trainer takes a message.
+// whether a trainer takes a message.
 // Catches: a finished training closed; a working trainer taking a message; the trainer of a test run taking one.
 describe('trainerClosedReason', () => {
   it.each([

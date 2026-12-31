@@ -9,18 +9,20 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
+  ItemAudienceBodySchema,
+  ProjectNameRequestSchema,
+  ProjectPreferencesSchema,
   type ItemAudience,
   type ItemAudienceBody,
-  ItemAudienceBodySchema,
   type Project,
   type ProjectListResponse,
   type ProjectNameRequest,
-  ProjectNameRequestSchema,
   type ProjectPreferences,
-  ProjectPreferencesSchema,
   type ProjectView,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -29,6 +31,7 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { AuthedRequest } from '../identity/auth-user';
 import { audienceFields } from '../library/records/audience-fields';
+
 import { ProjectsService } from './projects.service';
 
 /**

@@ -1,17 +1,8 @@
 'use client';
 
-import {
-  cn,
-  StateBadge,
-  builtinRoleName,
-  type Resource,
-  CAPTION,
-  FormNote,
-  DataTable,
-  LoadError,
-} from '@overture-os/ui';
-import { Fragment } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Fragment } from 'react';
+
 import {
   toolCoverage,
   type AccessSource,
@@ -21,12 +12,22 @@ import {
   type UserLevels,
   type UserServerLevel,
 } from '@overture-os/contracts';
+import {
+  builtinRoleName,
+  CAPTION,
+  cn,
+  DataTable,
+  FormNote,
+  LoadError,
+  StateBadge,
+  type Resource,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { coverageTool, rolePickStart } from '../levels/role-coverage';
+import { useResource } from '@/hooks/use-resource';
 import { USER_LEVEL_TABLE } from '../levels/level-table';
 import { NoServers } from '../levels/no-servers';
+import { coverageTool, rolePickStart } from '../levels/role-coverage';
 import { ServerLevelTable } from '../levels/server-level-table';
 import {
   PersonalToolPicker,
@@ -62,8 +63,8 @@ const sameMarks = (a: Marks, b: Marks): boolean =>
   );
 
 /**
- * The marks a personal "Selected" starts with (access-level-editor, the user's servers): what the role's start
- * would mark, "Allowed"; after "Denied" every tool "Denied".
+ * The marks a personal "Selected" starts with: what the role's start would mark, "Allowed"; after "Denied" every tool
+ * "Denied".
  */
 function personalPickStart(
   tools: readonly LevelTool[] | null,
@@ -89,7 +90,7 @@ export type UserLevelsState = {
 
 /**
  * The user's personal levels and their draft, owned by the user's page and not by the tab, so switching
- * tabs keeps unsaved changes and the opened rows (access-levels KD-7).
+ * tabs keeps unsaved changes and the opened rows.
  */
 export function useUserLevels(userId: string): UserLevelsState {
   const read = useResource(
@@ -120,7 +121,7 @@ export function useUserLevels(userId: string): UserLevelsState {
   return { read, shown, draft };
 }
 
-/** What the coverage rule gives one tool of the server with the personal level on screen (access-levels KD-3). */
+/** What the coverage rule gives one tool of the server with the personal level on screen. */
 const coverageOf = (
   server: UserServerLevel,
   superAdmin: boolean,
@@ -157,7 +158,7 @@ type UserToolsTabProps = {
   levels: UserLevelsState;
 };
 
-/** UXRD EA-01: the user's "Tools" — personal levels, effective access and where it comes from. */
+/** The user's "Tools" — personal levels, effective access and where it comes from. */
 export function UserToolsTab({ userName, levels }: UserToolsTabProps) {
   const t = useTranslations('admin.users.tools');
   const tLevels = useTranslations('admin.levels');
@@ -252,7 +253,7 @@ function UserLevelTable({
   );
 }
 
-/** A level's name as MC-37 gives it, the same on every screen. */
+/** A level's name is the same on every screen. */
 function useLevelName(): (level: UserLevel) => string {
   const t = useTranslations('admin.levels');
   return (level) =>
@@ -274,7 +275,7 @@ function useSourceName(
 }
 
 /**
- * "From" (MC-40): "Super administrator"; otherwise "denied personally" first under a personal "Denied", then
+ * "From": "Super administrator"; otherwise "denied personally" first under a personal "Denied", then
  * every role with its level, "All users" among them, and "personally" while the personal level gives something.
  */
 function AccessFrom({

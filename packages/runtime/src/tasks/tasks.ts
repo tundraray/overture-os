@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
-  type RuntimeTreeSignal,
-  type TaskStatus,
   TaskStatusSchema,
   WaitReasonSchema,
+  type RuntimeTreeSignal,
+  type TaskStatus,
 } from '@overture-os/contracts';
 import {
+  RuntimeTasksRepository,
   type NewRuntimeTaskRow,
   type RuntimeTaskRow,
   type RuntimeTaskRowGuard,
-  RuntimeTasksRepository,
   type RuntimeTaskWrite,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { RuntimeError } from '../errors';
-import { type Question, QUESTION_TASK_TYPE } from '../steps/step-contract';
+import { QUESTION_TASK_TYPE, type Question } from '../steps/step-contract';
+
 import {
   assertAllowed,
   isFinished,
@@ -84,15 +87,16 @@ export class Tasks {
       }
       return null;
     }
-    // Created in `queued` or `waiting`: the signal carries no status (live-feed design-server.md, KD-1).
+    // Created in `queued` or `waiting`: the signal carries no status.
     await this.signal(row);
     return row;
   }
 
   /**
-   * Inserts a question to a human (KD-3) as a child of `asker`, `waiting` for its answer; no handler ever claims it.
-   * `awaitedStep` — the step number the asking commit writes to the asker (a step commit's `ask`); `null` for a question asked in the
-   * middle of a step, whose end tells the asker nothing (step-handler.md, chat-forms KD-4).
+   * Inserts a question to a human as a child of `asker`, `waiting` for its answer; no handler ever claims it.
+   * `awaitedStep` — the step number the asking commit writes to the asker (a step commit's `ask`); `null` for a
+   * question asked in the
+   * middle of a step, whose end tells the asker nothing (step-handler.md).
    */
   async insertQuestion(
     asker: RuntimeTaskRow,
@@ -138,7 +142,7 @@ export class Tasks {
 
   /**
    * The only change of a task row besides {@link insert} and the deletion mark: one UPDATE guarded
-   * by the allowed source statuses and, when given, by the attempt (fencing, ADR-0001) and the wait
+   * by the allowed source statuses and, when given, by the attempt (fencing) and the wait
    * reason. Returns the updated row, or `undefined` when the guard matched nothing — the write is
    * fenced and dropped. A written change of status signals the tree.
    */

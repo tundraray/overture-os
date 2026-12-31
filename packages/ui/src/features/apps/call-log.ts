@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type { CallOutcome } from './call-outcome';
 
 /** A call of the program that started, and its outcome once it ends. */

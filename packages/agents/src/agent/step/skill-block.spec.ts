@@ -4,10 +4,11 @@ import {
   type RecordPin,
   type SkillVersion,
 } from '@overture-os/contracts';
-import { type RecordHeader } from '../../start/record-library';
 import type { StepContext } from '@overture-os/runtime';
 
 import type { HistoryEntry } from '../../session/history-entries';
+import { type RecordHeader } from '../../start/record-library';
+
 import { skillSections, stepSkills } from './skill-block';
 
 // A step loads the version's pinned skills and the skills a successful `read_skill` in its history read, each at the
@@ -235,7 +236,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           minLevel: 'info',
         }),
       } as unknown as StepContext;
-      // The library gives every version by id, as the real one does without a visibility check (KD-2).
+      // The library gives every version by id, as the real one does without a visibility check.
       const library = {
         skills: async (versionIds: readonly string[]) =>
           versionIds.flatMap(
@@ -270,7 +271,7 @@ describe("a step loads pinned and read skills at their pairs' versions, only whi
           start: [`## Skill "${version.name}"`, `${version.name} v1 text`],
         })),
       );
-      const [preloadLog] = log.filter(
+      const preloadLog = log.find(
         (record) => record.message === 'preloaded skills read',
       );
       expect(

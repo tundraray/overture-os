@@ -1,7 +1,8 @@
 import { request as httpRequest } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
-import { portOf, type Session, sessionHeaders } from './session';
+
+import { portOf, sessionHeaders, type Session } from './session';
 
 /**
  * A small SSE client for the API's streams (EventSource is a browser API): a raw HTTP request with
@@ -149,7 +150,7 @@ export function openEvents(
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => {
           buffer += chunk;
-          buffer = buffer.replace(/\r\n/g, '\n');
+          buffer = buffer.replaceAll('\r\n', '\n');
           let end = buffer.indexOf('\n\n');
           while (end !== -1) {
             const event = parseBlock(buffer.slice(0, end), Date.now());

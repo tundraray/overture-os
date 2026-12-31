@@ -1,6 +1,11 @@
 'use client';
 
-import { cn } from '../utils';
+import { CheckIcon, XIcon } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { FormField } from '@overture-os/contracts';
+
 import {
   Combobox,
   ComboboxSearchEmpty,
@@ -8,6 +13,7 @@ import {
   ComboboxSearchPopup,
   ComboboxTrigger,
 } from '../combobox';
+import { Segments } from '../segments';
 import {
   Select,
   SelectContent,
@@ -15,13 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../select';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
-import { CheckIcon, XIcon } from 'lucide-react';
-import type { FormField } from '@overture-os/contracts';
-import { Segments } from '../segments';
+import { cn } from '../utils';
 
-import { FIELD_SURFACE, type FieldInputProps } from './form-fields';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 
 type SelectFormField = Extract<FormField, { kind: 'select' }>;
 type SelectProps = FieldInputProps<readonly string[]> & {

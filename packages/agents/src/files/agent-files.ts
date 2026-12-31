@@ -1,8 +1,8 @@
 import type { FileSummary, ThreadFile } from '@overture-os/contracts';
 
-import type { NewHistoryEntry } from '../session/history';
+import type { NewHistoryEntry } from '../session';
 
-/** The answer to an id the agent does not see: another's, a missing and an unreferenced id alike (KD-2). */
+/** The answer to an id the agent does not see: another's, a missing and an unreferenced id alike. */
 export const FILE_NOT_FOUND = 'file not found';
 /** The answer to a file whose text cannot be read: an image, a PDF or another binary file. */
 export const FILE_NOT_TEXT = 'file is not text';
@@ -28,8 +28,8 @@ function filesOf(entry: NewHistoryEntry): readonly FileSummary[] {
 }
 
 /**
- * The agent's files (conversation-files KD-2, Invariant 2): the files its history refers to, each once, in the order
- * they came — the parent's through the fork point first for a fork subagent (DC-9), then its own.
+ * The agent's files (Invariant 2): the files its history refers to, each once, in the order
+ * they came — the parent's through the fork point first for a fork subagent, then its own.
  */
 export function agentFiles({ own, inherited }: AgentFilesInput): FileSummary[] {
   const byId = new Map<string, FileSummary>();
@@ -42,7 +42,7 @@ export function agentFiles({ own, inherited }: AgentFilesInput): FileSummary[] {
 }
 
 /**
- * The summaries of the files a call names, in its order and each once, when the caller sees every one (KD-6, DC-11);
+ * The summaries of the files a call names, in its order and each once, when the caller sees every one;
  * `undefined` when any id is not among `visible` — another's, a missing and an unreferenced id read alike.
  */
 export function givenFiles(
@@ -65,7 +65,7 @@ function addedByText(addedBy: ThreadFile['addedBy']): string {
   return addedBy.chat ? 'the chat' : `agent "${addedBy.name}"`;
 }
 
-/** A file as the state's file list shows it (context-compaction KD-6): id, name, kind, size and who added it. */
+/** A file as the state's file list shows it: id, name, kind, size and who added it. */
 export function fileLine(file: ThreadFile): string {
   return `- ${file.id} ${JSON.stringify(file.name)}, ${file.kind}, ${file.size} bytes, added by ${addedByText(file.addedBy)}`;
 }

@@ -1,5 +1,5 @@
-import { Db } from './db';
 import type { Database } from './database';
+import { Db } from './db';
 
 /** A database whose `transaction` hands the callback a distinct handle, nested ones included. */
 function fakeDatabase(name: string): Database {

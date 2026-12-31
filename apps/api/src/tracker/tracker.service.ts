@@ -1,462 +1,565 @@
 import { randomUUID } from 'node:crypto';
-import { HttpException, Inject, Injectable } from '@nestjs/common';
-import { AgentsError, signalChange } from '@overture-os/agents';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
-  type ConversationState,
-  type TrackerCommentBody,
-  type TrackerDelegationBody,
-  type TrackerDelegationResponse,
-  type TrackerReportArgs,
+  ConversationOperations,
+  signalChange,
+  signalConversation,
+  startOfText,
+} from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
+import {
+  GENERATED_THREAD_TITLE_MAX_LENGTH,
+  TRACKER_RUNS_PAGE_SIZE,
+  TrackerAccessSchema,
+  TrackerRuleSchema,
+  type TrackerAccess,
+  type TrackerNextRunResponse,
+  type TrackerRunsPage,
   type TrackerTaskCreateBody,
   type TrackerTaskListQuery,
   type TrackerTaskListResponse,
   type TrackerTaskPatchBody,
-  type TrackerTaskStatus,
-  TrackerAuthorSchema,
-  TrackerTaskStatusSchema,
   type TrackerTaskView,
+  type TrackerWhen,
 } from '@overture-os/contracts';
 import {
-  AgentsRepository,
-  ConversationsRepository,
   Db,
+  IdentityUsersRepository,
   RuntimeTasksRepository,
-  type TrackerTaskLinkListRow,
-  type TrackerTaskRow,
+  TrackerTaskRunsRepository,
   TrackerTasksRepository,
+  type TrackerTaskChange,
+  type TrackerTaskListRow,
+  type TrackerTaskRow,
 } from '@overture-os/db';
-import { QUESTION_TASK_TYPE } from '@overture-os/runtime';
-import { conversationState } from '../chat/threads/chat-status';
+import { CLOCK, type Clock } from '@overture-os/runtime';
+
+import { AuditLog } from '../audit/audit-log';
 import { ConversationsService } from '../chat/threads/conversations.service';
+import { failureReason, TitleService } from '../chat/threads/title.service';
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
-import { lastTaskComments } from '../chat/task-text';
-import { startMessage } from './start-message';
-import { feedOf, isLive, toConversation, toSummary } from './tracker-view';
+import {
+  CursorTimeSchema,
+  decodeCursor,
+  pageOf,
+} from '../common/opaque-cursor';
 
-const { todo, in_progress, in_review, needs_decision, done, cancelled } =
-  TrackerTaskStatusSchema.enum;
+import { TaskReader } from './task-reader';
+import { nextTermAfter, timeProblem, type RuleInput } from './task-rule';
+import { chipOf } from './task-runs.service';
+import {
+  answerStart,
+  stateOf,
+  toRun,
+  toSummary,
+  toView,
+  whenOf,
+  type TaskReading,
+} from './tracker-view';
 
-/** The statuses only the user leaves: `tracker_report` changes no status of a closed task (Invariant 1). */
-const CLOSED_STATUSES: readonly TrackerTaskStatus[] = [done, cancelled];
+/** Position of the last row of a page of runs: `createdAt` in ms and `id`. */
+const RunCursorSchema = z.strictObject({
+  d: CursorTimeSchema,
+  i: z.string().refine(isUuid),
+});
 
-/** What a `tracker_report` call did (task-tracker design-server.md, Contract Definitions). */
-export type TrackerReportOutcome = 'reported' | 'task_deleted' | 'task_closed';
+/** The title a task has until the model gives it one: the start of its instruction on one line. */
+const initialTitle = (instruction: string): string =>
+  startOfText(
+    instruction.replaceAll(/\s+/g, ' '),
+    GENERATED_THREAD_TITLE_MAX_LENGTH,
+  );
+
+/** The time columns of a task without a time. */
+const NO_TIME = {
+  rule: null,
+  timeZone: null,
+  ruleSetAt: null,
+  endsOn: null,
+  nextRunAt: null,
+  paused: false,
+} satisfies TrackerTaskChange;
+
+/** A new task as the form sends it, or with the title the chat gave it and the chat its runs write to. */
+type TaskCreation = TrackerTaskCreateBody & {
+  readonly title?: string;
+  readonly conversationId?: string;
+};
+
+/** A change of a task; a `conversationId` is the chat its runs write to from now on. */
+type TaskChange = Omit<TrackerTaskPatchBody, 'conversationId'> & {
+  readonly conversationId?: string | null;
+};
+
+/** Where a change comes from: the form or a tool of the chat. */
+type ChangeSource = 'form' | 'chat_tool';
+
+/** A change of the time of an activity and of what its runs may do; `when: null` — it runs no more. */
+export type ActivityTimeChange = Pick<
+  TrackerTaskPatchBody,
+  'paused' | 'access' | 'consent'
+> & { readonly when?: TrackerWhen | null };
+
+/** The rule as written, for comparing a stored one with a new one: jsonb does not keep the key order. */
+const ruleKey = (rule: unknown): string =>
+  JSON.stringify(TrackerRuleSchema.parse(rule));
 
 /**
- * The send to a conversation the user deleted meanwhile (KD-5): its id is taken by its rows (`THREAD_NOT_FOUND`
- * of the send), or the delete and the send took turns on the root (`AGENT_NOT_FOUND` of `agents`).
+ * The conversation column a change writes: the chosen one, or none, when the runs go to a new conversation each time or
+ * leave a chosen one for the task's own.
  */
-const conversationGone = (error: unknown): boolean =>
-  (error instanceof HttpException && error.getStatus() === 404) ||
-  (error instanceof AgentsError && error.code === 'AGENT_NOT_FOUND');
-
-/** The list without `status`: every task but `done` and `cancelled` (AC-01.3). */
-export const OPEN_STATUSES: readonly TrackerTaskStatus[] = [
-  todo,
-  in_progress,
-  in_review,
-  needs_decision,
-];
+function conversationChange(
+  { conversationOwn }: TrackerTaskListRow,
+  { conversationId, newChatPerRun }: TaskChange,
+): TrackerTaskChange {
+  if (typeof conversationId === 'string') return { conversationId };
+  return newChatPerRun === true || (conversationId === null && !conversationOwn)
+    ? { conversationId: null }
+    : {};
+}
 
 /**
- * A user's tracker tasks (task-tracker design-server.md, C3, Flow 3): the routes' rules. The
- * owner is the session's; another user's task answers as a missing one, and so does an id that is not a UUID.
- * The state of the conversations is read with the chat list's facts, once per read (KD-6). A change of the title
- * and a delete send `change` `summary` to each conversation of the task, in the transaction of the write (KD-1).
+ * The tasks of a user, and the time of the activities the assistant leads for them. For the operations of
+ * a task another user's task, an activity and an id that is not a UUID answer as a missing one. The state is computed
+ * at each read from the time of the task, its last run and the conversation of that run. Every write of a task tells
+ * its owner's open screens in the same transaction.
  */
 @Injectable()
 export class TrackerService {
+  private readonly logger: Logger;
+
   constructor(
     private readonly db: Db,
-    @Inject(TrackerTasksRepository)
     private readonly tasks: TrackerTasksRepository,
-    @Inject(ConversationsRepository)
-    private readonly conversations: ConversationsRepository,
-    /** The sender of the conversation's own events (`signalChange`). */
-    @Inject(RuntimeTasksRepository)
+    private readonly runRows: TrackerTaskRunsRepository,
+    private readonly reader: TaskReader,
+    private readonly users: IdentityUsersRepository,
+    /** The sender of the live events. */
     private readonly signals: RuntimeTasksRepository,
-    @Inject(AgentsRepository) private readonly agents: AgentsRepository,
     private readonly chats: ConversationsService,
-  ) {}
+    private readonly titles: TitleService,
+    @Inject(ConversationOperations)
+    private readonly conversationOps: ConversationOperations,
+    private readonly auditLog: AuditLog,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'tracker' });
+  }
 
-  /**
-   * The owner's tasks and subtasks filtered by status and label, in the order of `sort` (tracker-extras KD-3), each
-   * with its parent, its subtask counts and the state of its live conversations, read once for all rows.
-   */
+  /** The owner's tasks, recently changed first; `q` is searched in the title and the instruction. */
   async list(
     ownerId: string,
     query: TrackerTaskListQuery,
   ): Promise<TrackerTaskListResponse> {
-    const rows = await this.tasks.listOwned({
-      ownerId,
-      ...(query.status === 'all'
-        ? {}
-        : {
-            statuses:
-              query.status === undefined ? OPEN_STATUSES : [query.status],
-          }),
-      ...(query.label === undefined ? {} : { label: query.label }),
-      sort: query.sort,
-    });
-    const links = (
-      await this.tasks.links(rows.map((row) => row.task.id))
-    ).filter(isLive);
-    const states = await this.statesOf(links);
-    return { tasks: rows.map((row) => toSummary(row, links, states)) };
+    return (await this.readings(ownerId, query)).map(toSummary);
+  }
+
+  /** The tasks of {@link list} with all their fields. */
+  async listViews(
+    ownerId: string,
+    query: TrackerTaskListQuery,
+  ): Promise<TrackerTaskView[]> {
+    return (await this.readings(ownerId, query)).map(toView);
+  }
+
+  /** The zone a new time of the user is counted in: of the profile, else the server's. */
+  async timeZoneOf(ownerId: string): Promise<string> {
+    const profile = await this.users.turnProfile(ownerId);
+    return profile?.timeZone ?? Temporal.Now.timeZoneId();
   }
 
   /**
-   * A task, or with `parentId` a subtask of the owner's top-level task (tracker-extras KD-2, Flow 1): a missing,
-   * foreign or malformed parent is 404 `TRACKER_TASK_NOT_FOUND`, a parent that is itself a subtask is 409
-   * `TRACKER_NESTED_SUBTASK`; nothing is created then, and the parent is never changed. Priority, due date and labels
-   * start empty (AC-01.1).
+   * Creates a task and, unless it has a title, starts naming it. Without a time its instruction goes at once to a new
+   * conversation, which is written with the task and its run in one transaction, so a refused send leaves nothing.
+   * `installationId` — the computer it was written on; `null` — the web.
    */
   async create(
     ownerId: string,
-    body: TrackerTaskCreateBody,
+    body: TaskCreation,
+    installationId: string | null,
   ): Promise<TrackerTaskView> {
-    const parent =
-      body.parentId === undefined
-        ? undefined
-        : await this.owned(body.parentId, ownerId);
-    if (parent !== undefined && parent.parentId !== null)
-      throw httpError('TRACKER_NESTED_SUBTASK');
-    const task = await this.tasks.insert({
-      ownerId,
-      title: body.title,
-      description: body.description,
-      status: todo,
-      parentId: parent?.id ?? null,
-    });
-    return this.toView(task);
+    const task =
+      body.when === null
+        ? await this.createNow(ownerId, body, installationId)
+        : await this.createWithTime(ownerId, body);
+    if (body.title === undefined) void this.name(task);
+    return this.get(task.id, ownerId);
   }
 
   async get(id: string, ownerId: string): Promise<TrackerTaskView> {
-    return this.toView(await this.owned(id, ownerId));
+    const row = await this.owned(id, ownerId);
+    const [reading] = await this.reader.read([row], ownerId);
+    if (reading === undefined) throw new Error(`Task ${id} was not read`);
+    return toView(reading);
   }
 
-  /**
-   * Changes the title, the description, the status, the priority, the due date or the labels (AC-02.1): a status
-   * really changed is a feed entry of the user (DC-3), a title really changed is `summary` of each conversation
-   * of the task (DC-8). The priority, the due date and the labels write no feed entry and send no event
-   * (tracker-extras KD-6).
-   */
+  /** The nearest run of a time; writes nothing. */
+  nextRun(when: TrackerWhen): TrackerNextRunResponse {
+    const now = this.clock.now();
+    return {
+      nextRunAt: this.firstRun({ ...when, ruleSetAt: now }, now).toISOString(),
+    };
+  }
+
+  /** Changes the named fields; the work a run has started goes on. */
   async update(
     id: string,
     ownerId: string,
-    patch: TrackerTaskPatchBody,
+    patch: TaskChange,
+    source: ChangeSource,
   ): Promise<TrackerTaskView> {
-    const task = await this.db.transaction(async () => {
-      const before = await this.owned(id, ownerId);
-      const after = await this.tasks.update(id, ownerId, patch);
-      if (after === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
-      if (patch.status !== undefined && patch.status !== before.status)
-        await this.tasks.insertEvent({
-          taskId: id,
-          kind: 'status',
-          author: TrackerAuthorSchema.enum.user,
-          conversationId: null,
-          text: null,
-          status: patch.status,
-        });
-      if (patch.title !== undefined && patch.title !== before.title)
-        await this.signalSummary(
-          ownerId,
-          await this.tasks.conversationIds([id]),
-        );
-      return after;
+    await this.db.transaction(async () => {
+      await this.hold(id);
+      const row = await this.owned(id, ownerId);
+      const { task } = row;
+      const { title, instruction, agentId, access, newChatPerRun } = patch;
+      if (agentId !== undefined && agentId !== task.agentId)
+        await this.checkAgent(ownerId, agentId);
+      await this.changeAccess(task, patch, source);
+      await this.tasks.update(id, ownerId, {
+        title,
+        instruction,
+        agentId,
+        access,
+        newChatPerRun,
+        ...this.timeChange(task, patch),
+        ...conversationChange(row, patch),
+      });
+      await this.announce(
+        ownerId,
+        title === undefined || title === task.title
+          ? []
+          : await this.tasks.conversationIds([id]),
+      );
     });
-    return this.toView(task);
+    return this.get(id, ownerId);
   }
 
   /**
-   * Deletes the task with its feed and links, and its subtasks with theirs by the cascade of one command; the
-   * conversations stay (AC-09.2, tracker-extras KD-4). The ids of the conversations of the task and its subtasks are
-   * read before the delete, and each gets `summary` (DC-8, tracker-extras DC-7). Returns how many subtasks went with
-   * it, for the route's log (tracker-extras NFR-03).
+   * Sets, changes or removes the time of the user's activity, pauses or resumes its runs and changes what they may do.
+   * Its message goes to the conversation with the assistant, so it takes no conversation and no agent. Returns the
+   * activity after the change.
    */
-  async delete(id: string, ownerId: string): Promise<number> {
+  async updateActivityTime(
+    id: string,
+    ownerId: string,
+    change: ActivityTimeChange,
+  ): Promise<TrackerTaskRow> {
+    const { when, paused } = change;
     return this.db.transaction(async () => {
-      await this.owned(id, ownerId);
-      const subtasks = await this.tasks.subtasks(id, ownerId);
-      const conversationIds = await this.tasks.conversationIds([
-        id,
-        ...subtasks.map((row) => row.task.id),
-      ]);
-      if (!(await this.tasks.delete(id, ownerId)))
-        throw httpError('TRACKER_TASK_NOT_FOUND');
-      await this.signalSummary(ownerId, conversationIds);
-      return subtasks.length;
-    });
-  }
-
-  /**
-   * The user's comment (AC-03.2), and with `forward` (Flow 3, KD-5) its text as a message without a chip to the
-   * live conversation delegated last, in one transaction: none is live, or it was deleted before the send — 409
-   * `TRACKER_NO_CONVERSATION`, nothing written. The send writes the conversation's root before the task's row.
-   * `installationId` — the computer it was written on; `null` — the web, or an agent wrote it.
-   */
-  async comment(
-    id: string,
-    ownerId: string,
-    body: TrackerCommentBody,
-    installationId: string | null,
-  ): Promise<TrackerTaskView> {
-    const task = await this.db.transaction(async () => {
-      await this.owned(id, ownerId);
-      const conversationId = body.forward
-        ? await this.forward(id, ownerId, body.text, installationId)
-        : null;
-      const touched = await this.touched(id, ownerId);
-      await this.tasks.insertEvent({
-        taskId: id,
-        kind: 'comment',
-        author: TrackerAuthorSchema.enum.user,
-        conversationId,
-        text: body.text,
-        status: null,
+      await this.hold(id);
+      const activity = await this.ownedActivity(id, ownerId);
+      await this.changeAccess(activity, change, 'chat_tool');
+      await this.tasks.change(id, {
+        access: change.access,
+        ...(when === null
+          ? NO_TIME
+          : this.timeChange(activity, { when, paused })),
       });
-      return touched;
+      await this.announce(ownerId);
+      return this.ownedActivity(id, ownerId);
     });
-    return this.toView(task);
   }
 
-  /**
-   * Flow 1, KD-2: one transaction — the start message, with the status the delegation sets and the task's parent or
-   * subtasks as they are now (tracker-extras Flow 3), to a new conversation
-   * with the task's title and the tracker mark, then `in_progress` without a status entry, the note as the user's
-   * comment and the link with the agent's name now. A refused send (404 `RECORD_NOT_FOUND`, 409 `START_REFUSED`) rolls everything back and leaves
-   * as it came; a task deleted meanwhile is 404 `TRACKER_TASK_NOT_FOUND`. No quota is checked here (AC-04.5).
-   */
-  async delegate(
+  /** Deletes the task with its runs; its conversations stay, and what is going on in them goes on. */
+  async delete(id: string, ownerId: string): Promise<void> {
+    await this.db.transaction(async () => {
+      await this.owned(id, ownerId);
+      const conversationIds = await this.tasks.conversationIds([id]);
+      await this.tasks.delete(id, ownerId);
+      await this.announce(ownerId, conversationIds);
+    });
+  }
+
+  /** A page of the task's runs, the latest first. */
+  async runs(
     id: string,
     ownerId: string,
-    body: TrackerDelegationBody,
+    cursor?: string,
+  ): Promise<TrackerRunsPage> {
+    await this.owned(id, ownerId);
+    const position =
+      cursor === undefined
+        ? undefined
+        : decodeCursor(cursor, RunCursorSchema, () =>
+            httpError('INVALID_CURSOR'),
+          );
+    const rows = await this.runRows.page({
+      taskId: id,
+      ownerId,
+      limit: TRACKER_RUNS_PAGE_SIZE + 1,
+      ...(position === undefined
+        ? {}
+        : { after: { createdAt: new Date(position.d), id: position.i } }),
+    });
+    const { page, nextCursor } = pageOf(
+      rows,
+      TRACKER_RUNS_PAGE_SIZE,
+      ({ run }) =>
+        ({ d: run.createdAt.getTime(), i: run.id }) satisfies z.infer<
+          typeof RunCursorSchema
+        >,
+    );
+    const failures = await this.reader.failuresOf(page);
+    return {
+      runs: page.map((row) =>
+        toRun(row, failures.get(row.run.id) ?? null, answerStart),
+      ),
+      nextCursor,
+    };
+  }
+
+  private async readings(
+    ownerId: string,
+    { state, q }: TrackerTaskListQuery,
+  ): Promise<TaskReading[]> {
+    const rows = await this.tasks.list(ownerId, q);
+    const tasks = await this.reader.read(rows, ownerId);
+    return state === undefined
+      ? tasks
+      : tasks.filter((task) => stateOf(task) === state);
+  }
+
+  private createNow(
+    ownerId: string,
+    { instruction, agentId, title = initialTitle(instruction) }: TaskCreation,
     installationId: string | null,
-  ): Promise<TrackerDelegationResponse> {
+  ): Promise<TrackerTaskRow> {
     const conversationId = randomUUID();
-    const task = await this.db.transaction(async () => {
-      const before = await this.owned(id, ownerId);
-      const parent =
-        before.parentId === null
-          ? undefined
-          : await this.tasks.findOwned(before.parentId, ownerId);
-      const subtasks = await this.tasks.subtasks(id, ownerId);
-      const events = await this.tasks.events(id);
-      const links = await this.tasks.links([id]);
-      const text = startMessage({
-        language: body.language,
-        title: before.title,
-        description: before.description,
-        status: in_progress,
-        priority: before.priority,
-        dueDate: before.dueDate,
-        labels: before.labels,
-        parent: parent ?? null,
-        subtasks: subtasks.map((row) => row.task),
-        comments: lastTaskComments(events, links, body.note),
-        withAgent: body.agentId !== null,
-      });
+    return this.db.transaction(async () => {
       await this.chats.sendWithoutKey(
         conversationId,
         ownerId,
-        {
-          text,
-          installationId,
-          ...(body.agentId === null
-            ? {}
-            : { tools: [{ kind: 'agent', id: body.agentId }] }),
-        },
-        { title: before.title, trackerTask: true },
+        { text: instruction, installationId, tools: chipOf(agentId) },
+        { title },
       );
-      const delegated = await this.tasks.update(id, ownerId, {
-        status: in_progress,
-      });
-      if (delegated === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
-      if (body.note !== undefined)
-        await this.tasks.insertEvent({
-          taskId: id,
-          kind: 'comment',
-          author: TrackerAuthorSchema.enum.user,
-          conversationId,
-          text: body.note,
-          status: null,
-        });
-      await this.tasks.insertLink({
+      const task = await this.tasks.insert({
+        ownerId,
+        title,
+        instruction,
+        agentId,
         conversationId,
-        taskId: id,
-        agentId: body.agentId,
-        agentName:
-          body.agentId === null ? null : await this.agentName(body.agentId),
       });
-      return delegated;
+      await this.runRows.insert({
+        taskId: task.id,
+        conversationId,
+        opened: true,
+      });
+      await this.announce(ownerId);
+      return task;
     });
-    return { conversationId, task: await this.toView(task) };
+  }
+
+  private async createWithTime(
+    ownerId: string,
+    body: Exclude<TaskCreation, { when: null }>,
+  ): Promise<TrackerTaskRow> {
+    const { instruction, agentId, when, newChatPerRun, access } = body;
+    const now = this.clock.now();
+    const nextRunAt = this.firstRun({ ...when, ruleSetAt: now }, now);
+    this.checkConsent(access, body.consent);
+    await this.checkAgent(ownerId, agentId);
+    return this.db.transaction(async () => {
+      const task = await this.tasks.insert({
+        ownerId,
+        title: body.title ?? initialTitle(instruction),
+        instruction,
+        agentId,
+        rule: when.rule,
+        timeZone: when.timeZone,
+        ruleSetAt: now,
+        endsOn: when.endDate,
+        nextRunAt,
+        newChatPerRun,
+        conversationId: body.conversationId,
+        access,
+      });
+      if (access === TrackerAccessSchema.enum.full)
+        await this.auditAccess(task, null, 'form');
+      await this.announce(ownerId);
+      return task;
+    });
   }
 
   /**
-   * `tracker_report` of the chat of the conversation `rootId` (Flow 2): the task is the one its link names, never
-   * an argument (AC-07.2). No link — `task_deleted`, nothing written (AC-07.4); a closed task keeps its status and
-   * gets the comment — `task_closed` (AC-02.3). The comment is the delegation agent's (AC-03.1); `updatedAt` rises
-   * only when something is written. Runs in the step's commit, which holds the conversation's root first.
+   * The time columns a change writes. The next run is counted again from now when the rule, its zone or the end date
+   * changes and when the runs are resumed; `every_hours` keeps its count while the rule and the zone stay. A pause
+   * without a run ahead changes nothing.
    */
-  async report(
-    rootId: string,
-    args: TrackerReportArgs,
-  ): Promise<{ outcome: TrackerReportOutcome; taskId: string | null }> {
-    const found = await this.tasks.findByConversation(rootId);
-    if (found === undefined) return { outcome: 'task_deleted', taskId: null };
-    const { id, ownerId } = found.task;
-    const changed =
-      args.status === undefined
-        ? undefined
-        : await this.tasks.updateStatusUnless(id, args.status, [
-            ...CLOSED_STATUSES,
-            args.status,
-          ]);
-    const current =
-      changed ??
-      (args.comment === undefined
-        ? await this.tasks.findOwned(id, ownerId)
-        : await this.tasks.update(id, ownerId, {}));
-    if (current === undefined) return { outcome: 'task_deleted', taskId: id };
-    if (args.comment !== undefined)
-      await this.tasks.insertEvent({
-        taskId: id,
-        kind: 'comment',
-        author: TrackerAuthorSchema.enum.agent,
-        conversationId: rootId,
-        text: args.comment,
-        status: null,
-      });
-    if (changed !== undefined && args.status !== undefined)
-      await this.tasks.insertEvent({
-        taskId: id,
-        kind: 'status',
-        author: TrackerAuthorSchema.enum.agent,
-        conversationId: rootId,
-        text: null,
-        status: args.status,
-      });
-    const closed =
-      args.status !== undefined &&
-      changed === undefined &&
-      CLOSED_STATUSES.includes(TrackerTaskStatusSchema.parse(current.status));
-    return { outcome: closed ? 'task_closed' : 'reported', taskId: id };
+  private timeChange(
+    task: TrackerTaskRow,
+    patch: Pick<TrackerTaskPatchBody, 'when' | 'paused'>,
+  ): TrackerTaskChange {
+    if (patch.when === undefined && patch.paused === undefined) return {};
+    const now = this.clock.now();
+    const saved = whenOf(task);
+    const when = patch.when ?? saved;
+    if (when === null) return {};
+    const ruleKept =
+      saved !== null &&
+      ruleKey(saved.rule) === ruleKey(when.rule) &&
+      saved.timeZone === when.timeZone;
+    const ruleSetAt = (ruleKept ? task.ruleSetAt : null) ?? now;
+    const input = { ...when, ruleSetAt };
+    const timeKept = ruleKept && saved.endDate === when.endDate;
+    const nextRunAt = timeKept
+      ? task.paused
+        ? nextTermAfter(input, now)
+        : task.nextRunAt
+      : this.firstRun(input, now);
+    const paused =
+      patch.paused === true
+        ? task.paused || nextRunAt !== null
+        : (patch.paused ?? task.paused);
+    return {
+      rule: when.rule,
+      timeZone: when.timeZone,
+      ruleSetAt,
+      endsOn: when.endDate,
+      paused,
+      nextRunAt: paused ? null : nextRunAt,
+    };
   }
 
-  /** Sends the comment to the task's live conversation delegated last; its id, or 409 `TRACKER_NO_CONVERSATION`. */
-  private async forward(
-    id: string,
+  /** The first run of a time after `now`; 400 `TRACKER_TIME_INVALID` for a time that cannot be saved. */
+  private firstRun(input: RuleInput, now: Date): Date {
+    const problem = timeProblem(input);
+    if (problem !== null) throw httpError('TRACKER_TIME_INVALID', problem);
+    const next = nextTermAfter(input, now);
+    if (next === null) throw httpError('TRACKER_TIME_INVALID', 'past');
+    return next;
+  }
+
+  /** Full access is given only with the user's consent. */
+  private checkConsent(access: TrackerAccess, consent?: boolean): void {
+    if (access === TrackerAccessSchema.enum.full && consent !== true)
+      throw httpError('TRACKER_CONSENT_REQUIRED');
+  }
+
+  /** Checks the consent to another level of access and records the change; without one does nothing. */
+  private async changeAccess(
+    task: TrackerTaskRow,
+    { access, consent }: Pick<TrackerTaskPatchBody, 'access' | 'consent'>,
+    source: ChangeSource,
+  ): Promise<void> {
+    if (access === undefined || access === task.access) return;
+    this.checkConsent(access, consent);
+    await this.auditAccess({ ...task, access }, task.access, source);
+  }
+
+  /** 404 `RECORD_NOT_FOUND` for an agent the owner's chat may not start. */
+  private async checkAgent(
     ownerId: string,
-    text: string,
-    installationId: string | null,
-  ): Promise<string> {
-    const target = (await this.tasks.links([id])).find(isLive);
-    if (target === undefined) throw httpError('TRACKER_NO_CONVERSATION');
-    const { conversationId } = target.link;
+    agentId: string | null,
+  ): Promise<void> {
+    await this.chats.checkedParts(ownerId, { tools: chipOf(agentId) });
+  }
+
+  /** The audit record of full access given or taken away; `before` is `null` for a new task. */
+  private auditAccess(
+    { id, ownerId, access }: TrackerTaskRow,
+    before: string | null,
+    source: ChangeSource,
+  ): Promise<void> {
+    return this.auditLog.record({
+      kind: 'tracker_task_access',
+      actor: ownerId,
+      objectType: 'tracker_task',
+      objectId: id,
+      before: before === null ? null : { access: before },
+      after: { access },
+      outcome: 'ok',
+      reason: source,
+    });
+  }
+
+  /** Tells the owner's screens that the tasks changed, and each of these conversations that its captions did. */
+  private async announce(
+    ownerId: string,
+    conversationIds: readonly string[] = [],
+  ): Promise<void> {
+    await signalConversation(this.signals, {
+      ownerId,
+      event: { type: 'tasks', data: {} },
+    });
+    for (const threadId of conversationIds)
+      await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
+  }
+
+  /**
+   * Gives a new task a title by the model, and the conversation its run opened with it, unless the task has another
+   * title by then. Without a title from the model the initial one stays.
+   */
+  private async name(task: TrackerTaskRow): Promise<void> {
+    const { id: taskId, ownerId } = task;
+    const startedAt = Date.now();
     try {
-      await this.chats.sendWithoutKey(conversationId, ownerId, {
-        text,
-        installationId,
+      const title = await this.titles.modelTitle(ownerId, [task.instruction]);
+      const written = title !== '' && (await this.retitle(task, title));
+      this.logger.info('task title generated', {
+        taskId,
+        ownerId,
+        written,
+        durationMs: Date.now() - startedAt,
       });
     } catch (error) {
-      if (conversationGone(error)) throw httpError('TRACKER_NO_CONVERSATION');
-      throw error;
+      this.logger.warn('task title not generated', {
+        taskId,
+        ownerId,
+        reason: failureReason(error),
+        error,
+        durationMs: Date.now() - startedAt,
+      });
     }
-    return conversationId;
   }
 
-  /** Raises the task's `updatedAt` before a feed entry: a task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`. */
-  private async touched(id: string, ownerId: string): Promise<TrackerTaskRow> {
-    const row = await this.tasks.update(id, ownerId, {});
-    if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
-    return row;
+  private retitle(
+    { id, ownerId, title: initial }: TrackerTaskRow,
+    title: string,
+  ): Promise<boolean> {
+    return this.db.transaction(async () => {
+      const task = await this.tasks.retitle(id, ownerId, initial, title);
+      if (task === undefined) return false;
+      const row = await this.owned(id, ownerId);
+      if (task.conversationId !== null && row.conversationOwn)
+        await this.conversationOps.retitleRoot(
+          task.conversationId,
+          ownerId,
+          title,
+        );
+      await this.announce(ownerId, await this.tasks.conversationIds([id]));
+      return true;
+    });
   }
 
-  /** The name of the delegation's agent now: the send's chip rule has just passed it, so its row exists. */
-  private async agentName(agentId: string): Promise<string> {
-    const row = await this.agents.findAny(agentId);
-    if (row === undefined)
-      throw new Error(`Delegation agent ${agentId} has no row`);
-    return row.name;
+  /** Keeps a due term of the task from being claimed between the read of its time and the write. */
+  private async hold(id: string): Promise<void> {
+    if (isUuid(id)) await this.tasks.hold(id);
   }
 
-  /** The owner's task; a malformed, missing or foreign id is `TRACKER_TASK_NOT_FOUND`. */
-  private async owned(id: string, ownerId: string): Promise<TrackerTaskRow> {
+  /** The owner's task; 404 `TRACKER_TASK_NOT_FOUND` otherwise. */
+  private async owned(
+    id: string,
+    ownerId: string,
+  ): Promise<TrackerTaskListRow> {
     const row = isUuid(id)
-      ? await this.tasks.findOwned(id, ownerId)
+      ? await this.tasks.findListed(id, ownerId)
       : undefined;
     if (row === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
     return row;
   }
 
-  /** `change` `summary` of each conversation to its owner, sent when the open transaction commits. */
-  private async signalSummary(
+  /** The owner's activity; 404 `ACTIVITY_NOT_FOUND` otherwise. */
+  private async ownedActivity(
+    id: string,
     ownerId: string,
-    conversationIds: readonly string[],
-  ): Promise<void> {
-    for (const threadId of conversationIds)
-      await signalChange(this.signals, { ownerId, threadId, kind: 'summary' });
-  }
-
-  /** The state of each live conversation, from one read of the facts (KD-6). */
-  private async statesOf(
-    live: readonly TrackerTaskLinkListRow[],
-  ): Promise<Map<string, ConversationState | null>> {
-    const facts = await this.conversations.stateFacts(
-      live.map(({ link }) => link.conversationId),
-      QUESTION_TASK_TYPE,
-    );
-    return new Map(facts.map((row) => [row.rootId, conversationState(row)]));
-  }
-
-  /**
-   * The task's screen: the task with its parent and subtask counts, its subtasks oldest first, its feed, and the
-   * links of the task and its subtasks with the facts of their live conversations, each read once (tracker-extras
-   * DC-6). A task deleted meanwhile is `TRACKER_TASK_NOT_FOUND`.
-   */
-  private async toView(written: TrackerTaskRow): Promise<TrackerTaskView> {
-    const listed = await this.tasks.findOwnedListed(
-      written.id,
-      written.ownerId,
-    );
-    if (listed === undefined) throw httpError('TRACKER_TASK_NOT_FOUND');
-    const { task } = listed;
-    const subtasks = await this.tasks.subtasks(task.id, task.ownerId);
-    const events = await this.tasks.events(task.id);
-    const allLinks = await this.tasks.links([
-      task.id,
-      ...subtasks.map((row) => row.task.id),
-    ]);
-    const live = allLinks.filter(isLive);
-    const states = await this.statesOf(live);
-    const links = allLinks.filter(({ link }) => link.taskId === task.id);
-    const forward = links.find(isLive);
-    const summary = toSummary(listed, live, states);
-    return {
-      id: task.id,
-      title: task.title,
-      description: task.description,
-      status: summary.status,
-      priority: summary.priority,
-      dueDate: summary.dueDate,
-      labels: summary.labels,
-      parent: summary.parent,
-      subtaskCounts: summary.subtaskCounts,
-      subtasks: subtasks.map((row) => toSummary(row, live, states)),
-      createdAt: task.createdAt.toISOString(),
-      updatedAt: task.updatedAt.toISOString(),
-      conversations: links.map((row) => toConversation(row, states)),
-      feed: feedOf(task, links, events),
-      forwardTo:
-        forward === undefined
-          ? null
-          : {
-              conversationId: forward.link.conversationId,
-              title: forward.conversationTitle,
-            },
-    };
+  ): Promise<TrackerTaskRow> {
+    const row = isUuid(id) ? await this.tasks.findWork(id, ownerId) : undefined;
+    if (row?.ledBy !== 'assistant') throw httpError('ACTIVITY_NOT_FOUND');
+    return row;
   }
 }

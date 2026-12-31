@@ -1,16 +1,16 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import type { ReactNode, RefObject } from 'react';
 import {
   DownloadIcon,
   MessagesSquareIcon,
   UserPlusIcon,
   type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { useOwnerActions, type OwnItem } from './item-actions';
+import { threadPath } from '@overture-os/contracts';
+
 import { Button } from '../../button';
 import {
   DropdownMenu,
@@ -19,6 +19,8 @@ import {
 } from '../../dropdown-menu';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { MenuTrigger } from '../library/record-card';
+
+import { useOwnerActions, type OwnItem } from './item-actions';
 
 type Action = { label: string; run: () => void };
 type IconAction = Action & { Icon: LucideIcon };

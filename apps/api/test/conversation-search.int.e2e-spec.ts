@@ -1,21 +1,6 @@
-// schedules-search-memory / conversation-search - API integration (real AppModule + real Postgres + MCP fixture process, workers on,
-//   scripted model)
-// Design Doc: docs/features/schedules-search-memory/design-conversation-search.md, Test Strategy UC-1 (everything is found, once, in order)
-//   and UC-2 (only your own and only the living).
-// Budget: 2 integration (API) of the part's 4; web: conversation-search-thread / conversation-search-sidebar
-//
-// Harness (as create-and-test-fork.int.e2e-spec.ts): one `createTestApp({ workers: true, mcpServers: ['logs'] })`, `seedSuperAdmin` +
-//   `createUser` for Anna and Boris. The history is written by the scripted model through the ordinary chat, so the write paths of
-//   KD-1 are the real ones. A stored tool result comes only from a successful direct MCP call: the sub-agent calls `search_logs` of the
-//   fixture twice, once oversized (fixture fault `oversize`, stored with a wrapper in `messages`) and once short (stored in both places
-//   alike). The fixture has no «timeout payment-service»; the searched word is the service name every record of the filtered query
-//   carries, within the first 100 000 characters. Mock boundary: the model double only. CI runs on a clean database: every case writes
-//   its own rows.
-//
-// Not repeated here: the rules of the query text beyond one boundary row, the cursor codec (`opaque-cursor.ts`), the web side (UC-3,
-//   UC-4), the 1 s budget (UC-5, `test:verify`).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import {
   ConversationSearchResponseSchema,
@@ -26,16 +11,16 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { argsHash } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import { BUILTIN, pointBuiltinsAt } from './support/library';
 import { LOGS_SERVER } from './support/mcp-servers';
@@ -249,7 +234,7 @@ async function withSubagent(
   return { threadId, agentId: agent.agentId, callIds, seqOf };
 }
 
-describe('Conversation search: everything is found, once, in order (UC-1); only your own and only the living (UC-2)', () => {
+describe('Conversation search: everything is found, once, in order; only your own and only the living', () => {
   beforeAll(async () => {
     harness = await createTestApp({
       workers: true,
@@ -299,13 +284,8 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
     }
   }, TEST_TIMEOUT_MS);
 
-  // AC-12.1, AC-12.2, AC-12.3 (API: an empty list), AC-15.1, DC-1, DC-2 (the short boundary and stop words only), DC-3, KD-2, KD-3,
-  //   NFR-02 (every search runs right after the write).
-  // Catches: a stored result found twice (its wrapper in `messages` and its row in `tool_results`); a word form or a word start not found;
-  //   words joined by OR instead of AND; a sub-agent's report found again in the chat's start_agent result; a row repeated or skipped at
-  //   the cursor; a stop-word-only query failing instead of answering an empty page.
   it(
-    'UC-1: Anna finds a tool result once, a title-only word, a word form and a second page in order; a bad or empty query answers 400 or an empty list',
+    'Anna finds a tool result once, a title-only word, a word form and a second page in order; a bad or empty query answers 400 or an empty list',
     async () => {
       const api = chatApi(harness.app, await user());
 
@@ -337,13 +317,12 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
         );
       }
 
-      // A word start finds the word (KD-2 prefix)
       const byStart = await found(api, 'provi');
       expect(new Set(byStart.matches.map((match) => match.callId))).toEqual(
         new Set(logs.callIds),
       );
 
-      // A word only in the sub-agent's report: once, in its own conversation, not in the chat's start_agent result (KD-3)
+      // A word only in the sub-agent's report: once, in its own conversation, not in the chat's start_agent result
       const report = await found(api, 'разобраны');
       expect(report.matches).toHaveLength(1);
       expect(report.matches[0]).toMatchObject({
@@ -368,7 +347,6 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
         marked('Сверка дебиторки', inTitle.matches[0]!.titleMarks),
       ).toEqual(['дебиторки']);
 
-      // Two words, each only in another text: no text holds both, nothing is found (KD-2 AND)
       expect((await found(api, `${SERVICE} дебиторка`)).matches).toEqual([]);
 
       // Another form of a word
@@ -420,11 +398,8 @@ describe('Conversation search: everything is found, once, in order (UC-1); only 
     TEST_TIMEOUT_MS,
   );
 
-  // AC-14.1, AC-14.2, DC-5.
-  // Catches: the owner filter missing (another user's rows on the page); a deleted conversation, its sub-agent or its stored result
-  //   still found; a foreign cursor opening the other owner's rows.
   it(
-    'UC-2: Anna never sees Boris, a deleted conversation and its sub-agents vanish, and a foreign or invented cursor never opens foreign rows',
+    'Anna never sees Boris, a deleted conversation and its sub-agents vanish, and a foreign or invented cursor never opens foreign rows',
     async () => {
       const anna = chatApi(harness.app, await user());
       const boris = chatApi(harness.app, await user());

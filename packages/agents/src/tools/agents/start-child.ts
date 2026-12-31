@@ -1,29 +1,26 @@
+import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPE,
   CLI_AGENT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
+  TRAINER_TASK_TYPE,
   type FileSummary,
   type ToolRefusalReason,
-  TRAINER_TASK_TYPE,
 } from '@overture-os/contracts';
-import type { Logger } from '@overture-os/common';
 import type { StepEffects } from '@overture-os/runtime';
 
-import { AgentsError } from '../../errors';
-import { FILE_NOT_FOUND } from '../../files/agent-files';
-import { descriptionLine } from '../../start/chat-listing';
-import { cliExecutorOf, type CliPlace, newCli } from '../../start/cli-start';
-import type {
-  NamedStartResolution,
-  StartSource,
-} from '../../start/resolve-start';
-import type { RunStart } from '../../start/run-definition';
-import type { AgentTaskInput, Sessions } from '../../session/sessions';
+import { FILE_NOT_FOUND } from '../../files';
+import type { AgentTaskInput, RunStart, Sessions } from '../../session';
+import { AgentsError } from '../../shared';
 import {
-  inheritedSchedule,
-  type ToolCaller,
-  type ToolRunResult,
-} from '../tool';
+  cliExecutorOf,
+  descriptionLine,
+  newCli,
+  startLogFields,
+  type CliPlace,
+  type StartLogEntry,
+} from '../../start';
+import { inheritedWork, type ToolCaller, type ToolRunResult } from '../tool';
 
 /**
  * The task type a run under a parent is created with: a deep agent's version runs as `DeepAgent`, the version of
@@ -58,7 +55,7 @@ export interface StartChildRequest {
   readonly run: RunStart;
   readonly prompt: string;
   readonly description: string;
-  /** The files the parent hands the child, checked against its own (conversation-files KD-6); none when absent. */
+  /** The files the parent hands the child, checked against its own; none when absent. */
   readonly files?: readonly FileSummary[];
   /** Set only by `start_agent` with `fork`: the caller's history up to `throughSeq` precedes the child's. */
   readonly forkedFrom?: {
@@ -92,10 +89,12 @@ export function childTooDeep(depth: number, maxDepth: number): boolean {
 }
 
 /**
- * The one start of a child agent inside its parent's step commit (agent-launch.md) — by a start tool, by the
- * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
- * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the schedule of the caller's turn as input, then its session
- * and `task` entry by `Sessions.ensureSession` in the same transaction (KD-8): the prompt, then the rule of the
+ * The one start of a child agent inside its parent's step commit — by a start tool, by the
+ * trainer, as the trainer of a test run and for each subagent of `task`: the child is not deeper than
+ * `AGENT_MAX_DEPTH` (`DEPTH_LIMIT`), then
+ * `effects.spawn` of a task of the child's type (`childTypeOf`) with its answer fields and the tracker tasks of the
+ * caller's turn as input, then its session
+ * and `task` entry by `Sessions.ensureSession` in the same transaction: the prompt, then the rule of the
  * answer when it has fields. After the commit the child exists whole; its object is built by `AgentFactory` for each
  * of its steps. Answers the child's id at once.
  */
@@ -114,7 +113,7 @@ export async function startChild(
   }
   const answerFields = request.answerFields ?? [];
   const input: AgentTaskInput = {
-    ...inheritedSchedule(caller.attendance),
+    ...inheritedWork(caller),
     ...(answerFields.length === 0 ? {} : { answerFields: [...answerFields] }),
     ...(testRun === undefined ? {} : { testRun }),
     ...(request.procedureReadOnly === true ? { procedureReadOnly: true } : {}),
@@ -142,57 +141,6 @@ export async function startChild(
     },
   );
   return agentId;
-}
-
-/** One start as the log gets it (design-runtime.md, Logging): no prompt and no record content. */
-interface StartLogEntry {
-  readonly ownerId: string;
-  readonly rootId: string | null;
-  readonly parentId: string | null;
-  /** The started agent; `null` when the start was refused. */
-  readonly agentId: string | null;
-  /** The kind of the start's source, `name` for a call by name; `null` when nothing was resolved. */
-  readonly source: StartSource['kind'] | 'name' | null;
-  /** The record the start named, when it named one by id. */
-  readonly recordId?: string;
-  /** The name a call gave. */
-  readonly name?: string;
-  /** The records chosen for the message a call by name answers; absent — none. */
-  readonly chosenRecordIds?: readonly string[];
-  /** What the start procedure answered; `null` when it was not asked. */
-  readonly resolution: NamedStartResolution | null;
-  /** The refusal of the start, when it was refused. */
-  readonly refusal: string | null;
-  readonly startedAt: number;
-}
-
-/**
- * The fields of the `agents start done` or `agents start refused` record: the record, its version and the
- * subagent (design-runtime.md, Logging).
- */
-export function startLogFields(entry: StartLogEntry): Record<string, unknown> {
-  const run =
-    entry.resolution?.kind === 'started' || entry.resolution?.kind === 'cli'
-      ? entry.resolution.run
-      : null;
-  return {
-    ownerId: entry.ownerId,
-    rootId: entry.rootId,
-    parentId: entry.parentId,
-    agentId: entry.agentId,
-    source: entry.source,
-    recordId: run?.version.agentId ?? entry.recordId ?? null,
-    name: run?.name ?? entry.name ?? null,
-    chosenRecordIds: entry.chosenRecordIds ?? [],
-    versionId: run?.version.id ?? null,
-    version: run?.version.number ?? null,
-    subagent: run?.subagent ?? null,
-    model: run?.model ?? null,
-    outcome: entry.refusal ?? 'started',
-    refusedModel:
-      entry.resolution?.kind === 'refused' ? entry.resolution.model : null,
-    durationMs: Date.now() - entry.startedAt,
-  };
 }
 
 /** A start that did not happen, as its log record describes it. */

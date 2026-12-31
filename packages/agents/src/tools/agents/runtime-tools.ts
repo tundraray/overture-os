@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   RecordToolSchema,
@@ -12,9 +14,10 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate } from '../../access-gate';
+import { ConversationFiles } from '../../files';
+import { AgentsProviders } from '../../model';
+import { History, Sessions } from '../../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
@@ -22,31 +25,29 @@ import {
   AGENTS_LOGGER,
   CLI_ACCESS,
   RECORD_LIBRARY,
-} from '../../agents.tokens';
-import type { CliAccess } from '../../cli/cli-access';
-import type { AgentsConfig } from '../../config';
-import { AgentsProviders } from '../../model/providers/provider-registry';
-import { History } from '../../session/history';
-import { Sessions } from '../../session/sessions';
-import type { RecordLibrary } from '../../start/record-library';
-import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+} from '../../shared';
+import type { CliAccess, RecordLibrary } from '../../start';
 import { createTaskListTools } from '../task-list/task-list-tools';
+import type { AgentTool, ToolCaller, ToolDeclaration } from '../tool';
 import { declaredTools, type SessionTool } from '../tool-registry';
+
 import {
   createListAgentsTool,
   createMessageAgentTool,
   createStopAgentTool,
 } from './agent-control-tools';
-import { ConversationFiles } from '../../files/conversation-files';
-import { createStartAgentTool } from './start-agent';
-import { createStartDeepAgentTool } from './start-deep-agent';
-import { childTooDeep } from './start-child';
 import {
   createReadAgentHistoryTool,
   READ_AGENT_HISTORY_TOOL,
 } from './read-agent-history';
+import { createStartAgentTool } from './start-agent';
+import { childTooDeep } from './start-child';
+import { createStartDeepAgentTool } from './start-deep-agent';
 
-/** The tool whose declaration also gives `read_agent_history` (descendant-history KD-1). */
+/** The tool whose declaration also gives `read_agent_history`. */
 const LIST_AGENTS_TOOL = RecordToolSchema.enum.list_agents;
 
 /** The tools that start a child: not given at the depth limit. */
@@ -57,8 +58,9 @@ const START_TOOLS: readonly string[] = [
 
 /**
  * The runtime tools (tool-declaration.md), what the platform gives every agent as a system capability: the session's
- * task list (`task_create`, `task_update`, `task_get`, `task_list`; design-task-list.md KD-2) and `start_agent`,
- * `start_deep_agent`, `stop_agent`, `message_agent`, `list_agents` and `read_agent_history`, built once on the runtime's primitives and the
+ * task list and `start_agent`,
+ * `start_deep_agent`, `stop_agent`, `message_agent`, `list_agents` and `read_agent_history`, built once on the
+ * runtime's primitives and the
  * session write. An agent gets them at the start of each turn, bound to its launch context — the caller carries the
  * owner, root, parent and depth (`runtimeToolsOf`).
  */
@@ -138,8 +140,8 @@ export class RuntimeTools {
 
 /**
  * The runtime tools of an agent's turn: those its declaration selects (`declaredTools`: the named ones, and
- * `start_deep_agent` of a root), `read_agent_history` right after `list_agents` when it selects that one
- * (descendant-history KD-1), without the start tools when a child of the caller would be deeper than
+ * `start_deep_agent` of a root), `read_agent_history` right after `list_agents` when it selects that one, without the
+ * start tools when a child of the caller would be deeper than
  * `AGENT_MAX_DEPTH`.
  */
 export function runtimeToolsOf(

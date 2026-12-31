@@ -1,33 +1,11 @@
-// history-organisation / server - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/history-organisation/design-server.md, KD-1 .. KD-7, Contract Definitions, DC-1 .. DC-18.
-// PRD: docs/features/history-organisation/prd.md FR-01 .. FR-04, FR-14, NFR-01.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness as in `composer-context-server.int.e2e-spec.ts`: `createTestApp({ workers: true })`, unique users per test, no
-// sleeps (synchronise on rows). The main chat answers by a marker its user's message contains (`support/chat-replies.ts`); a
-// subagent answers by its task. The second user of the isolation test is the super administrator: his rights give no bypass.
-//
-// Budget (part server): Integration 5, E2E 0; part read-marks: the isolation rows in INT-2 and INT-6.
-//
-// Proven elsewhere and not repeated here:
-// - unit `section-order.spec.ts`: the order rule of `PUT /sections/order` (listed first, the rest after, unknown ids skipped).
-// - unit `thread-cursor.spec.ts`: the cursor codec and its uuid check (here one row each proves the routes answer 400, not 500).
-// - unit `import-file.spec.ts`: every `IMPORT_INVALID` reason of the parse (repeated call records, a stored call column, deep
-//   JSON), the linear file id rewrite, the report document rewrite, the dropped schedule, plan, subagent tasks and reasoning, the
-//   imported title; `export-file.spec.ts`: the export limit in base64. Here one row of each kind proves the route applies them
-//   before anything is written.
-// - `create-and-test-fork.int.e2e-spec.ts`: an inherited open call closes interrupted (the tail the import shares with a fork).
-// - not automated: AC-02.2 with the archive set while a step is in flight and AC-03.4 (an export during a turn) — both read only
-//   committed rows and need no ordering the harness can force without a latch on a step the test does not own; AC-02.3 (a
-//   schedule's message, the same send as the user's); AC-02.4 and the awaiting count of DC-8 (a decision card needs an MCP
-//   fixture; the count reads the same roots as the agent list asserted here); AC-04.5, AC-04.6 (permissions, decisions,
-//   schedules and tracker links are no entries of the file, so the import has nothing to carry); AC-03.5 (a 25 MB conversation).
-
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { inputLines, modelError } from '@overture-os/agents/testing';
 import {
   ArchiveResponseSchema,
-  type ConversationView,
   ConversationSearchResponseSchema,
   FileSummarySchema,
   NOTEPAD_CREATE_TOOL,
@@ -36,12 +14,10 @@ import {
   START_AGENT_TOOL,
   ThreadOutlineResponseSchema,
   ThreadSummarySchema,
+  type ConversationView,
 } from '@overture-os/contracts';
-import { inputLines, modelError } from '@overture-os/agents/testing';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -50,10 +26,10 @@ import {
   useRunModels,
 } from './support/access';
 import {
-  type ChatApi,
   chatApi,
   expectBody,
   expectError,
+  type ChatApi,
   type Method,
 } from './support/api';
 import { chatReplies } from './support/chat-replies';
@@ -372,19 +348,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     }
   }, TEST_TIMEOUT_MS);
 
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1 "pinned and a section with its conversations are where he left them on another device". AC-01.2 "one place at a
-  //   time". AC-01.3 "a deleted section puts its conversations into the dates groups, none deleted or archived". AC-02.1
-  //   "archived — out of the list; returned — back in its section, or in the dates groups once the section is gone". DC-1, DC-3,
-  //   DC-4, DC-5; the cursor uuid fix.
-  // Business constraints: data integrity of the list (KD-1 one place by the table check, the section key set null on delete).
-  // Catches: (1) a pinned, sectioned or archived conversation on a dates page, with or without a cursor; (2) `pinned` or
-  //   `sections` sent with a cursor, or missing without one; (3) pinned not last-pinned first, sections not in the stored order,
-  //   an empty section dropped; (4) pinning that keeps the section, or a section that keeps the pin; (5) archiving that changes
-  //   the place, a restore that loses the section, a deleted section that leaves the archived conversation pointing at it;
-  //   (6) the archive not ordered by the archive time; (7) a cursor with a non-uuid row id reaching the database (500).
   it(
-    'INT-1 AC-01.1, AC-01.2, AC-01.3, AC-02.1, DC-1, DC-3, DC-4, DC-5: the list holds each conversation in one place, the archive keeps the place to return to, a deleted section sends its conversations to the dates groups',
+    'the list holds each conversation in one place, the archive keeps the place to return to, a deleted section sends its conversations to the dates groups',
     async () => {
       const api = chatApi(harness.app, await user());
       const sections = sectionsOf(api);
@@ -491,20 +456,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: NFR-01 "another user, an administrator included, can neither read nor change the place, the archive, the sections,
-  //   the outline or the export of a conversation that is not his: the answer is that of a missing conversation or section, and
-  //   nothing changes for the owner". DC-2 "a conversation put into another's or a missing section stays where it was, 404
-  //   SECTION_NOT_FOUND". Contract Definitions: an id not in the uuid form answers as a missing one.
-  // Business constraints: rights and isolation between users (Security Considerations).
-  //   read-marks DC-4, AC-16.3: `PUT /seen`, `PUT /unread` and `POST /title` on another's conversation answer 404 THREAD_NOT_FOUND and
-  //   change neither the owner's mark nor the title.
-  // Catches: (1) a route of the feature without the owner condition, answering or changing another's conversation or section;
-  //   (2) a foreign object answered differently from a missing one (an existence leak); (3) a non-uuid id reaching the database;
-  //   (4) `PUT /sections/order` reordering another's sections; (5) a conversation moved into another's section; (6) a read mark
-  //   raised or lowered, or a title rebuilt, on another's conversation (the owner's row state or title would change).
   it(
-    "INT-2 NFR-01, DC-2: an administrator gets for another user's conversation and section exactly the answer of a missing one, and the owner's list does not change",
+    "an administrator gets for another user's conversation and section exactly the answer of a missing one, and the owner's list does not change",
     async () => {
       const a = await user();
       const apiA = chatApi(harness.app, a);
@@ -515,7 +468,7 @@ describe('history-organisation / server - integration (real AppModule + real Pos
       const second = await sectionsA.create('HO2 Second');
       await place(apiA, thread, { place: 'section', sectionId: first.id });
       const own = await conversation(apiAdmin, '[ho2-admin]', 'HO2 admin');
-      // Read marks (read-marks DC-4, AC-16.3): `thread` is read, so a foreign `/unread` would show it unread again; `unread`
+      // Read marks: `thread` is read, so a foreign `/unread` would show it unread again; `unread`
       // keeps its new answer, so a foreign `/seen` would clear it; `untitled` has no hand-set title, so a foreign `/title`
       // would rename it.
       await expectBody(
@@ -670,20 +623,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     TEST_TIMEOUT_MS,
   );
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.2 "the agent finishes its turn in an archived conversation, the answer is saved, the conversation stays archived".
-  //   AC-02.5 "the search finds an archived conversation and shows that it is archived". AC-02.6 "a deleted archived conversation
-  //   is in neither the archive nor the search". AC-03.2 "the export holds the subagent's call and its final answer, not its
-  //   steps". AC-14.1, AC-14.2 "the outline of an archived conversation, rows in order, no tool calls or subagent steps". DC-6,
-  //   DC-7, DC-8, DC-17, DC-18.
-  // Business constraints: the archive stops no work (Invariant «Архив не останавливает работу»); data integrity of the export.
-  // Catches: (1) an archive condition in the owner check, the send or the agent list (the archived conversation refusing a
-  //   message, its agent missing from GET /threads/:id/agents); (2) a write in the conversation clearing or moving the archive time, or not
-  //   moving `updatedAt`; (3) `archived=true` returning live conversations, a match without `archivedAt`; (4) a deleted archived
-  //   conversation still in the archive or the search; (5) an outline row for a calls-only answer or a subagent's step, a text
-  //   not cut at 200 characters, an outline refused for an archived conversation; (6) a subagent's steps in the export file.
   it(
-    'INT-3 AC-02.2, AC-02.5, AC-02.6, AC-03.2, AC-14.1, AC-14.2, DC-6 .. DC-8, DC-17, DC-18: an archived conversation keeps working, is found as archived, exports and outlines like a live one, and a delete takes it out of the archive and the search',
+    'an archived conversation keeps working, is found as archived, exports and outlines like a live one, and a delete takes it out of the archive and the search',
     async () => {
       const api = chatApi(harness.app, await user());
       const archived = await conversation(
@@ -786,18 +727,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     TEST_TIMEOUT_MS,
   );
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-03.1 "one file with every message in order, the document and the attached file". AC-04.1 "the same messages, times,
-  //   documents and files under «<title> (import)», first in Today". AC-04.3 "the importer owns it, the author's side does not
-  //   change". AC-04.4 "the agent of the imported conversation reads the history; the model is not called by the import". DC-9,
-  //   DC-11 .. DC-14, DC-16.
-  // Business constraints: data integrity of the export and the import (Flow 3, Flow 4), isolation between users.
-  // Catches: (1) an entry, its time, a document or a file's bytes lost or changed on the way out or back in; (2) a file id in the
-  //   entries left pointing at the author's row (the importer's download fails, or reaches the author's file); (3) `forkedFrom`
-  //   not the file's last entry or carrying a source; (4) the import calling the model, leaving the conversation not waiting for
-  //   a message, or writing into the author's conversation; (5) the history not reaching the model of the new conversation.
   it(
-    "INT-4 AC-03.1, AC-04.1, AC-04.3, AC-04.4, DC-9, DC-11 .. DC-14, DC-16: another user's import of an export file is the same conversation under new ids, owned by him, and its agent continues it",
+    "another user's import of an export file is the same conversation under new ids, owned by him, and its agent continues it",
     async () => {
       const a = await user();
       const b = await user();
@@ -924,18 +855,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     TEST_TIMEOUT_MS,
   );
 
-  // INT-5 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.7 "a damaged file is refused with its reason, no conversation is created". AC-04.8 "a file inside larger than the
-  //   conversation file limit is refused naming it". AC-04.9 "a body over 25 MB is refused naming 25 MB". DC-15; Contract
-  //   Definitions «POST /api/threads/import» (IMPORT_INVALID on deep JSON, START_REFUSED). AC-14.1 (every row of a long history).
-  //   The import hardening: entries inserted in chunks.
-  // Business constraints: data integrity (a refusal writes nothing), limits.
-  // Catches: (1) a refusal that leaves a conversation or a file row behind; (2) deep JSON crashing the route (500) instead of
-  //   IMPORT_INVALID; (3) the inner file limit read from a constant instead of the current setting, or not naming the file;
-  //   (4) the body limit not applied before the parse; (5) a user without the main chat getting a conversation; (6) a long
-  //   history over the bind limit of one insert (the chunking) failing or losing entries.
   it(
-    'INT-5 AC-04.7 .. AC-04.9, AC-14.1, DC-15: a refused import writes nothing; a history over one insert is imported whole',
+    'a refused import writes nothing; a history over one insert is imported whole',
     async () => {
       const author = await user();
       const importer = await user();
@@ -1118,16 +1039,8 @@ describe('history-organisation / server - integration (real AppModule + real Pos
     TEST_TIMEOUT_MS,
   );
 
-  // INT-6 -------------------------------------------------------------------------------------------------------------
-  // AC: read-marks KD-2, AC-15.2, DC-1 "Mark as unread puts the mark just before the main agent's last answer and never raises it; a
-  //   conversation without such an answer keeps its mark (204)"; KD-4 `answered` of the list row. An answer is a `model_answer`
-  //   without tool calls: an answer that only calls tools is not one.
-  // Business constraints: data integrity of the read mark.
-  // Catches: (1) the mark set to the answer itself (the answer stays read) or to the last entry; (2) a mark below the answer raised
-  //   to it (an older unread answer turns read); (3) a conversation without an answer moved to 0 or refused; (4) an answer with tool
-  //   calls taken as the last answer; (5) `answered` true for a conversation whose agent only called tools.
   it(
-    'INT-6 KD-2, KD-4, AC-15.2: PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
+    'PUT /unread puts the mark just before the last answer without calls, never raises it, and keeps it without an answer',
     async () => {
       const api = chatApi(harness.app, await user());
       const callsOnly = {

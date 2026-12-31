@@ -8,23 +8,26 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import {
+  RevertMemoryBodySchema,
   type AgentMemoryView,
   type MemoryHistoryView,
   type MyMemoryView,
   type RevertMemoryBody,
-  RevertMemoryBodySchema,
 } from '@overture-os/contracts';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { AuthedRequest } from '../identity/auth-user';
-import { MemoryService } from './memory.service';
+
 import {
   RouteOutcome,
   RouteRequest,
   validFields,
 } from '../common/route-logging.interceptor';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import type { AuthedRequest } from '../identity/auth-user';
 
-/** The memory of a deep agent behind `LibraryService.memoryTarget`: its author, an admin on a built-in one, a plugin's lead (KD-5). */
+import { MemoryService } from './memory.service';
+
+/** The memory of a deep agent behind `LibraryService.memoryTarget`: its author, an admin on a built-in one, a plugin's lead. */
 @Controller('library/:agentId/memory')
 export class MemoryController {
   constructor(private readonly memory: MemoryService) {}
@@ -82,7 +85,7 @@ export class MemoryController {
   }
 }
 
-/** "My memory": the records about the signed-in user, only theirs, admins included (KD-5, AC-33.2). */
+/** "My memory": the records about the signed-in user, only theirs, admins included. */
 @Controller('memory')
 export class MyMemoryController {
   constructor(private readonly memory: MemoryService) {}

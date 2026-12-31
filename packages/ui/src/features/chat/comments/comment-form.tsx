@@ -1,5 +1,6 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -8,12 +9,14 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import { COMMENT_TEXT_MAX_LENGTH } from '@overture-os/contracts';
+
 import { Button } from '../../../button';
 import { Textarea } from '../../../textarea';
 import { isFinePointer } from '../../../use-media-query';
+
 import type { SendRefusal } from './use-comments';
 
 const FORM_BUTTON = 'max-md:h-9 touch:h-9';

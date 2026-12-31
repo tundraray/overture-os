@@ -1,6 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+
+import { parseShellRoute } from '@overture-os/client';
 import {
   hasSectionScreen,
   orOnFailure,
@@ -8,7 +10,6 @@ import {
   SectionScreen,
   WidePageLoading,
 } from '@overture-os/ui';
-import { parseShellRoute } from '@overture-os/client';
 
 /*
  * The admin panel is its own chunk, loaded on the first visit, so a conversation opens without its code. The loading

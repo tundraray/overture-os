@@ -72,7 +72,7 @@ export function isSecretFieldName(name: string): boolean {
   return SECRET_FIELD_NAMES.has(name.toLowerCase().replaceAll(/[_-]/g, ''));
 }
 
-// The process's secret memory: only grows, so a replaced key stays redacted (design-core.md, KD-7).
+// The process's secret memory: only grows, so a replaced key stays redacted.
 const rememberedSecrets = new Set<string>();
 
 /**

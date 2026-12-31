@@ -1,33 +1,5 @@
-// custom-agents / runtime - agents-package integration skeleton (in-process `RuntimeModule` + `createAgents` over real Postgres, scripted model, library double)
-// Design Doc: docs/features/custom-agents/design-runtime.md (v1.1), Test Strategy UC-5, UC-E1, UC-E2 (the start procedure and the snapshot);
-//   PRD: docs/features/custom-agents/prd.md FR-13, FR-14 (AC-13.1 .. AC-13.4, AC-14.1, AC-14.3, AC-14.4).
-// Generated: 2026-11-17
-// Part: runtime. THE PART'S BUDGET, THE FULL acProof AND THE LIST OF UNIT TABLES ARE IN `apps/api/test/custom-agents-runtime.int.e2e-spec.ts` (one place;
-//   this file holds INT-1 and INT-2 A of 4). Sibling skeleton
-//   file of the part: apps/api/test/custom-agents-runtime.int.e2e-spec.ts (INT-3, INT-4).
-// Test Type: Integration. Run with `pnpm --filter @overture-os/agents test:e2e` (`vitest.config.e2e.ts`, `*.e2e-spec.ts`), never in the default `vitest run`.
-//
-// Harness (follows agent-platform-agents.int.e2e-spec.ts and test/support/agentsHarness.ts):
-//   real Postgres, real `RuntimeModule` and `createAgents`, workers on; the scripted `ModelClient` is the only model double and records the
-//   input of every call (the assertion surface for "the next model call carries prompt X"; the system prompt is read by a thin wrapper of
-//   its `turnClient`, below); the MCP fixture process is the real one. The library is `options.library` - a `createLibraryDouble` of
-//   `@overture-os/agents/testing` (records in memory with owner, "visible to all", viewers; operations to edit a record into a new version
-//   and delete it) passed to `createAgents({ library })`; the access gate double of the
-//   harness refuses a model per owner (`ownerModelRefusals`, read on every question) and answers `model_not_connected` for a model
-//   without a price. Mock boundary: the library double stands for `LibraryService` ONLY (its visibility and version rules are proven in
-//   the `library` part against the real service); the runtime, the agents package, the snapshot in `runtime_tasks.input`, the tool gate
-//   and the history are all real. A second instance over a zombie (`ZOMBIE_RUNTIME`) is the "restarted server" exactly as in agents INT-3 row E.
-//   Isolation: a unique runner `newUser()` (an author is a fresh uuid) and unique records per test.
-//
-// Proven elsewhere, not repeated here (CLAUDE.md: one test at the lowest level that catches the defect):
-//   - `resolveStart` as a function over the two ports: the table of start kinds x outcomes lives in `packages/agents/src/start/resolve-start.spec.ts`
-//       (unit, the double, no database) - see the list in the api file. This file proves only what the table cannot see: that the snapshot
-//       reaches the real task input, the real steps and the real restart.
-//   - The access of the run (Jira absent for Boris, no call with either account - AC-14.2) is the unchanged `AccessGate` and tool gate:
-//       INT-1 of enterprise-access-mcp-connect.int.e2e-spec.ts and INT-1 of apps/api/test/enterprise-access-access.int.e2e-spec.ts.
-//   - A name the runner does not see and a model he may not use: resolve-start.spec.ts and INT-2 of apps/api/test/enterprise-access-access.int.e2e-spec.ts.
-//   - Process kill and step recovery at the commit boundary: runtime E2E-1 and agents INT-3 row E. Row A here reuses that technique once only to
-//       show the snapshot is in Postgres, not in memory.
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
 
 import {
   createLatch,
@@ -41,18 +13,16 @@ import {
 import type { LogRecord } from '@overture-os/common';
 import type { DeepAgentContent } from '@overture-os/contracts';
 import type { Database } from '@overture-os/db';
-import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { newUser, waitFor } from '@overture-os/db/testing';
+
 import {
-  type AgentsHarness,
   childReportsOf,
   closeAll,
   createAgentsHarness,
-  ZOMBIE_RUNTIME,
   historyLines,
   historyOf,
-  START_TEST_DEEP_AGENT,
   setRootRecord,
+  START_TEST_DEEP_AGENT,
   taskCall,
   TEST_AUTHOR_ID,
   TEST_MODEL_CHOSEN,
@@ -63,8 +33,9 @@ import {
   toolCallRowsOf,
   waitForStatus,
   waitForTaskStatus,
+  ZOMBIE_RUNTIME,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** Bound of one in-process test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -94,7 +65,7 @@ async function startedChildrenOf(
 ): Promise<string[]> {
   const calls = await toolCallRowsOf(harness.db, agentId);
   return calls.flatMap((call) =>
-    call.childTaskId !== null ? [call.childTaskId] : [],
+    call.childTaskId === null ? [] : [call.childTaskId],
   );
 }
 
@@ -153,7 +124,6 @@ function notCurrentLogsOf(harness: AgentsHarness, taskId: string): LogRecord[] {
   );
 }
 
-/** The deep agent of INT-2 A that Boris runs: its name is the deep agent's name. */
 const TEAM_NAME = 'incident review';
 
 /**
@@ -162,7 +132,7 @@ const TEAM_NAME = 'incident review';
  */
 const TEAM_MAX_TURNS = 5;
 
-/** The finishing rule of a deep agent without `finalSubagent` (DC-7). */
+/** The finishing rule of a deep agent without `finalSubagent`. */
 const WRITES_ANSWER_ITSELF =
   'When the work is done, end with a short message without tool calls.';
 
@@ -170,7 +140,7 @@ const WRITES_ANSWER_ITSELF =
 const NOTEPAD_TOOLS_LINE =
   'notepad_create, notepad_append, notepad_replace, notepad_read, notepad_list';
 
-/** The line of the built-in subagent every deep agent's `task` names (FR-20). */
+/** The line of the built-in subagent every deep agent's `task` names. */
 const GENERAL_PURPOSE_LINE =
   'general-purpose (up to 20 runs): A subagent with the deep agent’s own model and tools: call it for a separate piece of work no other subagent fits.';
 
@@ -295,44 +265,9 @@ async function startDeepAgentRun(
   return { rootId, deepAgentId: await startedChild(harness, rootId) };
 }
 
-describe('custom-agents / runtime - agents package (real runtime + Postgres, scripted model, library double)', () => {
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: a start freezes the record's content, a restart takes the right snapshot, a refused start creates nothing
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-13.1 "Given Boris's agent works on version 1, when Anna saves version 2, then Boris's agent finishes its work on version 1,
-  //   and the next start goes on version 2"; AC-13.2 "Given a working agent starts an agent by a record Anna deleted, then the start
-  //   is refused, and the parent gets the reason"; AC-13.3 "Given a conversation was created before the main chat's definition was edited, when the user writes in
-  //   it, then the chat answers by the former copy, and a new conversation by the new version"; AC-14.4 "Given Anna's agent has a model chosen that Anna no longer has the right to, when Anna starts the agent from the chat, then
-  //   the agent does not start, and Anna sees which model is unavailable to her". Design: UC-5, UC-E1, UC-E2, DC-3, DC-4, DC-5, KD-1, KD-2, KD-3,
-  //   invariants 1 and 2.
-  // Behavior: a root (the `chat` record of the double) starts a child by a record's name -> `resolveStart` asks the library for the RUNNER ->
-  //   the snapshot is written into the child's task input -> every later step reads only that input; a restart picks its source by kind.
-  // Rows (literal expected values; each row has its own owner, records and tree):
-  //   A. Frozen copy (AC-13.1, AC-13.3, DC-3). Given Anna's agent R in version 1 shared with Boris, and Boris's root; When Boris's root starts R
-  //      by its name and the child's first model call is held on a latch; Anna saves version 2 of R (another prompt, another tool set) in the
-  //      double, and the administrator edits the `chat` record (another prompt); the second instance takes the child over at its start
-  //      and the latch is released; Then the child's model inputs (before and after the takeover) carry the version-1 prompt and its tool set
-  //      and never the version-2 prompt; Boris's root starts R again -> that child's inputs carry the version-2 prompt; the run origin of the
-  //      first child says version 1, of the second version 2; the first child's tool call of a tool only version 2 has is refused by the gate
-  //      (not in its snapshot). The root created BEFORE the `chat` edit answers its next message with the old chat prompt; a root created
-  //      after the edit starts with the new one. "Start over" of the finished first child (`sessions.restart`) starts a new agent on
-  //      version 2 (DC-3; UXRD KD-7).
-  //   B. Who restarts on whose copy (DC-3, DC-4, DC-5, invariant 2). Given a deep agent tree: a subagent started from the snapshot of
-  //      its deep agent (the deep agent's record is then deleted in the double) and a fork of a record-agent; When each finished
-  //      agent is restarted; Then the subagent restarts on its own stored snapshot although its record is gone (no library read: the double's
-  //      call count of `resolve` did not move), the fork restarts on the snapshot of the caller it ran on and does not inherit the parent's
-  //      history; Given the record of a restarted agent is then deleted -> `sessions.restart` is refused `START_REFUSED` with reason
-  //      `record_unavailable`, and the number of agents under the parent did not change; Given the agent's model is no longer allowed to its
-  //      owner (the access gate double) -> refused with reason `model_not_allowed` and the model's number, again no new agent.
-  // Catches: a step that reads the library or an in-memory catalog after the start (an edit, a delete or a role change reaches a running
-  //   agent); a snapshot kept only in the process (lost with a restart of the server); a restart of a subagent or a fork that asks the library
-  //   (and fails when the record is gone, or silently swaps it for the latest version); a record restart that copies the old snapshot (stale
-  //   version against UXRD KD-7) or that creates the new agent before the check (a refused restart leaves a stray agent).
-  // @category: core-functionality
-  // @dependency: Agents.resolveStart, Agents.sessions.start / restart / snapshot, startChild, tool gate, RecordLibrary (double), AccessGate (double), runtime (tasks.input), Postgres
-  // @complexity: high
+describe('library agents at run time: agents package (real runtime + Postgres, scripted model, library double)', () => {
   it(
-    'INT-1 A: a started agent keeps the version it started on across an edit of its record and of the chat and a server restart, while the next start, a new conversation and a restart from scratch take the new version',
+    'a started agent keeps the version it started on across an edit of its record and of the chat and a server restart, while the next start, a new conversation and a restart from scratch take the new version',
     async () => {
       // Given: Anna's agent R in version 1 (no tools, the default model), shared with Boris and offered in the chat;
       // Boris's root on chat version 1 starts R; the child's first model call will be held
@@ -545,7 +480,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
   );
 
   it(
-    'INT-1 B: a subagent and a fork restart on their own snapshot without asking the library, and a restart refused for a deleted record or a withdrawn model names its reason and creates no agent',
+    'a subagent and a fork restart on their own snapshot without asking the library, and a restart refused for a deleted record or a withdrawn model names its reason and creates no agent',
     async () => {
       // Given: a deep agent record with the subagent `planner`; an agent record
       // `forker` that forks itself; a `leaf` record. The root starts the deep agent, the forker and the leaf;
@@ -787,22 +722,8 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-2 A: a deep agent runs to its end on the copy of its whole team it started with, and the next run takes the new version
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC-13.4 "Given a run goes, when the author changes the record, then the run
-  //   goes to the end on the former copies of all its agents"; AC-16.2 "when it is started again, then the new version works"; AC-16.3 the team
-  //   runs with the runner's rights; AC-16.4 "the deep agent sees each subagent's line and decides itself whom to start"; ADR-0017.
-  // Behavior: Boris starts Anna's deep agent shared with him -> `resolveStart` builds ONE snapshot of the whole team from the record -> the
-  //   deep agent and every subagent start from it, no library read for a subagent -> without `finalSubagent` the deep agent ends with its own text.
-  // Catches: a deep agent or a subagent that reads the record at its own start (an author's edit reaches a run in progress); a deep agent that
-  //   does not see each subagent's description and limit; a final answer refused although no `finalSubagent` is set; a second run that still
-  //   uses the first run's copy.
-  // @category: core-functionality
-  // @dependency: Agents.resolveStart (deep agent source), startChild, subagent snapshots, RecordLibrary (double), runtime, Postgres
-  // @complexity: high
   it(
-    'INT-2 A: a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',
+    'a deep agent runs on one copy of its whole team whatever the author edits, ends with its own answer, and the next run takes the new version',
     async () => {
       // Given: Anna's deep agent version 1, open to Boris and offered in his chat
       const boris = await newUser();
@@ -839,7 +760,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
             latch: held,
           },
         ],
-        // The three task calls wake the deep agent once, with all three answers (deep-agents/design-task.md KD-4).
+        // The three task calls wake the deep agent once, with all three answers.
         { thereafter: { text: FIRST_ANSWER } },
       );
       const subagentA = model.script({ task: 'Read the timeline (run one).' }, [
@@ -988,7 +909,7 @@ describe('custom-agents / runtime - agents package (real runtime + Postgres, scr
           SECOND_RUN_TASK,
         );
 
-        // Then: the second run is version 2 - the deep agent's prompt and team, and `a` with its new prompt (AC-16.2)
+        // Then: the second run is version 2 - the deep agent's prompt and team, and `a` with its new prompt
         expect(
           await waitForStatus(harness, second.deepAgentId, boris, 'completed'),
         ).toMatchObject({

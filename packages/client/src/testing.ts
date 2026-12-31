@@ -1,4 +1,5 @@
 import type { LiveEvent } from '@overture-os/contracts';
+
 import type { Draft } from './draft';
 import type { LiveEventSource, OpenEventSource } from './live-store';
 import {
@@ -22,8 +23,7 @@ export type OpenedLiveSource = {
 
 /**
  * Which open source a call speaks to: the one at `url` (as `EventSource.url` reads it), or without it the main stream —
- * the one the shell opened first, followed through its reopens — never the beside conversation's (design-beside.md,
- * KD-3).
+ * the one the shell opened first, followed through its reopens — never the beside conversation's.
  */
 export type SourceChoice = { url?: string };
 

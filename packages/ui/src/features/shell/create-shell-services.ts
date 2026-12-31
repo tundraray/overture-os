@@ -1,74 +1,77 @@
 'use client';
 
+import { AuiConfig, Tools } from '@assistant-ui/react';
+import { createElement } from 'react';
+import { toast } from 'sonner';
+import { useTranslations } from 'use-intl';
+import { createStore } from 'zustand/vanilla';
+
 import {
-  createAwaitingCountStore,
-  type AwaitingCountStore,
-  createThreadFeed,
-  sourceOfKey,
-  type SearchStore,
   besideTabOf,
+  createAwaitingCountStore,
+  createComposerSeed,
+  createCurrentUserStore,
+  createFeedModelsRead,
+  createFeedStore,
+  createFeedTargetStore,
+  createListIndex,
+  createLiveStore,
+  createMcpConnectionsStore,
+  createNotificationCentreStore,
   createPanelStore,
+  createPlacesStore,
+  createSearchStore,
+  createShellStatusStore,
+  createSpendStore,
+  createTabRelay,
+  createThreadFeed,
+  createThreadListAdapter,
   followProjects,
   isFocusInPanel,
-  type PanelStore,
-  createLiveStore,
-  type LiveStore,
-  type OpenEventSource,
-  createTabRelay,
-  type TabRelay,
-  threadsApiClient,
-  type ThreadsApiClient,
-  createNotificationCentreStore,
-  type NotificationCentreStore,
-  createMcpConnectionsStore,
-  createCurrentUserStore,
-  type CurrentUserStore,
-  createFeedStore,
-  type FeedStore,
   launchNodesOf,
-  statusOf,
-  createSpendStore,
-  createListIndex,
-  type ListIndex,
-  createSearchStore,
-  createFeedTargetStore,
-  createComposerSeed,
-  type ComposerSeed,
-  returnMessage,
-  createShellStatusStore,
-  type ShellStatusStore,
-  createThreadListAdapter,
-  createPlacesStore,
-  type OperationNotifier,
-  createFeedModelsRead,
-  userApi,
   libraryApi,
   projectsApi,
+  returnMessage,
+  sourceOfKey,
+  statusOf,
+  threadsApiClient,
+  userApi,
+  type AwaitingCountStore,
+  type ComposerSeed,
+  type CurrentUserStore,
+  type FeedStore,
+  type ListIndex,
+  type LiveStore,
+  type NotificationCentreStore,
+  type OpenEventSource,
+  type OperationNotifier,
+  type PanelStore,
+  type SearchStore,
+  type ShellStatusStore,
+  type TabRelay,
+  type ThreadsApiClient,
 } from '@overture-os/client';
 import type { Project, RecordSummary } from '@overture-os/contracts';
-import { createElement } from 'react';
-import { AuiConfig, Tools } from '@assistant-ui/react';
-import { useTranslations } from 'use-intl';
-import { toast } from 'sonner';
-import { createStore } from 'zustand/vanilla';
-import { createLeaveGuard } from '../../documents/leave-guard';
-import { createEditDrafts } from '../../documents/edit-drafts';
+
 import {
   announcerWhile,
   createAnnouncerStore,
   type AnnouncerStore,
 } from '../../announcer-store';
+import type { AppLogger } from '../../app-platform';
+import { createEditDrafts } from '../../documents/edit-drafts';
+import { createLeaveGuard } from '../../documents/leave-guard';
+import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
+import type { NotificationsStore } from '../../lib/shell/notifications';
 import type {
   Handoff,
   HandoffState,
   ShellServices,
   ThreadFeeds,
 } from '../../lib/shell/shell-services';
-import type { NotificationsStore } from '../../lib/shell/notifications';
-import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
-import type { AppLogger } from '../../app-platform';
-import { noteThreadMessageAccepted } from '../../lib/shell/message-accepted';
 import type { ShellSections } from '../../lib/shell/shell-slots';
+import { McpAppSlot } from '../chat/mcp-app/mcp-app-frame';
+
 import { createShellSlots } from './shell-slots';
 
 function createHandoff(): Handoff {
@@ -101,7 +104,7 @@ export type CreateShellServicesOptions = {
 
 type ThreadNoticeKey = keyof OperationNotifier;
 
-/** A thread operation's notice, translated where the toast renders, so it follows the interface language (KD-5). */
+/** A thread operation's notice, translated where the toast renders, so it follows the interface language. */
 function ThreadOperationNotice({ notice }: { notice: ThreadNoticeKey }) {
   return useTranslations('shell.thread')(notice);
 }
@@ -155,7 +158,7 @@ type ThreadFeedsDeps = {
 };
 
 /**
- * A feed store's announcer (feed-widgets UXRD, Accessibility «Объявления»): the beside conversation speaks only while
+ * A feed store's announcer (Accessibility «Объявления»): the beside conversation speaks only while
  * focus is in the panel, so two feeds are never read aloud at once; any other conversation speaks as before.
  */
 function feedAnnouncer(
@@ -170,10 +173,10 @@ function feedAnnouncer(
 }
 
 /**
- * Each store follows the live streams (design-web.md, KD-2; live-feed design-web.md, KD-1): its root agent's records,
+ * Each store follows the live streams: its root agent's records,
  * its state and its row re-read it, its deletion marks it deleted without a read — from the main stream alone, so
  * nothing happens twice; `ready` and the answer's text parts reach it from either stream, only while that stream
- * watches it, because a `thread:` stream carries the parts of that conversation's root alone (design-beside.md, KD-3).
+ * watches it, because a `thread:` stream carries the parts of that conversation's root alone.
  */
 function createThreadFeeds({
   api,
@@ -446,8 +449,8 @@ export function createShellServices({
     panel,
     places,
     listAdapter,
-    // Every feed's runtime renders tool calls by the registry's records (feed-widgets KD-1), and an MCP call with a
-    // widget and no record by the MCP App slot (chat-forms KD-5).
+    // Every feed's runtime renders tool calls by the registry's records, and an MCP call with a
+    // widget and no record by the MCP App slot.
     auiConfig: AuiConfig({
       tools: Tools({ toolkit: slots.feedTools, mcpApp: McpAppSlot() }),
     }),

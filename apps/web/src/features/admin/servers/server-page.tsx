@@ -1,55 +1,57 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  cn,
-  StateBadge,
-  isNotFound,
-  rereadOnNotFound,
-  serverNoteRules,
-  sharedTokenRules,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-  describeRefusal,
-  FormError,
-  FormNote,
-  ActionsMenu,
-  SavingSwitch,
-  useShellServices,
-  ShellLink,
-  PageHeader,
-  ThreadNotice,
-  useAdminTitles,
-  RecordPlaceholder,
-} from '@overture-os/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { LoaderCircle } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
+import {
+  adminPath,
+  adminRecordPath,
+  adminRecordTabPath,
+  isApiRequestError,
+  type AdminRecordTab,
+} from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   McpErrorCode,
   type McpServerView,
 } from '@overture-os/contracts';
-
-import { useResource } from '@/hooks/use-resource';
-import { adminApi } from '@/features/admin/admin-api';
 import {
-  isApiRequestError,
-  adminPath,
-  adminRecordPath,
-  adminRecordTabPath,
-  type AdminRecordTab,
-} from '@overture-os/client';
-import { logger } from '@/lib/logger';
-import { takeAdminConnectReturn } from '@/features/account/connect-return';
+  ActionsMenu,
+  AdminForm,
+  AdminTextField,
+  Button,
+  CAPTION,
+  cn,
+  describeRefusal,
+  FormError,
+  FormNote,
+  isNotFound,
+  PageHeader,
+  RecordPlaceholder,
+  rereadOnNotFound,
+  SavingSwitch,
+  serverNoteRules,
+  sharedTokenRules,
+  ShellLink,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  ThreadNotice,
+  useAdminTitles,
+  useShellServices,
+} from '@overture-os/ui';
+
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { RecordTabList } from '../record-tab-list';
 import { SecretField } from '@/components/secret-field';
+import { takeAdminConnectReturn } from '@/features/account/connect-return';
+import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+import { RecordTabList } from '../record-tab-list';
+
 import { ServerAccessTab, useServerAccess } from './server-access-tab';
 import { serverModeLabel, ServerStatusBadge } from './server-list';
 import { ServerToolsTab } from './server-tools-tab';
@@ -57,7 +59,7 @@ import { ServerToolsTab } from './server-tools-tab';
 const isAccountRequired = (error: unknown): boolean =>
   isApiRequestError(error) && error.code === McpErrorCode.MCP_ACCOUNT_REQUIRED;
 
-/** MC-43: "My access" inside a personal-token line, a link to the page where the admin's own token is. */
+/** "My access" inside a personal-token line, a link to the page where the admin's own token is. */
 const myAccessLink = (chunks: ReactNode): ReactNode => (
   <ShellLink
     href={ACCOUNT_PATH}
@@ -79,7 +81,7 @@ const tabHref = (name: string, tab: ServerTab): string =>
 /** A failed connection return; the page names it in its own language when it renders. */
 type ConnectFailure = 'connect_failed' | 'tools_failed';
 
-/** DC-9: the connection return, taken off the address. `connected` adds nothing: the page itself shows the account's tools. */
+/** the connection return, taken off the address. `connected` adds nothing: the page itself shows the account's tools. */
 function takeConnectFailure(server: string): ConnectFailure | null {
   const outcome = takeAdminConnectReturn();
   if (outcome === null) return null;
@@ -88,9 +90,9 @@ function takeConnectFailure(server: string): ConnectFailure | null {
 }
 
 /**
- * UXRD AD-10: a registered server — the switch, the address, the shared token, the tools refresh and the delete,
- * and under them the tabs "Tools" (ST-01) and "Access" (ST-02). Name, address and mode only read (DC-10).
- * The access draft lives here, not in its tab, so switching tabs keeps unsaved changes (access-levels KD-7).
+ * a registered server — the switch, the address, the shared token, the tools refresh and the delete,
+ * and under them the tabs "Tools" and "Access". Name, address and mode only read.
+ * The access draft lives here, not in its tab, so switching tabs keeps unsaved changes.
  */
 export function ServerPage({
   name,
@@ -174,7 +176,7 @@ export function ServerPage({
       access.read.reload();
     } catch (error) {
       if (isAccountRequired(error) && data.mode === 'token') {
-        // personal-token KD-6: the admin's own token is entered in "My access", not here (MC-43).
+        // the admin's own token is entered in "My access", not here.
         logger.info('admin: server tools refresh: no own token', {
           server: name,
         });
@@ -182,7 +184,7 @@ export function ServerPage({
         return;
       }
       if (isAccountRequired(error)) {
-        // DC-11: the administrator has no account on the server yet — the tab goes to connect it.
+        // the administrator has no account on the server yet — the tab goes to connect it.
         logger.info(
           'admin: server tools refresh: connecting the admin account',
           { server: name },
@@ -249,7 +251,7 @@ export function ServerPage({
           />
         )}
         <NoteForm
-          // A saved note opens the block anew: a note of whitespace only reads back as an empty field (DC-1).
+          // A saved note opens the block anew: a note of whitespace only reads back as an empty field.
           key={data.note}
           saved={data.note}
           onSave={(note) =>
@@ -299,8 +301,8 @@ export function ServerPage({
 }
 
 /**
- * DC-10: the address and the mode are text, never fields. A server waiting for the administrator's account offers
- * the connection in "Tools" (ST-01), where its tools will appear.
+ * the address and the mode are text, never fields. A server waiting for the administrator's account offers
+ * the connection in "Tools", where its tools will appear.
  */
 function ServerAddress({ server }: { server: McpServerView }) {
   const t = useTranslations('admin.servers');
@@ -334,8 +336,8 @@ function ServerAddress({ server }: { server: McpServerView }) {
 }
 
 /**
- * AD-10: the ready OAuth app of a personal-OAuth server — its «Client ID» in Mono and whether «Client Secret» is
- * held; both only read (KD-6, AC-35.5), the secret's value never comes back.
+ * the ready OAuth app of a personal-OAuth server — its «Client ID» in Mono and whether «Client Secret» is
+ * held; both only read, the secret's value never comes back.
  */
 function OAuthClient({
   clientId,
@@ -375,9 +377,9 @@ type SharedTokenFormProps = {
 };
 
 /**
- * UXRD AD-10 "Access token" with its own "Save" (settings-form, saving in place): a replacement
  * goes in a `PATCH` with `sharedToken` only; until one is typed "Save" is unavailable — there is nothing to
- * replace, and the stored token is never sent back (Contract `SecretField`). A refused replacement stays in the field; a
+ * replace, and the stored token is never sent back (Contract `SecretField`). A refused replacement stays in the
+ * field; a
  * kept one is emptied, and the field reads "Set" again.
  */
 function SharedTokenForm({ isSet, onSave, onSaved }: SharedTokenFormProps) {
@@ -418,14 +420,14 @@ function SharedTokenForm({ isSet, onSave, onSaved }: SharedTokenFormProps) {
 type NoteFormProps = {
   /** The note as the server holds it; empty — none. */
   saved: string;
-  /** Sends the note in a `PATCH` with `note` only; it never reaches the MCP server (DC-3). */
+  /** Sends the note in a `PATCH` with `note` only; it never reaches the MCP server. */
   onSave: (note: string) => Promise<unknown>;
   /** Reads the server again after a kept note. */
   onSaved: () => void;
 };
 
 /**
- * mcp-source-notes KD-5: the administrator's note with its own "Save", on a server of any mode. Unlike the token,
+ * the administrator's note with its own "Save", on a server of any mode. Unlike the token,
  * the note is read back, so the field opens with it, and "Save" is available only when the text differs from it.
  */
 function NoteForm({ saved, onSave, onSaved }: NoteFormProps) {

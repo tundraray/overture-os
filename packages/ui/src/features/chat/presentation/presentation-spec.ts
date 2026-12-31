@@ -1,4 +1,5 @@
-import type { GenerativeUISpec, GenerativeUINode } from '@assistant-ui/react';
+import type { GenerativeUINode, GenerativeUISpec } from '@assistant-ui/react';
+
 import {
   PresentArgsSchema,
   type PresentArgs,

@@ -6,13 +6,14 @@ import {
   type EditorView,
 } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
+
+import type { AppLogger } from '../../app-platform';
 import {
   colouredLines,
   highlighterFor,
   logNotColoured,
   readyFor,
 } from '../../code-highlight';
-import type { AppLogger } from '../../app-platform';
 
 const key = new PluginKey<DecorationSet>('codeColours');
 

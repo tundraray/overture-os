@@ -1,17 +1,18 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { setUnauthorizedHandler } from './api-request';
-import { createTestLiveSource, silentAnnouncer } from './testing';
-import { server } from './test-setup';
 import { createLiveStore } from './live-store';
+import { server } from './test-setup';
+import { createTestLiveSource, silentAnnouncer } from './testing';
 
 afterEach(() => {
   setUnauthorizedHandler(null);
   vi.useRealTimers();
 });
 
-// DC-13: a stream shows no status code, so a stream that closed for good asks the session before reopening.
-describe('LiveStore — closed stream probes the session (DC-13)', () => {
+// a stream shows no status code, so a stream that closed for good asks the session before reopening.
+describe('LiveStore — closed stream probes the session', () => {
   it.each([
     { status: 401, handlerCalls: [['AUTH_REQUIRED']], sourcesOpened: 1 },
     { status: 200, handlerCalls: [], sourcesOpened: 2 },

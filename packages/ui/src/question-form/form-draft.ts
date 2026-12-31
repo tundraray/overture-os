@@ -100,7 +100,7 @@ function otherText(draft: ChoiceDraft): string | null {
 }
 
 /**
- * The «Ответы формы» of a draft (chat-forms KD-1): a value by id for each answered step and field, the text under
+ * The «Ответы формы» of a draft: a value by id for each answered step and field, the text under
  * "Other" by the id of its step. Steps and fields without an answer are absent.
  */
 export function formAnswers(form: Form, draft: FormDraft): FormAnswers {
@@ -138,7 +138,7 @@ export function isStepAnswered(step: FormStep, answers: FormAnswers): boolean {
 /** A violation of the shared check with the index of the step it belongs to. */
 export type StepViolation = FormViolation & { readonly step: number };
 
-/** The violations of the whole form (KD-2), each with the index of the step it belongs to, in the steps' order. */
+/** The violations of the whole form, each with the index of the step it belongs to, in the steps' order. */
 export function draftViolations(
   form: Form,
   answers: FormAnswers,

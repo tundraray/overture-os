@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
+
 import { ShellLink } from './shell-link';
 import { Skeleton } from './skeleton';
+import { cn } from './utils';
 
 const ROW = 'border-b border-border last:border-b-0';
-const ROW_TARGET =
-  'flex w-full min-w-0 flex-col justify-center gap-0.5 rounded-sm px-1 py-2 text-start hover:bg-state-hover focus-inset touch:min-h-10';
+const ROW_BOX =
+  'flex w-full min-w-0 flex-col justify-center gap-0.5 px-1 py-2 text-start touch:min-h-10';
+const ROW_TARGET = cn(ROW_BOX, 'rounded-sm hover:bg-state-hover focus-inset');
 
 /** A row of a list that leads to its record: the whole row is the link. */
 export function LinkRow({
@@ -21,6 +24,11 @@ export function LinkRow({
       </ShellLink>
     </li>
   );
+}
+
+/** The same row where there is nothing to open. */
+export function PlainRow({ children }: { children: ReactNode }) {
+  return <li className={cn(ROW, ROW_BOX)}>{children}</li>;
 }
 
 /** The same row that opens its record in place. */

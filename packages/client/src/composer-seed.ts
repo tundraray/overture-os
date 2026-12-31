@@ -1,7 +1,10 @@
+import { z } from 'zod';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
-  sameMentionRef,
   ChipRecordSchema,
   FileSummarySchema,
+  sameMentionRef,
   type ChipRecord,
   type CliChoice,
   type CurrentUser,
@@ -9,17 +12,16 @@ import {
   type MentionRef,
   type ModelChoice,
 } from '@overture-os/contracts';
-import { z } from 'zod';
-import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
-  withChips,
-  withPills,
   CliChipSchema,
   PillSchema,
   TEST_RUN_ACTION,
+  withChips,
+  withPills,
   type CliChip,
-  type SeedChip,
   type Pill,
+  type SeedChip,
 } from './composer-choices';
 import type {
   ComposerAttachment,
@@ -39,7 +41,7 @@ export type SeedTarget = string;
 export type ComposerFile = ComposerAttachment & {
   /** Cancels the upload. */
   upload: AbortController;
-  /** The upload's end: the server's summary, or its failure; a message waiting for the file awaits it (KD-3). */
+  /** The upload's end: the server's summary, or its failure; a message waiting for the file awaits it. */
   outcome: Promise<FileSummary>;
 };
 
@@ -60,41 +62,41 @@ const joined = (
 
 const QuoteSchema = z.object({ text: z.string(), messageId: z.string() });
 
-/** The quote over a field (composer-context KD-3): the library's `QuoteInfo`, kept with the field's draft. */
+/** The quote over a field: the library's `QuoteInfo`, kept with the field's draft. */
 export type FieldQuote = z.infer<typeof QuoteSchema>;
 
 export type ComposerSeedState = {
-  /** The text of each target's field as the user left it (composer-context KD-1). */
+  /** The text of each target's field as the user left it. */
   typed: ReadonlyMap<SeedTarget, string>;
   /**
-   * The quote over each target's field (composer-context KD-1, KD-3): as the user left it, or the one a branch of
+   * The quote over each target's field: as the user left it, or the one a branch of
    * "Ask aside" waits with until its field opens.
    */
   quotes: ReadonlyMap<SeedTarget, FieldQuote>;
   /** The chips of each target's composer in the order they were put; a target without any has no entry. */
   chips: ReadonlyMap<SeedTarget, readonly SeedChip[]>;
-  /** The pills of each target's field, after its chips (composer-context KD-2). */
+  /** The pills of each target's field, after its chips. */
   pills: ReadonlyMap<SeedTarget, readonly Pill[]>;
   /** Template text not yet taken by the target's composer. */
   texts: ReadonlyMap<SeedTarget, string>;
   /** Text waiting for the target's field to put it after what is there. */
   appended: ReadonlyMap<SeedTarget, string>;
-  /** The model and level chosen before the first message (turn-context KD-1); it goes with that message. */
+  /** The model and level chosen before the first message; it goes with that message. */
   choices: ReadonlyMap<SeedTarget, ModelChoice>;
   /** The folder a new chat with a CLI starts in, chosen outside a project; the path never leaves the computer. */
   folders: ReadonlyMap<SeedTarget, string>;
   /** The CLI's model and level chosen for a new chat; a target without any works as the CLI is set. */
   cliChoices: ReadonlyMap<SeedTarget, CliChoice>;
-  /** Targets whose next message goes in plan mode, «Agree on steps first» (turn-context KD-2). */
+  /** Targets whose next message goes in plan mode, «Agree on steps first». */
   plans: ReadonlySet<SeedTarget>;
-  /** The files of each target's composer, in the order they were attached (conversation-files KD-1). */
+  /** The files of each target's composer, in the order they were attached. */
   files: ReadonlyMap<SeedTarget, readonly ComposerFile[]>;
-  /** The refusal line under each target's composer, until the next «attach» or send (CF-05). */
+  /** The refusal line under each target's composer, until the next «attach» or send. */
   refusals: ReadonlyMap<SeedTarget, FileRefusal>;
 };
 
 /**
- * Carries record chips and a template text to a conversation's composer (design-web.md, KD-5). The text
+ * Carries record chips and a template text to a conversation's composer. The text
  * is taken once, when the composer appears; a chip stays until an accepted send, «✕» or a seed that replaces it.
  */
 export type ComposerSeed = StoreApi<ComposerSeedState> & {
@@ -114,9 +116,9 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   chooseFolder: (target: SeedTarget, folder: string | null) => void;
   /** The CLI's model and level of the target's new chat become `choice`; `null` drops them. */
   chooseCli: (target: SeedTarget, choice: CliChoice | null) => void;
-  /** Turns plan mode of the target's next message on or off; an accepted send turns it off (AC-09.1). */
+  /** Turns plan mode of the target's next message on or off; an accepted send turns it off. */
   setPlan: (target: SeedTarget, on: boolean) => void;
-  /** The conversation `from` is gone: its chips, pills, untaken texts, plan mode and files go to `to` (Flow 3, turn-context Flow 2). */
+  /** The conversation `from` is gone: its chips, pills, untaken texts, plan mode and files go to `to`. */
   move: (from: SeedTarget, to: SeedTarget) => void;
   /** Puts files after the target's own: new tiles, or the tiles of a message that did not go; a tile already there stays once. */
   addFiles: (target: SeedTarget, files: readonly ComposerFile[]) => void;
@@ -132,14 +134,14 @@ export type ComposerSeed = StoreApi<ComposerSeedState> & {
   addPills: (target: SeedTarget, pills: readonly Pill[]) => void;
   /** The pill of `ref` goes: its «✕», or Backspace in the empty field. */
   removePill: (target: SeedTarget, ref: MentionRef) => void;
-  /** The target's pills, once: a send takes them with the chips (KD-2). */
+  /** The target's pills, once: a send takes them with the chips. */
   takePills: (target: SeedTarget) => readonly Pill[];
   /** The target's refusal line becomes `refusal`; `null` drops it. */
   refuse: (target: SeedTarget, refusal: FileRefusal | null) => void;
   /** The target's files, once: a send takes them, the field is left without tiles and the refusal line goes. */
   takeFiles: (target: SeedTarget) => readonly ComposerFile[];
   /**
-   * The target's field opened (composer-context KD-1): its saved value fills only what the target lacks in memory, and
+   * The target's field opened: its saved value fills only what the target lacks in memory, and
    * from now on the target is saved after every change. Returns the text the empty field takes — the one in memory, or
    * else the saved one — and `null` while a template text waits or the user is not read yet.
    */
@@ -305,8 +307,9 @@ type ComposerSeedDeps = {
 };
 
 /**
- * Besides the seed, the content of every opened field — text, quote, chips, pills and uploaded tiles — is written whole to the
- * user's `localStorage` key of its target after every change (composer-context KD-1; shell-store pattern,
+ * Besides the seed, the content of every opened field — text, quote, chips, pills and uploaded tiles — is written
+ * whole to the
+ * user's `localStorage` key of its target after every change (shell-store pattern,
  * «Исключение»); an empty field removes the key.
  */
 export function createComposerSeed({
@@ -602,7 +605,7 @@ export function createComposerSeed({
       if (user === null) return null;
       const saved = read(user, target);
       const { typed, quotes, chips, pills, files, texts } = get();
-      // A waiting template text replaces the saved one (DC-11); the field takes it through `takeText`.
+      // A waiting template text replaces the saved one; the field takes it through `takeText`.
       const text = texts.has(target)
         ? undefined
         : typed.has(target)

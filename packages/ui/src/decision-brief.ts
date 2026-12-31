@@ -1,16 +1,17 @@
+import { z } from 'zod';
+
 import {
   AGENTS_BRIEF_CONFIRMATION,
   type Confirmation,
 } from '@overture-os/contracts';
-import { z } from 'zod';
+
 export const BRIEF_PARTS = ['question', 'boundaries', 'result'] as const;
 export type BriefField = (typeof BRIEF_PARTS)[number];
 export type BriefText = Record<BriefField, string>;
 
 /**
  * `start_deep_agent` arguments as the confirmation carries them, and the brief card content of the same
- * shape: the deep agent's name travels inside `args` and goes back unchanged with the three fields
- * (design-runtime.md).
+ * shape: the deep agent's name travels inside `args` and goes back unchanged with the three fields.
  */
 const BriefSchema = z.object({
   deepAgent: z.string().min(1),
@@ -19,7 +20,7 @@ const BriefSchema = z.object({
   result: z.string(),
 });
 
-/** The call's files (conversation-files KD-6): an edited brief sends them back unchanged, the card does not show them. */
+/** The call's files: an edited brief sends them back unchanged, the card does not show them. */
 const BriefArgsSchema = BriefSchema.extend({
   files: z.array(z.string()).optional(),
 });

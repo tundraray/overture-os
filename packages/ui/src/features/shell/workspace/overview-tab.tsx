@@ -1,26 +1,32 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import type { SessionTaskView, ThreadSummary } from '@overture-os/contracts';
-import type { PanelTab, PanelTabKind } from '@overture-os/client';
-import { type FeedState, waitingDecisions } from '@overture-os/client';
+
+import {
+  waitingDecisions,
+  type FeedState,
+  type PanelTab,
+  type PanelTabKind,
+} from '@overture-os/client';
+import {
+  threadPath,
+  type SessionTaskView,
+  type ThreadSummary,
+} from '@overture-os/contracts';
+
+import { orderAgents, withNested } from '../../../agent-tree';
 import { ForksOverview } from '../../../conversation-forks';
+import { ConversationMeterLine } from '../../../conversation-meter';
 import {
   AgentsWidget,
-  WaitingWidget,
+  DelayedWidget,
   DocumentsWidget,
   FilesWidget,
-  DelayedWidget,
+  WaitingWidget,
 } from '../../../conversation-overview';
-import {
-  SchedulesWidget,
-  useThreadSchedules,
-} from '../../schedules/schedules-widget';
-import { TaskWidget } from '../../tracker/task-widget';
-import { ConversationMeterLine } from '../../../conversation-meter';
-import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
+import { usePlanTodos } from '../../../lib/shell/chat-tasks';
+import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   grantedToolItems,
   itemsOfResource,
@@ -31,19 +37,19 @@ import {
   type WidgetItems,
 } from '../../../overview-widget';
 import { PlanCompact } from '../../../plan';
-import { orderAgents, withNested } from '../../../agent-tree';
 import { ShellLink } from '../../../shell-link';
+import { PANEL_BESIDE_QUERY } from '../../../workspace-panel';
 import { FileOpenTarget } from '../../chat/conversation-file';
-import { useThreadFiles } from '../../chat/files-tab';
 import {
   useFeedRetry,
   useFeedSelector,
-  useOpenTab,
   useOpenAgent,
+  useOpenTab,
 } from '../../chat/feed/feed-context';
-import { usePlanTodos } from '../../../lib/shell/chat-tasks';
-import { useShellServices } from '../../../lib/shell/shell-services';
+import { useThreadFiles } from '../../chat/files-tab';
+import { TaskWidget, userTasksOf } from '../../tracker/task-widget';
 import { useThreadForks } from '../chat-header';
+
 import { GrantedToolsWidget } from './granted-tools-widget';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import type { PanelData } from './panel-tabs';
@@ -114,12 +120,9 @@ function ThreadOverview({
   const tasks = itemsOfResource(data.chatTasks.tasks, (list) => list.tasks);
   const documents = itemsOfResource(data.documents, (list) => list.documents);
   const files = itemsOfResource(useThreadFiles(threadId), (list) => list.files);
-  const schedules = useThreadSchedules(threadId);
   const delayed = fromView((thread) => thread.delayed);
-  // The task's title and the forks' count come with the view; their widgets read the rest while they stand.
-  const task = fromView((thread) =>
-    thread.trackerTask === null ? [] : [thread.trackerTask],
-  );
+  // The view names the tasks and counts the forks; their widgets read the rest while they stand.
+  const trackerTasks = fromView(userTasksOf);
   const forkCount = fromView(({ thread }) =>
     thread.forkCount === 0 ? [] : [thread.forkCount],
   );
@@ -131,9 +134,8 @@ function ThreadOverview({
     tasks,
     documents,
     files,
-    schedules,
     delayed,
-    task,
+    trackerTasks,
     forkCount,
     granted,
   ].every(widgetHidden);
@@ -167,9 +169,8 @@ function ThreadOverview({
           </FileOpenTarget>
         )}
       />
-      <SchedulesWidget widget={schedules} />
       <DelayedWidget widget={delayed} />
-      <TaskWidget widget={task} />
+      <TaskWidget widget={trackerTasks} openerId={view?.trackerTask?.id} />
       <ForksWidget widget={forkCount} threadId={threadId} />
       <GrantedToolsWidget key={threadId} widget={granted} />
       {empty && <OverviewEmpty />}

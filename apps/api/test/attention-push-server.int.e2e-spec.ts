@@ -1,44 +1,25 @@
-// attention-push / server - API integration (real AppModule + real Postgres, no runtime workers, PushSender replaced)
-// Design Doc: docs/features/attention-push/design-server.md, KD-1 .. KD-7, Flows 1, 3, 4, Contract Definitions, Security Considerations.
-// PRD: docs/features/attention-push/prd.md AC-01.1 .. AC-01.6, AC-02.1 .. AC-02.3, AC-04.x, AC-06.1 .. AC-06.4; DC-1 .. DC-10, NFR-02 of the design.
-// Test type: Integration, run by `pnpm --filter api test:e2e` (never in the default `vitest run`).
-// Run only against a test database (DATABASE_URL): this config migrates it on load.
-//
-// Harness: one `createTestApp({ captureLog: true, pushSender })`. `PushSender` is the one caller of `web-push`; the double below replaces only
-// the network: it records each push and answers as the test tells it, through the real `settledOutcome` (a 410 is a real `WebPushError`, the
-// timeout is the library's `Socket timeout` error), so no request leaves the process. An attention event is the writer's real signal,
-// `pg_notify('conversation_change', ...)`, which the live hub of this app receives; conversations are real roots (a first message, no workers).
-// Unique users, devices and conversations per test; no sleeps. A "no push" claim waits for the service's `push attention not sent` record
-// of that conversation, or for the stream event the hub sent instead.
-//
-// Budget (part server): Integration 5, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `push-sender.spec.ts`: which answer of the push service is `gone` and which `unreachable` (every status code and error as rows);
-//   `packages/contracts` `push.spec.ts`: the endpoint host list, `https:` only, no port, the field lengths (one wiring row is in INT-3);
-//   `levels.spec.ts` (`levelAllows`): every level with every event (one row per level source is wired in INT-3).
-// - `live-feed-server.int.e2e-spec.ts` INT-1: a subagent's answer and a partial answer give no attention signal (AC-01.3), so no push either.
-// - not automated: delivery to a real device and the 5-second bound against a real push service (NFR-01) - the part `web` and the owner check
-//   them in a browser; the payload's encryption (NFR-03) is the library's.
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { WebPushError } from 'web-push';
+
 import {
+  PushKeySchema,
+  PushTestResponseSchema,
   type AttentionEvent,
   type Language,
   type PushPayload,
-  PushKeySchema,
-  PushTestResponseSchema,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { WebPushError } from 'web-push';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { PushSender, settledOutcome } from '../src/push/push-sender';
+
 import { removeRunRows } from './support/access';
-import { type ChatApi, expectBody, expectError } from './support/api';
+import { expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   conversationsSetup,
-  type ConversationsSetup,
   startConversation,
+  type ConversationsSetup,
 } from './support/library';
 import {
   ageSession,
@@ -47,7 +28,6 @@ import {
   type Session,
 } from './support/session';
 import { openStream } from './support/sseClient';
-import { PushSender, settledOutcome } from '../src/push/push-sender';
 
 /** Bound of one test; the rows settle far sooner. */
 const TEST_TIMEOUT_MS = 120_000;
@@ -229,13 +209,8 @@ afterAll(async () => {
 }, TEST_TIMEOUT_MS);
 
 describe('attention-push server', () => {
-  // INT-1 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.6, DC-4, NFR-02. The pair is created by the first caller over the empty built-in value; a concurrent first caller reads the
-  //   winner's pair; the private key reaches no response and no log line.
-  // Catches: two first calls answering different public keys (the browser then subscribes under a key the server does not sign with);
-  //   the private key in the key response or in the log (it goes to Sentry).
   it(
-    'INT-1 DC-4, NFR-02: two concurrent first key reads give one public key, the one stored; the private key is in no response and no log',
+    'two concurrent first key reads give one public key, the one stored; the private key is in no response and no log',
     async () => {
       const api = await newUser();
       await harness.pool.query(
@@ -272,12 +247,7 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // INT-2 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-04.1, AC-04.3, AC-04.4, DC-3, Flow 3; Security Considerations (the endpoint and the browser's keys are never logged).
-  // Catches: (1) a test push to another user's endpoint (one can ping a colleague's device, or learn it is subscribed); (2) a 410 that
-  //   keeps the row, so every later event goes to a dead device; (3) a timeout that deletes a live subscription; (4) the test texts not in
-  //   the subscription's language; (5) the endpoint or a browser key written to the log.
-  describe('INT-2 POST /api/push/test: the outcome and the row per answer of the push service', () => {
+  describe('POST /api/push/test: the outcome and the row per answer of the push service', () => {
     it.each([
       {
         name: 'own device, accepted',
@@ -362,14 +332,8 @@ describe('attention-push server', () => {
     );
   });
 
-  // INT-3 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-01.1, AC-01.2, AC-06.2, DC-1, DC-2, DC-8, Flow 1 (the order of C3), KD-6; the endpoint check of Input Validation (one wiring row).
-  // Catches: (1) a push to a device whose endpoint moved to another user - one browser showing two users' conversations; (2) the
-  //   texts in one language for every device instead of each subscription's; (3) an untitled conversation pushed with an empty title;
-  //   (4) a push past the conversation's or the user's level; (5) a push about a deleted conversation; (6) an endpoint off the push
-  //   services' list written (the server would send to an address of the organisation's network).
   it(
-    "INT-3 DC-1, DC-2, DC-8: an attention event goes to the owner's devices only, in each one's language, by both levels, never of a deleted conversation",
+    "an attention event goes to the owner's devices only, in each one's language, by both levels, never of a deleted conversation",
     async () => {
       const anna = await newUser();
       const boris = await newUser();
@@ -438,7 +402,7 @@ describe('attention-push server', () => {
             },
             {
               endpoint: annaRu.endpoint,
-              title: 'Новая беседа',
+              title: 'Новый чат',
               body: 'Сбой: агент остановился с ошибкой',
             },
           ],
@@ -452,7 +416,7 @@ describe('attention-push server', () => {
           pushed: [
             {
               endpoint: moved.endpoint,
-              title: 'Новая беседа',
+              title: 'Новый чат',
               body: 'Ответ готов',
             },
           ],
@@ -543,12 +507,8 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // INT-4 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1, AC-02.2, AC-02.3, DC-5, DC-6, KD-1.
-  // Catches: (1) a push while a tab of the user is open (the event shows twice: in the tab and on the phone); (2) no push after the last
-  //   tab closed; (3) a push service that does not answer holding the hub's signals, so other users' tabs stop getting events.
   it(
-    'INT-4 DC-5, DC-6: an open stream takes the event instead of push, the next event after it closes goes push; a silent push service holds no stream',
+    'an open stream takes the event instead of push, the next event after it closes goes push; a silent push service holds no stream',
     async () => {
       const anna = await newUser();
       const annaId = anna.session.id;
@@ -608,12 +568,7 @@ describe('attention-push server', () => {
     TEST_TIMEOUT_MS,
   );
 
-  // INT-5 -------------------------------------------------------------------------------------------------------------
-  // AC: AC-06.1, AC-06.3, AC-06.4, DC-7, DC-9, DC-10, KD-3, Flow 4.
-  // Catches: (1) sign-out on a device without a live session keeping its subscription (the next user's browser gets the former one's
-  //   events) or deleting the user's other devices; (2) a sign-out without the field deleting rows; (3) a disabled user's devices
-  //   still subscribed, or brought back by enabling; (4) an expired sign-in or a password reset dropping the devices (night events lost).
-  describe('INT-5 the subscription rows over sign-out, disabling and the end of a sign-in', () => {
+  describe('the subscription rows over sign-out, disabling and the end of a sign-in', () => {
     it.each([
       {
         name: 'sign-out on the device without a cookie, with its endpoint',

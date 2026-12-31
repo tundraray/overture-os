@@ -1,55 +1,39 @@
-// code-execution / code-execution E2E Test - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-E7; DC-23, DC-24)
-// PRD: docs/features/code-execution/prd.md (AC-10.2, AC-10.10)
-// Test Type: End-to-End Test (child-process harness: a real process is killed, a second one continues)
-//
-// Harness: the child-process technique of `packages/runtime/test/agent-platform-runtime.e2e-spec.ts`. Here the child (`test/support/codeRunChildMain.ts`, run from source through `tsx`, started by
-// `test/support/codeRunChild.ts`) is an API-equivalent process with `RuntimeModule` + `createAgents` + the REAL `packages/code-runner` executor, a scripted model and the MCP fixture over real Postgres;
-// the test process starts the fixture process (through its own harness, which registers the run's servers at it before the first child starts; the children only read the registry rows), so the
-// fixture outlives every killed child, and `FIXTURE_CALL_LOG` is the evidence of what reached a server across all processes. The test kills the child from outside while the fixture holds a call of the script (`holdCall`); a fresh child
-// without the hold continues. The test process itself only starts agents and decides requests (`createAgentsHarness` with the runtime workers off). Run with
-// `pnpm --filter @overture-os/agents test:e2e`, never in the default `vitest run`.
-//
-// Why a dead process and not the in-process zombie of agents INT-3 row E: the claim here is about the process pair - the killed API process takes its executor process with it and the second instance never inherits a running script; an in-process zombie leaves the executor alive.
-// The step commit boundary itself is runtime E2E-1 and is not repeated.
-//
-// Budget: E2E 1 of 2 in this part (E2E-2, the executor process boundary, is `packages/code-runner/test/executor-process.e2e-spec.ts`).
-//
-// AC -> proving test: AC-10.2 (read): row A; AC-10.2 (write): row B
+import { describe, expect, it } from 'vitest';
 
 import { createScriptedModel } from '@overture-os/agents/testing';
+import { newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
-  type FileLatch,
-  type FixtureFaultRule,
-  type FixtureFiles,
   fixtureCallsOf,
   holdCall,
   readFixtureLog,
+  type FileLatch,
+  type FixtureFaultRule,
+  type FixtureFiles,
 } from '@overture-os/mcp-fixture';
-import { describe, expect, it } from 'vitest';
+
 import {
-  type AgentsHarness,
   codeCallRowsOf,
   createAgentsHarness,
   historyLines,
   historyOf,
   testRecord,
   toolCallRowsOf,
+  type AgentsHarness,
 } from './support/agentsHarness';
 import {
-  type ChildScenario,
   childScenario,
-  type CodeRunChild,
   CodeRunChildren,
   codeRunRecord,
   FIRST_NOTE,
   readRun,
-  type ScenarioRun,
   TRACE,
   writeRun,
+  type ChildScenario,
+  type CodeRunChild,
+  type ScenarioRun,
 } from './support/codeRunChild';
 import { BACKOFFICE_SERVER, LOGS_SERVER } from './support/mcp-servers';
-import { newUser, waitFor } from '@overture-os/db/testing';
 
 /** The run's servers of the scenario; the test's harness registers them at its fixture process. */
 const SERVERS = { logs: LOGS_SERVER, backoffice: BACKOFFICE_SERVER };
@@ -226,17 +210,20 @@ function historyOfRun(run: ScenarioRun, resultLine: string): string[] {
   ];
 }
 
-describe('E2E-1: a server restart in the middle of a run (killed process, second instance)', () => {
+describe('a server restart in the middle of a run (killed process, second instance)', () => {
   // User Journey: the user's agent is running a script that calls tools; the server dies mid-run and is started again
-  // AC-10.2: a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the warning that some calls may have been carried out.
-  // Verification: rows - A a read run killed during a from-code call; B a confirmed write run killed during its first from-code call
-  // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart named, no executor starts, and the fixture journal holds no more calls than before the restart
+  // a run of either class interrupted by a restart does not repeat by itself, and the agent gets the cause and the
+  // warning that some calls may have been carried out.
+  // Verification: rows - A a read run killed during a from-code call; B a confirmed write run killed during its first
+  // from-code call
+  // Behavior: process killed at the point -> a second instance continues -> the run ends "interrupted" with the restart
+  // named, no executor starts, and the fixture journal holds no more calls than before the restart
   // Catches: a restart that runs a script a second time (a note created twice), or one that leaves the run open for good
   // @category: e2e
   // @dependency: full-system (two OS processes, Postgres, runtime, agents, code-runner executor, MCP fixture)
   // @complexity: high
   it(
-    'E2E-1 row A: AC-10.2 a read run killed mid-call ends "interrupted" by the restart and is not executed again',
+    'a read run killed mid-call ends "interrupted" by the restart and is not executed again',
     async () => {
       // Given: the fixture holds the first get_trace of the script; the first API process runs the read run
       const scene = await openScene((latch) => [
@@ -279,7 +266,7 @@ describe('E2E-1: a server restart in the middle of a run (killed process, second
   );
 
   it(
-    'E2E-1 row B: AC-10.2 a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
+    'a confirmed write run killed after its first call ends "interrupted" by the restart and the server journal grows by no further call',
     async () => {
       // Given: the fixture holds the first note of the script; the user approves the write run
       const scene = await openScene((latch) => [

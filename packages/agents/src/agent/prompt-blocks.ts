@@ -1,35 +1,35 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
-  type ScheduleAccess,
-  ScheduleAccessSchema,
+  TrackerAccessSchema,
   type SettingsValue,
+  type TrackerAccess,
 } from '@overture-os/contracts';
 import {
   ConversationTasksRepository,
   IdentityUsersRepository,
   MemoriesRepository,
-  SchedulesRepository,
   SettingsRepository,
+  TrackerTasksRepository,
 } from '@overture-os/db';
-import type { Logger } from '@overture-os/common';
 import { CLOCK, type Clock, type StepContext } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_CONFIG } from '../agents.tokens';
-import { type AgentsConfig, assistantNameOf } from '../config';
-import { escapeData } from '../model/provider-messages';
-import { memoryBlock } from '../tools/memory/memory-tools';
-import { readToolResultSettings } from '../tools/results/large-result';
-import { agentOwner } from './agent-state';
-import { type TurnContext, turnContextOf } from './step/turn-context';
+import { escapeData } from '../model';
+import { agentOwner } from '../session';
+import { AGENTS_CONFIG, assistantNameOf, type AgentsConfig } from '../shared';
+import { memoryBlock, readToolResultSettings } from '../tools';
 
-/** The line before the administrator's text (agent-guidance design-server.md, KD-3): no envelope, it is instructions. */
+import { turnContextOf, type TurnContext } from './step/turn-context';
+
+/** The line before the administrator's text: no envelope, it is instructions. */
 const ORGANISATION_HEADING =
   "Instructions from your organisation's administrator, for every agent:";
 /** The line before the text of the user the task runs for. */
 const PERSONAL_HEADING = 'Instructions from the user you work for:';
 
-/** The two instruction blocks of an agent's state, each `null` when its text is empty (AC-03.2, AC-04.7). */
+/** The two instruction blocks of an agent's state, each `null` when its text is empty. */
 export interface InstructionBlocks {
   readonly organisation: string | null;
   readonly personal: string | null;
@@ -40,8 +40,8 @@ function block(heading: string, text: string): string | null {
 }
 
 /**
- * The data of the state an agent tells its model (step-prompt-block.md), read fresh once a step and never kept in the
- * object (ADR-0023): the instructions, the turn context, the memory index, the session's task list; and a schedule's
+ * The data of the state an agent tells its model, read fresh once a step and never kept in the
+ * object: the instructions, the turn context, the memory index, the session's task list; and a tracker task's
  * access level and the settings of large results.
  */
 @Injectable()
@@ -57,20 +57,20 @@ export class PromptBlocks {
     >,
     @Inject(MemoriesRepository)
     private readonly memoryRows: Pick<MemoriesRepository, 'index'>,
-    /** The schedule whose mark the conversation's last message carries (improvements KD-2). */
-    @Inject(SchedulesRepository)
-    private readonly scheduleRows: Pick<SchedulesRepository, 'findOwned'>,
+    /** The tracker task whose run at its time the turn is. */
+    @Inject(TrackerTasksRepository)
+    private readonly trackerTaskRows: Pick<TrackerTasksRepository, 'findWork'>,
     @Inject(ConversationTasksRepository)
     private readonly sessionTaskRows: Pick<ConversationTasksRepository, 'list'>,
-    /** The date of the turn context (turn-context KD-1); the tests fix it. */
+    /** The date of the turn context; the tests fix it. */
     @Inject(CLOCK) private readonly clock: Pick<Clock, 'now'>,
     @Inject(AGENTS_CONFIG)
     private readonly config: Pick<AgentsConfig, 'assistantNames'>,
   ) {}
 
   /**
-   * The organisation's and the task owner's instructions (KD-4): the key `organisation_instructions` and the owner's
-   * `instructions` — the user the run is for, not the version's author (AC-04.2). The log carries lengths only.
+   * The organisation's and the task owner's instructions: the key `organisation_instructions` and the owner's
+   * `instructions` — the user the run is for, not the version's author. The log carries lengths only.
    */
   async instructions(ctx: StepContext): Promise<InstructionBlocks> {
     const ownerId = agentOwner(ctx);
@@ -111,12 +111,13 @@ export class PromptBlocks {
   }
 
   /**
-   * The turn context of a step (KD-1, NFR-02): by the owner of the step's task only — his name and zone, and the zone
-   * of `scheduleId`, the schedule whose permission the step has (`attendanceOf`, read once by the step); a deleted schedule's turn takes the user's zone.
+   * The turn context of a step: by the owner of the step's task only — his name and zone, and the zone
+   * of `trackerTaskId`, the task whose permission the step has (`turnWorkOf`, read once by the step); a deleted
+   * task's turn takes the user's zone.
    */
   async turnContext(
     ctx: StepContext,
-    scheduleId: string | null,
+    trackerTaskId: string | null,
   ): Promise<TurnContext> {
     const ownerId = agentOwner(ctx);
     const profile = await this.userRows.turnProfile(ownerId);
@@ -124,13 +125,13 @@ export class PromptBlocks {
       throw new Error(
         `Agent task ${ctx.taskId} has an unknown owner ${ownerId}`,
       );
-    const schedule =
-      scheduleId === null
+    const task =
+      trackerTaskId === null
         ? undefined
-        : await this.scheduleRows.findOwned(scheduleId, ownerId);
+        : await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
     const context = turnContextOf({
       now: this.clock.now(),
-      scheduleZone: schedule?.schedule.timeZone ?? null,
+      taskZone: task?.timeZone ?? null,
       userZone: profile.timeZone,
       systemZone: Temporal.Now.timeZoneId(),
       name: profile.name,
@@ -158,23 +159,23 @@ export class PromptBlocks {
     );
   }
 
-  /** The session's task list, a section of the state (context-compaction KD-6). */
+  /** The session's task list, a section of the state. */
   taskList(taskId: string): ReturnType<ConversationTasksRepository['list']> {
     return this.sessionTaskRows.list(taskId);
   }
 
   /**
-   * The access level of a schedule, read by its id and the owner; a deleted or another's schedule reads as none:
-   * `read` (chat-scheduling KD-3).
+   * The access level of a tracker task, read by its id and the owner; a deleted or another's task reads as none:
+   * `read`.
    */
-  async scheduleAccess(
-    scheduleId: string,
+  async taskAccess(
+    trackerTaskId: string,
     ownerId: string,
-  ): Promise<ScheduleAccess> {
-    const schedule = await this.scheduleRows.findOwned(scheduleId, ownerId);
-    return schedule === undefined
-      ? ScheduleAccessSchema.enum.read
-      : ScheduleAccessSchema.parse(schedule.schedule.access);
+  ): Promise<TrackerAccess> {
+    const task = await this.trackerTaskRows.findWork(trackerTaskId, ownerId);
+    return task === undefined
+      ? TrackerAccessSchema.enum.read
+      : TrackerAccessSchema.parse(task.access);
   }
 
   /** The settings of large results: the compaction's previews and a `task` ending's threshold (tool-result-reading R-5). */

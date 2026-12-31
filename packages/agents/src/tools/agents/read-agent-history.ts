@@ -1,14 +1,18 @@
-import type { SettingsRepository } from '@overture-os/db';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import type { AnswerCall, HistoryEntry } from '../../session/history-entries';
-import type { History } from '../../session/history';
-import { descendantOf } from '../../session/task-tree';
-import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
+import type { SettingsRepository } from '@overture-os/db';
+import type { TaskControl } from '@overture-os/runtime';
+
+import {
+  descendantOf,
+  type AnswerCall,
+  type History,
+  type HistoryEntry,
+} from '../../session';
+import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type { OutsideAgentTool } from '../tool';
 
-/** The tool a caller with `list_agents` reads its descendants' histories with (descendant-history KD-1). */
+/** The tool a caller with `list_agents` reads its descendants' histories with. */
 export const READ_AGENT_HISTORY_TOOL = 'read_agent_history';
 
 /** The header line of an entry: its number, its kind and what the kind puts there. */
@@ -17,15 +21,13 @@ function header(entry: HistoryEntry, details: readonly string[] = []): string {
 }
 
 function callLine(call: AnswerCall): string {
-  return (
-    `call ${call.callId}: ${call.tool}` +
-    (call.server === null ? '' : ` (server ${call.server})`) +
-    ` ${JSON.stringify(call.args ?? null)}`
-  );
+  return `call ${call.callId}: ${call.tool}${
+    call.server === null ? '' : ` (server ${call.server})`
+  } ${JSON.stringify(call.args ?? null)}`;
 }
 
 /**
- * The lines of one entry (descendant-history KD-4, the page table); `null` for a call record the feed does not show
+ * The lines of one entry (the page table); `null` for a call record the feed does not show
  * either: a confirmation, a decision and a send mark — and for a platform message, which only its own agent reads.
  */
 function entryLines(entry: HistoryEntry): string[] | null {
@@ -132,7 +134,7 @@ function entryLines(entry: HistoryEntry): string[] | null {
 }
 
 /**
- * The text of a history (descendant-history KD-3): its entries in order, each from its header line and ending with a
+ * The text of a history: its entries in order, each from its header line and ending with a
  * line break. An entry's text depends on that entry alone, so an appended entry moves no line already read.
  */
 export function historyText(entries: readonly HistoryEntry[]): string {
@@ -157,12 +159,12 @@ type ReadAgentHistoryArgs = z.infer<typeof ReadAgentHistoryArgsSchema>;
 export interface ReadAgentHistoryDeps {
   readonly tasks: Pick<TaskControl, 'listTree'>;
   readonly history: Pick<History, 'after'>;
-  /** The key `tool_result_settings`, read on every call: its `readMaxTokens` bounds a page (NFR-01). */
+  /** The key `tool_result_settings`, read on every call: its `readMaxTokens` bounds a page. */
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
 }
 
 /**
- * `read_agent_history` (descendant-history KD-1…KD-5): a page of the history of a descendant of the caller, read now
+ * `read_agent_history`: a page of the history of a descendant of the caller, read now
  * and written nowhere. Any other agent is refused with `unknown_agent`, as by `message_agent`, before its history is
  * read. A fork's own entries are its history: the inherited part is its parent's.
  */

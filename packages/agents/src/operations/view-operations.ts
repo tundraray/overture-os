@@ -1,51 +1,68 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
+  AgentMessageKindSchema,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_ELICITATION_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
   CliPermissionSchema,
   CliPlanSchema,
-  AgentMessageKindSchema,
-  type AgentTasksView,
-  type BackgroundScript,
   ConfirmationKindSchema,
-  type ConfirmationStatus,
-  type DeepAgentContent,
   DELEGATION_ANSWER_MAX_CHARS,
   DELEGATION_ITEM_MAX_CHARS,
+  FormSchema,
+  procedureNameOf,
+  scriptNameOf,
+  TaskStatusSchema,
+  ToolCallStateSchema,
+  WaitReasonSchema,
+  type AgentTasksView,
+  type BackgroundScript,
+  type ConfirmationStatus,
+  type DeepAgentContent,
   type DelegationStatus,
   type DelegationView,
-  FormSchema,
-  scriptNameOf,
-  procedureNameOf,
-  ToolCallStateSchema,
-  TaskStatusSchema,
-  WaitReasonSchema,
 } from '@overture-os/contracts';
 import {
-  MessagesRepository,
   ConversationTasksRepository,
+  MessagesRepository,
   RuntimeInboxRepository,
 } from '@overture-os/db';
-import { type Task, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
+import { TaskControl, type Task } from '@overture-os/runtime';
 
+import { reportOf } from '../agent';
+import { procedureView } from '../deep';
+import type { ToolDisplay } from '../mcp';
 import {
-  type AgentView,
+  agentTasksOf,
+  ConfirmationResolutionSchema,
+  foldCalls,
+  hasOpenQuestion,
+  History,
+  isQuestion,
+  launchedAgentIds,
+  openCalls,
   reasoningText,
+  Sessions,
+  ShownMessages,
+  stopEvent,
+  stoppedTogether,
   toAgentView,
-} from '../session/agent-view';
-import { reportOf } from '../agent/step/deliver';
-import { RECORD_LIBRARY } from '../agents.tokens';
-import { foldCalls, launchedAgentIds, openCalls } from '../session/call-state';
-import { procedureView } from '../deep/procedures/procedure-view';
-import { AgentsError } from '../errors';
-import { DeepAgentBriefSchema } from '../start/brief';
-import type { RecordLibrary } from '../start/record-library';
-import { History, type PageEntry } from '../session/history';
-import { type Session, Sessions } from '../session/sessions';
-import type { ToolDisplay } from '../tools/tool';
-import { ToolRegistry, type ToolTarget } from '../tools/tool-registry';
+  type AgentView,
+  type HistoryEntry,
+  type PageEntry,
+  type Session,
+} from '../session';
+import { AgentsError, RECORD_LIBRARY } from '../shared';
+import { DeepAgentBriefSchema, type RecordLibrary } from '../start';
+import {
+  backgroundScriptsOf,
+  interruptedResults,
+  ToolRegistry,
+  type ToolTarget,
+} from '../tools';
+
 import type {
   AgentConfirmation,
   AgentHistoryEntry,
@@ -66,18 +83,6 @@ import {
   parentOf,
   QuestionInputSchema,
 } from './operation-support';
-import {
-  agentTasksOf,
-  ConfirmationResolutionSchema,
-  hasOpenQuestion,
-  isQuestion,
-} from '../session/task-tree';
-import type { HistoryEntry } from '../session/history-entries';
-import { ShownMessages } from '../session/shown-messages';
-import { backgroundScriptsOf } from '../session/script-ending';
-import { stopEvent, stoppedTogether } from '../session/resume';
-
-import { interruptedResults } from '../session/call-records';
 
 const { queued, running, waiting, stopped, completed, failed } =
   TaskStatusSchema.enum;
@@ -99,7 +104,7 @@ function shownResult(entry: StoredResult): ShownResult {
   return { ...entry, content };
 }
 
-/** The status of a delegation (design-task.md): the runtime task's, in four. */
+/** The status of a delegation: the runtime task's, in four. */
 function delegationStatus(status: Task['status']): DelegationStatus {
   switch (status) {
     case completed:
@@ -193,7 +198,7 @@ export class ViewOperations {
 
   async get(agentId: string, ownerId: string): Promise<AgentView> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    // A task without a session — not an agent's, or a defect (KD-8) — is not shown.
+    // A task without a session — not an agent's, or a defect — is not shown.
     const session = await this.sessions.get(agentId);
     if (session === undefined) throw agentNotFound(agentId);
     // An open question, which the tree holds, changes the status only of an agent waiting for its children.
@@ -260,7 +265,7 @@ export class ViewOperations {
   }
 
   /**
-   * A window of the user's history (live-feed KD-5): the last `limit` shown entries, the `limit` before
+   * A window of the user's history: the last `limit` shown entries, the `limit` before
    * `beforeSeq`, or the page after `afterSeq` as `history` reads it. One more stored entry is read to tell
    * `hasOlder`; the derived stop entries come last, so only a window that reaches the end holds them.
    */
@@ -294,8 +299,8 @@ export class ViewOperations {
   }
 
   /**
-   * The successful results of the named tools of the agent and the user's first message after each, in order
-   * (live-feed KD-6): the selection the record in focus and a test run's summary read instead of the whole history.
+   * The successful results of the named tools of the agent and the user's first message after each, in order: the
+   * selection the record in focus and a test run's summary read instead of the whole history.
    */
   async successfulResults(
     agentId: string,
@@ -325,7 +330,7 @@ export class ViewOperations {
     return page.slice(0, limit);
   }
 
-  /** The entries a stopped agent's history ends with (Flow 7); none for any other agent. */
+  /** The entries a stopped agent's history ends with; none for any other agent. */
   private async derivedEntries(
     task: Task,
     ownerId: string,
@@ -420,7 +425,7 @@ export class ViewOperations {
                   ...(resolved.allowInConversation === true
                     ? { allowInConversation: true as const }
                     : {}),
-                  // An answered question card's answers; a skipped one has none (agent-guidance KD-1).
+                  // An answered question card's answers; a skipped one has none.
                   ...(resolved.answers === undefined
                     ? {}
                     : { answers: resolved.answers }),
@@ -476,12 +481,12 @@ export class ViewOperations {
   }
 
   /**
-   * The task list of the session by number (design-task-list.md, `GET /api/agents/:agentId/tasks`), the root
-   * included, and its delegations in call order (design-task.md); each empty when there
+   * The task list of the session by number, the root
+   * included, and its delegations in call order; each empty when there
    * is none. A missing and another owner's agent are alike `AGENT_NOT_FOUND`.
    */
   async taskList(agentId: string, ownerId: string): Promise<AgentTasksView> {
-    // The owner check first: the list is read only for the owner's session (AC-17.1).
+    // The owner check first: the list is read only for the owner's session.
     const agent = await agentTask(this.tasks, agentId, ownerId);
     const [tasks, delegations] = await Promise.all([
       this.sessionTaskRows.list(agentId),
@@ -534,7 +539,7 @@ export class ViewOperations {
   }
 
   /**
-   * The delegations of an agent (data-model/design-runtime.md): the children in `taskIds` of
+   * The delegations of an agent: the children in `taskIds` of
    * every `tool_sent` of its `task` calls, in call order, with the status, answer and reason of their tasks from
    * the tree and the task of the list the call named. The calls are found through the children's sessions,
    * which keep the call that started them; a child whose session is not written yet is left out.
@@ -659,7 +664,7 @@ export class ViewOperations {
         server: call.server,
         ...(call.action === undefined ? {} : { action: call.action }),
         args: call.args,
-        // A stopped agent's open calls are shown closed (Flow 7): the stop records follow them.
+        // A stopped agent's open calls are shown closed: the stop records follow them.
         state: shownClosed ? ToolCallStateSchema.enum.done : call.state,
         ...displays[index],
         ...scriptDisplay(call, content),
@@ -688,8 +693,9 @@ export interface StopEntriesInput {
 }
 
 /**
- * The stop records of a stopped agent that `history` shows derived (Flow 7): the end hook has closed the calls it had
- * sent, and the calls that never went out are shown closed «interrupted» — followed by the `stopped` event, or `stopped_with_parent` when the same command
+ * The stop records of a stopped agent that `history` shows derived: the end hook has closed the calls it had
+ * sent, and the calls that never went out are shown closed «interrupted» — followed by the `stopped` event, or
+ * `stopped_with_parent` when the same command
  * stopped its parent (`stoppedTogether`). The records are the ones the first step after a continuation
  * writes for real, with the numbers after the last stored one and the time of the stop.
  */

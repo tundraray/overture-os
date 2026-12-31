@@ -1,6 +1,9 @@
-import { ScriptSchema } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import { ScriptSchema } from '@overture-os/contracts';
+
 import { testTranslator } from '../../test-support';
+
 import { scriptSchemaReason } from './script-schema-reason';
 
 const t = testTranslator('library');

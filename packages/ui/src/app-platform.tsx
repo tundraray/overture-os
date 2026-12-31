@@ -7,6 +7,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+
 import type { McpConnectTarget, uploadFile } from '@overture-os/client';
 import type {
   CliExecutor,
@@ -18,6 +19,7 @@ import type {
   ProjectPreferences,
   ThemeId,
 } from '@overture-os/contracts';
+
 import type { OfferedAddress } from './address-confirm';
 import type { McpSignIn } from './connect-card';
 

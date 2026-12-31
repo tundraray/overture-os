@@ -1,13 +1,4 @@
 import {
-  HistoryEventSchema,
-  OUTLINE_TEXT_MAX_CHARS,
-  RUN_CODE_TOOL,
-  SCRIPT_TOOL_PREFIX,
-  type ToolOutcome,
-  ToolOutcomeSchema,
-  type ToolSource,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   count,
@@ -27,9 +18,19 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+
+import {
+  HistoryEventSchema,
+  OUTLINE_TEXT_MAX_CHARS,
+  RUN_CODE_TOOL,
+  SCRIPT_TOOL_PREFIX,
+  ToolOutcomeSchema,
+  type ToolOutcome,
+  type ToolSource,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import {
-  USER_MESSAGE_KINDS,
   agents,
   agentVersions,
   conversations,
@@ -38,8 +39,10 @@ import {
   messages,
   messageText,
   runtimeTasks,
+  USER_MESSAGE_KINDS,
 } from '../schema';
 import { literal } from '../schema/helpers';
+
 import { isHiddenSnapshot } from './project-visibility';
 
 /** One group of a run's ended calls (`runEntryCounts`). */
@@ -64,9 +67,12 @@ export interface SentFromRow {
   readonly installationId: string | null;
 }
 
-/** The content of an entry without the computers the user's messages were written on and the calls went to. */
-const CONTENT_WITHOUT_COMPUTERS = sql`case
-    when ${inArray(messages.kind, USER_MESSAGE_KINDS)} then ${messages.content} || '{"installationId": null}'
+/**
+ * The content of an entry as a copy of the history holds it: without the computers the user's messages were written on
+ * and the calls went to, and without the task that sent a message.
+ */
+const COPIED_CONTENT = sql`case
+    when ${inArray(messages.kind, USER_MESSAGE_KINDS)} then ${messages.content} - 'trackerTaskId' || '{"installationId": null}'
     when ${messages.kind} = 'action_call' then ${messages.content} #- '{call,installationId}'
     when ${messages.kind} = 'model_answer' then jsonb_set(${messages.content}, '{toolCalls}', coalesce((
       select jsonb_agg(call.value - 'installationId' order by call.ordinality)
@@ -113,8 +119,8 @@ export type SentChangeRow = SentChangePosition & {
 const OUTLINE_KINDS = [...USER_MESSAGE_KINDS, 'model_answer'];
 
 /**
- * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps
- * (history-organisation KD-6), now when absent.
+ * An entry to append with its promoted column: the call it is about; `createdAt` — the time an imported entry keeps,
+ * now when absent.
  */
 export type NewMessageRow = Pick<
   typeof messages.$inferInsert,
@@ -173,7 +179,7 @@ export class MessagesRepository {
 
   /**
    * Copies the entries `fromSeq` … `throughSeq` of one session into another — the same numbers, kinds, content, calls
-   * and times, only without the user's computers; returns how many were copied.
+   * and times, only without the user's computers and the marks of tasks; returns how many were copied.
    */
   async copy(
     fromId: string,
@@ -186,7 +192,7 @@ export class MessagesRepository {
         .select({
           ...getTableColumns(messages),
           conversationId: sql<string>`${toId}::uuid`.as('conversation_id'),
-          content: CONTENT_WITHOUT_COMPUTERS.as('content'),
+          content: COPIED_CONTENT.as('content'),
         })
         .from(messages)
         .where(
@@ -210,7 +216,7 @@ export class MessagesRepository {
 
   /**
    * The entries after the boundary of the last `compaction` — its `throughSeq` — in order, or all of them before the
-   * first one: the tail, the compaction entry itself and what follows it (context-compaction KD-5).
+   * first one: the tail, the compaction entry itself and what follows it.
    */
   visible(taskId: string): Promise<MessageRow[]> {
     const boundary = sql`coalesce((
@@ -271,7 +277,7 @@ export class MessagesRepository {
 
   /**
    * The last `limit` entries of any kind but `hiddenKinds` with `seq` less than `beforeSeq` (all of them without it),
-   * newest first: a window read backwards by the primary key (live-feed KD-5).
+   * newest first: a window read backwards by the primary key.
    */
   pageBefore(
     taskId: string,
@@ -294,7 +300,7 @@ export class MessagesRepository {
 
   /**
    * The successful `tool_result` entries of the named tools and the first `user_message` after each of them, in
-   * order (live-feed KD-6): what the record in focus and a test run's summary read instead of the whole history.
+   * order: what the record in focus and a test run's summary read instead of the whole history.
    */
   successfulResults(
     taskId: string,
@@ -390,7 +396,7 @@ export class MessagesRepository {
       .orderBy(messages.conversationId, desc(messages.seq));
   }
 
-  /** The session's last `limit` messages, `task` or `user_message` entries, newest first (read-marks KD-5). */
+  /** The session's last `limit` messages, `task` or `user_message` entries, newest first. */
   lastMessages(taskId: string, limit: number): Promise<MessageRow[]> {
     return this.db.client
       .select(ENTRY_COLUMNS)
@@ -405,7 +411,7 @@ export class MessagesRepository {
       .limit(limit);
   }
 
-  /** The text of the last message the user wrote himself, not a schedule; `undefined` — none. */
+  /** The text of the last message the user wrote himself, not a task at its time; `undefined` — none. */
   async lastTypedText(taskId: string): Promise<string | undefined> {
     const [row] = await this.db.client
       .select({ text: sql<string>`${messageText(messages.content)}` })
@@ -414,7 +420,7 @@ export class MessagesRepository {
         and(
           eq(messages.conversationId, taskId),
           inArray(messages.kind, USER_MESSAGE_KINDS),
-          sql`${messages.content} ->> 'schedule' is null`,
+          sql`${messages.content} ->> 'trackerTaskId' is null`,
         ),
       )
       .orderBy(desc(messages.seq))
@@ -478,7 +484,7 @@ export class MessagesRepository {
   }
 
   /**
-   * The outline of a session (history-organisation KD-7): its user messages and the answers with text or
+   * The outline of a session: its user messages and the answers with text or
    * without calls, by `seq`, one range of the primary key. A row carries the start of the text and the names of
    * the attachments but the snapshots hidden from their owner; the content of the other entries is never read.
    */
@@ -607,7 +613,7 @@ export class MessagesRepository {
 
   /**
    * Whether the session has a `model_answer` after its last compaction — its own `compaction` entry or the `compacted`
-   * event of its CLI — or any one when it has none (context-compaction KD-10, the view's `compactable`).
+   * event of its CLI — or any one when it has none (the view's `compactable`).
    */
   async answeredSinceCompaction(taskId: string): Promise<boolean> {
     const lastCompactionSeq = this.db.client

@@ -1,33 +1,36 @@
 'use client';
-import { useState } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   CornerDownLeftIcon,
   LoaderCircleIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useState } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import type { FeedStore } from '@overture-os/client';
 import type { DelayedMessage } from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
+import {
+  delayedActionErrorText,
+  delayedReasonText,
+} from '../../../delayed-errors';
 import { focusShellTarget } from '../../../focus';
+import { formatComingTime } from '../../../formats';
 import { useComposerFocusTarget } from '../../../lib/shell/beside-tab';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useAnnounceRefusals } from '../../../lib/shell/use-announce-refusals';
-import { useLogger } from '../../../app-platform';
-import { useFeed } from '../feed/feed-context';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
 import {
   entryText,
   MessageTray,
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
 } from '../../../message-tray';
-import {
-  delayedActionErrorText,
-  delayedReasonText,
-} from '../../../delayed-errors';
-import { formatComingTime } from '../../../formats';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { cn } from '../../../utils';
+import { useFeed } from '../feed/feed-context';
 
 /** Marks a row's «Send now»: focus goes there after a delete (message-queue.md, Accessibility «Отложено»). */
 const SEND_NOW_ATTRIBUTE = 'data-delayed-send';
@@ -159,7 +162,7 @@ function DelayedRows({
                         aria-hidden
                         className="flex min-w-0 flex-1 flex-col min-[480px]:flex-row min-[480px]:items-baseline min-[480px]:gap-2"
                       >
-                        <span className="text-muted-foreground flex w-24 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
+                        <span className="text-muted-foreground flex w-28 shrink-0 items-center gap-1 text-caption font-medium tabular-nums">
                           {reason !== null && (
                             <TriangleAlertIcon className="text-destructive size-3.5 shrink-0" />
                           )}
@@ -215,7 +218,7 @@ function DelayedRows({
                     {reason !== null && (
                       <p
                         aria-hidden
-                        className="text-destructive text-caption min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-30"
                       >
                         {t('notSent', { reason })}
                       </p>
@@ -223,7 +226,7 @@ function DelayedRows({
                     {state !== undefined && 'error' in state && (
                       <p
                         role="alert"
-                        className="text-destructive text-caption min-[480px]:pl-26"
+                        className="text-destructive text-caption min-[480px]:pl-30"
                       >
                         {state.error}
                       </p>

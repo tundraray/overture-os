@@ -8,13 +8,15 @@
 // - unit `action-check.spec.ts`: when an action runs or is refused.
 
 import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
 import type { ScriptedToolCall } from '@overture-os/agents/testing';
 import { PluginKeySchema } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { RuntimeWorkers } from '@overture-os/runtime';
-import { describe, expect, it } from 'vitest';
+
 import { untilAnswered } from './support/api';
-import { type FakeDesktop, signInDesktop } from './support/desktop';
+import { signInDesktop, type FakeDesktop } from './support/desktop';
 import {
   ANSWER,
   callOf,

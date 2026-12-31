@@ -1,15 +1,20 @@
 import { z } from 'zod';
 
 import { heldToCall } from './action-call';
-import { TrackerTaskCreateBodySchema } from './tracker';
+import { ChatTextSchema } from './threads';
+import {
+  TrackerTaskSummarySchema,
+  TrackerTitleSchema,
+  TrackerWhenSchema,
+} from './tracker';
 
 /**
  * The assistant's activities: the goals of a user it works on, each with its progress entries. The model writes them
  * with `manage_activity`; the routes only read. Every time field is an ISO string.
  */
 
-/** Max length of an activity's goal and of a progress entry. */
-export const ACTIVITY_TEXT_MAX_LENGTH = 1000;
+/** Max length of a progress entry. */
+const ACTIVITY_ENTRY_MAX_LENGTH = 1000;
 
 export const ActivityStatusSchema = z.enum([
   'in_progress',
@@ -20,14 +25,22 @@ export const ActivityStatusSchema = z.enum([
 ]);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
+/** When an activity runs by itself, and why its last run was refused. */
+const ActivityTimeSchema = TrackerTaskSummarySchema.pick({
+  nextRunAt: true,
+  paused: true,
+  lastRefusal: true,
+}).extend({ when: TrackerWhenSchema });
+export type ActivityTime = z.infer<typeof ActivityTimeSchema>;
+
 /** A row of the list. */
 export const ActivitySummarySchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   /** The status shown: the stored one, or `needs_decision` while a card is open in the linked work. */
   status: ActivityStatusSchema,
-  /** The next run of a linked schedule while no linked agent works or waits for the user; `null` otherwise. */
-  scheduledAt: z.iso.datetime().nullable(),
+  /** `null` — it does not run by itself. */
+  time: ActivityTimeSchema.nullable(),
   /** Its time is the time of the activity's last change. */
   lastEntry: z.object({ text: z.string(), at: z.iso.datetime() }),
 });
@@ -45,7 +58,6 @@ export const ActivityLinkKindSchema = z.enum([
   'agent',
   'document',
   'task',
-  'schedule',
 ]);
 export type ActivityLinkKind = z.infer<typeof ActivityLinkKindSchema>;
 
@@ -93,28 +105,46 @@ export type ActivityErrorCode = z.infer<typeof ActivityErrorCodeSchema>;
 /** The assistant's tool that starts, updates and deletes its activities. */
 export const MANAGE_ACTIVITY_TOOL = 'manage_activity';
 
-const TitleSchema = TrackerTaskCreateBodySchema.shape.title;
-const TextSchema = z.string().trim().min(1).max(ACTIVITY_TEXT_MAX_LENGTH);
+const EntrySchema = z.string().trim().min(1).max(ACTIVITY_ENTRY_MAX_LENGTH);
 const LinksSchema = z.array(z.string()).optional();
+
+/** When the platform sends the goal into the conversation by itself. */
+const timeFields = {
+  rule: TrackerWhenSchema.shape.rule
+    .nullable()
+    .optional()
+    .describe(
+      'When the goal comes into this conversation by itself as a message; null removes the time',
+    ),
+  endDate: TrackerWhenSchema.shape.endDate
+    .optional()
+    .describe('The last day of the runs; null: no end'),
+  timeZone: TrackerWhenSchema.shape.timeZone
+    .optional()
+    .describe('IANA time zone; only when the user named one'),
+};
 
 /** One call of `manage_activity`, by its action. */
 export const ActivityCallSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('start'),
-    title: TitleSchema,
-    goal: TextSchema,
-    entry: TextSchema,
+    title: TrackerTitleSchema,
+    goal: ChatTextSchema,
+    entry: EntrySchema,
     status: ActivityStatusSchema.optional(),
     links: LinksSchema,
+    ...timeFields,
   }),
   z.object({
     action: z.literal('update'),
     activity: z.string(),
-    entry: TextSchema,
-    title: TitleSchema.optional(),
-    goal: TextSchema.optional(),
+    entry: EntrySchema,
+    title: TrackerTitleSchema.optional(),
+    goal: ChatTextSchema.optional(),
     status: ActivityStatusSchema.optional(),
     links: LinksSchema,
+    ...timeFields,
+    paused: z.boolean().optional(),
   }),
   z.object({ action: z.literal('delete'), activity: z.string() }),
 ]);
@@ -130,19 +160,24 @@ export const ActivityToolArgsSchema = z
       .describe(
         'update and delete: the address of the activity, /chat/{id}?activity={id}',
       ),
-    title: TitleSchema.optional().describe('Required for start'),
-    goal: TextSchema.optional().describe(
-      'Required for start: what the user wants to have in the end',
+    title: TrackerTitleSchema.optional().describe('Required for start'),
+    goal: ChatTextSchema.optional().describe(
+      'Required for start: what the user wants to have in the end; with a rule, what to do each time',
     ),
-    entry: TextSchema.optional().describe(
+    entry: EntrySchema.optional().describe(
       'Required for start and update: what happened, for the user to read',
     ),
     status: ActivityStatusSchema.optional().describe(
       'The new status; without it start gives in_progress and update keeps the status',
     ),
     links: LinksSchema.describe(
-      'What the entry is about: the address or the id of a conversation, an agent, a task or a schedule, the address or the number of a document',
+      'What the entry is about: the address or the id of a conversation, an agent or a task, the address or the number of a document',
     ),
+    ...timeFields,
+    paused: z
+      .boolean()
+      .optional()
+      .describe('update: true stops the runs of its time, false resumes them'),
   })
   .superRefine(heldToCall(ActivityCallSchema));
 export type ActivityToolArgs = z.infer<typeof ActivityToolArgsSchema>;

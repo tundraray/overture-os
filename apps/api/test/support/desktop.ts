@@ -1,24 +1,26 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+
 import {
+  DesktopAuthorizationSchema,
+  DesktopCommandSchema,
+  DesktopExchangeBodySchema,
   type CliAnswer,
   type CliRequest,
   type CliTurn,
   type CliTurnEvents,
-  DesktopAuthorizationSchema,
   type DesktopAuthorizeBody,
   type DesktopCommand,
   type DesktopCommandResult,
-  DesktopCommandSchema,
   type DesktopExchangeBody,
-  DesktopExchangeBodySchema,
   type ProjectFolderAction,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import type { App } from 'supertest/types.js';
-import { type ChatApi, chatApi, expectBody } from './api';
-import { apiRequest, type Session, sessionCookieOf } from './session';
+
+import { chatApi, expectBody, type ChatApi } from './api';
+import { apiRequest, sessionCookieOf, type Session } from './session';
 import { openEvents, type SseStream } from './sseClient';
 
 /** The desktop app of a user as the server meets it: its sign-in and the stream it takes commands from. */

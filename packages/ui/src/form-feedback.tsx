@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
 import { CircleX, Info } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 export function FormError({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);

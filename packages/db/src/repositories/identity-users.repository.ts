@@ -1,7 +1,10 @@
-import type { UserStatus } from '@overture-os/contracts';
 import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+
+import type { UserStatus } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers } from '../schema';
+
 import { containsPattern } from './contains-pattern';
 import {
   IS_ADMIN,
@@ -59,7 +62,7 @@ export interface UserPageQuery {
 
 /**
  * Drizzle queries of `identity_users`. The id is always the database's `gen_random_uuid()`
- * (ADR-0012, Invariant 3).
+ * (Invariant 3).
  */
 export class IdentityUsersRepository {
   constructor(private readonly db: Db) {}
@@ -83,7 +86,7 @@ export class IdentityUsersRepository {
   }
 
   /**
-   * The user of a provider sign-in (AC-04.1, AC-04.2): the one with this normalized email, or a new
+   * The user of a provider sign-in: the one with this normalized email, or a new
    * one without roles (JIT). The name from the ID token replaces the stored one when the token has it;
    * the status, roles, login and password stay as they are.
    */
@@ -122,7 +125,7 @@ export class IdentityUsersRepository {
     return row?.id;
   }
 
-  /** The user's personal instruction (agent-guidance KD-4); `undefined` for an unknown user. */
+  /** The user's personal instruction; `undefined` for an unknown user. */
   async instructions(userId: string): Promise<string | undefined> {
     const [row] = await this.db.client
       .select({ instructions: identityUsers.instructions })
@@ -145,7 +148,7 @@ export class IdentityUsersRepository {
     return row;
   }
 
-  /** What the turn context block of the user's steps shows (turn-context KD-1); `undefined` for an unknown one. */
+  /** What the turn context block of the user's steps shows; `undefined` for an unknown one. */
   async turnProfile(
     userId: string,
   ): Promise<{ name: string; timeZone: string | null } | undefined> {
@@ -158,7 +161,7 @@ export class IdentityUsersRepository {
 
   /**
    * The user's admin, training and plugin rights now, by the rule of the session; `undefined` for an unknown one
-   * (trainer-continue design-server.md, KD-1: a revival checks its starter's current roles).
+   * (a revival checks its starter's current roles).
    */
   async rights(userId: string): Promise<
     | {

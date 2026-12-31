@@ -1,7 +1,10 @@
 import { join } from 'node:path';
 import { app, BrowserWindow } from 'electron';
+
 import { consoleSink, createLogger } from '@overture-os/common';
+
 import { build } from '../../package.json';
+
 import { registerBridge } from './bridge';
 import { createDesktop } from './desktop';
 import { openWindowAccess, windowPage } from './window-access';

@@ -5,7 +5,7 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "strictPropertyInitialization": false,
-    // The libraries of target ES2023 plus `Temporal`, which Node 26 has built in: the due-time rule of schedules.
+    // The libraries of target ES2023 plus `Temporal`, which Node 26 has built in: the due-time rule of tasks.
     "lib": [
       "ES2023",
       "DOM",

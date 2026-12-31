@@ -3,16 +3,16 @@ import {
   MODEL_DESCRIPTION_MAX_LENGTH,
   MODEL_NAME_MAX_LENGTH,
   ModelIdSchema,
-  type ModelReasoningLevel,
   ModelReasoningLevelSchema,
   NEW_CHAT_MODEL_FIELDS,
   priceRecord,
-  type ProviderModel,
   TokenCountSchema,
+  type ModelReasoningLevel,
+  type ProviderModel,
 } from '@overture-os/contracts';
 
 /**
- * Reading a provider's model list, one reader per kind (model-catalogue KD-2, DD «Как адаптер читает список каждого
+ * Reading a provider's model list, one reader per kind (DD «Как адаптер читает список каждого
  * вида»). The answer is foreign data: only known fields of the right type are taken, a value not reported is `null`
  * and a mark not reported keeps the default of a model added by hand.
  */

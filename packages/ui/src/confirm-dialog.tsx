@@ -1,6 +1,9 @@
 'use client';
 
-import { Button } from './button';
+import { LoaderCircle } from 'lucide-react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,9 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from './alert-dialog';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { LoaderCircle } from 'lucide-react';
-import { useTranslations } from 'use-intl';
+import { Button } from './button';
 
 export type ConfirmDialogProps = {
   open: boolean;

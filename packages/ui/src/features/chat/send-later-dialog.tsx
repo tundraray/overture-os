@@ -1,39 +1,43 @@
 'use client';
+
+import { useAui } from '@assistant-ui/react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { LoaderCircleIcon } from 'lucide-react';
-import { useAui } from '@assistant-ui/react';
+
 import { screenOf, type FeedStore, type SeedTarget } from '@overture-os/client';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { useFeed } from './feed/feed-context';
-import { seatTools, takeSeat } from './feed/use-feed-runtime';
+
 import { Button } from '../../button';
+import { delayRefusedText, isSendAtPassed } from '../../delayed-errors';
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from '../../dialog';
-import { cn } from '../../utils';
 import { formatComingTime, formatListTime } from '../../formats';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { OnceFields } from '../../once-fields';
-import { delayRefusedText, isSendAtPassed } from '../../delayed-errors';
 import {
-  defaultOnce,
-  utcOffset,
   customTerm,
+  defaultOnce,
   isoWithOffset,
   presetTerms,
+  utcOffset,
   type PresetKey,
 } from '../../send-later-terms';
+import { cn } from '../../utils';
+
+import { useFeed } from './feed/feed-context';
+import { seatTools, takeSeat } from './feed/use-feed-runtime';
 
 type SendLaterDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The conversation whose field the message comes from. */
   target: SeedTarget;
-  /** The message field: focus returns there however the dialog closes (UXRD Accessibility «Фокус»). */
+  /** The message field: focus returns there however the dialog closes. */
   finalFocus: () => HTMLElement | null;
 };
 
@@ -89,7 +93,7 @@ function SendLaterBody({
   const seat = { composerSeed, target };
   const t = useTranslations('chat');
   const tFormats = useTranslations('formats');
-  const tErrors = useTranslations('schedules.errors');
+  const tErrors = useTranslations('tracker.timeErrors');
   const format = useFormatter();
   const [now] = useState(() => new Date());
   const [once, setOnce] = useState(() => defaultOnce(now));

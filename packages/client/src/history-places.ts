@@ -1,4 +1,5 @@
 import type { ThreadPlaceRequest } from '@overture-os/contracts';
+
 import type { ListPlaces, PlacedSection } from './history-groups';
 
 /** The failure notices of the conversation's place and the sections, one per action. */

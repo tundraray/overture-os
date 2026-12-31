@@ -1,12 +1,13 @@
 import type { AgentNode, HistoryEntry } from '@overture-os/contracts';
+
 export type LaunchReport = Pick<
   Extract<HistoryEntry, { kind: 'child_report' }>['content'],
   'agentId' | 'text' | 'toolCalls' | 'durationMs'
 > & { createdAt: string };
 
 /**
- * What the subagent block reads from a launch call: the agents it started, in launch order (KD-4), and the last
- * reports of those of them whose report the feed holds (KD-5).
+ * What the subagent block reads from a launch call: the agents it started, in launch order, and the last
+ * reports of those of them whose report the feed holds.
  */
 export type LaunchData = {
   agentIds: readonly string[];

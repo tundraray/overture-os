@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
+
 import type { ProjectPreferences } from '@overture-os/contracts';
+
 import {
   createSidebarStore,
   sidebarSettingsOf,

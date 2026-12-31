@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+
 import type { SelectedText } from './text-menus';
 
 /** The attribute of a marked phrase with the comment's id. */

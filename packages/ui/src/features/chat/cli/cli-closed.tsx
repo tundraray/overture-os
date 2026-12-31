@@ -3,12 +3,15 @@
 import { useCallback, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { CliClosedReason, CliExecutor } from '@overture-os/contracts';
+
 import { cliOf, LIBRARY_PATH, recordPath } from '@overture-os/client';
+import type { CliClosedReason, CliExecutor } from '@overture-os/contracts';
+
+import { useShellServices } from '../../../lib/shell/shell-services';
 import { LINK_CLASS } from '../../../markdown-classes';
 import { ShellLink } from '../../../shell-link';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import { useFeedSelector } from '../feed/feed-context';
+
 import { CliInterrupt } from './cli-interrupt';
 import { useCli } from './use-cli';
 

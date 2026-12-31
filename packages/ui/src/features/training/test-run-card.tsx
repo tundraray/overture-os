@@ -1,16 +1,18 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { FlaskConical } from 'lucide-react';
-import type { TrainingStatus } from '@overture-os/contracts';
+import { useTranslations } from 'use-intl';
+
 import type { TestRunCardPartData } from '@overture-os/client';
+import type { TrainingStatus } from '@overture-os/contracts';
+
 import { trainingStatusKey } from '../../agent-status';
+import { useTaskSubject } from '../../lib/shell/chat-tasks';
 import { CompactCard, type OpenCard } from '../chat/cards/compact-card';
 import { useFeedSelector } from '../chat/feed/feed-context';
-import { useTaskSubject } from '../../lib/shell/chat-tasks';
 
 /**
- * The test run in the feed (compact-card.md, «Проверка, обучение»; CT-06, MC-14): the trainer's work on the agent from
+ * The test run in the feed (compact-card.md, «Проверка, обучение»): the trainer's work on the agent from
  * the view's `training.run` — the chat's that started the run, or its trainer's page. While it runs the line names the
  * step; then it gives the last judged round of the card. «Открыть» opens the conversation's one tab «Test».
  */
@@ -30,13 +32,13 @@ export function TestRunCompact({
   );
   if (run === null) return null;
   // Only the last card follows the run; an earlier one keeps its rounds' result.
-  const status: TrainingStatus = !data.last
-    ? 'done'
-    : run.phase === 'working'
+  const status: TrainingStatus = data.last
+    ? run.phase === 'working'
       ? 'running'
       : run.phase === 'ended'
         ? run.status
-        : 'done';
+        : 'done'
+    : 'done';
   const name = run.agent?.name ?? '';
   const [fixRound] = data.rounds;
   const title =
@@ -51,7 +53,7 @@ export function TestRunCompact({
     ? run.step === null
       ? tAgents('trainingStatus.running')
       : t('now', { task: taskSubject(run.step) })
-    : judged === undefined || judged.passed === null || judged.total === null
+    : judged?.passed == null || judged.total === null
       ? tAgents(`trainingStatus.${trainingStatusKey(status, run.capped)}`)
       : judged.number === 1
         ? t('firstRound', { passed: judged.passed, total: judged.total })

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   chainCountsOf,
   chainDurationOf,
   goingStepOf,
   turnEndOf,
 } from '../../../activity-summary';
+
 import { stepsFirst, turnPathOf } from './turn-chain';
 
 const call = (artifact: Record<string, unknown>, toolName = 'search') => ({
@@ -25,14 +27,13 @@ const line = (name: string, data: Record<string, unknown> = {}) => ({
   data,
 });
 
-// chat-aui-model DD §KD-2: which group of the turn's message each part joins.
 describe('turnPathOf', () => {
   it.each([
     ['reasoning', { type: 'reasoning' }, false, 'steps+reasoning'],
     ['intermediate text', { type: 'text', intermediate: true }, false, 'none'],
     ['general call row', call({}), false, 'steps'],
     ['call its record draws as a card', call({}), true, 'none'],
-    // chat-aui-model FR-10, FR-12: the approval gate decides whether a call waits under the chain or stands in it.
+    // the approval gate decides whether a call waits under the chain or stands in it.
     [
       'waiting call',
       {
@@ -104,7 +105,6 @@ describe('turnPathOf', () => {
   });
 });
 
-// UXRD TL-02, MC-1; run-activity.md «Готово», «С ошибками»: what the chain's summary counts.
 describe('chainCountsOf', () => {
   it.each([
     [
@@ -134,7 +134,7 @@ describe('chainCountsOf', () => {
       { calls: 0, failed: 0, steps: 3, thoughtOnly: false },
     ],
     [
-      'a call and its results are one step (KD-2)',
+      'a call and its results are one step',
       [call({}), { type: 'file' }, line('document')],
       { calls: 1, failed: 0, steps: 1, thoughtOnly: false },
     ],
@@ -148,7 +148,6 @@ describe('chainCountsOf', () => {
   });
 });
 
-// UXRD TL-02, DD §KD-6: the chain's «Worked» time is the same live and after a reload, which loses the reasoning's time.
 describe('chainDurationOf', () => {
   const timed = (startedAt: number, completedAt: number) => ({
     ...call({}),
@@ -185,7 +184,7 @@ describe('chainDurationOf', () => {
   });
 });
 
-// UXRD TL-02, MC-1: the step the going summary names; agents are none of its steps.
+// the step the going summary names; agents are none of its steps.
 describe('goingStepOf', () => {
   const running = call({ state: 'sending', outcome: null }, 'read_page');
   const waiting = call(

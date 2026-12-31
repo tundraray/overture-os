@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { CursorTimeSchema, decodeCursor } from '../../common/opaque-cursor';
-import { isUuid } from '../../common/is-uuid';
+
 import { httpError } from '../../common/api-error';
+import { isUuid } from '../../common/is-uuid';
+import { CursorTimeSchema, decodeCursor } from '../../common/opaque-cursor';
 
 /**
  * Position of the last thread of a page: the time the page is ordered by in ms — `updatedAt` in the list, the archive

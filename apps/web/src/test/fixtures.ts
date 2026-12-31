@@ -5,19 +5,21 @@ import {
   AppearanceSettingsSchema,
   CopyResultSchema,
   DeepAgentRunViewSchema,
+  DelegationViewSchema,
+  FileSettingsSchema,
   GrantSchema,
   McpServerSummarySchema,
   McpServerViewSchema,
   ModelDefaultsSchema,
-  RunOriginSchema,
   ProviderSummarySchema,
   ProviderViewSchema,
   RecordDetailSchema,
   RoleDetailSchema,
   RoleSummarySchema,
-  FileSettingsSchema,
   RunningAgentsSettingsSchema,
+  RunOriginSchema,
   SelfLearningSettingsSchema,
+  SessionTaskViewSchema,
   SignInSettingsSchema,
   ToolResultSettingsSchema,
   type AdminUserDetail,
@@ -29,6 +31,8 @@ import {
   type CopyResult,
   type DeepAgentContent,
   type DeepAgentRunView,
+  type DelegationView,
+  type FileSettings,
   type Grant,
   type McpServerSummary,
   type McpServerView,
@@ -41,25 +45,21 @@ import {
   type RecordSummary,
   type RoleDetail,
   type RoleSummary,
-  type RunOrigin,
-  type SessionTaskView,
-  SessionTaskViewSchema,
-  type DelegationView,
-  DelegationViewSchema,
-  type FileSettings,
   type RunningAgentsSettings,
+  type RunOrigin,
   type SelfLearningSettings,
+  type SessionTaskView,
   type SignInSettings,
   type ThreadSummary,
   type ToolResultSettings,
 } from '@overture-os/contracts';
 import {
-  FIXTURE_TIME,
   agentContent,
-  fixtureId,
-  historyEntry,
   conversationView,
   deepAgentContent,
+  FIXTURE_TIME,
+  fixtureId,
+  historyEntry,
   recordSummary,
 } from '@overture-os/contracts/testing';
 
@@ -326,12 +326,12 @@ export function selfLearningSettings(): SelfLearningSettings {
   });
 }
 
-/** GET /api/admin/settings/running-agents: the fresh install's four, never set (turn-context AC-06.5). */
+/** GET /api/admin/settings/running-agents: the fresh install's four, never set. */
 export function runningAgentsSettings(): RunningAgentsSettings {
   return RunningAgentsSettingsSchema.parse({ perUser: 4, updatedAt: null });
 }
 
-/** GET /api/admin/files: the fresh install's 20 MB, never set (conversation-files AC-07.3). */
+/** GET /api/admin/files: the fresh install's 20 MB, never set. */
 export function fileSettings(): FileSettings {
   return FileSettingsSchema.parse({ maxFileMb: 20, updatedAt: null });
 }

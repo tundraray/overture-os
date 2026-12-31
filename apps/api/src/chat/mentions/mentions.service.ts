@@ -1,27 +1,26 @@
-import { documentNumber } from '../../common/document-number';
 import { Inject, Injectable } from '@nestjs/common';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type AgentHistoryEntry,
+  assistantNameOf,
   ConversationFiles,
-  ViewOperations,
   ConversationOperations,
   toRootSession,
-  assistantNameOf,
+  ViewOperations,
+  type AgentHistoryEntry,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
   ASSISTANT_TASK_TYPE,
-  type FileSummary,
+  distinctMentionRefs,
   HISTORY_PAGE_SIZE,
   MEGABYTE,
   MENTION_OPTIONS_MAX,
+  mentionedRootOf,
+  type FileSummary,
   type Mention,
   type MentionOptionsQuery,
   type MentionOptionsResponse,
   type MentionRef,
-  distinctMentionRefs,
-  mentionedRootOf,
-  TrackerTaskStatusSchema,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -30,8 +29,11 @@ import {
   TrackerTasksRepository,
 } from '@overture-os/db';
 
+import { documentNumber } from '../../common/document-number';
 import { ASSISTANT_NAMES } from '../../i18n/texts';
-import { lastTaskComments, taskText } from '../task-text';
+import { TaskReader } from '../../tracker/task-reader';
+import { stateOf } from '../../tracker/tracker-view';
+
 import { conversationSnapshot } from './mention-rules';
 import { storedSnapshot } from './stored-snapshot';
 
@@ -48,9 +50,9 @@ export interface MentionSnapshots {
 }
 
 /**
- * The snapshots of a message's mentions (composer-context KD-1, KD-2): each read only after the owner check — a
+ * The snapshots of a message's mentions: each read only after the owner check — a
  * conversation is the owner's live root, a document is in the tree of such a root, a task is the owner's own.
- * Another's, a deleted and a missing one are alike: a mention without a title or a snapshot (AC-01.7, NFR-01). It
+ * Another's, a deleted and a missing one are alike: a mention without a title or a snapshot. It
  * opens no transaction: the send's joins its writes.
  */
 @Injectable()
@@ -67,6 +69,7 @@ export class MentionsService {
     private readonly documents: DocumentsRepository,
     @Inject(TrackerTasksRepository)
     private readonly trackerTasks: TrackerTasksRepository,
+    private readonly taskReader: TaskReader,
     private readonly users: IdentityUsersRepository,
     @Inject(ConversationFiles) private readonly files: ConversationFiles,
     @Inject(LOGGER) logger: Logger,
@@ -76,7 +79,7 @@ export class MentionsService {
 
   /**
    * The mentions of the references in their order: a snapshot of at most `MENTION_INLINE_MAX_CHARS` in the entry, a
-   * longer one written as the owner's conversation file named by UXRD MC-5 (DC-1, DC-2).
+   * longer one written as the owner's conversation file.
    */
   async snapshots(
     ownerId: string,
@@ -108,7 +111,7 @@ export class MentionsService {
         text: file === undefined ? mentioned.text : null,
         fileId: file?.id ?? null,
       });
-      // The snapshot's text never goes to the log (Security Considerations).
+      // The snapshot's text never goes to the log.
       this.logger.info('mention snapshot', {
         ownerId,
         ref,
@@ -120,8 +123,8 @@ export class MentionsService {
   }
 
   /**
-   * The mention options of the owner (DC-6): his live conversations but `threadId`, the documents of their trees and
-   * his tasks of any status, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
+   * The mention options of the owner: his live conversations but `threadId`, the documents of their trees and
+   * his tasks, whose title contains `q` (all of them without it), at most `MENTION_OPTIONS_MAX` a
    * group, recently changed first. The assistant's conversation is found by the assistant's name.
    */
   async options(
@@ -171,16 +174,16 @@ export class MentionsService {
         threadTitle: row.rootTitle || null,
         updatedAt: row.updatedAt.toISOString(),
       })),
-      tasks: tasks.map((row) => ({
-        id: row.id,
-        title: row.title,
-        status: TrackerTaskStatusSchema.parse(row.status),
-        updatedAt: row.updatedAt.toISOString(),
+      tasks: (await this.taskReader.read(tasks, ownerId)).map((reading) => ({
+        id: reading.row.task.id,
+        title: reading.row.task.title,
+        state: stateOf(reading),
+        updatedAt: reading.row.task.updatedAt.toISOString(),
       })),
     };
   }
 
-  /** The references among these the owner cannot open now, each once (DC-5). */
+  /** The references among these the owner cannot open now, each once. */
   async unavailable(
     ownerId: string,
     refs: readonly MentionRef[],
@@ -286,29 +289,14 @@ export class MentionsService {
     ownerId: string,
     taskId: string,
   ): Promise<Mentioned | undefined> {
-    const row = await this.trackerTasks.findOwned(taskId, ownerId);
+    const row = await this.trackerTasks.findListed(taskId, ownerId);
     if (row === undefined) return undefined;
-    const parent =
-      row.parentId === null
-        ? undefined
-        : await this.trackerTasks.findOwned(row.parentId, ownerId);
-    const subtasks = await this.trackerTasks.subtasks(taskId, ownerId);
-    const events = await this.trackerTasks.events(taskId);
-    const links = await this.trackerTasks.links([taskId]);
+    const [reading] = await this.taskReader.read([row], ownerId);
+    if (reading === undefined) throw new Error(`Task ${taskId} was not read`);
+    const { title, instruction } = row.task;
     return {
-      title: row.title,
-      text: taskText({
-        language: 'en',
-        title: row.title,
-        description: row.description,
-        status: row.status,
-        priority: row.priority,
-        dueDate: row.dueDate,
-        labels: row.labels,
-        parent: parent ?? null,
-        subtasks: subtasks.map((subtask) => subtask.task),
-        comments: lastTaskComments(events, links),
-      }),
+      title,
+      text: `Title: ${title}\nState: ${stateOf(reading)}\nInstruction:\n${instruction}`,
     };
   }
 }

@@ -1,26 +1,91 @@
 {
   // The one oxlint setup of the repository; every workspace `.oxlintrc.json` extends it. The import
-  // bans are the rules a package follows (docs/code-system/README.md, Layer Map; ADR-0004). A
+  // bans are the rules a package follows (docs/code-system/README.md). A
   // workspace with other layer rules restates the whole `no-restricted-imports` list: oxlint
   // replaces the options of a rule, it does not merge them. `env` is not inherited through `extends`,
   // so each workspace states its own.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
+  "jsPlugins": ["./oxlint-rules.mjs"],
   "rules": {
     "typescript/no-floating-promises": "error",
+    // Readable code: one plain way to write each thing, and no nesting deeper than three levels.
+    "overture/no-logging-loop": "error",
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "max-depth": ["error", 3],
+    "no-else-return": "error",
+    "no-multi-assign": "error",
+    "no-param-reassign": "error",
+    "no-unneeded-ternary": "error",
+    "no-useless-computed-key": "error",
+    "no-useless-concat": "error",
+    "no-useless-rename": "error",
+    "no-var": "error",
+    "object-shorthand": "error",
+    "operator-assignment": "error",
+    "prefer-const": "error",
+    "prefer-exponentiation-operator": "error",
+    "prefer-object-spread": "error",
+    "prefer-rest-params": "error",
+    "prefer-template": "error",
+    "arrow-body-style": "error",
+    "default-case-last": "error",
+    "yoda": "error",
+    "unicorn/explicit-length-check": "error",
+    "unicorn/no-array-for-each": "error",
+    "unicorn/no-lonely-if": "error",
+    "unicorn/no-negated-condition": "error",
+    "unicorn/no-static-only-class": "error",
+    "unicorn/no-typeof-undefined": "error",
+    "unicorn/no-unreadable-iife": "error",
+    "unicorn/no-useless-promise-resolve-reject": "error",
+    "unicorn/no-useless-switch-case": "error",
+    "unicorn/prefer-array-find": "error",
+    "unicorn/prefer-array-flat": "error",
+    "unicorn/prefer-array-flat-map": "error",
+    "unicorn/prefer-array-index-of": "error",
+    "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-at": "error",
+    "unicorn/prefer-date-now": "error",
+    "unicorn/prefer-default-parameters": "error",
+    "unicorn/prefer-includes": "error",
+    "unicorn/prefer-logical-operator-over-ternary": "error",
+    "unicorn/prefer-negative-index": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/prefer-number-properties": "error",
+    "unicorn/prefer-optional-catch-binding": "error",
+    "unicorn/prefer-string-replace-all": "error",
+    "unicorn/prefer-string-slice": "error",
+    "unicorn/throw-new-error": "error",
+    "typescript/array-type": "error",
+    "typescript/no-inferrable-types": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-type-arguments": "error",
+    "typescript/prefer-find": "error",
+    "typescript/prefer-for-of": "error",
+    "typescript/prefer-includes": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/prefer-string-starts-ends-with": "error",
+    "typescript/return-await": "error",
+    "import/no-cycle": ["error", { "ignoreTypes": true }],
+    "import/first": "error",
+    "import/newline-after-import": "error",
+    "import/no-duplicates": "error",
     "no-restricted-imports": [
       "error",
       {
         "patterns": [
           {
             "group": ["@sentry/*", "@sentry/**"],
-            "message": "ADR-0004: packages log through the logger of @overture-os/common; Sentry stays in the applications."
+            "message": "packages log through the logger of @overture-os/common; Sentry stays in the applications."
           },
           {
             "group": ["@mastra/*", "@mastra/**"],
-            "message": "ADR-0004: Mastra is declared by packages/agents only."
+            "message": "Mastra is declared by packages/agents only."
           },
           {
             "group": ["@overture-os/*/**", "!@overture-os/*/testing"],
-            "message": "ADR-0004: a package is imported only through its single entry `.` (or `./testing`)."
+            "message": "a package is imported only through its single entry `.` (or `./testing`)."
           }
         ]
       }

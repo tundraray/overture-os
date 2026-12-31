@@ -1,18 +1,23 @@
+import { z } from 'zod';
+
 import {
   AGENTS_CLI_PERMISSION_CONFIRMATION,
   AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_QUESTION_CONFIRMATION,
-  type CliAnswer,
   CliPermissionSchema,
   CliPlanSchema,
+  type CliAnswer,
   type CliRequest,
 } from '@overture-os/contracts';
 import { isFinished, type StepContext, type Task } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { agentOwner } from '../agent/agent-state';
-import { askTellingParent } from '../agent/step/wait-notice';
-import { ConfirmationResolutionSchema, isQuestion } from '../session/task-tree';
+import { askTellingParent } from '../agent';
+import {
+  agentOwner,
+  ConfirmationResolutionSchema,
+  isQuestion,
+} from '../session';
+
 import type { RunningCli } from './attached-turn';
 import type { CliAgent } from './cli-agent';
 import type { OpenCliCalls } from './cli-entries';

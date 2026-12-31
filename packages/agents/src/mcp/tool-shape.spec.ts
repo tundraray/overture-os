@@ -1,10 +1,6 @@
 import { storedMcpTools } from './mcp-tool';
 import { mcpToolDescription, TOOL_SHAPE_LIMIT } from './tool-shape';
 
-// tool-output-shapes design-core.md UC-1, UC-2: AC-02.1, AC-02.2, AC-03.1 (the rule), AC-03.2 (before the
-// refresh), DC-1 (the server's description unchanged, an empty line, the block), DC-2 (the same schema gives
-// the same text), DC-3 (the block within the limit, cut at the end of a field).
-
 const SERVER_DESCRIPTION = 'Searches tickets.';
 const HEADER = 'Result structure (structuredContent):';
 const TRUNCATED = '(result structure truncated)';
@@ -83,7 +79,7 @@ const RECURSIVE = {
   },
 };
 
-describe('builds the model description of an MCP tool from its stored shape (AC-02.1, AC-02.2, AC-03.1, AC-03.2, DC-1..3)', () => {
+describe('builds the model description of an MCP tool from its stored shape', () => {
   it.each([
     [
       'a nested object with an array of objects and a nullable field',
@@ -183,9 +179,9 @@ describe('builds the model description of an MCP tool from its stored shape (AC-
   ])('%s', (_case, item, expected) => {
     const description = descriptionOf(item);
     expect(description).toBe(expected);
-    // DC-2: the same stored schema gives the same text on every read.
+    // the same stored schema gives the same text on every read.
     expect(descriptionOf(item)).toBe(description);
-    // DC-3: the block — everything after the server's description — stays within the limit.
+    // the block — everything after the server's description — stays within the limit.
     expect(description.length - SERVER_DESCRIPTION.length).toBeLessThanOrEqual(
       TOOL_SHAPE_LIMIT + 2,
     );

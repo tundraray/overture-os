@@ -9,8 +9,7 @@
     "fromAgentUnnamed": "From agent",
     "report": "Report",
     "brief": "Brief",
-    "schedule": "On the schedule “<link>{name}</link>”",
-    "scheduleManual": "On the schedule “<link>{name}</link>” · manual run"
+    "task": "From task “<link>{title}</link>”"
   },
   "copy": "Copy",
   "aside": {
@@ -34,7 +33,7 @@
     },
     "conversationNote": "Conversation · {time}",
     "documentNote": "Document · {conversation}",
-    "taskNote": "Task · {status}",
+    "taskNote": "Task · {state}",
     "searching": "Searching…",
     "nothingFound": "Nothing found",
     "loadFailed": "Couldn't load conversations, documents and tasks",
@@ -219,9 +218,6 @@
     "commands": {
       "label": "Commands",
       "none": "No commands found",
-      "schedule": "Schedule",
-      "scheduleHint": "The agent does the task by itself at the set time",
-      "scheduleText": "Schedule: ",
       "compact": "Compact context",
       "compactHint": "Compact the conversation history for the model"
     },

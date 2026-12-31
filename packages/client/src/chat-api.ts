@@ -1,6 +1,3 @@
-import { agentApi } from './agent-api';
-import { apiRequest, historyQuery } from './api-request';
-import { documentApi } from './document-api';
 import {
   AgentNodeSchema,
   ArchiveResponseSchema,
@@ -8,21 +5,19 @@ import {
   ConversationSearchResponseSchema,
   ConversationViewSchema,
   DecisionResponseSchema,
-  ThreadFilesResponseSchema,
-  type ToolPair,
-  type ThreadFilesResponse,
+  DelayedMessageSchema,
   InterruptResponseSchema,
+  MentionOptionsResponseSchema,
   ModelChoiceSchema,
   MyModelsSchema,
   PromptHistoryResponseSchema,
-  ThreadOutlineResponseSchema,
-  ThreadForksResponseSchema,
-  MentionOptionsResponseSchema,
-  DelayedMessageSchema,
-  SendDelayedResponseSchema,
   SectionSchema,
+  SendDelayedResponseSchema,
   SendMessageResponseSchema,
+  ThreadFilesResponseSchema,
+  ThreadForksResponseSchema,
   ThreadListResponseSchema,
+  ThreadOutlineResponseSchema,
   ThreadSummarySchema,
   type AgentNode,
   type ArchiveResponse,
@@ -31,38 +26,44 @@ import {
   type ConversationView,
   type DecisionRequest,
   type DecisionResponse,
+  type DelayedMessage,
+  type DelayMessageRequest,
   type ForkRequest,
   type HistoryQuery,
   type InterruptResponse,
   type MarkSeenRequest,
+  type MentionOptionsQuery,
+  type MentionOptionsResponse,
+  type MentionRef,
   type ModelChoice,
   type MyModels,
   type NotificationLevel,
-  type RenameThreadRequest,
-  type PromptHistoryResponse,
-  type ThreadOutlineResponse,
-  type ThreadForksResponse,
   type PromptHistoryQuery,
-  type MentionOptionsQuery,
-  type MentionOptionsResponse,
-  type DelayMessageRequest,
-  type DelayedMessage,
-  type SendDelayedResponse,
-  type MentionRef,
+  type PromptHistoryResponse,
+  type RenameThreadRequest,
   type Screen,
-  type ToolChoice,
   type Section,
   type SectionNameRequest,
   type SectionOrderRequest,
+  type SendDelayedResponse,
   type SendMessageResponse,
   type SendThreadMessageRequest,
   type ThreadArchivedRequest,
+  type ThreadFilesResponse,
+  type ThreadForksResponse,
   type ThreadListQuery,
   type ThreadListResponse,
   type ThreadNotificationLevelRequest,
+  type ThreadOutlineResponse,
   type ThreadPlaceRequest,
   type ThreadSummary,
+  type ToolChoice,
+  type ToolPair,
 } from '@overture-os/contracts';
+
+import { agentApi } from './agent-api';
+import { apiRequest, historyQuery } from './api-request';
+import { documentApi } from './document-api';
 
 /** The address of a file's bytes: its download, and the `<img>` of a picture. */
 export const fileContentUrl = (fileId: string): string =>
@@ -203,7 +204,7 @@ export const chatApi = {
       schema: ThreadOutlineResponseSchema,
     }),
 
-  /** 202 without a body: the root compacts its history (context-compaction Flow 4); 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
+  /** 202 without a body: the root compacts its history; 409 `COMPACT_NOT_AVAILABLE`, 404 `THREAD_NOT_FOUND`. */
   compactThread: (threadId: string): Promise<void> =>
     apiRequest({
       path: `${threadRoute(threadId)}/compact`,
@@ -378,7 +379,7 @@ export const chatApi = {
   deleteSection: (sectionId: string): Promise<void> =>
     apiRequest({ path: sectionRoute(sectionId), method: 'DELETE' }),
 
-  /** 204: the user's sections stand in this order; the whole list goes in one request (owner-ordered-list.md). */
+  /** 204: the user's sections stand in this order; the whole list goes in one request. */
   orderSections: async (sectionIds: readonly string[]): Promise<void> => {
     const body: SectionOrderRequest = { sectionIds: [...sectionIds] };
     await apiRequest({ path: '/api/sections/order', method: 'PUT', body });

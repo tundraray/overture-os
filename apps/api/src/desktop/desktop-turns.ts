@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import type {
   CliAttachment,
   CliAttachmentEnd,
@@ -8,16 +10,17 @@ import type {
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  type CliAnswer,
-  type CliAnswerResult,
   CliAnswerResultSchema,
-  type CliTurnEventsResponse,
   CliTurnEventsSchema,
   CliTurnResultSchema,
+  type CliAnswer,
+  type CliAnswerResult,
+  type CliTurnEventsResponse,
 } from '@overture-os/contracts';
 import { ConversationsRepository } from '@overture-os/db';
-import { z } from 'zod';
+
 import { httpError } from '../common/api-error';
+
 import { DesktopChannels, type CommandEnd } from './desktop-channels';
 
 /** How long the app may take to hand an answer to its CLI. */

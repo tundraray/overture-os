@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
-  ProtocolError,
   isInitializeRequest,
+  ProtocolError,
   ProtocolErrorCode,
   ResourceNotFoundError,
   Server,
@@ -8,10 +11,8 @@ import {
   type CallToolResult,
   type RequestId,
 } from '@modelcontextprotocol/server';
-import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
+
 import { backOfficeOf } from './backoffice';
 import { canonicalJson } from './canonical-json';
 import { createLogDataset, LOG_SERVICES, type LogDataset } from './dataset';
@@ -28,12 +29,12 @@ import { searchOrdersTool } from './tools/search-orders';
 import { searchTicketsTool } from './tools/search-tickets';
 import { suggestMeetingSlotsTool } from './tools/suggest-meeting-slots';
 import {
-  MCP_APP_MIME_TYPE,
-  TICKET_CARD_HTML,
-  TICKET_CARD_URI,
   closeTicketTool,
   getTicketTool,
+  MCP_APP_MIME_TYPE,
   showTicketCardTool,
+  TICKET_CARD_HTML,
+  TICKET_CARD_URI,
 } from './tools/ticket-card';
 import { trackerTickets } from './tracker';
 import type { DatasetVersion } from './versions';

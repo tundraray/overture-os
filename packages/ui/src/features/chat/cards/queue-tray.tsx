@@ -1,13 +1,13 @@
 'use client';
 
+import { ArrowDownIcon, InfoIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
-import { ArrowDownIcon, InfoIcon } from 'lucide-react';
+
 import type { Tray, TrayEntry } from '@overture-os/client';
-import { cn } from '../../../utils';
+import { LanguageSchema } from '@overture-os/contracts';
+
 import { agentDescription } from '../../../builtin-name';
-import { AssistantSource } from '../thread/source-caption';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   entryText,
@@ -15,14 +15,16 @@ import {
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
 } from '../../../message-tray';
+import { cn } from '../../../utils';
+import { AssistantSource } from '../thread/source-caption';
 
 const countUser = (entries: readonly TrayEntry[]): number =>
   entries.filter((e) => e.source === 'user').length;
 
 /**
- * Speaks MC-21 once per new message of the user, through the shell's only polite region. The count
- * (not the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent,
- * entries present at mount (a reload) and deliveries are not announced.
+ * Announces a queued message once per new message of the user, through the shell's only polite region. The count (not
+ * the ids) decides: an optimistic entry swapped for its queued copy keeps the count and stays silent, entries present
+ * at mount (a reload) and deliveries are not announced.
  */
 function useAnnounceNewEntries(entries: readonly TrayEntry[]): void {
   const { announcer } = useShellServices();
@@ -40,13 +42,13 @@ export type QueueTrayProps = {
   tray: Tray;
   /** "To the request": opens the earliest card of the waiting stack; null while the stack is empty. */
   onToRequest: (() => void) | null;
-  /** Below 768 px with a waiting stack the tray folds into its heading line (message-queue.md, «Свёрнут»). */
+  /** Below 768 px with a waiting stack the tray folds into its heading line. */
   folded: boolean;
 };
 
 /**
- * The queue tray above the composer (message-queue.md, UXRD CV-04, MC-21): what was accepted and the
- * agent or the chat has not received yet. An empty tray renders nothing and takes no space.
+ * The queue tray above the composer: what was accepted and the agent or the chat has not received yet. An empty tray
+ * renders nothing and takes no space.
  */
 export function QueueTray({ tray, onToRequest, folded }: QueueTrayProps) {
   const { entries, blocked } = tray;

@@ -1,21 +1,7 @@
-// tool-result-reading / core Integration Tests - work plan: docs/features/tool-result-reading/core/20261120-feature-tool-result-reading-core.md (Phase 3; requirements R-1..R-4 in its Snapshot, no Design Doc)
-// Test type: Integration (in-process `RuntimeModule` + `createAgents` over real Postgres, real MCP fixture process, scripted model), in the style of `code-execution.int.e2e-spec.ts`.
-// Tests are written with their phase and run once, at the end of the part (Phase 5; project rule "Tests only at the end").
-//
-// Environment: the harness of test/support (`agentsHarness.ts`); the model is the scripted double, which records the input of every call (the assertion surface for
-// "the next model call sees X"); the stored results are read from `tool_results` through the harness's pool; the settings row is read, never changed.
-// The secret is a value of the fixture's answer the process remembers (`rememberSecret`) before any agent call, as the provider registry does with a key.
-//
-// Proven elsewhere (not repeated here):
-// - unit, packages/agents/src/tools/results/large-result.spec.ts: the wrapper wording, the preview cut, the line split, page and search arithmetic, the error cut (R-1..R-3 rules)
-// - code-execution.int.e2e-spec.ts INT-1 row A: `readResult` through the wrapper's callId and the second page from code; INT-3 row C: `readResult` of a foreign session or owner
-//
-// Requirement -> proving test:
-// - R-1, R-3 (the model gets the wrapper, not the body; a short result whole), R-2 (pages join into the stored text), R-4 (`readResult` gives the
-//   whole value), secrets: INT-1
-// - R-2 isolation (another session's and another owner's callId read as a missing one): INT-2
-
 import { Buffer } from 'node:buffer';
+import { eq } from 'drizzle-orm';
+import { beforeAll, describe, expect, it } from 'vitest';
+
 import type { AgentHistoryEntry, AgentTurnMessage } from '@overture-os/agents';
 import {
   createScriptedModel,
@@ -24,29 +10,29 @@ import {
 import { rememberSecret } from '@overture-os/common';
 import { parseSettingsValue } from '@overture-os/contracts';
 import {
-  toolResults,
   createDatabase,
   settings as settingsTable,
+  toolResults,
 } from '@overture-os/db';
+import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
 import {
   createFixtureFiles,
   FIXTURE_SHARED_TOKEN,
   startFixtureProcess,
 } from '@overture-os/mcp-fixture';
-import { eq } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+
 import { McpClient } from '../src/mcp/mcp-client';
 import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
+
 import {
-  type AgentsHarness,
   createAgentsHarness,
   historyLines,
   historyOf,
   testRecord,
   toolOutputOf,
   waitForTaskStatus,
+  type AgentsHarness,
 } from './support/agentsHarness';
-import { databaseUrl, newUser, waitFor } from '@overture-os/db/testing';
 import {
   ONE_RECORD,
   runCode,
@@ -68,7 +54,6 @@ const REDACTED = '[redacted]';
 /** The answer of a reading tool to a callId that is missing or not the caller's. */
 const NOT_FOUND = RESULT_NOT_FOUND;
 
-/** The search of INT-1, in a case the fixture's data does not use: the search ignores case. */
 const PATTERN = 'Payment-API';
 
 /** The settings row, read once before the tests. */
@@ -242,7 +227,6 @@ function searchCall(callId: string, pattern: string) {
   return { tool: 'search_tool_result', args: { callId, pattern } };
 }
 
-/** The script of INT-1's `run_code`: the stored value by callId, its record count and the first record's trace. */
 function valueScript(callId: string): string {
   return [
     `const value = await readResult(${JSON.stringify(callId)});`,
@@ -256,7 +240,7 @@ beforeAll(async () => {
   expected = await prepare();
 }, TEST_TIMEOUT_MS);
 
-describe('INT-1: a large result - the wrapper, the pages, the search, readResult, the mask', () => {
+describe('a large result - the wrapper, the pages, the search, readResult, the mask', () => {
   // R-1: "A successful MCP call result longer than the threshold is stored whole in `tool_results`; the model gets a wrapper: ... the size, the `callId` for reading, a preview of the beginning ..."
   // R-2: "`read_tool_result` - a page of the stored result by lines ... with the banner 'partial view ...; do not answer from this page alone'. `search_tool_result` - the lines with a substring and their numbers, with a limit."
   // R-4: "`readResult(callId)` in `run_code` gives the full value without a limit from the same table ... a `tool_results` row is still given to each successful and empty direct MCP call"
@@ -266,7 +250,7 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
   // Catches: the body reaching the model input; a short result wrapped or not stored; a line lost or repeated at a page seam; a page past the token bound;
   //   `readResult` getting a cut value; a known secret reaching the model, a page, the search, the store or the log; a reading tool's answer stored as a result
   it(
-    'INT-1: R-1 the model gets the wrapper, reads every page, searches and reads the value, and no known secret gets through',
+    'R-1 the model gets the wrapper, reads every page, searches and reads the value, and no known secret gets through',
     async () => {
       // Given: a user whose agent reads the payment logs; the scripted model follows the stored result to its end
       const ownerId = await newUser();
@@ -413,13 +397,13 @@ describe('INT-1: a large result - the wrapper, the pages, the search, readResult
   );
 });
 
-describe("INT-2: a callId that is not the caller's reads as a missing one", () => {
+describe("a callId that is not the caller's reads as a missing one", () => {
   // R-2: "Both check the session and the owner, as `findForRun`: a foreign result cannot be told from one that does not exist."
   // Behavior: user A's first agent stores a large result; A's second agent and user B's agent read and search it by its callId and by an invented one
   //   -> all four answers of each agent are the same `tool_error` "result not found"
   // Catches: another session's or another user's stored result readable by its callId; an answer that differs between "foreign" and "missing" and so confirms the id
   it(
-    'INT-2: R-2 read_tool_result and search_tool_result answer a foreign session, a foreign owner and an invented callId alike',
+    'R-2 read_tool_result and search_tool_result answer a foreign session, a foreign owner and an invented callId alike',
     async () => {
       // Given: A's first agent read the window directly, so its large result is stored under its callId
       const userA = await newUser();

@@ -1,5 +1,7 @@
 import { HttpException } from '@nestjs/common';
+
 import type { ProviderType } from '@overture-os/contracts';
+
 import {
   isComplete,
   parseProviderType,
@@ -47,7 +49,7 @@ async function failureOf(
   }
 }
 
-// AC-03.5, DC-6: settings by type, the unknown type, and an oidc issuer that fails discovery is never stored.
+// settings by type, the unknown type, and an oidc issuer that fails discovery is never stored.
 describe('provider options by type: completeness, unknown_type and the three PROVIDER_CHECK_FAILED reasons', () => {
   it.each([
     {

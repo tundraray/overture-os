@@ -1,11 +1,12 @@
+import { eq, sql } from 'drizzle-orm';
+
 import {
-  type AppContent,
   AppContentSchema,
   PluginContentSchema,
   PluginKeySchema,
   SkillContentSchema,
+  type AppContent,
 } from '@overture-os/contracts';
-import { eq, sql } from 'drizzle-orm';
 
 import type { Database } from './database';
 import { agents, agentVersions } from './schema';

@@ -4,7 +4,7 @@ export type QuotePiece = { quote: boolean; text: string };
 const QUOTE_MARK = '> ';
 
 /**
- * A user's text split into runs of quoted and plain lines (composer-context KD-4, UXRD SQ-04). A line is quoted
+ * A user's text split into runs of quoted and plain lines. A line is quoted
  * only when it starts with «> ». Next to a quote, a text run loses its leading and trailing empty lines — the quote
  * block's own spacing stands there; every other line break stays.
  */
@@ -24,7 +24,7 @@ export function quotePieces(text: string): QuotePiece[] {
       quote,
       text: quote
         ? lines.join('\n')
-        : lines.join('\n').replace(/^\n+|\n+$/g, ''),
+        : lines.join('\n').replaceAll(/^\n+|\n+$/g, ''),
     }))
     .filter((piece) => piece.quote || piece.text !== '');
 }

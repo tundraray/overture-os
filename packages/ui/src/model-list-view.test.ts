@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { modelListView, type ModelListRow } from './model-list-view';
 
 const row = (
@@ -53,9 +54,6 @@ function shown(view: ReturnType<typeof modelListView>): Shown {
   return { mode: view.mode, pinned: view.pinned !== null, lines };
 }
 
-// model-catalogue AC-18.4, NFR-03, model-list.md («Порядок», «Поиск»): eight rows are read by eye, from the ninth the
-// list searches and groups by the provider in the id; the pinned row neither counts nor filters; the search folds case
-// and yo, and matches the name or the id.
 describe('modelListView', () => {
   it.each<[string, Parameters<typeof modelListView>[0], Shown]>([
     [

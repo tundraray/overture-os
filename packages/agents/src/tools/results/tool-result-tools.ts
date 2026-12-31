@@ -1,20 +1,12 @@
-import type {
-  ToolResultsRepository,
-  SettingsRepository,
-} from '@overture-os/db';
-import type { TaskControl } from '@overture-os/runtime';
 import { z } from 'zod';
 
-import { descendantOf } from '../../session/task-tree';
+import type {
+  SettingsRepository,
+  ToolResultsRepository,
+} from '@overture-os/db';
+import type { TaskControl } from '@overture-os/runtime';
 
-import {
-  PageArgsShape,
-  pageAnswer,
-  readPage,
-  RESULT_NOT_FOUND,
-  searchOf,
-  readToolResultSettings,
-} from './large-result';
+import { descendantOf } from '../../session';
 import {
   done,
   type OutsideAgentTool,
@@ -22,7 +14,16 @@ import {
   type ToolRunResult,
 } from '../tool';
 
-/** `agentId` of both tools (descendant-history KD-2): whose history holds the call; absent — the caller's own. */
+import {
+  pageAnswer,
+  PageArgsShape,
+  readPage,
+  readToolResultSettings,
+  RESULT_NOT_FOUND,
+  searchOf,
+} from './large-result';
+
+/** `agentId` of both tools: whose history holds the call; absent — the caller's own. */
 const AgentIdArgSchema = z
   .string()
   .min(1)
@@ -75,7 +76,7 @@ export interface ToolResultToolsDeps {
   readonly toolResultRows: ToolResultsRepository;
   /** The key `tool_result_settings`, read on every call. */
   readonly settingsRows: Pick<SettingsRepository, 'read'>;
-  /** The caller's task tree: an `agentId` is read only when it is the caller's descendant (descendant-history KD-5). */
+  /** The caller's task tree: an `agentId` is read only when it is the caller's descendant. */
   readonly tasks: Pick<TaskControl, 'listTree'>;
 }
 
@@ -83,7 +84,7 @@ export interface ToolResultToolsDeps {
  * `read_tool_result` and `search_tool_result` (tool-result-reading R-2): in every session, without a grant.
  * Both read only through `ToolResultsRepository.findForRun` with the caller's session and owner, so a result of another
  * session or owner answers exactly as a missing one. With `agentId` they read the session of that descendant of the
- * caller instead (descendant-history KD-2); any other agent answers as a missing result (KD-5). Their own answers are never stored: only the direct MCP
+ * caller instead; any other agent answers as a missing result. Their own answers are never stored: only the direct MCP
  * path of the runner stores a result.
  */
 export function createToolResultTools(
@@ -101,9 +102,9 @@ export function createToolResultTools(
   ): Promise<string | undefined> {
     if (agentId === undefined) return caller.agentId;
     const tree = await tasks.listTree(caller.rootId, caller.ownerId);
-    return descendantOf(tree, caller.agentId, agentId) !== undefined
-      ? agentId
-      : undefined;
+    return descendantOf(tree, caller.agentId, agentId) === undefined
+      ? undefined
+      : agentId;
   }
 
   /** The stored text of a call of the caller or of its descendant `agentId`. */

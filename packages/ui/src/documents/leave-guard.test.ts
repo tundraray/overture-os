@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   createLeaveGuard,
   SCREEN_EDIT,
@@ -20,13 +21,11 @@ const PLAN_KEY = 'document:1';
 const NOTES_KEY = 'document:2';
 
 /** Each row drives a fresh guard and returns the answer of its question. */
-const cases: Array<
-  [
-    title: string,
-    run: (guard: LeaveGuard) => Promise<boolean>,
-    expected: Outcome,
-  ]
-> = [
+const cases: [
+  title: string,
+  run: (guard: LeaveGuard) => Promise<boolean>,
+  expected: Outcome,
+][] = [
   [
     'screen key, nothing held: leaves without a question',
     (guard) => guard.confirmLeave(),
@@ -107,7 +106,6 @@ const cases: Array<
   ],
 ];
 
-// custom-agents KD-4, document-coediting KD-2, DC-3: a question about one tab never asks about or releases another's edit.
 describe('leaveGuard', () => {
   it.each(cases)('%s', async (_title, run, expected) => {
     const guard = createLeaveGuard();

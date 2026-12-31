@@ -1,21 +1,23 @@
-import { MemoryVersionKindSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
-  type AnyPgColumn,
   check,
   integer,
   primaryKey,
   text,
   timestamp,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+
+import { MemoryVersionKindSchema } from '@overture-os/contracts';
+
 import { app } from './app';
 import { externalText, isOneOf, literal } from './helpers';
 import { identityUsers } from './identity-users';
 import { memories } from './memories';
 
 /**
- * An immutable version of a memory record (memory-hygiene KD-1): rows are never updated, and go only with their
+ * An immutable version of a memory record: rows are never updated, and go only with their
  * record by cascade. Numbers run from 1 without gaps; the record's current version has the greatest one.
  */
 export const memoryVersions = app.table(
@@ -31,7 +33,7 @@ export const memoryVersions = app.table(
     changedAt: timestamp('changed_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
-    /** The person who made it (a revert); null — the agent made it (KD-6). */
+    /** The person who made it (a revert); null — the agent made it. */
     authorId: uuid('author_id').references(() => identityUsers.id, {
       onDelete: 'set null',
     }),

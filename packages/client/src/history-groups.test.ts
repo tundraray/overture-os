@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { adjacentThread } from './adjacent-thread';
 import {
   groupThreads,
@@ -55,7 +56,7 @@ function shape(
   entries: readonly ThreadListEntry[],
   now: Date,
   places: ListPlaces = NO_PLACES,
-): Array<[string, string[]]> {
+): [string, string[]][] {
   return groupThreads(entries, places, now).map((group) => [
     titleOf(group),
     group.entries.map((e) => e.id),
@@ -112,7 +113,7 @@ describe('groupThreads', () => {
     it.each<{
       readonly name: string;
       readonly entries: readonly ThreadListEntry[];
-      readonly expected: Array<[string, string[]]>;
+      readonly expected: [string, string[]][];
     }>([
       {
         name: 'an empty list yields no groups',
@@ -143,7 +144,7 @@ describe('groupThreads — pinned and sections', () => {
     readonly name: string;
     readonly entries: readonly ThreadListEntry[];
     readonly places: ListPlaces;
-    readonly expected: Array<[string, string[]]>;
+    readonly expected: [string, string[]][];
   }>([
     {
       name: 'two pinned follow the store order, not activity, and leave the date groups',

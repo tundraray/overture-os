@@ -1,9 +1,11 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import type { TrainingView } from '@overture-os/contracts';
-import { bestText } from './round-text';
+
 import type { RecommendationReason, RoundSummary } from './round-summary';
+import { bestText } from './round-text';
 import { useQuality, useUsdAmount } from './training-parts';
 
 const TEXT = 'text-foreground text-ui break-words';

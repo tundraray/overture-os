@@ -1,6 +1,6 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
+import { useAui } from '@assistant-ui/react';
 import {
   createContext,
   useContext,
@@ -10,26 +10,26 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useAui } from '@assistant-ui/react';
+
 import {
-  groupThreads,
-  describeApiError,
-  isChatRoute,
-  parseShellRoute,
-  startThread,
   adjacentThread,
+  describeApiError,
+  groupThreads,
+  isChatRoute,
   isConversationShown,
   isProjectShown,
   listEntriesOf,
+  parseShellRoute,
+  startThread,
 } from '@overture-os/client';
-import { isMobileViewport } from '../../sidebar';
-import { ModelSearchAnnouncer } from '../../model-list';
+import { threadPath } from '@overture-os/contracts';
+
+import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { openConversationFind } from '../../conversation-find';
 import { leaveThenGo } from '../../documents/leave-guard';
-import { selectedPillElement } from '../../workspace-panel';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { focusAfterNewChat, focusShellTarget } from '../../focus';
-import { isFinePointer } from '../../use-media-query';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { mainItemOf } from '../../lib/shell/main-thread';
 import {
   ShellActionsContext,
   type ShellActions,
@@ -38,11 +38,14 @@ import {
   ShellServicesContext,
   type ShellServices,
 } from '../../lib/shell/shell-services';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { mainItemOf } from '../../lib/shell/main-thread';
+import { ModelSearchAnnouncer } from '../../model-list';
+import { isMobileViewport } from '../../sidebar';
+import { isFinePointer } from '../../use-media-query';
+import { selectedPillElement } from '../../workspace-panel';
+
 import { ThreadImportInput } from './history/import-thread';
 
-/** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour (KD-6). */
+/** The shell's window open over the screen: the command palette, "Keyboard shortcuts" or the tour. */
 export type ShellDialog = 'palette' | 'shortcuts' | 'tour' | null;
 
 const ShellDialogContext = createContext<ShellDialog>(null);
@@ -63,7 +66,7 @@ export function ShellActionsProvider({
   const pathname = useAppPath();
   const aui = useAui();
   const initialPathname = useRef(pathname);
-  // "New chat" away from `/` focuses once the route has reached `/` (UXRD 7.4).
+  // "New chat" away from `/` focuses once the route has reached `/`.
   const focusOnRoot = useRef(false);
   const [dialog, setDialog] = useState<ShellDialog>(null);
   // Mounted with the shell, not in the sidebar: the drawer below 768 px is unmounted while closed.
@@ -142,7 +145,7 @@ export function ShellActionsProvider({
         };
         let next = neighbour();
         if (next?.kind === 'load-more') {
-          // A failed page is logged by the runtime and shown by the list (SB-10); the key then does nothing.
+          // A failed page is logged by the runtime and shown by the list; the key then does nothing.
           await aui.threads.loadMore();
           next = neighbour();
         }
@@ -156,7 +159,7 @@ export function ShellActionsProvider({
       selectAdjacentTab: (step) => {
         if (!chatShown()) return;
         services.panel.selectAdjacent(step);
-        // The pill's visible name, read once it is drawn — a hidden panel mounts first (MC-16).
+        // The pill's visible name, read once it is drawn — a hidden panel mounts first.
         requestAnimationFrame(() => {
           const name = selectedPillElement()?.textContent?.trim();
           if (name)

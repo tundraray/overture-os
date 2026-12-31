@@ -4,6 +4,7 @@ import type { FilesRepository, SettingsRepository } from '@overture-os/db';
 import type { History, NewHistoryEntry } from '../session/history';
 import type { HistoryEntry } from '../session/history-entries';
 import type { Sessions } from '../session/sessions';
+
 import { ConversationFiles } from './conversation-files';
 
 const file = (id: string, name: string): FileSummary => ({
@@ -25,7 +26,6 @@ function message(files: FileSummary[]): NewHistoryEntry {
     content: {
       text: 'look',
       tools: [],
-      schedule: null,
       sentAt: null,
       files,
       mentions: [],

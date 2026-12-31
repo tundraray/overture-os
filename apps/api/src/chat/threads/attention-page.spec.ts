@@ -1,4 +1,5 @@
 import type { ConversationState, ThreadListItem } from '@overture-os/contracts';
+
 import {
   attentionPage,
   decodeAttentionCursor,
@@ -61,7 +62,7 @@ const MIXED = [
   item(9, 'new_answer', 10),
 ];
 
-// attention-push AC-10.4, AC-10.6, DC-3: groups in order, newest event first in a group, every row once across the
+// groups in order, newest event first in a group, every row once across the
 // pages, and the counts over the whole selection whatever the page size.
 describe('the notification centre page', () => {
   it.each<{ name: string; size: number; pages: number[][] }>([

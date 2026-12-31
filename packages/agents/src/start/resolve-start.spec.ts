@@ -5,36 +5,24 @@ import type {
   ModelPrice,
 } from '@overture-os/contracts';
 
-import { type AuditRecord, OwnerDisabledError } from '../access-gate';
+import type { RunStart } from '../session/run-start';
+import { OwnerDisabledError, type AuditRecord } from '../shared/access-gate';
 import {
-  type AccessGateDoubleOptions,
   createAccessGateDouble,
   createLibraryDouble,
   createProviderRegistryDouble,
+  type AccessGateDoubleOptions,
   type LibraryDouble,
 } from '../testing';
+
 import {
   auditStartRefusal,
-  type NamedStartRequest,
-  type NamedStartResolution,
   resolveNamedStart,
   resolveStart,
+  type NamedStartRequest,
+  type NamedStartResolution,
   type StartSource,
 } from './resolve-start';
-import type { RunStart } from './run-definition';
-
-// DC-3, DC-4, DC-5, AC-14.1, AC-14.3, AC-14.4 (rule): every kind of start takes its own source — only the
-// built-in and by-id starts ask the library, on behalf of the starter and not the author; a record that is
-// missing, hidden from the starter or of another kind is `record_unavailable`; the run's model is checked by
-// the access gate — out of the catalogue `model_not_connected`, without the right `model_not_allowed` with
-// its id and an audit record; a spent quota does not stop the start.
-// data-model design-agents.md DC-19 (KD-3, R19): the model is the version's, else the caller's, else — only at
-// the root — the system one, else `model_not_configured`; DC-20: a model inherited from the caller is checked
-// like any other, its refusal audited once. DC-24, DC-27 (KD-5, rule): a name starts the agent of the asked kind
-// the starter sees, else a temporary agent — the default agent of that kind under the call's name — for an
-// invisible and a missing name alike; never the chat; the name of a visible agent of the other kind is
-// `other_kind`. The chip of the message a call answers (rule): the name of the chip starts the chosen record, not
-// the winner of the name; another name, or a record the starter does not see, leaves the name rule to decide.
 
 const HAIKU = 'anthropic/claude-haiku-5-5';
 const SONNET = 'anthropic/claude-sonnet-5-5';
@@ -307,7 +295,7 @@ describe('resolveStart', () => {
       resolved: (ids) => [ids.agent],
     },
     {
-      // DC-19: the parent's model, not the system one.
+      // the parent's model, not the system one.
       case: 'a child whose agent has no model takes the caller’s model',
       source: (ids) => ({
         kind: 'record',
@@ -320,7 +308,7 @@ describe('resolveStart', () => {
       resolved: (ids) => [ids.noModel],
     },
     {
-      // DC-20: the inherited model is checked for the starter, and its refusal is audited once.
+      // the inherited model is checked for the starter, and its refusal is audited once.
       case: 'an inherited model the starter may not use is refused with the model',
       source: (ids) => ({
         kind: 'record',
@@ -402,7 +390,7 @@ describe('resolveStart', () => {
       agent: (ids) => ids.agent,
     },
     {
-      // DC-24: an agent the author sees and the starter does not is not told apart from a missing one.
+      // an agent the author sees and the starter does not is not told apart from a missing one.
       case: 'a name the starter does not see starts a temporary general-purpose under that name',
       source: () => ({ name: "Anna's draft", kind: 'agent' }),
       callerModel: SONNET,
@@ -435,7 +423,7 @@ describe('resolveStart', () => {
       agent: (ids) => ids.defaultDeepAgent,
     },
     {
-      // DC-27: start_agent with a deep agent's name starts nothing.
+      // start_agent with a deep agent's name starts nothing.
       case: 'the name of a deep agent the starter sees, asked as an agent, is of the other kind',
       source: () => ({ name: 'Deep research', kind: 'agent' }),
       callerModel: HAIKU,

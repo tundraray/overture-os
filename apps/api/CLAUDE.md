@@ -25,8 +25,10 @@ The HTTP API on NestJS and the composition point of the backend: `AppModule` wir
 - `pnpm --filter api test`
 - `pnpm --filter api build`
 - `pnpm --filter api test:e2e` and `test:verify` — CI only, not run locally; these configs migrate the database in `DATABASE_URL` as soon as they load; point them only at a test database.
+- A module that implements a port for `AgentsModule` does not import it: the routes that need the services of `agents` live in a second module (`AccessModule` and `AccessAdminModule`).
+- A group of settings an administrator edits is one key of the `settings` table: its schema in `packages/contracts/src/settings.ts`, its default row in a migration. It is written only through `SettingsService` and read again at every use, with no cache.
+- A secret an administrator enters is never returned: the answer only says that it is set, a save without the field keeps the stored one, and the code that receives or reads it calls `rememberSecret`.
 
 ## More
 
-- [docs/code-system/packages/api.md](../../docs/code-system/packages/api.md)
-- [auth-boundary.md](../../docs/code-system/patterns/auth-boundary.md), [port-module-split.md](../../docs/code-system/patterns/port-module-split.md), [keyed-settings.md](../../docs/code-system/patterns/keyed-settings.md)
+- [Code system](../../docs/code-system/README.md): [auth-boundary.md](../../docs/code-system/patterns/auth-boundary.md), [due-row-pass.md](../../docs/code-system/patterns/due-row-pass.md), [tool-declaration.md](../../docs/code-system/patterns/tool-declaration.md)

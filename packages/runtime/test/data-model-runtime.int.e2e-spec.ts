@@ -1,18 +1,6 @@
-// data-model / runtime integration - Design Doc: docs/features/data-model/design-runtime.md (KD-3, KD-5, KD-7; Test Strategy UC-2, UC-3, UC-4, UC-5)
-// Test type: Integration (in-process runtime of the package + real Postgres).
-// Harness and isolation as in agent-platform-runtime.int.e2e-spec.ts: a unique owner and unique task types per test, no truncate.
-//
-// UC-2 → DC-38, DC-39 (engine): a step's `effects.ask` makes a `runtime.question` child in
-//   `waiting(human)` awaited by the asker; `TaskControl.answer` completes it once and wakes the asker through `child_finished`;
-//   a message to the question answers as for a missing task; an answer after a stop of the asker changes nothing.
-// UC-3 → DC-42, DC-34: a failed task stops its unfinished descendants in the transaction of its end (one `finished_at`),
-//   their steps in this process are cut off, its parent gets `child_finished` with the reason and the text.
-// Review I-1: a savepoint of a commit that rolls back (`effects.savepoint`) drops what it did through the effects.
-// Review I-2: a failed step takes its messages with it, so a `revive` among them does not requeue the task into the same
-//   failure; a new message still revives it.
-// UC-4 → DC-43: a task end hook runs once on each end; a hook that throws rolls back only its own writes and is logged.
-// UC-5 → DC-45: a stop of the parent takes the rows top-down, the end of a child bottom-up (its row, then the parent's
-//   for `child_finished`); Postgres rolls one of them back with `40P01`, and the engine repeats it.
+import { sql } from 'drizzle-orm';
+import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { CHILD_FINISHED_KIND } from '@overture-os/contracts';
 import { newUser, waitFor } from '@overture-os/db/testing';
@@ -24,9 +12,7 @@ import {
   type TaskEndHookInput,
   type TaskHandler,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   childRowsOf,
   closeRuntimeDb,
@@ -40,8 +26,8 @@ import {
   DEAF_SIGNAL,
   HANDLER_ROWS_TABLE,
   scriptedHandler,
-  type StepView,
   uniqueType,
+  type StepView,
 } from './support/testHandlers';
 
 const TEST_TIMEOUT_MS = 180_000;
@@ -60,7 +46,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   afterAll(closeRuntimeDb);
 
   it(
-    'UC-5: a parent stop racing a child end, 50 times in a row: each pair ends without an error, the tree is stopped, each child leaves one child_finished in the parent queue',
+    'a parent stop racing a child end, 50 times in a row: each pair ends without an error, the tree is stopped, each child leaves one child_finished in the parent queue',
     async () => {
       const parentType = uniqueType('uc5-parent');
       const childType = uniqueType('uc5-child');
@@ -158,7 +144,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    'UC-3: a task with two running children and a grandchild fails: the three are stopped in the transaction of its end, their steps are cut off, its parent gets child_finished with the reason and the text',
+    'a task with two running children and a grandchild fails: the three are stopped in the transaction of its end, their steps are cut off, its parent gets child_finished with the reason and the text',
     async () => {
       const rootType = uniqueType('uc3-root');
       const failingType = uniqueType('uc3-failing');
@@ -319,7 +305,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    "UC-4: a task end hook runs once on each completed, failed and stopped end; the end whose hook throws still commits, the hook's write rolls back and its failure is logged",
+    "a task end hook runs once on each completed, failed and stopped end; the end whose hook throws still commits, the hook's write rolls back and its failure is logged",
     async () => {
       const completingType = uniqueType('uc4-completing');
       const failingType = uniqueType('uc4-failing');
@@ -431,7 +417,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
   );
 
   it(
-    "UC-2: a question waits for its owner's answer, is answered once, wakes the asker with the answer, refuses messages, and takes no answer after a stop of the asker",
+    "a question waits for its owner's answer, is answered once, wakes the asker with the answer, refuses messages, and takes no answer after a stop of the asker",
     async () => {
       // Given: a handler whose first step asks a question and whose later steps wait
       const askerType = uniqueType('uc2-asker');
@@ -474,7 +460,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
         const [question, ...more] = await askedBy(askerId, ownerId);
         expect(more).toEqual([]);
 
-        // Then (DC-38): the question is a child in waiting(human), awaited by the asker's new step
+        // Then: the question is a child in waiting(human), awaited by the asker's new step
         expect(question).toMatchObject({
           parentId: askerId,
           status: 'waiting',
@@ -515,7 +501,7 @@ describe('data-model / runtime - integration (in-process runtime + real Postgres
           approved: false,
         });
 
-        // Then (DC-39): answered once; the question keeps the first answer; the asker's next step
+        // Then: answered once; the question keeps the first answer; the asker's next step
         // gets it in the question's child_finished
         expect([first, second]).toEqual(['answered', 'already_answered']);
         expect(await harness.tasks.get(question.taskId, ownerId)).toMatchObject(

@@ -1,24 +1,26 @@
 'use client';
 
-import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+
 import type { ThemeId } from '@overture-os/contracts';
-import { useResource } from '@/hooks/use-resource';
+import {
+  DataTable,
+  describeRefusal,
+  isThemeId,
+  PageHeader,
+  resourceTableState,
+  ThemePicker,
+  useAdminTitles,
+  useShellServices,
+  type ThemeChoice,
+} from '@overture-os/ui';
+
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 import { logger } from '@/lib/logger';
 import { chooseTheme } from '@/lib/theme';
-import {
-  describeRefusal,
-  DataTable,
-  resourceTableState,
-  useShellServices,
-  PageHeader,
-  isThemeId,
-  ThemePicker,
-  type ThemeChoice,
-  useAdminTitles,
-} from '@overture-os/ui';
 
 const LOG_EVENT = 'admin: appearance settings';
 

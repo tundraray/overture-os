@@ -5,19 +5,19 @@ import {
 } from '@overture-os/contracts';
 import type { StepContext } from '@overture-os/runtime';
 
-import { descriptionLine } from '../../start/chat-listing';
-import type { HistoryEntry, StateSection } from '../../session/history-entries';
+import type { HistoryEntry, StateSection } from '../../session';
 import {
+  descriptionLine,
   pinnedSkills,
   type RecordHeader,
   type SkippedPin,
-} from '../../start/record-library';
-import { skillReading } from '../../tools/read-skill';
-import type { BaseAgent } from '../base-agent';
+} from '../../start';
+import { skillReading } from '../../tools';
 import type { SessionHistory } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { skillKey } from '../rules/request-start';
 
-/** The skills a step loads, read in one `skills` call (plugins design-skills.md, KD-4, KD-5). */
+/** The skills a step loads, read in one `skills` call. */
 export interface StepSkills {
   /** The version's preloaded skills the step keeps, in the version's order: a section of the state each. */
   readonly preloaded: readonly SkillVersion[];
@@ -83,7 +83,7 @@ export async function stepSkills(
 }
 
 /**
- * The sections of the preloaded skills (plugins design-skills.md, KD-4; step-prompt-block.md): one a skill of
+ * The sections of the preloaded skills: one a skill of
  * `stepSkills`, as `read_skill` reads it under a line with its name, in the order of the version's pairs. A skill is an
  * instruction, so it goes without the data envelope. A pair the step left out is named in the log with its reason;
  * the run goes on. The log carries ids and lengths, never the texts.

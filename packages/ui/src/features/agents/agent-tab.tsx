@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { AgentChat, type AgentView } from './agent-chat';
-import { AgentTabHeader } from './agent-header';
-import { TabClosed } from '../../tab-state';
-import { TabError } from '../../panel-read';
-import { useFeedRetry, useFeedSelector } from '../chat/feed/feed-context';
+
 import { BesideTabContext, useBesideOpener } from '../../lib/shell/beside-tab';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { TabError } from '../../panel-read';
+import { TabClosed } from '../../tab-state';
 import { AgentFeedProvider } from '../chat/feed/agent-feed-provider';
+import { useFeedRetry, useFeedSelector } from '../chat/feed/feed-context';
+
+import { AgentChat, type AgentView } from './agent-chat';
+import { AgentTabHeader } from './agent-header';
 
 type AgentTabProps = {
   /** The name the row that opened the tab showed, until the agent is read. */

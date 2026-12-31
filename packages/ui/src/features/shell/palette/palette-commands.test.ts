@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { uiMessages } from '../../../translations';
+
 import {
   commandKey,
   filterGroups,
@@ -35,7 +36,7 @@ const IN_CONVERSATION: PaletteContext = {
   admin: false,
 };
 
-// AC-10.5, AC-10.6: the palette's groups follow where it was opened. Red when a user sees the admin sections,
+// the palette's groups follow where it was opened. Red when a user sees the admin sections,
 // the conversation's commands stand without a conversation, or an archived one offers pin and section.
 describe('paletteGroups — the commands of where the palette was opened', () => {
   it.each<{
@@ -68,7 +69,7 @@ describe('paletteGroups — the commands of where the palette was opened', () =>
       absent: ['pin', 'collapse-list', 'open-panel', 'view:files'],
     },
     {
-      // context-compaction AC-07.1, AC-07.2: red when "Compact context" stands without `compactable`.
+      // red when "Compact context" stands without `compactable`.
       name: 'a conversation the view calls compactable offers "Compact context"',
       context: {
         ...IN_CONVERSATION,
@@ -153,7 +154,7 @@ describe('filterGroups — the commands whose name holds the typed text', () => 
     readonly name: string;
     readonly query: string;
     readonly names: typeof uiMessages.en.shell;
-    readonly expected: Array<[string, string[]]>;
+    readonly expected: [string, string[]][];
   }>([
     {
       name: 'upper case finds a lower-case name',

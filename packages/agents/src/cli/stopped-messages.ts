@@ -1,9 +1,9 @@
 import {
-  type MentionRef,
   mentionRefOf,
+  SendRefusalSchema,
+  type MentionRef,
   type MessageContext,
   type Screen,
-  SendRefusalSchema,
 } from '@overture-os/contracts';
 import type {
   DelayedMessagesRepository,
@@ -11,9 +11,8 @@ import type {
 } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
 
-import type { BaseAgent } from '../agent/base-agent';
-import { entriesOf, userMessageOf } from '../agent/step/deliver';
-import { signalConversation } from '../session/conversation-signal';
+import { entriesOf, userMessageOf, type BaseAgent } from '../agent';
+import { signalConversation } from '../session';
 
 export interface StoppedMessagesDeps extends Pick<
   BaseAgent,

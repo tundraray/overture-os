@@ -1,10 +1,11 @@
 'use client';
 
-import { cn } from './utils';
+import { ChevronRightIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { ChevronRightIcon } from 'lucide-react';
+
 import { ScriptToggle } from './script-toggle';
+import { cn } from './utils';
 import { EMPTY, type ValueRow } from './value-row-format';
 
 const CAPTION = 'text-muted-foreground text-caption font-medium';
@@ -111,7 +112,7 @@ export type ValueRowsProps = {
   /** Whether the rows carry the "Show as JSON" disclosure: the arguments do, a result does not. */
   disclosure: boolean;
   density: Density;
-  /** A code run's script: the last row, behind "Show script" (code-execution UXRD, KD-1, KD-2). */
+  /** A code run's script: the last row, behind "Show script". */
   script?: { label: string; text: string };
 };
 

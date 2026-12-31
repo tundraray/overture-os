@@ -1,10 +1,12 @@
-import type { Logger } from '@overture-os/common';
 import type { z } from 'zod';
+
+import type { Logger } from '@overture-os/common';
+
 import type { SavepointResult } from '../tasks/transaction-retry';
 
 /**
  * Why the step's `signal` was aborted; it is the signal's `reason`. After the signal a next step of
- * the same task may already run (design-runtime.md, Invariant 1).
+ * the same task may already run (Invariant 1).
  */
 export type StepSignalReason =
   'interrupted' | 'stopped' | 'shutdown' | 'step_timeout';
@@ -25,7 +27,7 @@ export interface StepMessage {
 export type GuardResult<T> =
   { outcome: 'committed'; value: T } | { outcome: 'fenced' };
 
-/** What the handler knows about the step (design-runtime.md, StepContext). */
+/** What the handler knows about the step (StepContext). */
 export interface StepContext {
   readonly taskId: string;
   readonly rootId: string;
@@ -36,7 +38,7 @@ export interface StepContext {
   /** 0 for a root task. */
   readonly depth: number;
   readonly type: string;
-  /** Checked by the handler's `inputSchema` when the task was created. */
+  /** Checked by the handler's `inputSchema` when the task was created; a message that revives the task may replace it. */
   readonly input: unknown;
   /** How many steps of the task are committed already. */
   readonly stepNo: number;
@@ -55,12 +57,12 @@ export interface StepContext {
   readonly signal: AbortSignal;
   /**
    * When `RUNTIME_STEP_MS` cuts the step off, epoch ms: work that waits inside the step (an MCP server's request
-   * for data, chat-forms KD-4) ends before it, so the step is not failed with `step_timeout`.
+   * for data) ends before it, so the step is not failed with `step_timeout`.
    */
   readonly deadline: number;
   /**
    * Gives the step's slot of `RUNTIME_CONCURRENCY` back while the step goes on, so other tasks run meanwhile: for a
-   * step about to wait for a human inside it (an MCP server's request for data, chat-forms KD-4). A second call
+   * step about to wait for a human inside it (an MCP server's request for data). A second call
    * does nothing, and the step's end frees no second slot.
    */
   yieldSlot(): void;
@@ -74,7 +76,8 @@ export interface StepContext {
   guard<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
   /**
    * As {@link guard}, and the same transaction marks the step's {@link messages} delivered, so a step
-   * repeated after a restart does not get them again (runtime-fixes design-steps.md). `fenced` means nothing was written and the messages stay pending; the step's commit
+   * repeated after a restart does not get them again. `fenced` means nothing was written and the messages stay
+   * pending; the step's commit
    * marks them again, which changes nothing.
    */
   guardWithDelivery<T>(work: () => Promise<T>): Promise<GuardResult<T>>;
@@ -94,6 +97,8 @@ export interface EnqueueMessage {
   readonly payload: unknown;
   /** Queue a finished recipient again. */
   readonly revive?: boolean;
+  /** Replaces the input of a finished recipient `revive` queues again; the caller has built it for the recipient's type. */
+  readonly revivedInput?: unknown;
   /**
    * Also wake a recipient waiting for its children, unless one of its awaited children is a question: then it
    * waits for a human and the message waits for its next step.
@@ -111,7 +116,7 @@ export interface EnqueuedMessage {
 export const AWAITED_CHILDREN_MAX = 100;
 
 /**
- * The task type of a question to a human (data-model/design-runtime.md, KD-3):
+ * The task type of a question to a human:
  * reserved by the runtime, no handler runs it. Its task waits in `waiting` (`human`) until
  * `TaskControl.answer` completes it with the answer as its `result`, or a stop ends it.
  */
@@ -168,7 +173,7 @@ export interface StepEffects {
   savepoint<T>(fn: () => Promise<T>): Promise<SavepointResult<T>>;
 }
 
-/** The outcome of a step (design-runtime.md, StepResult). */
+/** The outcome of a step (StepResult). */
 export type StepOutcome =
   /** Another step is needed: the task becomes `queued`. */
   | { outcome: 'continue' }
@@ -189,7 +194,7 @@ export type StepResult = StepOutcome & {
 };
 
 /**
- * Handler port of one task type (design-runtime.md). An exception of `step`
+ * Handler port of one task type. An exception of `step`
  * or of the result's `commit` fails the task with `handler_error`.
  */
 export interface TaskHandler {

@@ -1,36 +1,17 @@
-// document-coediting / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/document-coediting/design-web.md (KD-1 .. KD-7, Flows 1 .. 3, DC-1 .. DC-15); UXRD DE-01 .. DE-09,
-//   MC-3, MC-4, MC-6, MC-8, MC-9; PRD FR-01, FR-03 .. FR-06.
-//
-// Harness (src/test/): `renderWithRuntime({ pathname, liveSource })` mounts the shell with mocked next/navigation and a test live
-//   source; MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`); answers built to pass the schemas of
-//   `packages/contracts`. The documents of the conversation live in one map the handlers read on every request, so a test changes
-//   the server's document and sends the live `documents` event, as the API does after a write.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. The panel, the edit drafts, the leave guard,
-//   to-feed, the cards and every component are real.
-//
-// Budget (part web): Integration 5 of 5, E2E 0.
-//
-// Lower levels hold the rules these tests only wire, not repeated here: the drafts' and the leave guard's rules
-//   (edit-drafts.test.ts, leave-guard.test.ts), the line comparison and its size limits (line-diff.test.ts), the first line of
-//   a write's answer (contracts). The server's refusals and their order: apps/api document-coediting-server INT-2.
-// Not automated: the caret across a width change (DC-1; jsdom has no layout, the hidden panel already remounts the tab);
-//   the edit holding the question when the user leaves the conversation (DC-3; the same `leaveGuard` key the closing paths
-//   read); the `notepad_create` row in a subagent's feed (DC-15; the `notepad_create` record's rule `documentCardOf` reads
-//   no card outside a conversation's feed).
-
-import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { DOCUMENT_MAX_CHARS, type Document } from '@overture-os/contracts';
 import {
+  conversationView,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { createTestLiveSource } from '@/test/live-source';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -65,7 +46,7 @@ const document = (overrides: Partial<OwnDocument> = {}): OwnDocument => ({
   ...overrides,
 });
 
-/** The chat agent's `notepad_create` call and its result: the feed draws a document card for it (DC-15). */
+/** The chat agent's `notepad_create` call and its result: the feed draws a document card for it. */
 function created(seq: number, id: number, title: string) {
   const callId = `create-${id}`;
   const args = { title, description: `${title} notes`, text: '' };
@@ -243,12 +224,13 @@ async function typeText(
   await user.paste(text);
 }
 
-describe('document-coediting / web - integration (jsdom + MSW)', () => {
-  // AC-01.2, DC-1, DC-2, DC-3, DC-15 (KD-1, KD-2; MC-3). Catches: a draft lost when its tab is left or the panel is hidden; a
+describe('document co-editing: web integration (jsdom + MSW)', () => {
+  // Catches: a draft lost when its tab is left or the panel is hidden; a
   //   closing path (×, Delete) that closes without the question; a question that names the
-  //   other document, or «Leave» that closes the wrong tab or drops the other draft; «Stay» that closes anyway; the chat agent's
+  //   other document, or «Leave» that closes the wrong tab or drops the other draft; «Stay» that closes anyway; the
+  //   chat agent's
   //   `notepad_create` drawn as a call row without a card.
-  it('DC-1 .. DC-3, DC-15: an edit survives tab switches and a hidden panel; each closing path asks about its own document only', async () => {
+  it('an edit survives tab switches and a hidden panel; each closing path asks about its own document only', async () => {
     serveConversation([
       document({ id: 7, title: 'Plan', text: 'Plan text.' }),
       document({ id: 8, title: 'Notes', text: 'Notes text.' }),
@@ -262,7 +244,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await typeText(user, 'Notes text, mine.');
     expect(pills()).toEqual(['Overview', 'Plan', 'Notes (selected)']);
 
-    // DC-1: back to Plan, then the panel hidden and shown — the draft is the same
+    // back to Plan, then the panel hidden and shown — the draft is the same
     await user.click(within(panel()).getByRole('tab', { name: 'Plan' }));
     expect(field().textContent).toBe('Plan text, mine.');
     const toggle = screen
@@ -276,7 +258,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       await within(panel()).findByRole('textbox', { name: 'Document text' }),
     ).toHaveTextContent('Plan text, mine.');
 
-    // DC-2: Delete on the Plan pill asks about Plan; «Stay» keeps the tab and the draft
+    // Delete on the Plan pill asks about Plan; «Stay» keeps the tab and the draft
     within(panel()).getByRole('tab', { name: 'Plan' }).focus();
     await user.keyboard('{Delete}');
     const asked = await screen.findByRole('alertdialog');
@@ -285,7 +267,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(pills()).toEqual(['Overview', 'Plan (selected)', 'Notes']);
     expect(field().textContent).toBe('Plan text, mine.');
 
-    // DC-3: × of the Notes pill asks about Notes only; leaving closes Notes and keeps the Plan draft
+    // × of the Notes pill asks about Notes only; leaving closes Notes and keeps the Plan draft
     const notesPill = within(panel()).getByRole('tab', { name: 'Notes' });
     const close = notesPill.parentElement?.querySelector('button[aria-hidden]');
     if (!(close instanceof HTMLElement)) throw new Error('no × on the pill');
@@ -374,12 +356,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(screen.queryByRole('textbox', { name: 'Document text' })).toBeNull();
   });
 
-  // AC-05.1, AC-05.2, DC-4, DC-5, DC-13, DC-14 (KD-4, KD-6, Flow 1; MC-2, MC-4). Catches: a request over the limit; a live change
-  //   that overwrites the draft or shows no MC-4 line; «Save» under a change that sends at once; «Keep mine» that sends the
-  //   version the edit started from or the one the choice opened on instead of the newest; «Take current» that keeps the draft
-  //   or leaves the save row; «Show difference» that does not replace the text, stays beside the comparison or does not get
-  //   focus back.
-  it('DC-4, DC-5, DC-13, DC-14: the limit stops a save without a request; a change under the edit asks which text stays and «Keep mine» saves over the newest version', async () => {
+  it('the limit stops a save without a request; a change under the edit asks which text stays and «Keep mine» saves over the newest version', async () => {
     const conversation = serveConversation([
       document({ id: 7, title: 'Plan' }),
     ]);
@@ -387,7 +364,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await openCard(user, 'Plan');
     const save = () => within(tabBody()).findByRole('button', { name: 'Save' });
 
-    // DC-4: one character over the limit — the error over the save row, the caret in the text, no request
+    // one character over the limit — the error over the save row, the caret in the text, no request
     await typeText(user, 'x'.repeat(DOCUMENT_MAX_CHARS + 1));
     await user.click(await save());
     expect(
@@ -398,7 +375,6 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(field()).toHaveFocus();
     expect(conversation.writes).toEqual([]);
 
-    // DC-5: the agent writes under the edit — the MC-4 line, the draft untouched, «Save» opens the choice without a request
     await typeText(user, 'Line one, mine.');
     conversation.set(7, {
       version: 2,
@@ -421,7 +397,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(conversation.writes).toEqual([]);
 
-    // DC-13: «Show difference» puts the comparison in place of the text, «Back to editing» returns
+    // «Show difference» puts the comparison in place of the text, «Back to editing» returns
     await user.click(
       within(tabBody()).getByRole('button', { name: 'Show difference' }),
     );
@@ -443,7 +419,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       within(tabBody()).getByRole('button', { name: 'Show difference' }),
     ).toHaveFocus();
 
-    // DC-14: a second change while the choice is open; «Keep mine» saves over the newest version
+    // a second change while the choice is open; «Keep mine» saves over the newest version
     conversation.set(7, {
       version: 3,
       writer: 'Analyst',
@@ -478,7 +454,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       'PUT /7 {"text":"Line one, mine.","expectedVersion":3}',
     ]);
 
-    // DC-13: «Take current» puts the saved text into the editor, and the save row leaves
+    // «Take current» puts the saved text into the editor, and the save row leaves
     await typeText(user, 'Line one, mine again.');
     conversation.set(7, {
       version: 5,
@@ -501,11 +477,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     expect(conversation.writes).toHaveLength(1);
   });
 
-  // AC-03.1 .. AC-03.4, DC-7 .. DC-10 (KD-3, Flow 3; MC-6, MC-8). Catches: a card without the proposal mark, or one that keeps it
-  //   after the decision, without a reload; a block whose summary differs from the comparison's; «Accept» after a save that
-  //   sends before the choice, or sends another version; a proposal gone by a live change or by 404 that still shows its lines
-  //   or its decision.
-  it('DC-7 .. DC-10: the card marks a waiting proposal live; after a save «Accept» asks first; a proposal gone shows MC-6', async () => {
+  it('the card marks a waiting proposal live; after a save «Accept» asks first; a proposal gone shows the notice', async () => {
     const conversation = serveConversation([
       document({
         id: 7,
@@ -521,7 +493,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     });
     expect(card).toHaveTextContent('Document · v2');
 
-    // DC-7: the agent's proposal arrives — the card says so without a reload
+    // the agent's proposal arrives — the card says so without a reload
     const proposal = {
       writer: 'Research',
       at: fixtureTime(40),
@@ -536,7 +508,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       expect(card).toHaveTextContent('Suggestion awaits your decision'),
     );
 
-    // DC-8: the block and the comparison count the same lines
+    // the block and the comparison count the same lines
     await openCard(user, 'Plan');
     const block = await within(tabBody()).findByRole('region', {
       name: "Agent's suggestion",
@@ -550,7 +522,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     );
     expect(tabBody()).toHaveTextContent('Lines added: 2, removed: 0');
 
-    // DC-9: saved after the proposal — «Accept» asks first, and «Take suggestion» accepts from the version on screen
+    // saved after the proposal — «Accept» asks first, and «Take suggestion» accepts from the version on screen
     await user.click(within(tabBody()).getByRole('button', { name: 'Accept' }));
     expect(
       await within(tabBody()).findByText(
@@ -585,7 +557,6 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       expect(card).not.toHaveTextContent('Suggestion awaits your decision'),
     );
 
-    // DC-10: a new proposal decided in another window — the open comparison shows MC-6, «Back to document» reads again
     conversation.set(7, {
       proposal: { ...proposal, afterSave: false, at: fixtureTime(50) },
       proposalText: 'Line one.',
@@ -605,7 +576,6 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       within(tabBody()).getByRole('button', { name: 'Back to document' }),
     );
 
-    // DC-10: the next proposal is gone on the server only — «Reject» answers 404 and shows MC-6 instead of the lines
     conversation.set(7, {
       proposal: { ...proposal, afterSave: false, at: fixtureTime(60) },
       proposalText: 'Line zero.',
@@ -689,10 +659,11 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     );
   });
 
-  // AC-04.1 .. AC-04.3, AC-01.4, DC-6, DC-11, DC-12 (FR-04; MC-7, MC-9). Catches: a version row without its kind, the person or the agent;
-  //   a version view that draws another text; a restore that sends another version, or ends without the restored text or with
+  // Catches: a version row without its kind, the person or the agent;
+  //   a version view that draws another text; a restore that sends another version, or ends without the restored text
+  //   or with
   //   focus elsewhere than «Versions»; a read-only document that can still be typed in or offers «Restore this version».
-  it('DC-6, DC-11, DC-12: the versions name kind and author, a restore shows the restored text with focus on «Versions»; a read-only document offers no edit and no restore', async () => {
+  it('the versions name kind and author, a restore shows the restored text with focus on «Versions»; a read-only document offers no edit and no restore', async () => {
     const conversation = serveConversation([
       document({
         id: 7,
@@ -740,7 +711,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     const { user, documentsChanged } = await renderConversation();
     await openCard(user, 'Plan');
 
-    // DC-11: newest first, each with its kind and author; a row opens the version's text
+    // newest first, each with its kind and author; a row opens the version's text
     await user.click(
       await within(tabBody()).findByRole('button', { name: 'Versions' }),
     );
@@ -757,7 +728,7 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
     await user.click(rows[2]!);
     expect(await within(tabBody()).findByText('First.')).toBeInTheDocument();
 
-    // DC-12: the restore sends the version on screen, then the document shows the restored text with focus on «Versions»
+    // the restore sends the version on screen, then the document shows the restored text with focus on «Versions»
     conversation.answer(() =>
       HttpResponse.json(conversation.set(7, { version: 4, text: 'First.' })),
     );
@@ -773,7 +744,6 @@ describe('document-coediting / web - integration (jsdom + MSW)', () => {
       'POST /7/revert {"version":1,"expectedVersion":3}',
     ]);
 
-    // DC-6: read only — the reading view instead of the editor, the MC-9 line, and no restore in the version view
     conversation.set(7, { readOnly: true });
     documentsChanged();
     expect(

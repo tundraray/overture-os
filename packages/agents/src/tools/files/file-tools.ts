@@ -1,12 +1,16 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import { READ_FILE_TOOL, SAVE_FILE_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
-import { z } from 'zod';
 
-import { FILE_NOT_FOUND, FILE_NOT_TEXT } from '../../files/agent-files';
-import type { ConversationFiles } from '../../files/conversation-files';
-import { FileNameSchema } from '../../files/file-rules';
-import { PageArgsShape, pageAnswer, readPage } from '../results/large-result';
+import {
+  FILE_NOT_FOUND,
+  FILE_NOT_TEXT,
+  FileNameSchema,
+  type ConversationFiles,
+} from '../../files';
+import { pageAnswer, PageArgsShape, readPage } from '../results/large-result';
 import type {
   InCommitAgentTool,
   OutsideAgentTool,
@@ -54,9 +58,9 @@ export interface FileToolsDeps {
 }
 
 /**
- * `read_file` and `save_file` (conversation-files KD-5): every agent's own tools. The caller's agent and owner come
- * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one (KD-2). The log names the
- * file by id, name and size, never its text, a page or `content` (NFR-01).
+ * `read_file` and `save_file`: every agent's own tools. The caller's agent and owner come
+ * from `ToolCaller`; a file the agent's history does not refer to reads as a missing one. The log names the
+ * file by id, name and size, never its text, a page or `content`.
  */
 export function createFileTools(
   deps: FileToolsDeps,

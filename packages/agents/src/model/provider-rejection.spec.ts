@@ -1,22 +1,18 @@
-// design-core.md, Flow 1 Failure handling, KD-2: AC-04.2 (tools not accepted —
-// the provider's body in the log), AC-09.2 and AC-09.4 (a provider that is not ready — no request, no ledger
-// row), AC-09.3 (401/403 — no ledger row), improvements AC-02.1 (408/429/5xx/network — one request, no retry), the
-// «tools not accepted» marker of each kind, DC-10 (no `access_denied` for a provider's refusal: the result is
-// `model_error`, never `not_started`), DC-11 (an answer without input tokens is an estimate, `estimated` in the log).
-// `classifyRejection` and `ModelClient` are real; the seam, the gate, the registry and the ledger are doubles.
 import type { Logger } from '@overture-os/common';
 import type { ModelPrice, ModelProviderState } from '@overture-os/contracts';
 import {
+  systemClock,
   type CallUsage,
   type Clock,
   type ModelCallRecord,
-  systemClock,
 } from '@overture-os/runtime';
 
-import type { AuditRecord, ModelVerdict } from '../access-gate';
+import type { AuditRecord, ModelVerdict } from '../shared/access-gate';
 import { createProviderRegistryDouble } from '../testing';
+
 import type { AgentTurnModelClient } from './mastra-turn';
 import { ModelClient } from './model-client';
+
 /** One provider answer of the seam: a rejection in the shape of `AI_APICallError`, or an answer with its usage. */
 type SeamAttempt =
   | { readonly status: number | null; readonly body?: string }
@@ -176,7 +172,7 @@ function failed(
 describe('a provider rejection is a named reason after one request, with its ledger rows and its body in the log', () => {
   it.each<[string, Row]>([
     [
-      '401: provider_key_rejected, no ledger row (AC-09.3)',
+      '401: provider_key_rejected, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 401, body: KEY_BODY }],
@@ -187,7 +183,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '403: provider_key_rejected (AC-09.3)',
+      '403: provider_key_rejected',
       {
         model: 'gemini/gemini-flash',
         attempts: [{ status: 403, body: KEY_BODY }],
@@ -198,7 +194,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log (AC-04.2)',
+      'Anthropic 400 about `tools.`: provider_tools_rejected, the body in the log',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 400, body: ANTHROPIC_TOOLS_BODY }],
@@ -220,7 +216,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '529 — one request, provider_unavailable, no ledger row (AC-02.1)',
+      '529 — one request, provider_unavailable, no ledger row',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 529, body: 'overloaded' }, { status: 503 }],
@@ -231,7 +227,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '408 — one request, provider_unavailable (AC-02.1)',
+      '408 — one request, provider_unavailable',
       {
         model: 'anthropic/claude-turn',
         attempts: [{ status: 408 }, { usage: USAGE }],
@@ -242,7 +238,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      '429 — one request, provider_unavailable (AC-02.1)',
+      '429 — one request, provider_unavailable',
       {
         model: 'gemini/gemini-flash',
         attempts: [{ status: 429 }, { usage: USAGE }],
@@ -253,7 +249,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a network failure without a status — one request, provider_unavailable (AC-02.1)',
+      'a network failure without a status — one request, provider_unavailable',
       {
         model: 'openai_compatible/qwen',
         attempts: [{ status: null }, { usage: USAGE }],
@@ -264,7 +260,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a provider that is not registered: no request, provider_missing (AC-09.2)',
+      'a provider that is not registered: no request, provider_missing',
       {
         model: 'nowhere/model',
         attempts: [],
@@ -278,7 +274,7 @@ describe('a provider rejection is a named reason after one request, with its led
       },
     ],
     [
-      'a provider without its key: no request, provider_key_missing (AC-09.4)',
+      'a provider without its key: no request, provider_key_missing',
       {
         model: 'keyless/model',
         attempts: [],
@@ -374,7 +370,7 @@ describe('a provider rejection is a named reason after one request, with its led
     }
   });
 
-  it('completeText without a default chat model rejects with model_not_configured before any call (DC-3)', async () => {
+  it('completeText without a default chat model rejects with model_not_configured before any call', async () => {
     const calls = { count: 0 };
     const client = createModelClient({
       turnClient: seamDouble([{ usage: USAGE }], calls),

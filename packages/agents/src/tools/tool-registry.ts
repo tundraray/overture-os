@@ -1,29 +1,35 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
 import { ALL_SERVERS, type CalledAction } from '@overture-os/contracts';
 import {
   McpAccountsRepository,
   McpServersRepository,
   type McpServerRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import type { AccessGate, ToolAccess } from '../access-gate';
-import { ACCESS_GATE } from '../agents.tokens';
-import { isConnected } from '../mcp/connection-term';
 import {
-  type McpTool,
   allowedServerTools,
+  isConnected,
   isModelVisible,
   isPersonalServer,
-  mcpToolNameParts,
+  mcpToolDescription,
   storedMcpTools,
   usableServer,
-} from '../mcp/mcp-tool';
-import { mcpToolDescription } from '../mcp/tool-shape';
-import type { JsonSchemaObject } from '../model/mastra-turn';
-import type { AgentToolDefinition } from '../session/history-entries';
+  type McpTool,
+  type ToolDisplay,
+} from '../mcp';
+import type { JsonSchemaObject } from '../model';
+import type { AgentToolDefinition } from '../session';
+import {
+  ACCESS_GATE,
+  mcpToolNameParts,
+  type AccessGate,
+  type ToolAccess,
+} from '../shared';
+
 import type { ListedAction } from './plugin-action';
-import type { AgentTool, ToolDeclaration, ToolDisplay } from './tool';
+import type { AgentTool, ToolDeclaration } from './tool';
 
 /** What every tool of an agent's list has for the model; `toolDefinitionOf` gives the form it is sent in. */
 interface OfferedTool {
@@ -38,7 +44,7 @@ export type McpSessionTool = OfferedTool & {
   readonly inputSchema: JsonSchemaObject;
   readonly mcp: McpTool;
   /**
-   * The administrator's note on the tool's server, read from the same row as the tool (mcp-source-notes KD-2): the
+   * The administrator's note on the tool's server, read from the same row as the tool: the
    * section of the server's tools puts it above them; empty when there is none.
    */
   readonly serverNote: string;
@@ -54,7 +60,7 @@ export type ToolGroup = 'runtime' | 'own' | 'external';
 /** A tool of the platform in an agent's list. */
 type PlatformSessionTool = OfferedTool & {
   readonly kind: ToolGroup;
-  readonly inputSchema: z.ZodType<unknown>;
+  readonly inputSchema: z.ZodType;
   readonly tool: AgentTool;
   /** The plugin's action the tool calls; absent on every other tool. */
   readonly action?: ListedAction;
@@ -247,7 +253,7 @@ export class ToolRegistry {
   private sealed = false;
 
   constructor(
-    /** The MCP registry and the accounts are read from it for every tool set (KD-2). */
+    /** The MCP registry and the accounts are read from it for every tool set. */
     @Inject(McpServersRepository)
     private readonly mcpServerRows: McpServersRepository,
     @Inject(McpAccountsRepository)
@@ -346,7 +352,7 @@ export class ToolRegistry {
   /**
    * The MCP tools of the enabled servers among the declared ones, before the owner's access filter and
    * without accounts: the set every call of a script is checked against, so a server the owner may not use
-   * is `no_access`, not `tool_not_in_definition` (code-execution DC-6; ADR-0011).
+   * is `no_access`, not `tool_not_in_definition`.
    */
   async declaredMcpTools(
     servers: readonly string[],
@@ -358,7 +364,7 @@ export class ToolRegistry {
     );
   }
 
-  /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing (DC-11). */
+  /** Enabled registry servers among the declared ones; a name the registry does not hold gives nothing. */
   private enabledServers(servers: readonly string[]): Promise<McpServerRow[]> {
     return this.mcpServerRows.enabledWithTools(
       servers.includes(ALL_SERVERS) ? ALL_SERVERS : servers,

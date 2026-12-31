@@ -1,34 +1,35 @@
 'use client';
 
-import {
-  cn,
-  ModelFieldList,
-  type ModelListRow,
-  settingsHeading,
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  type Resource,
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-  AdminForm,
-  CAPTION,
-  FormWarning,
-  DataTable,
-  type DataTableState,
-  type ModelsTranslator,
-} from '@overture-os/ui';
-import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useId } from 'react';
+
 import type {
   CatalogModel,
   ModelDefaults,
   ModelProviderView,
   ModelPurpose,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  CAPTION,
+  catalogueReadiness,
+  cn,
+  DataTable,
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FormWarning,
+  ModelFieldList,
+  modelListRow,
+  modelOptions,
+  settingsHeading,
+  type DataTableState,
+  type ModelListRow,
+  type ModelOption,
+  type ModelsTranslator,
+  type Resource,
+} from '@overture-os/ui';
 
 import { adminApi } from '@/features/admin/admin-api';
 
@@ -57,7 +58,7 @@ function warningOf(
   return `${notWorking} ${t(`defaults.${purpose}.consequence`)}`;
 }
 
-/** The three reads together: the fields' options come from the catalogue and the providers (design-web, where it differs from the UXRD). */
+/** The three reads together: the fields' options come from the catalogue and the providers. */
 function loadState(
   t: ModelsTranslator,
   resources: readonly Resource<unknown>[],
@@ -80,7 +81,7 @@ type ModelDefaultsFormProps = {
   reloadAll: () => void;
 };
 
-/** MP-01: the chat and the embedding model by default, the first block of "Models". */
+/** The chat and the embedding model by default, the first block of "Models". */
 export function ModelDefaultsForm({
   defaults,
   providers,
@@ -96,7 +97,7 @@ export function ModelDefaultsForm({
   const ready =
     saved !== undefined && providerList !== undefined && models !== undefined;
 
-  // MK-07: a chat model without tools is unavailable; the chosen model that is off or broken stays first.
+  // a chat model without tools is unavailable; the chosen model that is off or broken stays first.
   const optionsOf = (
     purpose: ModelPurpose,
     selected: string | null,
@@ -130,7 +131,7 @@ export function ModelDefaultsForm({
           />
         </div>
       ) : (
-        // KD-1: remounted only when the saved values change, so a change in another block keeps an unsaved choice.
+        // remounted only when the saved values change, so a change in another block keeps an unsaved choice.
         <AdminForm<DefaultsValues>
           key={`${saved.chatModel}|${saved.embeddingModel}`}
           variant="page"

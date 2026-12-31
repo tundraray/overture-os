@@ -1,275 +1,273 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { ArrowLeftIcon, PlusIcon, XIcon } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
-import { z } from 'zod';
-import { useStore } from 'zustand';
-import {
-  TrackerLabelSchema,
-  TrackerTaskSortSchema,
-  type TrackerTaskSort,
-} from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
-import { useAppPlatform, type AppLogger } from '../../app-platform';
-import { BoardSkeleton, TaskBoard } from './task-board';
-import { EmptyList, ListSkeleton, TaskList, type Filter } from './task-list';
-import { TRACKER_LABEL_PARAM, trackerApi } from '@overture-os/client';
+
+import { trackerApi } from '@overture-os/client';
+import { TRACKER_PATH, trackerTaskPath } from '@overture-os/contracts';
+
+import { isNotFound } from '../../admin-errors';
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button } from '../../button';
-import { cn } from '../../utils';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../select';
-import { Segments } from '../../segments';
-import { LoadError } from '../../data-table';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
+import { focusTableRow } from '../../data-table';
+import { focusShellTarget } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { PageHeader } from '../../page-header';
+import { useAnnounceRefusals } from '../../lib/shell/use-announce-refusals';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
-import { StatusFilter } from './status-filter';
-import { TRACKER_STATUSES } from './tracker-status';
-import { NewTaskField } from './new-task-field';
-import { TrackerLabelFilter } from './tracker-labels';
+import { ListWithRecord } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { SearchField } from '../../search-field';
+import { Skeleton } from '../../skeleton';
+import { TabReloadError } from '../../tab-state';
+import { ThreadNotice } from '../../thread-notice';
+import {
+  useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
+} from '../../use-debounced-value';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
 
-/** TX-01: the view of «Задачи», the one choice that outlives a reload (KD-2). */
-const ViewSchema = z.enum(['list', 'board']);
-type View = z.infer<typeof ViewSchema>;
-
-/** The user's own key (DD «Вид в браузере»): another user in this browser does not read it. */
-const viewStorageKey = (userId: string): string => `aos_tracker_view:${userId}`;
-
-/** The user's saved view; a missing key or another value reads as the list. */
-function readView(userId: string, logger: AppLogger): View {
-  let saved: string | null;
-  try {
-    saved = window.localStorage.getItem(viewStorageKey(userId));
-  } catch (error) {
-    logger.warn('tracker: view unreadable', { userId, error: String(error) });
-    return 'list';
-  }
-  if (saved === null) return 'list';
-  const view = ViewSchema.safeParse(saved);
-  if (view.success) return view.data;
-  logger.warn('tracker: saved view refused', { userId });
-  return 'list';
-}
-
-function writeView(userId: string, view: View, logger: AppLogger): void {
-  try {
-    window.localStorage.setItem(viewStorageKey(userId), view);
-  } catch (error) {
-    // A full or blocked storage: the view holds for this visit.
-    logger.warn('tracker: view not saved', { userId, error: String(error) });
-  }
-}
-
-const labelOf = (param: string | null): string | null =>
-  TrackerLabelSchema.safeParse(param).data ?? null;
+import { StateFilter, type StateChoice } from './state-filter';
+import { TaskDialog } from './task-dialog';
+import { TaskPane, useLiveTask } from './task-pane';
+import { TaskTable } from './task-table';
 
 /**
- * The label the list is filtered by. One a link puts into the address is taken at once, on the open list too, and
- * leaves the address, so a reload shows "Tasks" without it. A text the label schema refuses would only be refused by
- * the server: it is dropped with a warning.
+ * The user's tasks, recently changed first, and the open one beside them: one screen for `/tasks` and `/tasks/<id>`, so
+ * the search, the filter and the list's scroll stay while tasks are opened one after another. The header is as wide as
+ * the content card: its 46rem without the padding are the 768 px where `ListWithRecord` puts the parts side by side.
  */
-function useLabelFilter() {
-  const { useSearch, address, replaceAddress, logger } = useAppPlatform();
-  const param = useSearch().get(TRACKER_LABEL_PARAM);
-  const [taken, setTaken] = useState(param);
-  const [label, setLabel] = useState(() => labelOf(param));
-  if (param !== taken) {
-    setTaken(param);
-    if (param !== null) setLabel(labelOf(param));
-  }
-  useEffect(() => {
-    if (param === null) return;
-    if (labelOf(param) === null)
-      logger.warn('tracker: label param refused', { length: param.length });
-    const url = new URL(address(), window.location.origin);
-    url.searchParams.delete(TRACKER_LABEL_PARAM);
-    replaceAddress(`${url.pathname}${url.search}${url.hash}`);
-  }, [param, address, replaceAddress, logger]);
-  return [label, setLabel] as const;
-}
-
-/** "Tasks" of the user on view: the screen waits until they are known, since the saved view is their own. */
-export function TasksScreen() {
-  const { currentUser } = useShellServices();
-  const userId = useStore(currentUser, (state) => state.user?.id ?? null);
-  return userId === null ? null : <TaskLists key={userId} userId={userId} />;
-}
-
-/**
- * The user's tasks as a list — the open ones by group or one status alone — or as a board of every status, with
- * a label and an order. The view is saved for the user; the other choices live while the page is open (UXRD
- * KD-3). Each one the view reads is a part of the read's key, so a change shows Loading (KD-1). Read on open, after
- * a new task or a move and on any conversation's state, row or deletion: an agent's report changes a task through
- * its conversation. The groups and the columns keep the server's order.
- */
-function TaskLists({ userId }: { userId: string }) {
-  const { logger } = useAppPlatform();
-  const t = useTranslations('tracker');
-  const [view, setView] = useState<View>(() => readView(userId, logger));
-  const [filter, setFilter] = useState<Filter>('open');
-  const [sort, setSort] = useState<TrackerTaskSort>('updated');
-  const [label, setLabel] = useLabelFilter();
-  const newTaskRef = useRef<HTMLInputElement>(null);
-  // The board has no status filter: it reads every status (DC-2, AC-08.5).
-  const status =
-    view === 'board' ? 'all' : filter === 'open' ? undefined : filter;
-  const list = useResource(
-    () => trackerApi.list({ status, label: label ?? undefined, sort }),
-    `tracker:${JSON.stringify([status ?? 'open', sort, label])}`,
-    'tracker',
-  );
+export function TasksScreen({ taskId }: { taskId: string | null }) {
+  const t = useTranslations('tracker.list');
+  const { navigate } = useAppPlatform();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<StateChoice>('all');
+  const [adding, setAdding] = useState(false);
+  const q = useDebouncedValue(query.trim(), USER_SEARCH_DELAY_MS);
+  const list = useResource(() => trackerApi.list(q), q, 'tracker');
   useReloadOnAnyChange(list.reload);
-
   useFocusPageTitle();
+  const { listRef, deletedId } = useFocusAfterClose(taskId);
 
-  /** TX-03: the filter goes, and focus lands on "New task". */
-  const clearLabel = (): void => {
-    setLabel(null);
-    newTaskRef.current?.focus();
-  };
-
-  const changeView = (next: View): void => {
-    setView(next);
-    writeView(userId, next, logger);
-  };
-
-  /**
-   * DC-W1, TX-03, TX-05: a new task shows in "To do" — of "Open" in the list, its column on the board; another
-   * filter of the list or a label (a new task has none) is dropped, and the new key reads with it.
-   */
-  const onCreated = (): void => {
-    if ((view === 'board' || filter === 'open') && label === null)
-      list.reload();
-    if (view === 'list') setFilter('open');
-    setLabel(null);
-  };
-
-  return (
-    <PageContainer variant={view === 'board' ? 'full' : 'wide'}>
-      <PageHeader title={t('list.title')}>
-        <ViewSegments value={view} onChange={changeView} />
-        {/*
-         * Below 768 px the selects are items of the header's actions line; from 768 px they stand beside the title,
-         * and when the sidebar leaves too little room the order goes under the filter, so neither value is cut short.
-         */}
-        <div className="flex min-w-0 gap-2 max-md:contents md:flex-wrap md:justify-end">
-          {view === 'list' && (
-            <StatusFilter
-              all={{ value: 'open', label: t('list.open') }}
-              statuses={TRACKER_STATUSES.map((value) => ({
-                value,
-                label: t(`status.${value}`),
-              }))}
-              value={filter}
-              onChange={setFilter}
-              className={cn(HEADER_SELECT, 'md:w-48')}
-            />
-          )}
-          <SortSelect value={sort} onChange={setSort} />
-        </div>
-      </PageHeader>
-      <div className={cn('flex flex-col gap-4', view === 'board' && 'flex-1')}>
-        {label !== null && (
-          <TrackerLabelFilter label={label} onClear={clearLabel} />
-        )}
-        <NewTaskField inputRef={newTaskRef} onCreated={onCreated} />
-        {list.status === 'error' ? (
-          <LoadError message={t('list.loadFailed')} onRetry={list.reload} />
-        ) : list.data === undefined ? (
-          view === 'board' ? (
-            <BoardSkeleton />
-          ) : (
-            <ListSkeleton />
-          )
-        ) : list.data.tasks.length === 0 && label !== null ? (
-          <EmptyList title={t('list.emptyLabel', { label })}>
-            <Button variant="outline" size="sm" onClick={clearLabel}>
-              {t('list.clearLabel')}
-            </Button>
-          </EmptyList>
-        ) : view === 'board' ? (
-          <TaskBoard tasks={list.data.tasks} onMoved={list.reload} />
-        ) : (
-          <TaskList filter={filter} tasks={list.data.tasks} />
-        )}
-      </div>
-    </PageContainer>
+  const shown = list.data?.filter(
+    (task) => filter === 'all' || task.state === filter,
   );
-}
+  useAnnounceFound(shown?.length, `${filter} ${q}`);
+  // Rows a search brings in are not new refusals: only the whole list is watched.
+  useAnnounceRefusals(
+    q === ''
+      ? list.data?.map(({ id, title, lastRefusal }) => ({
+          id,
+          title,
+          refusal: lastRefusal,
+        }))
+      : undefined,
+    ({ title }, refusal) => ({
+      key: 'tracker.list.refused',
+      values: { title, reason: { message: `tracker.refusals.${refusal}` } },
+    }),
+  );
 
-/**
- * Below 768 px the filter and the order share the line under the title (UXRD, Responsive Behavior); from 768 px each
- * stands at its width and narrows, its value cut short, only when even a line of its own is too narrow for it.
- */
-const HEADER_SELECT = 'min-w-0 flex-1 md:flex-initial';
-
-/** TX-01, MC-1: "List · Board"; below 640 px the segments take the header's line of their own. */
-function ViewSegments({
-  value,
-  onChange,
-}: {
-  value: View;
-  onChange: (view: View) => void;
-}) {
-  const t = useTranslations('tracker.view');
+  const search = (
+    <SearchField label={t('search')} value={query} onChange={setQuery} />
+  );
   return (
-    <Segments
-      aria-label={t('label')}
-      items={ViewSchema.options.map((view) => ({
-        value: view,
-        label: t(view),
-      }))}
-      value={value}
-      onChange={onChange}
-      className="flex shrink-0 gap-1 max-sm:basis-full"
-      segmentClassName="max-sm:flex-1"
+    <ListWithRecord
+      list={
+        <section
+          ref={listRef}
+          aria-label={t('title')}
+          className="flex flex-col gap-3"
+        >
+          <PageHeader title={t('title')} oneLine>
+            {taskId === null && (
+              <div className="hidden w-64 md:@[46rem]/header:block">
+                {search}
+              </div>
+            )}
+            <div
+              className={cn(
+                'flex items-center gap-2',
+                taskId !== null && 'hidden md:@[46rem]/header:flex',
+              )}
+            >
+              <StateFilter value={filter} onChange={setFilter} />
+              <Button
+                size="sm"
+                aria-label={t('add')}
+                className="px-2"
+                onClick={() => setAdding(true)}
+              >
+                <PlusIcon aria-hidden />
+                {taskId === null && (
+                  <span className="hidden md:@[46rem]/header:inline">
+                    {t('add')}
+                  </span>
+                )}
+              </Button>
+            </div>
+          </PageHeader>
+          <TaskDialog
+            task={null}
+            open={adding}
+            onOpenChange={setAdding}
+            onSaved={(id) => {
+              list.reload();
+              navigate(trackerTaskPath(id));
+            }}
+          />
+          <div className={cn(taskId === null && '@3xl/page:hidden')}>
+            {search}
+          </div>
+          {list.status === 'ready' && list.error !== undefined && (
+            <TabReloadError text={t('loadFailed')} onRetry={list.reload} />
+          )}
+          <TaskTable
+            list={{ ...list, data: shown }}
+            openId={taskId}
+            narrowed={q !== '' || filter !== 'all'}
+          />
+        </section>
+      }
+      record={
+        taskId === null
+          ? null
+          : {
+              id: taskId,
+              content: (
+                <OpenTask
+                  id={taskId}
+                  onChanged={list.reload}
+                  onClose={() => navigate(TRACKER_PATH)}
+                  onDeleted={() => {
+                    deletedId.current = taskId;
+                    list.reload();
+                    navigate(TRACKER_PATH, { replace: true });
+                  }}
+                />
+              ),
+            }
+      }
     />
   );
 }
 
-/** TX-02, MC-2: "Order" — recently changed, by due date, by priority. */
-function SortSelect({
-  value,
-  onChange,
+/** Once the open task closes, focus returns to its row, or to the page's title when the row is gone. */
+function useFocusAfterClose(taskId: string | null) {
+  const logger = useLogger();
+  const listRef = useRef<HTMLElement>(null);
+  const openId = useRef(taskId);
+  // The deleted task's row stays until the list is read again.
+  const deletedId = useRef<string | null>(null);
+  useEffect(() => {
+    const closed = openId.current;
+    openId.current = taskId;
+    if (closed === null || taskId !== null) return;
+    if (
+      closed === deletedId.current ||
+      listRef.current === null ||
+      !focusTableRow(listRef.current, closed)
+    )
+      focusShellTarget('page-title', logger);
+  }, [taskId, logger]);
+  return { listRef, deletedId };
+}
+
+/** Announces how many tasks a new search or filter found once they are read; `count` is `undefined` until then. */
+function useAnnounceFound(count: number | undefined, choice: string): void {
+  const { announcer } = useShellServices();
+  const announced = useRef(choice);
+  const announce = useEffectEvent(() => {
+    if (count !== undefined)
+      announcer.getState().announce('tracker.list.found', { count });
+  });
+  const read = count !== undefined;
+  useEffect(() => {
+    if (!read || announced.current === choice) return;
+    announced.current = choice;
+    announce();
+  }, [read, choice]);
+}
+
+const focusOnMount = (element: HTMLElement | null): void => element?.focus();
+
+/** The task beside the list; in a narrow card "Back to list" stands in place of the cross. */
+function OpenTask({
+  id,
+  onChanged,
+  onClose,
+  onDeleted,
 }: {
-  value: TrackerTaskSort;
-  onChange: (sort: TrackerTaskSort) => void;
+  id: string;
+  onChanged: () => void;
+  onClose: () => void;
+  onDeleted: () => void;
 }) {
-  const t = useTranslations('tracker.list');
-  const items = TrackerTaskSortSchema.options.map((sort) => ({
-    value: sort,
-    label: t(`sortBy.${sort}`),
-  }));
-  return (
-    <Select
-      value={value}
-      onValueChange={(next) => {
-        const picked = items.find((item) => item.value === next);
-        if (picked !== undefined) onChange(picked.value);
-      }}
-      items={items}
+  const t = useTranslations('tracker.task');
+  const task = useLiveTask(id);
+  const back = (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={t('back')}
+      className="@3xl/page:hidden"
+      onClick={onClose}
     >
-      <SelectTrigger
-        size="sm"
-        aria-label={t('sort')}
-        className={cn(HEADER_SELECT, 'md:w-52')}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      <ArrowLeftIcon aria-hidden />
+    </Button>
+  );
+
+  if (isNotFound(task.error)) return <ThreadNotice variant="task-not-found" />;
+  if (task.status === 'error')
+    return (
+      <>
+        {back}
+        <ThreadNotice variant="task-load-error" onRetry={task.reload} />
+      </>
+    );
+  if (task.data === undefined)
+    return (
+      <>
+        {back}
+        <TaskSkeleton />
+      </>
+    );
+  return (
+    <TaskPane
+      task={task.data}
+      stale={task.error !== undefined}
+      onChanged={() => {
+        task.reload();
+        onChanged();
+      }}
+      onDeleted={onDeleted}
+      titleRef={focusOnMount}
+      before={back}
+      after={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('close')}
+          className="@max-3xl/page:hidden"
+          onClick={onClose}
+        >
+          <XIcon aria-hidden />
+        </Button>
+      }
+    />
+  );
+}
+
+/** Loading: the title, the line of the time and the last answer as skeletons. */
+function TaskSkeleton() {
+  return (
+    <div aria-busy className="flex flex-col gap-3">
+      <Skeleton aria-hidden className="h-5 w-1/2" />
+      <Skeleton aria-hidden className="h-3 w-2/5" />
+      <Skeleton aria-hidden className="mt-3 h-4 w-4/5" />
+      <Skeleton aria-hidden className="h-4 w-3/5" />
+    </div>
   );
 }

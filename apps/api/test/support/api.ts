@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
+import type { Response } from 'supertest';
+import type { App } from 'supertest/types.js';
+import { z } from 'zod';
+
 import {
   AgentNodeSchema,
   AgentPageViewSchema,
@@ -35,15 +39,13 @@ import {
   type ThreadSummary,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import type { Response } from 'supertest';
-import type { App } from 'supertest/types.js';
-import { z } from 'zod';
+
 import { apiRequest, type Method, type Session } from './session';
 
 export type { Method } from './session';
 
 /**
- * Typed helpers over supertest for the chat API (design-chat.md, Contract Definitions): every request
+ * Typed helpers over supertest for the chat API (Contract Definitions): every request
  * carries the user's session cookie and the web's `Origin` (session.ts; the session check is real),
  * every success body is parsed with its `packages/contracts` schema (time fields are ISO strings), and an
  * unexpected status fails with the body.

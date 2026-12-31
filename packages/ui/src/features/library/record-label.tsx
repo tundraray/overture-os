@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useLocale, useMessages, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   LanguageSchema,
   type ChipRecord,
@@ -12,15 +13,16 @@ import {
   type RunOrigin,
 } from '@overture-os/contracts';
 
-import { cn } from '../../utils';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { Chip } from '../../chip';
-import { StateBadge } from '../../state-badge';
-import { builtinName, builtinRoleName } from '../../builtin-name';
 import { AppLink } from '../../app-platform';
-import type { LibraryTranslator } from '../../translators';
+import { builtinName, builtinRoleName } from '../../builtin-name';
+import { Chip } from '../../chip';
+import { RECORD_KIND_ICON } from '../../composer-records';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { pluginName } from '../../plugin-action';
+import { StateBadge } from '../../state-badge';
+import type { LibraryTranslator } from '../../translators';
+import { cn } from '../../utils';
+
 import { sharedWithViewer } from './record-rules';
 
 /**
@@ -68,17 +70,16 @@ type LabelData = {
   author: string | null | undefined;
   /** The plugin a plugin's record belongs to, by name; `null` — not a plugin's record. */
   plugin: string | null;
-  /** A colleague's record opened to the viewer (DA-15), with the viewer's role it is opened to; `null` — not one. */
+  /** A colleague's record opened to the viewer, with the viewer's role it is opened to; `null` — not one. */
   shared: { role: string | null } | null;
 };
 
-/** The source of MC-14: a word after « · », or the "built-in" or "system" badge. */
+/** The source of a record: a word after « · », or the "built-in" or "system" badge. */
 type Source = { text: string; badge: boolean };
 
 /**
- * The record label (design-system record-label.md, UXRD MC-17): name and source in plain words, and
- * "unavailable" on a record the list no longer holds. Text written by other users is rendered as
- * text only. A built-in record's name shows in the page's language.
+ * The record label: name and source in plain words, and "unavailable" on a record the list no longer holds. Text
+ * written by other users is rendered as text only. A built-in record's name shows in the page's language.
  */
 export function RecordLabel(props: RecordLabelProps) {
   const t = useTranslations('library');
@@ -295,7 +296,7 @@ function sourceOf(t: LibraryTranslator, data: LabelData): Source | null {
   };
 }
 
-/** What a screen reader hears after the name, as one phrase (record-label.md, Accessibility). */
+/** What a screen reader hears after the name, as one phrase. */
 function spokenRest(
   t: LibraryTranslator,
   data: LabelData,
@@ -370,7 +371,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
       kind: props.chip.kind,
       version: live?.version ?? 0,
       unavailable: live === null,
-      mine: live != null && live.mine,
+      mine: live?.mine === true,
       canEdit: live?.canEdit === true,
       builtin: live != null && live.builtinKey !== null,
       author: live == null ? undefined : (live.author?.name ?? null),
@@ -379,14 +380,11 @@ function useLabelData(props: RecordLabelSource): LabelData {
     };
   }
   const header =
-    props.summary !== undefined
-      ? { ...props.summary, recordId: props.summary.id }
-      : { ...props.origin, recordId: props.origin.recordId };
+    props.summary === undefined
+      ? { ...props.origin, recordId: props.origin.recordId }
+      : { ...props.summary, recordId: props.summary.id };
 
-  const mine =
-    live != null
-      ? live.mine
-      : header.author !== null && header.author.id === viewerId;
+  const mine = live == null ? header.author?.id === viewerId : live.mine;
   // A run's origin has no plugin of its own: the live row names it.
   const plugin = props.summary?.plugin ?? live?.plugin ?? null;
   return {
@@ -403,7 +401,7 @@ function useLabelData(props: RecordLabelSource): LabelData {
   };
 }
 
-/** DA-15 from the live row: only a record the viewer's library holds is opened to them. */
+/** From the live row: only a record the viewer's library holds is opened to them. */
 function sharedOf(
   live: RecordSummary | null | undefined,
   locale: Language,

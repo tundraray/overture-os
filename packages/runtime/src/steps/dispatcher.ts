@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   RuntimeFailureReasonSchema,
@@ -5,33 +7,34 @@ import {
 } from '@overture-os/contracts';
 import {
   DATABASE_CONNECTION,
-  type DatabaseConnection,
   Db,
-  // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (KD-6 bans tables).
+  // oxlint-disable-next-line no-restricted-imports -- the db package's one LISTEN, not a table (tables are banned here).
   listenChannel,
-  type RuntimeInboxRow,
   RuntimeTasksRepository,
-  type RuntimeTaskRow,
   SettingsRepository,
+  type DatabaseConnection,
+  type RuntimeInboxRow,
+  type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import type { CancelTimer, Clock } from '../clock';
 import { CrashPoints } from '../crash-points';
-import { HandlerRegistry } from './handler.registry';
-import type { StepResult } from './step-contract';
 import { Inbox } from '../messaging/inbox';
 import type { RuntimeConfig } from '../runtime-config';
 import { CLOCK, RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
-import {
-  type RunningStepHandle,
-  RunningTaskRegistry,
-} from '../tasks/running-task.registry';
-import { StepCommitter } from './step-commit';
-import { TaskStepContext } from './step-context';
 import { readRunningLimit } from '../tasks/running-limit';
+import {
+  RunningTaskRegistry,
+  type RunningStepHandle,
+} from '../tasks/running-task.registry';
 import { RUNTIME_TREE_CHANNEL, Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
 import { backoffDelay } from '../workers/worker-loop';
+
+import { HandlerRegistry } from './handler.registry';
+import { StepCommitter } from './step-commit';
+import { TaskStepContext } from './step-context';
+import type { StepResult } from './step-contract';
 
 const { queued, running } = TaskStatusSchema.enum;
 const FAILURE = RuntimeFailureReasonSchema.enum;
@@ -68,13 +71,11 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
 }
 
 /**
- * Execution of steps (Flow 1, Flow 2). A tick — at least every `RUNTIME_POLL_MS`, sooner on any
- * NOTIFY of `runtime_tree` or when a slot frees — claims while slots (`RUNTIME_CONCURRENCY`) are
- * free the oldest `queued` task of a type registered here: a plain read, then the guarded claim
- * re-checks `queued`. Each step runs its handler outside any
- * transaction with a signal (a stop or an interrupt, step limit, shutdown) and ends in the commit
- * transaction, or — exception, step limit, shutdown — in a guarded write that
- * raises the attempt, so that a late result and `guard` of the step are fenced (Invariant 1).
+ * Execution of steps. A tick — at least every `RUNTIME_POLL_MS`, sooner on any NOTIFY of `runtime_tree` or when a slot
+ * frees — claims while slots (`RUNTIME_CONCURRENCY`) are free the oldest `queued` task of a type registered here: a
+ * plain read, then the guarded claim re-checks `queued`. Each step runs its handler outside any transaction with a
+ * signal (a stop or an interrupt, step limit, shutdown) and ends in the commit transaction, or — exception, step limit,
+ * shutdown — in a guarded write that raises the attempt, so that a late result and `guard` of the step are fenced.
  */
 @Injectable()
 export class Dispatcher {
@@ -220,12 +221,10 @@ export class Dispatcher {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * Claims the oldest ready task in one transaction: `running`, `attempt + 1`,
-   * and the pending messages. An agent whose owner already runs as many agents as the limit, read in this
-   * transaction, is skipped (turn-context KD-7); one process claims one step at a time (ADR-0023), so the count
-   * holds until the commit. The step is entered among the running ones
-   * before the claim commits, so the recovery sweeper never takes a step of this process for a
-   * lost one.
+   * Claims the oldest ready task in one transaction: `running`, `attempt + 1`, and the pending messages. An agent whose
+   * owner already runs as many agents as the limit, read in this transaction, is skipped; one process claims one step
+   * at a time, so the count holds until the commit. The step is entered among the running ones before the claim
+   * commits, so the recovery sweeper never takes a step of this process for a lost one.
    */
   private async claimNext(): Promise<ClaimedTask | undefined> {
     const {
@@ -252,7 +251,7 @@ export class Dispatcher {
           const perOwner = await readRunningLimit(settingsRows);
           const taskId = await taskRows.findReady(types, perOwner);
           if (!taskId) {
-            // Nothing ready, or every queued task's owner fills the limit (turn-context KD-7).
+            // Nothing ready, or every queued task's owner fills the limit.
             if (perOwner > 0) logger.debug('claim found no task', { perOwner });
             return undefined;
           }

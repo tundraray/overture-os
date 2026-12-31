@@ -1,28 +1,21 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useEffect, useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
+import { useEffect, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
   conversationName,
   isConversationShown,
   type FeedStore,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
+
+import { useAppPlatform, useLogger } from '../../../app-platform';
 import { BesideHeading } from '../../../beside-chat';
 import { leaveThenGo } from '../../../documents/leave-guard';
-import { useAppPlatform, useLogger } from '../../../app-platform';
-import { TabClosed, type GoneItem } from '../../../tab-state';
-import { TabError } from '../../../panel-read';
-import { CopyTyped } from '../../../thread-notice';
 import { focusShellTarget } from '../../../focus';
-import { isFinePointer } from '../../../use-media-query';
-import {
-  FeedProvider,
-  FeedRuntimeProvider,
-} from '../../chat/feed/feed-context';
-import { sendFromSeat, useFeedRuntime } from '../../chat/feed/use-feed-runtime';
 import {
   BesideTabContext,
   useBesideOpener,
@@ -32,24 +25,34 @@ import {
   useShellServices,
   useShellStatus,
 } from '../../../lib/shell/shell-services';
+import { useAssistant } from '../../../lib/shell/use-assistant';
+import { TabError } from '../../../panel-read';
+import { TabClosed, type GoneItem } from '../../../tab-state';
+import { CopyTyped } from '../../../thread-notice';
+import { isFinePointer } from '../../../use-media-query';
+import {
+  FeedProvider,
+  FeedRuntimeProvider,
+} from '../../chat/feed/feed-context';
+import { sendFromSeat, useFeedRuntime } from '../../chat/feed/use-feed-runtime';
 import { MessageEditProvider } from '../../chat/thread/message-edit';
-import { Thread } from '../../chat/thread/thread.aui';
 import type { ThreadComponents } from '../../chat/thread/thread-context';
+import { Thread } from '../../chat/thread/thread.aui';
 import {
   ToMainChatButton,
   ToMainSelectionAction,
 } from '../../chat/thread/to-main-chat';
 import { THREAD_COMPONENTS } from '../main-view';
+
 import { BranchFromAnswerButton } from './branch-from-here';
 import { useChatTasks } from './schema-panel';
-import { useAssistant } from '../../../lib/shell/use-assistant';
 
 /**
- * The beside conversation's tab (feed-widgets design-beside.md, KD-1 – KD-3, KD-5; UXRD FW-11): another conversation of
+ * The beside conversation's tab: another conversation of
  * the user in the panel, with the same feed and field as in the main area.
  */
 
-/** "To main chat" in place of "Ask aside", then "Branch from here", after "Copy" of an answer (FW-13). */
+/** "To main chat" in place of "Ask aside", then "Branch from here", after "Copy" of an answer. */
 const BesideAssistantActions = () => (
   <>
     <ToMainChatButton />
@@ -57,7 +60,7 @@ const BesideAssistantActions = () => (
   </>
 );
 
-/** The main area's set with the tab's two differences (KD-2): the answer's action bar and the selection's variant. */
+/** The main area's set with the tab's two differences: the answer's action bar and the selection's variant. */
 const BESIDE_COMPONENTS: ThreadComponents = {
   ...THREAD_COMPONENTS,
   AssistantActions: BesideAssistantActions,
@@ -71,8 +74,9 @@ function useBesideFeed(threadId: string): FeedStore {
 }
 
 /**
- * The conversation's title for the pill and the conversation row (KD-1): from its read, before that from its row in
- * the conversation list, without a name or closed a neutral one. Read where the shell's runtime is, outside the tab's own.
+ * The conversation's title for the pill and the conversation row: from its read, before that from its row in
+ * the conversation list, without a name or closed a neutral one. Read where the shell's runtime is, outside the tab's
+ * own.
  */
 function useBesideTitle(threadId: string): string {
   const t = useTranslations('shell.panel.beside');
@@ -96,13 +100,13 @@ function useBesideTitle(threadId: string): string {
     : t('untitled');
 }
 
-/** The pill's name (FW-11, MC-13). */
+/** The pill's name. */
 export function BesideName({ threadId }: { threadId: string }) {
   return useBesideTitle(threadId);
 }
 
 /**
- * The tab's body (FW-11; C3 «открыть беседу рядом», «живой ответ»): the conversation row and the main area's `Thread`
+ * The tab's body (C3 «открыть беседу рядом», «живой ответ»): the conversation row and the main area's `Thread`
  * over the beside conversation's store, in the tab's context. Mounted anew for each conversation (keyed by it), so a
  * new one gets its own runtime and field. While it is on screen the second stream watches the conversation,
  * and its `Thread` marks the conversation read as the main area does. A conversation that is
@@ -124,8 +128,8 @@ export function BesideTabBody({
   const loaded = useStore(feed, (state) => state.loaded);
   const loadError = useStore(feed, (state) => state.loadError);
   const shown = useShellStatus((state) => isConversationShown(state, threadId));
-  // KD-2: the message goes with the field's chip, pills, tiles and plan mode of this conversation.
-  // The beside conversation's plan cards read its own list (chat-elements KD-2).
+  // the message goes with the field's chip, pills, tiles and plan mode of this conversation.
+  // The beside conversation's plan cards read its own list.
   const chatTasks = useChatTasks(feed);
   const runtime = useFeedRuntime(feed, slots.feedWidgets.tools, (text) =>
     sendFromSeat(feed, text, {
@@ -167,7 +171,7 @@ export function BesideTabBody({
                 <FeedRuntimeProvider runtime={runtime}>
                   <Thread
                     components={BESIDE_COMPONENTS}
-                    // Until the store has read the conversation: the feed's skeleton, sending blocked (FW-11, Loading).
+                    // Until the store has read the conversation: the feed's skeleton, sending blocked (Loading).
                     historyPending={!loaded}
                     seedTarget={threadId}
                   />
@@ -182,8 +186,8 @@ export function BesideTabBody({
 }
 
 /**
- * The conversation row (FW-11): its title, and "Open" (MC-13), the beside conversation's only way into the main area
- * (KD-5, AC-11.4): the tab closes and the shell leaves for the conversation's address, asking about unsaved changes as
+ * The conversation row: its title, and "Open", the beside conversation's only way into the main area: the tab closes
+ * and the shell leaves for the conversation's address, asking about unsaved changes as
  * any move does; focus goes as from the conversation list.
  */
 function BesideRow({

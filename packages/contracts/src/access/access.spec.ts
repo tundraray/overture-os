@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   CreateCatalogModelBodySchema,
-  UpdateCatalogModelBodySchema,
   modelProvider,
   recommendedReasoningLevel,
   sentReasoningLevel,
+  UpdateCatalogModelBodySchema,
   type ModelReasoningLevel,
   type ReasoningLevel,
 } from './access';
@@ -33,8 +34,6 @@ const model = {
   longContext: null,
 };
 
-// DD Security Considerations / Input Validation, ADR-0018: the schema is the boundary that keeps an
-// invalid catalogue body from reaching the service.
 describe('catalogue bodies: a model id is `<provider>/<name>` split at the first slash, and an update changes at least one field', () => {
   it.each<Row>([
     {
@@ -85,7 +84,7 @@ const embedding = {
   dimensions: 768,
 };
 
-// model-catalogue AC-03.2, AC-03.5, AC-05.3: a wrong limit or level, or a chat field on an embedding model, is refused
+// a wrong limit or level, or a chat field on an embedding model, is refused
 // by the schema before it reaches the catalogue rules.
 describe('catalogue bodies: the new chat fields take only their values and only on a chat model', () => {
   it.each<Row>([
@@ -112,8 +111,7 @@ describe('catalogue bodies: the new chat fields take only their values and only 
   });
 });
 
-// model-catalogue runtime DD, table «Как правило уровня выбирает уровень запроса» (KD-1, AC-10.1,
-// AC-10.2, AC-10.3) and `recommendedReasoningLevel` (KD-3, AC-09.2, AC-09.4).
+// model-catalogue runtime DD, table «Как правило уровня выбирает уровень запроса» and `recommendedReasoningLevel`.
 describe('reasoning level rule: a call goes on a level the model has, `off` only to a model without levels', () => {
   const levels = (...list: ModelReasoningLevel[]): ModelReasoningLevel[] =>
     list;

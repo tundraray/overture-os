@@ -1,11 +1,14 @@
 'use client';
 
 import { useLocale } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
 import { useStore } from 'zustand';
+
+import { LanguageSchema } from '@overture-os/contracts';
+
 import type { DefinitionRecordLabel } from '../../agent-definition-view';
 import { builtinName } from '../../builtin-name';
 import { useShellServices } from '../../lib/shell/shell-services';
+
 import { RecordLabel } from './record-label';
 
 export function useDefinitionRecordLabel(

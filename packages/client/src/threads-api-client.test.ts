@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { server } from './test-setup';
-import { TEXT_PREVIEW_BYTES } from './file-preview';
-import { threadsApiClient } from './threads-api-client';
+
 import { ApiRequestError } from './api-request';
+import { TEXT_PREVIEW_BYTES } from './file-preview';
+import { server } from './test-setup';
+import { threadsApiClient } from './threads-api-client';
 
 const API = 'http://api.test';
 
@@ -66,9 +67,9 @@ describe('threadsApiClient: error classification', () => {
   });
 });
 
-// file-preview AC-04.1, AC-04.2, DC-4 (KD-3): a text up to 200 KB shows whole; a longer one shows its first 200 KB
+// a text up to 200 KB shows whole; a longer one shows its first 200 KB
 // without a cut last character. Catches a read past the limit, a replacement mark at the cut, or a short file's lost
-// tail. That the cut stops the transfer is a browser fact (KD-3): the test server buffers the body whatever is read.
+// tail. That the cut stops the transfer is a browser fact: the test server buffers the body whatever is read.
 describe('readThreadFileText: the first 200 KB of a file', () => {
   const twoByteLetter = String.fromCodePoint(0x436);
   it.each([

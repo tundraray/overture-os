@@ -1,22 +1,25 @@
 'use client';
+
+import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { LoaderCircleIcon } from 'lucide-react';
+
 import {
   McpConnectCardSchema,
   type DecisionRequest,
 } from '@overture-os/contracts';
-import { buttonVariants } from './button';
-import { cn } from './utils';
+
 import { ApprovalButton } from './approval-card';
+import { buttonVariants } from './button';
 import {
-  WaitingCard,
   ErrorLine,
   useDecisionSend,
+  WaitingCard,
   type WaitingCardProps,
 } from './card-parts';
 import { StatusGlyph } from './status-glyph';
 import { TokenField } from './token-field';
+import { cn } from './utils';
 
 type Pressed = 'connect' | 'notNow';
 /** An OAuth sign-in from the card or from "My access": a page that takes the tab, or a sign-in beside the app that can be cancelled. */
@@ -29,9 +32,9 @@ export type McpSignIn =
       cancel: () => void;
     };
 /**
- * CC-01 (personal-token KD-3, KD-4): the card of an `agents.connect` decision in the waiting stack. A personal-token
+ * the card of an `agents.connect` decision in the waiting stack. A personal-token
  * server takes the token in the card's field: it lives only in the field's state and leaves it the moment «Connect» is
- * pressed, whatever the outcome (KD-14), and goes only in the decision's body. A personal-OAuth server signs in in
+ * pressed, whatever the outcome, and goes only in the decision's body. A personal-OAuth server signs in in
  * the same tab and comes back here. «Not now» declines. The card leaves the stack once the server is connected
  * by any way — the server closes the decision.
  */

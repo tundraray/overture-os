@@ -1,8 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SCREEN_EDIT, useShellServices } from '@overture-os/ui';
+
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+import { SCREEN_EDIT, useShellServices } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 /** A row's level and its marks; the marks count only while the level is `pick`. */
@@ -24,7 +26,7 @@ type LevelDraftOptions<R, L extends string, M> = {
   /** The value of a row the answer does not hold: a role of a server without access. */
   blank: LevelValue<L, M>;
   sameMarks: (a: M, b: M) => boolean;
-  /** The marks "Selected" starts with when the row comes from `from` (UXRD KD-10), by the response shown. */
+  /** The marks "Selected" starts with when the row comes from `from`, by the response shown. */
   startPick: (key: string, from: LevelValue<L, M>, shown: R | undefined) => M;
   /** Sends the changed rows; answers the route's response after the save. */
   save: (changed: readonly DraftRow<L, M>[]) => Promise<R>;
@@ -35,7 +37,7 @@ export type LevelDraft<L extends string, M> = {
   /** The row as the screen shows it: the draft, otherwise the saved value. */
   value: (key: string) => LevelValue<L, M>;
   isChanged: (key: string) => boolean;
-  /** Changed rows, not marks: a row with a new level and new marks is one (access-level-editor, States). */
+  /** Changed rows, not marks: a row with a new level and new marks is one. */
   changedCount: number;
   setLevel: (key: string, level: L) => void;
   setMarks: (key: string, marks: M) => void;
@@ -57,9 +59,9 @@ export type LevelDraftState<R, L extends string, M> = {
 };
 
 /**
- * The draft of a level tab (access-levels KD-7, UXRD KD-10, KD-11): it lives on the page, so switching tabs keeps
- * it, and while it has changes the shell's `leaveGuard` asks MC-37 before leaving. "Save" sends only the
- * changed rows and takes the answer as the saved rows until the next read; a refusal leaves every change on screen.
+ * The draft of a level tab: it lives on the page, so switching tabs keeps it, and while it has changes the shell's
+ * `leaveGuard` asks before leaving. "Save" sends only the changed rows and takes the answer as the saved rows until the
+ * next read; a refusal leaves every change on screen.
  */
 export function useLevelDraft<R, L extends string, M>({
   read,

@@ -1,7 +1,10 @@
-import type { ProjectPreferences } from '@overture-os/contracts';
 import { and, asc, eq } from 'drizzle-orm';
+
+import type { ProjectPreferences } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identityUsers, projectPreferences, projects } from '../schema';
+
 import { seesProject } from './project-visibility';
 
 /** A project with its owner. */

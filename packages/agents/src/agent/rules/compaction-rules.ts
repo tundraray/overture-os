@@ -1,31 +1,36 @@
 import {
-  type CompactionFailureReason,
   CompactionFailureReasonSchema,
   HistoryEventSchema,
+  type CompactionFailureReason,
 } from '@overture-os/contracts';
 
-import type { ModelAnswer } from '../../model/model-client';
-import { previewCharsOf, resultText } from '../../model/provider-messages';
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
-import type { NewHistoryEntry } from '../../session/history';
 import {
-  type HistoryEntry,
-  type RequestStart,
+  previewCharsOf,
+  resultText,
+  tokensOfBytes,
+  utf8Bytes,
+  type ModelAnswer,
+} from '../../model';
+import {
   withoutInnerCalls,
-} from '../../session/history-entries';
+  type HistoryEntry,
+  type NewHistoryEntry,
+  type RequestStart,
+} from '../../session';
+
 import { startText } from './request-start';
 
-/** The compaction threshold, in tenths of the model's context window (context-window KD-3): 90%. */
+/** The compaction threshold, in tenths of the model's context window: 90%. */
 const THRESHOLD_TENTHS_OF_WINDOW = 9;
 
-/** The compaction threshold of a model with no context window (context-window KD-3). */
+/** The compaction threshold of a model with no context window. */
 const THRESHOLD_WITHOUT_WINDOW = 200_000;
 
-/** Failed compactions in a row the agent survives; the next one ends it (context-compaction KD-7, AC-05.2). */
+/** Failed compactions in a row the agent survives; the next one ends it. */
 const FAILURES_IN_A_ROW_ALLOWED = 2;
 
 /**
- * The compaction threshold of a model (context-window KD-3): 90% of its context window rounded up to a whole
+ * The compaction threshold of a model: 90% of its context window rounded up to a whole
  * token, or 200 000 tokens when the model has no window. Integer arithmetic keeps `0.9 * 70` from becoming
  * 63.000…01.
  */
@@ -35,20 +40,20 @@ export function compactionThreshold(window: number | null): number {
     : Math.ceil((window * THRESHOLD_TENTHS_OF_WINDOW) / 10);
 }
 
-/** What the step's choice reads of the history the model sees (context-compaction KD-1, KD-7). */
+/** What the step's choice reads of the history the model sees. */
 export interface HistoryFacts {
   /**
    * A compaction entry with only events and platform messages after it: no work came after the summary (no answer,
    * no delivered message, no child report, no notice), so a second compaction would free no room.
    */
   readonly nothingNewSinceCompaction: boolean;
-  /** A `compaction_failed` event after the last model answer; a manual one does not count (KD-9). */
+  /** A `compaction_failed` event after the last model answer; a manual one does not count. */
   readonly failedSinceAnswer: boolean;
   /** `compaction_failed` events after the last compaction entry, manual ones aside: the failures in a row. */
   readonly failuresSinceCompaction: number;
 }
 
-/** A failed compaction the facts count: a manual one is in none of them (context-compaction KD-9). */
+/** A failed compaction the facts count: a manual one is in none of them. */
 function isCompactionFailure(entry: HistoryEntry): boolean {
   return (
     entry.kind === 'event' &&
@@ -81,7 +86,7 @@ export function historyFacts(entries: readonly HistoryEntry[]): HistoryFacts {
   };
 }
 
-/** The UTF-8 bytes of an entry as the estimate counts it: its content as JSON, as the cost journal does (KD-2). */
+/** The UTF-8 bytes of an entry as the estimate counts it: its content as JSON, as the cost journal does. */
 export function entryBytes(entry: Pick<NewHistoryEntry, 'content'>): number {
   return utf8Bytes(JSON.stringify(entry.content));
 }
@@ -92,7 +97,7 @@ function isStored(entry: NewHistoryEntry): entry is HistoryEntry {
 
 /**
  * An entry as the call shows it: a tool result of the last compaction's tail by its preview, by the rule the
- * message builder applies (`previewCharsOf`, context-compaction KD-5, AC-03.3).
+ * message builder applies.
  */
 function shownEntry(
   entry: NewHistoryEntry,
@@ -124,10 +129,10 @@ function startBytes(start: RequestStart): number {
 }
 
 /**
- * The tokens of the request the step is about to send, with the room for its answer (context-compaction KD-2):
+ * The tokens of the request the step is about to send, with the room for its answer:
  * the provider's count of the last call plus the UTF-8 bytes of every entry from that call's answer on — the
  * step's own entries included — or, with no count (a new session, after a compaction), the bytes of every entry
- * the model reads, the tail's tool results by the preview the call shows them by (KD-5), and of the start of the
+ * the model reads, the tail's tool results by the preview the call shows them by, and of the start of the
  * request: its text and its ordinary tools. A loaded tool is counted once, in the result that opened it.
  */
 export function requestEstimate(input: {
@@ -136,7 +141,7 @@ export function requestEstimate(input: {
   readonly entries: readonly NewHistoryEntry[];
   /** The start the call goes with; the provider's count holds it already. */
   readonly start: RequestStart;
-  /** The answer limit the call goes with (KD-3). */
+  /** The answer limit the call goes with. */
   readonly outputRoom: number;
 }): number {
   const { lastInputTokens, start, outputRoom } = input;
@@ -162,8 +167,9 @@ export function requestEstimate(input: {
 export type StepWork = 'model' | 'compaction' | 'overflow';
 
 /**
- * The work of a step with no open call (context-compaction KD-1, «Как шаг выбирает работу»), by four questions in
- * order: a compaction with nothing new after it but events and platform messages and still no room (the request at the threshold, or an
+ * The work of a step with no open call, by four questions in
+ * order: a compaction with nothing new after it but events and platform messages and still no room (the request at
+ * the threshold, or an
  * overflow after it) fails — entries added since (an answer, a delivered message, a child report, a notice) compact
  * again; an overflow mark compacts (a compaction clears the mark, so a set one is an overflow after the last
  * compaction); a request below the threshold calls the model; a failed compaction since the last answer leaves
@@ -221,7 +227,7 @@ export function summaryFailure({
 }
 
 /**
- * What a failed compaction ends in (context-compaction KD-7, Flow 2): its event only, or its event and the agent's
+ * What a failed compaction ends in: its event only, or its event and the agent's
  * `compaction_failed` failure — on the third failure in a row and on any failure of a forced compaction.
  */
 export function compactionFailureOutcome(input: {

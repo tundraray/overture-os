@@ -1,6 +1,7 @@
-import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
 import { ConfirmDialog } from './confirm-dialog';
 import { render, screen } from './test-support';
 

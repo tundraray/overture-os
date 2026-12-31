@@ -13,54 +13,55 @@ import {
   useMessages,
   useTranslations,
 } from 'use-intl';
-import { LanguageSchema } from '@overture-os/contracts';
-import type {
-  AgentNode,
-  ConversationTraining,
-  PluginActions,
-  ThreadDocumentsView,
-} from '@overture-os/contracts';
 
 import {
+  launchNodesOf,
   tabKey,
   type PanelTab,
   type PanelTabKind,
-  launchNodesOf,
 } from '@overture-os/client';
-import { fileKindIcon } from '../../../conversation-file';
+import {
+  LanguageSchema,
+  type AgentNode,
+  type ConversationTraining,
+  type PluginActions,
+  type ThreadDocumentsView,
+} from '@overture-os/contracts';
+
+import { useLogger } from '../../../app-platform';
 import { agentDescription } from '../../../builtin-name';
-import { pluginName } from '../../../plugin-action';
-import { WorkspaceTabs } from '../../../workspace-tabs';
-import { selectedPillElement } from '../../../workspace-panel';
+import { fileKindIcon } from '../../../conversation-file';
 import { isHeld } from '../../../documents/leave-guard';
-import { useKeyboardInset } from '../../../use-keyboard-inset';
-import type { Resource } from '../../../use-resource';
-import { formatListTime } from '../../../formats';
 import { focusShellTarget } from '../../../focus';
-import { SessionTaskList } from '../../../session-task-list';
-import { useFeedSelector } from '../../chat/feed/feed-context';
-import { FilesTab } from '../../chat/files-tab';
-import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
+import { formatListTime } from '../../../formats';
+import type { ChatTasks } from '../../../lib/shell/chat-tasks';
 import { useShellServices } from '../../../lib/shell/shell-services';
 import { useIsAssistant } from '../../../lib/shell/use-assistant';
-import type { ChatTasks } from '../../../lib/shell/chat-tasks';
-import { DocumentTab, DocumentsTab } from '../../chat/cards/notepad-document';
-import { FileTab } from '../../chat/file-tab';
-import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
+import { pluginName } from '../../../plugin-action';
+import { SessionTaskList } from '../../../session-task-list';
+import { useKeyboardInset } from '../../../use-keyboard-inset';
+import type { Resource } from '../../../use-resource';
+import { selectedPillElement } from '../../../workspace-panel';
+import { WorkspaceTabs } from '../../../workspace-tabs';
+import { MyMemoryTable } from '../../account/my-memory-table';
 import { ActivityTab } from '../../activities/activity-tab';
+import { AgentTab } from '../../agents/agent-tab';
 import { AppTab } from '../../apps/app-tab';
 import type { OpenPlugin } from '../../apps/plugin-calls';
-import { ScheduleTab } from '../../schedules/schedule-card';
-import { TaskTab } from '../../tracker/task-card';
+import { DocumentsTab, DocumentTab } from '../../chat/cards/notepad-document';
+import { useFeedSelector } from '../../chat/feed/feed-context';
+import { FileTab } from '../../chat/file-tab';
+import { FilesTab } from '../../chat/files-tab';
+import { VisualizationTab } from '../../chat/inline-vis/visualization-tab';
+import { McpAppTab } from '../../chat/mcp-app/mcp-app-tab';
+import { TaskTab } from '../../tracker/task-tab';
 import { RunTab } from '../../training/run-tab';
-import { AgentTab } from '../../agents/agent-tab';
-import { MyMemoryTable } from '../../account/my-memory-table';
+
 import { BesideName, BesideTabBody } from './beside-tab';
 import { OutlineTab } from './outline-tab';
 import { OverviewTab } from './overview-tab';
 import { PANEL_TAB_ICON } from './panel-tab-icons';
 import { FocusSchema } from './schema-panel';
-import { useLogger } from '../../../app-platform';
 
 /** What the tabs of the conversation on screen read besides their params. */
 export type PanelData = {
@@ -90,7 +91,7 @@ type TabOf<K extends PanelTabKind> = Extract<PanelTab, { kind: K }>;
 type BodyProps<T> = { tab: T; onClose: () => void };
 
 /**
- * A kind of tab (feed-widgets design-web.md, «Вид вкладки»): the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
+ * A kind of tab: the pill's name and the body, its icon in `PANEL_TAB_ICON`; `Hint` — what the
  * pill's tooltip always shows, where the name alone does not say it (a widget's server, an agent's start).
  */
 type TabView<K extends PanelTabKind> = {
@@ -106,7 +107,7 @@ type AnyTabView = {
   Body: FC<BodyProps<PanelTab>>;
 };
 
-/** The name of a view of the conversation, without a count (UXRD FW-01). */
+/** The name of a view of the conversation, without a count. */
 function ViewName({
   view,
 }: {
@@ -129,7 +130,7 @@ function RunName() {
   return t(run?.testRun === true ? 'testRun.tab' : 'training.tab');
 }
 
-/** An item's pill: the name its card or list showed, kept in the tab's params (KD-4); it reads nothing. */
+/** An item's pill: the name its card or list showed, kept in the tab's params; it reads nothing. */
 function ItemName({ tab }: { tab: { name: string } }) {
   return tab.name;
 }
@@ -166,7 +167,7 @@ function AgentHint({ tab }: { tab: TabOf<'agent'> }) {
   );
 }
 
-/** The view «Memory» (EL-12): the MC-9 line over the table of «My memory». */
+/** The view «Memory»: a line of explanation over the table of «My memory». */
 function MemoryBody() {
   const t = useTranslations('account.memory');
   return (
@@ -178,8 +179,8 @@ function MemoryBody() {
 }
 
 /**
- * The tabs the panel holds (feed-widgets KD-2): views of the conversation keep their own bodies (UXRD FW-03), items
- * read themselves by their key with the FW-03 states (KD-4).
+ * The tabs the panel holds: views of the conversation keep their own bodies, items read themselves by their key with
+ * the loading, missing and error states of a tab.
  */
 const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   schema: {
@@ -242,7 +243,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   },
   beside: {
     Label: ({ tab }) => <BesideName threadId={tab.threadId} />,
-    // Another conversation mounts a fresh runtime and field (design-beside.md, KD-1).
+    // Another conversation mounts a fresh runtime and field.
     Body: ({ tab, onClose }) => (
       <BesideTabBody
         key={tab.threadId}
@@ -284,22 +285,11 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
   },
   mcp_app: {
     Label: ItemName,
-    // The server's name is in the pill's tooltip (mcp-app-frame.md, «Во вкладке панели»).
+    // The server's name is in the pill's tooltip.
     Hint: ({ tab }) => `${tab.name} · ${tab.server}`,
     Body: ({ tab, onClose }) => (
       // Another call's tab loads its own page.
       <McpAppTab key={tabKey(tab)} app={tab} onClose={onClose} />
-    ),
-  },
-  schedule: {
-    Label: ItemName,
-    Body: ({ tab, onClose }) => (
-      // Another schedule's tab starts a fresh read and a fresh form.
-      <ScheduleTab
-        key={tab.scheduleId}
-        scheduleId={tab.scheduleId}
-        onClose={onClose}
-      />
     ),
   },
   file: {
@@ -334,7 +324,6 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
           // Another task's tab starts a fresh read, without the previous task's state.
           key={tab.taskId}
           taskId={tab.taskId}
-          conversationId={usePanelData().threadId}
           onClose={onClose}
         />
       );
@@ -346,7 +335,7 @@ const PANEL_TABS: { [K in PanelTabKind]: TabView<K> } = {
 const viewOf = (tab: PanelTab): AnyTabView =>
   PANEL_TABS[tab.kind] as AnyTabView;
 
-/** A file's pill shows its kind's icon (file-preview FP-04); any other tab its kind's. */
+/** A file's pill shows its kind's icon; any other tab its kind's. */
 function PillIcon({ tab }: { tab: PanelTab }) {
   const Icon =
     tab.kind === 'file' ? fileKindIcon(tab.name) : PANEL_TAB_ICON[tab.kind];
@@ -354,7 +343,7 @@ function PillIcon({ tab }: { tab: PanelTab }) {
   return <Icon aria-hidden />;
 }
 
-/** The views of the conversation the menu «+» offers, in its order (UXRD FW-01); the palette lists the same ones. */
+/** The views of the conversation the menu «+» offers, in its order; the palette lists the same ones. */
 export function menuViews({
   chatTasks,
   documents,
@@ -370,7 +359,7 @@ export function menuViews({
   if ((documents.data?.documents.length ?? 0) > 0)
     views.push({ kind: 'documents' });
   if (run !== null) views.push({ kind: 'run' });
-  // Every conversation has its files view (conversation-files DC-11) and, after it, the user's memory (EL-12).
+  // Every conversation has its files view and, after it, the user's memory.
   views.push({ kind: 'files' }, { kind: 'memory' });
   return views;
 }
@@ -437,11 +426,13 @@ export function PanelTabs({
       editDrafts.dropCancelled(key);
       requestAnimationFrame(() => selectedPillElement()?.focus());
     };
-    if (!isHeld(leaveGuard.getState(), key)) close();
-    else
+    if (isHeld(leaveGuard.getState(), key)) {
       void leaveGuard.confirmLeave(key).then((leave) => {
         if (leave) close();
       });
+    } else {
+      close();
+    }
   };
 
   return (

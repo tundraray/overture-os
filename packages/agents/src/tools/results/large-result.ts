@@ -1,8 +1,10 @@
-import { parseSettingsValue, type SettingsValue } from '@overture-os/contracts';
-import type { SettingsRepository, StoredToolResult } from '@overture-os/db';
 import { z } from 'zod';
 
-import { tokensOfBytes, utf8Bytes } from '../../model/token-estimate';
+import { parseSettingsValue, type SettingsValue } from '@overture-os/contracts';
+import type { SettingsRepository, StoredToolResult } from '@overture-os/db';
+
+import { tokensOfBytes, utf8Bytes } from '../../model';
+import { safeEnd, STORED_RESULT_MARK, tailOf } from '../../shared';
 import { done, type ToolRunResult } from '../tool';
 
 /**
@@ -39,39 +41,12 @@ export type StoredSearch =
     }
   | { readonly kind: 'none' };
 
-function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff;
-}
-
-/** `end` moved back by one when the character before it is the first half of a surrogate pair. */
-function safeEnd(text: string, end: number): number {
-  return end > 0 &&
-    end < text.length &&
-    isHighSurrogate(text.charCodeAt(end - 1))
-    ? end - 1
-    : end;
-}
-
 /** The first `maxChars` characters; a line break past half of them ends the text there, not in the middle of a line. */
 function headOf(text: string, maxChars: number): string {
   const head = text.slice(0, safeEnd(text, maxChars));
   const lastBreak = head.lastIndexOf('\n');
   return lastBreak > maxChars / 2 ? head.slice(0, lastBreak) : head;
 }
-
-/** The last `maxChars` characters; a line break before half of them starts the text after it, on a whole line. */
-export function tailOf(text: string, maxChars: number): string {
-  const cut = text.length - maxChars;
-  const start = safeEnd(text, cut) === cut ? cut : cut + 1;
-  const tail = text.slice(start);
-  const firstBreak = tail.indexOf('\n');
-  return firstBreak !== -1 && firstBreak < maxChars / 2
-    ? tail.slice(firstBreak + 1)
-    : tail;
-}
-
-/** The start of every wrapper: the text that tells a stored result's wrapper from a plain result. */
-export const STORED_RESULT_MARK = '[stored result]';
 
 /** What follows the mark in a wrapper, before the length of the full result. */
 const TOO_LARGE = ' Output too large: ';
@@ -121,13 +96,6 @@ export function resultForModel(
         text: wrapperText(callId, full.text, settings.previewChars),
         stored: full,
       };
-}
-
-/** A tool error cut to `maxChars` with a note of how many characters were cut. */
-export function cutText(text: string, maxChars: number): string {
-  if (text.length <= maxChars) return text;
-  const end = safeEnd(text, maxChars);
-  return `${text.slice(0, end)}\nresult cut by ${text.length - end} characters`;
 }
 
 /** The lines of a text: up to and including a line break, or `LINE_MAX_CHARS`; joined they are the text. */
@@ -188,7 +156,7 @@ export function pageOf(
   };
 }
 
-/** `offset` and `limit`: the one argument form of every paged read (paged-text-read.md). */
+/** `offset` and `limit`: the one argument form of every paged read. */
 export const PageArgsShape = {
   offset: z
     .number()
@@ -224,7 +192,7 @@ export async function readPage(
 
 /**
  * A paged read's answer: the page under the `heading` lines, or a tool error with the line count when `offset`
- * is past the end (paged-text-read.md).
+ * is past the end.
  */
 export function pageAnswer(
   page: StoredPage,
@@ -251,10 +219,10 @@ export function searchOf(
 ): StoredSearch {
   const needle = pattern.toLowerCase();
   const matches: string[] = [];
-  linesOf(text).forEach((line, index) => {
+  for (const [index, line] of linesOf(text).entries()) {
     if (line.toLowerCase().includes(needle))
       matches.push(`${index + 1}: ${line.replace(/\n$/, '')}`);
-  });
+  }
   if (matches.length === 0) return { kind: 'none' };
   const shown: string[] = [];
   let bytes = 0;
@@ -277,24 +245,8 @@ export function searchOf(
   };
 }
 
-/** A copy of a JSON value with every string passed through `mask`; keys stay as they are. */
-export function maskValue(
-  value: unknown,
-  mask: (text: string) => string,
-): unknown {
-  if (typeof value === 'string') return mask(value);
-  if (Array.isArray(value))
-    return value.map((item: unknown) => maskValue(item, mask));
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, maskValue(item, mask)]),
-    );
-  }
-  return value;
-}
-
 /**
- * The key `tool_result_settings` of `settings`, parsed by its schema (data-model KD-3). Read anew on every MCP
+ * The key `tool_result_settings` of `settings`, parsed by its schema. Read anew on every MCP
  * call, code run and reading, so a change takes effect on the next one without a restart.
  */
 export async function readToolResultSettings(

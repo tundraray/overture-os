@@ -1,6 +1,6 @@
 import { SignInErrorSchema, type SignInError } from '@overture-os/contracts';
 
-/** How LG-02 looks: the subtle danger block, or the neutral one for a reason that is not a failure. */
+/** How the reason block looks: the subtle danger block, or the neutral one for a reason that is not a failure. */
 export type LoginReasonTone = 'error' | 'neutral';
 
 /** Key of a reason text in the `login.reason` messages; the `…Named` ones take the provider's name. */
@@ -15,7 +15,7 @@ export type LoginReasonKey =
   | 'noEmail'
   | 'noEmailNamed';
 
-/** A reason of LG-02 as data: the component that shows it translates the key (uxrd MC-3). */
+/** A reason as data: the component that shows it translates the key. */
 export type LoginReasonView = {
   key: LoginReasonKey;
   tone: LoginReasonTone;
@@ -51,7 +51,7 @@ const QUERY_REASON_VIEW = {
 
 export type LoginReason = keyof typeof QUERY_REASON_VIEW;
 
-/** The only way the /login address is built (design-identity.md, Contract Definitions). */
+/** The only way the /login address is built. */
 export function loginPath({
   reason,
   next,
@@ -92,7 +92,7 @@ function providerReasonView(
 }
 
 /**
- * LG-02 reason for the query of /login: `error` (return from a provider) wins over `reason` (401 handler,
+ * The reason shown for the query of /login: `error` (return from a provider) wins over `reason` (401 handler,
  * sign-out). An unknown value shows nothing.
  */
 export function loginReasonOf({

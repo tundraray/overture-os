@@ -15,7 +15,7 @@ import {
 import type { AddressInfo } from 'node:net';
 
 /**
- * One OIDC issuer in the test process (design-identity.md, Test Strategy): discovery, `authorize`, `token`
+ * One OIDC issuer in the test process: discovery, `authorize`, `token`
  * and JWKS on `http://localhost:<port>` (the API accepts `http` only for a `localhost` issuer). The ID
  * token is RS256 with `aud` = the client id, `iss` = the issuer and the request's `nonce`; the token call
  * checks the code, the redirect URI and PKCE (S256). The issuer does not know the client secrets: it records
@@ -80,7 +80,7 @@ function base64url(data: Buffer | string): string {
 
 /** One part of `client_secret_basic`: form-url-encoded before base64 (RFC 6749 §2.3.1). */
 function formDecode(value: string): string {
-  return decodeURIComponent(value.replace(/\+/g, ' '));
+  return decodeURIComponent(value.replaceAll('+', ' '));
 }
 
 function createSigningKey(): SigningKey {

@@ -1,10 +1,24 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   RecordDetailSchema,
   type RecordAudience,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+import {
+  agentContent,
+  fixtureId,
+  recordSummary,
+} from '@overture-os/contracts/testing';
+
 import { testTranslator } from '../../test-support';
+
+import { type LibraryErrorText } from './library-errors';
+import {
+  changedFieldLabel,
+  type AgentDefinition,
+  type AgentRecord,
+} from './record-rules';
 import {
   initialRecordForm,
   recordFormReducer,
@@ -13,17 +27,6 @@ import {
   type RecordFormInit,
   type RecordFormStatus,
 } from './use-record-form';
-import {
-  fixtureId,
-  agentContent,
-  recordSummary,
-} from '@overture-os/contracts/testing';
-import { type LibraryErrorText } from './library-errors';
-import {
-  changedFieldLabel,
-  type AgentDefinition,
-  type AgentRecord,
-} from './record-rules';
 
 const t = testTranslator('library');
 const RECORD_ID = fixtureId(11);
@@ -83,14 +86,14 @@ type Row = {
   status: RecordFormStatus;
   values: AgentDefinition;
   version: number | null;
-  /** MC-10: the saved version and the changed fields' labels; `null` — no conflict block. */
+  /** the saved version and the changed fields' labels; `null` — no conflict block. */
   conflict?: { saved: number | null; fields: string[] } | null;
   error?: LibraryErrorText | null;
   /** Who sees the record, as the header shows it. */
   audience?: RecordAudience;
 };
 
-// Transitions of the editor's form (design-web.md, «State Transitions and Invariants»; Invariants 1, 2; DC-3, DC-4).
+// Transitions of the editor's form («State Transitions and Invariants»; Invariants 1, 2).
 const rows: Row[] = [
   {
     name: 'typing the saved value back is no change',
@@ -167,7 +170,7 @@ const rows: Row[] = [
     version: 3,
   },
   {
-    name: '«Take the saved version» puts version 4 into the form (DC-3)',
+    name: '«Take the saved version» puts version 4 into the form',
     init: edited,
     actions: [
       input(TYPED),
@@ -181,7 +184,7 @@ const rows: Row[] = [
     conflict: null,
   },
   {
-    name: '«Undo» puts the typed values back over version 4 (DC-3)',
+    name: '«Undo» puts the typed values back over version 4',
     init: edited,
     actions: [
       input(TYPED),

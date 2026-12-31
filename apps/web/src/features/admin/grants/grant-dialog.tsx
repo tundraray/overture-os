@@ -1,40 +1,41 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  ModelFieldList,
-  type ModelListState,
-  type ModelListRow,
-  Field,
-  FieldError,
-  FieldLabel,
-  grantRules,
-  quotaUsdOf,
-  type GrantValues,
-  catalogueReadiness,
-  modelListRow,
-  modelOptions,
-  AdminForm,
-  AdminTextField,
-  CAPTION,
-} from '@overture-os/ui';
 import { useLocale, useTranslations } from 'next-intl';
+
 import type {
   CreateGrantBody,
   Grant,
   GrantEffect,
 } from '@overture-os/contracts';
+import {
+  AdminForm,
+  AdminTextField,
+  CAPTION,
+  catalogueReadiness,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldError,
+  FieldLabel,
+  grantRules,
+  ModelFieldList,
+  modelListRow,
+  modelOptions,
+  quotaUsdOf,
+  type GrantValues,
+  type ModelListRow,
+  type ModelListState,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
+import { useResource } from '@/hooks/use-resource';
 
 export type GrantHolderRef =
   { kind: 'role'; id: string } | { kind: 'user'; id: string };
 
-/** DC-12: the models the holder already has with this effect; the dialog offers them as "already given" (MC-20). */
+/** The models the holder already has with this effect; the dialog offers them as "already given". */
 function heldModels(
   grants: readonly Grant[],
   effect: GrantEffect,
@@ -67,7 +68,7 @@ type GrantDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   holder: GrantHolderRef;
-  /** `deny` only for a user (MC-25 "Deny a model"). */
+  /** `deny` only for a user ("Deny a model"). */
   effect: GrantEffect;
   /** The holder's grants: models already held with `effect` are offered as "already given". */
   grants: readonly Grant[];
@@ -75,7 +76,7 @@ type GrantDialogProps = {
   onSaved: () => void;
 };
 
-/** UXRD GR-01: one dialog for a role's grant, a personal grant and a personal deny. */
+/** One dialog for a role's grant, a personal grant and a personal deny. */
 export function GrantDialog({
   open,
   onOpenChange,
@@ -113,7 +114,7 @@ function GrantForm({
     'model-providers',
   );
   const held = heldModels(grants, effect);
-  // MK-07: chat models that work, a model without tools too (AC-06.3); one already held cannot be chosen (MC-20).
+  // chat models that work, a model without tools too; one already held cannot be chosen.
   const modelRows = modelOptions({
     models: models.data ?? [],
     purpose: 'chat',

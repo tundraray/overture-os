@@ -1,32 +1,8 @@
-// custom-agents / library - API integration (real AppModule + real Postgres, workers off, no model call at all)
-// Design Doc: docs/features/custom-agents/design-library.md (v1.0), Test Strategy UC-1..UC-7, UC-E1..UC-E6; after the plugins feature
-//   (docs/features/plugins/design-plugins.md, KD-1 .. KD-9) a record reaches a colleague inside a plugin or through the
-//   holders its owner sets (design-library.md KD-10).
-//   PRD: docs/features/custom-agents/prd.md FR-01..FR-11; docs/features/plugins/prd.md AC-10.3, AC-17.3.
-// Test Type: Integration.
-//
-// Restored by the feature's test run of plugins (2026-11-29): the file was deleted in phase 7 of the plugins part with the old model
-//   (sharing a personal record, system records). What still checks live behaviour came back on the new fixtures — a plugin's
-//   record given to a colleague (`shareThroughPlugin`) instead of a shared personal record, the built-in records instead of system ones:
-//   INT-1 (the walk over every route with a record number, the panel, the built-in records), INT-3 (copy and the server check), INT-5
-//   (stale save, versions and the audit of a record's life), and INT-6 (the name groups of the new unique indexes).
-//   Left deleted: INT-2 (visibility by role and its changes) — proven at the repository level by the plugins visibility table in
-//   `packages/db/test/`; INT-4 (closing access, bans) — the behaviour is gone.
-//
-// Harness: one `createTestApp({ mcpServers })` against the test Postgres, the real AppModule with the real SessionGuard, `IdentityDirectory`,
-//   `AccessService`, `Agents.mcp` and `AuditLog`. Mock boundary: NONE - the model is never called (a record is stored, never run).
-//   Servers "Jira" and "Sentry" of the design are the run's `LOGS_SERVER` and `BACKOFFICE_SERVER`; `TRACKER_SERVER` is allowed to nobody.
-//   Every case makes its own users and roles; names carry the run suffix, no check of a global list. `removeRunRows` removes them
-//   with what they own (records and plugins go by the owner's cascade).
-//
-// Proven elsewhere, not repeated here:
-//   - 401 without a session and the 403 `ADMIN_REQUIRED` + `access_denied` row of `@AdminOnly()`: the route walk of enterprise-access-identity INT-1.
-//   - The save rule, the copy rule (model replacement, copy name), the content schemas: `save-rules.spec.ts`, `copy-rules.spec.ts`,
-//       `packages/contracts/src/agents/library.spec.ts`.
-//   - The lead's rights on a plugin (a recipient edits, `ADMIN_REQUIRED` of a lead sharing to roles, enabling an invisible plugin, a release's
-//       composition): the plugins integration spec of this directory.
-
 import { randomUUID } from 'node:crypto';
+import type { Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
 import {
   CopyResultSchema,
   RECORD_MAX_TURNS_MAX,
@@ -34,9 +10,7 @@ import {
   RecordSummarySchema,
   type RecordDetail,
 } from '@overture-os/contracts';
-import type { Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+
 import {
   addModel,
   allowRole,
@@ -45,8 +19,8 @@ import {
   removeRunRows,
   revokeFrom,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { expectBody, expectError } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -81,7 +55,6 @@ const TEST_TIMEOUT_MS = 180_000;
 
 /** The platform's default chat model while the file runs (`useRunModels`): allowed to every role of the file. */
 const DEFAULT_MODEL = runModel('haiku');
-/** The second model: allowed only to the author's role of INT-3. */
 const SECOND_MODEL = runModel('sonnet');
 /** The registered server allowed to no role of the file. */
 const TRACKER_SERVER = runName('tracker');
@@ -172,7 +145,7 @@ async function newRole(
   return role;
 }
 
-/** A role with the default model and the right to lead plugins (plugins KD-7). */
+/** A role with the default model and the right to lead plugins. */
 async function leadRole(name: string): Promise<RunRole> {
   const role = await newRole(name, { models: [DEFAULT_MODEL], servers: [] });
   await setRoleRights(harness.app, admin, role.id, { managePlugins: true });
@@ -198,7 +171,7 @@ async function expectRefusal(
 }
 
 /**
- * AC-02.1: each route answers the record exactly as it answers a number that does not exist and one that is not
+ * each route answers the record exactly as it answers a number that does not exist and one that is not
  * a UUID - 404 RECORD_NOT_FOUND with one body, byte for byte.
  */
 async function expectAnsweredAsMissing(
@@ -278,26 +251,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     await harness?.close();
   }, TEST_TIMEOUT_MS);
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-1: who sees and who may change a record - every route, three actors (table-driven)
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-02.1 "Given Anya saved a personal agent, when Boris or an administrator looks for it in the library or asks for it by
-  //   number, then there is no record for them, and the answer is the same as for a record that does not exist"; AC-04.2 (a non-administrator changes no built-in record,
-  //   also past the interface); data-model DC-22 (a user without roles sees the default agents; nobody deletes one).
-  // Rows:
-  //   1. Anya's personal agent: Boris, Vera and the administrator call every user route with its number (the plugin routes
-  //      `rollback`, `restore`, `enabled` among them) -> byte for byte the answer of a missing number and of a non-UUID; in nobody's list.
-  //   2. The administrator calls every panel route with it -> the same 404; the panel list does not hold it (an admin's right widens nothing).
-  //   3. Boris, no administrator, edits and deletes the default deep agent through the user routes -> 403 RECORD_READ_ONLY; a body shaped as a system record makes a personal record of its
-  //      sender, Boris or the administrator, and the administrator's plugin is his (the user route always writes a record
-  //      with an owner; a record without one is created only by the panel and the administrator's chat, design-library KD-11).
-  //   4. Dina, with no role, sees the three default agents.
-  //   5. The administrator's delete of the default agent `chat` -> 403 RECORD_READ_ONLY (no built-in record has a delete), still there.
-  // Catches: a route (existing or added later, the plugin routes included) that reads a record by number without the visibility condition;
-  //   a body or status that tells "exists but not yours" from "does not exist"; an administrator right treated as visibility; a
-  //   non-administrator who changes a built-in record; a record with no owner made through the user route; a built-in record deleted.
   it(
-    'INT-1: an invisible record answers every user and panel route exactly as a missing one, a built-in record is read-only to the user routes, and nobody deletes one',
+    'an invisible record answers every user and panel route exactly as a missing one, a built-in record is read-only to the user routes, and nobody deletes one',
     async () => {
       const { app } = harness;
       const role = await newRole('library-int1', {
@@ -310,7 +265,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       await role.add(anya);
       await role.add(boris);
 
-      // Row 1 (AC-02.1)
+      // Row 1
       const personal = await createRecord(
         app,
         anya,
@@ -328,7 +283,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         expect(await visibleIds(actor)).not.toContain(personal.id);
       }
 
-      // Row 2 (AC-02.1, DC-3)
+      // Row 2
       await expectAnsweredAsMissing(admin, panelRoutes, personal.id);
       const panelList = await expectBody(
         apiRequest(app, admin, 'get', '/admin/library/system'),
@@ -339,7 +294,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       // Nothing of the walk reached the record: no copy, no edit, no audience, no delete.
       expect(stateOf(await getRecord(app, anya, personal.id))).toEqual(before);
 
-      // Row 3 (AC-04.2)
+      // Row 3
       const builtin = BUILTIN.deepAgent;
       const builtinUpdate = {
         ...deepAgentBody(builtin.name, DEFAULT_MODEL),
@@ -364,7 +319,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         'VALIDATION_FAILED',
       );
       // A system-shaped body through the user route makes a personal record of its sender, the administrator's too, and his plugin
-      //   is his as well (plugins KD-2; a system record is created only by POST /api/admin/library and the administrator's chat, KD-11).
+      //   is his as well (a system record is created only by POST /api/admin/library and the administrator's chat).
       for (const actor of [boris, admin]) {
         const systemShapedName = recordName('System-shaped');
         const shaped = await expectBody(
@@ -399,7 +354,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         ),
       ).toBe(0);
 
-      // Row 4 (data-model DC-22): the default agents are seen by every enabled user, one without a role too
+      // Row 4: the default agents are seen by every enabled user, one without a role too
       const dina = await newUser('Dina');
       const dinaSees = await visibleIds(dina);
       for (const agent of [
@@ -409,7 +364,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       ])
         expect(dinaSees).toContain(agent.id);
 
-      // Row 5 (AC-12.2, data-model DC-22)
+      // Row 5
       await expectRefusal(
         apiRequest(app, admin, 'delete', `/library/${BUILTIN.chat.id}`),
         403,
@@ -425,17 +380,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-3: the author's real rights reach the rules - copy with replacement, save with an unavailable server
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-05.1 (a server the copier has no right on falls out of the copy, and he is told), AC-05.2 (a change of the original leaves the
-  //   copy), AC-05.3 (a model the copier may not use becomes the platform default, and he is told), AC-07.1 (a save with a server without
-  //   a right is refused, also past the form), AC-07.2 (a server the author only lost the right to stays on an edit).
-  //   The original reaches the copier as a plugin's record (plugins KD-1) instead of a shared personal record.
-  // Catches: the registry or rights facts not reaching the pure rules, a copy that shares state with its original, a save that rejects an
-  //   old server the author only lost the right to, a reject that still writes the record.
   it(
-    'INT-3: a copy keeps only the servers and models the copier can use and states what was dropped, and a save checks added servers against the real registry but keeps one the author lost',
+    'a copy keeps only the servers and models the copier can use and states what was dropped, and a save checks added servers against the real registry but keeps one the author lost',
     async () => {
       const { app } = harness;
       // Alice (the author, a plugin lead) holds both models, Jira (`LOGS_SERVER`, a grant of its own to take away in step 4)
@@ -461,7 +407,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       await authorRole.add(alisa);
       await copierRole.add(kirill);
 
-      // Step 1 (UC-4, AC-05.1, AC-05.3) - Given: Alice's agent with Jira and Sentry on a model Kirill is not allowed, in her
+      // Step 1 - Given: Alice's agent with Jira and Sentry on a model Kirill is not allowed, in her
       // plugin given to Kirill; When: Kirill copies the plugin's record; Then: a personal copy with Sentry only and the
       // platform default model, Jira named as dropped and the model named as replaced
       const sent = agentBody(recordName('Incident triage agent'), {
@@ -487,7 +433,6 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       );
       expect(copied.record).toMatchObject({
         kind: 'agent',
-        // i18n UC-3 (wiring): the route hands the copier's language to the copy rule
         name: `${sent.name} — copy`,
         version: 1,
         mine: true,
@@ -519,7 +464,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         executor: 'model',
       });
 
-      // Step 2 (AC-05.2) - When: Alice saves a new version of the plugin's record and releases it; Then: Kirill's copy is as it was
+      // Step 2 - When: Alice saves a new version of the plugin's record and releases it; Then: Kirill's copy is as it was
       const edited = await putRecord(app, alisa, inPlugin.id, {
         ...sent,
         content: { ...sent.content, prompt: 'New prompt of the original' },
@@ -531,7 +476,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       expect(copyNow.version).toBe(1);
       expect(copyNow.content).toEqual(copied.record.content);
 
-      // Step 3 (AC-07.1, reject row) - When: Alice saves a new agent with the tracker by a direct call; Then: 422 and no record
+      // Step 3 (reject row) - When: Alice saves a new agent with the tracker by a direct call; Then: 422 and no record
       const refusedName = recordName('Agent with the tracker');
       await expectRefusal(
         apiRequest(
@@ -555,7 +500,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         ),
       ).toBe(0);
 
-      // Step 4 (AC-07.2, pass row) - Given: the administrator takes Alice's Jira right away (a new record with Jira is now
+      // Step 4 (pass row) - Given: the administrator takes Alice's Jira right away (a new record with Jira is now
       // refused, so the loss reached the rule); When: she saves a prompt edit of her personal original that keeps Jira;
       // Then: 200, the version up by one, Jira still in the record
       await revokeFrom(app, admin, { roleId: authorRole.id }, jiraGrant);
@@ -590,22 +535,14 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-5: version conflict and the audit trail of a record's whole life, in the action's transaction
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: AC-08.1 (of two tabs on version 3 the second save is a conflict, the record stays in version 4); AC-10.1 (every action of a
-  //   record's life writes one audit event without the prompt). Design: UC-E5, UC-6, KD-5, KD-7; data-model DC-16, DC-17.
-  //   The life now: create, edit, copy into the author's plugin (plugins KD-9), delete.
-  // Catches: a lost update (the version read, not compared); a version that moves on a rejected or conflicting save; a prompt or
-  //   description leaked into the audit; an action (copy into a plugin, delete) that writes no event or two.
   it(
-    "INT-5: a stale save is refused and changes nothing, and a record's whole life leaves exactly one prompt-free audit event per action",
+    "a stale save is refused and changes nothing, and a record's whole life leaves exactly one prompt-free audit event per action",
     async () => {
       const { app, pool } = harness;
       const anya = await newUser('Anya');
       await (await leadRole('library-int5')).add(anya);
 
-      // Step 1 (UC-E5, AC-08.1)
+      // Step 1 (UC-E5)
       const sent = agentBody(recordName('Two tabs agent'), {
         model: DEFAULT_MODEL,
       });
@@ -654,7 +591,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
       const stored = await getRecord(app, anya, record.id);
       expect(stored.version).toBe(4);
       expect(stored.content).toMatchObject({ prompt: 'First tab edit' });
-      // data-model DC-16, DC-17: every save is its own version row by Anya, earlier rows are untouched, and neither
+      // every save is its own version row by Anya, earlier rows are untouched, and neither
       // the 409 nor the 422 left a version
       const { rows: versions } = await pool.query<{
         number: number;
@@ -678,7 +615,7 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
         after: { version: 4 },
       });
 
-      // Step 2 (UC-6, AC-10.1) - Given: Anya creates an agent with a distinctive prompt and description, edits it, copies it into
+      // Step 2 - Given: Anya creates an agent with a distinctive prompt and description, edits it, copies it into
       // her plugin and deletes it; Then: exactly four events in order, the copy's about the copy with the original as
       // `copiedFrom` and the plugin, none holding the prompt or the description
       const promptPhrase = `Secret prompt phrase ${randomUUID()}`;
@@ -745,15 +682,8 @@ describe('custom-agents / library - integration (real AppModule + real Postgres,
     TEST_TIMEOUT_MS,
   );
 
-  // ---------------------------------------------------------------------------------------------------------------
-  // INT-6: a name is unique in its group, regardless of case, among records not deleted (plugins KD-2)
-  // ---------------------------------------------------------------------------------------------------------------
-  // AC: plugins AC-10.3 (a name taken in the plugin refuses the copy, `own`); KD-2: the groups are an owner's personal records with
-  //   his plugins' names apart, the records of one plugin, the plugins of the company; a deleted record frees its name.
-  // Catches: an index that counts a deleted row; a personal name that blocks the same name in a plugin of the owner (or the other
-  //   way round); two plugins of the company under one name; a second copy of one record into one plugin.
   it(
-    "INT-6: personal records, one plugin's records and the company's plugins are each a name group, case-insensitive, and a deleted record frees its name",
+    "personal records, one plugin's records and the company's plugins are each a name group, case-insensitive, and a deleted record frees its name",
     async () => {
       const { app } = harness;
       const lead = await leadRole('library-int6');

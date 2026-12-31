@@ -13,7 +13,7 @@ const server = new URL(address);
 const local = ['localhost', '127.0.0.1'].includes(server.hostname);
 if (
   (server.protocol !== 'https:' && !(local && server.protocol === 'http:')) ||
-  server.href !== server.origin + '/'
+  server.href !== `${server.origin}/`
 ) {
   throw new Error(
     'Use the HTTPS origin of the Overture web app or local HTTP.',

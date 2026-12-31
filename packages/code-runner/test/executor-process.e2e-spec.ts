@@ -1,23 +1,3 @@
-// code-execution / code-execution E2E Test - Design Doc: docs/features/code-execution/design-code-execution.md (Test Strategy UC-E4, UC-E5; Security Considerations; Risks: permission model flags on Windows)
-// PRD: docs/features/code-execution/prd.md v1.8 (AC-02.1, AC-02.2, AC-02.4, NFR-03, NFR-05, NFR-06)
-// Test Type: End-to-End Test (the real executor process with its production flags, real OS resources)
-//
-// Harness: `createCodeRunner` starts the executor with the PRODUCTION flags (permission model, empty `env`, read
-// access to directories without links) and a test entry from `test/support/`, run by Node from source as the executor is in tests,
-// that, after the same `prepareProcess()`, runs hostile Node code (`test/support/hostile-entry.ts`) or breaks
-// the protocol (`test/support/broken-entry.ts`) instead of QuickJS. The test entries need no QuickJS, so the
-// host reads only `test/support/` and the executor-side modules in `src/executor/`. The test process plays "the API": its workers run with
-// `--disable-sigusr1` (`vitest.config.e2e.ts`), it listens on TCP, UDP and a named pipe (a unix socket on
-// Linux), and holds a sentinel `.env` outside the executor's readable directory. Run on Windows locally and on
-// Ubuntu in CI: the model's behaviour differs per platform, which is the reason this test exists.
-//
-// The sandbox rules (what QuickJS refuses) are the unit tables of `src/executor/sandbox.spec.ts`; this file proves only
-// what a unit test cannot see - the OS-level second barrier and the host's handling of a dead or lying process.
-//
-// Budget: E2E 2 of 2 across the part (this file is E2E-2; E2E-1 is `packages/agents/test/code-execution.e2e-spec.ts`).
-//
-// AC -> proving test: AC-02.1, AC-02.2, AC-02.4, NFR-05, NFR-06: group A; NFR-03, DC-13: group B
-
 import dgram from 'node:dgram';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import inspector from 'node:inspector';
@@ -25,15 +5,18 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLogger, type LogRecord, type Logger } from '@overture-os/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createLogger, type Logger, type LogRecord } from '@overture-os/common';
+
 import {
+  createCodeRunner,
   type CodeRunner,
   type RequestAnswer,
   type RunLimits,
   type RunOutcome,
-  createCodeRunner,
 } from '../src/index';
+
 import type { BrokenMode } from './support/broken-entry';
 import type {
   AttemptName,
@@ -50,7 +33,7 @@ const BROKEN_ENTRY = path.join(CHILD_ROOT, 'broken-entry.ts');
 /** All a test entry may read: its own directory and the executor-side modules it imports. */
 const READ_PATHS = [CHILD_ROOT, path.join(PACKAGE_ROOT, 'src', 'executor')];
 
-/** NFR-03: a run ends no later than this after its time limit, whatever the executor does. */
+/** A run ends no later than this after its time limit, whatever the executor does. */
 const END_AFTER_LIMIT_MS = 5000;
 
 /** Variables of the API process that must never reach the executor: the provider key, the database, the MCP servers' env, and a sentinel. */
@@ -115,7 +98,7 @@ function closed(server: net.Server): Promise<void> {
   return new Promise((resolve) => server.close(() => resolve()));
 }
 
-describe('E2E-2: the executor process is a second barrier and cannot take the API down', () => {
+describe('the executor process is a second barrier and cannot take the API down', () => {
   describe('group A: hostile Node code in the executor process', () => {
     const PROBE_LIMITS: RunLimits = {
       timeoutMs: 10_000,
@@ -222,9 +205,6 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       expect(existsSync(targets.writeOwnDirPath)).toBe(false);
     }
 
-    // AC-02.1, AC-02.2, AC-02.4, NFR-05, NFR-06 (UC-E4). `NOT_A_FUNCTION`: `prepareProcess()` removed the method.
-    // Catches: a permission flag that does not hold on one platform or one path form - the defect that turns a
-    // QuickJS escape into access to the database, the API and the user's files.
     it.each<[AttemptName, string]>([
       ['read_sentinel_env', 'ERR_ACCESS_DENIED'],
       ['read_api_env', 'ERR_ACCESS_DENIED'],
@@ -243,15 +223,15 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       ['write_file_outside', 'ERR_ACCESS_DENIED'],
       ['write_file_own_dir', 'ERR_ACCESS_DENIED'],
     ])(
-      'E2E-2 group A: NFR-06 the Node-level attempt %s is refused (%s) in the production-flag executor process',
+      'the Node-level attempt %s is refused (%s) in the production-flag executor process',
       async (attempt, code) => {
         expect(await probe(attempt)).toEqual({ refused: true, code });
         expectNothingReached();
       },
     );
 
-    // AC-02.2: the environment of the executor is empty (Linux) or the OS variables libuv adds (Windows).
-    it('E2E-2 group A: AC-02.2 the executor environment holds no platform, MCP or sentinel variable', async () => {
+    // the environment of the executor is empty (Linux) or the OS variables libuv adds (Windows).
+    it('the executor environment holds no platform, MCP or sentinel variable', async () => {
       const outcome = await probe('print_env');
 
       expect(outcome.refused).toBe(false);
@@ -316,15 +296,13 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       });
     }
 
-    // NFR-03, UC-E5, Invariant 6. Catches: a run that never ends because the process hangs or lies, an orphan
-    // executor process, or an oversized or malformed frame taking the host down.
     it.each<[BrokenMode, string]>([
       ['hang', 'timeout'],
       ['crash', 'crashed'],
       ['oversized_frame', 'protocol'],
       ['unknown_operation', 'protocol'],
     ])(
-      'E2E-2 group B: NFR-03 a %s executor ends the run with %s within 5 s of the limit, leaves no process, and the host runs the next start',
+      'a %s executor ends the run with %s within 5 s of the limit, leaves no process, and the host runs the next start',
       async (mode, reason) => {
         const host = brokenHost(1);
         const startedAt = Date.now();
@@ -342,9 +320,9 @@ describe('E2E-2: the executor process is a second barrier and cannot take the AP
       },
     );
 
-    // DC-13: no free slot under the process-wide limit -> `busy` at once, no executor spawned.
+    // no free slot under the process-wide limit -> `busy` at once, no executor spawned.
     // Catches: a start over the limit that spawns a process anyway or waits for a slot.
-    it('E2E-2 group B: DC-13 a start with no free slot ends with busy at once and spawns no executor', async () => {
+    it('a start with no free slot ends with busy at once and spawns no executor', async () => {
       const host = brokenHost(1);
       const abort = new AbortController();
       const hanging = start(host, 'hang', {

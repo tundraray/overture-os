@@ -1,10 +1,10 @@
 import { AgentMessageKindSchema } from '@overture-os/contracts';
 import type { StepContext, StepEffects } from '@overture-os/runtime';
 
-import { hasOpenQuestion } from '../../session/task-tree';
-import { agentOwner } from '../agent-state';
+import { agentOwner, hasOpenQuestion } from '../../session';
 import type { BaseAgent } from '../base-agent';
-import { type ChildWaitingPayload, waitsForOf } from './deliver';
+
+import { waitsForOf, type ChildWaitingPayload } from './deliver';
 
 type EnqueuedMessage = Parameters<StepEffects['enqueue']>[0];
 

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import type {
   AttemptOutcome,
   Recommendation,
   TrainingView,
 } from '@overture-os/contracts';
+
 import { roundLine, roundSummary, type RoundSummary } from './round-summary';
 
 type ViewAttempt = TrainingView['attempts'][number];

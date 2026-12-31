@@ -1,20 +1,27 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useAuiState } from '@assistant-ui/react';
+import { useEffect } from 'react';
+
 import {
   isChatRoute,
   NEW_THREAD_TARGET,
   parseShellRoute,
 } from '@overture-os/client';
+
 import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
 import { focusShellTarget } from '../../focus';
 import { lazyScreen, PageLoadError, WidePageLoading } from '../../lazy-screen';
-import { FeedProvider } from '../chat/feed/feed-context';
+import {
+  useChatPlace,
+  useConversationFeed,
+  useMainViewState,
+} from '../../lib/shell/main-view-state';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
-import { Thread } from '../chat/thread/thread.aui';
-import type { ThreadComponents } from '../chat/thread/thread-context';
+import { DeletedNotice, ThreadNotice } from '../../thread-notice';
+import { ArchivedStrip } from '../archive/archived-strip';
+import { FeedProvider } from '../chat/feed/feed-context';
 import {
   EditableUserMessage,
   EditMessageButton,
@@ -22,24 +29,20 @@ import {
 } from '../chat/thread/message-edit';
 import { MessageLinkButton } from '../chat/thread/message-link-button';
 import { MessageStar } from '../chat/thread/message-star';
-import {
-  useChatPlace,
-  useConversationFeed,
-  useMainViewState,
-} from '../../lib/shell/main-view-state';
 import { ShellWelcome } from '../chat/thread/shell-welcome';
+import type { ThreadComponents } from '../chat/thread/thread-context';
+import { Thread } from '../chat/thread/thread.aui';
 import {
   ProjectOverview,
   ProjectPageProvider,
   useProjectPage,
 } from '../projects/project-page';
-import { ArchivedStrip } from '../archive/archived-strip';
+
 import { AskAsideButton, AskAsideSelectionAction } from './workspace/ask-aside';
 import {
   BranchFromAnswerButton,
   BranchFromMessageButton,
 } from './workspace/branch-from-here';
-import { DeletedNotice, ThreadNotice } from '../../thread-notice';
 
 const ArchiveScreen = lazyScreen(
   () => import('../archive/archive-screen').then((m) => m.ArchiveScreen),
@@ -53,7 +56,7 @@ const NotificationCentreScreen = lazyScreen(
   { Loading: WidePageLoading, Fallback: PageLoadError },
 );
 
-/** The star (composer-context PH-02) and "Branch from here" after "Copy" of the user's own message. */
+/** The star and "Branch from here" after "Copy" of the user's own message. */
 const UserTrailingActions = () => (
   <>
     <MessageStar />
@@ -70,9 +73,8 @@ const AssistantActions = () => (
 );
 
 /**
- * improvements IM-13, IM-05: a conversation's own messages get "Edit", the star and "Branch from here", its answers
- * "Ask aside" and "Branch from here"; a sub-agent's chat none. The beside conversation's tab starts from the same set
- * (feed-widgets design-beside.md, KD-2).
+ * A conversation's own messages get "Edit", the star and "Branch from here", its answers "Ask aside" and "Branch from
+ * here"; a sub-agent's chat none. The beside conversation's tab starts from the same set.
  */
 export const THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
@@ -89,7 +91,7 @@ const PROJECT_COMPONENTS: ThreadComponents = {
   ...THREAD_COMPONENTS,
   EmptyPage: ProjectOverview,
 };
-/** E-8: the open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
+/** The open thread was deleted elsewhere — the feed stays, the notice takes the composer's place. */
 const DELETED_THREAD_COMPONENTS: ThreadComponents = {
   Welcome: ShellWelcome,
   DeletedNotice,
@@ -97,9 +99,9 @@ const DELETED_THREAD_COMPONENTS: ThreadComponents = {
 
 /**
  * The main area by route: a conversation — the feed (its skeleton with a send-blocked composer while the URL thread
- * resolves; E-8 notice once deleted), or TH-06 / TH-07; `/chat/archive` — the archive (history-organisation HO-07);
- * `/notifications` — the notification centre; a project's page — a new chat under the project's lists;
- * any other path — the app's screen of the section.
+ * resolves; the deleted notice once deleted), or the missing or deleted chat screen; `/chat/archive` — the archive;
+ * `/notifications` — the notification centre; a project's page — a new chat under the project's lists; any other path —
+ * the app's screen of the section.
  */
 export function MainView() {
   const path = useAppPath();
@@ -125,7 +127,7 @@ function ConversationView() {
   const project = useProjectPage();
   const place = useChatPlace();
   const feed = useConversationFeed();
-  // The run labels and the cards read the library list on entering each conversation (KD-2).
+  // The run labels and the cards read the library list on entering each conversation.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex, routeThreadId]);

@@ -29,10 +29,10 @@ export function parseSidebarOpen(value: string | undefined): boolean {
   return value !== 'false';
 }
 
-/** The saved width: a number out of 240–460 is drawn at the nearer limit, anything else at 320 (FR-05). */
+/** The saved width: a number out of 240–460 is drawn at the nearer limit, anything else at 320. */
 export function parseSidebarWidth(value: string | undefined): number {
   const width =
-    value === undefined || value.trim() === '' ? NaN : Number(value);
+    value === undefined || value.trim() === '' ? Number.NaN : Number(value);
   if (!Number.isFinite(width)) return SIDEBAR_DEFAULT_WIDTH;
   return clampSidebarWidth(width, Infinity);
 }

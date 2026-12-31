@@ -1,5 +1,6 @@
-import type { ProjectPreferences } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
+
+import type { ProjectPreferences } from '@overture-os/contracts';
 
 /** How the sidebar stands: open or hidden, and its width in pixels. */
 export type SidebarSettings = Required<ProjectPreferences>;

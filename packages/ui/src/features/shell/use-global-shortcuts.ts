@@ -1,15 +1,16 @@
 'use client';
 
+import { useLogger } from '../../app-platform';
+import { focusShellTarget } from '../../focus';
+import { shortcutLabel, type Shortcut } from '../../keyboard-shortcuts';
+import { useShellActions } from '../../lib/shell/shell-actions';
 import {
   useApplePlatform,
   useShellShortcuts,
   useSidebarShortcut,
 } from '../../shell-shortcuts';
 import { useSidebar } from '../../sidebar';
-import { shortcutLabel, type Shortcut } from '../../keyboard-shortcuts';
-import { focusShellTarget } from '../../focus';
-import { useShellActions } from '../../lib/shell/shell-actions';
-import { useLogger } from '../../app-platform';
+
 export function useGlobalShortcuts() {
   const { toggleSidebar } = useSidebar();
   useSidebarShortcut(toggleSidebar);

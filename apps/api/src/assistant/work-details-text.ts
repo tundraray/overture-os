@@ -1,7 +1,8 @@
 import {
-  type ActivityLink,
   SessionTaskStatusSchema,
+  type ActivityLink,
 } from '@overture-os/contracts';
+
 import type {
   ActivityProgress,
   SpendByShare,
@@ -11,6 +12,7 @@ import type {
   WorkRest,
   WorkSpend,
 } from './work-details.service';
+import type { WorkItem } from './work-items';
 import {
   askedFor,
   dataText,
@@ -22,10 +24,10 @@ import {
 } from './work-overview-text';
 import type { WorkBlock } from './work-progress';
 import {
-  type Spend,
   SPEND_SHARES,
-  type SpendShare,
   sumSpend,
+  type Spend,
+  type SpendShare,
 } from './work-spend';
 
 /** The lines one part of the answer has. */
@@ -39,8 +41,13 @@ const RESTS: Record<WorkRest, string> = {
   done: 'Done.',
   failed: 'Failed: its goal is not reached.',
   cancelled: 'Cancelled.',
-  paused: 'Paused: it does not run.',
-  completed: 'Completed: it does not run any more.',
+};
+
+const QUESTIONS: Record<WorkItem['kind'], string> = {
+  activity: 'Goal',
+  task: 'Instruction',
+  agent: 'Question',
+  chat: 'Question',
 };
 
 const SHARES: Record<SpendShare, string> = {
@@ -48,7 +55,7 @@ const SHARES: Record<SpendShare, string> = {
   subagents: 'its sub-agents',
   earlier_runs: 'earlier runs of the same work',
   compaction: 'compaction of the history',
-  schedule: "a schedule's checks",
+  task_run: 'runs of tasks at their time',
 };
 
 const dollars = (usd: number): string => `$${usd.toFixed(4)}`;
@@ -64,10 +71,6 @@ const total = (shares: SpendByShare): string =>
   spendText(sumSpend(Object.values(shares)));
 
 function spendLines(spend: WorkSpend): string[] {
-  if (spend.kind === 'shared')
-    return [
-      'Spend: it writes into a shared conversation, so its spend is a part of the spend of that conversation and is not split by schedules.',
-    ];
   return [
     `Spend: ${total(spend.shares)}, in US dollars.`,
     ...SPEND_SHARES.map(
@@ -81,7 +84,7 @@ function spendLines(spend: WorkSpend): string[] {
 }
 
 const ownSpendLine = (shares: SpendByShare): string =>
-  `Your own conversation with the user, not a part of any work item: ${total(shares)}; of it ${SHARES.compaction} ${spendText(shares.compaction)}, ${SHARES.schedule} ${spendText(shares.schedule)}.`;
+  `Your own conversation with the user, not a part of any work item: ${total(shares)}; of it ${SHARES.compaction} ${spendText(shares.compaction)}, ${SHARES.task_run} ${spendText(shares.task_run)}.`;
 
 /** A part of the answer with its heading and its last lines; nothing for a part the item does not have. */
 function part(heading: string, lines: readonly string[]): string[] {
@@ -113,10 +116,10 @@ function destinationText(destination: WorkDestination): string {
   switch (destination.kind) {
     case 'assistant':
       return 'your conversation with the user';
+    case 'new_conversation':
+      return 'a new conversation';
     case 'none':
       return 'no conversation the user can open';
-    case 'new_conversations':
-      return 'a new conversation for each run';
     case 'conversation':
       return linkTo(destination.place);
   }
@@ -170,9 +173,8 @@ function detailsText(details: WorkDetails): string[] {
       : itemLine(item, details),
     ...(question === null
       ? []
-      : [
-          `${activity === null ? 'Question' : 'Goal'}: "${dataText(question, TEXT_LENGTH)}"`,
-        ]),
+      : [`${QUESTIONS[kind]}: "${dataText(question, TEXT_LENGTH)}"`]),
+    ...part('Time', details.time),
     ...(activity === null ? [] : activityLines(activity, timeOf)),
     ...part(
       'The last answer of the conversation itself',

@@ -1,44 +1,23 @@
-// composer-context / web - Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime)
-// Design Doc: docs/features/composer-context/design-web.md; UXRD: docs/features/composer-context/uxrd.md.
-// PRD: docs/features/composer-context/prd.md FR-07 .. FR-11 (AC-07.x, AC-08.x, AC-09.x, AC-10.x, AC-11.x), AC-03.6.
-//
-// Harness (src/test/): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation and a test live source; a
-//   «reload» is `unmount()` and a new `renderWithRuntime` over the same `localStorage` (as `feed-widgets-web.int.test.tsx`).
-// Mock boundary: network only (MSW) + next/navigation + the live source. The composer, its `@` list, pills, dialogs, the scheduled
-//   block and the feed store are real.
-//
-// Budget (part web): Integration 4, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `quote.test.ts`: the quote put first in the message, no message of a quote alone, the bubble's split (AC-05.1,
-//   AC-05.3, SQ-02, SQ-04; chat-library AC-11.4).
-// - unit `composer-seed.test.ts`: the draft's key per user, unparsable values, tiles that do not go into the draft, pills
-//   moving with the chip into a created conversation (NFR-03, DC-12, AC-10.2, DC-4).
-// - unit `to-feed.test.ts`: which own message the arrow and the star take (KD-6); how a pill of a sent message reads (DC-5, DC-6).
-// - unit `delayed-errors.test.ts`, `send-later-terms.test.ts`: the refusal texts and the preset terms (DC-13 .. DC-15, LT-01).
-// - unit `feed-store.window.test.ts`: the stars of every read page kept through a re-read.
-// - `shell.workspace.int.test.tsx` UC-4: «Ask aside» forks through the answer and puts the quote over the branch's field.
-// - not automated: the selection's actions and «Ask aside» from a fragment (AC-05.1, AC-06.1, AC-06.2; jsdom has no selection
-//   layout, checked in the browser); AC-10.5 (another browser has another `localStorage`).
-
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
 import type {
   ConversationView,
   DelayedMessage,
   MentionOptionsResponse,
   PromptHistoryResponse,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
 import {
+  conversationView,
+  fixtureId,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
-  fixtureId,
   threadList,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
 
@@ -87,13 +66,7 @@ const field = (): HTMLTextAreaElement =>
   screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' });
 
 describe('composer-context / web - the composer carries context, repeats and sends later', () => {
-  // WEB-1: AC-07.1 "after `@` and part of a title: agents, conversations, documents and tasks, each of its kind". AC-07.2 "the
-  //   chosen one is a pill in the field". DC-7 "a refused send gives the pills back". AC-07.4 "a sent message shows what it
-  //   mentioned and leads there". AC-07.5 "the edit field holds the same pills", sent as `edit.mentions`.
-  // Catches: (1) the `@` list not asking the server with the text and the conversation, or a group missing; (2) a choice that
-  //   leaves the typed `@bill` in the field or puts no pill; (3) a send without `mentions`, or a refused send that loses the pills;
-  //   (4) a sent pill without its link; (5) an edit that drops the original's mentions from the fork's body.
-  it('WEB-1 AC-07.1, AC-07.2, AC-07.4, AC-07.5, DC-7: `@` lists the user own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
+  it('`@` lists the user own things, a choice is a pill that goes as `mentions` and survives a refusal; a sent pill leads to its thing, an edit keeps it', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Billing' });
     const view = conversationView({
       thread,
@@ -134,7 +107,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
             {
               id: TASK,
               title: 'Billing task',
-              status: 'in_progress',
+              state: 'done',
               updatedAt: fixtureTime(10),
             },
           ],
@@ -159,12 +132,12 @@ describe('composer-context / web - the composer carries context, repeats and sen
     const shell = renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Look at billing');
 
-    // AC-07.4: the sent message's pill leads to the conversation
+    // the sent message's pill leads to the conversation
     expect(
       screen.getByRole('link', { name: /conversation .Outage review./ }),
     ).toHaveAttribute('href', `/chat/${OTHER}`);
 
-    // AC-07.1, AC-07.2: `@` and a part of the title list the task; the choice is a pill, the typed part goes
+    // `@` and a part of the title list the task; the choice is a pill, the typed part goes
     const message = field();
     await user.type(message, 'Compare with @bill');
     const option = await screen.findByRole('option', {
@@ -178,7 +151,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       screen.getByRole('group', { name: /Mention: task .Billing task./ }),
     ).toBeInTheDocument();
 
-    // DC-7: a refused send gives the text and the pill back; the next one carries the mention
+    // a refused send gives the text and the pill back; the next one carries the mention
     await user.type(message, 'it{Enter}');
     await waitFor(() => expect(sends).toHaveLength(1));
     await waitFor(() => expect(message).toHaveValue('Compare with it'));
@@ -206,7 +179,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       ).toBeNull(),
     );
 
-    // AC-07.5: the edit field holds the original's pill, and the fork carries its reference
+    // the edit field holds the original's pill, and the fork carries its reference
     const original = screen
       .getByText('Look at billing')
       .closest<HTMLElement>('[data-role="user"]');
@@ -236,13 +209,15 @@ describe('composer-context / web - the composer carries context, repeats and sen
     ]);
   });
 
-  // WEB-2: AC-09.1 "the empty field and ↑: the text of the last own message". AC-09.2 "with text in the field ↑ works as today".
-  //   AC-10.1 "typed text comes back after a reload". AC-10.3 "a sent message leaves the field empty after a reload". AC-10.4 "the
+  // 1 "the empty field and ↑: the text of the last own message"2 "with text in the field ↑ works as today".
+  //   1 "typed text comes back after a reload"3 "a sent message leaves the field empty after a reload"4 "the
   //   field of a new conversation survives a reload too".
-  // Catches: (1) ↑ in an empty field that takes nothing, an answer or an older message; (2) ↑ that replaces typed text; (3) a
-  //   draft not saved, saved under another conversation or lost on the way back; (4) a sent text that comes back after a reload;
+  // Catches: (1) ↑ in an empty field that takes nothing, an answer or an older message; (2) ↑ that replaces typed text;
+  // (3) a
+  //   draft not saved, saved under another conversation or lost on the way back; (4) a sent text that comes back after
+  //   a reload;
   //   (5) the new conversation's field not saved.
-  it('WEB-2 AC-09.1, AC-09.2, AC-10.1, AC-10.3, AC-10.4: ↑ in the empty field repeats the last own message; the field survives a reload until it is sent, in a new conversation too', async () => {
+  it('↑ in the empty field repeats the last own message; the field survives a reload until it is sent, in a new conversation too', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Reports' });
     const view = conversationView({
       thread,
@@ -278,7 +253,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       return shell;
     };
 
-    // AC-09.1, AC-09.2
+    // 2
     let shell = await reload(`/chat/${THREAD}`);
     await screen.findByText('Two');
     await user.click(field());
@@ -288,7 +263,6 @@ describe('composer-context / web - the composer carries context, repeats and sen
     await user.type(field(), 'Draft text{ArrowUp}');
     expect(field()).toHaveValue('Draft text');
 
-    // AC-10.1: the reload brings the text back; AC-10.3: once sent, the reload brings nothing
     shell.unmount();
     shell = await reload(`/chat/${THREAD}`);
     await waitFor(() => expect(field()).toHaveValue('Draft text'));
@@ -301,7 +275,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     expect(field()).toHaveValue('');
     shell.unmount();
 
-    // AC-10.4: the field of a new conversation
+    // the field of a new conversation
     shell = await reload('/');
     await user.type(field(), 'A new idea');
     shell.unmount();
@@ -309,13 +283,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     await waitFor(() => expect(field()).toHaveValue('A new idea'));
   });
 
-  // WEB-3: AC-11.5 "a started conversation and a message in the field, else «Send later» is unavailable". AC-11.1, AC-11.2 "a
-  //   preset term: the field empties, the scheduled block shows the message". AC-11.4 "a refused message stays with its reason".
-  //   AC-03.6 «Send now» and «Delete». DC-10 a `change state` event re-reads the block.
-  // Catches: (1) «Send later» open on an empty field; (2) a delayed message that leaves its text in the field or never reaches
-  //   the block; (3) a refusal the block does not show after a live event; (4) «Send now» or «Delete» that calls the wrong row or
-  //   leaves it shown; (5) a row already gone that shows an error.
-  it('WEB-3 AC-11.1, AC-11.2, AC-11.4, AC-11.5, AC-03.6, DC-10: «Send later» needs a message; the delayed message leaves the field for the scheduled block, shows its refusal after a live event, and goes by «Send now» or «Delete»', async () => {
+  it('«Send later» needs a message; the delayed message leaves the field for the scheduled block, shows its refusal after a live event, and goes by «Send now» or «Delete»', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Team' });
     let delayed: DelayedMessage[] = [];
     const view = () =>
@@ -379,14 +347,14 @@ describe('composer-context / web - the composer carries context, repeats and sen
     const shell = renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Hi');
 
-    // AC-11.5: unavailable on an empty field
+    // unavailable on an empty field
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(
       await screen.findByRole('menuitem', { name: /Send later/ }),
     ).toHaveAttribute('aria-disabled', 'true');
     await user.keyboard('{Escape}');
 
-    // AC-11.1, AC-11.2: a preset term; the field empties, the block shows the message
+    // a preset term; the field empties, the block shows the message
     await user.type(field(), 'Ping the team');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     await user.click(
@@ -404,7 +372,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     const { sendAt } = created[0] as { sendAt: string };
     expect(new Date(sendAt).getTime()).toBeGreaterThan(Date.now());
 
-    // AC-11.4, DC-10: the server refused it; a live `change state` re-reads the block with the reason
+    // the server refused it; a live `change state` re-reads the block with the reason
     delayed = [row('Ping the team', 'conversation_closed')];
     await waitFor(() =>
       expect(shell.live.current()?.url).toBe(
@@ -419,7 +387,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       ),
     ).toBeInTheDocument();
 
-    // AC-03.6: «Send now» sends this row and the block goes
+    // «Send now» sends this row and the block goes
     await user.click(within(block).getByRole('button', { name: 'Send now' }));
     await waitFor(() =>
       expect(
@@ -443,11 +411,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     expect(calls).toEqual([`send ${DELAYED}`, `delete ${DELAYED}`]);
   });
 
-  // WEB-4: AC-08.1 "«My prompts»: favourites first; «This conversation» and «All conversations»". AC-08.2 "the chosen text goes
-  //   where the caret is". AC-08.4 "a star put or taken off in «My prompts» or on the own message in the feed". DC-8.
-  // Catches: (1) the scope not sent as the conversation's id; (2) the chosen text replacing the field or appended at its end;
-  //   (3) a star that calls the wrong message or the wrong method, or the feed's star that does not show the change.
-  it('WEB-4 AC-08.1, AC-08.2, AC-08.4, DC-8: «My prompts» searches this conversation or all, puts the chosen text at the caret and stars it; the feed star of the own message puts and takes off the star', async () => {
+  it('«My prompts» searches this conversation or all, puts the chosen text at the caret and stars it; the feed star of the own message puts and takes off the star', async () => {
     const thread = threadSummary({ id: THREAD, title: 'Reports' });
     let starredSeqs: number[] = [];
     const view = () =>
@@ -522,7 +486,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Sent');
 
-    // AC-08.4 in the feed: the own message's star puts and takes off the star
+    // 4 in the feed: the own message's star puts and takes off the star
     const own = screen
       .getByText('Send the weekly report')
       .closest<HTMLElement>('[data-role="user"]');
@@ -538,7 +502,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       expect(feedStar).toHaveAttribute('aria-pressed', 'false'),
     );
 
-    // AC-08.1: the dialog lists favourites first and searches this conversation by its id
+    // the dialog lists favourites first and searches this conversation by its id
     await user.type(field(), 'Before  after');
     field().setSelectionRange(7, 7);
     await user.click(screen.getByRole('button', { name: 'Add' }));
@@ -552,7 +516,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
     );
     await waitFor(() => expect(scopes).toEqual([null, THREAD]));
 
-    // AC-08.4 in the dialog: the star of a row calls its own message
+    // 4 in the dialog: the star of a row calls its own message
     const rowStars = within(dialog).getAllByRole('button', {
       name: 'Favourite',
     });
@@ -561,7 +525,7 @@ describe('composer-context / web - the composer carries context, repeats and sen
       expect(rowStars[1]).toHaveAttribute('aria-pressed', 'true'),
     );
 
-    // AC-08.2: the chosen text goes where the caret was
+    // the chosen text goes where the caret was
     await user.click(
       within(dialog).getByRole('button', { name: /^Send the weekly report,/ }),
     );

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+
 import { waitsForSlot } from './running-limit';
 
 const OWNER = '00000000-0000-4000-8000-000000000001';
 
-// turn-context AC-06.2, AC-06.3, AC-06.4, Invariant 5: the wait reason `agent_limit` the view derives.
+// 4, Invariant 5: the wait reason `agent_limit` the view derives.
 describe('waitsForSlot', () => {
   it.each([
     ['queued, owner at the limit', 'queued', OWNER, 2, 2, true],

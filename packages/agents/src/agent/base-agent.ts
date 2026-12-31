@@ -1,13 +1,15 @@
+import { Inject } from '@nestjs/common';
+
 import {
   AgentMessageKindSchema,
-  type AgentVersion,
   ASK_USER_TOOL,
-  type AttentionEvent,
-  type BuiltinKey,
-  type ModelChoice,
   READ_SKILL_TOOL,
   TASK_LIST_TOOLS,
   ToolCallStateSchema,
+  type AgentVersion,
+  type AttentionEvent,
+  type BuiltinKey,
+  type ModelChoice,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -16,101 +18,92 @@ import {
 } from '@overture-os/db';
 import {
   Inbox,
+  TaskControl,
   type StepContext,
   type StepMessage,
   type StepResult,
-  TaskControl,
 } from '@overture-os/runtime';
-import { Inject } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate, ModelVerdict } from '../access-gate';
+import { PluginActionTools } from '../apps';
+import { ConversationFiles } from '../files';
+import {
+  ModelClient,
+  outputLimitOf,
+  type ModelCallRequest,
+  type ModelCallResult,
+} from '../model';
+import {
+  agentOwner,
+  agentTaskInputOf,
+  ConversationNews,
+  History,
+  isDelegated,
+  Sessions,
+  type AgentTaskInput,
+  type CallState,
+  type ProcedureValue,
+  type RunStart,
+  type Session,
+} from '../session';
 import {
   ACCESS_AUDIT,
   ACCESS_GATE,
   AGENTS_CONFIG,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { PluginActionTools } from '../apps/plugin-action-tools';
-import type { AgentsConfig } from '../config';
-import { ConversationFiles } from '../files/conversation-files';
+  type AccessAudit,
+  type AccessGate,
+  type AgentsConfig,
+  type ModelVerdict,
+} from '../shared';
 import {
-  ModelClient,
-  type ModelCallRequest,
-  type ModelCallResult,
-  outputLimitOf,
-} from '../model/model-client';
-import { CallRecords } from '../session/call-records';
-import { ConversationNews } from '../session/conversation-news';
-import { History } from '../session/history';
-import type { ProcedureValue } from '../session/history-entries';
-import { type RecordLibrary, type RecordHeader } from '../start/record-library';
-import {
-  type CatalogueLines,
   CHAT_LISTING_BUDGET,
   chatListing,
-} from '../start/chat-listing';
-import { type CallState, isDelegated } from '../session/call-state';
-import {
-  type RunDefinition,
   runDefinition,
-  type RunStart,
-} from '../start/run-definition';
+  type CatalogueLines,
+  type RecordHeader,
+  type RecordLibrary,
+  type RunDefinition,
+} from '../start';
 import {
-  type AgentTaskInput,
-  agentTaskInputOf,
-  type Session,
-  Sessions,
-} from '../session/sessions';
-import { RuntimeTools } from '../tools/agents/runtime-tools';
-import { memoryTarget } from '../tools/memory/memory-tools';
-import type {
-  AgentTool,
-  Attendance,
-  MemoryTarget,
-  ToolCaller,
-  ToolDeclaration,
-} from '../tools/tool';
-import { type SessionTool, ToolRegistry } from '../tools/tool-registry';
-import { ScriptChanges } from '../tools/run-code/script-changes';
-import { ToolRunner } from '../tools/tool-runner';
-import { TrainingBudget } from '../training/training-budget';
-import { trainingIdOf } from '../training/training-tree';
+  CallRecords,
+  memoryTarget,
+  RuntimeTools,
+  ScriptChanges,
+  ToolRegistry,
+  ToolRunner,
+  type AgentTool,
+  type Attendance,
+  type MemoryTarget,
+  type SessionTool,
+  type ToolCaller,
+  type ToolDeclaration,
+} from '../tools';
+import { TrainingBudget, trainingIdOf } from '../training/mark';
+
+import { loadState, type AgentState, type SessionHistory } from './agent-state';
+import { FILES_AND_CODE, OwnTools } from './own-tools';
+import { PromptBlocks, type InstructionBlocks } from './prompt-blocks';
 import {
-  type AgentState,
-  loadState,
-  type SessionHistory,
-  agentOwner,
-} from './agent-state';
+  compactionThreshold,
+  historyFacts,
+  requestEstimate,
+  stepWork,
+  type HistoryFacts,
+  type StepWork,
+} from './rules/compaction-rules';
+import { withoutOldState } from './rules/request-start';
+import { endOfTurn, owesAnswer } from './rules/turn-rules';
 import {
   overflowAfterCompaction,
   runCompactionStep,
 } from './step/compaction-step';
-import {
-  compactionThreshold,
-  type HistoryFacts,
-  historyFacts,
-  requestEstimate,
-  type StepWork,
-  stepWork,
-} from './rules/compaction-rules';
-import {
-  continuationOf,
-  closesOpen,
-  interruptWait,
-  parkedWait,
-  preludeOf,
-  type StepPlan,
-  turnChoiceOf,
-  turnVersionOf,
-  withPrelude,
-} from './step/prelude';
-import { hasOtherMessages } from './step/deliver';
 import type {
   CallClosing,
   Delegation,
   DelegationInput,
   FinalAnswer,
 } from './step/delegation';
+import { hasOtherMessages } from './step/deliver';
 import {
   childrenInFlight,
   runModelStep,
@@ -119,9 +112,20 @@ import {
 } from './step/model-step';
 import {
   isDecided,
-  type ParkedCall,
   readParkedCalls,
+  type ParkedCall,
 } from './step/parked-calls';
+import {
+  closesOpen,
+  continuationOf,
+  interruptWait,
+  parkedWait,
+  preludeOf,
+  turnChoiceOf,
+  turnVersionOf,
+  withPrelude,
+  type StepPlan,
+} from './step/prelude';
 import type { ToldActivities } from './step/state-message';
 import { signalAttention, type StepPrelude } from './step/step-common';
 import {
@@ -131,10 +135,6 @@ import {
 } from './step/step-request';
 import { runToolStep } from './step/tool-step';
 import { assembleTurnTools, type TurnTools } from './step/turn-tools';
-import { withoutOldState } from './rules/request-start';
-import { endOfTurn, owesAnswer } from './rules/turn-rules';
-import { FILES_AND_CODE, OwnTools } from './own-tools';
-import { type InstructionBlocks, PromptBlocks } from './prompt-blocks';
 
 const { interrupt, compact } = AgentMessageKindSchema.enum;
 const { done } = ToolCallStateSchema.enum;
@@ -146,7 +146,7 @@ export type AgentTask = Pick<
 >;
 
 /**
- * What a step with no open call chose its work by (context-compaction KD-1 – KD-3): the gate's verdict on the
+ * What a step with no open call chose its work by: the gate's verdict on the
  * session's model, which the step's model call goes with, the context window (`null` — the model has none or is
  * refused), the threshold taken from it, the room for the answer, the request estimate with that room, and the
  * facts of the history.
@@ -158,7 +158,7 @@ export interface CompactionInput {
   readonly outputRoom: number;
   readonly estimate: number;
   readonly facts: HistoryFacts;
-  /** The user asked for the compaction (`compact`): it neither fails the agent nor counts (context-compaction KD-9). */
+  /** The user asked for the compaction (`compact`): it neither fails the agent nor counts. */
   readonly manual: boolean;
 }
 
@@ -179,7 +179,7 @@ interface Launch {
 }
 
 /**
- * The agent of one task for one step (design-agents.md: C3 `AgentStepHandler`, KD-3, Flow 6; agent-launch.md).
+ * The agent of one task for one step.
  * `AgentFactory` builds it anew for every step of the task, of the class it picks by the task's type, with
  * `ModuleRef.create`: what an agent works with is its own properties, each with its `@Inject` token — the shared
  * ones here, a kind's extras on its subclass; there is no constructor. The agent then enters its session by the
@@ -195,12 +195,13 @@ interface Launch {
  * are read on every step.
  *
  * The class is abstract and holds what every agent does. Its seven subclasses, one task type each: `Agent`
- * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat-agent.ts`) — a conversation's
- * root; `AssistantAgent` (`assistant-agent.ts`) — the root of a user's permanent conversation; `DeepAgent`
+ * (`agent.ts`) — an agent's record and a deep agent's subagent; `ChatAgent` (`chat/chat-agent.ts`) — a conversation's
+ * root; `AssistantAgent` (`chat/assistant-agent.ts`) — the root of a user's permanent conversation; `DeepAgent`
  * (`deep/deep-agent.ts`); `Trainer` (`training/trainer.ts`) — a training's root; `MemoryReview`
  * (`review/memory-review.ts`) — a nightly review's root; `CliAgent` (`cli/cli-agent.ts`) — an agent whose turns a CLI
  * on the user's computer runs. The methods
- * below the stages are the points they override; their bodies here are the ordinary agent's: it declares the tools of its version, delegates nothing, ends its turn
+ * below the stages are the points they override; their bodies here are the ordinary agent's: it declares the tools of
+ * its version, delegates nothing, ends its turn
  * with its own answer. What a version hands the model — prompt, tools, flags —
  * is data: `runDefinition`. An agent never picks its tools: it declares them (`declaration`), across the three groups
  * (tool-declaration.md): the runtime tools, its own tools and the external tools of the registry.
@@ -222,7 +223,7 @@ export abstract class BaseAgent {
   @Inject(CallRecords) readonly callRecords!: CallRecords;
   /**
    * The data of the agent's state a step reads once: the instructions, the turn context, the memory index, the task
-   * list; and a schedule's access level (step-prompt-block.md).
+   * list; and a tracker task's access level.
    */
   @Inject(PromptBlocks) readonly promptBlocks!: PromptBlocks;
   /**
@@ -258,17 +259,17 @@ export abstract class BaseAgent {
   /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
   @Inject(TrainingBudget)
   readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
-  /** The agent's files: its state lists them (context-compaction KD-6), `task` checks the files it hands (DC-11), the closing of an MCP call saves its images (chat-elements KD-3). */
+  /** The agent's files: its state lists them, `task` checks the files it hands, the closing of an MCP call saves its images. */
   @Inject(ConversationFiles)
   readonly files!: Pick<
     ConversationFiles,
     'listOfAgent' | 'ofAgent' | 'saveBytes'
   >;
-  /** Children of the agent: the end of a turn waits for the unfinished ones (DC-3); its ancestors mark a training. */
+  /** Children of the agent: the end of a turn waits for the unfinished ones; its ancestors mark a training. */
   @Inject(TaskControl) readonly tasks!: Pick<TaskControl, 'get' | 'listTree'>;
   /** `child_finished` notices still pending in the agent's queue (plan Notes 6), and a CLI's notice to its parent. */
   @Inject(Inbox) readonly inbox!: Pick<Inbox, 'listPending' | 'enqueue'>;
-  /** The sender of the attention events a step commits (live-feed design-server.md KD-4). */
+  /** The sender of the attention events a step commits. */
   @Inject(RuntimeTasksRepository)
   readonly signals!: Pick<RuntimeTasksRepository, 'notify'>;
   /** Tells the assistant what happens in a conversation it follows. */
@@ -294,7 +295,7 @@ export abstract class BaseAgent {
   /** What the step chose its work by, set by `step` once no call is open; `undefined` until then. */
   private stepCompaction: CompactionInput | undefined = undefined;
 
-  /** What this step chose its work by (context-compaction KD-1): the compaction step logs it and counts failures by it. */
+  /** What this step chose its work by: the compaction step logs it and counts failures by it. */
   get compaction(): CompactionInput {
     if (this.stepCompaction === undefined)
       throw new Error(
@@ -317,7 +318,7 @@ export abstract class BaseAgent {
     return this.startedInput;
   }
 
-  /** The run's start: the version, name, team member and model its conversation keeps (KD-8). */
+  /** The run's start: the version, name, team member and model its conversation keeps. */
   get run(): RunStart {
     return this.launched().run;
   }
@@ -364,7 +365,7 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The step starts a turn on the saved choice (turn-context KD-2): the session and the run take its model and level,
+   * The step starts a turn on the saved choice: the session and the run take its model and level,
    * so the call and the children this step starts use them; the prelude writes them into the conversation.
    */
   private adopt(choice: ModelChoice): void {
@@ -432,6 +433,7 @@ export abstract class BaseAgent {
         memory: this.memoryOf(run, trainingId !== null),
         payerId: this.payerId,
         attendance: this.attendanceOf(trainingId !== null),
+        trackerTaskIds: this.input.trackerTaskIds ?? [],
         listed: [],
         preloadedSkills: [],
         loadedSkills: [],
@@ -477,7 +479,7 @@ export abstract class BaseAgent {
 
   /**
    * `ToolCaller.attendance` of the agent's own caller: nobody in a training, else the user (a step reads a
-   * schedule's run from the root's last message). Overridden by `MemoryReview` and `Trainer`.
+   * task's run from what opened the turn). Overridden by `MemoryReview` and `Trainer`.
    */
   protected attendanceOf(training: boolean): Attendance {
     return training ? { kind: 'nobody' } : { kind: 'user' };
@@ -495,7 +497,7 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The organisation's and the task owner's instruction blocks of the agent's state (agent-guidance KD-4). Overridden
+   * The organisation's and the task owner's instruction blocks of the agent's state. Overridden
    * by `MemoryReview`, whose agent gets no instructions, and `AssistantAgent`, which adds its name.
    */
   instructionBlocks(ctx: StepContext): Promise<InstructionBlocks> {
@@ -508,7 +510,7 @@ export abstract class BaseAgent {
   }
 
   /**
-   * Sends an `attention` event about the conversation in the step's commit (live-feed design-server.md KD-4).
+   * Sends an `attention` event about the conversation in the step's commit.
    * Overridden by `MemoryReview`, which calls nobody.
    */
   attention(ctx: StepContext, event: AttentionEvent): Promise<void> {
@@ -553,7 +555,7 @@ export abstract class BaseAgent {
     return null;
   }
 
-  /** The task-list tools: every agent declares all four (design-task-list.md KD-2). Overridden by `Trainer`. */
+  /** The task-list tools: every agent declares all four. Overridden by `Trainer`. */
   protected get taskListTools(): readonly string[] {
     return TASK_LIST_TOOLS;
   }
@@ -593,7 +595,7 @@ export abstract class BaseAgent {
    * One step of the agent.
    *
    * 1. The state is the one `start` read before the step, since every agent task has its session from its
-   *    creation on (KD-8).
+   *    creation on.
    * 2. A finished agent continues (`continuationOf`): its stop entries and `continued` go first. An `interrupt`
    *    closes the open calls and the decided ones and writes `interrupted`; with no other message the
    *    agent is marked and waits, with one the step goes on to its work.
@@ -604,7 +606,7 @@ export abstract class BaseAgent {
    *    the request estimate with the answer room against the threshold of the session's model (its limits, read
    *    here), the overflow mark and the history: the compaction step, the model step (its turn limit check is d3)
    *    or the `context_overflow` failure. A `compact` closes the open calls like a stop and goes to the compaction
-   *    step without the rule, logged as `manual` (context-compaction KD-9).
+   *    step without the rule, logged as `manual`.
    */
   async step(ctx: StepContext): Promise<StepResult> {
     const startedAt = Date.now();
@@ -681,7 +683,7 @@ export abstract class BaseAgent {
 
   /**
    * The open calls the step runs. A stop or an interrupt closes them, but a sent `task` call the tool step closes, from
-   * the `child_finished` of its subagents this step delivers (data-model/design-runtime.md). Overridden by `CliAgent`.
+   * the `child_finished` of its subagents this step delivers. Overridden by `CliAgent`.
    */
   protected callsToRun(plan: StepPlan): readonly CallState[] {
     return closesOpen(plan) ? plan.open.filter(isDelegated) : plan.open;
@@ -698,7 +700,7 @@ export abstract class BaseAgent {
     const turn = await assembleTurnTools(this, ctx);
     const request = await readStepRequest(this, ctx, state, turn);
     // The verdict is asked after the turn's choice is adopted, so the threshold and the answer room are of the
-    // model the step calls (context-window KD-5, AC-01.5); asked on every step, so a change holds from the next one.
+    // model the step calls; asked on every step, so a change holds from the next one.
     // A refused model has no limits here: the step's call ends in the refusal.
     const verdict = await this.accessGate.model(
       this.caller.ownerId,
@@ -728,7 +730,7 @@ export abstract class BaseAgent {
       manual: plan.compact,
     };
     this.stepCompaction = compaction;
-    // The user's `compact` goes to the compaction without the rule: no threshold, no overflow failure (KD-9).
+    // The user's `compact` goes to the compaction without the rule: no threshold, no overflow failure.
     const work: StepWork | 'manual' = compaction.manual
       ? 'manual'
       : stepWork({
@@ -737,7 +739,7 @@ export abstract class BaseAgent {
           overflowed: session.overflowed,
           ...compaction.facts,
         });
-    // context-compaction NFR-01: every decision, with what it was taken by; sizes only, never history text.
+    // every decision, with what it was taken by; sizes only, never history text.
     ctx.logger.info('compaction decision', {
       agentId: ctx.taskId,
       rootId: ctx.rootId,
@@ -788,7 +790,7 @@ export abstract class BaseAgent {
     return runToolStep(this, ctx, state, openCalls, turn, parked);
   }
 
-  /** The compaction step (KD-7): the model summarizes the history it sees (`compaction-step.ts`). */
+  /** The compaction step: the model summarizes the history it sees (`compaction-step.ts`). */
   compactionStep(
     ctx: StepContext,
     session: Session,
@@ -800,7 +802,7 @@ export abstract class BaseAgent {
   }
 
   /**
-   * The model step (KD-1): the definition from the version, the turn limit, the request with its start and what
+   * The model step: the definition from the version, the turn limit, the request with its start and what
    * changed since, one model call, the answer entry and the end of the turn (`model-step.ts`).
    */
   modelStep(
@@ -840,7 +842,7 @@ export abstract class BaseAgent {
     return listing;
   }
 
-  /** The turn counter after the step's messages are delivered (DC-1): unchanged. Overridden by `ChatAgent`. */
+  /** The turn counter after the step's messages are delivered: unchanged. Overridden by `ChatAgent`. */
   turnsAfterDelivery(turns: number, _messages: readonly StepMessage[]): number {
     return turns;
   }

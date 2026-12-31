@@ -1,32 +1,35 @@
 'use client';
+
+import { CopyIcon, Hand, History, MessageSquareText } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { CopyIcon, Hand, History, MessageSquareText } from 'lucide-react';
-import type {
-  Document,
-  ThreadDocumentsView,
-  DocumentSummary,
-} from '@overture-os/contracts';
-import { isNotFound } from '../admin-errors';
-import { useAppPlatform } from '../app-platform';
-import { Button } from '../button';
-import { PanelReadError } from '../panel-read';
-import { Skeleton } from '../skeleton';
-import { TabState } from '../tab-state';
-import { formatListTime } from '../formats';
-import type { Resource } from '../use-resource';
-import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
-import { ArrivingArea } from './arriving-area';
-import { useDocumentView, useCopyText, Writing } from './document-view';
-import { ROW_BUTTON } from './document-editor';
-import { writingDirectly, isBeingWritten, isEditable } from './document-access';
-import { useVersionAuthor } from './document-versions';
 
 import {
   spacePath,
   type DocumentCardData,
   type ShownDocument,
 } from '@overture-os/client';
+import type {
+  Document,
+  DocumentSummary,
+  ThreadDocumentsView,
+} from '@overture-os/contracts';
+
+import { isNotFound } from '../admin-errors';
+import { useAppPlatform } from '../app-platform';
+import { Button } from '../button';
+import { formatListTime } from '../formats';
+import { PanelReadError } from '../panel-read';
+import { Skeleton } from '../skeleton';
+import { TabState } from '../tab-state';
+import type { Resource } from '../use-resource';
+
+import { ArrivingArea } from './arriving-area';
+import { ArtifactCard, type ArtifactCardLine } from './artifact-card';
+import { isBeingWritten, isEditable, writingDirectly } from './document-access';
+import { ROW_BUTTON } from './document-editor';
+import { useVersionAuthor } from './document-versions';
+import { useCopyText, useDocumentView, Writing } from './document-view';
 
 export function DocumentCard({
   data,

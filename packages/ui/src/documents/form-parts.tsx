@@ -1,19 +1,22 @@
 'use client';
+
+import { TriangleAlert } from 'lucide-react';
 import {
   useEffect,
   useRef,
   useState,
-  type ReactNode,
   type ComponentProps,
+  type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import { TriangleAlert } from 'lucide-react';
+
 import { cn } from '../utils';
+
 export { FormError } from '../form-feedback';
 export const CAPTION = 'text-caption';
 /**
  * Characters over `limit`, 0 within it. The length is the string's `length`, as the `contracts` schema's `max`
- * counts it, so the counter and the server never disagree (agent-guidance design-web.md KD-4).
+ * counts it, so the counter and the server never disagree.
  */
 export const textOverflow = (text: string, limit: number): number =>
   Math.max(0, text.length - limit);

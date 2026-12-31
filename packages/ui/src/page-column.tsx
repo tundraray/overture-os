@@ -1,12 +1,12 @@
 'use client';
 
 import { useState, type UIEvent } from 'react';
+
 import { cn } from './utils';
 
 const COLUMN_WIDTH = {
   narrow: 'max-w-(--column-narrow)',
   wide: 'max-w-(--column-wide)',
-  full: 'max-w-none',
 };
 
 export type PageVariant = keyof typeof COLUMN_WIDTH;

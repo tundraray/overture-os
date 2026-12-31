@@ -10,6 +10,7 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import { McpAccounts, McpRegistry } from '@overture-os/agents';
 import {
   CreateRecordBodySchema,
@@ -22,6 +23,7 @@ import {
   type UpdateLibrarySettingsBody,
   type UpdateRecordBody,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -30,16 +32,17 @@ import {
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
-import { LibrarySettingsService } from './library-settings';
+
 import { LibraryPanelService } from './library-panel.service';
+import { LibrarySettingsService } from './library-settings';
 import { recordFields } from './records/library-records';
 import { panelServerFacts, serverFacts } from './server-facts';
 
 /**
- * The library of the admin panel (design-library.md; plugins design-plugins.md, KD-8): the
- * system records and the plugins in its list, the system records on its record routes (KD-11). `@AdminOnly()` answers
- * anyone else 403 ADMIN_REQUIRED. A system record chooses from the whole MCP registry, read through `McpRegistry`
- * (ADR-0014). Static paths come before `:id`.
+ * The library of the admin panel: the
+ * system records and the plugins in its list, the system records on its record routes. `@AdminOnly()` answers
+ * anyone else 403 ADMIN_REQUIRED. A system record chooses from the whole MCP registry, read through `McpRegistry`.
+ * Static paths come before `:id`.
  */
 @Controller('admin/library')
 @AdminOnly()
@@ -62,7 +65,7 @@ export class AdminLibraryController {
   }
 
   /**
-   * A system record without an owner (KD-11); the body is POST /api/library's without a plugin, so the kind `plugin`
+   * A system record without an owner; the body is POST /api/library's without a plugin, so the kind `plugin`
    * is 400 VALIDATION_FAILED. 409, 422.
    */
   @RouteOutcome(recordFields)

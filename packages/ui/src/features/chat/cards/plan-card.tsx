@@ -2,22 +2,25 @@
 
 import { ListTodo } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
 import type { PlanCardData } from '@overture-os/client';
-import { Skeleton } from '../../../skeleton';
-import { PlanCompact } from '../../../plan';
-import { CompactCard, type OpenCard } from './compact-card';
-import { useFeedSelector } from '../feed/feed-context';
+
 import {
   useChatTasksContext,
   usePlanTodos,
   useTaskSubject,
 } from '../../../lib/shell/chat-tasks';
+import { PlanCompact } from '../../../plan';
+import { Skeleton } from '../../../skeleton';
+import { useFeedSelector } from '../feed/feed-context';
+
+import { CompactCard, type OpenCard } from './compact-card';
 
 /** compact-card.md, part 5: five tasks show, the rest fold under «N more». */
 const PLAN_CARD_VISIBLE_TASKS = 5;
 
 /**
- * The plan card on the place of the turn's first task-list call (compact-card.md, «План»; chat-elements EL-11, KD-2):
+ * The plan card on the place of the turn's first task-list call (compact-card.md, «План»):
  * the conversation's current list from the feed owner's context, so every plan card of the conversation shows the same
  * list and changes with it; «Открыть» selects the tab «Plan», also when the list did not read, wherever the tab is.
  */
@@ -27,7 +30,7 @@ export function PlanCard({ onOpen }: { data: PlanCardData; onOpen: OpenCard }) {
   const planTodos = usePlanTodos();
   const taskSubject = useTaskSubject();
   const { tasks } = useChatTasksContext();
-  // A test run's or a training's own conversation has no tab «Plan» (KD-6): its card opens nothing.
+  // A test run's or a training's own conversation has no tab «Plan»: its card opens nothing.
   const runRoot = useFeedSelector(
     (state) => state.view?.training?.isRoot === true,
     false,

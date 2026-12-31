@@ -1,46 +1,46 @@
 import {
-  AGENTS_TOOL_CONFIRMATION,
+  AgentContentSchema,
+  AgentNodeSchema,
   AgentPageViewSchema,
+  AGENTS_TOOL_CONFIRMATION,
   AgentViewSchema,
+  BackgroundScriptSchema,
   CatalogModelSchema,
   ConfirmationSchema,
   ConversationMatchSchema,
   ConversationSearchResponseSchema,
   ConversationViewSchema,
   CurrentUserSchema,
+  DeepAgentContentSchema,
   HistoryEntrySchema,
-  ModelProviderViewSchema,
-  ThreadSummarySchema,
+  LIBRARY_RECORD_CONFIRMATION,
+  LibraryRecordCardSchema,
   modelProvider,
+  ModelProviderViewSchema,
+  PendingMessageSchema,
+  RecordSummarySchema,
+  ThreadListResponseSchema,
+  ThreadSummarySchema,
+  type AgentContent,
+  type AgentNode,
   type AgentPageView,
   type AgentView,
+  type BackgroundScript,
   type CatalogModel,
   type Confirmation,
   type ConversationMatch,
   type ConversationSearchResponse,
   type ConversationView,
   type CurrentUser,
+  type DeepAgentContent,
   type HistoryEntry,
+  type LibraryRecordCard,
   type ModelProviderView,
   type MyModel,
-  type ThreadSummary,
-  ThreadListResponseSchema,
-  AgentNodeSchema,
-  PendingMessageSchema,
-  LibraryRecordCardSchema,
-  LIBRARY_RECORD_CONFIRMATION,
-  BackgroundScriptSchema,
-  AgentContentSchema,
-  type ThreadListResponse,
-  type AgentNode,
   type PendingMessage,
-  type LibraryRecordCard,
-  type BackgroundScript,
-  type AgentContent,
-  DeepAgentContentSchema,
-  RecordSummarySchema,
-  type DeepAgentContent,
   type RecordSummary,
+  type ThreadListResponse,
+  type ThreadSummary,
 } from './index';
 
 // Each fixture passes its schema; times derive from FIXTURE_TIME.
@@ -152,7 +152,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   task: {
     text: 'Task',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -160,7 +159,6 @@ const ENTRY_CONTENT: { [K in FixtureEntryKind]: EntryContent<K> } = {
   user_message: {
     text: 'Message',
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -303,6 +301,7 @@ export function conversationView(
       ...(overrides.entries ?? []).map((entry) => entry.seq),
     ),
     trackerTask: null,
+    trackerTasks: [],
     unavailableMentions: [],
     starredSeqs: [],
     delayed: [],
@@ -463,7 +462,7 @@ export function pendingMessage(
 }
 
 /**
- * An open record card of the chat (`library.record`, deep-agents DA-11): the conversation's root `root` asks to
+ * An open record card of the chat: the conversation's root `root` asks to
  * `{action}_record`; the arguments are the record's id and the definition after the change, as the model wrote them.
  */
 export function recordConfirmation(

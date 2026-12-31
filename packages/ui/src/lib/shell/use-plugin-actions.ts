@@ -1,9 +1,11 @@
 'use client';
 
-import type { PluginActions } from '@overture-os/contracts';
 import { pluginActionsApi } from '@overture-os/client';
-import { useReloadOnReconnect } from './use-reload-on-reconnect';
+import type { PluginActions } from '@overture-os/contracts';
+
 import { useResource, type Resource } from '../../use-resource';
+
+import { useReloadOnReconnect } from './use-reload-on-reconnect';
 
 /**
  * The shipped plugins with their actions: the one list behind the plugin's page, its row in the panel's «+» and the

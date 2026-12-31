@@ -1,13 +1,6 @@
-// schedules-search-memory / conversation-search - on-demand measurement, not part of any suite (testing-principles: timing-sensitive
-// checks live in a separate script). Run: `pnpm --filter api test:verify` against a test database only.
-// Design Doc: docs/features/schedules-search-memory/design-conversation-search.md, Test Strategy UC-5 (NFR-01).
-// Not counted in the integration budget (verify script, not run in CI).
-//
-// Shape (like chat-listing.verify.ts): one boot of the real `AppModule` without workers, one user with 1 000 conversations that have
-// sub-agents and stored tool results (rows written straight into the tables through the repositories of `@overture-os/db`, the model double
-// is not called), then a set of queries - frequent and rare words, the first page and the following ones - timed on the route.
-
 import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+
 import {
   AGENT_TASK_TYPE,
   CHAT_TASK_TYPE,
@@ -19,13 +12,13 @@ import {
   RuntimeTasksRepository,
   ToolResultsRepository,
 } from '@overture-os/db';
-import { describe, expect, it } from 'vitest';
+
 import { removeRunRows } from '../support/access';
 import { chatApi, expectBody } from '../support/api';
 import { createTestApp } from '../support/createTestApp';
 import { createUser, seedSuperAdmin } from '../support/session';
 
-/** NFR-01: p95 of the route response with 1 000 conversations of one user. */
+/** p95 of the route response with 1 000 conversations of one user. */
 const SEARCH_P95_BUDGET_MS = 1000;
 const CONVERSATIONS = 1000;
 /** Pages read of a frequent word: the first and the following ones. */
@@ -45,7 +38,7 @@ function percentile(values: readonly number[], fraction: number): number {
   return sorted[Math.ceil(sorted.length * fraction) - 1] ?? Number.NaN;
 }
 
-describe('UC-5: the search of a user with 1 000 conversations stays in its budget', () => {
+describe('the search of a user with 1 000 conversations stays in its budget', () => {
   it(
     'p95 of GET /api/search over 1 000 conversations with sub-agents and tool results is at most 1 second',
     async () => {
@@ -107,7 +100,6 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               text: `Quarterly report on the client rare${n}x`,
               sentAt: '2026-12-01T10:00:00.000Z',
               tools: [],
-              schedule: null,
               files: [],
               mentions: [],
               context: null,
@@ -138,7 +130,6 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
               text: `Review the logs of client ${n}`,
               sentAt: null,
               tools: [],
-              schedule: null,
               files: [],
               mentions: [],
               context: null,
@@ -193,24 +184,26 @@ describe('UC-5: the search of a user with 1 000 conversations stays in its budge
           durationsMs.push(performance.now() - startedAt);
           return page;
         };
-        for (let round = 1; round <= ROUNDS; round += 1) {
-          for (const frequent of ['report', 'provider-adapter', 'logs']) {
-            let cursor: string | undefined;
-            for (let page = 1; page <= PAGES; page += 1) {
-              const found = await timed(frequent, cursor);
-              expect(found.matches).toHaveLength(20);
-              cursor = found.nextCursor ?? undefined;
-            }
+        const readPages = async (q: string) => {
+          let cursor: string | undefined;
+          for (let page = 1; page <= PAGES; page += 1) {
+            const found = await timed(q, cursor);
+            expect(found.matches).toHaveLength(20);
+            cursor = found.nextCursor ?? undefined;
           }
+        };
+        for (let round = 1; round <= ROUNDS; round += 1) {
+          for (const frequent of ['report', 'provider-adapter', 'logs'])
+            await readPages(frequent);
           const rare = await timed(`rare${round * 97}x`);
           expect(rare.matches).toHaveLength(1);
         }
 
-        // Then: p95 is within the budget (NFR-01)
+        // Then: p95 is within the budget
         const p95Ms = percentile(durationsMs, 0.95);
         // Straight to stdout: the default reporter hides the logger lines the app writes.
         process.stdout.write(
-          `UC-5: conversation search over ${CONVERSATIONS} conversations ${JSON.stringify(
+          `conversation search over ${CONVERSATIONS} conversations ${JSON.stringify(
             {
               requests: durationsMs.length,
               p50Ms: Math.round(percentile(durationsMs, 0.5)),

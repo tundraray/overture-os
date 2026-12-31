@@ -10,26 +10,29 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+
 import { AgentsProviders } from '@overture-os/agents';
 import {
   CreateCatalogModelsBodySchema,
-  UpdateCatalogModelBodySchema,
   modelProvider,
+  UpdateCatalogModelBodySchema,
   type CatalogModel,
   type CreateCatalogModelsBody,
   type UpdateCatalogModelBody,
 } from '@overture-os/contracts';
+
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
+
 import { AccessAdminService } from './access-admin.service';
 import { AccessService } from './access.service';
 
 /**
- * The model catalogue for an administrator (design-access.md, Contract Definitions).
+ * The model catalogue for an administrator (Contract Definitions).
  * The model id is a path segment encoded by the client (`anthropic%2F…`); Nest hands it decoded.
  * The service audits every write in the write's transaction; the kind of a new model's provider comes from
- * `AgentsProviders` (port-module-split.md).
+ * `AgentsProviders`.
  */
 @Controller('admin/models')
 @AdminOnly()
@@ -47,7 +50,7 @@ export class AdminModelsController {
   }
 
   /**
-   * 201 the added models in the order of the body, all or none (model-catalogue KD-3); 409 MODEL_ID_TAKEN,
+   * 201 the added models in the order of the body, all or none; 409 MODEL_ID_TAKEN,
    * 422 MODEL_PROVIDER_INVALID with `reason`, both with the model in `model`.
    */
   @Post()

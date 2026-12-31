@@ -1,15 +1,19 @@
 'use client';
-import {
-  type AgentPageView,
-  TRAINER_BUILTIN_KEY,
-  LanguageSchema,
-} from '@overture-os/contracts';
+
 import { useFormatter, useLocale, useTranslations } from 'use-intl';
+
 import { cliExecutorOfModel, formatModel } from '@overture-os/client';
+import {
+  LanguageSchema,
+  TRAINER_BUILTIN_KEY,
+  type AgentPageView,
+} from '@overture-os/contracts';
+
+import { agentDescription, builtinName } from './builtin-name';
 import { CliName } from './cli-name';
-import { builtinName, agentDescription } from './builtin-name';
-import type { OpenAgent } from './subagent-row';
 import { formatListTime } from './formats';
+import type { OpenAgent } from './subagent-row';
+
 const LINK_CLASS =
   'text-foreground underline-offset-2 hover:underline rounded-sm pointer-coarse:inline-flex touch:min-h-10 pointer-coarse:items-center';
 

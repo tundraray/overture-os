@@ -1,8 +1,8 @@
 import type { Logger } from '@overture-os/common';
 import type { TaskInterruptHookInput } from '@overture-os/runtime';
 
-import type { ModelClient } from '../../model/model-client';
-import type { History } from '../../session/history';
+import type { ModelClient } from '../../model';
+import type { History } from '../../session';
 
 /** What the partial answer reads and writes through. */
 export interface PartialAnswerDeps {
@@ -15,8 +15,8 @@ export interface PartialAnswerDeps {
 export type PartialAnswerCause = 'interrupt' | 'stop';
 
 /**
- * The text the model had already written in the task's running call, kept as an ordinary answer of the agent
- * (runtime-fixes design-steps.md KD-1, Flow 1): one `model_answer` without tool calls, appended in the
+ * The text the model had already written in the task's running call, kept as an ordinary answer of the agent: one
+ * `model_answer` without tool calls, appended in the
  * transaction of the interrupt or the stop, after the fence and before the interrupt or stop mark. Nothing is
  * written when no text has arrived. The record sends no event of its own: the runtime's signal of the same
  * transaction makes the feed re-read. The log carries the ids and the text's length, never the text.

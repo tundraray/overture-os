@@ -1,40 +1,43 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LoaderCircleIcon } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { describeApiError, userApi } from '@overture-os/client';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
-import { useSidebar } from '../../sidebar';
 import { Button } from '../../button';
 import { DialogPopup } from '../../dialog';
-import { cn } from '../../utils';
 import { useShellActions } from '../../lib/shell/shell-actions';
 import { useShellServices } from '../../lib/shell/shell-services';
 import type { TourStepName } from '../../lib/shell/tour-step';
+import { useSidebar } from '../../sidebar';
+import { cn } from '../../utils';
 import {
   useDeviceLine,
   useDeviceLineText,
   type DeviceLine,
 } from '../account/device-line';
+
 import { useShellDialog } from './shell-actions-provider';
 import { TOUR_STEPS, tourOpensItself, visibleAnchor } from './tour-steps';
 
 /** Frames a step's element may be missing before the tour moves on: a re-render may replace it for a moment. */
 const MISSING_FRAMES = 10;
-/** tour-hint.md: the card's width, its gap to the cutout, the cutout's padding and the card's distance to the window's edge. */
+/** The card's width, its gap to the cutout, the cutout's padding and the card's distance to the window's edge. */
 const CARD_WIDTH = 320;
 const CARD_GAP = 12;
 const CUTOUT_PAD = 4;
 const EDGE = 8;
 
 /**
- * KD-2, KD-6: mounted once in the shell. It opens the tour by itself once per load for a user the rule admits,
- * only while no shell window is open, else after it closes (Invariants 1, 2); the palette opens it through `openTour`.
- * The first close of a tour that opened by itself marks it in the store at once and saves it; a failed save is logged
- * and the tour opens again only after a reload (Invariant 3, DC-4). A tour from the palette sends nothing (DC-3).
+ * Mounted once in the shell. It opens the tour by itself once per load for a user the rule admits, only while no shell
+ * window is open, else after it closes; the palette opens it through `openTour`. The first close of a tour that opened
+ * by itself marks it in the store at once and saves it; a failed save is logged and the tour opens again only after a
+ * reload. A tour from the palette sends nothing.
  */
 export function Tour() {
   const logger = useLogger();
@@ -82,9 +85,9 @@ export function Tour() {
 type AskState = 'idle' | 'asking' | 'answered' | 'refused';
 
 /**
- * TO-01, TO-02: the darkened screen with the step's element in a cutout and the card beside it. The steps are those
- * whose elements are on screen when the tour opens, which the counter counts (D-23); a step whose element is gone is
- * skipped, and with none left the tour closes as after "Done".
+ * The darkened screen with the step's element in a cutout and the card beside it. The steps are those whose elements
+ * are on screen when the tour opens, which the counter counts; a step whose element is gone is skipped, and with none
+ * left the tour closes as after "Done".
  */
 function TourHint({ onClose }: { onClose: () => void }) {
   const logger = useLogger();
@@ -151,7 +154,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
     return () => observer.disconnect();
   }, []);
 
-  // The main button keeps the focus from step to step (tour-hint.md, Accessibility).
+  // The main button keeps the focus from step to step.
   useEffect(() => {
     primaryRef.current?.focus();
   }, [index]);
@@ -196,7 +199,7 @@ function TourHint({ onClose }: { onClose: () => void }) {
       open
       disablePointerDismissal
       onOpenChange={(open) => {
-        // Esc is "Skip" (D-22); while the browser is being asked the buttons and Esc wait.
+        // Esc is "Skip"; while the browser is being asked the buttons and Esc wait.
         if (!open && !asking) onClose();
       }}
     >
@@ -297,8 +300,8 @@ function TourHint({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * TO-02, the line under the text: a refusal from the tour's button is live-feed MC-3, announced as an alert; any other
- * state is the device line of the section (attention-push MC-1, MC-3, MC-4, live-feed MC-6) or the iPhone hint.
+ * The line under the text: a refusal from the tour's button, announced as an alert; any other state is the device line
+ * of the section or the iPhone hint.
  */
 function DeviceStatus({
   line,
@@ -323,7 +326,7 @@ function DeviceStatus({
   );
 }
 
-/** The card's side of the cutout (tour-hint.md): right of the rail and the sidebar, above the composer, below the chrome row. */
+/** The card's side of the cutout: right of the rail and the sidebar, above the composer, below the chrome row. */
 type CardSide = 'right' | 'above' | 'below';
 
 /** The step's element on screen and the card's side of it. */

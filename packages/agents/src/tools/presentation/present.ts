@@ -21,7 +21,6 @@ export const presentTool: InCommitAgentTool<PresentArgs> = {
   argsSchema: PresentArgsSchema,
   mode: 'in_commit',
   readOnly: true,
-  attendedOnly: true,
   loggedArgs: () => ({}),
   execute: async () => done('Visual report added to the conversation.'),
 };

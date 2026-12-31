@@ -1,14 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
 import { mergeStatements } from '@openuidev/lang-core';
 import { Renderer, type ParseResult } from '@openuidev/react-lang';
+import { useMemo, useState } from 'react';
+
+import { libraryApi, type AppPreviewSource } from '@overture-os/client';
+
 import { useResource } from '../../use-resource';
+
 import { appComponentLibrary } from './app-library';
 import { AppScreenContext } from './app-screen-context';
 import { AppContentSlot } from './app-view';
 import { createCallLog } from './call-log';
-import { libraryApi, type AppPreviewSource } from '@overture-os/client';
 
 /**
  * The preview of a program the chat is writing: drawn as it streams in, with no call client,

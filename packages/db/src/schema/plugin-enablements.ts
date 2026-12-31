@@ -1,10 +1,11 @@
 import { primaryKey, uuid } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
 import { agents } from './agents';
+import { app } from './app';
 import { createdAt } from './helpers';
 import { identityUsers } from './identity-users';
 
-/** A user turned a plugin on for themselves (plugins KD-5); turning it off deletes the row. */
+/** A user turned a plugin on for themselves; turning it off deletes the row. */
 export const pluginEnablements = app.table(
   'plugin_enablements',
   {

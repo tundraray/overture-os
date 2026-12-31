@@ -1,8 +1,9 @@
 'use client';
 
-import { TabsList, TabsTrigger } from '@overture-os/ui';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+
+import { TabsList, TabsTrigger } from '@overture-os/ui';
 
 import { ChangedDot } from './levels/level-select';
 

@@ -1,17 +1,17 @@
-import { render, waitFor } from '@/test/render';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import { currentUser } from '@overture-os/contracts/testing';
 
-import { ThemeSync } from './theme-sync';
 import { createWebShellServices } from '@/features/shell/create-web-shell-services';
+import { render, waitFor } from '@/test/render';
+
+import { ThemeSync } from './theme-sync';
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-theme');
   document.cookie = 'aos_theme=; path=/; max-age=0';
 });
 
-// Theming AC-07.2, AC-08.4 (KD-4): the page was painted from a stale cookie; the first read of the user with
-// another effective theme puts it on the page and renews the cookie.
 describe('ThemeSync', () => {
   it.each([
     {

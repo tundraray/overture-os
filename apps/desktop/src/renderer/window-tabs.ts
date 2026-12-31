@@ -1,14 +1,15 @@
-import { threadPath } from '@overture-os/contracts';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import {
   ARCHIVE_PATH,
-  NOTIFICATIONS_PATH,
   newChatPath,
+  NOTIFICATIONS_PATH,
   pathOf,
   threadIdOf,
   type ShellStatusStore,
 } from '@overture-os/client';
+import { threadPath } from '@overture-os/contracts';
 import { hasSectionScreen } from '@overture-os/ui';
-import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export const NEW_CHAT_PATH = '/';
 

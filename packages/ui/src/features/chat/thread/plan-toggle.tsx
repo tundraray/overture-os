@@ -1,13 +1,15 @@
 'use client';
 
-import { COMPOSER_ICON_BUTTON } from '../../../composer-add-menu';
-import { cn } from '../../../utils';
-import { TooltipIconButton } from '../../../tooltip-icon-button';
-import { useShellServices } from '../../../lib/shell/shell-services';
-import type { SeedTarget } from '@overture-os/client';
+import { ListChecksIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { ListChecksIcon } from 'lucide-react';
+
+import type { SeedTarget } from '@overture-os/client';
+
+import { COMPOSER_ICON_BUTTON } from '../../../composer-add-menu';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { TooltipIconButton } from '../../../tooltip-icon-button';
+import { cn } from '../../../utils';
 
 /** Plan mode of the target's next message (composerSeed), read by the toggle and the field's placeholder. */
 export function usePlanMode(target: SeedTarget): boolean {

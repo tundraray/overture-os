@@ -27,7 +27,7 @@
     "grounds": {
       "card": "approved on a card",
       "conversation": "allowed in the conversation",
-      "schedule": "schedule with full access"
+      "tracker_task": "task with full access"
     },
     "argSize": "{name} ({count, plural, one {# character} other {# characters}})",
     "empty": "No external actions yet",

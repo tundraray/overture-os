@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { plainLine } from './plain-line';
 
 // conversation-outline.md, Content Rules; a palette snippet showed `**Banana**` as typed.

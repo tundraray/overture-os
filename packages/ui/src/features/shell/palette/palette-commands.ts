@@ -4,8 +4,8 @@ import {
   ArrowRightIcon,
   FileDownIcon,
   FileUpIcon,
-  FoldVerticalIcon,
   FolderInputIcon,
+  FoldVerticalIcon,
   KeyboardIcon,
   LinkIcon,
   PanelLeftIcon,
@@ -22,30 +22,26 @@ import {
   SquareStackIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { ACCOUNT_PATH, SCHEDULES_PATH } from '@overture-os/contracts';
+
 import {
   ADMIN_SECTION_IDS,
   adminPath,
   LIBRARY_PATH,
   spacePath,
-  trackerPath,
   type AdminSection,
   type PanelTabKind,
 } from '@overture-os/client';
+import { ACCOUNT_PATH, TRACKER_PATH } from '@overture-os/contracts';
+
 import { foldForMatch } from '../../../fold-for-match';
 import type { Shortcut } from '../../../keyboard-shortcuts';
 import { PROJECT_ICON } from '../../../project-icon';
+
 import { SETTINGS_INDEX, type SettingsLabel } from './settings-index';
 
 /** A page of the group "Go to": a rail section, "My access" or a section of the admin panel. */
 export type GoTarget =
-  | 'chats'
-  | 'tasks'
-  | 'library'
-  | 'space'
-  | 'schedules'
-  | 'account'
-  | { admin: AdminSection };
+  'chats' | 'tasks' | 'library' | 'space' | 'account' | { admin: AdminSection };
 
 /** A command of the conversation on screen; it carries that conversation. */
 export type ThreadCommand = {
@@ -93,11 +89,11 @@ export type PaletteGroup = {
   commands: PaletteCommand[];
 };
 
-/** Where the palette was opened (HO-11): it decides which commands the groups hold. */
+/** Where the palette was opened: it decides which commands the groups hold. */
 export type PaletteContext = {
   /**
    * The conversation on screen with its place; null without one. An archived one keeps its place until restored.
-   * `compactable` — the view offers "Compact context" (context-compaction KD-10); `assistant` — the permanent
+   * `compactable` — the view offers "Compact context"; `assistant` — the permanent
    * conversation with the assistant, which keeps its place and its name.
    */
   thread: {
@@ -137,13 +133,11 @@ export function goTargetPath(target: GoTarget): string {
     case 'chats':
       return '/';
     case 'tasks':
-      return trackerPath();
+      return TRACKER_PATH;
     case 'library':
       return LIBRARY_PATH;
     case 'space':
       return spacePath();
-    case 'schedules':
-      return SCHEDULES_PATH;
     case 'account':
       return ACCOUNT_PATH;
   }
@@ -154,7 +148,6 @@ const RAIL_TARGETS: readonly GoTarget[] = [
   'tasks',
   'library',
   'space',
-  'schedules',
   'account',
 ];
 
@@ -174,7 +167,7 @@ function threadCommandKinds({
   return kinds;
 }
 
-/** The palette's groups for where it was opened (HO-11, AC-10.5, AC-10.6); a group without commands is left out. */
+/** The palette's groups for where it was opened; a group without commands is left out. */
 export function paletteGroups({
   thread,
   panel,

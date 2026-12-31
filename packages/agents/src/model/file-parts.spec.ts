@@ -1,11 +1,12 @@
-import {
-  type FileKind,
-  MEGABYTE,
-  type ModelProviderKind,
-} from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { type FileDelivery, fileDeliveries } from './file-parts';
+import {
+  MEGABYTE,
+  type FileKind,
+  type ModelProviderKind,
+} from '@overture-os/contracts';
+
+import { fileDeliveries, type FileDelivery } from './file-parts';
 import { providerAdapter } from './providers/adapters';
 
 function file(kind: FileKind, mediaType: string, size: number) {
@@ -40,8 +41,6 @@ const withheld = (
   reason: Extract<FileDelivery, { kind: 'withheld' }>['reason'],
 ): FileDelivery => ({ kind: 'withheld', reason });
 
-// conversation-files AC-02.1–AC-02.7, DC-7, model-catalogue AC-14.1, AC-14.2: bytes go only where the rule lets them, a withheld file keeps its reason,
-// and the call total goes to the newest files first.
 describe('the rule of kind decides how the model gets each attachment', () => {
   it.each<
     [

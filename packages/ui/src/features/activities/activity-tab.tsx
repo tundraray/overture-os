@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import { assistantApi, dateGroups } from '@overture-os/client';
-import {
-  ActivityStatusSchema,
-  type ActivityStatus,
-  type ActivitySummary,
-} from '@overture-os/contracts';
+import type { ActivitySummary } from '@overture-os/contracts';
+
 import { formatListTime } from '../../formats';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
@@ -17,10 +15,13 @@ import { TabLoading, TabReloadError } from '../../tab-state';
 import { useNow } from '../../use-now';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
-import { StatusFilter } from '../tracker/status-filter';
 import { TrackerStatusGlyph } from '../tracker/tracker-status';
+import { useRefusalText } from '../tracker/use-run-problem';
+
 import { ActivityDetails } from './activity-details';
 import { ActivityStatusText } from './activity-status-text';
+import { awaitedRunOf } from './awaited-run';
+import { StatusFilter, type StatusChoice } from './status-filter';
 
 /**
  * What the assistant works on: the list, or one activity in its place. The tab holds the list and its filter while an
@@ -79,8 +80,6 @@ export function ActivityTab({
   );
 }
 
-type StatusChoice = 'all' | ActivityStatus;
-
 function ActivityList({
   list,
   status,
@@ -107,7 +106,7 @@ function ActivityList({
     .filter(
       (activity) =>
         (status === 'all' || activity.status === status) &&
-        !(scheduledHidden && activity.scheduledAt !== null),
+        !(scheduledHidden && (activity.time?.nextRunAt ?? null) !== null),
     )
     .map((activity) => ({
       ...activity,
@@ -123,16 +122,7 @@ function ActivityList({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <StatusFilter
-              all={{ value: 'all', label: t('panel.overview.all') }}
-              statuses={ActivityStatusSchema.options.map((value) => ({
-                value,
-                label: t(`panel.activity.status.${value}`),
-              }))}
-              value={status}
-              onChange={onStatus}
-              className="w-48"
-            />
+            <StatusFilter value={status} onChange={onStatus} />
             <label className="flex shrink-0 items-center gap-2 text-ui text-foreground">
               <Switch
                 checked={scheduledHidden}
@@ -170,6 +160,34 @@ function ActivityList({
   );
 }
 
+/** The next run the activity waits for or its status, then the pause and why the last run did not start. */
+function RowState({ activity }: { activity: ActivitySummary }) {
+  const t = useTranslations('shell.panel.activity');
+  const tState = useTranslations('tracker.state');
+  const refusalText = useRefusalText();
+  const format = useFormatter();
+  const { status, time } = activity;
+  if (time === null) return <ActivityStatusText status={status} />;
+  const { paused, lastRefusal } = time;
+  const awaitedRun = awaitedRunOf(activity);
+  return (
+    <>
+      {awaitedRun === null ? (
+        <ActivityStatusText status={status} />
+      ) : (
+        t('scheduled', { time: formatListTime(format, awaitedRun) })
+      )}
+      {paused && ` · ${tState('paused')}`}
+      {lastRefusal !== null && (
+        <>
+          {' '}
+          · <span className="text-destructive">{refusalText(lastRefusal)}</span>
+        </>
+      )}
+    </>
+  );
+}
+
 function ActivityRow({
   activity,
   onOpen,
@@ -187,7 +205,11 @@ function ActivityRow({
       className="flex min-h-11 w-full items-start gap-2 rounded-md px-1 py-1.5 text-left focus-inset hover:bg-state-hover"
     >
       <span className="flex h-5 shrink-0 items-center">
-        <TrackerStatusGlyph status={activity.status} />
+        <TrackerStatusGlyph
+          status={
+            awaitedRunOf(activity) === null ? activity.status : 'scheduled'
+          }
+        />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-baseline gap-2">
@@ -204,7 +226,7 @@ function ActivityRow({
           </span>
         </span>
         <span className="line-clamp-2 text-caption wrap-break-word text-muted-foreground">
-          <ActivityStatusText activity={activity} /> ·{' '}
+          <RowState activity={activity} /> ·{' '}
           <span className="tabular-nums @sm:hidden">{time} · </span>
           {activity.lastEntry.text}
         </span>

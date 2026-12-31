@@ -1,14 +1,15 @@
+import type { Tool } from '@modelcontextprotocol/client';
+import { z } from 'zod';
+
 import {
   MCP_APP_URI_PREFIX,
   McpServerModeSchema,
   type McpAppRefusalReason,
 } from '@overture-os/contracts';
 import type { McpServerRow } from '@overture-os/db';
-import type { Tool } from '@modelcontextprotocol/client';
-import { z } from 'zod';
-import type { ToolAccess } from '../access-gate';
-import type { JsonSchemaObject } from '../model/mastra-turn';
-import type { ToolDisplay } from '../tools/tool';
+
+import type { JsonSchemaObject } from '../model';
+import { mcpToolName, type ToolAccess } from '../shared';
 
 /** A schema property that carries a human title. */
 const TitledSchema = z.object({ title: z.string().min(1) });
@@ -25,29 +26,29 @@ export interface ListedMcpTool {
   readonly tool: string;
   readonly description: string;
   readonly inputSchema: JsonSchemaObject;
-  /** The server's mark: `readOnlyHint` as listed, `null` when the server gave none (access-levels KD-2). */
+  /** The server's mark: `readOnlyHint` as listed, `null` when the server gave none. */
   readonly readOnly: boolean | null;
   /** The server's title of the tool and of its arguments, for the user. */
   readonly display: ToolDisplay;
   /**
    * The result shape the server declared (`outputSchema` of `tools/list`), stored as declared; absent when the
-   * server declared none (tool-output-shapes KD-1).
+   * server declared none.
    */
   readonly outputSchema?: Readonly<Record<string, unknown>>;
-  /** The `ui://` widget `_meta.ui.resourceUri` names (chat-forms KD-5); absent when the tool has none. */
+  /** The `ui://` widget `_meta.ui.resourceUri` names; absent when the tool has none. */
   readonly resourceUri?: string;
-  /** Set when `_meta.ui.visibility` leaves out `model`: only the widget of its server calls it (AC-05.6). */
+  /** Set when `_meta.ui.visibility` leaves out `model`: only the widget of its server calls it. */
   readonly modelVisible?: false;
 }
 
 /**
  * An MCP tool as the platform uses it: `mcp__<server>__<tool>`, the server's description and schema, and the
- * admin's settings applied (access-levels KD-2).
+ * admin's settings applied.
  */
 export interface McpTool extends Omit<ListedMcpTool, 'readOnly'> {
   /**
    * The effective class: the admin's correction, else «changes» while the tool is not reviewed, else the server's
-   * mark; a tool without a mark changes something. Confirmation, read runs and schedules read only this.
+   * mark; a tool without a mark changes something. Confirmation, read runs and tasks at their time read only this.
    */
   readonly readOnly: boolean;
   /** The server's mark as listed. */
@@ -88,7 +89,7 @@ const StoredMcpToolSchema = z.object({
 const StoredMcpToolsSchema = z.array(StoredMcpToolSchema).nullable();
 
 /**
- * The one reading of a server's tool list (access-levels KD-2): `null` while the server has none yet; each tool
+ * The one reading of a server's tool list: `null` while the server has none yet; each tool
  * with the admin's settings applied, disabled tools included. A malformed list is a defect.
  */
 export function storedMcpTools(row: McpServerTools): McpTool[] | null {
@@ -115,7 +116,7 @@ export function isPersonalServer(row: McpServerRow): boolean {
 }
 
 /**
- * The one rule of a server's usable tools (access-levels KD-2): the tools of the row's list the admin left on and
+ * The one rule of a server's usable tools: the tools of the row's list the admin left on and
  * the gate allows the owner, in the list's order; none for a switched-off server or a disabled owner.
  */
 export function allowedServerTools(
@@ -128,7 +129,7 @@ export function allowedServerTools(
   );
 }
 
-/** The listing offers the tool to the model: every tool but one shown only to its widget (AC-05.6). */
+/** The listing offers the tool to the model: every tool but one shown only to its widget. */
 export function isModelVisible(
   tool: Pick<ListedMcpTool, 'modelVisible'>,
 ): boolean {
@@ -136,7 +137,7 @@ export function isModelVisible(
 }
 
 /**
- * A server as a widget's request finds it (chat-forms KD-6): its row and the user's rights. Whether he has an
+ * A server as a widget's request finds it: its row and the user's rights. Whether he has an
  * account on a personal server is the send's to find out (`sendToMcp`: `auth_required`).
  */
 export interface McpAppServer {
@@ -155,7 +156,7 @@ export function mcpAppServerOpen(server: McpAppServer): boolean {
 }
 
 /**
- * The one rule of a widget's tool call (KD-6): a tool of the same server, open to the user as for the turn's
+ * The one rule of a widget's tool call: a tool of the same server, open to the user as for the turn's
  * list, whose effective class reads; anything else is refused before the server gets the call.
  */
 export function mcpAppCallVerdict(
@@ -199,32 +200,7 @@ export function newToolsAfterRefresh(
     .map((tool) => tool.tool);
 }
 
-const MCP_TOOL_PREFIX = 'mcp';
-
-export function mcpToolName(serverId: string, tool: string): string {
-  return `${MCP_TOOL_PREFIX}__${serverId}__${tool}`;
-}
-
-/** The name has the shape of an MCP tool's (`mcpToolName`); every other tool is the platform's. */
-export function isMcpToolName(name: string): boolean {
-  return name.startsWith(`${MCP_TOOL_PREFIX}__`);
-}
-
-/**
- * The server and the tool of a name in the shape `mcpToolName` builds; `null` for any other name. A server's name
- * is kebab-case, so the first `__` after the prefix ends it.
- */
-export function mcpToolNameParts(
-  name: string,
-): { readonly server: string; readonly tool: string } | null {
-  if (!isMcpToolName(name)) return null;
-  const rest = name.slice(`${MCP_TOOL_PREFIX}__`.length);
-  const split = rest.indexOf('__');
-  if (split <= 0 || split + 2 === rest.length) return null;
-  return { server: rest.slice(0, split), tool: rest.slice(split + 2) };
-}
-
-/** The MCP Apps part of a listed tool's `_meta` (chat-forms KD-5); a malformed one is read as absent. */
+/** The MCP Apps part of a listed tool's `_meta`; a malformed one is read as absent. */
 const ToolUiMetaSchema = z.object({
   ui: z.object({
     resourceUri: z.string().startsWith(MCP_APP_URI_PREFIX).optional(),
@@ -298,4 +274,16 @@ function titlesIn(schema: unknown, prefix: string): [string, string][] {
     }),
     ...titlesIn(items, prefix),
   ];
+}
+
+/**
+ * How a tool call reads for the user: for an MCP tool the server's title of the tool and the labels of
+ * its arguments by key, a nested one by its dotted path without list indexes (`message.to`); for a saved script its description and its code. Built when a view is read, never
+ * stored; a tool or an argument without a title has none. Another built-in tool has none: the web takes its
+ * labels from its catalogue by the tool's name.
+ */
+export interface ToolDisplay {
+  readonly toolTitle?: string;
+  readonly argLabels?: Readonly<Record<string, string>>;
+  readonly scriptCode?: string;
 }

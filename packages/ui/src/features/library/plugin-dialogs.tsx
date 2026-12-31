@@ -1,35 +1,6 @@
 'use client';
 
-import { Button } from '../../button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../dialog';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { Textarea } from '../../textarea';
-import { builtinName } from '../../builtin-name';
-import { useAppPlatform } from '../../app-platform';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { describeLibraryError } from './library-errors';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { shownInLibrary } from './record-rules';
-import { leaveTo } from '../../lib/shell/leave-to';
-import { useFollowUp } from '../../lib/shell/use-follow-up';
-import { useRecordAction } from './record-action';
+import { LoaderCircle } from 'lucide-react';
 import {
   useId,
   useMemo,
@@ -38,28 +9,59 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-
-import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { libraryApi, recordPath } from '@overture-os/client';
 import {
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_NAME_MAX_LENGTH,
   type CopyResult,
-  type RecordSummary,
   type Language,
-  LanguageSchema,
+  type RecordSummary,
 } from '@overture-os/contracts';
+
+import { useAppPlatform } from '../../app-platform';
+import { builtinName } from '../../builtin-name';
+import { Button } from '../../button';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '../../combobox';
+import { RECORD_KIND_ICON } from '../../composer-records';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../dialog';
+import { CAPTION } from '../../documents/form-parts';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
+import { FormError } from '../../form-feedback';
+import { Input } from '../../input';
+import { leaveTo } from '../../lib/shell/leave-to';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useFollowUp } from '../../lib/shell/use-follow-up';
+import { Textarea } from '../../textarea';
+import { cn } from '../../utils';
+
 import { validateRecordText } from './agent-fields';
-import { recordPath, libraryApi } from '@overture-os/client';
+import { describeLibraryError } from './library-errors';
+import { useRecordAction } from './record-action';
+import { shownInLibrary } from './record-rules';
 
 /**
- * The plugin's dialogs (plugins UXRD NP-01, AP-01; design-web.md KD-10): "New plugin" and "Add to plugin",
- * both forms of settings-form in a dialog that takes the whole screen below 768 px.
+ * The plugin's dialogs: "New plugin" and "Add to plugin", both forms in a dialog that takes the whole screen below 768
+ * px.
  */
 
-/** "New plugin" and "Add to plugin" show only to whom the session gives the right (KD-10). */
+/** "New plugin" and "Add to plugin" show only to whom the session gives the right. */
 export function useMayLeadPlugins(): boolean {
   const { currentUser } = useShellServices();
   return useStore(
@@ -69,7 +71,7 @@ export function useMayLeadPlugins(): boolean {
   );
 }
 
-/** The plugins the viewer leads, by name: "Add to plugin" exists only while there is one (KD-10). */
+/** The plugins the viewer leads, by name: "Add to plugin" exists only while there is one. */
 export function useLedPlugins(): RecordSummary[] {
   const { libraryIndex } = useShellServices();
   const records = useStore(libraryIndex, (state) => state.records);
@@ -97,7 +99,7 @@ const byShownName = (
     builtinName(a, locale).localeCompare(builtinName(b, locale), locale),
   );
 
-/** The names of the links a copy lost, as the viewer's list names them; an id it does not hold is left out (Flow 3). */
+/** The names of the links a copy lost, as the viewer's list names them; an id it does not hold is left out. */
 export function droppedNames(
   result: CopyResult,
   records: ReadonlyMap<string, RecordSummary> | null,
@@ -117,7 +119,7 @@ type TextInputProps = {
   multiline?: boolean;
 };
 
-/** A text field of settings-form at comfortable density: label, input, hint and the field's error. */
+/** A text field at comfortable density: label, input, hint and the field's error. */
 export function TextInput({
   label,
   value,
@@ -200,8 +202,8 @@ function CancelButton({ pending }: { pending: boolean }) {
 type DialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
 
 /**
- * NP-01 "New plugin": "Name" and "Description", one `POST /api/library` of kind `plugin`, then the new plugin's page
- * with its first, empty version (AC-08.1). A taken name is the field's error MC-26 (AC-08.2).
+ * "New plugin": "Name" and "Description", one `POST /api/library` of kind `plugin`, then the new plugin's page with its
+ * first, empty version. A taken name is the field's error.
  */
 export function NewPluginDialog({ open, onOpenChange }: DialogProps) {
   const t = useTranslations('library');
@@ -339,9 +341,9 @@ export type AddToPluginDialogProps = DialogProps &
   );
 
 /**
- * AP-01 "Add to plugin": one search field and a copy into the plugin (`POST …/copy` with `pluginId`). Built-in
- * records and other plugins' records are not offered (AC-10.4). A name the plugin already has is the field's error
- * MC-25 (AC-10.3). From the record's menu the notice MC-25 names the lost links and opens the plugin.
+ * "Add to plugin": one search field and a copy into the plugin (`POST …/copy` with `pluginId`). Built-in records and
+ * other plugins' records are not offered. A name the plugin already has is the field's error. From the record's menu
+ * the notice names the lost links and opens the plugin.
  */
 export function AddToPluginDialog(props: AddToPluginDialogProps) {
   const t = useTranslations('library');
@@ -527,7 +529,7 @@ function AddToPluginForm(props: AddToPluginDialogProps) {
   );
 }
 
-/** A choice of AP-01: the kind's icon and the shown name. */
+/** A choice of "Add to plugin": the kind's icon and the shown name. */
 function ChoiceItem({ row, locale }: { row: RecordSummary; locale: Language }) {
   const Icon = RECORD_KIND_ICON[row.kind];
   return (

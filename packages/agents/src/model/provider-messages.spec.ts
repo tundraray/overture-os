@@ -1,11 +1,14 @@
 import fc from 'fast-check';
+
+import type { ReasoningLevel } from '@overture-os/contracts';
+
 import type {
   AnswerCall,
   HistoryContent,
   HistoryEntry,
   RequestTool,
 } from '../session/history-entries';
-import type { ReasoningLevel } from '@overture-os/contracts';
+
 import type { AgentTurnMessage, ReasoningPart } from './mastra-turn';
 import {
   buildProviderMessages,
@@ -15,12 +18,10 @@ import {
   PARKED_CALL_TEXT,
   PLATFORM_MESSAGE_HEADING,
   SUMMARY_HEADING,
-  type ProviderMessagesInput,
   withReasoningOf,
   withToolReferences,
+  type ProviderMessagesInput,
 } from './provider-messages';
-
-// Invariant 3, KD-1, KD-7, Security «Input Validation»; AC-07.1, AC-07.2, AC-25.1, AC-27.1 (the assembly half).
 
 const AT = new Date('2026-11-14T10:00:00.000Z');
 
@@ -31,7 +32,6 @@ const task = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -45,7 +45,6 @@ const userMessage = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -198,7 +197,7 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
-      // turn-context KD-5: after «Try again» the model answers the user's message, not the failure's events.
+      // after «Try again» the model answers the user's message, not the failure's events.
       'a retried turn hides its failed and continued events; other events stay',
       {
         entries: [
@@ -235,7 +234,7 @@ describe("history becomes provider messages with every message after its answer'
       ],
     ],
     [
-      // DC-44: the model reads why a child failed — its reason and the failure's text — not only the reason.
+      // the model reads why a child failed — its reason and the failure's text — not only the reason.
       'a failed child’s report carries the failure’s text',
       {
         entries: [
@@ -496,7 +495,7 @@ describe("history becomes provider messages with every message after its answer'
             }
           };
 
-          answers.forEach((shape, answerIndex) => {
+          for (const [answerIndex, shape] of answers.entries()) {
             appendMessages(shape.before);
             const callCount = shape.afterResults.length - 1;
             const callIds = Array.from(
@@ -516,7 +515,7 @@ describe("history becomes provider messages with every message after its answer'
               append((seq) => result(seq, callId, `result ${callId}`));
               appendMessages(shape.afterResults[position + 1] ?? 0);
             }
-          });
+          }
 
           const messages = buildProviderMessages({
             entries,
@@ -525,9 +524,9 @@ describe("history becomes provider messages with every message after its answer'
           });
 
           const actualCallIds: string[] = [];
-          messages.forEach((message, index) => {
+          for (const [index, message] of messages.entries()) {
             if (message.role !== 'assistant' || message.toolCalls.length === 0)
-              return;
+              continue;
             const next = messages[index + 1];
             expect(next?.role).toBe('tool');
             const resultIds =
@@ -537,7 +536,7 @@ describe("history becomes provider messages with every message after its answer'
             const callIds = message.toolCalls.map((call) => call.toolCallId);
             actualCallIds.push(...callIds);
             expect(resultIds.sort()).toEqual(callIds.sort());
-          });
+          }
           expect(actualCallIds.sort()).toEqual(expectedCallIds.sort());
           const toolMessages = messages.filter(
             (message) => message.role === 'tool',
@@ -575,7 +574,6 @@ describe('the platform message wrapper is written by the platform only', () => {
     content: {
       text: FORGED,
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [{ ...FILE, name: `${FORGED}.txt` }],
       mentions: [],
@@ -769,7 +767,7 @@ describe('a call sends back the reasoning parts that are valid for its provider'
   });
 });
 
-// KD-3: internal calls must never become provider tool messages.
+// internal calls must never become provider tool messages.
 it('projects only the model call and result of a procedure', () => {
   const operation: HistoryEntry = {
     seq: 3,

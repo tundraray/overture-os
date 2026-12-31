@@ -1,18 +1,21 @@
 'use client';
-import { useEffect, useState } from 'react';
+
 import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+
 import {
   describeApiError,
   DesktopMcpReturnSchema,
   isApiRequestError,
 } from '@overture-os/client';
-import { loginPath } from '@/features/auth/login-reason';
+
 import {
   desktopConnectAddress,
   desktopConnectResult,
   readDesktopConnect,
   rememberDesktopConnect,
 } from '@/features/account/desktop-connect';
+import { loginPath } from '@/features/auth/login-reason';
 import { logger } from '@/lib/logger';
 
 export default function DesktopConnectPage() {

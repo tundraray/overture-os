@@ -1,18 +1,21 @@
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   ActionCallBodySchema,
   type ActionCallBody,
   type PluginActions,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+
 import {
   render,
   screen,
-  waitFor,
   server,
   ShellServicesProvider,
+  waitFor,
 } from '../../test-support';
+
 import type { AppRecord } from './app-read';
 import { AppView } from './app-view';
 

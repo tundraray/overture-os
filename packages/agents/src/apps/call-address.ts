@@ -1,7 +1,7 @@
 /** A message of the user by the time it entered the history, and the computer it was written on. */
 export interface SentFrom {
   readonly createdAt: Date;
-  /** An installation of the desktop app; `null` — the web or a schedule. */
+  /** An installation of the desktop app; `null` — the web or a task at its time. */
   readonly installationId: string | null;
 }
 

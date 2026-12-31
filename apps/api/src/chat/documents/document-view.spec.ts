@@ -1,6 +1,9 @@
-import type { ItemAccessLevel } from '@overture-os/contracts';
 import { describe, expect, it } from 'vitest';
+
+import type { ItemAccessLevel } from '@overture-os/contracts';
+
 import type { DocumentItem } from '../../space/item-access';
+
 import { toDocument } from './document-view';
 
 const AT = new Date('2026-01-01T10:00:00.000Z');

@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { mcpServers } from '../schema';
 
@@ -26,8 +27,8 @@ export interface McpServerChange {
 }
 
 /**
- * Drizzle queries of `mcp_servers` (ADR-0014): the registry is read
- * from the database on every use (KD-2). No method opens a transaction or calls out of the process.
+ * Drizzle queries of `mcp_servers`: the registry is read
+ * from the database on every use. No method opens a transaction or calls out of the process.
  */
 export class McpServersRepository {
   constructor(private readonly db: Db) {}
@@ -107,7 +108,7 @@ export class McpServersRepository {
     return { before, after };
   }
 
-  /** Removes the server, and with it every account on it (cascade, AC-13.6); returns the removed row. */
+  /** Removes the server, and with it every account on it (cascade); returns the removed row. */
   async delete(name: string): Promise<McpServerRow | undefined> {
     const [row] = await this.db.client
       .delete(mcpServers)

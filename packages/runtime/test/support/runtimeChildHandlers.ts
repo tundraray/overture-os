@@ -1,11 +1,13 @@
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+
 import type { Db } from '@overture-os/db';
 import type {
   StepContext,
   StepResult,
   TaskHandler,
 } from '@overture-os/runtime';
-import { sql } from 'drizzle-orm';
-import { z } from 'zod';
+
 import {
   boundToDb,
   HANDLER_ROWS_TABLE,
@@ -86,7 +88,7 @@ function parentHandler(type: string, db: Db): TaskHandler {
 const WriterInputSchema = z.object({ steps: z.number().int().min(1) });
 
 /**
- * C1 (UC-7): every step writes its intent through `guard`, calls the external action, and commits
+ * C1: every step writes its intent through `guard`, calls the external action, and commits
  * its row. A step that finds its own intent — the previous attempt got that far and was lost — does
  * not call the action again and commits the outcome `unknown`.
  */

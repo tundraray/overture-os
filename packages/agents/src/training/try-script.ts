@@ -5,15 +5,16 @@ import {
   type TryScriptArgs,
 } from '@overture-os/contracts';
 
-import { canCallOf } from '../tools/run-code/can-call';
-import type { RunCodeTool } from '../tools/run-code/run-code';
 import {
-  type OutsideAgentTool,
+  canCallOf,
   refused,
+  type OutsideAgentTool,
+  type RunCodeTool,
   type ToolCaller,
   type ToolRefusal,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+  type ToolRegistry,
+} from '../tools';
+
 import type { TrainerToolsDeps } from './trainer-tools';
 import { trainingBase } from './training-reads';
 
@@ -24,7 +25,7 @@ const DESCRIPTION = [
 ].join(' ');
 
 /**
- * `try_script`, the trainer's trial run of a draft script (design-training.md): the one code
+ * `try_script`, the trainer's trial run of a draft script: the one code
  * run of `run_code` and the saved scripts, as the trainer with the servers of the script's owner in the base
  * version — the trainer's own session does not have them. In a training tree nobody is asked: a `write` run's
  * list comes from `review` over those servers, and its changing calls end `recorded`.

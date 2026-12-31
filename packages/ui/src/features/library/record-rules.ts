@@ -1,14 +1,15 @@
 import {
-  type AgentBodyContent,
   nameWinner,
   pinnedRecordIds,
-  type RecordDetail,
+  type AgentBodyContent,
   type RecordAudience,
+  type RecordDetail,
   type RecordKind,
   type RecordSummary,
   type RunOrigin,
   type SkillContent,
 } from '@overture-os/contracts';
+
 import {
   changedFields,
   type ChangedField,
@@ -17,7 +18,7 @@ import {
 import type { LibraryTranslator } from '../../translators';
 
 /**
- * Rules of the web (design-web.md): pure decisions over data the caller has already
+ * Rules of the web: pure decisions over data the caller has already
  * read. A live record is `undefined` while the library list is not read and `null` when the read list
  * has no such record; every rule below treats both as "no record".
  */
@@ -30,7 +31,7 @@ export function shownInLibrary(record: Pick<RecordSummary, 'kind'>): boolean {
 }
 
 /**
- * The record has holders besides its owner (deep-agents KD-9): the chat does not change it, so "Refine in chat" waits
+ * The record has holders besides its owner: the chat does not change it, so "Refine in chat" waits
  * until its owner closes access.
  */
 export function hasHolders(audience: RecordAudience): boolean {
@@ -42,7 +43,7 @@ export function hasHolders(audience: RecordAudience): boolean {
 }
 
 /**
- * Where a colleague's own record opened to the viewer comes from (deep-agents DA-15): `role` — a role of the viewer
+ * Where a colleague's own record opened to the viewer comes from: `role` — a role of the viewer
  * it is opened to, `null` — the viewer by name or everyone. `null` overall — not such a record: one's own, a
  * plugin or a plugin's record, a system record.
  */
@@ -64,7 +65,7 @@ export function sharedWithViewer(
   return { role: role?.name ?? null };
 }
 
-/** "Changed after the run" (AC-28.1): `live` is the record `origin.recordId` in the library list. */
+/** "Changed after the run": `live` is the record `origin.recordId` in the library list. */
 export function changedAfterRun(
   origin: Pick<RunOrigin, 'version'>,
   live: LiveRecord<'version'>,
@@ -72,11 +73,11 @@ export function changedAfterRun(
   return live != null && live.version > origin.version;
 }
 
-/** What the recipient's note names (plugins MC-22): the plugin and the colleague who leads it. */
+/** What the recipient's note names: the plugin and the colleague who leads it. */
 export type RecipientNote = { plugin: string; lead: string };
 
 /**
- * The note to the recipient (plugins AC-25.2) on a plugin, or a plugin's record, that the viewer does not lead (no
+ * The note to the recipient on a plugin, or a plugin's record, that the viewer does not lead (no
  * `canEdit`) and that is in the live list. The lead is the author; an owner whose right to lead plugins was taken
  * reads it as a recipient.
  */
@@ -89,7 +90,7 @@ export function recipientNote(
 }
 
 /**
- * The record a start call names (data-model design-agents.md, KD-5): the winner of the name among the records
+ * The record a start call names: the winner of the name among the records
  * of `kind` in the library list, by the backend's own rule (`nameWinner`). `null` — none (the call starts a
  * temporary agent, which has no record); `undefined` — the list is not read yet.
  */
@@ -128,7 +129,7 @@ export function changedFieldLabel(
     : t(FIELD_LABEL[changed.field]);
 }
 
-/** An agent's definition as the editor's form holds it; a deep agent has no form (UXRD KD-1). */
+/** An agent's definition as the editor's form holds it; a deep agent has no form. */
 export type AgentDefinition = {
   readonly name: string;
   readonly description: string;
@@ -138,7 +139,7 @@ export type AgentDefinition = {
 
 /**
  * A skill's definition as the editor's form holds it: its auto-invocation is a field of the form and is saved
- * with it (plugins KD-3).
+ * with it.
  */
 export type SkillDefinition = {
   readonly name: string;

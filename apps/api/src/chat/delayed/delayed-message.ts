@@ -1,11 +1,12 @@
+import { z } from 'zod';
+
 import type { ShownMessages } from '@overture-os/agents';
 import {
-  type DelayedMessage,
   DelayedMessageContentSchema,
   SendRefusalSchema,
+  type DelayedMessage,
 } from '@overture-os/contracts';
 import type { DelayedMessageRow } from '@overture-os/db';
-import { z } from 'zod';
 
 /** The stored message with the computer it was written on, which no answer to a client holds. */
 export const StoredDelayedMessageSchema = DelayedMessageContentSchema.extend({

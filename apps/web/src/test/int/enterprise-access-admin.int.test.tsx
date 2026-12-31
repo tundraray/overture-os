@@ -1,34 +1,7 @@
-// enterprise-access / admin (web) - integration tests
-// Design Doc: docs/features/enterprise-access/design-admin.md (v1.5), Test Strategy UC-1..UC-10, UC-E1..UC-E9; UXRD: docs/features/enterprise-access/uxrd.md (v2.3)
-//   Screens AD-01..AD-11, AD-14..AD-16, GR-01, GR-02; MC-19, MC-22..MC-30, MC-33, MC-34.
-// Test Type: Integration (Vitest + RTL + MSW 2, jsdom): six cases, INT-1..INT-6 (INT-4 — access-levels UC-8, INT-5 — the server's tabs, INT-6 — the user's «Tools»), each a table of rows. No web E2E: the design's «L1 browser
-//   scenarios» table is the manual real-browser acceptance.
-//
-// Harness (src/test/): `renderWithRuntime` mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation (controlled pathname,
-//   router spy). MSW server from '@/test/msw-server' (`onUnhandledRequest: 'error'`: a request the screen must NOT send fails the test); `deferred()` and
-//   `currentUser({ isAdmin })` from '@/test/fixtures'. The test's own support is marked `[support]` in the rows below. Response bodies are built by
-//   fixtures that pass the `@overture-os/contracts` schemas (grant holder `{ kind: 'role' | 'user' }`).
-// Mock boundary: network (MSW: `GET /api/auth/me`, `/api/admin/*`, the reads the shell makes anyway), next/navigation, the same-tab navigation
-//   (`location.assign`, jsdom does not navigate), the clipboard, and the logger module (a recording stand-in: the logger is the Sentry/console boundary).
-//   Real: shell route parsing, AdminGate, the panel sidebar and user menu, `apiRequest` with its 401 / 403 handlers, `adminApi`, `useResource`,
-//   `DataTable`, `AdminForm`, `SecretField`, `CopyValue`, toast, announcer, focus service. Do NOT mock any of them.
-//
-// Server-side proofs are NOT repeated: that a non-admin is refused on every admin route, the last-admin and quota rules, quotas rounded to cents,
-//   that deleting a model deletes its grants and that no secret leaves the API are proven by the API tests of identity, mcp-connect and access. This
-//   file proves only what the browser does with those answers: what it shows, what it sends, what it keeps.
-//
-// Proven by the unit tests next to the code, not here: `parseShellRoute` (lib/shell-route.test.ts), `useResource` (hooks/use-resource.test.tsx),
-//   `apiRequest` (packages/client/src/api-request.test.ts), `describeAdminError` (lib/admin-errors.test.ts), the form rules (lib/form-rules.test.ts),
-//   catalogue prices (formats.test.ts of packages/ui), `DataTable` focus after a removed row
-//   (components/data-table.test.tsx) and `AdminForm` focus on the first field with an error (components/admin-form.test.tsx).
-//
-// `not automated`: density, tokens, contrast and the keyboard order across the panel (NFR-05, UC-N1) - the L1 browser table; the loss of a deleted
-//   role's rights for running agents (AC-25.2, server half) - proven by `access`; FR-31 (audit journal) is out of the feature; delete-user does not
-//   exist.
-//
-// AC proof map (one proof per AC):
-//   AC-24.1 INT-1 | AC-24.2 INT-1 | AC-25.1 INT-2 | AC-25.2 INT-2 (panel half: confirmed DELETE, list, notice; rights loss - `access`) | AC-25.3 INT-2
-//   AC-26.1 INT-3 | AC-26.3 INT-3 | AC-26.4 INT-3 | AC-27.1 INT-3 | AC-28.2 INT-2 | AC-29.2 INT-2 | NFR-02 (web half) INT-2 + INT-3 | NFR-05 not automated
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   AccessErrorCode,
@@ -61,10 +34,14 @@ import {
   type ServerAccess,
   type UserServerLevel,
 } from '@overture-os/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  catalogModel,
+  currentUser,
+  fixtureId,
+  threadList,
+  threadSummary,
+} from '@overture-os/contracts/testing';
+
 import {
   expectNowhere,
   logRecords,
@@ -72,13 +49,6 @@ import {
   trackRequests,
   type TrackedRequests,
 } from '@/test/admin-support';
-import {
-  currentUser,
-  threadSummary,
-  catalogModel,
-  fixtureId,
-  threadList,
-} from '@overture-os/contracts/testing';
 import {
   adminUserDetail,
   adminUserPage,
@@ -134,8 +104,6 @@ async function followLink(
   setPathname(href ?? '');
 }
 
-// INT-2 support -----------------------------------------------------------------------------------------------------------------------------
-
 type Sent = { method: string; path: string; body: unknown };
 
 const isAdminRequest = (path: string): boolean =>
@@ -168,8 +136,8 @@ function readsAfterChange(
 }
 
 /**
- * Invariant 4 and «exactly the confirmed request»: since `from` the page sent exactly `sent` (method, path and body
- * literally), and afterwards read `reread` again.
+ * «Exactly the confirmed request»: since `from` the page sent exactly `sent` (method, path and body literally), and
+ * afterwards read `reread` again.
  */
 async function expectSent(
   tracked: TrackedRequests,
@@ -296,7 +264,7 @@ function adminBackend() {
     levels: new Map<string, RoleServerLevel[]>(),
     /** The tools of `sentry` with their settings; a PATCH of a tool changes them. */
     sentryTools: mcpServerView({ name: 'sentry' }).tools,
-    /** The roles with access to `sentry` (ST-02). */
+    /** The roles with access to `sentry`. */
     sentryAccess: [] as ServerAccess['roles'],
     /** Personal levels by «<user id>/<server>»; a pair not here is `none`. */
     personal: new Map<string, UserServerLevel['personal']>(),
@@ -561,7 +529,7 @@ function adminBackend() {
     http.get(`${API}/api/admin/mcp-servers/:name`, ({ params }) =>
       HttpResponse.json(serverOf(params.name)),
     ),
-    // A tool's settings: `readOnly: null` returns the class to the server's mark (access-levels «Tool settings»).
+    // A tool's settings: `readOnly: null` returns the class to the server's mark.
     http.patch(
       `${API}/api/admin/mcp-servers/:name/tools/:tool`,
       ({ params, request }) =>
@@ -671,11 +639,9 @@ function rowCells(table: HTMLElement, text: string): string[] {
   );
 }
 
-// INT-3 support -----------------------------------------------------------------------------------------------------------------------------
-
 const OKTA = fixtureId(400);
 const GOOGLE = fixtureId(401);
-/** Where the tab goes to connect the administrator's own account (Flow 2): a page address, never a `fetch`. */
+/** Where the tab goes to connect the administrator's own account: a page address, never a `fetch`. */
 const connectAddress = (server: string): string =>
   `/api/admin/mcp-servers/${server}/connect`;
 /** The tools of `sentry` after the refresh: `update_issue` is gone, `create_issue` is new. */
@@ -898,7 +864,7 @@ function signInBackend() {
   return { store, handlers };
 }
 
-/** ST-01: each open group's name and the technical names of the tools it shows («Change: sentry: update_issue»). */
+/** Each open group's name and the technical names of the tools it shows («Change: sentry: update_issue»). */
 function toolGroups(server: string): string[] {
   const region = screen.getByRole('region', { name: `Tools of ${server}` });
   return within(region)
@@ -919,31 +885,8 @@ const bodyRows = (table: HTMLElement): string[] =>
     .slice(1)
     .map((row) => row.textContent ?? '');
 
-describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
-  // INT-1 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-24.1 "Given the administrator signed in, when they open the menu, then they see the entry to the panel, and in the panel all the sections listed in FR-24";
-  //   AC-24.2 "Given the user has no admin permission, when they open the panel address directly, then they see a refusal, not the panel's data, and their
-  //   menu has no entry to the panel". Design: DC-1, DC-2, KD-2, Flow 1; UC-1, UC-E1, UC-E2.
-  // Behavior: the shell asks `GET /api/auth/me` once -> the panel and its requests exist only for an administrator; a 403 later takes the right
-  //   away in place.
-  // Rows (texts from uxrd.md MC-18, MC-19; `GET /api/auth/me` is held with `deferred()` in row 1):
-  //   1. not an administrator (`isAdmin: false`) opens `/admin/roles`. Until `me` answers: the state «permission not yet known» (AD-01). Then «No
-  //      access» / «The admin panel is open only to Overture OS administrators.» with «Go to chat»; the ORDINARY sidebar with the conversation list;
-  //      no «Admin panel» in the user menu; ZERO requests to `/api/admin/*` for the whole test ([support] request counter on
-  //      `server.events` `request:start`, because the screen could swallow the unhandled-request error); «Go to chat» leaves without a chat restart
-  //   2. an administrator (`isAdmin: true`) chooses «Admin panel» in the rail «Sections»: «Users» is open, the sidebar shows «Back to chat»
-  //      and exactly the sections «Users», «Roles», «Sign-in», «MCP servers», «Models», «Library», «Agent instructions», «Appearance» (no «Log», no pauses), the focus is on the `h1`
-  //      «Users», `document.title` is «Users — Admin panel — Overture OS»; the first request after `GET /api/auth/me` is `GET /api/admin/users`
-  //   3. the administrator on `/admin/roles` presses «Create role» and creates one: `POST /api/admin/roles` answers `403 ADMIN_REQUIRED` - the SAME
-  //      address now shows «No access», the ordinary sidebar, the menu without the panel item, no role row left on screen, and no further
-  //      `/api/admin/*` request follows
-  // Catches: the panel fetching `/api/admin/*` before `me` answers or for a non-admin (each such open writes `access_denied` to the audit) or showing
-  //   its data until a 403 arrives; the 403 handler not wired into the shell, so an administrator whose right was withdrawn keeps a working-looking
-  //   panel whose every action fails; a menu item shown to a user who cannot use it.
-  // @category: core-functionality
-  // @dependency: parseShellRoute, AdminGate, CurrentUser store, AppSidebar, UserMenu, MainView, ThreadNotice, apiRequest 403 handler, adminApi, MSW, next/navigation mock
-  // @complexity: medium
-  it('INT-1 / UC-1 / UC-E1 / UC-E2: a non-administrator gets «No access» and sends no panel request; an administrator gets the panel with its sections; a 403 ADMIN_REQUIRED turns the open panel into «No access» in place', async () => {
+describe('admin panel: web integration (jsdom + MSW)', () => {
+  it('a non-administrator gets «No access» and sends no panel request; an administrator gets the panel with its sections; a 403 ADMIN_REQUIRED turns the open panel into «No access» in place', async () => {
     // Arrange: the conversation list both users have, the panel's reads and the refused «Create role»
     let threadReads = 0;
     server.use(
@@ -989,7 +932,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     const user = userEvent.setup({ delay: null });
 
-    // Row 1 - not an administrator opens `/admin/roles`; `GET /api/auth/me` is held
+    // Not an administrator opens `/admin/roles`; `GET /api/auth/me` is held
     const userMe = deferred();
     server.use(
       http.get(`${API}/api/auth/me`, async () => {
@@ -1000,7 +943,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const userRequests = trackRequests(server);
     const userView = renderWithRuntime({ pathname: '/admin/roles' });
 
-    // Assert (row 1, «permission not yet known»): the table's Loading named «Roles», eight skeleton rows in place of the sections
+    // Assert («permission not yet known»): the table's Loading named «Roles», eight skeleton rows in place of the sections
     expect(
       await screen.findByRole('status', { name: 'Roles' }),
     ).toBeInTheDocument();
@@ -1020,10 +963,10 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     expect(userRequests.adminCount()).toBe(0);
 
-    // Act (row 1): `me` answers «not an administrator»
+    // Act: `me` answers «not an administrator»
     userMe.resolve();
 
-    // Assert (row 1): «No access» with «Go to chat», the ordinary sidebar with the conversations, no panel item in the menu
+    // Assert: «No access» with «Go to chat», the ordinary sidebar with the conversations, no panel item in the menu
     expect(
       await screen.findByRole('heading', { level: 1, name: 'No access' }),
     ).toBeInTheDocument();
@@ -1054,10 +997,10 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'Sign out',
     ]);
 
-    // Act (row 1): «Go to chat»
+    // Act: «Go to chat»
     await followLink(user, toChat, userView.setPathname);
 
-    // Assert (row 1): the chat opens in place - no reload of the tab, no second read of the list - and no panel request was ever sent
+    // Assert: the chat opens in place - no reload of the tab, no second read of the list - and no panel request was ever sent
     await waitFor(() => expect(document.title).toBe('New chat — Overture OS'));
     expect(
       within(
@@ -1069,7 +1012,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(userRequests.adminCount()).toBe(0);
     userView.unmount();
 
-    // Row 2 - an administrator on `/` chooses «Admin panel» in the rail; `me` is held to mark when it answered
+    // An administrator on `/` chooses «Admin panel» in the rail; `me` is held to mark when it answered
     threadReads = 0;
     const adminMe = deferred();
     let meAnsweredAfter = -1;
@@ -1095,7 +1038,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     adminMe.resolve();
 
-    // Act (row 2)
+    // Act
     await followLink(
       user,
       await within(
@@ -1104,7 +1047,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       adminView.setPathname,
     );
 
-    // Assert (row 2): «Users» with its h1 focused and its tab title; «Back to chat», «Admin panel» and exactly the sections
+    // Assert: «Users» with its h1 focused and its tab title; «Back to chat», «Admin panel» and exactly the sections
     const usersTitle = await screen.findByRole('heading', {
       level: 1,
       name: 'Users',
@@ -1147,7 +1090,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ),
     ).toBeGreaterThanOrEqual(meAnsweredAfter);
 
-    // Act (row 3): «Roles», then «Create role» «On-call»; the API has withdrawn the right
+    // Act: «Roles», then «Create role» «On-call»; the API has withdrawn the right
     await followLink(
       user,
       within(panelNav).getByRole('link', { name: 'Roles' }),
@@ -1162,7 +1105,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     await user.type(within(dialog).getByLabelText('Role name'), 'On-call');
     await user.click(within(dialog).getByRole('button', { name: 'Create' }));
 
-    // Assert (row 3): the same address shows «No access», the ordinary sidebar and a menu without the panel item; no role is left
+    // Assert: the same address shows «No access», the ordinary sidebar and a menu without the panel item; no role is left
     expect(
       await screen.findByRole('heading', { level: 1, name: 'No access' }),
     ).toBeInTheDocument();
@@ -1188,7 +1131,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(adminView.router.push).not.toHaveBeenCalled();
     expect(adminView.router.replace).not.toHaveBeenCalled();
     expect(adminView.assign).not.toHaveBeenCalled();
-    // No panel request followed the 403; the dialog read the roles to copy from (AD-17).
+    // No panel request followed the 403; the dialog read the roles to copy from.
     expect(adminRequests(administrator)).toEqual([
       'GET /api/admin/users',
       'GET /api/admin/roles',
@@ -1203,54 +1146,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
   });
 
-  // INT-2 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-25.1 "Given the administrator gave Anna the roles «SRE» and «On-call», when they open Anna, then they see both roles and can remove each";
-  //   AC-25.2 (panel half) "Given the administrator deleted a role, ..." - the panel sends the confirmed delete and returns to the refreshed list;
-  //   AC-25.3 "Given the administrator opens the user list, when they create a local account or reset a password, then they enter the
-  //   login, name, email and password in the panel, and the user appears in the list marked «local»";
-  //   AC-28.2 "Given the administrator gives a permission on a tool, when they pick the tool, then they pick it from the server's tool list in the registry";
-  //   AC-29.2 "Given the administrator set the role «SRE» a Sonnet quota of $50 and Anna a personal quota of $30, when they open the role and Anna again, then they see
-  //   both quotas as they set them"; NFR-02 (password half). Design: DC-4, DC-5, DC-6, DC-12, DC-13, DC-14; UC-2..UC-6, UC-E6, UC-E9 (orphan).
-  // Behavior: the administrator changes who may do what -> each action sends the one request the screen names, shows the server's refusal at the
-  //   action that caused it, and every list shows the NEW READ, never a patch of the old copy (invariant 4); a destructive action goes out only
-  //   after the confirmation that names its effect.
-  // Rows (texts from uxrd.md MC-22..MC-26, MC-30; every row asserts the request method, path and body literally):
-  //   1. local account (AC-25.3): «Create account» -> «Login», «Name», «Email», «Initial password»; a password of 8 characters sends nothing and
-  //      the focus is on the field («Password — 12 to 256 characters»); then one `POST /api/admin/users` with `{ login, name, email, password }`, the
-  //      list is read again and the row carries «local» and the login under the name; the toast names the login («Account boris
-  //      created») and not the password; `409 LOGIN_TAKEN` shows «This login is already taken» at «Login» with the other fields kept
-  //   2. password reset (AC-25.3, NFR-02): on the page of that user «Reset password» -> «New password for {name}» -> one
-  //      `PUT /api/admin/users/:id/password` with `{ password }` (204) -> «Password reset — give the new one to the user»; reopening the dialog shows an
-  //      EMPTY field; a user with `login: null` has no «Reset password»; the typed password is in no part of the document after the answer and in no
-  //      record of the logger stand-in
-  //   3. roles of a user (AC-25.1): Anna shows both «SRE» and «On-call», each with «Remove role»; pressing one sends
-  //      `DELETE /api/admin/users/:id/roles/:roleId` and after the new read it is gone; «Assign role» offers only the roles she lacks and sends
-  //      `PUT /api/admin/users/:id/roles/:roleId`; «Give personally» asks first («Cancel» sends nothing), «Give permission» sends `PUT /api/admin/users/:id/admin` with `{ enabled: true }` and the row reads
-  //      «yes: personally» after the new read; «Remove personally» sends `{ enabled: false }` and the row reads «no» again
-  //   4. built-in role (DC-5): the role list has «Super administrator» FIRST with «built-in»; its page has no «Rename» and no «Delete», and the
-  //      «Admin permission» switch is on and disabled; on «On-call» the switch asks first (Escape sends nothing, it stays off), «Give permission» sends `PATCH /api/admin/roles/:id` with `{ isAdmin: true }`,
-  //      then `{ isAdmin: false }`
-  //   5. model rights (AC-29.2, DC-12, DC-14): the role «SRE» has none; «Allow a model» with «Model» and «Monthly quota, $» 50 sends
-  //      `{ roleId, effect: 'allow', target: { kind: 'model', model }, quotaUsd: 50 }`; on Anna «Deny a model» for the model sends
-  //      `{ userId, effect: 'deny', ... }` (a deny is never sent as allow); a personal quota 30; reopening the role and Anna shows 50 and 30 exactly as set;
-  //      «Change quota» 80 sends `PATCH /api/admin/grants/:id` with `{ quotaUsd: 80 }` and the list shows 80 from the new `GET /api/admin/grants`;
-  //      an emptied field sends `{ quotaUsd: null }`
-  //   6. server refusals of a right (DC-12): `409 GRANT_EXISTS`, `422 GRANT_TARGET_UNKNOWN`, `422 GRANT_INVALID` (with its `reason`) each leave the dialog
-  //      OPEN with the fields kept and the text of the refusal in the form error; no grant row appears or changes
-  //   9. confirmed destructive and rights-changing actions (UC-4, UC-6; one table: block, delete role and delete grant — «Remove» sends one DELETE without a dialog): the
-  //      dialog names the object («Suspend {name}?», «Delete the “{role}” role?»); «Cancel» and Escape send NOTHING; «Suspend» sends one
-  //      `POST /api/admin/users/:id/block` and the page shows «Suspended» with «Reactivate» and promises no instant stop of the agents; «Delete» sends
-  //      one `DELETE /api/admin/roles/:id`, opens the role list, toast «Role deleted», focus on the `h1`; a `404` (`USER_NOT_FOUND`, `ROLE_NOT_FOUND`) or
-  //      `409 BUILTIN_ROLE` answer is shown in words at the action and the resource is read again; while the request is open the confirm button
-  //      is disabled (one request, not two)
-  // Catches: a deny sent as an allow (or the reverse) or a right created on the wrong holder, the one mistake that silently opens or closes a server
-  //   or model; a quota that the list shows from the client's own arithmetic instead of the new read; a destructive request sent without the
-  //   confirmation, twice, or for another object than the dialog named; a refused action that still changes the screen; the password kept in the
-  //   dialog after the reset or reaching a toast or a log record; a built-in role offered «Delete».
-  // @category: core-functionality
-  // @dependency: users, roles and rights screens, grant dialog (GR-01), adminApi (users, roles, grants, servers, models), useResource, DataTable, AdminForm, alert-dialog, toast, focus service, logger stand-in, MSW
-  // @complexity: high
-  it("INT-2 / UC-2..UC-6 / UC-E6 / UC-E9: local accounts and password reset, roles of a user, the built-in role, rights and denies with their quotas, and the confirmed destructive actions send exactly the confirmed request and show the server's refusal", async () => {
+  it("local accounts and password reset, roles of a user, the built-in role, rights and denies with their quotas, and the confirmed destructive actions send exactly the confirmed request and show the server's refusal", async () => {
     // Arrange: an administrator, the admin API as a store (Anna with «SRE» and «On-call», three roles, the rights of
     // «SRE», the registry with `jira` and `sentry`, the catalogue with Sonnet)
     const { store, handlers } = adminBackend();
@@ -1286,7 +1182,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
 
-    // Row 3 - the roles of Anna (AC-25.1) on her «Roles»; she has no local account, so no «Reset password»
+    // The roles of Anna on her «Roles»; she has no local account, so no «Reset password»
     await open(`/admin/users/${ANYA}/roles`, 'Anna Smith');
     const anyaRoles = await screen.findByRole('table', { name: 'Roles' });
     expect(
@@ -1323,7 +1219,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       within(anyaRoles).getByRole('button', { name: 'Remove role: SRE' }),
     ).toBeInTheDocument();
 
-    // Act (row 3): «Assign role» offers only the roles she lacks
+    // Act: «Assign role» offers only the roles she lacks
     await user.click(screen.getByRole('button', { name: 'Assign role' }));
     const roleItems = await screen.findAllByRole('menuitem');
     expect(roleItems.map((item) => item.textContent)).toEqual([
@@ -1350,7 +1246,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       }),
     ).toBeInTheDocument();
 
-    // Act (row 3): «Give personally» on her «Permissions»
+    // Act: «Give personally» on her «Permissions»
     view.setPathname(`/admin/users/${ANYA}/rights`);
     expect(await screen.findByText('no')).toBeInTheDocument();
     mark = api.requests.length;
@@ -1412,7 +1308,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       screen.getByRole('button', { name: 'Give personally' }),
     ).toBeInTheDocument();
 
-    // Row 5 - a personal deny and a personal quota of Anna on her «Models» (AC-28.2, AC-29.2): a deny is sent as a deny, with no quota
+    // A personal deny and a personal quota of Anna on her «Models»: a deny is sent as a deny, with no quota
     view.setPathname(`/admin/users/${ANYA}/models`);
     expect(
       await screen.findByText('No personal model permissions'),
@@ -1500,7 +1396,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ['Claude Sonnet 4.5', 'Permission', '$30', ''],
     ]);
 
-    // Row 9 - blocking: «Cancel» and Escape send nothing; the confirmation sends one POST while its button is unavailable
+    // Blocking: «Cancel» and Escape send nothing; the confirmation sends one POST while its button is unavailable
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Suspend' }));
     confirm = await screen.findByRole('alertdialog', {
@@ -1560,7 +1456,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.getByText('Suspended')).toBeInTheDocument();
     expect(await screen.findByText('User suspended')).toBeInTheDocument();
 
-    // Row 9 - a 404 of a page action: «Record not found», no text at the action, the user read again
+    // A 404 of a page action: «Record not found», no text at the action, the user read again
     server.use(
       http.post(
         `${API}/api/admin/users/:id/unblock`,
@@ -1593,7 +1489,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.queryByText(/Couldn't save/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reactivate' })).toBeNull();
 
-    // Row 4 - the built-in role (DC-5): first in the list, no «Rename» / «Delete», its admin right cannot be switched off
+    // The built-in role: first in the list, no «Rename» / «Delete», its admin right cannot be switched off
     await open('/admin/roles', 'Roles');
     const roles = await screen.findByRole('table', { name: 'Roles' });
     expect(
@@ -1615,7 +1511,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.queryByText('Rename')).toBeNull();
     expect(screen.queryByText('Delete')).toBeNull();
 
-    // Row 4: the switch of «On-call» sends `{ isAdmin }`
+    // The switch of «On-call» sends `{ isAdmin }`
     await open(`/admin/roles/${DUTY}/rights`, 'On-call');
     const dutySwitch = await screen.findByRole('switch', {
       name: 'Admin permission',
@@ -1681,7 +1577,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ).not.toBeChecked(),
     );
 
-    // Row 9 - deleting a role: `409 BUILTIN_ROLE` is shown in the dialog and the role is read again; the confirmed
+    // Deleting a role: `409 BUILTIN_ROLE` is shown in the dialog and the role is read again; the confirmed
     // delete sends one DELETE, opens the list with the toast and the focus on its `h1`
     server.use(
       http.delete(
@@ -1745,7 +1641,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     expect(readsAfterChange(api, mark)).toContain('/api/admin/roles');
 
-    // Row 5 - the rights of «SRE»: models only, none yet
+    // The rights of «SRE»: models only, none yet
     await open(`/admin/roles/${SRE}/models`, 'SRE');
     // No grant yet: the section shows its empty state, not a table; the tab's panel holds the section.
     expect(
@@ -1753,8 +1649,8 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     const sreGrants = screen.getByRole('tabpanel', { name: 'Models' });
 
-    // Row 5 and row 6 - a model with a quota of 50; each refusal of the server keeps the dialog open with its fields
-    // and changes no row (DC-12)
+    // A model with a quota of 50; each refusal of the server keeps the dialog open with its fields
+    // and changes no row
     await user.click(screen.getByRole('button', { name: 'Allow a model' }));
     const modelDialog = await screen.findByRole('dialog', {
       name: 'Allow a model',
@@ -1829,7 +1725,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       '',
     ]);
 
-    // Row 5 (AC-29.2): reopening Anna and the role shows 30 and 50 as they were set
+    // Reopening Anna and the role shows 30 and 50 as they were set
     await open(`/admin/users/${ANYA}/models`, 'Anna Smith');
     const anyaRights = await screen.findByRole('table', {
       name: 'Models',
@@ -1860,7 +1756,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       '',
     ]);
 
-    // Row 5 (DC-14): «Change quota» 80, then an emptied field; the list shows what the new read returns
+    // «Change quota» 80, then an emptied field; the list shows what the new read returns
     const modelGrant = store.grants.find(
       (entry) => entry.holder.id === SRE && entry.target.kind === 'model',
     );
@@ -1933,7 +1829,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ]),
     );
 
-    // Row 9 - «Remove» sends one DELETE without a dialog (UC-E9)
+    // «Remove» sends one DELETE without a dialog
     await user.click(
       within(rights).getByRole('button', {
         name: 'Actions: Claude Sonnet 4.5',
@@ -1964,7 +1860,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Claude Sonnet 4.5')).toBeNull();
 
-    // Row 1 - a local account (AC-25.3); the account rows come last, so a defect in them does not hide the rights rows
+    // A local account; the account rows come last, so a defect in them does not hide the rights rows
     await open('/admin/users', 'Users');
     expect(await screen.findByText('Anna Smith')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create account' }));
@@ -1986,7 +1882,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       within(accountDialog).getByRole('button', { name: 'Create' }),
     );
 
-    // Assert (row 1): a password of 8 characters sends nothing; the focus is on its field with the rule
+    // Assert: a password of 8 characters sends nothing; the focus is on its field with the rule
     const passwordField =
       within(accountDialog).getByLabelText('Initial password');
     await waitFor(() => expect(passwordField).toHaveFocus());
@@ -1995,7 +1891,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(changesSince(api, mark)).toEqual([]);
 
-    // Act (row 1): a valid password, but the login is taken
+    // Act: a valid password, but the login is taken
     server.use(
       http.post(
         `${API}/api/admin/users`,
@@ -2011,7 +1907,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       within(accountDialog).getByRole('button', { name: 'Create' }),
     );
 
-    // Assert (row 1): «This login is already taken» at «Login», every field kept
+    // Assert: «This login is already taken» at «Login», every field kept
     expect(
       await within(accountDialog).findByText('This login is already taken'),
     ).toBeInTheDocument();
@@ -2025,14 +1921,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     expect(passwordField).toHaveValue(password);
 
-    // Act (row 1): another login
+    // Act: another login
     await user.clear(within(accountDialog).getByLabelText('Login'));
     await user.type(within(accountDialog).getByLabelText('Login'), 'boris');
     await user.click(
       within(accountDialog).getByRole('button', { name: 'Create' }),
     );
 
-    // Assert (row 1): two POSTs with the typed fields, the list read again, the row «local» with the login, the toast names the login
+    // Assert: two POSTs with the typed fields, the list read again, the row «local» with the login, the toast names the login
     const accountBody = {
       login: 'anya',
       name: 'Bob Kim',
@@ -2066,7 +1962,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(rowCells(users, 'Anna Smith')[0]).toBe(
       'Anna Smithanya@corp.example',
     );
-    // The dialog opened again starts empty: the password did not outlive the dialog that sent it (Invariant 3)
+    // The dialog opened again starts empty: the password did not outlive the dialog that sent it
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     const reopened = await screen.findByRole('dialog', {
       name: 'New account',
@@ -2077,7 +1973,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expectNowhere(password, { spies: navigationSpies() });
 
-    // Row 2 - password reset of that user (AC-25.3, NFR-02)
+    // Password reset of that user
     await followLink(
       user,
       within(users).getByRole('link', { name: /Bob Kim/ }),
@@ -2100,7 +1996,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       within(resetDialog).getByRole('button', { name: 'Reset' }),
     );
 
-    // Assert (row 2): one PUT with the password, the notice, a new read; the password is nowhere afterwards
+    // Assert: one PUT with the password, the notice, a new read; the password is nowhere afterwards
     await expectSent(
       api,
       mark,
@@ -2129,60 +2025,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }, 120_000);
 
-  // INT-3 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-26.1 "Given the administrator creates an OIDC provider for Okta, when they open it, then they see the Overture OS data for Okta and can copy
-  //   each value"; AC-26.3 "Given the administrator opens the sign-in settings, when they look at the session lifetimes, then they see the current values
-  //   of both limits and can change each"; AC-26.4 "Given the administrator adds a provider, when they pick a type from the first version's list (FR-03), then
-  //   they see the settings fields of exactly that type"; AC-27.1 "Given the administrator registers Sentry MCP by its address in personal OAuth mode, when they connect
-  //   their Sentry account, then they see the list of Sentry tools marked «reads» and «changes»"; NFR-02 (web half) "neither a secret nor a token reaches
-  //   a log, a notification, the tab title or an error message". Design: DC-7, DC-8, DC-9, DC-10, DC-11; UC-7..UC-10, UC-E3, UC-E4, UC-E5, UC-E8.
-  // Behavior: the administrator configures how people sign in and which servers agents may reach -> a secret lives only in its field until sent and is
-  //   never shown back; the screen does what it says when the server refuses; leaving for the owner's sign-in is a navigation of the tab.
-  // Rows (texts from uxrd.md MC-27..MC-29, MC-33; `[support] expectNowhere(value)` sweeps the document text and every input value, `document.title`, the
-  //   toasts, the announcer and the logger stand-in for a known value):
-  //   1. providers (AC-26.4, AC-26.1): «Sign-in» shows the permanent row «Login and password» «Always on» (not in the response), then
-  //      `GET /api/admin/providers`; creating OIDC sends `POST /api/admin/providers` with `{ type: 'oidc', name }` and opens the provider's page with
-  //      «Issuer», «Client ID», «Client secret»; creating Google shows «Client ID», «Client secret» WITHOUT «Issuer» and the Google warning; «Data for the
-  //      provider» lists «Redirect URI» and «Scopes» from `providerData`, each with «Copy: {label}» that puts the exact value on the
-  //      clipboard and shows «Copied»
-  //   2. enabling (DC-8): the switch «On» sends `PATCH /api/admin/providers/:id` with `{ enabled: true }`; `409 PROVIDER_INCOMPLETE` returns the
-  //      switch to off with «Can't turn on: fill in the provider settings first.» under it (role `alert`); `409 PUBLIC_URL_REQUIRED` does the
-  //      same with the server's text (no UXRD text exists, see the report); `422 PROVIDER_CHECK_FAILED` with `invalid_document` is a form error
-  //      «Couldn't check the provider settings: there's no OIDC description for this Issuer at this address. The settings weren't saved.» with the fields kept
-  //   3. secret of a provider (NFR-02, UC-E3): with `options.clientSecretSet: true` the «Client secret» field reads «Set» with no input; changing the
-  //      name and «Save» sends a `PATCH` whose body has NO `options.clientSecret` key; «Replace» -> a known value -> «Save» sends it in a
-  //      second `PATCH`; afterwards «Set» again and `expectNowhere(value)` finds it nowhere, also after a refused save (`422`) and a reload of the page
-  //   4. sign-in settings (AC-26.3, DC-7): with `idleMinutes` 480 and `absoluteMinutes` 1440 the fields show «8» and «24»; entering «0,25» and «24» and
-  //      «Save» sends ONE `PUT /api/admin/settings/sign-in` with the shown address, `idleMinutes: 15`, `absoluteMinutes: 1440` (minutes, not the
-  //      hours typed), then the fields show the new read and the toast «Sign-in settings saved»; with `publicUrl: null` the address
-  //      field shows the page address the administrator opened the web at; an out-of-range value («0,3» hours) sends no request and puts the focus on the field
-  //   5. register a server, personal OAuth (AC-27.1, DC-9): «Register server» -> «Name» sentry, «Address», «Personal OAuth» -> ONE
-  //      `POST /api/admin/mcp-servers` with `{ name, url, mode: 'oauth' }` (no token key); `201 awaiting_admin_account` sends the TAB to
-  //      `/api/admin/mcp-servers/sentry/connect` by navigation ([support] `location.assign` spy) and no `fetch` goes there; the tab returns at
-  //      `/admin/servers/sentry?connected=1`: «On» and the tools in «Change» and «Read» (ST-01), and `connected` is removed from the address (a
-  //      reload does not repeat it); `?error=connect_failed` shows «Waiting for the admin account», «Connect my account» (the same connect address)
-  //      and the MC-29 text once; `?error=tools_failed` shows its text above the table
-  //   6. register a server, shared token (DC-10): «Shared account» -> «Access token» -> `POST` with `{ mode: 'shared', sharedToken }`, the button
-  //      reads «Checking the server…»; `422 MCP_SERVER_CHECK_FAILED` with `unauthorized` is the form error «Couldn't register: the server didn't accept
-  //      the access token» with the fields kept; `409 MCP_SERVER_NAME_TAKEN` is the field error «A server with this name already exists»
-  //   7. server page (DC-10, UC-10): name, address and mode are read-only text (no input) with the hint to delete and register again; «Access token»
-  //      reads «Set»; replacing it sends `PATCH /api/admin/mcp-servers/:name` with `{ sharedToken }` and `expectNowhere(value)` finds nothing; the
-  //      switch «On» sends `{ enabled: false }`; on an awaiting server `409 MCP_SERVER_INCOMPLETE` returns the switch with «Can't turn on: first
-  //      connect your account and get the tool list.»; «Delete» -> «Delete the “{name}” server?» -> one `DELETE /api/admin/mcp-servers/:name`
-  //      and the list
-  //   8. refresh (DC-11, UC-E8): «Refresh list» sends `POST /api/admin/mcp-servers/:name/tools/refresh`, shows «Refreshing…», then «List
-  //      refreshed: {N} new, {M} removed» from `added` and `removed` and the new tools with the MC-36 warning, which «Mark as reviewed» clears with one `POST .../tools/reviewed`; `409 MCP_ACCOUNT_REQUIRED` shows NO error text and sends
-  //      the tab to the same connect address as «Connect my account»; `422 MCP_SERVER_CHECK_FAILED` keeps the old tool list and shows its reason
-  // Catches: a provider secret or shared token kept in page state, a toast, a log record, a title or an error text after it was sent (the one defect
-  //   that makes «never shown back» a fiction); a replacement secret sent on every save or the stored one overwritten with an empty value; a
-  //   switch that stays on after the server refused, so the administrator thinks sign-in works; the session limit sent in hours where the server
-  //   reads minutes (an idle limit of 0,25 minutes instead of 15); the connect step done by `fetch` (the tab never reaches the owner's sign-in and the server stays
-  //   «Waiting for the admin account»); `connected` / `error` left in the address and replayed on reload; fields shown for the wrong provider type; a tool list
-  //   replaced by an empty one after a refused refresh.
-  // @category: core-functionality
-  // @dependency: sign-in (providers, settings) and MCP server screens, SecretField, CopyValue, AdminForm, adminApi (providers, signInSettings, servers), logger stand-in, clipboard stub, location.assign spy, toast, announcer, MSW, next/navigation mock
-  // @complexity: high
-  it("INT-3 / UC-7..UC-10 / UC-E3 / UC-E4 / UC-E5 / UC-E8: provider fields and copyable data per type, a refused enable returns the switch, a secret is never read back, session hours are sent as minutes, a server registers and returns from the owner's sign-in with its tools, and refresh without an administrator account goes to the connect address", async () => {
+  it("provider fields and copyable data per type, a refused enable returns the switch, a secret is never read back, session hours are sent as minutes, a server registers and returns from the owner's sign-in with its tools, and refresh without an administrator account goes to the connect address", async () => {
     // Arrange: an administrator, no providers yet, the default sign-in settings without an address, the registry with `jira`
     const { store, handlers } = signInBackend();
     server.use(
@@ -2220,7 +2063,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'An enabled Google provider lets in anyone with a Google account: the first sign-in creates an account with the basic access of the “All users” role. Keep the access of this role narrow.';
     let mark = 0;
 
-    // Row 1 - «Sign-in»: the permanent password row comes first and is not from the response
+    // «Sign-in»: the permanent password row comes first and is not from the response
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sign-in' }),
     ).toBeInTheDocument();
@@ -2231,14 +2074,13 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(within(methods).queryAllByRole('link')).toEqual([]);
     expect(readsAfterChange(api, 0)).toContain('/api/admin/providers');
 
-    // Row 4 - sign-in settings (AC-26.3, DC-7): hours from the stored minutes, the page address while none is saved
+    // Sign-in settings: hours from the stored minutes, the page address while none is saved
     const address = await screen.findByLabelText('Overture OS public address');
     expect(address).toHaveValue('http://api.test');
     const idle = screen.getByLabelText('Without activity');
     expect(idle).toHaveValue('8');
     expect(screen.getByLabelText('Total since sign-in')).toHaveValue('24');
 
-    // Act (row 4): 0,3 hours is off the 0,25 step - nothing is sent, the focus is on the field with the MC-33 rule
     await user.clear(idle);
     await user.type(idle, '0,3');
     mark = api.requests.length;
@@ -2249,14 +2091,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(changesSince(api, mark)).toEqual([]);
 
-    // Act (row 4): the public address and 0,25 hours
+    // Act: the public address and 0,25 hours
     await user.clear(address);
     await user.type(address, 'https://overture-os.corp.example');
     await user.clear(idle);
     await user.type(idle, '0,25');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    // Assert (row 4): ONE PUT with both limits in minutes, then the fields show the new read
+    // Assert: ONE PUT with both limits in minutes, then the fields show the new read
     await expectSent(
       api,
       mark,
@@ -2284,7 +2126,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       'https://overture-os.corp.example',
     );
 
-    // Row 1 - a new provider (AC-26.4): Google by default with its warning; OIDC drops both and sends `{ type, name }`
+    // A new provider: Google by default with its warning; OIDC drops both and sends `{ type, name }`
     await followLink(
       user,
       screen.getByRole('link', { name: 'Add provider' }),
@@ -2315,7 +2157,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ]),
     );
 
-    // Assert (row 1): the OIDC page has «Issuer», «Client ID» and an empty «Client secret»; both values copy exactly (AC-26.1)
+    // Assert: the OIDC page has «Issuer», «Client ID» and an empty «Client secret»; both values copy exactly
     await open(`/admin/sign-in/${OKTA}`, 'Okta');
     expect(screen.getByLabelText('Issuer')).toHaveValue('');
     expect(screen.getByLabelText('Client ID')).toHaveValue('');
@@ -2334,7 +2176,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(writeText).toHaveBeenLastCalledWith('openid email profile');
     expect(writeText).toHaveBeenCalledTimes(2);
 
-    // Row 3 - the client secret (NFR-02, UC-E3): the check refuses the settings (`422 PROVIDER_CHECK_FAILED`)
+    // The client secret: the check refuses the settings (`422 PROVIDER_CHECK_FAILED`)
     const secret = 'okta-secret-9f3K2xQ';
     await user.type(screen.getByLabelText('Issuer'), 'https://corp.okta.com');
     await user.type(screen.getByLabelText('Client ID'), 'overture-os-client');
@@ -2355,7 +2197,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    // Assert (row 3): the form error, every field kept; the typed secret is only in its own field
+    // Assert: the form error, every field kept; the typed secret is only in its own field
     expect(
       await screen.findByText(
         "Couldn't check the provider settings: there's no OIDC description for this Issuer at this address. The settings weren't saved.",
@@ -2373,7 +2215,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       spies: navigationSpies(),
     });
 
-    // Act (row 3): the same save accepted
+    // Act: the same save accepted
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const oktaOptions = {
       issuer: 'https://corp.okta.com',
@@ -2391,7 +2233,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       `/api/admin/providers/${OKTA}`,
     );
 
-    // Assert (row 3): «Set» with «Replace» and no input; the secret is nowhere
+    // Assert: «Set» with «Replace» and no input; the secret is nowhere
     expect(
       await screen.findByRole('button', { name: 'Replace: Client secret' }),
     ).toBeInTheDocument();
@@ -2399,7 +2241,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
     expectNowhere(secret, { spies: navigationSpies() });
 
-    // Act (row 3): renaming without «Replace» sends no secret key at all
+    // Act: renaming without «Replace» sends no secret key at all
     mark = api.requests.length;
     await user.clear(screen.getByLabelText('Button name'));
     await user.type(screen.getByLabelText('Button name'), 'Okta SSO');
@@ -2420,7 +2262,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Okta SSO' }),
     ).toBeInTheDocument();
 
-    // Act (row 3): «Replace» -> a new value -> «Save» sends it once
+    // Act: «Replace» -> a new value -> «Save» sends it once
     const replacement = 'okta-secret-rotated-7Qp';
     await user.click(
       screen.getByRole('button', { name: 'Replace: Client secret' }),
@@ -2449,7 +2291,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expectNowhere(replacement, { spies: navigationSpies() });
     expectNowhere(secret, { spies: navigationSpies() });
 
-    // Row 1 - a Google provider (AC-26.4): «Client ID» and «Client secret» without «Issuer», the warning, no «Scopes»
+    // A Google provider: «Client ID» and «Client secret» without «Issuer», the warning, no «Scopes»
     await open('/admin/sign-in/new', 'New provider');
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Create' }));
@@ -2483,7 +2325,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy: Scopes' })).toBeNull();
 
-    // Row 2 - enabling (DC-8): each refusal puts the switch back with its text under it (role `alert`)
+    // Enabling: each refusal puts the switch back with its text under it (role `alert`)
     await open('/admin/sign-in', 'Sign-in');
     const providers = await screen.findByRole('table', {
       name: 'Sign-in methods',
@@ -2538,7 +2380,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     }
     expect(screen.queryByText('Public URL is required')).toBeNull();
 
-    // Act (row 2): an accepted enable - the switch stands on from the new read of the list
+    // Act: an accepted enable - the switch stands on from the new read of the list
     mark = api.requests.length;
     await user.click(
       within(providers).getByRole('switch', { name: 'On: Okta SSO' }),
@@ -2566,7 +2408,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ),
     ).toBeNull();
 
-    // Row 3: a reload of the provider's page reads «Set» and neither secret
+    // A reload of the provider's page reads «Set» and neither secret
     await open(`/admin/sign-in/${OKTA}`, 'Okta SSO');
     expect(
       await screen.findByRole('button', { name: 'Replace: Client secret' }),
@@ -2577,7 +2419,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expectNowhere(replacement, { spies: navigationSpies() });
     expectNowhere(secret, { spies: navigationSpies() });
 
-    // Row 5 - register a personal-OAuth server (AC-27.1, Flow 2): no token key, the TAB goes to the connect address
+    // Register a personal-OAuth server: no token key, the TAB goes to the connect address
     await open('/admin/servers', 'MCP servers');
     const registry = await screen.findByRole('table', { name: 'MCP servers' });
     expect(rowCells(registry, 'jira')).toEqual([
@@ -2611,7 +2453,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     mark = api.requests.length;
     await user.click(screen.getByRole('button', { name: 'Register' }));
 
-    // Assert (row 5): one POST, then a navigation of the tab - not a request - to the connect address
+    // Assert: one POST, then a navigation of the tab - not a request - to the connect address
     await waitFor(() =>
       expect(view.assign).toHaveBeenCalledWith(connectAddress('sentry')),
     );
@@ -2632,7 +2474,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(connectRequests()).toEqual([]);
     expect(view.router.push).not.toHaveBeenCalledWith('/admin/servers/sentry');
 
-    // Act (row 5): the owner signs in at Sentry, the API reads the tools and sends the tab back with `?connected=1`
+    // Act: the owner signs in at Sentry, the API reads the tools and sends the tab back with `?connected=1`
     store.servers = store.servers.map((entry) =>
       entry.name === 'sentry'
         ? mcpServerView({ name: 'sentry', url: 'https://mcp.sentry.dev/mcp' })
@@ -2644,7 +2486,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       search: '?connected=1',
     });
 
-    // Assert (row 5): «On» and the tools with «reads» / «changes»; `connected` is gone from the address
+    // Assert: «On» and the tools with «reads» / «changes»; `connected` is gone from the address
     expect(
       await screen.findByRole('heading', { level: 1, name: 'sentry' }),
     ).toBeInTheDocument();
@@ -2659,7 +2501,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('alert')).toBeNull();
 
-    // Row 5 - `?error=connect_failed` on a server still waiting: its text once and «Connect my account» to the connect address
+    // `?error=connect_failed` on a server still waiting: its text once and «Connect my account» to the connect address
     view.unmount();
     view = renderWithRuntime({
       pathname: '/admin/servers/jira',
@@ -2681,7 +2523,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       screen.getByRole('link', { name: 'Connect my account' }),
     ).toHaveAttribute('href', connectAddress('jira'));
 
-    // Row 5 - `?error=tools_failed`: its text above the table, read once - the page opened again has none
+    // `?error=tools_failed`: its text above the table, read once - the page opened again has none
     const toolsFailed =
       "Account connected, but the tool list couldn't be fetched. Click “Refresh list”.";
     view.unmount();
@@ -2698,7 +2540,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(toolsFailed)).toBeNull();
 
-    // Row 8 - refresh (DC-11, UC-E8): «Refreshing…» while the answer is held, then the counts and the new read
+    // Refresh: «Refreshing…» while the answer is held, then the counts and the new read
     const refreshAnswer = deferred();
     server.use(
       http.post(
@@ -2758,7 +2600,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     await waitFor(() => expect(screen.queryByText(newWarning)).toBeNull());
     expect(screen.queryByText('not reviewed — counts as changing')).toBeNull();
 
-    // Row 8: a failed check keeps the old tools and shows its bare reason
+    // A failed check keeps the old tools and shows its bare reason
     server.use(
       http.post(
         `${API}/api/admin/mcp-servers/:name/tools/refresh`,
@@ -2778,7 +2620,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeInTheDocument();
     expect(toolGroups('sentry')).toEqual(refreshedTools);
 
-    // Row 8: no administrator account - no error text, the tab goes to the same connect address, no request goes there
+    // No administrator account - no error text, the tab goes to the same connect address, no request goes there
     server.use(
       http.post(
         `${API}/api/admin/mcp-servers/:name/tools/refresh`,
@@ -2802,7 +2644,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(connectRequests()).toEqual([]);
 
-    // Row 6 - register a shared-token server (DC-10): «Checking the server…» while the check runs
+    // Register a shared-token server: «Checking the server…» while the check runs
     await open('/admin/register-server', 'Registration');
     expect(screen.getByRole('radio', { name: 'Shared account' })).toBeChecked();
     await user.type(screen.getByLabelText('Name'), 'gitlab');
@@ -2835,7 +2677,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ).toBeDisabled();
     checkAnswer.resolve();
 
-    // Assert (row 6): the refusal with the registration's prefix, every field kept, the token only in its own field
+    // Assert: the refusal with the registration's prefix, every field kept, the token only in its own field
     expect(
       await screen.findByText(
         "Couldn't register: the server didn't accept the access token",
@@ -2852,7 +2694,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       spies: navigationSpies(),
     });
 
-    // Act (row 6): the name is taken
+    // Act: the name is taken
     server.use(
       http.post(
         `${API}/api/admin/mcp-servers`,
@@ -2884,7 +2726,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(view.router.push).not.toHaveBeenCalled();
     expect(view.assign).toHaveBeenCalledTimes(1);
 
-    // Act (row 6): another name is accepted
+    // Act: another name is accepted
     await user.clear(screen.getByLabelText('Name'));
     await user.type(screen.getByLabelText('Name'), 'gitlab-prod');
     await user.click(screen.getByRole('button', { name: 'Register' }));
@@ -2912,7 +2754,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     await waitFor(() => expectNowhere(token, { spies: navigationSpies() }));
 
-    // Row 7 - the server's page (DC-10): name, address and mode are text with the hint, no field holds them
+    // The server's page: name, address and mode are text with the hint, no field holds them
     await open('/admin/servers/gitlab-prod', 'gitlab-prod');
     expect(
       screen.getByText('https://gitlab.corp.example/mcp'),
@@ -2924,7 +2766,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryAllByRole('textbox')).toEqual([
-      // mcp-source-notes KD-5: the note is the page's one text field
+      // the note is the page's one text field
       screen.getByLabelText('Note for agents'),
     ]);
     expect(screen.queryAllByRole('radio')).toEqual([]);
@@ -2935,7 +2777,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(screen.getByText('Set')).toBeInTheDocument();
     expectNowhere(token, { spies: navigationSpies() });
 
-    // Act (row 7): «Save» without a typed replacement is unavailable - no request, no read, no «saved» record
+    // Act: «Save» without a typed replacement is unavailable - no request, no read, no «saved» record
     mark = api.requests.length;
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -2946,7 +2788,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ),
     ).toEqual([]);
 
-    // Act (row 7): a replacement refused by the check, then accepted
+    // Act: a replacement refused by the check, then accepted
     const newToken = 'glpat-rotated-8Zr5VwK';
     await user.click(
       screen.getByRole('button', { name: 'Replace: Access token' }),
@@ -2995,7 +2837,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expectNowhere(newToken, { spies: navigationSpies() });
     expectNowhere(token, { spies: navigationSpies() });
 
-    // Act (row 7): the switch «On» sends `{ enabled: false }` and stands as the new read says
+    // Act: the switch «On» sends `{ enabled: false }` and stands as the new read says
     const enabledSwitch = screen.getByRole('switch', { name: 'On' });
     expect(enabledSwitch).toBeChecked();
     mark = api.requests.length;
@@ -3018,7 +2860,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     expect(screen.getAllByText('Off')).toHaveLength(2);
 
-    // Row 7 - enabling a server still waiting for the administrator's account: `409 MCP_SERVER_INCOMPLETE` puts the switch back
+    // Enabling a server still waiting for the administrator's account: `409 MCP_SERVER_INCOMPLETE` puts the switch back
     await open('/admin/servers/jira', 'jira');
     const jiraSwitch = screen.getByRole('switch', { name: 'Off' });
     expect(jiraSwitch).not.toBeChecked();
@@ -3051,7 +2893,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
       ]),
     );
 
-    // Row 7 - delete: the confirmation sends ONE DELETE and opens the list
+    // Delete: the confirmation sends ONE DELETE and opens the list
     await open('/admin/servers/gitlab-prod', 'gitlab-prod');
     mark = api.requests.length;
     await user.click(
@@ -3090,22 +2932,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(within(afterDelete).getByText('sentry')).toBeInTheDocument();
   }, 120_000);
 
-  // INT-4 ---------------------------------------------------------------------------------------------------------------------------------
-  // access-levels UC-8: AC-37.5 "«Save» applies all changes or none"; AC-37.7 "a checked tool the server no longer has
-  //   stands in the group «Not on the server»"; AC-36.3 "a tool switched off for everyone can be checked, it is not counted in the total". Design: access-levels KD-7, C3 web.
-  // Rows (texts from uxrd.md MC-37, MC-38): the role «SRE» has `github` on «All», `jira` on «Selected» with an orphan mark and `notion` on
-  //   «Selected» with a tool switched off for everyone; the page is opened by the deep link `?server=jira`.
-  //   1. the deep link expands `jira` and puts the focus on its level; the orphan is checked under «Not on the server»
-  //   2. `notion`: the switched-off tool is checked, badged «off for everyone» and not counted in the total
-  //   3. `github` to «Selected» starts with every tool checked; `jira` to «All» and back to «Selected» is its saved value again: one change
-  //   4. «Models» and back keeps the change, and the tab «Tools» says it has unsaved changes
-  //   5. a refused save sent exactly the one changed row and keeps it on screen with the form error; the next save passes
-  // Catches: «Selected» starting empty instead of from the previous level; a row back at its saved value still counted or sent; the draft living
-  //   in the tab, so a tab switch loses it; a refusal that drops the changes; an orphan or a switched-off mark hidden or counted.
-  // @category: core-functionality
-  // @dependency: role page, role tools tab, level draft, level editor parts, adminApi roles levels, MSW
-  // @complexity: medium
-  it('INT-4 / access-levels UC-8: the role levels draft starts «Selected» from the previous level, counts and sends only the changed row, survives a tab switch and a refused save', async () => {
+  it('the role levels draft starts «Selected» from the previous level, counts and sends only the changed row, survives a tab switch and a refused save', async () => {
     // Arrange
     const { store, handlers } = adminBackend();
     const tool = (
@@ -3169,7 +2996,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const levelOf = (name: string): HTMLElement =>
       within(table).getByRole('combobox', { name: `Access: ${name}` });
 
-    // Assert (row 1): the linked row is expanded and focused; the orphan stays checked under «Not on the server»
+    // Assert: the linked row is expanded and focused; the orphan stays checked under «Not on the server»
     await waitFor(() => expect(levelOf('jira')).toHaveFocus());
     expect(
       within(table).getByRole('button', { name: 'Tools jira' }),
@@ -3183,7 +3010,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(levelOf('jira')).toHaveTextContent('Selected');
     expect(rowCells(table, 'jira')[2]).toBe('1 of 2');
 
-    // Act and assert (row 2): the switched-off tool of `notion` is checked and not counted
+    // Act and assert: the switched-off tool of `notion` is checked and not counted
     await user.click(
       within(table).getByRole('button', { name: 'Tools notion' }),
     );
@@ -3195,7 +3022,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(rowCells(table, 'notion')[2]).toBe('1 of 2');
     expect(bar()).toHaveTextContent('No changes');
 
-    // Act (row 3): `github` to «Selected»; `jira` to «All» and back
+    // Act: `github` to «Selected»; `jira` to «All» and back
     await chooseOption(user, table, 'Access: github', 'Selected');
     for (const name of [
       'Create issue (create_issue)',
@@ -3207,10 +3034,10 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(bar()).toHaveTextContent('Servers changed: 2');
     await chooseOption(user, table, 'Access: jira', 'Selected');
 
-    // Assert (row 3): one change
+    // Assert: one change
     expect(bar()).toHaveTextContent('Servers changed: 1');
 
-    // Act and assert (row 4): «Models» and back keep the change
+    // Act and assert: «Models» and back keep the change
     expect(
       screen.getByRole('tab', {
         name: /^Tools\s*has unsaved changes$/,
@@ -3234,7 +3061,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(levelOf('github')).toHaveTextContent('Selected');
     expect(bar()).toHaveTextContent('Servers changed: 1');
 
-    // Act (row 5): the save is refused once
+    // Act: the save is refused once
     server.use(
       http.put(
         `${API}/api/admin/roles/:id/levels`,
@@ -3245,7 +3072,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const mark = api.requests.length;
     await user.click(within(bar()).getByRole('button', { name: 'Save' }));
 
-    // Assert (row 5): one PUT with the one changed row; the error above the bar, the change still on screen
+    // Assert: one PUT with the one changed row; the error above the bar, the change still on screen
     const sentRow = {
       method: 'PUT',
       path: `/api/admin/roles/${SRE}/levels`,
@@ -3266,27 +3093,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(levelOf('github')).toHaveTextContent('Selected');
     expect(bar()).toHaveTextContent('Servers changed: 1');
 
-    // Act and assert (row 5): the next save passes and the bar is clean
+    // Act and assert: the next save passes and the bar is clean
     await user.click(within(bar()).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(bar()).toHaveTextContent('Saved'));
     expect(changesSince(api, mark)).toEqual([sentRow, sentRow]);
     expect(levelOf('github')).toHaveTextContent('Selected');
   });
 
-  // INT-5 ---------------------------------------------------------------------------------------------------------------------------------
-  // access-levels: AC-36.5 "moving a tool to «reads» asks for a confirmation that names the consequence"; AC-39.2 "roles get access to a
-  //   server from the server page in one save". Design: access-levels C3 web «The server's «Tools» tab», Flow 3; UXRD ST-01, ST-02.
-  // Rows (texts from uxrd.md MC-36, MC-39): `sentry` has `update_issue` (server: changes); SRE has «Read only» on it.
-  //   1. «Reads» for `update_issue` asks MC-36; «Cancel» sends nothing and keeps «Changes»; «Make reading» sends ONE `PATCH` with `{ readOnly: true }`,
-  //      and the tool stays in «Change» with «corrected» and «Now in the “Read” group»
-  //   2. «Access»: the super administrator role first with «All · levels are not set»; «Give roles access» adds «On-call» at «Read only»; «Save»
-  //      sends ONE `PUT` with that role only — SRE, unchanged, is not sent
-  // Catches: a move to «Reads» saved before or without the confirmation (calls of a changing tool would go without the user's confirmation);
-  //   a save of «Access» that rewrites roles the administrator did not touch.
-  // @category: core-functionality
-  // @dependency: server page, server tools tab, server access tab, level draft, adminApi servers, MSW
-  // @complexity: medium
-  it('INT-5 / access-levels ST-01, ST-02: a move to «Reads» is sent only after the confirmation; «Access» sends the changed roles only', async () => {
+  it('a move to «Reads» is sent only after the confirmation; «Access» sends the changed roles only', async () => {
     // Arrange
     const { store, handlers } = adminBackend();
     store.sentryAccess = [
@@ -3314,7 +3128,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     const tools = screen.getByRole('region', { name: 'Tools of sentry' });
     let mark = api.requests.length;
 
-    // Act (row 1): «Reads», then «Cancel»
+    // Act: «Reads», then «Cancel»
     await chooseOption(user, tools, 'Class: Update issue', 'Reads');
     let confirm = await screen.findByRole('alertdialog', {
       name: 'Make “Update issue” a reading tool?',
@@ -3324,14 +3138,14 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     );
     await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
 
-    // Assert (row 1): nothing sent, the class is still «Changes»
+    // Assert: nothing sent, the class is still «Changes»
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(changesSince(api, mark)).toEqual([]);
     expect(
       within(tools).getByRole('combobox', { name: 'Class: Update issue' }),
     ).toHaveTextContent('Changes');
 
-    // Act and assert (row 1): «Make reading» sends the one PATCH; the tool stays where it was, corrected
+    // Act and assert: «Make reading» sends the one PATCH; the tool stays where it was, corrected
     await chooseOption(user, tools, 'Class: Update issue', 'Reads');
     confirm = await screen.findByRole('alertdialog', {
       name: 'Make “Update issue” a reading tool?',
@@ -3355,7 +3169,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(within(tools).getByText('server: changes')).toBeInTheDocument();
     expect(toolGroups('sentry')).toEqual(['Change: sentry: update_issue']);
 
-    // Act and assert (row 1): «Access» and back - the tab opens again with the saved class, the tool now in «Read»
+    // Act and assert: «Access» and back - the tab opens again with the saved class, the tool now in «Read»
     await followLink(
       user,
       screen.getByRole('tab', { name: 'Access' }),
@@ -3382,7 +3196,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     expect(within(reopened).getByText('corrected')).toBeInTheDocument();
     expect(within(reopened).queryByText('Now in the “Read” group')).toBeNull();
 
-    // Act (row 2): «Access», «Give roles access» -> «On-call» -> «Add (1)»
+    // Act: «Access», «Give roles access» -> «On-call» -> «Add (1)»
     await followLink(
       user,
       screen.getByRole('tab', { name: 'Access' }),
@@ -3405,7 +3219,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     mark = api.requests.length;
     await user.click(within(bar).getByRole('button', { name: 'Save' }));
 
-    // Assert (row 2): one PUT with the added role only
+    // Assert: one PUT with the added role only
     await waitFor(() => expect(bar).toHaveTextContent('Saved'));
     expect(changesSince(api, mark)).toEqual([
       {
@@ -3416,18 +3230,7 @@ describe('enterprise-access / admin - web integration (jsdom + MSW)', () => {
     ]);
   });
 
-  // INT-6 ---------------------------------------------------------------------------------------------------------------------------------
-  // AC: AC-40.1 "Given Anna's role gives a tool, when the administrator denies it to Anna personally under «Selected», then the tool is marked
-  //   «denied personally» for Anna, and the rest still come from the role"; AC-40.3 - the save sends only the changed server. UXRD EA-01, MC-40.
-  // Behavior: Anna's «SRE» has «All» on `sentry` (two tools). Her personal level there goes to «Selected» - every tool starts at «—», the
-  //   effective access stays the role's; «Update issue» set to «Denied» shows «denied personally», the total drops to «1 of 2» and «From» still
-  //   names «SRE — All» with «personally»; «Save» sends ONE `PUT` with `sentry` only and its deny mark.
-  // Catches: a personal deny sent as an allow (or not sent), a save that rewrites servers the administrator did not touch, or an effective
-  //   access that ignores the personal deny or loses the role as its source.
-  // @category: core-functionality
-  // @dependency: user page, user tools tab, level draft, coverage rule, adminApi users, MSW
-  // @complexity: medium
-  it('INT-6 / access-levels EA-01: a personal deny under «Selected» is shown at once, keeps the role as the source and is sent for the changed server only', async () => {
+  it('a personal deny under «Selected» is shown at once, keeps the role as the source and is sent for the changed server only', async () => {
     // Arrange
     const { store, handlers } = adminBackend();
     store.levels.set(SRE, [

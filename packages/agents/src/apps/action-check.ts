@@ -1,20 +1,22 @@
 import {
   pluginServer,
+  ToolRefusalReasonSchema,
   type ToolPair,
   type ToolRefusalReason,
-  ToolRefusalReasonSchema,
 } from '@overture-os/contracts';
 
-import { planRefusal, READ_ONLY_REFUSAL } from '../agent/rules/call-rule';
-import type { RecordHeader } from '../start/record-library';
-import { parseArgs } from '../tools/call-check';
-import { pluginActionPair } from '../tools/plugin-action';
-import { refused, type ToolRunResult } from '../tools/tool';
+import type { RecordHeader } from '../start';
 import {
-  type ActionTool,
   isAction,
+  parseArgs,
+  planRefusal,
+  pluginActionPair,
+  READ_ONLY_REFUSAL,
+  refused,
+  type ActionTool,
   type SessionTool,
-} from '../tools/tool-registry';
+  type ToolRunResult,
+} from '../tools';
 
 const { plugin_off: pluginOff, no_access: noAccess } =
   ToolRefusalReasonSchema.enum;
@@ -82,7 +84,7 @@ export interface ActionCheckFacts {
   readonly args: unknown;
   /**
    * Who calls. The model's call has a rule of its own: whether its steps wait for approval. A CLI plans by its own rules.
-   * `readOnlyRun` — a schedule that may only read started the turn; it does not bind the user, who presses a button
+   * `readOnlyRun` — a task that may only read started the turn; it does not bind the user, who presses a button
    * himself.
    */
   readonly source:

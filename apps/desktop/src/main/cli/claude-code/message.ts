@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+
 import type { CliMessage } from '../adapter';
 
 type Content = SDKUserMessage['message']['content'];

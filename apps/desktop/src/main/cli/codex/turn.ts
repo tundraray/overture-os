@@ -7,16 +7,17 @@ import {
   type CliRunning,
   type CliTurnRun,
 } from '../adapter';
+
 import { needsSignIn } from './account';
 import { connect, RefusedError, type Connection } from './connection';
 import { failureOf, isSessionMissing, resetTime } from './failure';
+import { modelChoice, type ModelChoice } from './models';
 import {
   AnySchema,
   RateLimitsSchema,
   ThreadSchema,
   type Notification,
 } from './protocol';
-import { modelChoice, type ModelChoice } from './models';
 import { openRequests } from './requests';
 import { openTranslator, type ProgramEnd } from './translator';
 
@@ -222,6 +223,21 @@ function leadTurn(
     };
   }
 
+  /** Adds the message to the open turn; false when the turn does not take it or is over. */
+  async function steered(turnId: string, message: CliMessage) {
+    try {
+      await program.call(
+        'turn/steer',
+        { threadId, expectedTurnId: turnId, input: inputOf(message) },
+        AnySchema,
+      );
+      return true;
+    } catch (error) {
+      if (!translator.isOver() && !(error instanceof RefusedError)) throw error;
+      return false;
+    }
+  }
+
   return {
     startWith,
     compact: () => startTurn('thread/compact/start', {}),
@@ -237,19 +253,9 @@ function leadTurn(
         }
         const changed = translator.changed();
         if (turn.state === 'open' && turn.id !== closing) {
-          try {
-            await program.call(
-              'turn/steer',
-              { threadId, expectedTurnId: turn.id, input: inputOf(message) },
-              AnySchema,
-            );
-            return 'taken';
-          } catch (error) {
-            if (translator.isOver()) break;
-            if (!(error instanceof RefusedError)) throw error;
-            closing = turn.id;
-            continue;
-          }
+          if (await steered(turn.id, message)) return 'taken';
+          closing = turn.id;
+          continue;
         }
         await changed;
       }

@@ -7,9 +7,10 @@ import type {
 } from '@overture-os/db';
 import { isFinished, type Task } from '@overture-os/runtime';
 
-import { scriptEndingOf } from '../session/script-ending';
-import { descendantsOf, scriptTasksOf } from '../session/task-tree';
-import { runTasks } from './training-tree';
+import { descendantsOf, scriptTasksOf } from '../session';
+import { scriptEndingOf } from '../tools';
+
+import { runTasks } from './mark';
 
 /**
  * A run's numbers but its re-asks, which the caller adds — the user's messages after a past task's report, none for a

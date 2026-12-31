@@ -3,19 +3,21 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ThreadListEntry } from '@overture-os/client';
-import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
-import { TooltipProvider } from '../../../tooltip';
+
 import type { RowPlace } from '../../../move-to-section-menu';
+import { SIDEBAR_DEFAULT_WIDTH } from '../../../shell';
+import { SidebarProvider } from '../../../sidebar';
 import {
   render,
   screen,
+  ShellServicesProvider,
   waitFor,
   within,
-  ShellServicesProvider,
 } from '../../../test-support';
-import { SidebarProvider } from '../../../sidebar';
-import { ThreadHistoryItem } from './thread-history-item';
+import { TooltipProvider } from '../../../tooltip';
 import type { RowNotifications } from '../notifications/thread-notifications-menu';
+
+import { ThreadHistoryItem } from './thread-history-item';
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -131,8 +133,8 @@ const MENU_ITEMS = [
   'Delete',
 ];
 
-describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
-  // feed-widgets AC-11.5 (UXRD FW-12): red when «Open beside» is not the first item, or stands on the row of the
+describe('ThreadHistoryItem — «⋯» menu', () => {
+  // red when «Open beside» is not the first item, or stands on the row of the
   // conversation in the main area.
   it.each([
     {
@@ -162,7 +164,7 @@ describe('ThreadHistoryItem — «⋯» menu (SB-07)', () => {
   );
 });
 
-describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', () => {
+describe('ThreadHistoryItem — rename field', () => {
   it('Enter saves the trimmed title once, closes the field and returns focus to the thread link', async () => {
     const user = userEvent.setup();
     const { onRename } = renderItem('Release plan');
@@ -337,7 +339,7 @@ describe('ThreadHistoryItem — rename field (SB-08, AC-05.1–05.3, FR-15)', ()
   });
 });
 
-describe('ThreadHistoryItem — title (AC-01.6, D-06)', () => {
+describe('ThreadHistoryItem — title (D-06)', () => {
   it('a thread without a title reads «New chat» and opens the field with it', async () => {
     const user = userEvent.setup();
     renderItem(undefined);

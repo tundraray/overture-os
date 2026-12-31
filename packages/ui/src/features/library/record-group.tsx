@@ -2,6 +2,7 @@
 
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import { CardGrid, RecordCardSkeleton } from './record-card';
 
 /** Cards of a group skeleton. */

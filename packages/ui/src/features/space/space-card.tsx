@@ -1,35 +1,35 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
+import { FileTextIcon, ImageIcon, ImageOffIcon } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+
 import {
-  fileContentUrl,
   appPath,
   documentPath,
+  fileContentUrl,
   filePath,
 } from '@overture-os/client';
-import { useState, type ReactNode } from 'react';
-import { FileTextIcon, ImageIcon, ImageOffIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
-import type { SpaceItem } from '@overture-os/contracts';
+import { threadPath, type SpaceItem } from '@overture-os/contracts';
 
-import { useAppOwnerActions, type OwnApp } from '../apps/app-owner-actions';
-
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { useAppPlatform } from '../../app-platform';
-import { useDocumentDownload, useOwnerActions } from './item-actions';
-import { formatFileSize, formatListTime } from '../../formats';
+import { RECORD_KIND_ICON } from '../../composer-records';
 import { fileKindIcon } from '../../conversation-file';
-import { StateBadge } from '../../state-badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
 } from '../../dropdown-menu';
+import { formatFileSize, formatListTime } from '../../formats';
+import { useSpaceFilter } from '../../lib/shell/use-space-filter';
 import { ShellLink } from '../../shell-link';
+import { StateBadge } from '../../state-badge';
+import { useAppOwnerActions, type OwnApp } from '../apps/app-owner-actions';
 import { useFileDownload } from '../chat/open-file';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { useLiveRecord } from '../library/record-label';
 import { GridCard, MenuTrigger } from '../library/record-card';
+import { useLiveRecord } from '../library/record-label';
+
+import { useDocumentDownload, useOwnerActions } from './item-actions';
 
 type Item<K extends SpaceItem['kind']> = Extract<SpaceItem, { kind: K }>;
 

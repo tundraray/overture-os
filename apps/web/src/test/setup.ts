@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
-import { resetTestPage } from '@overture-os/ui/testing';
+
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
+
+import { resetTestPage } from '@overture-os/ui/testing';
+
 import { server } from './msw-server';
 
 beforeAll(() => {

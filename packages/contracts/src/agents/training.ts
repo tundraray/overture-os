@@ -1,4 +1,8 @@
 import { z } from 'zod';
+
+import { LanguageSchema } from '../access/identity';
+import { ApiErrorSchema } from '../conversations/threads';
+
 import {
   DeepAgentContentSchema,
   IdSchema,
@@ -6,14 +10,12 @@ import {
   SkillContentSchema,
   StartableKindSchema,
 } from './library';
-import { LanguageSchema } from '../access/identity';
 import { SessionTaskStatusSchema, TaskStatusSchema } from './runtime';
-import { ApiErrorSchema } from '../conversations/threads';
 
 /**
- * The trainer's own tools (design-training.md); `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes
- * last. `retrain` starts a new round of a training (trainer-continue design-server.md, KD-4); `list_models` lists the
- * chat models the trainer's owner may use now, with prices and features.
+ * The trainer's own tools; `try_script` is `TRY_SCRIPT_TOOL`. Read by position: a new tool goes last. `retrain` starts
+ * a new round of a training; `list_models` lists the chat models the trainer's owner may use now, with prices and
+ * features.
  */
 export const TRAINER_TOOLS = [
   'past_tasks',
@@ -28,7 +30,7 @@ export const TRAINER_TOOLS = [
 
 /**
  * Runs per run of its deep agent of a subagent the trainer creates (`create_agent`) or adds (`propose_version`): the
- * code's constant, no setting holds it (create-and-test KD-3).
+ * code's constant, no setting holds it.
  */
 export const CREATED_SUBAGENT_MAX_RUNS = 3;
 
@@ -40,7 +42,7 @@ export const TRAINER_PLAN_CONFIRMATION = 'trainer.plan';
 /** Decision kind of an `offer_agent` card: the user takes the offered agent, or refuses it with a comment. */
 export const TRAINER_OFFER_CONFIRMATION = 'trainer.offer';
 
-/** The tools only the test-run mode of the trainer has (design-trainer-dialog.md). */
+/** The tools only the test-run mode of the trainer has. */
 export const TEST_RUN_TOOLS = [
   'library_overview',
   'offer_agent',
@@ -62,7 +64,7 @@ export const TEST_RUN_DESCRIPTION_MAX = 4000;
 export const TEST_RUN_TESTS_MAX = 5;
 export const TEST_TEXT_MAX_CHARS = 2000;
 
-/** Error codes of the training routes (design-training.md); also RECORD_NOT_FOUND and START_REFUSED. */
+/** Error codes of the training routes; also RECORD_NOT_FOUND and START_REFUSED. */
 export const TrainingErrorCode = {
   TRAINING_FORBIDDEN: 'TRAINING_FORBIDDEN',
   SELF_LEARNING_OFF: 'SELF_LEARNING_OFF',
@@ -438,7 +440,7 @@ const PoolSchema = z.array(
 /** A replay of a training's round: its conversation and its numbers. */
 const RoundReplaySchema = RunNumbersSchema.extend({ conversationId: z.uuid() });
 
-/** Response of GET /api/library/:id/training/:trainingId (design-training.md, `TrainingView`), for its starter only. */
+/** Response of GET /api/library/:id/training/:trainingId, for its starter only. */
 export const TrainingViewSchema = z.object({
   agent: z.object({ id: z.uuid(), name: z.string() }),
   /** The start of the latest round; the training's start in round 1. */
@@ -517,7 +519,7 @@ export const TrainingActivatedSchema = z.object({
 });
 export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
-/** 409 TEST_RUN_RUNNING: the conversation the user's unfinished test run is in, and its title (KD-8). */
+/** 409 TEST_RUN_RUNNING: the conversation the user's unfinished test run is in, and its title. */
 export const TestRunRunningErrorSchema = ApiErrorSchema.extend({
   errorCode: z.literal(TrainingErrorCode.TEST_RUN_RUNNING),
   threadId: IdSchema,
@@ -550,7 +552,7 @@ export const ActivateVersionBodySchema = z.object({
 });
 export type ActivateVersionBody = z.infer<typeof ActivateVersionBodySchema>;
 
-/** The judge's verdict on one test answer (design-test-run.md, KD-5). */
+/** The judge's verdict on one test answer. */
 export const TestVerdictSchema = z.enum(['passed', 'failed', 'unchecked']);
 export type TestVerdict = z.infer<typeof TestVerdictSchema>;
 
@@ -559,13 +561,13 @@ const TestRunRoundSchema = z.object({
   runId: z.uuid().nullable(),
   verdict: TestVerdictSchema.nullable(),
   reason: z.string().nullable(),
-  /** The judge's run on the test's run once it completed (judge-agent KD-4); empty until it starts. */
+  /** The judge's run on the test's run once it completed; empty until it starts. */
   judgeRunId: z.uuid().nullable().default(null),
   /** The judge's assessment of the run's answer; `null` until the judge ends. */
   assessment: AssessmentSchema.nullable(),
 });
 
-/** One element of `trainings.tests` (design-trainer-dialog.md, KD-7): round k is position k − 1; none — not started. */
+/** One element of `trainings.tests`: round k is position k − 1; none — not started. */
 export const TestRunTestSchema = z.object({
   task: z.string(),
   expected: z.string(),
@@ -573,7 +575,7 @@ export const TestRunTestSchema = z.object({
 });
 export type TestRunTest = z.infer<typeof TestRunTestSchema>;
 
-/** `trainings.plan`: the plan of the agent the user confirmed (design-trainer-dialog.md, KD-3). */
+/** `trainings.plan`: the plan of the agent the user confirmed. */
 export const TestRunPlanSchema = z.object({
   name: z.string(),
   description: z.string(),
@@ -698,7 +700,7 @@ export function trainerRunOf(description: string): TrainerRun | null {
   return null;
 }
 
-/** Where a test run is (design-trainer-dialog.md): `ended` — it finished without a result or an agent taken. */
+/** Where a test run is: `ended` — it finished without a result or an agent taken. */
 export const TestRunPhaseSchema = z.enum([
   'dialog',
   'working',
@@ -709,9 +711,8 @@ export const TestRunPhaseSchema = z.enum([
 export type TestRunPhase = z.infer<typeof TestRunPhaseSchema>;
 
 /**
- * Why a trainer takes no message now (trainer-continue design-server.md, KD-1): the reason of 409
- * `TRAINER_NOT_ACCEPTING`; none — it takes one. `test_run` — the trainer of a test run never does: the user answers
- * its cards.
+ * Why a trainer takes no message now: the reason of 409 `TRAINER_NOT_ACCEPTING`; none — it takes one. `test_run` — the
+ * trainer of a test run never does: the user answers its cards.
  */
 export const TrainerClosedReasonSchema = z.enum([
   'working',
@@ -727,7 +728,7 @@ const TestResultSchema = ReplaySchema.extend({
   assessment: AssessmentSchema.nullable(),
 });
 
-/** Response of GET /api/test-runs/:testRunId (design-trainer-dialog.md, `TestRunView`). */
+/** Response of GET /api/test-runs/:testRunId. */
 export const TestRunViewSchema = z.object({
   id: z.uuid(),
   /** What the chat asked the trainer for. */
@@ -792,8 +793,8 @@ export const TestRunViewSchema = z.object({
 export type TestRunView = z.infer<typeof TestRunViewSchema>;
 
 /**
- * The summary of a test run in its trainer's history view, GET /agents/:agentId/history (design-trainer-dialog.md,
- * KD-9): the run's card in the feed reads it; every state is derived from the row, the pool and the trainer's history.
+ * The summary of a test run in its trainer's history view, GET /agents/:agentId/history: the run's card in the feed
+ * reads it; every state is derived from the row, the pool and the trainer's history.
  */
 export const TestRunSummarySchema = z.object({
   phase: TestRunPhaseSchema,

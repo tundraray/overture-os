@@ -1,5 +1,7 @@
-import { render, screen } from '@/test/render';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { render, screen } from '@/test/render';
+
 import ShellError from './error';
 
 describe('ShellError', () => {

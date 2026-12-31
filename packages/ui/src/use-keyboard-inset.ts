@@ -15,7 +15,7 @@ function subscribe(onChange: () => void): () => void {
 function getSnapshot(): number {
   const { visualViewport, innerHeight } = window;
   // A page zoomed by two fingers shows a part of itself too, and that is not the keyboard.
-  if (!visualViewport || visualViewport.scale !== 1) return 0;
+  if (visualViewport?.scale !== 1) return 0;
   const { offsetTop, height } = visualViewport;
   return Math.max(0, Math.round(innerHeight - offsetTop - height));
 }

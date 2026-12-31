@@ -2,14 +2,15 @@ import type {
   ElicitRequestFormParams,
   ElicitResult,
 } from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   formFields,
 } from '@overture-os/contracts';
-import { Inject, Injectable } from '@nestjs/common';
 
 import { CANCEL, elicitationForm, elicitResultOf } from './elicitation-form';
-import { type McpCallScope, MidStepQuestions } from './mid-step-questions';
+import { MidStepQuestions, type McpCallScope } from './mid-step-questions';
 
 /** The MCP call a server's request comes in; the request brings its own signal. */
 type ElicitationScope = Omit<McpCallScope, 'signal'> & {
@@ -18,7 +19,7 @@ type ElicitationScope = Omit<McpCallScope, 'signal'> & {
 };
 
 /**
- * An MCP server's request for data during a call (chat-forms KD-4, Flow 2): the request becomes an
+ * An MCP server's request for data during a call: the request becomes an
  * `agents.elicitation` card — a question asked in the middle of the step — and the call waits in the open until the
  * question closes, its limit passes or the call ends; the server gets `accept`, `decline` or `cancel`. Neither the
  * request nor the answer reaches the agent's history: the question does not wake the agent.

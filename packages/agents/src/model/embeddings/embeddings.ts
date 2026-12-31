@@ -1,33 +1,34 @@
-import type { Logger } from '@overture-os/common';
-import {
-  type EmbeddingFailureReason,
-  type ModelPrice,
-  priceRecord,
-} from '@overture-os/contracts';
-import {
-  type CallUsage,
-  CLOCK,
-  type Clock,
-  TokenLedger,
-} from '@overture-os/runtime';
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessGate } from '../../access-gate';
-import { ACCESS_GATE, EMBEDDING_CLIENT } from '../../agents.tokens';
-import { classifyRejection, type ProviderError } from '../provider-rejection';
-import { tokensOfBytes, utf8Bytes } from '../token-estimate';
+import type { Logger } from '@overture-os/common';
 import {
-  type EmbeddingInputType,
+  priceRecord,
+  type EmbeddingFailureReason,
+  type ModelPrice,
+} from '@overture-os/contracts';
+import {
+  CLOCK,
+  TokenLedger,
+  type CallUsage,
+  type Clock,
+} from '@overture-os/runtime';
+
+import { ACCESS_GATE, EMBEDDING_CLIENT, type AccessGate } from '../../shared';
+import { classifyRejection, type ProviderError } from '../provider-rejection';
+import {
   providerAdapter,
+  type EmbeddingInputType,
 } from '../providers/adapters';
 import {
   AgentsProviders,
   type ProviderConnection,
 } from '../providers/provider-registry';
+import { tokensOfBytes, utf8Bytes } from '../token-estimate';
+
 import {
+  EmbeddingTimeoutError,
   type EmbeddingBatch,
   type EmbeddingClient,
-  EmbeddingTimeoutError,
 } from './embedding-client';
 
 /**
@@ -52,7 +53,7 @@ export interface EmbedRequest {
 
 export interface EmbedVectors {
   readonly kind: 'vectors';
-  /** A vector per text in the texts' order, each of `dimensions` length and of unit length (DC-8). */
+  /** A vector per text in the texts' order, each of `dimensions` length and of unit length. */
   readonly vectors: readonly (readonly number[])[];
   /** The catalogue id of the model. */
   readonly model: string;
@@ -87,7 +88,7 @@ type BatchOutcome =
   | { readonly kind: 'answered'; readonly batch: EmbeddingBatch }
   | { readonly kind: 'failed'; readonly error: ProviderError };
 
-/** The client's own timeout: no status, like a network failure (design-core.md). */
+/** The client's own timeout: no status, like a network failure. */
 const TIMED_OUT: ProviderError = {
   statusCode: null,
   reason: 'provider_unavailable',
@@ -110,13 +111,13 @@ function totalBytes(texts: readonly string[]): number {
   return texts.reduce((bytes, text) => bytes + utf8Bytes(text), 0);
 }
 
-/** The vector scaled to unit length (DC-8); a zero vector has no direction and stays as it is. */
+/** The vector scaled to unit length; a zero vector has no direction and stays as it is. */
 function unitLength(vector: readonly number[]): number[] {
   const norm = Math.hypot(...vector);
   return norm === 0 ? [...vector] : vector.map((value) => value / norm);
 }
 
-/** The input-only price of an embedding model: the catalogue's input rate, zeros elsewhere (KD-6). */
+/** The input-only price of an embedding model: the catalogue's input rate, zeros elsewhere. */
 function inputPrice(inputUsdPerMTok: number): ModelPrice {
   return {
     prices: { ...priceRecord(() => 0), inputUsdPerMTok },
@@ -155,7 +156,7 @@ function failure(call: EmbedCall, error: ProviderError): EmbedUnavailable {
 }
 
 /**
- * The embeddings of the platform's own features (design-core.md KD-6, Flow 2): the gate's verdict, the
+ * The embeddings of the platform's own features: the gate's verdict, the
  * provider's readiness, batches of up to 100 texts one after another, one request each, a ledger row per
  * answered batch at the input price on the user or the platform, the vectors checked against the catalogue's
  * dimensions and scaled to unit length. It keeps no state and never throws for a provider or access problem;
@@ -168,7 +169,7 @@ export class AgentsEmbeddings {
     @Inject(EMBEDDING_CLIENT) private readonly client: EmbeddingClient,
     /** Asked once per `embed`: the owner is enabled, and the model with its input price and dimensions. */
     @Inject(ACCESS_GATE) private readonly access: Pick<AccessGate, 'embedding'>,
-    /** The provider's connection, read on every `embed`, never kept (KD-1). */
+    /** The provider's connection, read on every `embed`, never kept. */
     @Inject(AgentsProviders)
     private readonly providers: Pick<AgentsProviders, 'readyConnection'>,
     @Inject(TokenLedger) private readonly ledger: Pick<TokenLedger, 'record'>,
@@ -242,7 +243,7 @@ export class AgentsEmbeddings {
     );
   }
 
-  /** Writes the batch's ledger row: the provider's count, or the estimate by bytes (DC-11). */
+  /** Writes the batch's ledger row: the provider's count, or the estimate by bytes. */
   private async record(
     call: EmbedCall,
     texts: readonly string[],
@@ -277,7 +278,7 @@ export class AgentsEmbeddings {
   }
 
   /**
-   * One request of a batch (improvements KD-5): a provider error ends it. A request the provider rejected
+   * One request of a batch: a provider error ends it. A request the provider rejected
    * leaves no ledger row; a stop that cut a sent request is recorded as an estimate (Invariant 6) and rejects.
    */
   private async sendBatch(
@@ -309,7 +310,7 @@ export class AgentsEmbeddings {
         throw signal.reason;
       }
       const error = this.rejectionOf(caught, call.connection);
-      // The logger's mask hides any remembered key the provider might echo in its body (KD-7).
+      // The logger's mask hides any remembered key the provider might echo in its body.
       logger.warn('embedding call failed', {
         model: call.model,
         provider: call.connection.name,
@@ -340,7 +341,7 @@ export class AgentsEmbeddings {
         texts.slice(start, start + EMBEDDING_BATCH_SIZE),
       );
       if (outcome.kind === 'failed') return failure(call, outcome.error);
-      // The batch's row is written already: the provider counted it (AC-07.4).
+      // The batch's row is written already: the provider counted it.
       const wrong = outcome.batch.vectors.find(
         (vector) => vector.length !== call.dimensions,
       );

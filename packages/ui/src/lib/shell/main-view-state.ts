@@ -1,25 +1,28 @@
 'use client';
 
-import { useMemo } from 'react';
 import { useAuiState } from '@assistant-ui/react';
+import { useMemo } from 'react';
+
 import {
-  NEW_THREAD_TARGET,
-  isNewChatTarget,
-  newChatTargetOf,
   historyStatusOf,
+  isNewChatTarget,
   isProjectShown,
   isThreadTaken,
+  NEW_THREAD_TARGET,
+  newChatTargetOf,
   parseShellRoute,
   type FeedStore,
   type SeedTarget,
 } from '@overture-os/client';
+
 import { useAppPath } from '../../app-platform';
-import { useShellServices, useShellStatus } from './shell-services';
+
 import { selectMainItem } from './main-thread';
 import {
   resolveMainView,
   type MainView as MainViewKind,
 } from './resolve-main-view';
+import { useShellServices, useShellStatus } from './shell-services';
 
 export type MainViewState = {
   view: MainViewKind;
@@ -27,7 +30,10 @@ export type MainViewState = {
   mainRemoteId: string | undefined;
 };
 
-/** Inputs of `resolveMainView` read from the route, the runtime and ShellStatus; shared by MainView and HD-03. */
+/**
+ * Inputs of `resolveMainView` read from the route, the runtime and ShellStatus; shared by MainView and the header
+ * title.
+ */
 export function useMainViewState(): MainViewState {
   const route = parseShellRoute(useAppPath());
   const routeThreadId = route.kind === 'chat' ? route.threadId : undefined;

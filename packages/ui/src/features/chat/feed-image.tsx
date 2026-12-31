@@ -2,22 +2,25 @@
 
 import { useRef, useState, type FC } from 'react';
 import { useTranslations } from 'use-intl';
-import type { FileSummary } from '@overture-os/contracts';
+
 import { fileContentUrl } from '@overture-os/client';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { FileName, MessageAttachments } from '../../conversation-file';
-import { FileOpenTarget } from './conversation-file';
-import { useThreadFiles } from './files-tab';
-import { useFileDownload } from './open-file';
+import { EnlargedImage } from '../../enlarged-image';
 import { formatFileSize } from '../../formats';
-import { cn } from '../../utils';
+import { ImageFilename, ImagePreview, ImageRoot } from '../../image';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '../../tooltip';
-import { ImageRoot, ImagePreview, ImageFilename } from '../../image';
-import { EnlargedImage } from '../../enlarged-image';
+import { cn } from '../../utils';
+
+import { FileOpenTarget } from './conversation-file';
+import { useThreadFiles } from './files-tab';
+import { useFileDownload } from './open-file';
 
 const SIZE_CLASS = {
   large: 'max-w-[min(100%,384px)]',
@@ -119,7 +122,7 @@ export function FeedImage({
   );
 }
 
-/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble (CF-06): pictures «Малая». */
+/** The files of a sent message or a subagent's task, wrapping, at the edge of the bubble: pictures «Малая». */
 export const MessageFiles: FC<{
   files: readonly FileSummary[];
   threadId: string;

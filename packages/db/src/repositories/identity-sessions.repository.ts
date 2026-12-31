@@ -1,7 +1,10 @@
-import type { SettingsKey } from '@overture-os/contracts';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+
+import type { SettingsKey } from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { identitySessions, identityUsers, settings } from '../schema';
+
 import {
   IS_ADMIN,
   MANAGE_PLUGINS,

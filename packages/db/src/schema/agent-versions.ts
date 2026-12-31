@@ -1,19 +1,21 @@
-import type { Hypothesis } from '@overture-os/contracts';
 import {
-  type AnyPgColumn,
   index,
   integer,
   unique,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import type { Hypothesis } from '@overture-os/contracts';
+
 import { agents } from './agents';
+import { app } from './app';
 import { createdAt, externalJsonb } from './helpers';
 import { identityUsers } from './identity-users';
 import { trainings } from './trainings';
 
 /**
- * An immutable definition of an agent (data-model design-agents.md, KD-1, KD-2): rows are never updated
+ * An immutable definition of an agent: rows are never updated
  * or deleted. `content` is in the form of the agent's kind, checked by the kind's schema in
  * `@overture-os/contracts`.
  */

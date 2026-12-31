@@ -1,17 +1,19 @@
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, expect, it } from 'vitest';
-import { TestAppPlatform, openEditor, typeAfter } from '../../testing';
+
+import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   act,
+  createTestShellServices,
   render,
   screen,
   waitFor,
-  createTestShellServices,
 } from '../../test-support';
+import { openEditor, TestAppPlatform, typeAfter } from '../../testing';
 import { Toaster } from '../../toaster';
+
 import { CancelledEdits } from './cancelled-edits';
-import { ShellServicesContext } from '../../lib/shell/shell-services';
 
 let pathname = '/chat/a';
 const usePath = () => pathname;

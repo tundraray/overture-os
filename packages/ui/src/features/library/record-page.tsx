@@ -1,36 +1,23 @@
 'use client';
 
-import { Button, buttonVariants } from '../../button';
-import { builtinDescription, builtinName } from '../../builtin-name';
-import { type Resource } from '../../use-resource';
-import { isNotFound } from '../../admin-errors';
-import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
-import { PageContainer } from '../../page-container';
-import { LINK_CLASS } from '../../markdown-classes';
-import { ShellLink } from '../../shell-link';
-import { useShellServices } from '../../lib/shell/shell-services';
-import {
-  recipientNote,
-  type EditorRecord,
-  type ShownRecord,
-} from './record-rules';
-import { RecordLabel } from './record-label';
-import { useRecordInChat } from './use-in-chat';
-import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { PageHeader } from '../../page-header';
-import { ThreadNotice } from '../../thread-notice';
-import { DefinitionRow } from '../../agent-definition-view';
-import { DefinitionView } from './definition-view';
-import { RecordSkeleton } from './record-skeleton';
-import { useCopyRecord } from './copy-record';
-import { BLANK_SKILL, blankAgent } from './agent-fields';
-import { AgentScripts } from './agent-script';
-import { PluginPage } from './plugin-page';
-import { RecordEditor, useCreatedHandoff } from './record-editor';
-import { useId, type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import {
+  adminRecordPath,
+  canUseInChat,
+  cliExecutorOfRecord,
+  formatModel,
+  LIBRARY_PATH,
+  libraryApi,
+  newRecordPath,
+  models as readModels,
+  recordPath,
+  type FormKind,
+  type ModelNames,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   type LibraryChoices,
@@ -39,30 +26,45 @@ import {
   type RecordKind,
   type RecordSummary,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
+
+import { isNotFound } from '../../admin-errors';
+import { DefinitionRow } from '../../agent-definition-view';
+import { builtinDescription, builtinName } from '../../builtin-name';
+import { Button, buttonVariants } from '../../button';
+import { useShellServices } from '../../lib/shell/shell-services';
+import { useAdminRight } from '../../lib/shell/use-admin-right';
+import { useFocusPageTitle } from '../../lib/shell/use-focus-page-title';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useLibraryListRead } from './use-library-list-read';
-import {
-  formatModel,
-  type FormKind,
-  type ModelNames,
-  adminRecordPath,
-  LIBRARY_PATH,
-  newRecordPath,
-  recordPath,
-  canUseInChat,
-  cliExecutorOfRecord,
-  models as readModels,
-  libraryApi,
-} from '@overture-os/client';
+import { LINK_CLASS } from '../../markdown-classes';
+import { PageContainer } from '../../page-container';
+import { PageHeader } from '../../page-header';
+import { ShellLink } from '../../shell-link';
+import { ThreadNotice } from '../../thread-notice';
+import { useResource, type Resource } from '../../use-resource';
+
+import { BLANK_SKILL, blankAgent } from './agent-fields';
+import { AgentScripts } from './agent-script';
+import { useCopyRecord } from './copy-record';
 import { DeepAgentCard, type DeepAgentRecord } from './deep-agent-card';
+import { DefinitionView } from './definition-view';
+import { PluginPage } from './plugin-page';
+import { RecordEditor, useCreatedHandoff } from './record-editor';
+import { RecordLabel } from './record-label';
+import {
+  recipientNote,
+  type EditorRecord,
+  type ShownRecord,
+} from './record-rules';
+import { RecordSkeleton } from './record-skeleton';
+import { useRecordInChat } from './use-in-chat';
+import { useLibraryListRead } from './use-library-list-read';
 
 export type RecordPageProps = { id: string };
 
 /**
- * The record page `/library/<id>` (UXRD Screen 2). The record is read on every entry (read-on-open), the
- * library list too, for "Can start" and the launch hint. Any 404 — a foreign personal, closed,
- * deleted or missing record — is the one screen RV-02, which names nothing of the record (ADR-0016).
+ * The record page `/library/<id>`. The record is read on every entry (read-on-open), the library list too, for "Can
+ * start" and the launch hint. Any 404 — a foreign personal, closed, deleted or missing record — is one not-found
+ * screen, which names nothing of the record.
  */
 export function RecordPage({ id }: RecordPageProps) {
   const record = useResource(() => libraryApi.get(id), id, 'library');
@@ -100,15 +102,15 @@ function RecordBody({
   reload: () => void;
   created: boolean;
 }) {
-  // plugins KD-1: a plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
+  // A plugin opens its page — to its lead and an administrator (`canEdit`) as the lead's, else to read.
   if (record.kind === 'plugin')
     return <PluginPage plugin={record} reload={reload} />;
   // An app has a page of its own; the record page does not show it.
   if (record.kind === 'app')
     return <ThreadNotice variant="library-not-found" />;
-  // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor
-  // (agent-guidance KD-5), a deep agent in its card (DA-13); company records change only in the panel (Invariant 3).
-  // A plugin's record without `canEdit` is read like any record the viewer does not edit.
+  // An own record its owner may edit, or a plugin's record its lead edits: an agent or a skill opens in the editor, a
+  // deep agent in its card; company records change only in the panel. A plugin's record without `canEdit` is read like
+  // any record the viewer does not edit.
   if (record.canEdit && (record.mine || record.plugin !== null)) {
     if (record.kind === 'deep_agent')
       return <OwnDeepAgentPage record={record} />;
@@ -147,8 +149,9 @@ function useMyModels(): Resource<MyModels> {
 }
 
 /**
- * The editor's data, read on open (design-web.md): the author's systems and default model
- * (`choices`) and their models. The editor waits for `choices` — a new record takes its model and "Maximum steps" from there;
+ * The editor's data, read on open: the author's systems and default model
+ * (`choices`) and their models. The editor waits for `choices` — a new record takes its model and "Maximum steps"
+ * from there;
  * the models fill the model field and its banner once read.
  */
 function EditorPage({
@@ -185,7 +188,7 @@ function EditorPage({
   );
 }
 
-/** DA-13 of one's own deep agent, with the viewer's models for the definition. */
+/** The card of one's own deep agent, with the viewer's models for the definition. */
 function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
   const models = useMyModels();
   const choices = useChoices();
@@ -199,9 +202,9 @@ function OwnDeepAgentPage({ record }: { record: DeepAgentRecord }) {
 }
 
 /**
- * RV-01, viewing: a record the viewer sees but does not edit. Only "Use in chat" (by the web's
- * rule) and "Copy to yourself" — no "Share", "Delete" or fields (Invariant 3). A colleague's record
- * carries the recipient's note above its definition. Other users' text is rendered as text only.
+ * Viewing: a record the viewer sees but does not edit. Only "Use in chat" (by the web's rule) and "Copy to yourself" —
+ * no "Share", "Delete" or fields. A colleague's record carries the recipient's note above its definition. Other users'
+ * text is rendered as text only.
  */
 function RecordView({ record }: { record: ShownRecord }) {
   const { TrainingBlock } = useShellServices().slots;
@@ -230,7 +233,7 @@ function RecordView({ record }: { record: ShownRecord }) {
       ? null
       : (models.data?.models.find((row) => row.model === ownModel)
           ?.unavailableReason ?? null);
-  // A company record changes only in the panel: an administrator gets the way there (RV-01).
+  // A company record changes only in the panel: an administrator gets the way there.
   const inPanel = useAdminRight() === 'admin' && record.author === null;
 
   useFocusPageTitle(record.id);
@@ -282,7 +285,7 @@ function RecordView({ record }: { record: ShownRecord }) {
       {copy.dialog}
       <div className="flex flex-col gap-1">
         <RecordLabel variant="under" summary={record} />
-        {/* A skill is not launched: how it reaches the chat is its own page's business (plugins MC-5). */}
+        {/* A skill is not launched: how it reaches the chat is its own page's business. */}
         {record.kind === 'skill' ? null : usable ? (
           <Hint>
             <LaunchHint record={record} />
@@ -311,7 +314,7 @@ function RecordView({ record }: { record: ShownRecord }) {
           <ModelHint model={missingModel} kind={record.kind} models={models} />
         )}
         {brokenReason !== null && ownModel !== null && (
-          // model-providers UXRD MC-12 with the MC-9 words.
+          // The provider reason's words in the model line.
           <Hint>
             {tErrors(`providerNotStarting.${brokenReason}`, {
               model: formatModel(ownModel, modelNames),
@@ -364,9 +367,9 @@ function Hint({ children }: { children: ReactNode }) {
 }
 
 /**
- * MC-6 launch hint of a record the chat may run: one's own; a colleague's, or, when the viewer has an own
- * record or several others of that kind under the same name, which one the chat will pick. Names compare
- * without case, as the server does.
+ * Launch hint of a record the chat may run: one's own; a colleague's, or, when the viewer has an own record or several
+ * others of that kind under the same name, which one the chat will pick. Names compare without case, as the server
+ * does.
  */
 function LaunchHint({ record }: { record: RecordDetail }) {
   const { libraryIndex } = useShellServices();
@@ -406,9 +409,9 @@ function modelNamesOf(
 }
 
 /**
- * MC-6 model line: the record's model is not the viewer's. Whether the viewer has any model at all decides
- * between the two lines; until the viewer's models are read nothing is shown, and a failed read (logged by
- * `useResource`) shows the line of a copy that gets the viewer's model.
+ * Model line: the record's model is not the viewer's. Whether the viewer has any model at all decides between the two
+ * lines; until the viewer's models are read nothing is shown, and a failed read (logged by `useResource`) shows the
+ * line of a copy that gets the viewer's model.
  */
 function ModelHint({
   model,
@@ -421,7 +424,7 @@ function ModelHint({
 }) {
   const t = useTranslations('library.recordPage');
   if (models.status === 'loading') return null;
-  const none = models.data !== undefined && models.data.models.length === 0;
+  const none = models.data?.models.length === 0;
   return (
     <Hint>
       {t(none ? 'noModels' : 'modelMissing', {

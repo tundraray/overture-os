@@ -1,5 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 import { HttpException } from '@nestjs/common';
+
 import {
   ASSESSED_TASKS_MIN,
   type AccessErrorCode,
@@ -19,10 +20,10 @@ import {
   type ModelRefusedReason,
   type ProviderCheckFailure,
   type RecordNameTakenReason,
-  type SchedulesErrorCode,
   type StartRefusedError,
   type ThreadsErrorCode,
   type TrackerErrorCode,
+  type TrackerTimeInvalidReason,
   type TrainerClosedReason,
   type TrainingErrorCode,
 } from '@overture-os/contracts';
@@ -35,7 +36,6 @@ type ApiErrorCode =
   | DesktopErrorCode
   | IdentityErrorCode
   | LibraryErrorCode
-  | SchedulesErrorCode
   | ThreadsErrorCode
   | TrackerErrorCode
   | TrainingErrorCode;
@@ -54,7 +54,7 @@ const API_ERRORS: Record<
   RECORD_NOT_FOUND: { status: 404, message: 'Record not found' },
   THREAD_NOT_FOUND: { status: 404, message: 'Thread not found' },
 
-  // Access (design-access.md, Error handling).
+  // Access (Error handling).
   MODEL_NOT_FOUND: { status: 404, message: 'Model not found' },
   MODEL_ID_TAKEN: { status: 409, message: 'Model id is taken' },
   MODEL_PROVIDER_INVALID: {
@@ -70,7 +70,7 @@ const API_ERRORS: Record<
   GRANT_TARGET_UNKNOWN: { status: 422, message: 'Grant target is unknown' },
   GRANT_INVALID: { status: 422, message: 'Grant is invalid' },
 
-  // Identity (design-identity.md, Error handling).
+  // Identity (Error handling).
   AUTH_REQUIRED: { status: 401, message: 'Authentication required' },
   ACCOUNT_DISABLED: { status: 401, message: 'Account disabled' },
   ACCOUNT_CHANGED: { status: 409, message: 'Signed-in account changed' },
@@ -95,7 +95,7 @@ const API_ERRORS: Record<
     message: 'Set the public address in the sign-in settings',
   },
 
-  // Library (design-library.md, Error handling): one body for every 404, so an invisible record answers as a missing one.
+  // Library (Error handling): one body for every 404, so an invisible record answers as a missing one.
   RECORD_READ_ONLY: { status: 403, message: 'Record is read-only' },
   RECORD_VERSION_CONFLICT: {
     status: 409,
@@ -132,11 +132,7 @@ const API_ERRORS: Record<
   },
   TURN_CLOSED: { status: 410, message: 'The turn is closed' },
 
-  // Schedules (design-schedules.md, «Error handling»).
-  SCHEDULE_NOT_FOUND: { status: 404, message: 'Schedule not found' },
-  SCHEDULE_NOT_RUNNABLE: { status: 409, message: 'Schedule cannot run now' },
-
-  // Conversations (design-chat.md, NFR-06).
+  // Conversations.
   AGENT_NOT_FOUND: { status: 404, message: 'Agent not found' },
   RUN_NOT_FOUND: { status: 404, message: 'Run not found' },
   DECISION_NOT_FOUND: { status: 404, message: 'Decision not found' },
@@ -190,21 +186,18 @@ const API_ERRORS: Record<
   MCP_APP_REFUSED: { status: 409, message: 'MCP App request refused' },
   MCP_APP_FAILED: { status: 502, message: 'MCP server did not answer' },
 
-  // Tracker (task-tracker design-server.md, «Error handling»).
+  // Tracker.
   TRACKER_TASK_NOT_FOUND: { status: 404, message: 'Task not found' },
-  TRACKER_NO_CONVERSATION: {
-    status: 409,
-    message: 'The task has no live conversation',
-  },
-  TRACKER_NESTED_SUBTASK: {
-    status: 409,
-    message: 'A subtask cannot have subtasks',
+  TRACKER_TIME_INVALID: { status: 400, message: 'The time is not valid' },
+  TRACKER_CONSENT_REQUIRED: {
+    status: 400,
+    message: 'Full access needs the consent of the user',
   },
 
   // The assistant's activities.
   ACTIVITY_NOT_FOUND: { status: 404, message: 'Activity not found' },
 
-  // Training (design-training.md).
+  // Training.
   TRAINING_FORBIDDEN: {
     status: 403,
     message: 'Training this agent is not open to you',
@@ -272,6 +265,7 @@ interface ApiErrorReasons {
   MCP_APP_FAILED: McpAppFailureReason;
   START_REFUSED: StartRefusedError['reason'];
   TRAINER_NOT_ACCEPTING: TrainerClosedReason;
+  TRACKER_TIME_INVALID: TrackerTimeInvalidReason;
 }
 
 type ReasonOf<C extends ApiErrorCode> = C extends keyof ApiErrorReasons

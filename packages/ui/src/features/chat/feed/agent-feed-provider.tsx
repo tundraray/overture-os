@@ -1,15 +1,20 @@
 'use client';
 
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { isFocusInPanel, createFeedStore } from '@overture-os/client';
-import { useLogger } from '../../../app-platform';
+
+import { createFeedStore, isFocusInPanel } from '@overture-os/client';
+
 import { announcerWhile } from '../../../announcer-store';
+import { useLogger } from '../../../app-platform';
 import { useShellServices } from '../../../lib/shell/shell-services';
+
 import { FeedProvider } from './feed-context';
 
 /**
- * The feed store of an agent's chat (design-web.md, KD-1, KD-2), handed to its parts through `FeedProvider`. It reads on mount and follows the live stream: the agent's records, the state,
- * row and deletion of its conversation and `ready` re-read the page (live-feed design-web.md, KD-1); the answer and reasoning parts of this agent alone build the draft.
+ * The feed store of an agent's chat, handed to its parts through `FeedProvider`. It reads on mount and follows the
+ * live stream: the agent's records, the state,
+ * row and deletion of its conversation and `ready` re-read the page; the answer and reasoning parts of this agent
+ * alone build the draft.
  * The main stream watches the conversation, so the
  * second stream watches the agent while the tab is on screen and brings those parts, and the feed announces only while
  * focus is in the panel. The provider is keyed by `agentId`, so another agent gets a new store.

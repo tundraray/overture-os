@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSESSED_TASKS_MIN,
@@ -10,16 +12,20 @@ import {
   RuntimeModelCallsRepository,
   TrainingsRepository,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessAudit, AccessGate } from '../access-gate';
-import { ACCESS_AUDIT, ACCESS_GATE, AGENTS_LOGGER } from '../agents.tokens';
-import type { StartRefusal } from '../start/resolve-start';
-import { History } from '../session/history';
-import { ToolRegistry } from '../tools/tool-registry';
+import { History } from '../session';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_LOGGER,
+  type AccessAudit,
+  type AccessGate,
+} from '../shared';
+import { AgentStarts, type StartRefusal } from '../start';
+import { ToolRegistry } from '../tools';
+
 import { POOL_TASKS } from './pool';
 import { roundTasks } from './training-reads';
-import { AgentStarts } from '../operations/agent-starts';
 
 /**
  * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
@@ -37,14 +43,14 @@ export interface TrainingStartRequest {
   readonly pastTasks: number;
 }
 
-/** How the start of a training ends (design-training.md, Contract). */
+/** How the start of a training ends. */
 export type TrainingStart =
   | { readonly kind: 'started'; readonly trainingId: string }
   | { readonly kind: 'running'; readonly trainingId: string }
   | { readonly kind: 'no_past_tasks' }
   | { readonly kind: 'refused'; readonly reason: StartRefusal['reason'] };
 
-/** The start of a training: a `trainer` root (design-training.md, KD-1, Flow 1). A test run starts with `start_trainer`. */
+/** The start of a training: a `trainer` root. A test run starts with `start_trainer`. */
 @Injectable()
 export class TrainingOperations {
   private readonly logger: Logger;
@@ -135,7 +141,7 @@ export class TrainingOperations {
         run: resolution.run,
         prompt: firstMessage,
         description: title,
-        // The trainer reasons at the model's lowest level; its agents inherit it (model-catalogue runtime KD-3).
+        // The trainer reasons at the model's lowest level; its agents inherit it.
         reasoning: 'off',
       },
       after: async (trainingId) => {

@@ -42,12 +42,12 @@ function headingsOf(text: string): Heading[] {
   let fence: string | null = null;
   let start = 0;
   for (const line of text.split('\n')) {
-    if (fence !== null) {
-      if (FENCE_END.exec(line)?.[1]?.startsWith(fence)) fence = null;
-    } else {
+    if (fence === null) {
       fence = FENCE_START.exec(line)?.[1] ?? null;
       const level = HEADING.exec(line)?.[1]?.length;
       if (level !== undefined) headings.push({ level, line, start });
+    } else {
+      if (FENCE_END.exec(line)?.[1]?.startsWith(fence)) fence = null;
     }
     start += line.length + 1;
   }
@@ -56,7 +56,7 @@ function headingsOf(text: string): Heading[] {
 
 /** A heading's words, without the `#` signs and spaces around them. */
 function headingName(heading: string): string {
-  return heading.replace(/^[#\s]+|[#\s]+$/g, '');
+  return heading.replaceAll(/^[#\s]+|[#\s]+$/g, '');
 }
 
 /** The one section with this heading, or the refusal that lists the document's headings. */

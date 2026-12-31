@@ -1,16 +1,14 @@
 /**
- * An `agents` message a row value reads as: the yes/no of a boolean, a code run's class in words, a task card's action
- * and its chat agent.
+ * An `agents` message a row value reads as: the yes/no of a boolean, a code run's class in words, the deletion of an
+ * activity or a task.
  */
 export type RowValueKey =
   | 'values.yes'
   | 'values.no'
   | 'runCode.class.read'
   | 'runCode.class.write'
-  | 'taskCard.delete'
-  | 'taskCard.deleteActivity'
-  | 'taskCard.delegate'
-  | 'taskCard.chatAgent';
+  | 'deleteActivity'
+  | 'deleteTask';
 
 /**
  * A value as a row shows it: plain text, a path or a command in the monospace style, a word of the page's language

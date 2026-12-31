@@ -1,7 +1,8 @@
 'use client';
 
-import { cn } from './utils';
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
+
+import { cn } from './utils';
 
 function TooltipProvider({
   delay = 0,
@@ -44,7 +45,7 @@ function TooltipContent({
         side={side}
         sideOffset={sideOffset}
         collisionPadding={8}
-        // No tooltips under a coarse pointer (chat-shell UXRD): a tap would show them over the target.
+        // No tooltips under a coarse pointer: a tap would show them over the target.
         className="isolate z-50 pointer-coarse:hidden"
       >
         <TooltipPrimitive.Popup

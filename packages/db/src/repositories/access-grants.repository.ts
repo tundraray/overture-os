@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
+
 import type { Db } from '../db';
 import { accessGrants, models } from '../schema';
 
@@ -45,7 +46,7 @@ export class AccessGrantsRepository {
     return this.withModelName(holderIs(holder));
   }
 
-  /** Every grant of the role, the copy of a role starts from them (access-levels AC-37.8). */
+  /** Every grant of the role, the copy of a role starts from them. */
   ofRole(roleId: string): Promise<AccessGrantRow[]> {
     return this.db.client
       .select()
@@ -66,7 +67,7 @@ export class AccessGrantsRepository {
       .orderBy(asc(accessGrants.createdAt), asc(accessGrants.id));
   }
 
-  /** Removes the holder's grants on servers and tools of the servers named (a level is replaced, KD-1). */
+  /** Removes the holder's grants on servers and tools of the servers named (a level is replaced). */
   async deleteMcp(
     holder: GrantHolderQuery,
     servers: readonly string[],

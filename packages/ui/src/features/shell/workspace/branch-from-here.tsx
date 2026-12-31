@@ -1,8 +1,10 @@
 'use client';
 
-import type { FC } from 'react';
 import { useAuiState, type AssistantState } from '@assistant-ui/react';
+import type { FC } from 'react';
+
 import { canFork, feedSeqOf, selectThreadId } from '@overture-os/client';
+
 import { BranchAction } from '../../../message-actions';
 import { useFeedSelector } from '../../chat/feed/feed-context';
 import { toolFreeSeqOf } from '../../chat/thread/message.aui';
@@ -33,7 +35,7 @@ const BranchFromHere: FC<{ seq: number | null }> = ({ seq }) => {
   );
 };
 
-/** On an answer without tool calls, the boundary a fork takes after an answer (improvements KD-3). */
+/** On an answer without tool calls, the boundary a fork takes after an answer. */
 export const BranchFromAnswerButton: FC = () => (
   <BranchFromHere seq={useAuiState(toolFreeSeqOf)} />
 );

@@ -3,26 +3,28 @@
 import { useEffect, useId, useRef, useTransition } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { userApi, type CurrentUserStore } from '@overture-os/client';
+import { LanguageSchema, type Language } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
 import { settingsHeading } from '../../focus';
 import { Label } from '../../label';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { RadioGroupItem } from '../../radio-group';
+
 import { ChoiceGroup } from './choice-group';
 
-/** MC-2: each language is named in itself, so the option carries its own `lang` (UXRD Accessibility). */
+/** Each language is named in itself, so the option carries its own `lang`. */
 const OPTION_LABEL = {
   en: 'optionEn',
   ru: 'optionRu',
 } as const satisfies Record<Language, string>;
 
 /**
- * LN-01 of the i18n UXRD: the interface language, saved at once on choice (settings-form, saving in
- * place). The checked option is `CurrentUser.language`; the section reads nothing itself. After the API
- * confirms, the app redraws every text in the new language and mounted state — this group's focus included — stays;
- * the group is unavailable until the redraw ends.
+ * The interface language, saved at once on choice. The checked option is `CurrentUser.language`; the section reads
+ * nothing itself. After the API confirms, the app redraws every text in the new language and mounted state — this
+ * group's focus included — stays; the group is unavailable until the redraw ends.
  */
 export function LanguageSection({
   currentUser,
@@ -37,7 +39,8 @@ export function LanguageSection({
   const [refreshing, startRefresh] = useTransition();
   const savedRef = useRef(false);
 
-  // The redraw has committed: the announcer translates with the new catalog, so MC-6 speaks the new language.
+  // The redraw has committed: the announcer translates with the new catalog, so the confirmation speaks the new
+  // language.
   useEffect(() => {
     if (refreshing || !savedRef.current) return;
     savedRef.current = false;

@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import { MAX_FILE_MB_MAX } from '@overture-os/contracts';
 import {
@@ -10,26 +12,29 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import { TaskControl, withTxRetry } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_LOGGER } from '../agents.tokens';
-import { exceedsFileLimit } from '../files/file-rules';
-import { hasOpenDelegation } from '../session/call-state';
-import { signalChange } from '../session/conversation-signal';
+import { exceedsFileLimit } from '../files';
+import {
+  hasOpenDelegation,
+  History,
+  ShownMessages,
+  signalChange,
+  toRootSession,
+  type RootSession,
+  type UserMessageEntry,
+} from '../session';
+import { AGENTS_LOGGER } from '../shared';
+
 import {
   EXPORT_FORMAT,
   exportedEntries,
   ExportFileSchema,
   filesExceedExportLimit,
-} from '../session/export-file';
-import { type UserMessageEntry, History } from '../session/history';
-import { ShownMessages } from '../session/shown-messages';
-import { type RootSession, toRootSession } from '../session/sessions';
+} from './export-file';
 import { asAgent } from './operation-support';
 
 /**
- * The export of a conversation: the text of its export file with what the log counts, or the limit it would exceed
- * (history-organisation KD-5).
+ * The export of a conversation: the text of its export file with what the log counts, or the limit it would exceed.
  */
 export type ConversationExport =
   | {
@@ -92,7 +97,7 @@ export class ConversationOperations {
 
   /**
    * Whether a root the caller has already checked as the owner's has a sent `task` call still open: its history
-   * cannot be compacted then (context-compaction KD-10).
+   * cannot be compacted then.
    */
   async openDelegation(rootId: string): Promise<boolean> {
     return hasOpenDelegation(await this.history.visible(rootId));
@@ -100,8 +105,7 @@ export class ConversationOperations {
 
   /**
    * The last `limit` user messages of a root the caller has already checked as the owner's — `task` and
-   * `user_message` entries, those a schedule or the tracker sent included — oldest first, as he sees
-   * them now.
+   * `user_message` entries, those a task sent included — oldest first, as he sees them now.
    */
   async lastMessages(
     { rootId, ownerId }: Pick<RootSession, 'rootId' | 'ownerId'>,
@@ -114,9 +118,10 @@ export class ConversationOperations {
   }
 
   /**
-   * The export file of a root the caller has already checked as the owner's (history-organisation KD-5, Flow 3): the
+   * The export file of a root the caller has already checked as the owner's: the
    * committed entries of the root, the full results of its calls, the documents and the files of the tree. A message
-   * goes without its context, its mentions and files as the owner sees them now. Nothing waits for the agent. The files' base64 is measured before their bytes are read, the finished text once more.
+   * goes without its context, its mentions and files as the owner sees them now. Nothing waits for the agent. The
+   * files' base64 is measured before their bytes are read, the finished text once more.
    */
   async exportFile(root: RootSession): Promise<ConversationExport> {
     const { rootId, ownerId } = root;
@@ -210,8 +215,8 @@ export class ConversationOperations {
   }
 
   /**
-   * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction
-   * (read-marks KD-5); `undefined` as in `root`, and for a title the owner set by hand.
+   * Replaces the title with a generated one and moves the root session up, with `summary` in the same transaction;
+   * `undefined` as in `root`, and for a title the owner set by hand.
    */
   retitleRoot(
     rootId: string,
@@ -265,8 +270,8 @@ export class ConversationOperations {
 
   /**
    * Stops the conversation's tree and marks its runtime tasks deleted (`TaskControl.deleteTree`): the deletion mark
-   * lives on the tasks only (KD-2), and from then on the conversation answers as a missing one everywhere. The rows
-   * stay. The `deleted` event with the owner goes in the same transaction (live-feed design-server.md, Flow 2); the
+   * lives on the tasks only, and from then on the conversation answers as a missing one everywhere. The rows
+   * stay. The `deleted` event with the owner goes in the same transaction; the
    * transaction is opened here under `withTxRetry`, because `deleteTree` repeats nothing inside a caller's one.
    * `AGENT_NOT_FOUND` for a missing, another owner's or an already deleted root.
    */

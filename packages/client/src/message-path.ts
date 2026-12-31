@@ -34,7 +34,7 @@ export function singleSegment(
   }
 }
 
-/** The archive screen of the section "Chats" (history-organisation HO-07); no conversation has this id (uuids). */
+/** The archive screen of the section "Chats"; no conversation has this id (uuids). */
 export const ARCHIVE_PATH = `${CHAT_PATH_PREFIX}archive`;
 export const NOTIFICATIONS_PATH = '/notifications';
 

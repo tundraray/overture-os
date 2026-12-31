@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentMessageKindSchema,
   CHAT_BUILTIN_KEY,
   CHAT_TASK_TYPE,
-  type FileSummary,
   HistoryEventSchema,
   toToolChoice,
+  type FileSummary,
 } from '@overture-os/contracts';
 import {
   ConversationsRepository,
@@ -15,28 +17,21 @@ import {
   ToolResultsRepository,
 } from '@overture-os/db';
 import { Inbox, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
-import { ConversationFiles } from '../files/conversation-files';
-import { exceedsFileLimit } from '../files/file-rules';
-import { interruptedResults } from '../session/call-records';
-import { openCalls } from '../session/call-state';
-import { History } from '../session/history';
-import { attachedFiles, callIdOf } from '../session/history-entries';
+import { ConversationFiles, exceedsFileLimit } from '../files';
 import {
-  importedEntries,
-  importedTitle,
-  mentionedRootsByFile,
-  parseImportFile,
-  withNewFileIds,
-  withNewReportDocuments,
-} from '../session/import-file';
-import { descriptionOf, Sessions } from '../session/sessions';
-import type { RecordLibrary } from '../start/record-library';
-import type { RunStart } from '../start/run-definition';
-import { NotepadDocuments } from '../tools/notepad/notepad-documents';
-import { AgentStarts } from './agent-starts';
+  attachedFiles,
+  callIdOf,
+  descriptionOf,
+  History,
+  openCalls,
+  Sessions,
+  type RunStart,
+} from '../session';
+import { AGENTS_LOGGER, RECORD_LIBRARY } from '../shared';
+import { AgentStarts, type RecordLibrary } from '../start';
+import { interruptedResults, NotepadDocuments } from '../tools';
+
 import type {
   ForkBoundary,
   ForkRequest,
@@ -51,6 +46,14 @@ import {
   inheritedThrough,
   readForkRefusal,
 } from './fork-history';
+import {
+  importedEntries,
+  importedTitle,
+  mentionedRootsByFile,
+  parseImportFile,
+  withNewFileIds,
+  withNewReportDocuments,
+} from './import-file';
 
 /** Entries of an import per insert: five values each, far below the 65 535 one statement can bind. */
 const IMPORT_INSERT_CHUNK = 2000;
@@ -185,7 +188,7 @@ export class ConversationCopies {
     // The edit takes the files of the message it replaces; without text it needs some.
     // The snapshot files of its mentions and open document are not among them: the edit brings its own.
     const keptFiles = inherited?.files ?? [];
-    if (edit !== undefined && edit.text === '' && keptFiles.length === 0)
+    if (edit?.text === '' && keptFiles.length === 0)
       return { kind: 'empty_edit' };
     const editedFiles = [...keptFiles, ...(edit?.snapshotFiles ?? [])];
     if (reason !== null) return { kind: 'refused', reason };
@@ -218,7 +221,6 @@ export class ConversationCopies {
       ? {
           text: edit.text,
           tools: edit.tools,
-          schedule: null,
           files: editedFiles,
           mentions: edit.mentions,
           screen: edit.screen,
@@ -247,9 +249,6 @@ export class ConversationCopies {
         description: session.description,
         reasoning: turn.reasoning,
         tools: firstEntry.tools,
-        ...(firstEntry.schedule === null
-          ? {}
-          : { schedule: firstEntry.schedule }),
         // An edited first message is sent now; a kept one keeps its time.
         ...(firstEdited || first.content.sentAt === null
           ? {}
@@ -315,7 +314,7 @@ export class ConversationCopies {
    * saved by the new root), the documents of the new root, entries 2…N with their `seq`, kind, call and time, the full
    * results and the tail of a fork with the import's reason. Every old file id in the entries and the results points
    * at its new row, a report's document at its new one. The model is not called; permissions, pending decisions,
-   * schedules and tracker links are no entries and stay behind.
+   * tracker tasks are no entries and stay behind.
    */
   async importConversation(request: ImportRequest): Promise<ImportResult> {
     const startedAt = Date.now();

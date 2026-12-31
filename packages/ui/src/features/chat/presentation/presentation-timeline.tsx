@@ -1,9 +1,11 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
 import { useTranslations } from 'use-intl';
 
+import type { PresentBlock } from '@overture-os/contracts';
+
 import { cn } from '../../../utils';
+
 import { STATUS_TONE } from './presentation-tone';
 
 type Timeline = Extract<PresentBlock, { kind: 'timeline' }>;

@@ -1,51 +1,34 @@
 'use client';
 
-import { useFormatter, useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
 import { useAuiState } from '@assistant-ui/react';
 import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { useFormatter, useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
   cliNameOf,
   isActionChip,
   isCliChip,
-  isRecordChip,
   isNewChatTarget,
+  isRecordChip,
   type Pill,
   type SeedChip,
   type SeedTarget,
 } from '@overture-os/client';
-import {
-  ComposerFileLines,
-  ComposerFileRow,
-  useAttachFiles,
-} from './composer-file-row';
-import { useAgentMention } from './agent-mention';
-import { ModelPicker } from './model-picker';
-import { PlanToggle, usePlanMode } from './plan-toggle';
-import { ComposerActions } from './composer-actions';
-import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
+
+import { useLogger } from '../../../app-platform';
 import { Chip } from '../../../chip';
-import { FieldPill, mentionKey } from '../../../mention-pill';
+import { CLI_ICON, TEST_RUN_ICON } from '../../../composer-records';
 import { focusShellTarget } from '../../../focus';
-import { RecordLabel } from '../../library/record-label';
-import { useShellServices } from '../../../lib/shell/shell-services';
 import {
   useBesideTab,
   useComposerFocusTarget,
 } from '../../../lib/shell/beside-tab';
 import { selectMainItem } from '../../../lib/shell/main-thread';
 import { useThreadTaken } from '../../../lib/shell/main-view-state';
-import { ConversationMeter } from './conversation-meter';
-import {
-  isSent,
-  MaterialPill,
-  useMaterialNote,
-  useOpenMaterial,
-} from './open-material';
-import { QuotaLine } from './quota-line';
-import { NO_FILES } from './composer-field';
-import { Composer, NO_PILLS } from './composer.aui';
-import { useLogger } from '../../../app-platform';
+import { useShellServices } from '../../../lib/shell/shell-services';
+import { FieldPill, mentionKey } from '../../../mention-pill';
+import { RecordLabel } from '../../library/record-label';
 import {
   CliBlocked,
   CliFolder,
@@ -55,10 +38,30 @@ import {
 } from '../cli/cli-composer';
 import { useCli } from '../cli/use-cli';
 
+import { useAgentMention } from './agent-mention';
+import { ComposerActions } from './composer-actions';
+import { NO_FILES } from './composer-field';
+import {
+  ComposerFileLines,
+  ComposerFileRow,
+  useAttachFiles,
+} from './composer-file-row';
+import { Composer, NO_PILLS } from './composer.aui';
+import { ConversationMeter } from './conversation-meter';
+import { ModelPicker } from './model-picker';
+import {
+  isSent,
+  MaterialPill,
+  useMaterialNote,
+  useOpenMaterial,
+} from './open-material';
+import { PlanToggle, usePlanMode } from './plan-toggle';
+import { QuotaLine } from './quota-line';
+
 const NO_CHIPS: readonly SeedChip[] = [];
 
 /**
- * The row's right group and the quota line of a conversation's field (EL-04, EL-05): the conversation's numbers before
+ * The row's right group and the quota line of a conversation's field: the conversation's numbers before
  * the model picker, and the quota line whose «Choose another model» opens that picker's menu.
  */
 function useModelNodes(target: SeedTarget): {
@@ -83,13 +86,13 @@ function useModelNodes(target: SeedTarget): {
   };
 }
 
-/** Chips already announced (MC-19): a remounted composer, or the chip following a new conversation, stays quiet. */
+/** Chips already announced: a remounted composer, or the chip following a new conversation, stays quiet. */
 const announcedChips = new WeakSet<SeedChip>();
 
 /**
- * custom-agents KD-5, CH-01: the composer of a conversation takes its target's template text once and
- * shows its chips until an accepted send or «✕»; a new chip is announced (MC-19), and a record that stands alone
- * puts its hint in the field (MC-20). Focus is put in the field by whoever put the seed (`useInChat`).
+ * the composer of a conversation takes its target's template text once and
+ * shows its chips until an accepted send or «✕»; a new chip is announced, and a record that stands alone
+ * puts its hint in the field. Focus is put in the field by whoever put the seed (`useInChat`).
  */
 export const SeededComposer: FC<{
   sendBlocked: boolean;
@@ -146,7 +149,7 @@ export const SeededComposer: FC<{
   });
   const threadTaken = useThreadTaken(target);
   const model = useModelNodes(target);
-  // turn-context KD-2: the action chip's message goes to the trainer, so plan mode does not apply to it.
+  // the action chip's message goes to the trainer, so plan mode does not apply to it.
   const plan = usePlanMode(target) && action === null;
   useEffect(() => {
     const { announce } = announcer.getState();
@@ -176,17 +179,17 @@ export const SeededComposer: FC<{
     panel.dismissMaterial();
     focusShellTarget(focusTarget, logger);
   };
-  // MN-02: Backspace in the empty field removes the last pill, and the last chip once no pill is left.
+  // Backspace in the empty field removes the last pill, and the last chip once no pill is left.
   const lastPill = pills.at(-1);
   const lastChip = chips.at(-1);
   const removeLast =
-    lastPill !== undefined
-      ? () => removePill(lastPill)
-      : isSent(material)
+    lastPill === undefined
+      ? isSent(material)
         ? dismissMaterial
         : lastChip === undefined
           ? undefined
-          : () => removeChip(lastChip);
+          : () => removeChip(lastChip)
+      : () => removePill(lastPill);
 
   return (
     <Composer
@@ -196,13 +199,8 @@ export const SeededComposer: FC<{
         (!beside && (!ownsField || threadTaken))
       }
       placeholder={
-        action !== null
-          ? t(
-              isNewChatTarget(target)
-                ? 'composer.testRun.placeholderNew'
-                : 'composer.testRun.placeholderThread',
-            )
-          : plan
+        action === null
+          ? plan
             ? t('composer.plan.placeholder')
             : onlyRecord === undefined
               ? cliChip === undefined
@@ -212,6 +210,11 @@ export const SeededComposer: FC<{
                   kind: onlyRecord.kind,
                   name: onlyRecord.name,
                 })
+          : t(
+              isNewChatTarget(target)
+                ? 'composer.testRun.placeholderNew'
+                : 'composer.testRun.placeholderThread',
+            )
       }
       newThreadFailure={newThreadFailure}
       textTarget={target}
@@ -303,7 +306,7 @@ export const SeededComposer: FC<{
 };
 
 /**
- * The composer of a trainer's conversation (trainer-continue KD-2, TN-01): the message goes to the trainer with its
+ * The composer of a trainer's conversation: the message goes to the trainer with its
  * files, as in the main chat — tiles, «+» with «Attach files», paste and drop — and the model picker; without a chip,
  * plan mode or the `@` list.
  */

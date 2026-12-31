@@ -2,10 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
+
 import type { Script, TypedField } from '@overture-os/contracts';
-import { cn } from '../../utils';
-import { StateBadge } from '../../state-badge';
+
 import { CAPTION } from '../../documents/form-parts';
+import { StateBadge } from '../../state-badge';
+import { cn } from '../../utils';
 
 /** A schema as its field and its block show it: the list of fields in JSON. */
 export const schemaText = (fields: readonly TypedField[]): string =>

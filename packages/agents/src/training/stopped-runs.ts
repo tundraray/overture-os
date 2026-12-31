@@ -1,8 +1,8 @@
 import {
+  TaskStatusSchema,
   type AttemptPair,
   type BaseReplay,
   type TaskStatus,
-  TaskStatusSchema,
   type TestRunTest,
 } from '@overture-os/contracts';
 
@@ -12,8 +12,8 @@ export type RunStatuses = ReadonlyMap<string, TaskStatus>;
 const { stopped } = TaskStatusSchema.enum;
 
 /**
- * The base's replays of a round with every replay a stop cut off reset to its start (trainer-continue
- * design-server.md, KD-3): a replay that ended `stopped` loses its id, so the step starts it again. A running or
+ * The base's replays of a round with every replay a stop cut off reset to its start: a replay that ended `stopped`
+ * loses its id, so the step starts it again. A running or
  * finished replay and an excluded task stay as they are.
  */
 export function withStoppedBaseReset(
@@ -28,8 +28,8 @@ export function withStoppedBaseReset(
 }
 
 /**
- * An attempt's pairs with every pair a stop cut off reset (KD-3): a pair not decided yet whose judge ended `stopped`
- * loses its judge, so the step starts it again (judge-agent KD-4); one without a judge whose replay ended `stopped`
+ * An attempt's pairs with every pair a stop cut off reset: a pair not decided yet whose judge ended `stopped`
+ * loses its judge, so the step starts it again; one without a judge whose replay ended `stopped`
  * loses its replay. A decided pair and a pair whose runs still run stay as they are.
  */
 export function withStoppedPairsReset(
@@ -49,9 +49,9 @@ export function withStoppedPairsReset(
 }
 
 /**
- * The tests with every test of the round cut off by a stop reset to its start (KD-3): a test without a verdict
+ * The tests with every test of the round cut off by a stop reset to its start: a test without a verdict
  * whose run of the round ended `stopped` loses its slot of the round, so the step starts its run again; a test whose
- * judge ended `stopped` loses its judge, so the step starts it again (judge-agent KD-4). A judged test, a running
+ * judge ended `stopped` loses its judge, so the step starts it again. A judged test, a running
  * one and the earlier rounds stay as they are.
  */
 export function withStoppedTestsReset(
@@ -61,8 +61,7 @@ export function withStoppedTestsReset(
 ): TestRunTest[] {
   return tests.map((test) => {
     const slot = test.rounds[round - 1];
-    if (slot === undefined || slot.runId === null || slot.verdict !== null)
-      return test;
+    if (slot?.runId == null || slot.verdict !== null) return test;
     if (slot.judgeRunId !== null)
       return statuses.get(slot.judgeRunId) === stopped
         ? {

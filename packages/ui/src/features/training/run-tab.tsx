@@ -1,37 +1,40 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
-import { libraryApi, describeApiError, recordPath } from '@overture-os/client';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import { describeApiError, libraryApi, recordPath } from '@overture-os/client';
 import type {
   ConversationTraining,
   TestRunView,
   TrainingView,
 } from '@overture-os/contracts';
-import { Button } from '../../button';
+
 import { TrainingStatusLabel } from '../../agent-status';
-import { TabReloadError } from '../../tab-state';
-import { selectedPillElement } from '../../workspace-panel';
-import { type Resource, useResource } from '../../use-resource';
+import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { FormError } from '../../form-feedback';
+import { useConversationFeed } from '../../lib/shell/main-view-state';
 import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
-import { useLiveRecord } from '../library/record-label';
 import { ShellLink } from '../../shell-link';
+import { TabReloadError } from '../../tab-state';
+import { useResource, type Resource } from '../../use-resource';
+import { selectedPillElement } from '../../workspace-panel';
+import { DeleteRecordDialog } from '../library/delete-record-dialog';
 import {
   describeLibraryError,
   isHiddenFromViewer,
 } from '../library/library-errors';
-import { useConversationFeed } from '../../lib/shell/main-view-state';
-import { ConfirmDialog } from '../../confirm-dialog';
-import { FormError } from '../../form-feedback';
-import { useLogger } from '../../app-platform';
-import { DeleteRecordDialog } from '../library/delete-record-dialog';
+import { useLiveRecord } from '../library/record-label';
 import { RecordSkeleton } from '../library/record-skeleton';
-import { TestRunRounds } from './test-run-rounds';
+
 import { ActivateAttemptDialog } from './activate-attempt-dialog';
-import { TrainingAttempts, type OpenedAttempts } from './training-attempt';
 import { RoundResult } from './round-result';
 import { roundSummary, type RoundSummary } from './round-summary';
+import { TestRunRounds } from './test-run-rounds';
+import { TrainingAttempts, type OpenedAttempts } from './training-attempt';
 import { PoolProgress, useUsdAmount } from './training-parts';
 
 const CAPTION = 'text-muted-foreground text-caption';
@@ -40,9 +43,9 @@ const LINK =
   'text-primary w-fit text-ui font-medium underline-offset-4 hover:underline touch:min-h-10';
 
 /**
- * The tab "Test" / "Training" of the run's own conversation (self-learning UXRD TR-02, create-and-test UXRD
- * CT-04; KD-6): one component — the line "when and from what", the summary and the read states are shared, the middle
- * block is the run's own. Read on open and again on every live change of the conversation (read-on-open).
+ * The tab "Test" / "Training" of the run's own conversation: one component — the line "when and from what", the summary
+ * and the read states are shared, the middle block is the run's own. Read on open and again on every live change of the
+ * conversation (read-on-open).
  */
 export function RunTab({
   run,
@@ -103,7 +106,10 @@ function useFocusAfterReload(
   };
 }
 
-/** "Not found" for anyone but the starter (FR-15), the error MC-13 with "Retry", the skeleton, then the tab; a failed re-read keeps it under a line with "Retry". */
+/**
+ * "Not found" for anyone but the starter, the load error with "Retry", the skeleton, then the tab; a failed re-read
+ * keeps it under a line with "Retry".
+ */
 function RunView<T>({
   view,
   children,
@@ -146,7 +152,7 @@ type RunState = Pick<
   'status' | 'cappedAt' | 'failureReason' | 'spentUsd' | 'capUsd' | 'pool'
 >;
 
-/** Part 1 "Total": status and spend, the run's own lines and buttons, then its course. */
+/** "Total": status and spend, the run's own lines and buttons, then its course. */
 function Summary({
   view,
   progress,
@@ -392,7 +398,7 @@ const judgedRounds = (view: TestRunView): TestRunView['rounds'] =>
       view.tests.every((test) => test.rounds[index]?.verdict != null),
   );
 
-/** The test run's summary (CT-04 part 1, CT-05): the passed lines, the library line, each fix's activation, delete. */
+/** The test run's summary: the passed lines, the library line, each fix's activation, delete. */
 function TestRunSummary({
   view,
   reload,
@@ -411,9 +417,9 @@ function TestRunSummary({
   const [activating, setActivating] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const { agent } = view;
-  // The delete dialog reads the agent's library row (KD-6).
+  // The delete dialog reads the agent's library row.
   const live = useLiveRecord(agent?.id ?? null);
-  // After a delete or an activation the re-read removes the pressed button: focus goes to the tab "Test" (CT-05).
+  // After a delete or an activation the re-read removes the pressed button: focus goes to the tab "Test".
   const focusAfterReload = useFocusAfterReload(view);
   const agentDeleted = agent?.deleted === true;
 

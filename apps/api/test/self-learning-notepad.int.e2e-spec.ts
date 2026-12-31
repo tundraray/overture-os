@@ -1,14 +1,6 @@
-// self-learning / notepad - API integration (real AppModule + real Postgres, workers on, scripted model)
-// Design Doc: docs/features/self-learning/design-notepad.md, Test Strategy UC-1 (documents stay with their user and agent), UC-2 (the
-//   report and its display).
-//
-// Harness: one `createTestApp({ workers: true })`; each run is a deep agent started from the user's chat (`startDeepAgentInChat`).
-//   Both users run one agent of Anya's: the copy in a plugin she leads, gives Boris and both turned on (`shareThroughPlugin`).
-//   Each run writes its answer as its report document before it ends (`reportCall`).
-//
-// Not repeated here: the size and replace rules of a document have no test.
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   DocumentSchema,
   ThreadDocumentsViewSchema,
@@ -16,16 +8,16 @@ import {
   type HistoryEntry,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
-import { type ChatApi, chatApi, expectBody, expectError } from './support/api';
+import { chatApi, expectBody, expectError, type ChatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
 import {
   createRecord,
@@ -50,7 +42,7 @@ const MODEL = runModel('haiku-notepad');
 let harness: TestApp;
 let admin: Session;
 let role: RunRole;
-/** `managePlugins` (plugins KD-7): Anya leads the plugin her agent is given through. */
+/** `managePlugins`: Anya leads the plugin her agent is given through. */
 let leads: RunRole;
 let restoreModels: (() => Promise<void>) | undefined;
 let restoreBuiltins: (() => Promise<void>) | undefined;
@@ -143,10 +135,10 @@ describe("self-learning / notepad - a deep agent's report is a document of its r
     }
   }, TEST_TIMEOUT_MS);
 
-  // UC-1, UC-2. Catches: a report that reaches the chat without its document; a document read through another user's
+  // Catches: a report that reaches the chat without its document; a document read through another user's
   //   conversation; `notepad_past` that lists another user's documents of the same agent, or the run's own.
   it(
-    "NOTE-1: the report comes back with its document; the conversation's documents are its owner's only; notepad_past lists the same user's past documents of the agent",
+    "the report comes back with its document; the conversation's documents are its owner's only; notepad_past lists the same user's past documents of the agent",
     async () => {
       const anya = await user();
       const boris = await user();

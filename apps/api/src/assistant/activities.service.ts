@@ -1,21 +1,28 @@
 import { Injectable } from '@nestjs/common';
+
 import {
-  type ActivityCall,
   ActivityStatusSchema,
+  SendRefusalSchema,
+  type ActivityCall,
   type ActivitySummary,
   type ActivityView,
 } from '@overture-os/contracts';
 import {
-  type ActivityListRow,
-  type ActivityRow,
   AssistantActivitiesRepository,
   RuntimeTasksRepository,
-  SchedulesRepository,
+  TrackerTasksRepository,
+  type ActivityListRow,
+  type ActivityRow,
+  type TrackerTaskRunListRow,
 } from '@overture-os/db';
+
 import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { TaskReader } from '../tracker/task-reader';
+import { stateOf, whenOf } from '../tracker/tracker-view';
+
 import { ActivityLinksService } from './activity-links.service';
-import { type LinkedWork, shownState, targetsOf } from './activity-state';
+import { shownStatus, targetsOf, type LinkedWork } from './activity-state';
 
 type Written<Action extends ActivityCall['action']> = Omit<
   Extract<ActivityCall, { action: Action }>,
@@ -27,11 +34,27 @@ type Written<Action extends ActivityCall['action']> = Omit<
 
 const { in_progress } = ActivityStatusSchema.enum;
 
-function summaryOf(row: ActivityListRow, work: LinkedWork): ActivitySummary {
+function summaryOf(
+  row: ActivityListRow,
+  work: LinkedWork,
+  lastRuns: ReadonlyMap<string, TrackerTaskRunListRow>,
+): ActivitySummary {
+  const when = whenOf(row);
   return {
     id: row.id,
     title: row.title,
-    ...shownState(row, work),
+    status: shownStatus(row, work),
+    time:
+      when === null
+        ? null
+        : {
+            when,
+            nextRunAt: row.nextRunAt?.toISOString() ?? null,
+            paused: row.paused,
+            lastRefusal: SendRefusalSchema.nullable().parse(
+              lastRuns.get(row.id)?.run.refusal ?? null,
+            ),
+          },
     lastEntry: { text: row.lastEntry, at: row.updatedAt.toISOString() },
   };
 }
@@ -46,7 +69,8 @@ export class ActivitiesService {
     private readonly activities: AssistantActivitiesRepository,
     private readonly links: ActivityLinksService,
     private readonly tasks: RuntimeTasksRepository,
-    private readonly schedules: SchedulesRepository,
+    private readonly trackerTasks: TrackerTasksRepository,
+    private readonly taskReader: TaskReader,
   ) {}
 
   start(
@@ -80,8 +104,14 @@ export class ActivitiesService {
 
   async list(ownerId: string): Promise<ActivitySummary[]> {
     const rows = await this.activities.listOwned(ownerId);
-    const work = await this.linkedWork(rows, ownerId);
-    return rows.map((row) => summaryOf(row, work));
+    const [work, lastRuns] = await Promise.all([
+      this.linkedWork(rows, ownerId),
+      this.taskReader.lastRuns(
+        rows.map(({ id }) => id),
+        ownerId,
+      ),
+    ]);
+    return rows.map((row) => summaryOf(row, work, lastRuns));
   }
 
   async view(id: string, ownerId: string): Promise<ActivityView> {
@@ -89,13 +119,14 @@ export class ActivitiesService {
       ? await this.activities.findOwned(id, ownerId)
       : undefined;
     if (row === undefined) throw httpError('ACTIVITY_NOT_FOUND');
-    const [work, entries, shown] = await Promise.all([
+    const [work, lastRuns, entries, shown] = await Promise.all([
       this.linkedWork([row], ownerId),
+      this.taskReader.lastRuns([id], ownerId),
       this.activities.entries(id, ownerId),
       this.links.shown(row.links, ownerId),
     ]);
     return {
-      ...summaryOf(row, work),
+      ...summaryOf(row, work, lastRuns),
       goal: row.goal,
       entries: entries.map((entry) => ({
         id: entry.id,
@@ -126,13 +157,32 @@ export class ActivitiesService {
         ),
       ),
     ];
-    const [trees, unfinished, schedules] = await Promise.all([
+    const taskIds = new Set(
+      targets.flatMap((target) => (target.kind === 'task' ? [target.id] : [])),
+    );
+    const [trees, unfinished, waitingTaskIds] = await Promise.all([
       this.tasks.listTrees(rootIds, ownerId),
       this.tasks.listUnfinished(rootIds, ownerId),
-      targets.some(({ kind }) => kind === 'schedule')
-        ? this.schedules.listActive(ownerId)
-        : [],
+      this.waitingAmong([...taskIds], ownerId),
     ]);
-    return { trees, unfinished, schedules };
+    return { trees, unfinished, waitingTaskIds };
+  }
+
+  private async waitingAmong(
+    taskIds: readonly string[],
+    ownerId: string,
+  ): Promise<ReadonlySet<string>> {
+    const rows = await Promise.all(
+      taskIds.map((id) => this.trackerTasks.findListed(id, ownerId)),
+    );
+    const readings = await this.taskReader.read(
+      rows.flatMap((row) => row ?? []),
+      ownerId,
+    );
+    return new Set(
+      readings
+        .filter((reading) => stateOf(reading) === 'waiting_for_you')
+        .map(({ row }) => row.task.id),
+    );
   }
 }

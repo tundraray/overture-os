@@ -1,7 +1,9 @@
 import { AssistantRuntimeProvider, useLocalRuntime } from '@assistant-ui/react';
 import type { ReactNode } from 'react';
 import { expect, it } from 'vitest';
+
 import { act, render } from '../../../test-support';
+
 import { ArrivingMarkdown, DocumentMarkdown } from './document-markdown';
 
 function Runtime({ children }: { children: ReactNode }) {

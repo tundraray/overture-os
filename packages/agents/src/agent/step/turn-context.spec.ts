@@ -1,8 +1,8 @@
 import { turnContextOf } from './turn-context';
 
-// turn-context design-server.md KD-1, AC-01.1, AC-01.3, AC-01.5, AC-01.6, NFR-03: the block holds the date in the
+// the block holds the date in the
 // turn's zone with its weekday, the zone and its offset at the start of that date, and the name when there is one;
-// the zone is the schedule's, else the user's, else the server's, marked as such. Red if the date follows the
+// the zone is the task's, else the user's, else the server's, marked as such. Red if the date follows the
 // server's zone, the server's zone is not marked, an empty name reaches the text or the offset is not the one at
 // the start of the date.
 describe('the turn context block', () => {
@@ -10,7 +10,7 @@ describe('the turn context block', () => {
   it.each<{
     name: string;
     now: string;
-    scheduleZone: string | null;
+    taskZone: string | null;
     userZone: string | null;
     user: string;
     timeZone: string;
@@ -20,7 +20,7 @@ describe('the turn context block', () => {
       name: 'the user zone is already in the next day',
       // 00:30 in Novosibirsk, still 20:30 of Monday in Moscow.
       now: '2026-11-30T17:30:00Z',
-      scheduleZone: null,
+      taskZone: null,
       userZone: 'Asia/Novosibirsk',
       user: 'Anna',
       timeZone: 'Asia/Novosibirsk',
@@ -34,7 +34,7 @@ describe('the turn context block', () => {
     {
       name: 'the user zone is unknown',
       now: '2026-11-30T17:30:00Z',
-      scheduleZone: null,
+      taskZone: null,
       userZone: null,
       user: 'Anna',
       timeZone: SERVER,
@@ -48,7 +48,7 @@ describe('the turn context block', () => {
     {
       name: 'the name is empty',
       now: '2026-11-30T17:30:00Z',
-      scheduleZone: null,
+      taskZone: null,
       userZone: 'Asia/Novosibirsk',
       user: '',
       timeZone: 'Asia/Novosibirsk',
@@ -59,9 +59,9 @@ describe('the turn context block', () => {
       ].join('\n'),
     },
     {
-      name: "a schedule's turn takes the schedule zone",
+      name: "a task's run at its time takes the task's zone",
       now: '2026-11-30T17:30:00Z',
-      scheduleZone: 'America/New_York',
+      taskZone: 'America/New_York',
       userZone: 'Asia/Novosibirsk',
       user: 'Anna',
       timeZone: 'America/New_York',
@@ -76,7 +76,7 @@ describe('the turn context block', () => {
       name: 'the clocks move forward later that day',
       // Noon of the day New York moves to summer time at 02:00: the offset at the start of the date is the winter one.
       now: '2026-03-08T16:00:00Z',
-      scheduleZone: null,
+      taskZone: null,
       userZone: 'America/New_York',
       user: 'Anna',
       timeZone: 'America/New_York',
@@ -90,7 +90,7 @@ describe('the turn context block', () => {
   ])('$name', (row) => {
     const context = turnContextOf({
       now: new Date(row.now),
-      scheduleZone: row.scheduleZone,
+      taskZone: row.taskZone,
       userZone: row.userZone,
       systemZone: SERVER,
       name: row.user,

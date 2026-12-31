@@ -1,9 +1,9 @@
+import { errorText } from '@overture-os/common';
 import {
   TaskStatusSchema,
   type TaskStatus,
   type WaitReason,
 } from '@overture-os/contracts';
-import { errorText } from '@overture-os/common';
 import type { RuntimeTaskRowGuard, RuntimeTaskWrite } from '@overture-os/db';
 
 /** Why a failed task failed: a runtime reason (`handler_error`, …) or the upper layer's own. */
@@ -36,11 +36,11 @@ export const isFinished = (status: string): boolean =>
   (FINISHED_STATUSES as readonly string[]).includes(status);
 
 /**
- * Transitions of the task state diagram (design-runtime.md, State Transitions and Invariants).
+ * Transitions of the task state diagram.
  * `queued → queued` and `waiting → waiting` are the interrupt of a task that is not running: the
  * status stays or changes its wait reason, and the attempt is fenced. `queued → waiting` outside an
  * interrupt and `waiting → completed` are a question task's: created waiting for its answer, and
- * completed by it (KD-3).
+ * completed by it.
  */
 const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
   queued: [queued, running, waiting, stopped],
@@ -54,7 +54,7 @@ const ALLOWED_TARGETS: Record<TaskStatus, readonly TaskStatus[]> = {
 /** Plain column values a change may set besides its status and counters. */
 export type TaskValues = Pick<
   RuntimeTaskWrite,
-  'stepNo' | 'recoveries' | 'result' | 'failure'
+  'stepNo' | 'recoveries' | 'result' | 'failure' | 'input'
 >;
 
 export type TaskChange =

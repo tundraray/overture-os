@@ -5,17 +5,18 @@ import {
   START_DEEP_AGENT_TOOL,
 } from '@overture-os/contracts';
 
-import type { StateSection } from '../../session/history-entries';
-import type { CatalogueLines } from '../../start/chat-listing';
-import { descriptionLine } from '../../start/chat-listing';
-import { serverLine } from '../../tools/connect-server';
-import { catalogueLine, LOAD_TOOLS_TOOL } from '../../tools/load-tools';
+import type { StateSection } from '../../session';
+import { descriptionLine, type CatalogueLines } from '../../start';
 import {
-  type ConnectableServer,
+  catalogueLine,
   isMcp,
+  LOAD_TOOLS_TOOL,
+  serverLine,
+  type ConnectableServer,
   type McpSessionTool,
   type SessionTool,
-} from '../../tools/tool-registry';
+} from '../../tools';
+
 import { listSection } from './state-message';
 import type { StepTools } from './turn-tools';
 

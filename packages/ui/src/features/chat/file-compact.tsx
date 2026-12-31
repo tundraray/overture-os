@@ -1,21 +1,23 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
-import type { FileSummary } from '@overture-os/contracts';
 
 import { feedThreadIdOf } from '@overture-os/client';
+import type { FileSummary } from '@overture-os/contracts';
+
 import { fileExtension, fileKindIcon } from '../../conversation-file';
 import { formatFileSize } from '../../formats';
+
 import { CompactCard } from './cards/compact-card';
 import { useFeedSelector } from './feed/feed-context';
 import { useThreadFiles } from './files-tab';
 import { useOpenFile } from './open-file';
 
 /**
- * The file an agent saved, in the feed (compact-card.md, «Файл»; conversation-files CF-07): its kind icon, name and
+ * The file an agent saved, in the feed (compact-card.md, «Файл»): its kind icon, name and
  * «{size} · {EXTENSION}», and «Скачать» from the feed's conversation; an image, a PDF or a text also gets «Открыть»,
- * which opens it by its kind (file-preview FP-02). It stands right after the call that saved the file (chat-aui-model
- * KD-5) and opens the file itself. A file deleted since — the conversation's list lacks it — says so and does nothing.
+ * which opens it by its kind. It stands right after the call that saved the file and opens the file itself. A file
+ * deleted since — the conversation's list lacks it — says so and does nothing.
  */
 export function FileCompact({ file }: { file: FileSummary }) {
   const t = useTranslations('chat.files.card');

@@ -1,7 +1,7 @@
 import type { FailReason } from '@overture-os/code-runner';
 import type { RunInterruption } from '@overture-os/contracts';
 
-import type { CodeRunConfig } from '../../config';
+import type { CodeRunConfig } from '../../shared';
 import { RESULT_NOT_FOUND } from '../results/large-result';
 
 /** What the texts of a run name: the run settings with its result limit. */

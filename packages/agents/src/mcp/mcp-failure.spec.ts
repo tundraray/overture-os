@@ -8,10 +8,8 @@ import {
   SdkHttpError,
   UnauthorizedError,
 } from '@modelcontextprotocol/client';
-import { type McpFailure, mcpFailureReason } from './mcp-failure';
 
-// DC-10, KD-5 (map), UC-E4 (class): every MCP client error maps to its own outcome and reason;
-// an error outside the known classes is a defect and propagates.
+import { mcpFailureReason, type McpFailure } from './mcp-failure';
 
 function abortedSignalReason(): unknown {
   const controller = new AbortController();
@@ -34,7 +32,7 @@ describe('an MCP client error maps to its outcome and reason', () => {
       { kind: 'auth_required' },
     ],
     [
-      'a 401 of a personal token (AC-41.4)',
+      'a 401 of a personal token',
       new UnauthorizedError(),
       'token',
       { kind: 'auth_required' },

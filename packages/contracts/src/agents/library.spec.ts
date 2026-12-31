@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   DeepAgentContentSchema,
-  type NameCandidate,
   nameWinner,
   SkillContentSchema,
   UpdateRecordBodySchema,
+  type NameCandidate,
 } from './library';
 
 const MODEL = 'anthropic/claude-haiku-5-5';
@@ -45,7 +46,7 @@ describe('record body: a name is one plain line and a server list names each ser
       body: { ...agent, name: 'payment\n- triage (yours)' },
       valid: false,
     },
-    // plugins KD-2, KD-3: the colon parts a plugin's name from its record's, so `plugin:name` stays one record's name
+    // the colon parts a plugin's name from its record's, so `plugin:name` stays one record's name
     {
       label: 'name with a colon on create',
       body: { ...agent, name: 'a:b' },
@@ -102,7 +103,7 @@ const part = (name: string) => ({
   text: 'The runbook.',
 });
 
-// UC-1 (AC-27.1, AC-01.1): the content schema is the tool's argument schema, so the chat learns the
+// the content schema is the tool's argument schema, so the chat learns the
 // path and the rule of a broken content from the refusal before any card.
 describe('content is refused with the path and the rule', () => {
   it.each<{
@@ -133,7 +134,6 @@ describe('content is refused with the path and the rule', () => {
         message: 'subagent names repeat',
       },
     },
-    // deep-agents/design-task.md, the `task` tool contract: the built-in subagent's name is not a record's.
     {
       label: 'subagent named general-purpose',
       schema: DeepAgentContentSchema,
@@ -144,7 +144,6 @@ describe('content is refused with the path and the rule', () => {
         message: 'general-purpose is the name of the built-in subagent',
       },
     },
-    // plugins design-skills.md, skill version content: `read_skill` finds a part by name without case, so two would be one
     {
       label: 'skill part name repeated in another case',
       schema: SkillContentSchema,
@@ -190,7 +189,7 @@ describe('content is refused with the path and the rule', () => {
   });
 });
 
-// data-model design-agents.md KD-5 (DC-25): the one place of the name rule, so the order is proven here once —
+// the one place of the name rule, so the order is proven here once —
 // a wrong rank starts another agent under the user’s rights.
 describe('the agent a name starts among agents of one name', () => {
   it('is the viewer’s own, else the earliest colleague’s, else the system one', () => {

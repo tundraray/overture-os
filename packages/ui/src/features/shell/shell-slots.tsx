@@ -1,6 +1,19 @@
 'use client';
 
 import {
+  appBuildOf,
+  documentCardOf,
+  FEED_PART,
+  launchOf,
+  planCardOf,
+  PROCEDURE_TOOL,
+  procedureOf,
+  taskCardOf,
+  type DocumentPartData,
+  type NewDocumentData,
+  type PanelTab,
+} from '@overture-os/client';
+import {
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
   AGENTS_CLI_PERMISSION_CONFIRMATION,
@@ -16,7 +29,6 @@ import {
   FormSchema,
   IDENTITY_INSTRUCTIONS_CONFIRMATION,
   LIBRARY_RECORD_CONFIRMATION,
-  MANAGE_SCHEDULE_TOOL,
   MANAGE_TASK_TOOL,
   NOTEPAD_CREATE_TOOL,
   PRESENT_TOOL,
@@ -32,21 +44,29 @@ import {
   TRAINER_PLAN_CONFIRMATION,
   type CliTool,
 } from '@overture-os/contracts';
+
+import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
+import { AppCard } from '../apps/app-card';
+import { ConnectCard } from '../chat/cards/connect-card';
+import { ActionCard } from '../chat/cards/decision/action-card';
+import { BriefCard } from '../chat/cards/decision/brief-card';
+import { RecordCard } from '../chat/cards/decision/record-card';
+import { StepsCard } from '../chat/cards/decision/steps-card';
 import {
-  type PanelTab,
-  appBuildOf,
-  documentCardOf,
-  FEED_PART,
-  launchOf,
-  planCardOf,
-  PROCEDURE_TOOL,
-  procedureOf,
-  scheduleCardOf,
-  taskCardOf,
-  type DocumentPartData,
-  type NewDocumentData,
-} from '@overture-os/client';
+  AnswerRefusedLine,
+  EventLine,
+  NewsLine,
+  QueuedLine,
+} from '../chat/cards/event-line';
+import { InstructionsCard } from '../chat/cards/instructions-card';
+import { DocumentCompact } from '../chat/cards/notepad-document';
+import { PlanCard } from '../chat/cards/plan-card';
 import { ElicitationCard, QuestionCard } from '../chat/cards/question-card';
+import { QuestionReceipt } from '../chat/cards/question-receipt';
+import { cliCallOf } from '../chat/cli/cli-call';
+import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
+import { CliOfflineLine } from '../chat/cli/cli-lines';
+import { CliRow } from '../chat/cli/cli-row';
 import {
   feedPartComponents,
   feedToolkit,
@@ -55,28 +75,6 @@ import {
 import { presentationSpec } from '../chat/presentation/presentation-spec';
 import { PresentationView } from '../chat/presentation/presentation-view';
 import { ProcedureRow } from '../chat/thread/tool-fallback.aui';
-import type { ShellSections, ShellSlots } from '../../lib/shell/shell-slots';
-import { cliCallOf } from '../chat/cli/cli-call';
-import { CliPermissionCard, CliPlanCard } from '../chat/cli/cli-cards';
-import { CliOfflineLine } from '../chat/cli/cli-lines';
-import { CliRow } from '../chat/cli/cli-row';
-import { ConnectCard } from '../chat/cards/connect-card';
-import { ActionCard } from '../chat/cards/decision/action-card';
-import { BriefCard } from '../chat/cards/decision/brief-card';
-import { RecordCard } from '../chat/cards/decision/record-card';
-import { StepsCard } from '../chat/cards/decision/steps-card';
-import {
-  AnswerRefusedLine,
-  NewsLine,
-  EventLine,
-  QueuedLine,
-} from '../chat/cards/event-line';
-import { InstructionsCard } from '../chat/cards/instructions-card';
-import { DocumentCompact } from '../chat/cards/notepad-document';
-import { PlanCard } from '../chat/cards/plan-card';
-import { QuestionReceipt } from '../chat/cards/question-receipt';
-import { AppCard } from '../apps/app-card';
-import { ScheduleCard } from '../schedules/schedule-card';
 import { TaskCard } from '../tracker/task-card';
 import { OfferCard } from '../training/offer-card';
 import { TrainerPlanCard } from '../training/plan-card';
@@ -86,6 +84,7 @@ import { TrainerFooter } from '../training/trainer-footer';
 import { TrainingBlock } from '../training/training-block';
 import { TrainingCompact, TrainingRoundLine } from '../training/training-card';
 import { TrainingLine } from '../training/training-line';
+
 import { DOCUMENT_PARTS } from './shell-document';
 
 /** A document card's tab; none for a document without a number yet and for an inherited one, which stays with the source conversation. */
@@ -98,7 +97,7 @@ const documentTab = (
     : { kind: 'document', documentId: data.documentId, name };
 
 /**
- * Each of the four tools that start agents (chat-aui-model KD-3): the step's subagent block draws its calls, so the call
+ * Each of the four tools that start agents: the step's subagent block draws its calls, so the call
  * with `agentIds` draws nothing of its own; without the record the general call row would draw it inside the block.
  */
 const LAUNCH_ROW = {
@@ -108,7 +107,7 @@ const LAUNCH_ROW = {
 } satisfies FeedWidgets['tools'][typeof START_AGENT_TOOL];
 
 /**
- * The plan card under each of the four task-list tools (chat-elements KD-2): the turn's first call in a conversation's
+ * The plan card under each of the four task-list tools: the turn's first call in a conversation's
  * feed; «Открыть» selects the conversation's one tab «Plan».
  */
 const PLAN_CARD = {
@@ -138,7 +137,7 @@ const CLI_ROW = {
 } satisfies FeedWidgets['tools'][CliTool];
 
 /**
- * The registry of feed widget kinds (feed-widgets design-web.md, KD-1; code-system feed-widget.md): each part and
+ * The registry of feed widget kinds: each part and
  * decision kind to the views of the area that owns it. Its shape is chat's `FeedWidgets`.
  */
 const FEED_WIDGETS = {
@@ -171,13 +170,13 @@ const FEED_WIDGETS = {
   [AGENTS_CLI_PLAN_CONFIRMATION]: { waiting: CliPlanCard },
   [LIBRARY_RECORD_CONFIRMATION]: { waiting: RecordCard },
   [AGENTS_QUESTION_CONFIRMATION]: { waiting: QuestionCard },
-  // A server's request in the middle of its tool's call: the question card's body (chat-forms KD-4).
+  // A server's request in the middle of its tool's call: the question card's body.
   [AGENTS_ELICITATION_CONFIRMATION]: { waiting: ElicitationCard },
   [IDENTITY_INSTRUCTIONS_CONFIRMATION]: { waiting: InstructionsCard },
   [AGENTS_ACTION_PLAN_CONFIRMATION]: { waiting: StepsCard },
-  // A server the agent needs connected (personal-token KD-3, CC-01).
+  // A server the agent needs connected.
   [AGENTS_CONNECT_CONFIRMATION]: { waiting: ConnectCard },
-  // The test-run trainer's cards (create-and-test KD-3): its plan, and a library agent that already fits the task.
+  // The test-run trainer's cards: its plan, and a library agent that already fits the task.
   [TRAINER_PLAN_CONFIRMATION]: { waiting: TrainerPlanCard },
   [TRAINER_OFFER_CONFIRMATION]: { waiting: OfferCard },
   // The tools whose calls have their own view, by the exact name the call carries.
@@ -194,12 +193,18 @@ const FEED_WIDGETS = {
     [CliToolSchema.enum.cli_agent]: CLI_ROW,
     [CliToolSchema.enum.cli_notice]: CLI_ROW,
     [CliToolSchema.enum.cli_other]: CLI_ROW,
-    // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block (document-coediting KD-7; chat-aui-model KD-5).
+    // Only the chat agent's document is a card: a subagent's comes in its launch's subagent block.
     [NOTEPAD_CREATE_TOOL]: {
       class: 'card',
       dataOf: documentCardOf,
       Compact: DocumentCompact,
       tab: documentTab,
+    },
+    [MANAGE_TASK_TOOL]: {
+      class: 'card',
+      dataOf: taskCardOf,
+      Compact: TaskCard,
+      tab: ({ taskId }, name) => ({ kind: 'task', taskId, name }),
     },
     [PRESENT_TOOL]: {
       class: 'answer',
@@ -207,22 +212,6 @@ const FEED_WIDGETS = {
       Answer: PresentationView,
     },
     [PROCEDURE_TOOL]: { class: 'row', dataOf: procedureOf, Row: ProcedureRow },
-    [MANAGE_SCHEDULE_TOOL]: {
-      class: 'card',
-      dataOf: scheduleCardOf,
-      Compact: ScheduleCard,
-      tab: (data, name) => ({
-        kind: 'schedule',
-        scheduleId: data.scheduleId,
-        name,
-      }),
-    },
-    [MANAGE_TASK_TOOL]: {
-      class: 'card',
-      dataOf: taskCardOf,
-      Compact: TaskCard,
-      tab: (data, name) => ({ kind: 'task', taskId: data.taskId, name }),
-    },
     [CREATE_APP_TOOL]: APP_CARD,
     [EDIT_APP_TOOL]: APP_CARD,
     [TASK_CREATE_TOOL]: PLAN_CARD,
@@ -233,7 +222,7 @@ const FEED_WIDGETS = {
     [START_DEEP_AGENT_TOOL]: LAUNCH_ROW,
     [START_TRAINER_TOOL]: LAUNCH_ROW,
     [TASK_TOOL]: LAUNCH_ROW,
-    // The receipt of a closed question (chat-forms C3 web): its form from the call's arguments.
+    // The receipt of a closed question: its form from the call's arguments.
     [ASK_USER_TOOL]: {
       class: 'row',
       dataOf: ({ args }) => FormSchema.safeParse(args).data ?? null,

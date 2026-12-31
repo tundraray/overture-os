@@ -111,7 +111,7 @@ function createBackOffice(dataset: LogDataset): BackOffice {
       const orders: BackOfficeOrder[] = [];
       for (let index = start; index < end; index += 1) {
         const indices = paymentIndices(dataset.orderAt(index).orderId);
-        if (indices !== undefined && indices[0] === index) {
+        if (indices?.[0] === index) {
           const { payments: _payments, ...order } = detailsOf(indices);
           orders.push(order);
         }

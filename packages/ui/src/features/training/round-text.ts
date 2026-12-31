@@ -1,5 +1,7 @@
 import type { useTranslations } from 'use-intl';
-import { type AttemptOutcome, costSaving } from '@overture-os/contracts';
+
+import { costSaving, type AttemptOutcome } from '@overture-os/contracts';
+
 import type { Against, BestBadge, CheckLine } from './round-summary';
 
 export type Translate = ReturnType<typeof useTranslations<'library.attempt'>>;

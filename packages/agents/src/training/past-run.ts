@@ -6,19 +6,19 @@ import type {
 } from '@overture-os/db';
 import type { Task, TaskControl } from '@overture-os/runtime';
 
-import { reportOf } from '../agent/step/deliver';
-import { taskQuestion } from '../start/brief';
-import { foldCalls } from '../session/call-state';
-import type { History } from '../session/history';
+import { reportOf } from '../agent';
+import { foldCalls, type History } from '../session';
+import { maskValue } from '../shared';
+import { taskQuestion } from '../start';
 import {
   fullChars,
-  maskValue,
   readToolResultSettings,
   resultForModel,
-} from '../tools/results/large-result';
-import type { ToolRunResult } from '../tools/tool';
+  type ToolRunResult,
+} from '../tools';
+
 import type { ProfiledCall } from './behaviour-profile';
-import { runTasks } from './training-tree';
+import { runTasks } from './mark';
 import { reAsksOf } from './training-reads';
 
 /** The most characters of a task's first phrase in a list of past runs. */
@@ -198,8 +198,8 @@ async function runsIn(
 }
 
 /**
- * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it (design-training.md
- * KD-2; daily-learning KD-7): the task, how it ended, the short answer or the error, the tool calls of the run and
+ * One past run as the trainer's `read_past_task` and the nightly review's `read_run` read it: the task, how it ended,
+ * the short answer or the error, the tool calls of the run and
  * its subagents with their outcomes, the user's messages after its report and the documents of its notepad.
  * The caller checked that the run is one it may read.
  */

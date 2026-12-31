@@ -8,19 +8,21 @@ import {
   Put,
   Req,
 } from '@nestjs/common';
+
 import {
-  type AcceptProposalBody,
   AcceptProposalBodySchema,
+  RejectProposalBodySchema,
+  RevertDocumentBodySchema,
+  SaveDocumentBodySchema,
+  type AcceptProposalBody,
   type Document,
   type DocumentVersion,
   type DocumentVersionsView,
   type RejectProposalBody,
-  RejectProposalBodySchema,
   type RevertDocumentBody,
-  RevertDocumentBodySchema,
   type SaveDocumentBody,
-  SaveDocumentBodySchema,
 } from '@overture-os/contracts';
+
 import {
   RouteOutcome,
   RouteRequest,
@@ -28,6 +30,7 @@ import {
 } from '../../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe';
 import type { AuthedRequest } from '../../identity/auth-user';
+
 import { DocumentsService } from './documents.service';
 
 /** A document in the log: the viewer's access and the length of its text, never the text. */

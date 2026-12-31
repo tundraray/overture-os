@@ -2,18 +2,20 @@
 
 import { useEffect } from 'react';
 import { useTranslations } from 'use-intl';
+
+import type { AppBuildData } from '@overture-os/client';
 import type { RecordSummary } from '@overture-os/contracts';
+
+import { RECORD_KIND_ICON } from '../../composer-records';
 import { ArrivingArea } from '../../documents/arriving-area';
 import { lazyScreen } from '../../lazy-screen';
+import { useShellServices } from '../../lib/shell/shell-services';
 import {
   CompactCard,
   type CompactCardState,
   type OpenCard,
 } from '../chat/cards/compact-card';
-import { RECORD_KIND_ICON } from '../../composer-records';
 import { useLiveRecord } from '../library/record-label';
-import { useShellServices } from '../../lib/shell/shell-services';
-import type { AppBuildData } from '@overture-os/client';
 
 /**
  * The app renderer is its own chunk, loaded with the first app a page shows; the card reads the same without its preview.

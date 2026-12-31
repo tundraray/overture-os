@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { attachFiles } from './composer-uploads';
+
 import { createComposerSeed, NEW_THREAD_TARGET } from './composer-seed';
+import { attachFiles } from './composer-uploads';
 
 /** The upload is the network: it stays pending, so each tile stands as it was attached. */
 const uploadFile = () => new Promise<never>(() => {});
@@ -14,7 +15,7 @@ const fileOf = (name: string, size: number): File => {
   return file;
 };
 
-// AC-08.5, DC-5: a file over the limit does not stand and the refusals of one «attach» are one line; until the
+// a file over the limit does not stand and the refusals of one «attach» are one line; until the
 // user is read every file stands and the server's 413 decides. The limit's megabyte is 1 048 576 bytes, as the
 // server's (plan Notes, question 1).
 describe('attach checks each file against the limit', () => {

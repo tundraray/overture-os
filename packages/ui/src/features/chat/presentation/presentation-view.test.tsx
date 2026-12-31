@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { render, screen, within } from '../../../test-support';
+
 import { presentationSpec, reportSpec } from './presentation-spec';
 import { PresentationView, ReportView } from './presentation-view';
 import { ReportFence } from './report-fence';

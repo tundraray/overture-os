@@ -1,30 +1,32 @@
 'use client';
 
-import {
-  Button,
-  StateBadge,
-  formatQuota,
-  describeRefusal,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-} from '@overture-os/ui';
-import { useState, type ReactNode } from 'react';
 import { KeyRoundIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
+import { useState, type ReactNode } from 'react';
+
+import { isApiRequestError } from '@overture-os/client';
 import {
   AccessErrorCode,
   type Grant,
   type GrantEffect,
 } from '@overture-os/contracts';
+import {
+  Button,
+  DataTable,
+  describeRefusal,
+  formatQuota,
+  resourceTableState,
+  StateBadge,
+  type DataTableColumn,
+  type DataTableRow,
+} from '@overture-os/ui';
 
-import { useResource } from '@/hooks/use-resource';
 import { adminApi } from '@/features/admin/admin-api';
-import { isApiRequestError } from '@overture-os/client';
+import { useResource } from '@/hooks/use-resource';
+import { logger } from '@/lib/logger';
+
 import { GrantDialog, type GrantHolderRef } from './grant-dialog';
 import { QuotaDialog } from './quota-dialog';
-import { logger } from '@/lib/logger';
 
 const holderQuery = (
   holder: GrantHolderRef,
@@ -38,8 +40,7 @@ type RowState = {
 };
 
 /**
- * UXRD AD-04 and AD-06 "Models": the holder's model grants with GR-01 and "Change quota"; servers and tools
- * are given by levels (access-levels KD-6).
+ * Are given by levels.
  */
 export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   const t = useTranslations('admin.grants');
@@ -74,7 +75,7 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
       return { ...current, pending };
     });
 
-  /** UXRD Notes 9: "Remove" sends at once, with no confirmation; the same dialog gives the grant back. */
+  /** "Remove" sends at once, with no confirmation; the same dialog gives the grant back. */
   async function remove(grant: Grant): Promise<void> {
     setRowError(grant.id, null);
     setRowPending(grant.id, true);
@@ -123,7 +124,6 @@ export function GrantsSection({ holder }: { holder: GrantHolderRef }) {
   };
 
   const ready = grants.status === 'ready';
-  // UXRD MC-24, MC-38.
   const columns: readonly DataTableColumn[] = [
     { header: t('dialog.model') },
     { header: t('kind') },

@@ -1,8 +1,10 @@
 'use client';
 
-import { cn } from './utils';
-import { Button } from './button';
+import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
+import * as React from 'react';
+
 import { SheetHandle } from './bottom-sheet';
+import { Button } from './button';
 import {
   DIALOG_DESCRIPTION,
   DIALOG_FOOTER,
@@ -11,14 +13,13 @@ import {
   DIALOG_POPUP,
   DIALOG_TITLE,
 } from './dialog';
-import * as React from 'react';
-import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
+import { cn } from './utils';
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
 }
 
-/** A confirmation: 400 px and the deeper shadow of the modal level (chat-shell UXRD, DLG-01). */
+/** A confirmation: 400 px and the deeper shadow of the modal level. */
 function AlertDialogContent({
   className,
   children,

@@ -18,7 +18,7 @@ export type BuiltinToolValue = {
   title?: string | undefined;
 };
 
-/** Another catalogue phrase as a value: `Announcer` translates it first (a waiting card's title in feed-widgets MC-7). */
+/** Another catalogue phrase as a value: `Announcer` translates it first (a waiting card's title). */
 export type MessageValue = {
   message: AnnouncementKey;
   values?: TranslationValues;
@@ -29,7 +29,7 @@ export type AnnouncementValues = Record<
   TranslationValues[string] | BuiltinToolValue | MessageValue
 >;
 
-/** A phrase as data: `Announcer` translates it when it shows it, so it follows the interface language (KD-5). */
+/** A phrase as data: `Announcer` translates it when it shows it, so it follows the interface language. */
 export type Announcement = {
   key: AnnouncementKey;
   values?: AnnouncementValues;
@@ -41,8 +41,8 @@ export type QueuedAnnouncement = { seq: number; announcement: Announcement };
 export type AnnouncerState = {
   /**
    * The one live message of the shell's only polite live region: the phrases announced in the same task, each its own
-   * node, so phrases announced together are spoken in turn (agent-guidance UXRD, Accessibility). A later `announce`
-   * replaces the whole message; empty before the first `announce`.
+   * node, so phrases announced together are spoken in turn. A later `announce` replaces the whole message; empty before
+   * the first `announce`.
    */
   queue: readonly QueuedAnnouncement[];
   announce: (key: AnnouncementKey, values?: AnnouncementValues) => void;

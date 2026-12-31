@@ -1,17 +1,17 @@
 'use client';
 
-import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { cn } from './utils';
+import { XIcon } from 'lucide-react';
+import * as React from 'react';
 
-import { Button } from './button';
 import {
   SHEET_DIALOG_PADDING,
   SHEET_POPUP,
   SHEET_POSITIONER,
   SheetHandle,
 } from './bottom-sheet';
-import { XIcon } from 'lucide-react';
+import { Button } from './button';
+import { cn } from './utils';
 
 export const DialogCloseLabel = React.createContext('Close');
 

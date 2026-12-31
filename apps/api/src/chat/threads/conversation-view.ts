@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   type AgentConfirmation,
   type AgentHistoryEntry,
@@ -8,19 +10,19 @@ import {
   type ViewOperations,
 } from '@overture-os/agents';
 import {
-  AGENTS_BRIEF_CONFIRMATION,
   AgentMessageKindSchema,
+  AGENTS_BRIEF_CONFIRMATION,
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   CREATE_RECORD_TOOL,
   DELETE_RECORD_TOOL,
   EDIT_RECORD_TOOL,
   FileSummarySchema,
-  MentionSchema,
-  MessageContextSchema,
   HISTORY_PAGE_SIZE,
   IdSchema,
   LIBRARY_RECORD_CONFIRMATION,
+  MentionSchema,
+  MessageContextSchema,
   READ_RECORD_TOOL,
   ReasoningLevelSchema,
   type AgentNode,
@@ -40,13 +42,13 @@ import {
 } from '@overture-os/contracts';
 import type { ConversationRow, TrainingRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
-import { z } from 'zod';
+
 import { TEST_RUN_SUMMARY_TOOLS } from '../../training/test-run-summary';
 import type { TrainingService } from '../../training/training.service';
 
 /**
- * The views of `agents` and `runtime` as the chat API returns them (design-chat.md,
- * ConversationView, AgentNode, Confirmation; design-runtime.md): every `Date`
+ * The views of `agents` and `runtime` as the chat API returns them (* ConversationView, AgentNode, Confirmation):
+ * every `Date`
  * becomes an ISO string, and each result is a value of the `contracts` schema's type without a cast.
  * Pure functions; `ConversationsService` and the agent routes share them.
  */
@@ -145,7 +147,7 @@ function shownMessage<
 }
 
 /**
- * A history entry as stored (KD-4); a `model_answer` keeps its tool calls. The chip of a `task` or a
+ * A history entry as stored; a `model_answer` keeps its tool calls. The chip of a `task` or a
  * `user_message` and the `refusalDetail` of a `tool_result` pass as stored.
  */
 export function toHistoryEntry(entry: AgentHistoryEntry): HistoryEntry {
@@ -183,7 +185,7 @@ export const nextAfterSeqOf = (
   entries.length === HISTORY_PAGE_SIZE ? (entries.at(-1)?.seq ?? null) : null;
 
 /**
- * The window fields of a history view (live-feed KD-5): its entries, `hasOlder`, and `nextAfterSeq` of a read
+ * The window fields of a history view: its entries, `hasOlder`, and `nextAfterSeq` of a read
  * after `afterSeq` — `null` in a window read without it.
  */
 export function toWindowFields(
@@ -245,7 +247,7 @@ type ToolResultEntry = Extract<HistoryEntry, { kind: 'tool_result' }>;
 
 /**
  * The record of a successful root call and what the call did to it: a record tool names it in its
- * arguments; a create in the card the user approved (the id `review` chose, KD-3) — the root runs
+ * arguments; a create in the card the user approved (the id `review` chose) — the root runs
  * one call at a time, so it is the last approved `create_record` request resolved before the result; a
  * brief start — the tool being the one of the root's `agents.brief` requests — in the record of the last
  * deep agent the root started under the name it gave. `undefined` — the call is not about a record.
@@ -297,7 +299,7 @@ function focusTargetOf(
 }
 
 /**
- * The record in focus of a conversation (deep-agents KD-6): the last successful call of the root about a
+ * The record in focus of a conversation: the last successful call of the root about a
  * record — read, created, changed, deleted, or started by a brief — with the time it finished; `null`
  * while the chat has not touched a record. `entries` are the root's whole history, `confirmations` its
  * decision requests, `startedRuns` the root's children in creation order.
@@ -318,7 +320,7 @@ export function focusOf(
 }
 
 /**
- * The tools whose successful results `focusOf` reads (live-feed KD-6): the record tools and the tools of the root's
+ * The tools whose successful results `focusOf` reads: the record tools and the tools of the root's
  * `agents.brief` requests, which start a deep agent by its brief.
  */
 export function focusTools(confirmations: readonly Confirmation[]): string[] {
@@ -356,10 +358,12 @@ const {
 /**
  * Undelivered messages of an agent in queue order: the user's message, the parent's message, and
  * a child's end as a report with the child's description — a background script's title — and status. An
- * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a `retry` (turn-context KD-5), which
- * shows only as the turn running again; so is a `compact` (context-compaction KD-8), a command the history's row
- * shows done; so is a subagent's `child_waiting` (turn-context KD-6), which its
- * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows it. `confirmations` —
+ * `interrupt` is left out: it carries nothing to show, the agent's status already reads "Interrupted"; so is a
+ * `retry`, which
+ * shows only as the turn running again; so is a `compact`, a command the history's row
+ * shows done; so is a subagent's `child_waiting`, which its
+ * card shows; so is a followed conversation's `conversation_news`; so is the end of a question: the decision shows
+ * it. `confirmations` —
  * the tree's confirmations, whose ids are the question tasks. Any other kind throws: an agent's queue
  * holds only these eight.
  */
@@ -440,7 +444,7 @@ export async function shownPending(
 }
 
 /**
- * The summary of the test run `row` in a view (create-and-test design-trainer-dialog.md, KD-9): read from its trainer's
+ * The summary of the test run `row` in a view: read from its trainer's
  * successful calls, for the trainer's own page and for the chat that started it.
  */
 export async function testRunSummaryOf(

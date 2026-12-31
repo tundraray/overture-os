@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { testTranslator } from '../../test-support';
+
 import type { CheckLine } from './round-summary';
 import { checkText } from './round-text';
 

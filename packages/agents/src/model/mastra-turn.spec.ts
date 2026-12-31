@@ -3,18 +3,20 @@
 // argument schema of a built-in tool reaches the provider
 // request as the model must see it. Only the provider network (the global `fetch` the AI SDK calls) is
 // replaced; the Anthropic adapter, Mastra and the AI SDK are real.
+import { z } from 'zod';
+
 import {
   CreateRecordBodySchema,
   type ModelProviderKind,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
-import { toolDefinitionOf } from '../tools/tool-registry';
 import type { RequestTool } from '../session/history-entries';
+import { toolDefinitionOf } from '../tools/tool-registry';
+
 import {
+  createMastraTurnClient,
   type AgentTurnCall,
   type AgentTurnGeneration,
-  createMastraTurnClient,
   type ToolArgsPart,
 } from './mastra-turn';
 
@@ -352,7 +354,7 @@ function runTurn(
   };
 }
 
-describe('createMastraTurnClient streams a turn (KD-3)', () => {
+describe('createMastraTurnClient streams a turn', () => {
   it('hands the text parts to onText in order and collects the tool call and the usage from the stream', async () => {
     const run = runTurn([SEARCH_LOGS]);
     const generation = await run.result;
@@ -392,7 +394,7 @@ describe('createMastraTurnClient streams a turn (KD-3)', () => {
     ]);
   });
 
-  // FR-06, AC-06.1–06.2 (deferred-tools design-agents.md): an MCP tool not yet loaded is absent from the request,
+  // an MCP tool not yet loaded is absent from the request,
   // and the model's call of it must still reach the tool step instead of failing the turn.
   it('returns a call of a tool the request did not list, with its arguments', async () => {
     const run = runTurn([
@@ -564,7 +566,7 @@ describe('createMastraTurnClient gives every call an id of its own', () => {
   });
 });
 
-describe('createMastraTurnClient tool schemas on the wire (KD-6)', () => {
+describe('createMastraTurnClient tool schemas on the wire', () => {
   // A record's name once carried two patterns, which reached the model as an empty object instead of a string.
   it('a zod schema of a built-in tool reaches the provider as a JSON Schema object', async () => {
     const argsSchema = z.object({

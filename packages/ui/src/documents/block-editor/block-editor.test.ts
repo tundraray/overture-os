@@ -1,5 +1,6 @@
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { describe, expect, it } from 'vitest';
+
 import {
   addCopyAfter,
   moveUp,
@@ -7,8 +8,9 @@ import {
   removeNode,
   typeAfter,
 } from '../../testing';
-import { chooseBlock, moveBlock } from './block-edits';
+
 import type { BlockEditor } from './block-editor';
+import { chooseBlock, moveBlock } from './block-edits';
 
 const TABLE = `| Hour | Errors |
 |:--|--:|
@@ -64,14 +66,12 @@ const typing =
     typeAfter(view, after, typed);
 
 /** A document, one edit of it, and the Markdown it is saved as. */
-const cases: Array<
-  [
-    title: string,
-    source: string,
-    edit: (view: EditorView, editor: BlockEditor) => void,
-    saved: string,
-  ]
-> = [
+const cases: [
+  title: string,
+  source: string,
+  edit: (view: EditorView, editor: BlockEditor) => void,
+  saved: string,
+][] = [
   [
     'no edit: every character comes back',
     `Title\n===\n\n${TABLE}\n${LIST}\n${CHART}\n<div>\n<b>raw</b>\n</div>\n\n[a][x], $x_1$ and \\[y\\]\n\n[x]: https://a.test\n`,

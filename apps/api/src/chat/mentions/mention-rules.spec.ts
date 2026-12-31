@@ -1,5 +1,6 @@
-import type { AgentHistoryEntry } from '@overture-os/agents';
 import { describe, expect, it } from 'vitest';
+
+import type { AgentHistoryEntry } from '@overture-os/agents';
 
 import {
   conversationSnapshot,
@@ -10,7 +11,7 @@ import {
 const CUT_ENDING = `\n${SNAPSHOT_CUT_LINE}`;
 const CUT_ENDING_BYTES = Buffer.byteLength(CUT_ENDING, 'utf8');
 
-// KD-1, DC-1, DC-2, AC-01.6: where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut
+// where a snapshot lies — the entry up to 8 000 characters, a file past it, the file cut
 // at the limit in UTF-8 bytes on a character's edge with the cut line last.
 describe('snapshotPlacement', () => {
   it.each([
@@ -81,7 +82,6 @@ const message = (
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: null,
     files: [],
     mentions: [],
@@ -102,7 +102,7 @@ const answer = (seq: number, text: string): AgentHistoryEntry => ({
   },
 });
 
-// AC-01.2: a conversation's snapshot is the user's messages and the main agent's answers in order, under their
+// a conversation's snapshot is the user's messages and the main agent's answers in order, under their
 // authors; tool results, subagents' reports, parent messages and empty answers are left out.
 describe('conversationSnapshot', () => {
   it('keeps only messages and answers with text, in order', () => {

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import {
   AGENTS_ELICITATION_CONFIRMATION,
   FormSchema,
@@ -7,10 +9,9 @@ import {
   type Task,
   type TaskControl,
 } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import { AgentsError } from '../errors';
-import { isQuestion, isScript } from '../session/task-tree';
+import { isQuestion, isScript } from '../session';
+import { AgentsError } from '../shared';
 
 /** The part of a confirmation request (`ToolRunner.confirmationRequest`) the operations read. */
 export const ConfirmationPayloadSchema = z.object({
@@ -25,15 +26,15 @@ export const ConfirmationPayloadSchema = z.object({
   content: z.unknown(),
 });
 
-/** The input of a confirmation question task (`effects.ask`, data-model/design-runtime.md KD-3): the request. */
+/** The input of a confirmation question task: the request. */
 export const QuestionInputSchema = z.object({
   kind: z.string(),
   payload: ConfirmationPayloadSchema,
 });
 
 /**
- * The input of an MCP server's request for data, a question asked in the middle of the call's step (chat-forms KD-4,
- * Data Model): the request with its server, the form in `content`, the server's requested schema the answers are
+ * The input of an MCP server's request for data, a question asked in the middle of the call's step: the request with
+ * its server, the form in `content`, the server's requested schema the answers are
  * mapped back by, the server's message whole and its address from the registry.
  */
 export const ElicitationQuestionSchema = z.object({
@@ -74,7 +75,7 @@ export function agentNotFound(id: string): AgentsError {
 }
 
 /**
- * The owner's agent; `AGENT_NOT_FOUND` for a missing or another owner's one, for a question task (KD-3) and for a
+ * The owner's agent; `AGENT_NOT_FOUND` for a missing or another owner's one, for a question task and for a
  * background script.
  */
 export async function agentTask(

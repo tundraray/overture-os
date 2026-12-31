@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import { parseSettingsValue, type SettingsKey } from './settings';
 
-// R8, KD-3: the key's schema is the only border of a stored value; a value outside it is a failure, never a default.
 describe('a stored value that fails its key schema is a failure, not a default', () => {
   it.each<{ key: SettingsKey; value: unknown; valid: boolean }>([
     { key: 'library_settings', value: { defaultMaxTurns: 40 }, valid: true },

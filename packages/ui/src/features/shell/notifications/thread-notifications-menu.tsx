@@ -2,13 +2,15 @@
 
 import { BellIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
 import {
   ACCOUNT_PATH,
   NotificationLevelSchema,
   type NotificationLevel,
 } from '@overture-os/contracts';
+
 import {
-  MENU_ROW,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -16,11 +18,11 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
+  MENU_ROW,
 } from '../../../dropdown-menu';
-import { useMediaQuery } from '../../../use-media-query';
-import { NOTIFICATIONS_SECTION_ID } from '@overture-os/client';
 import type { NotificationPermissionState } from '../../../lib/shell/notifications';
 import { ShellLink } from '../../../shell-link';
+import { useMediaQuery } from '../../../use-media-query';
 
 /** What a row's submenu needs from the shell: the user's default, the browser's state and the two actions. */
 export type RowNotifications = {
@@ -29,24 +31,24 @@ export type RowNotifications = {
   permission: NotificationPermissionState;
   /** Asks the browser for its notifications. */
   onEnable: () => void;
-  /** Saves the level, `null` — as the default; the menu closes at once (KD-7). */
+  /** Saves the level, `null` — as the default; the menu closes at once. */
   onChoose: (level: NotificationLevel | null) => void;
 };
 
 /** The radio value of "Default": a radio item needs a value, the contract's is `null`. */
 const AS_DEFAULT = 'default';
 
-/** LF-06: the conversation is silent — its own `off`, or "Default" with the default `off`. */
+/** The conversation is silent — its own `off`, or "Default" with the default `off`. */
 export const isSilent = (
   level: NotificationLevel | null,
   defaultLevel: NotificationLevel | null,
 ): boolean => (level ?? defaultLevel) === 'off';
 
 /**
- * LF-05 of the live-feed UXRD: "Notifications" in a row's «⋯» menu, a radio group of four levels (MC-7) whose choice saves
- * and closes the menu, and under a line the item the browser's state calls for: "Turn on in browser" while not asked,
- * nothing once granted, MC-8 to the section LF-04 otherwise. From 640 px the submenu opens beside the menu, below it
- * above its item, so "Delete" under the item stays in view. The checked level is the row's, so after a failed save the old mark stays.
+ * "Notifications" in a row's «⋯» menu, a radio group of four levels whose choice saves and closes the menu, and under a
+ * line the item the browser's state calls for: "Turn on in browser" while not asked, nothing once granted, a link to
+ * the notifications section otherwise. From 640 px the submenu opens beside the menu, below it above its item, so
+ * "Delete" under the item stays in view. The checked level is the row's, so after a failed save the old mark stays.
  */
 export function ThreadNotificationsMenu({
   level,

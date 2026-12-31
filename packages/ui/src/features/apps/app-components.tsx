@@ -1,7 +1,15 @@
 'use client';
 
 import { useFormName, type ComponentRenderer } from '@openuidev/react-lang';
+
 import type { AppComponentProps } from '@overture-os/contracts';
+
+import {
+  Card,
+  LeafView,
+  type Leaf,
+} from '../chat/presentation/presentation-view';
+
 import { Block, InGroupContext, type BlockShape } from './app-block';
 import {
   AppButton,
@@ -15,11 +23,6 @@ import {
 import { useAppScreen } from './app-screen-context';
 import { FolderChanges } from './folder-changes';
 import { RecordRows } from './record-list';
-import {
-  Card,
-  LeafView,
-  type Leaf,
-} from '../chat/presentation/presentation-view';
 
 type Renderers = {
   [Name in keyof AppComponentProps]: ComponentRenderer<AppComponentProps[Name]>;
@@ -185,7 +188,7 @@ const RENDERERS: Renderers = {
     (props) => ({ kind: 'diagram', ...props }),
     'area',
   ),
-  TextField: TextField,
+  TextField,
   NumberField: ({ props: { label, value, ...settings } }) => (
     <NumberInput
       field={{

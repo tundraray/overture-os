@@ -1,9 +1,10 @@
 import {
-  FormSchema,
   FORM_FIELDS_TITLE_MAX_LENGTH,
+  FormSchema,
   type Form,
   type FormAnswers,
 } from '@overture-os/contracts';
+
 import { clipped, optionLabel } from '../event-text';
 
 export type Question = {

@@ -1,25 +1,27 @@
-import {
-  SIDEBAR_DEFAULT_WIDTH,
-  TooltipProvider,
-  ShellActionsContext,
-  type ShellActions,
-  ShellServicesContext,
-  type ShellServices,
-  UserMenu,
-} from '@overture-os/ui';
-import { render, screen, waitFor, within } from '@/test/render';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import type { McpConnection } from '@overture-os/contracts';
+import { currentUser } from '@overture-os/contracts/testing';
+import {
+  ShellActionsContext,
+  ShellServicesContext,
+  SIDEBAR_DEFAULT_WIDTH,
+  TooltipProvider,
+  UserMenu,
+  type ShellActions,
+  type ShellServices,
+} from '@overture-os/ui';
+
 import { ThemeProvider } from '@/components/theme-provider';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { currentUser } from '@overture-os/contracts/testing';
-
+import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 import { createTestLiveSource } from '@/test/live-source';
 import { server } from '@/test/msw-server';
+import { render, screen, waitFor, within } from '@/test/render';
+
 import { WebAppPlatform } from './web-app-platform';
-import { createWebShellServices } from '@/features/shell/create-web-shell-services';
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -98,7 +100,7 @@ const JIRA: McpConnection = {
   mode: 'oauth',
   status: 'connected',
   expiresAt: null,
-  schedules: [],
+  tasks: [],
 };
 const LINEAR: McpConnection = {
   server: 'linear',
@@ -106,7 +108,7 @@ const LINEAR: McpConnection = {
   mode: 'oauth',
   status: 'ended',
   endedAt: '2026-12-22T14:32:00.000Z',
-  schedules: [],
+  tasks: [],
 };
 
 afterEach(() => {
@@ -115,7 +117,7 @@ afterEach(() => {
   document.documentElement.style.colorScheme = '';
 });
 
-describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
+describe('UserMenu — the signed-in user', () => {
   it("menu shows the user's name and email, «My access» and «Sign out», no dev-mode caption; «Sign out» signs out and opens the login page", async () => {
     const steps: string[] = [];
     server.use(
@@ -137,7 +139,6 @@ describe('UserMenu — the signed-in user (UM-01, AC-01.2, MC-6)', () => {
     expect(
       within(menu).getByRole('menuitem', { name: 'My access' }),
     ).toHaveAttribute('href', '/account');
-    // Theming TP-02, KD-5: the line names the current theme and leads to its section, not just the page.
     expect(
       within(menu).getByRole('menuitem', { name: 'Theme: Graphite' }),
     ).toHaveAttribute('href', '/account#theme');

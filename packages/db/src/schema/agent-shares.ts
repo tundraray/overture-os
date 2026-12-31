@@ -1,4 +1,3 @@
-import { type ItemLevel, ItemLevelSchema } from '@overture-os/contracts';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -9,8 +8,11 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { app } from './app';
+
+import { ItemLevelSchema, type ItemLevel } from '@overture-os/contracts';
+
 import { agents } from './agents';
+import { app } from './app';
 import { documents } from './documents';
 import { files } from './files';
 import { createdAt, isOneOf, literal } from './helpers';

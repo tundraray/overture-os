@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import type {
   AddCommentBody,
   DocumentComment,
@@ -8,24 +9,26 @@ import type {
 } from '@overture-os/contracts';
 import {
   Db,
-  type DocumentCommentRow,
   DocumentCommentsRepository,
+  type DocumentCommentRow,
 } from '@overture-os/db';
+
 import { httpError } from '../../common/api-error';
 import { personName } from '../../common/person-name';
 import {
-  type DocumentItem,
   ItemAccess,
   liveThreadId,
+  type DocumentItem,
 } from '../../space/item-access';
 import { ConversationsService } from '../threads/conversations.service';
+
 import { commentMessage } from './comment-message';
 import {
-  type CommentRow,
-  type CommentViewer,
   isComment,
   mayDelete,
   toDocumentComments,
+  type CommentRow,
+  type CommentViewer,
 } from './comment-view';
 import { DocumentsService } from './documents.service';
 

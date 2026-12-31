@@ -3,12 +3,12 @@
 // the `script` of the `start` frame as JSON; the entry answers one `done` frame whose value is a
 // `ProbeOutcome` as JSON. Run under the production flags, so it imports only `node:` built-ins and the
 // executor-side modules of the package.
+import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import dns from 'node:dns';
 import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
 import { Worker } from 'node:worker_threads';
 import { prepareProcess } from '#executor/prepare-process';
 import { createFrameDecoder, encodeFrame } from '#executor/protocol';

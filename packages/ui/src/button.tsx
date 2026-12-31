@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
+
 import { cn } from './utils';
 
 // Heights 36, 32 and 28 px grow to 40 and 36 px under a finger (design system, Spacing & Density).

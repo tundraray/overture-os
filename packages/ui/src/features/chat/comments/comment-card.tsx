@@ -1,23 +1,28 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LoaderCircle, MoreHorizontalIcon, Unlink } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import type { CommentReply, DocumentComment } from '@overture-os/contracts';
+
+import {
+  threadPath,
+  type CommentReply,
+  type DocumentComment,
+} from '@overture-os/contracts';
 
 import { Button } from '../../../button';
-import { cn } from '../../../utils';
+import { ConfirmDialog } from '../../../confirm-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../../dropdown-menu';
+import { FormError } from '../../../form-feedback';
 import { formatListTime } from '../../../formats';
 import { ShellLink } from '../../../shell-link';
-import { ConfirmDialog } from '../../../confirm-dialog';
-import { FormError } from '../../../form-feedback';
+import { cn } from '../../../utils';
+
 import { CommentForm } from './comment-form';
 import type { Comments } from './use-comments';
 

@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AgentsRepository,
@@ -11,27 +13,25 @@ import {
   TrainingsRepository,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import type { AccessGate } from '../access-gate';
+import { History } from '../session';
 import {
   ACCESS_GATE,
   AGENTS_LOGGER,
   MASK_SECRETS,
   RECORD_LIBRARY,
-} from '../agents.tokens';
-import { History } from '../session/history';
-import type { RecordLibrary } from '../start/record-library';
-import { RunCodeTool } from '../tools/run-code/run-code';
-import type { AgentTool } from '../tools/tool';
-import { ToolRegistry } from '../tools/tool-registry';
+  type AccessGate,
+} from '../shared';
+import type { RecordLibrary } from '../start';
+import { RunCodeTool, ToolRegistry, type AgentTool } from '../tools';
+
 import { createProposeVersionTool } from './propose-version';
 import { createRetrainTool } from './retrain';
 import { createTrainerTools } from './trainer-tools';
 import { createTryScriptTool } from './try-script';
 
 /**
- * The trainer's own tools (design-training.md KD-1; design-test-run.md): its training tools, `propose_version`,
+ * The trainer's own tools: its training tools, `propose_version`,
  * `retrain`, `try_script` and `test_results` of its test-run mode. Built once; `Trainer` gives them as its kind's own
  * tools (`BaseAgent.kindOwnTools`), its declaration picks those of its mode.
  */

@@ -1,4 +1,5 @@
 import type { Logger } from '@overture-os/common';
+
 import type { CancelTimer, Clock } from '../clock';
 
 /** Backoff of a loop doubles from `RUNTIME_POLL_MS` up to 16 × `RUNTIME_POLL_MS`. */

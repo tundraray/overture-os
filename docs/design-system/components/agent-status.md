@@ -123,7 +123,7 @@
 - [docs/features/self-learning/uxrd.md](../../features/self-learning/uxrd.md) — статус обучения на карточке и в результате (SL-01, TR-02).
 - [docs/features/improvements/uxrd.md](../../features/improvements/uxrd.md) — состояния беседы в списке бесед (IM-09), статус агента в дереве сабагентов (IM-11).
 - [docs/features/agent-guidance/uxrd.md](../../features/agent-guidance/uxrd.md) — одна метка «Ждёт вас», пока агент ждёт решения или ответа на карточку вопроса (KD-4).
-- [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — состояние бесед в списке трекера (TT-03) и в беседах задачи (TT-08); статусы шага плана (TT-11).
+- [docs/features/task-tracker/uxrd.md](../../features/task-tracker/uxrd.md) — точка «Новый ответ» у задачи (TT-03), состояние чата у последнего запуска (TT-24), статусы шага плана (TT-11).
 - [docs/features/turn-context/uxrd.md](../../features/turn-context/uxrd.md) — вид «В очереди» в ответе главного агента, в дереве сабагентов и блоке сабагентов (TC-05).
 - [docs/features/attention-push/uxrd.md](../../features/attention-push/uxrd.md) — состояние беседы в строке экрана «Уведомления» (AP-10).
 - [docs/features/history-organisation/uxrd.md](../../features/history-organisation/uxrd.md) — «Ждёт вас» у получателя сообщения, вариант «Метка» (HO-18).

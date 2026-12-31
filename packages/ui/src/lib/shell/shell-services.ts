@@ -1,36 +1,39 @@
 'use client';
 
-import { createContext, useContext } from 'react';
 import type { AuiConfig } from '@assistant-ui/react';
+import { createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 import type { StoreApi } from 'zustand/vanilla';
-import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
+
 import type {
   AccessState,
   AwaitingCountStore,
-  SearchStore,
-  PanelStore,
-  ThreadsApiClient,
+  ComposerSeed,
+  createThreadListAdapter,
+  CurrentUserStore,
+  FeedStore,
+  FeedTargetStore,
+  ListIndex,
   LiveStore,
   LiveTarget,
   McpConnectionsStore,
   NotificationCentreStore,
-  CurrentUserStore,
-  FeedStore,
-  ListIndex,
-  FeedTargetStore,
-  createThreadListAdapter,
+  PanelStore,
   PlacesStore,
-  SpendStore,
-  ComposerSeed,
+  SearchStore,
   ShellStatusState,
   ShellStatusStore,
+  SpendStore,
+  ThreadsApiClient,
 } from '@overture-os/client';
-import type { NotificationsStore } from './notifications';
+import type { MyModels, Project, RecordSummary } from '@overture-os/contracts';
+
+import type { AnnouncerStore } from '../../announcer-store';
 import type { EditDrafts } from '../../documents/edit-drafts';
 import type { LeaveGuard } from '../../documents/leave-guard';
-import type { AnnouncerStore } from '../../announcer-store';
+
+import type { NotificationsStore } from './notifications';
 import type { ShellSlots } from './shell-slots';
 
 export type HandoffState = { page: string | null };
@@ -66,8 +69,9 @@ export type ShellServices = {
   status: ShellStatusStore;
   live: LiveStore;
   /**
-   * The second stream (feed-widgets design-beside.md, KD-3): it watches the beside conversation or the sub-agent whose
-   * tab's body is on screen and brings only its answer's text parts and `ready`; changes and attention come by `live` alone. Its own
+   * The second stream: it watches the beside conversation or the sub-agent whose
+   * tab's body is on screen and brings only its answer's text parts and `ready`; changes and attention come by `live`
+   * alone. Its own
    * announcer, which no live region reads, keeps «Connection lost» to one announcement.
    */
   besideLive: LiveStore;
@@ -75,49 +79,49 @@ export type ShellServices = {
   feeds: ThreadFeeds;
   /** The signed-in user, read once per shell mount by the user block. */
   currentUser: CurrentUserStore;
-  /** Browser notification permission and the offer LF-03 (live-feed KD-5). */
+  /** Browser notification permission and the notifications offer. */
   notifications: NotificationsStore;
-  /** Decisions waiting for the user (attention-push KD-4); created on first read, followed by `AttentionIcon`. */
+  /** Decisions waiting for the user; created on first read, followed by `AttentionIcon`. */
   readonly awaitingCount: AwaitingCountStore;
   /**
-   * The notification centre's rows and counts for the bell and its screen (attention-push KD-4); created on first read,
+   * The notification centre's rows and counts for the bell and its screen; created on first read,
    * followed by `NotificationCentreWatch`.
    */
   readonly notificationCentre: NotificationCentreStore;
-  /** Live data of library records (KD-2); created on first read, so a visit without records reads nothing. */
+  /** Live data of library records; created on first read, so a visit without records reads nothing. */
   readonly libraryIndex: ListIndex<RecordSummary>;
   /** The projects the user sees, by name; created on first read, read again each time the live stream opens. */
   readonly projects: ListIndex<Project>;
-  /** The conversation search (conversation-search KD-7); created on first read, outlives navigation and the drawer. */
+  /** The conversation search; created on first read, outlives navigation and the drawer. */
   readonly search: SearchStore;
-  /** The archive screen's search, only in the archive (history-organisation KD-5); created on first read. */
+  /** The archive screen's search, only in the archive; created on first read. */
   readonly archiveSearch: SearchStore;
-  /** The command palette's search of conversations, archived ones included (KD-5); created on first read. */
+  /** The command palette's search of conversations, archived ones included; created on first read. */
   readonly paletteSearch: SearchStore;
-  /** The find bar's search of the open conversation (chat-elements KD-5); scoped while the bar is open; created on first read. */
+  /** The find bar's search of the open conversation; scoped while the bar is open; created on first read. */
   readonly conversationFind: SearchStore;
-  /** The place a feed scrolls to and marks: search, a message link and the outline set it (history-organisation KD-3). */
+  /** The place a feed scrolls to and marks: search, a message link and the outline set it. */
   feedTargets: FeedTargetStore;
-  /** Chip and template text carried to a conversation's composer (KD-5), and each field saved (composer-context KD-1). */
+  /** Chip and template text carried to a conversation's composer, and each field saved. */
   composerSeed: ComposerSeed;
   /**
-   * The editor page of a record just created (design-web.md, KD-6): the create answers on the «new» address, and
+   * The editor page of a record just created: the create answers on the «new» address, and
    * the record's own address mounts a new editor, which opens "Saved".
    */
   createdHandoff: Handoff;
   /** The user's MCP connections: the user menu's count, "My access" and the feed's connect calls read them. */
   mcpConnections: McpConnectionsStore;
-  /** SP-01: the month's spend, read once per shell. */
+  /** The month's spend, read once per shell. */
   spend: SpendStore;
   /** The user's models for the quota lines of a feed, one read shared while in flight. */
   feedModels: () => Promise<MyModels>;
-  /** Unsaved changes on screen, asked about before every navigation (KD-4). */
+  /** Unsaved changes on screen, asked about before every navigation. */
   leaveGuard: LeaveGuard;
-  /** Unsaved edits of documents by their panel tab's key, held in `leaveGuard` while changed (document-coediting KD-1). */
+  /** Unsaved edits of documents by their panel tab's key, held in `leaveGuard` while changed. */
   editDrafts: EditDrafts;
-  /** The panel's tabs of the conversation on screen, saved per conversation (feed-widgets KD-2, KD-3). */
+  /** The panel's tabs of the conversation on screen, saved per conversation. */
   panel: PanelStore;
-  /** The pinned ones and the sections of the conversation list, and their actions (history-organisation KD-1). */
+  /** The pinned ones and the sections of the conversation list, and their actions. */
   places: PlacesStore;
   listAdapter: ReturnType<typeof createThreadListAdapter>;
   /** The scopes every feed's assistant-ui runtime takes: the views of tool calls (`FeedRuntimeProvider`). */

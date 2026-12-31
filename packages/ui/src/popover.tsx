@@ -1,8 +1,9 @@
 'use client';
 
-import { useIsMobile } from './sidebar';
-import { cn } from './utils';
-import { Button } from './button';
+import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
+import { useId, type ReactElement, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
 import {
   SHEET_BACKDROP,
   SHEET_DIALOG_PADDING,
@@ -10,9 +11,9 @@ import {
   SHEET_POSITIONER,
   SheetHandle,
 } from './bottom-sheet';
-import { useId, type ReactElement, type ReactNode } from 'react';
-import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
-import { useTranslations } from 'use-intl';
+import { Button } from './button';
+import { useIsMobile } from './sidebar';
+import { cn } from './utils';
 
 /** In the bottom sheet the popover is modal, like a menu and a dialog: focus stays in it, the page does not scroll. */
 function Popover<Payload = unknown>({

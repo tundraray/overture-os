@@ -4,13 +4,15 @@ import {
   type BeforeApplicationShutdown,
   type MessageEvent,
 } from '@nestjs/common';
+import { Observable, type Subscriber } from 'rxjs';
+
 import type { DesktopAddress } from '@overture-os/agents';
 import type {
   DesktopCommand,
   DesktopCommandResult,
   DesktopEvent,
 } from '@overture-os/contracts';
-import { Observable, type Subscriber } from 'rxjs';
+
 import { httpError } from '../common/api-error';
 
 /** How often a channel gets a `ping`: the desktop app closes one that stays silent. */

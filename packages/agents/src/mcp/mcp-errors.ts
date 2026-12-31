@@ -10,7 +10,7 @@ import {
 export type McpRefusalCode = McpErrorCode | 'VALIDATION_FAILED';
 
 /**
- * An expected refusal of a registry or connection operation (design-mcp-connect.md, Error handling); the
+ * An expected refusal of a registry or connection operation (Error handling); the
  * controller maps `code` to its status and passes `reason` of a failed server check to the body.
  */
 export class McpError extends Error {

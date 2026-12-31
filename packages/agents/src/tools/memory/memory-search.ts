@@ -1,4 +1,7 @@
-import { type Logger, rememberSecret } from '@overture-os/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { z } from 'zod';
+
+import { rememberSecret, type Logger } from '@overture-os/common';
 import {
   parseSettingsValue,
   SEARCH_MEMORY_TOOL,
@@ -7,19 +10,18 @@ import {
 import {
   MemoriesRepository,
   MemoryVectorsRepository,
-  type SearchableMemoryRow,
   SettingsRepository,
+  type SearchableMemoryRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
-import { z } from 'zod';
 
-import { MASK_SECRETS } from '../../agents.tokens';
 import {
   AgentsEmbeddings,
   EMBEDDING_BATCH_SIZE,
   type EmbedRequest,
-} from '../../model/embeddings/embeddings';
+} from '../../model';
+import { MASK_SECRETS } from '../../shared';
 import { done, type MemoryTarget, type OutsideAgentTool } from '../tool';
+
 import { indexLine, NO_MEMORY, visibleMemories } from './memory-tools';
 import { QdrantError, QdrantVectors } from './qdrant-vectors';
 import type { VectorOperation, VectorStore } from './vector-store';
@@ -90,7 +92,7 @@ interface SearchStore {
 }
 
 /**
- * Memory search by meaning (derived-vector-index.md). Postgres decides what a run may get: the search reads the
+ * Memory search by meaning. Postgres decides what a run may get: the search reads the
  * records visible to the run and works with their ids only, so an id the vector store names outside that set never
  * reaches the model. A record's vector is derived data, computed here when the store has none for the record's
  * current version on the search's model, and saved at once, outside the step's commit. The vectors are kept in the

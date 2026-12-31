@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type MouseEvent,
 } from 'react';
+
 import { linkProps, type LinkPolicy } from './markdown-policy';
 
 type SafeLink = Exclude<LinkPolicy, { kind: 'unsafe' }>;
@@ -16,7 +17,7 @@ export const AnswerLinkContext = createContext<LinkOpener | null>(null);
 
 /** The element a fragment names: by the id as written, as footnotes have it, or by the decoded one. */
 function fragmentTarget(body: Element, id: string): Element | null {
-  const byId = (value: string) => body.querySelector('#' + CSS.escape(value));
+  const byId = (value: string) => body.querySelector(`#${CSS.escape(value)}`);
   const written = byId(id);
   if (written) return written;
   try {

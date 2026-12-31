@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
+
+import { threadRefusal } from '@overture-os/client';
 import {
   formFields,
   type Form,
   type FormViolationKind,
 } from '@overture-os/contracts';
-import { threadRefusal } from '@overture-os/client';
+
 import { stepIds, type StepViolation } from './form-draft';
 import type { StepPlace } from './form-steps';
 

@@ -12,12 +12,13 @@ import type {
   ToolResultsRepository,
 } from '@overture-os/db';
 
-import type { AgentsConfig } from '../../config';
 import type { ConversationFiles } from '../../files/conversation-files';
-import type { CallRecords } from '../../session/call-records';
+import type { AgentsConfig } from '../../shared/config';
+import type { CallRecords } from '../call-records';
 import type { CodeCalls } from '../code-call';
 import type { OutsideAgentTool, OutsideToolInput, ToolCaller } from '../tool';
 import type { McpSessionTool, ToolRegistry } from '../tool-registry';
+
 import { BackgroundRuns } from './background-runs';
 import { confirmedCallsOf, outcomeOfRun, RunCodeTool } from './run-code';
 import { runTexts } from './run-texts';
@@ -42,7 +43,6 @@ function failed(
   return { status: 'failed', reason, text, line, output: 'printed' };
 }
 
-// DC-2, DC-13, «Error handling»: what the model gets for each value and each failure of a run.
 describe("a run outcome becomes the model's outcome", () => {
   it.each([
     [
@@ -119,7 +119,7 @@ describe("a run outcome becomes the model's outcome", () => {
   );
 });
 
-// DC-16, KD-10: a confirmed write run calls only the tools of the decided request's list.
+// a confirmed write run calls only the tools of the decided request's list.
 describe('a confirmed write run takes its tools only from the decided request', () => {
   it.each([
     [

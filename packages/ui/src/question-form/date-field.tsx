@@ -1,21 +1,23 @@
 'use client';
 
-import { Button } from '../button';
-import { Input } from '../input';
-import { cn } from '../utils';
-import { Popover, PopoverContent } from '../popover';
-import { SELECT_TRIGGER } from '../select';
-import { useState, type KeyboardEvent } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import { CalendarDaysIcon } from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
 import { ru } from 'react-day-picker/locale';
-import type { FormField } from '@overture-os/contracts';
-import { Calendar } from '../calendar';
+import { useFormatter, useLocale, useTranslations } from 'use-intl';
 
+import type { FormField } from '@overture-os/contracts';
+
+import { Button } from '../button';
+import { Calendar } from '../calendar';
 import { localDate } from '../formats';
+import { Input } from '../input';
+import { Popover, PopoverContent } from '../popover';
+import { SELECT_TRIGGER } from '../select';
+import { cn } from '../utils';
+
 import { formatFormDate } from './answer-text';
-import { FIELD_SURFACE, type FieldInputProps } from './form-fields';
+import { FIELD_SURFACE, type FieldInputProps } from './field-input';
 
 type DateFormField = Extract<FormField, { kind: 'date' }>;
 

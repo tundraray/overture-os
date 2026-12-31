@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import { LOGGER, type Logger } from '@overture-os/common';
 import type {
   AdminUserDetail,
@@ -10,18 +11,20 @@ import type {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
+  IdentityRolesRepository,
   type AccessGrantRow,
   type IdentityRoleRow,
-  IdentityRolesRepository,
   type NewAccessGrantRow,
   type RoleSummaryRow,
-  Db,
 } from '@overture-os/db';
+
 import { AuditLog } from '../../audit/audit-log';
+import { httpError } from '../../common/api-error';
 import { isUuid } from '../../common/is-uuid';
 import { takenField } from '../identity-fields';
+
 import { roleRefs, UsersService } from './users.service';
-import { httpError } from '../../common/api-error';
 
 /** The role fields an audit entry keeps in `before`/`after`. */
 const roleState = (
@@ -37,7 +40,7 @@ const roleState = (
   managePlugins: role.managePlugins,
 });
 
-/** The role as the panel lists it: "All users" has no member count, its membership is implicit (KD-5). */
+/** The role as the panel lists it: "All users" has no member count, its membership is implicit. */
 function toRoleSummary(row: RoleSummaryRow): RoleSummary {
   return {
     ...row,
@@ -45,7 +48,7 @@ function toRoleSummary(row: RoleSummaryRow): RoleSummary {
   };
 }
 
-/** The template's grant as the copy's own: same effect, target and quota, held by the new role (AC-37.8). */
+/** The template's grant as the copy's own: same effect, target and quota, held by the new role. */
 function copiedGrant(grant: AccessGrantRow, roleId: string): NewAccessGrantRow {
   return {
     roleId,
@@ -66,10 +69,10 @@ function roleNameTaken(error: unknown): never {
 }
 
 /**
- * Roles and their assignment, only by an administrator (FR-06, AC-06.1). The built-in
+ * Roles and their assignment, only by an administrator. The built-in
  * "Super administrator" cannot be deleted, renamed or lose the admin, a training or the plugin right; "All users"
- * cannot be renamed, deleted, given the admin, a training or the plugin right, assigned or taken: 409 BUILTIN_ROLE (KD-6,
- * DC-15; training KD-8; access-levels KD-5, AC-38.2). Every change writes `admin_change` with before and after.
+ * cannot be renamed, deleted, given the admin, a training or the plugin right, assigned or taken: 409 BUILTIN_ROLE.
+ * Every change writes `admin_change` with before and after.
  */
 @Injectable()
 export class RolesService {
@@ -98,7 +101,7 @@ export class RolesService {
   /**
    * A role without the admin right and without users; with `copyFrom` it gets a copy of every grant of the
    * template — server levels with their marks, model grants with quotas — in the same transaction as the role and
-   * its audit (AC-37.8). 409 ROLE_NAME_TAKEN; 404 ROLE_NOT_FOUND and 409 BUILTIN_ROLE for the template.
+   * its audit. 409 ROLE_NAME_TAKEN; 404 ROLE_NOT_FOUND and 409 BUILTIN_ROLE for the template.
    */
   async create(actorId: string, body: CreateRoleBody): Promise<RoleSummary> {
     const startedAt = Date.now();

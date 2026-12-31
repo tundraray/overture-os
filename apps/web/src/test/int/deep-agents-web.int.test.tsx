@@ -1,42 +1,27 @@
-// deep-agents / web - integration tests (Vitest + RTL + MSW 2, jsdom)
-// Design Doc: docs/features/deep-agents/design-agent-types.md (v1.3), Test Strategy UC-10 (the task list and the record
-//   card in the library), §KD-6 and §C3 web (the panel, the tab «Plan», the «Record» card); UXRD: docs/features/deep-agents/uxrd.md
-//   DA-04, DA-05, DA-11, DA-12, DA-13, MC-9–MC-14, MC-24, MC-25; design-task-list.md KD-5 (the tab «Plan» shows the conversation's list).
-// Budget Used: WEB-1 and WEB-2 of the part (work plan phases 9 and 8); improvements design-web.md UC-8 (the tree of the conversation's agents).
-// Test Type: Integration.
-//
-// Harness (src/test/, same as agent-platform-web.int.test.tsx and self-learning-web.int.test.tsx): `renderWithRuntime({ pathname })`
-//   mounts ChatRuntimeProvider + ChatShell + Toaster with mocked next/navigation; MSW server from '@/test/msw-server'
-//   (`onUnhandledRequest: 'error'`); fixtures of '@/test/fixtures', built to pass the schemas of `packages/contracts`.
-// Mock boundary: network (MSW), next/navigation, the event source of LiveStore. Real: the shell, LiveStore, FeedStore, to-feed,
-//   `changedFields`, RecordCard, DefinitionView, RecordPage, DeepAgentCard, SessionTaskList and AgentTab. Do NOT mock
-//   any of them.
-//
-// Server-side proofs are NOT repeated here: the save's version check and the refusal's path and rule are the API tests of the part
-//   (apps/api/test/deep-agents-agent-types.int.e2e-spec.ts). Every server answer below is scripted; the test proves what the browser shows.
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
 
 import {
   type ConversationView,
   type LibraryChoices,
   type Subagent,
 } from '@overture-os/contracts';
-import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
 import {
+  agentNode,
   agentPageView,
+  confirmation,
+  conversationView,
+  deepAgentContent,
+  fixtureId,
   fixtureTime,
   historyEntry,
-  conversationView,
-  threadSummary,
-  confirmation,
-  fixtureId,
-  agentNode,
   recordConfirmation,
   threadList,
-  deepAgentContent,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import {
   deepAgentOrigin,
   deepAgentRunView,
@@ -92,15 +77,7 @@ function subagentRow(list: HTMLElement, name: string): HTMLElement {
 }
 
 describe('deep-agents / web - integration (jsdom + MSW)', () => {
-  // AC: AC-29.1 "A deep agent in the library opens as a read-only card" (UXRD DA-13)
-  // Behavior: Anna opens her deep agent with two subagents, «Writer» writing the answer -> the card shows the team with «writes the answer»
-  //   on «Writer» and «Who writes the answer — Writer», and not one field to type into.
-  // Catches: a deep agent opened by an editor form again (KD-1: the chat changes it, not a form), or a card that loses the team or its final
-  //   subagent - no unit test sees the record page's choice of the card.
-  // @category: core-functionality
-  // @dependency: RecordPage, DeepAgentCard, DefinitionView, MSW, next/navigation mock
-  // @complexity: low
-  it('WEB-2 (a): the deep agent card shows the team with its final subagent and offers no field to edit', async () => {
+  it('the deep agent card shows the team with its final subagent and offers no field to edit', async () => {
     // Arrange: Anna's deep agent «Payment error review» with «Analyst» and «Writer», «Writer» writes the answer
     const record = recordDetail({
       id: DEEP_AGENT_ID,
@@ -133,7 +110,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     renderWithRuntime({ pathname: `/library/${DEEP_AGENT_ID}` });
     const team = await screen.findByRole('list', { name: TEAM_LIST });
 
-    // Assert (AC-29.1): the team with its final subagent; nothing on the page can be typed into
+    // Assert: the team with its final subagent; nothing on the page can be typed into
     expect(within(team).getAllByRole('listitem')).toHaveLength(2);
     expect(
       within(subagentRow(team, 'Writer')).getByText('writes the answer'),
@@ -150,17 +127,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     }
   });
 
-  // AC: AC-06.1 "The chat edits a record only through a confirmation card" (view); AC-06.4 (refusal view, KD-4); PRD Risks «A weak model sends
-  //   an incomplete record» (UXRD DA-11, MC-24)
-  // Behavior: the chat proposes an edit of «Payment error review»: «Analyst» gets a new instruction, «Collector» is left out and «Writer»
-  //   comes in -> the card «Change “Payment error review”» marks «Analyst» «changed», «Writer» «new», says «Removed: Collector» and
-  //   marks nothing else.
-  // Catches: an omitted subagent the card does not name (the person would approve a team that silently lost a member), and a mark on
-  //   what did not change.
-  // @category: core-functionality
-  // @dependency: to-feed, RecordCard, DefinitionView, changedFields, FeedStore, LiveStore, MSW, next/navigation mock
-  // @complexity: medium
-  it('WEB-2 (b): the edit card marks changed, new and removed subagents', async () => {
+  it('the edit card marks changed, new and removed subagents', async () => {
     // Arrange: the open card of the chat's `edit_record`
     const description = 'Looks for the causes of payment errors';
     const previous = {
@@ -262,7 +229,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     });
     const team = within(edit).getByRole('list', { name: TEAM_LIST });
 
-    // Assert 1 (DA-11, MC-24): the changed, the new and the removed subagent are named; nothing else is marked
+    // Assert 1: the changed, the new and the removed subagent are named; nothing else is marked
     expect(
       within(subagentRow(team, 'Analyst')).getByText('changed'),
     ).toBeInTheDocument();
@@ -281,7 +248,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
   // @category: core-functionality
   // @dependency: Thread, FeedTray, ConversationAgents, orderAgents, FeedStore, PanelStore, MSW, next/navigation mock
   // @complexity: low
-  it('UC-8: the tree shows the waiting deep agent first with its subagent under it, and choosing it opens its chat', async () => {
+  it('the tree shows the waiting deep agent first with its subagent under it, and choosing it opens its chat', async () => {
     // Arrange: a working agent and a deep agent with a waiting subagent and its open decision
     const thread = threadSummary({ id: 'a', title: 'Payment errors' });
     const view: ConversationView = conversationView({
@@ -402,17 +369,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     ).toHaveAttribute('aria-selected', 'true');
   });
 
-  // AC: AC-04.1 "The user sees the deep agent's plan on its page" (view); AC-23.3 "The user sees the deep agent's delegations"
-  //   (view); UXRD DA-04, DA-09, MC-10, MC-11
-  // Behavior: Anna chooses «Plan» in the deep agent's tab of the panel -> its tasks with their statuses
-  //   in place of the feed, the composer under it, and under the tasks «Delegations · 3» with the summary: «Plan» done with the start of
-  //   its answer, «Collection» failed with its reason, «Collection» running on task 1 - each row opens its subagent's chat as a tab of the conversation's panel.
-  // Catches: a «Plan» that drops the composer, a delegation row
-  //   without its status, subagent, chat or task label, and a tab count that adds the delegations to the tasks.
-  // @category: core-functionality
-  // @dependency: PanelTabs, AgentTab, SessionTaskList, Thread, MSW, next/navigation mock
-  // @complexity: medium
-  it('WEB-1 (d): «Plan» in the tab of the deep agent shows the tasks and the delegations', async () => {
+  it('«Plan» in the tab of the deep agent shows the tasks and the delegations', async () => {
     // Arrange: a conversation with the deep agent's tab open, a list of two tasks and three delegations
     const thread = threadSummary({ id: 'a', title: 'Payment errors' });
     const page = agentPageView({
@@ -489,7 +446,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     const tasksTab = await within(tab).findByRole('tab', { name: 'Plan · 2' });
     await user.click(tasksTab);
 
-    // Assert 1 (AC-04.1, DA-04): «Plan · 2» chosen - the count is the tasks only -, the tasks with their statuses, the composer stays
+    // Assert 1: «Plan · 2» chosen - the count is the tasks only -, the tasks with their statuses, the composer stays
     expect(tasksTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'Work log' })).toHaveAttribute(
       'aria-selected',
@@ -501,7 +458,7 @@ describe('deep-agents / web - integration (jsdom + MSW)', () => {
     ]);
     expect(within(tab).getByRole('textbox')).toBeInTheDocument();
 
-    // Assert 2 (AC-23.3, DA-09, MC-10, MC-11): the heading, the summary of non-zero statuses, a button per delegation
+    // Assert 2: the heading, the summary of non-zero statuses, a button per delegation
     expect(
       screen.getByRole('heading', { name: 'Delegations · 3' }),
     ).toBeInTheDocument();

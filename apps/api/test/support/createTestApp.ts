@@ -3,6 +3,8 @@ import { inspect } from 'node:util';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import type { App } from 'supertest/types.js';
+
 import {
   AGENT_TURN_CLIENT,
   AgentsEmbeddings,
@@ -14,25 +16,26 @@ import {
 import {
   createScriptedEmbeddings,
   createScriptedModel,
+  registerFixtureServers,
   type ScriptedEmbeddings,
   type ScriptedModel,
-  registerFixtureServers,
 } from '@overture-os/agents/testing';
 import { DATABASE_CONNECTION, type DatabaseConnection } from '@overture-os/db';
-import { CLOCK, type Clock } from '@overture-os/runtime';
 import {
   createFixtureFiles,
+  startFixtureProcess,
   type FixtureFaultRule,
   type FixtureFiles,
   type FixtureProcess,
   type FixtureSource,
-  startFixtureProcess,
 } from '@overture-os/mcp-fixture';
-import type { App } from 'supertest/types.js';
+import { CLOCK, type Clock } from '@overture-os/runtime';
+
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/app.setup';
 import { GOOGLE_ISSUER_URL } from '../../src/identity/identity.tokens';
 import { PushSender } from '../../src/push/push-sender';
+
 import { runName } from './mcp-servers';
 
 export interface TestAppOptions {
@@ -59,9 +62,9 @@ export interface TestAppOptions {
   providerEndpoints?: { google: string };
   /** Keeps every console line the process writes while the app lives in `TestApp.log` (the secrets scan). */
   captureLog?: boolean;
-  /** Replaces the runtime's `CLOCK`, so the schedules' terms come when a test says (schedules Test Strategy). */
+  /** Replaces the runtime's `CLOCK`, so the terms of tasks come when a test says. */
   clock?: Clock;
-  /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process (attention-push KD-7). */
+  /** Replaces `PushSender`, the one caller of `web-push`, so a push never leaves the process. */
   pushSender?: PushSender;
 }
 

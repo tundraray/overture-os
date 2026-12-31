@@ -1,4 +1,4 @@
-/** UTF-8 bytes per token of the usage estimate of a call whose provider reported no token count (DC-11). */
+/** UTF-8 bytes per token of the usage estimate of a call whose provider reported no token count. */
 const BYTES_PER_TOKEN = 4;
 
 /** The UTF-8 bytes of a text: characters would undercount any text outside ASCII, such as Cyrillic. */

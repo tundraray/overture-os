@@ -1,9 +1,11 @@
+import { describe, expect, it } from 'vitest';
+
 import {
   StoreCreateArgsSchema,
   StoreListArgsSchema,
   StoreUpdateArgsSchema,
 } from '@overture-os/contracts';
-import { describe, expect, it } from 'vitest';
+
 import { storeListQuery } from './app-store-rules';
 
 // A collection is read filtered by equality of fields and ordered by one field; without an order, by

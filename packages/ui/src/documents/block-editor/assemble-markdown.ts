@@ -9,7 +9,9 @@ import type { Ctx } from '@milkdown/kit/ctx';
 import type { Node } from '@milkdown/kit/prose/model';
 import type { EditorState } from '@milkdown/kit/prose/state';
 import { getMarkdown } from '@milkdown/kit/utils';
+
 import type { AppLogger } from '../../app-platform';
+
 import { keepSourceLines, type KeptLines } from './keep-lines';
 
 type OldBlock = { node: Node; source: string };

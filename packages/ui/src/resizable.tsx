@@ -1,7 +1,8 @@
 'use client';
 
-import { cn } from './utils';
 import * as ResizablePrimitive from 'react-resizable-panels';
+
+import { cn } from './utils';
 
 function ResizablePanelGroup({
   className,
@@ -23,7 +24,7 @@ function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
   return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />;
 }
 
-/** WS-02: a 1 px line with a 16 px grab zone; under the pointer and while dragged it darkens to the hairline. */
+/** a 1 px line with a 16 px grab zone; under the pointer and while dragged it darkens to the hairline. */
 function ResizableHandle({
   className,
   ...props

@@ -1,10 +1,12 @@
 import { z } from 'zod';
+
 import {
   FixtureSourceSchema,
   type FixtureServer,
   type FixtureSource,
 } from '../fixture-server';
 import { defineTool } from '../tools/fixture-tool';
+
 import type { FixtureAuthorizationServer } from './authorization-server';
 import type { PersonalTokens } from './personal-tokens';
 

@@ -1,31 +1,29 @@
-// KD-3 (offset), Flow 1 Failure handling (a failure after the answer began ends the call), Invariant 4 (a
-// `completeText` call is a ledger row without `taskId`), Contract (extensions of the lower packages) (a failing
-// hook is logged and does not break the step); an answered request is one ledger row, a request cut by a
-// cancel or failed after its answer began is one with an estimate from UTF-8 bytes. The port, the gate, the
-// provider registry and the ledger are doubles.
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import type { ModelPrice } from '@overture-os/contracts';
 import {
+  systemClock,
   type Clock,
   type ModelCallRecord,
-  systemClock,
 } from '@overture-os/runtime';
-import { z } from 'zod';
+
+import type { McpTool } from '../mcp/mcp-tool';
 import type {
   AccessDeniedEntry,
   AccessGate,
   AuditRecord,
   ModelVerdict,
-} from '../access-gate';
+} from '../shared/access-gate';
+import { createProviderRegistryDouble } from '../testing';
+import { toolDefinitionOf } from '../tools/tool-registry';
+
 import {
-  type AgentTurnCall,
-  type AgentTurnModelClient,
   createMastraTurnClient,
   ProviderStreamError,
+  type AgentTurnCall,
+  type AgentTurnModelClient,
 } from './mastra-turn';
-import { createProviderRegistryDouble } from '../testing';
-import type { McpTool } from '../mcp/mcp-tool';
-import { toolDefinitionOf } from '../tools/tool-registry';
 import { ModelClient, type TextDelta } from './model-client';
 
 /**
@@ -193,7 +191,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     ],
     [
-      'a part streamed, then a failure — model_error and one ledger row by the estimate (improvements AC-02.1)',
+      'a part streamed, then a failure — model_error and one ledger row by the estimate',
       {
         act: 'call',
         attempts: [
@@ -263,7 +261,7 @@ describe('ModelClient streams text parts with running offsets, records a failed 
       },
     ],
     [
-      'only reasoning parts, then a failure without reported usage — model_error and no ledger row (model-catalogue AC-15.2)',
+      'only reasoning parts, then a failure without reported usage — model_error and no ledger row',
       {
         act: 'call',
         attempts: [
@@ -426,7 +424,7 @@ function deniedTitle(reason: string): AccessDeniedEntry {
   };
 }
 
-// UC-6, DC-7, KD-3, KD-4. Provider rejections and their ledger rows: provider-rejection.spec.ts.
+// Provider rejections and their ledger rows: provider-rejection.spec.ts.
 describe('the model verdict comes before the request: a refusal makes no call, a cancelled request is recorded by its estimate, and a refused title calls the audit hook once', () => {
   it.each<[string, VerdictRow]>([
     [

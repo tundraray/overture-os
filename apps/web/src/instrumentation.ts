@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+
 import { SENTRY_DATA_COLLECTION } from '@overture-os/common';
 
 // `SENTRY_DSN` has no `NEXT_PUBLIC_` prefix, so it is read when the server starts, not baked in at build.

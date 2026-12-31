@@ -27,11 +27,12 @@
  */
 'use client';
 
-import { cn } from './utils';
 import { useId, useState, type ReactNode } from 'react';
+
 import { Checkbox } from './checkbox';
-import { RadioGroup, RadioGroupItem } from './radio-group';
 import { KeyPlate } from './key-plate';
+import { RadioGroup, RadioGroupItem } from './radio-group';
+import { cn } from './utils';
 
 type OptionListOption = {
   readonly label: string;

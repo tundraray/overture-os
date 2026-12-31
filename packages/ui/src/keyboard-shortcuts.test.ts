@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+
 import {
   isApplePlatform,
   isSaveShortcut,
@@ -50,7 +51,7 @@ function element(
 const composer = (): HTMLElement =>
   document.body.appendChild(element('textarea'));
 
-/** SB-08: the rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
+/** The rename field sits inside the `[data-shortcuts-blocked]` wrapper. */
 const renameField = (): HTMLElement => {
   const wrapper = document.body.appendChild(
     element('div', { 'data-shortcuts-blocked': '' }),
@@ -58,7 +59,6 @@ const renameField = (): HTMLElement => {
   return wrapper.appendChild(element('input', { 'aria-label': 'Chat title' }));
 };
 
-/** The mobile drawer SB-13 as `ui/sidebar.tsx` renders it. */
 const DRAWER = {
   role: 'dialog',
   'aria-modal': 'true',
@@ -73,7 +73,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1, UXRD 7.3)', () => {
+describe('isShortcutBlocked — where the global shortcuts do not fire', () => {
   it.each([
     {
       where: 'composer, no layer open',
@@ -82,19 +82,19 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1,
       toggleSidebar: false,
     },
     {
-      where: 'SB-08 rename field',
+      where: 'rename field',
       setup: () => renameField(),
       newChat: true,
       toggleSidebar: true,
     },
     {
-      where: 'open alertdialog (DLG-01)',
+      where: 'open alertdialog',
       setup: () => (openLayer({ role: 'alertdialog' }), composer()),
       newChat: true,
       toggleSidebar: true,
     },
     {
-      where: 'open menu («⋯», SB-11)',
+      where: 'open menu («⋯»)',
       setup: () => (openLayer({ role: 'menu' }), composer()),
       newChat: true,
       toggleSidebar: true,
@@ -127,7 +127,7 @@ describe('isShortcutBlocked — where the global shortcuts do not fire (AC-22.1,
 
       expect(blockedOn(target, NEW_CHAT)).toBe(newChat);
       expect(blockedOn(target, TOGGLE_SIDEBAR)).toBe(toggleSidebar);
-      // history-organisation AC-10.2, AC-11.5: Ctrl/⌘+K and the Alt shortcuts follow the rule of Ctrl/⌘+Shift+O.
+      // Ctrl/⌘+K and the Alt shortcuts follow the rule of Ctrl/⌘+Shift+O.
       expect(blockedOn(target, PALETTE)).toBe(newChat);
       expect(blockedOn(target, NEXT_THREAD)).toBe(newChat);
     },
@@ -157,7 +157,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       expected: null,
     },
     { keys: TOGGLE_SIDEBAR, expected: 'toggle-sidebar' },
-    // history-organisation HO-12, AC-11.2, DC-11: the new combinations by `event.code`, Latin and Cyrillic layouts.
+    // The new combinations by `event.code`, Latin and Cyrillic layouts.
     { keys: PALETTE, expected: 'palette' },
     { keys: { code: 'Slash', key: '.', ctrlKey: true }, expected: 'shortcuts' },
     {
@@ -177,7 +177,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
       keys: { code: 'BracketRight', key: 'ъ', altKey: true },
       expected: 'next-tab',
     },
-    // chat-elements EL-10: Ctrl/⌘+F by its physical key.
+    // Ctrl/⌘+F by its physical key.
     {
       keys: { code: 'KeyF', key: 'а', metaKey: true },
       expected: 'find-in-conversation',
@@ -195,7 +195,7 @@ describe('matchShortcut — only the listed combinations, by physical key', () =
     // The key is told by its position, not by the character it types.
     { keys: { code: 'KeyL', key: 'k', ctrlKey: true }, expected: null },
     { keys: { code: 'ArrowDown', key: 'ArrowDown' }, expected: null },
-  ] satisfies ReadonlyArray<{ keys: Keys; expected: string | null }>)(
+  ] satisfies readonly { keys: Keys; expected: string | null }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(matchShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
@@ -207,7 +207,7 @@ describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   it.each([
     { keys: { code: 'KeyS', key: 'ы', metaKey: true }, expected: true },
     { keys: { code: 'KeyS', key: 's' }, expected: false },
-  ] satisfies ReadonlyArray<{ keys: Keys; expected: boolean }>)(
+  ] satisfies readonly { keys: Keys; expected: boolean }[])(
     '$keys → $expected',
     ({ keys, expected }) => {
       expect(isSaveShortcut(new KeyboardEvent('keydown', keys))).toBe(expected);
@@ -215,7 +215,7 @@ describe('isSaveShortcut — Ctrl/⌘+S by physical key', () => {
   );
 });
 
-describe('platform symbol in hints (UXRD 7.3: ⌘ on macOS, Ctrl elsewhere)', () => {
+describe('platform symbol in hints (⌘ on macOS, Ctrl elsewhere)', () => {
   it.each([
     { source: { platform: 'MacIntel' }, apple: true },
     { source: { platform: 'Win32' }, apple: false },

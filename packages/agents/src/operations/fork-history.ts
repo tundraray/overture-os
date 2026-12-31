@@ -1,13 +1,13 @@
 import {
   CHAT_TASK_TYPE,
-  type ForkRefusalReason,
   TaskStatusSchema,
   WaitReasonSchema,
+  type ForkRefusalReason,
 } from '@overture-os/contracts';
 import { isFinished, type Task, type TaskControl } from '@overture-os/runtime';
 
-import type { HistoryEntry } from '../session/history-entries';
-import { isQuestion } from '../session/task-tree';
+import { isQuestion, type HistoryEntry } from '../session';
+
 import type { ForkBoundary } from './agent-sessions';
 import { agentNotFound } from './operation-support';
 
@@ -26,7 +26,7 @@ export const IMPORTED_REASON =
 export const FIRST_COPIED_SEQ = 2;
 
 /**
- * Whether a conversation can be forked now, by its tree with the root first (KD-4): the first reason that
+ * Whether a conversation can be forked now, by its tree with the root first: the first reason that
  * holds, in order, or `null`.
  */
 function forkRefusal(
@@ -56,10 +56,10 @@ export async function readForkRefusal(
 }
 
 /**
- * The last entry a fork inherits (improvements design-server.md, «How the fork boundary works»): a `throughSeq` on a
+ * The last entry a fork inherits: a `throughSeq` on a
  * `task`, a `user_message` or a model answer without calls is that entry; an `edit.seq` on a `task` or a `user_message`
  * is the entry before it, 0 for the first message. `entry` is the source root's entry at the boundary's seq; `null`
- * when there is none or it is of another kind, or when an edit names a message a schedule sent: only the user's
+ * when there is none or it is of another kind, or when an edit names a message a task sent at its time: only the user's
  * own message can be edited (ForkRequest).
  */
 export function inheritedThrough(
@@ -69,7 +69,9 @@ export function inheritedThrough(
   if (entry === undefined) return null;
   const isMessage = entry.kind === 'task' || entry.kind === 'user_message';
   if (boundary.kind === 'edit') {
-    return isMessage && entry.content.schedule === null ? entry.seq - 1 : null;
+    return isMessage && entry.content.trackerTaskId === undefined
+      ? entry.seq - 1
+      : null;
   }
   const isAnswer =
     entry.kind === 'model_answer' && entry.content.toolCalls.length === 0;

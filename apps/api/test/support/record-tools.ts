@@ -18,11 +18,12 @@ import {
   type RecordDetail,
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import type { ChatApi } from './api';
 
 /**
- * The record tools of the main chat as the tests script and read them (deep-agents design-agent-types.md,
- * "Record tools"): the scripted call of a tool, the arguments of a create or an edit built from a
+ * The record tools of the main chat as the tests script and read them (* "Record tools"): the scripted call of a
+ * tool, the arguments of a create or an edit built from a
  * record body, the open `library.record` request of a conversation and the results of the root's calls.
  */
 

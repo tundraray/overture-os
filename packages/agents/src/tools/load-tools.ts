@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
-import { descriptionLine } from '../start/chat-listing';
+import { descriptionLine } from '../start';
+
 import type { OutsideAgentTool } from './tool';
-import { type SessionTool, toolDefinitionOf } from './tool-registry';
+import { toolDefinitionOf, type SessionTool } from './tool-registry';
 
 /**
  * The own tool that loads the schemas of the step's deferred tools: its MCP tools and the tools registered as

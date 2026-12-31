@@ -1,8 +1,10 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+
 import type { Project } from '@overture-os/contracts';
 import { conversationView } from '@overture-os/contracts/testing';
+
 import { apiRequest } from './api-request';
 import { createFeedStore } from './feed-store';
 import { createListIndex } from './list-index';
@@ -11,8 +13,8 @@ import {
   createShellStatusStore,
   isConversationShown,
 } from './shell-status-store';
-import { silentAnnouncer } from './testing';
 import { server } from './test-setup';
+import { silentAnnouncer } from './testing';
 import { threadsApiClient } from './threads-api-client';
 
 const API = 'http://api.test';

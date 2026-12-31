@@ -1,18 +1,20 @@
 import { z } from 'zod';
+
 import type {
   AttentionCounts,
   ConversationState,
   ThreadListItem,
 } from '@overture-os/contracts';
+
+import { httpError } from '../../common/api-error';
+import { isUuid } from '../../common/is-uuid';
 import {
   CursorTimeSchema,
   decodeCursor,
   pageOf,
 } from '../../common/opaque-cursor';
-import { isUuid } from '../../common/is-uuid';
-import { httpError } from '../../common/api-error';
 
-/** The groups of the notification centre in their order (attention-push KD-1). */
+/** The groups of the notification centre in their order. */
 const GROUPS = ['waiting_for_you', 'new_answer', 'failed'] as const;
 type AttentionState = (typeof GROUPS)[number];
 
@@ -64,7 +66,7 @@ function compare(a: AttentionCursor, b: AttentionCursor): number {
 }
 
 /**
- * The notification centre over the user's list items (attention-push KD-1): the conversations in the three
+ * The notification centre over the user's list items: the conversations in the three
  * attention states, ordered by group and newest `stateAt`, the `size` after `cursor` (from the start without it), and
  * the counts of each group over all of them.
  */

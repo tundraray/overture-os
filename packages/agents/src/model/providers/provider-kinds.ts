@@ -10,7 +10,7 @@ export interface ProviderKindFacts {
   readonly embeddings: boolean;
 }
 
-/** The one place of the facts of each kind (design-core.md, ModelProviderView; KD-3). */
+/** The one place of the facts of each kind (ModelProviderView). */
 export const PROVIDER_KINDS: Readonly<
   Record<ModelProviderKind, ProviderKindFacts>
 > = {

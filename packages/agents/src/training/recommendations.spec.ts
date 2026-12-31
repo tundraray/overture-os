@@ -5,7 +5,7 @@ import type {
   TrainingStatus,
 } from '@overture-os/contracts';
 
-import { type RoundAttempt, roundRecommendations } from './recommendations';
+import { roundRecommendations, type RoundAttempt } from './recommendations';
 
 interface Side {
   readonly solved: number;

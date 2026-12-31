@@ -4,8 +4,9 @@ import {
   type ProjectFolderAction,
   type ProjectFolderArgs,
 } from '@overture-os/contracts';
-import type { ValueRow } from './value-row-format';
+
 import { parsedResult } from './tool-reason';
+import type { ValueRow } from './value-row-format';
 
 const isCallOf = (action: ProjectFolderAction, tool: string): boolean =>
   tool === pluginActionToolName('project_folder', action);

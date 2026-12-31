@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Value sets of the task runtime (design-runtime.md, Contract Definitions). They are exported as
+ * Value sets of the task runtime (Contract Definitions). They are exported as
  * values: the CHECK domains of the `runtime_*` tables in schema `app` are built from them.
  */
 
@@ -29,23 +29,24 @@ export const TaskEndStatusSchema = TaskStatusSchema.extract([
 /**
  * Why a `waiting` task waits; null in every other status. `children`: the step ended with
  * `wait` and its commit created awaited children or asked a question, and the wake-up rule decides
- * which `child_finished` wakes the task (data-model/design-runtime.md, KD-2);
- * `human`: a question task waits for its answer (KD-3).
+ * which `child_finished` wakes the task;
+ * `human`: a question task waits for its answer.
  */
 export const WaitReasonSchema = z.enum(['messages', 'children', 'human']);
 export type WaitReason = z.infer<typeof WaitReasonSchema>;
 
-/** What a model call was spent on: a turn, a compaction of the history, a schedule's turn with either access level. */
+/** What a model call was spent on: a turn, a compaction of the history, a task's run at its time with either access level. */
 export const ModelCallPurposeSchema = z.enum([
   'turn',
   'compaction',
-  'schedule',
+  'task_run',
 ]);
 export type ModelCallPurpose = z.infer<typeof ModelCallPurposeSchema>;
 
 /**
- * Payload of `child_finished` (data-model/design-runtime.md): the
- * child, its end status, `result` only of a `completed` child, `failure` of a `failed` one or of a stop that says why, and
+ * Payload of `child_finished`: the
+ * child, its end status, `result` only of a `completed` child, `failure` of a `failed` one or of a stop that says
+ * why, and
  * the time from the child's creation to its end. Only the runtime writes it, never with `revive`.
  */
 export const ChildFinishedPayloadSchema = z.object({
@@ -67,7 +68,7 @@ export const RuntimeFailureReasonSchema = z.enum([
 export type RuntimeFailureReason = z.infer<typeof RuntimeFailureReasonSchema>;
 
 /**
- * Status of a task of a session's task list (deep-agents design-task-list.md, Data Model); not the runtime's
+ * Status of a task of a session's task list; not the runtime's
  * `TaskStatusSchema`. A deleted task leaves the list, so `deleted` is no stored status.
  */
 export const SessionTaskStatusSchema = z.enum([
@@ -82,7 +83,7 @@ export const TASK_UPDATE_TOOL = 'task_update';
 export const TASK_GET_TOOL = 'task_get';
 export const TASK_LIST_TOOL = 'task_list';
 
-/** The four task-list tools every agent declares (deep-agents design-task-list.md KD-2). */
+/** The four task-list tools every agent declares. */
 export const TASK_LIST_TOOLS = [
   TASK_CREATE_TOOL,
   TASK_UPDATE_TOOL,

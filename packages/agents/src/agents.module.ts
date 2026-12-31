@@ -1,78 +1,84 @@
 import 'reflect-metadata';
-import { type CodeRunner, createCodeRunner } from '@overture-os/code-runner';
-import { LOGGER, type Logger, maskSecrets } from '@overture-os/common';
+
 import {
+  Module,
   type DynamicModule,
   type FactoryProvider,
-  Module,
   type ModuleMetadata,
 } from '@nestjs/common';
 
-import { AgentFactory } from './agent/agent-factory';
-import { OwnTools } from './agent/own-tools';
+import { createCodeRunner, type CodeRunner } from '@overture-os/code-runner';
+import { LOGGER, maskSecrets, type Logger } from '@overture-os/common';
+
+import { OwnTools, PromptBlocks } from './agent';
+import { AgentFactory } from './agent-factory';
 import { AgentsRegistration } from './agents-registration';
+import {
+  AppFunctions,
+  AppStore,
+  LocalActionRuns,
+  PluginActionTools,
+} from './apps';
+import { ConversationFiles } from './files';
+import {
+  ConnectRequests,
+  McpAccounts,
+  McpApps,
+  McpClient,
+  McpElicitations,
+  McpRegistry,
+  McpSignIn,
+  MidStepQuestions,
+  ServerTasks,
+} from './mcp';
+import {
+  AgentsEmbeddings,
+  AgentsProviders,
+  createEmbeddingClient,
+  createMastraTurnClient,
+  ModelClient,
+} from './model';
+import {
+  ActionOperations,
+  ControlOperations,
+  ConversationCopies,
+  ConversationOperations,
+  ReviewOperations,
+  StartOperations,
+  ViewOperations,
+} from './operations';
+import { ReviewTools } from './review';
+import { ConversationNews, History, Sessions, ShownMessages } from './session';
 import {
   AGENT_TURN_CLIENT,
   AGENTS_CONFIG,
   AGENTS_LOGGER,
-  CODE_RUNNER,
   APP_CODE_RUNNER,
+  CODE_RUNNER,
   EMBEDDING_CLIENT,
   MASK_SECRETS,
-} from './agents.tokens';
-import type { AgentsConfig } from './config';
-import { createEmbeddingClient } from './model/embeddings/embedding-client';
-import { AgentsEmbeddings } from './model/embeddings/embeddings';
-import { ConnectRequests } from './mcp/connect-requests';
-import { McpAccounts } from './mcp/mcp-accounts';
-import { McpApps } from './mcp/mcp-apps';
-import { AppStore } from './apps/app-store';
-import { AppFunctions } from './apps/app-functions';
-import { LocalActionRuns } from './apps/local-action-runs';
-import { PluginActionTools } from './apps/plugin-action-tools';
-import { McpClient } from './mcp/mcp-client';
-import { McpElicitations } from './mcp/mcp-elicitations';
-import { McpSignIn } from './mcp/mcp-sign-in';
-import { McpRegistry } from './mcp/mcp-registry';
-import { MidStepQuestions } from './mcp/mid-step-questions';
-import { ServerSchedules } from './mcp/server-schedules';
-import { createMastraTurnClient } from './model/mastra-turn';
-import { ModelClient } from './model/model-client';
-import { AgentStarts } from './operations/agent-starts';
-import { ActionOperations } from './operations/action-operations';
-import { ControlOperations } from './operations/control-operations';
-import { ConversationCopies } from './operations/conversation-copies';
-import { ConversationOperations } from './operations/conversation-operations';
-import { StartOperations } from './operations/start-operations';
-import { ReviewOperations } from './operations/review-operations';
-import { TrainingOperations } from './training/training-operations';
-import { ViewOperations } from './operations/view-operations';
-import { AgentsProviders } from './model/providers/provider-registry';
-import { PromptBlocks } from './agent/prompt-blocks';
-import { CallRecords } from './session/call-records';
-import { ConversationNews } from './session/conversation-news';
-import { History } from './session/history';
-import { ConversationFiles } from './files/conversation-files';
-import { MemoryRecords } from './tools/memory/memory-records';
-import { MemorySearch } from './tools/memory/memory-search';
-import { QdrantVectors } from './tools/memory/qdrant-vectors';
-import { NotepadDocuments } from './tools/notepad/notepad-documents';
-import { Sessions } from './session/sessions';
-import { ShownMessages } from './session/shown-messages';
-import { RuntimeTools } from './tools/agents/runtime-tools';
-import { BackgroundRuns } from './tools/run-code/background-runs';
-import { CodeRunTask } from './tools/run-code/code-run-task';
-import { RunCodeTool } from './tools/run-code/run-code';
-import { ToolRegistry } from './tools/tool-registry';
-import { ScriptChanges } from './tools/run-code/script-changes';
-import { CodeCalls } from './tools/code-call';
-import { McpCalls } from './tools/tool-execution';
-import { ToolRunner } from './tools/tool-runner';
-import { UnreadMessages } from './tools/unread-messages';
-import { ReviewTools } from './review/review-tools';
-import { StartTrainer } from './training/start-trainer';
-import { TrainerTools } from './training/trainer-tool-set';
-import { TrainingBudget } from './training/training-budget';
+  type AgentsConfig,
+} from './shared';
+import { AgentStarts } from './start';
+import {
+  BackgroundRuns,
+  CallRecords,
+  CodeCalls,
+  CodeRunTask,
+  McpCalls,
+  MemoryRecords,
+  MemorySearch,
+  NotepadDocuments,
+  QdrantVectors,
+  RunCodeTool,
+  RuntimeTools,
+  ScriptChanges,
+  ToolRegistry,
+  ToolRunner,
+  UnreadMessages,
+} from './tools';
+import { StartTrainer, TrainerTools, TrainingOperations } from './training';
+import { TrainingBudget } from './training/mark';
 
 /**
  * Where the composition root gets the agents settings from (parsed by `parseAgentsConfig`), the modules that
@@ -101,11 +107,11 @@ const PUBLIC_SERVICES = [
   ConversationOperations,
   // A new conversation from an existing history: a fork, an import.
   ConversationCopies,
-  // The start of a training (self-learning design-training.md, KD-1).
+  // The start of a training.
   TrainingOperations,
-  // The start of a nightly review of one pair (daily-learning KD-4).
+  // The start of a nightly review of one pair.
   ReviewOperations,
-  // The MCP registry and the users' connections (ADR-0014).
+  // The MCP registry and the users' connections.
   McpRegistry,
   McpAccounts,
   // The bridge of MCP App widgets and open apps to MCP servers.
@@ -114,29 +120,29 @@ const PUBLIC_SERVICES = [
   AppStore,
   // The functions of an open app in the sandbox.
   AppFunctions,
-  // The model provider registry: the only entry point of `apps/api` to `model_providers` (ADR-0019).
+  // The model provider registry: the only entry point of `apps/api` to `model_providers`.
   AgentsProviders,
-  // Vectors on the default embedding model for the platform's own features (KD-6).
+  // Vectors on the default embedding model for the platform's own features.
   AgentsEmbeddings,
   // `completeText`: one call of the default chat model outside any task (the conversation title).
   ModelClient,
-  // The one rule of changing a memory record, for the tools and the memory screens (memory-hygiene KD-3).
+  // The one rule of changing a memory record, for the tools and the memory screens.
   MemoryRecords,
-  // The one rule of changing a notepad document, for the tools and the document routes (document-coediting KD-5).
+  // The one rule of changing a notepad document, for the tools and the document routes.
   NotepadDocuments,
   // What a person sees of a message's mentions and files, for the queue the API reads itself.
   ShownMessages,
-  // Conversation files: the write, its kind and limit, and the files of a tree (conversation-files KD-1, KD-3).
+  // Conversation files: the write, its kind and limit, and the files of a tree.
   ConversationFiles,
 ];
 
 /**
- * The agents package (design-agents.md, Contract). It works over the pool and the repositories of
- * `DbModule` and the services of `RuntimeModule`, both global; the package reads no environment (ADR-0004).
+ * The agents package. It works over the pool and the repositories of
+ * `DbModule` and the services of `RuntimeModule`, both global; the package reads no environment.
  *
  * In memory it keeps only the tools (the runtime tools, the agents' own tools and the registry of external tools),
- * the open MCP connection requests, the token refreshes in flight and the scripts running in the background — an agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres
- * (ADR-0001, ADR-0017).
+ * the open MCP connection requests, the token refreshes in flight and the scripts running in the background — an
+ * agent object lives for one step; the MCP registry, the accounts and every run's version are in Postgres.
  *
  * `onModuleInit` — the registrations in the runtime (`AgentsRegistration`); `onApplicationBootstrap` — the
  * registry of external tools closes.
@@ -159,7 +165,7 @@ export class AgentsModule {
           useFactory: (logger: Logger): Logger =>
             (options.logger?.() ?? logger).child({ component: 'agents' }),
         },
-        // Keys come only from the process's secret memory: the provider registry remembers each one it reads (KD-7).
+        // Keys come only from the process's secret memory: the provider registry remembers each one it reads.
         { provide: MASK_SECRETS, useValue: maskSecrets },
         { provide: AGENT_TURN_CLIENT, useFactory: createMastraTurnClient },
         { provide: EMBEDDING_CLIENT, useFactory: createEmbeddingClient },
@@ -186,14 +192,14 @@ export class AgentsModule {
         ShownMessages,
         CallRecords,
         ConversationNews,
-        // The data of the blocks of every model and compaction call (step-prompt-block.md).
+        // The data of the blocks of every model and compaction call.
         PromptBlocks,
         McpClient,
         MidStepQuestions,
         McpElicitations,
         McpSignIn,
         ConnectRequests,
-        ServerSchedules,
+        ServerTasks,
         ScriptChanges,
         UnreadMessages,
         // The sending of MCP calls, the check of a script's calls and the runner of a step's calls.
@@ -203,7 +209,7 @@ export class AgentsModule {
         // The tools of the plugins' actions, which a step builds from the owner's records.
         PluginActionTools,
         LocalActionRuns,
-        // The vector store in Qdrant, the only code that calls it; a test replaces it whole (outbound-call.md).
+        // The vector store in Qdrant, the only code that calls it; a test replaces it whole.
         MemorySearch,
         QdrantVectors,
         TrainingBudget,
@@ -218,7 +224,7 @@ export class AgentsModule {
         TrainerTools,
         StartTrainer,
         ReviewTools,
-        // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module (agent-launch.md).
+        // Builds an agent for each step; the agents' own `@Inject` properties are filled from this module.
         AgentFactory,
         AgentsRegistration,
         // The start of an agent outside a step, for the operations below.

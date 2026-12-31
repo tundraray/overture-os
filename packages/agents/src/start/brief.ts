@@ -3,7 +3,7 @@ import { z } from 'zod';
 const BRIEF_FIELD_MAX = 4000;
 
 /**
- * The three fields of a brief (deep-agents design-agent-types.md, «`start_deep_agent`»). The tool writes
+ * The three fields of a brief. The tool writes
  * them as the deep agent's task (JSON); the run view and `task` read them back with this schema; `boundaries`
  * and `result` may be empty but are always present.
  */

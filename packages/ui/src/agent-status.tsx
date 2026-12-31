@@ -1,18 +1,5 @@
 'use client';
 
-import { cn } from './utils';
-import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
-import { FadeSlot } from './status-glyph';
-import { StatusGlyph } from './status-glyph';
-import { WORKING_GLYPH, WAITING_GLYPH } from './tool-outcome';
-import type {
-  AgentStatus as AgentStatusValue,
-  AgentWaitReason,
-  DelegationStatus,
-  SessionTaskStatus,
-  TrainingStatus,
-} from '@overture-os/contracts';
-import { useFormatter, useTranslations } from 'use-intl';
 import {
   CircleCheckIcon,
   CircleIcon,
@@ -22,21 +9,34 @@ import {
   HourglassIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useFormatter, useTranslations } from 'use-intl';
+
+import type {
+  AgentStatus as AgentStatusValue,
+  AgentWaitReason,
+  DelegationStatus,
+  SessionTaskStatus,
+  TrainingStatus,
+} from '@overture-os/contracts';
 
 import { formatListTime } from './formats';
+import { FadeSlot, StatusGlyph } from './status-glyph';
+import { WAITING_GLYPH, WORKING_GLYPH } from './tool-outcome';
+import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
+import { cn } from './utils';
 
-/** Hover time before the icon variant shows its label (agent-status.md, States). */
+/** Hover time before the icon variant shows its label. */
 const ICON_HINT_DELAY_MS = 500;
 
 type StatusLook = { Icon: LucideIcon; tone: string };
 
 /**
  * What the status component shows for an agent: one of the six statuses, or «Queued» — a working agent waiting for a
- * place under the running-agents limit (turn-context KD-5). Not a seventh status: the contract's enum stays as is.
+ * place under the running-agents limit. Not a seventh status: the contract's enum stays as is.
  */
 export type AgentStatusView = AgentStatusValue | 'queued';
 
-/** The one way to «Queued» (turn-context Invariant 3): `working` with `agent_limit`; every other pair shows its status. */
+/** The one way to «Queued»: `working` with `agent_limit`; every other pair shows its status. */
 export function agentStatusView(agent: {
   status: AgentStatusValue;
   waitReason: AgentWaitReason | null;
@@ -46,7 +46,7 @@ export function agentStatusView(agent: {
     : agent.status;
 }
 
-/** Icons and colour roles (agent-status.md, States); the labels are `agents.status.{status}` (MC-3, turn-context MC-8). */
+/** Icons and colour roles; the labels are `agents.status.{status}`. */
 const STATUS_LOOK: Record<AgentStatusView, StatusLook> = {
   working: WORKING_GLYPH,
   awaiting_confirmation: WAITING_GLYPH,
@@ -58,14 +58,14 @@ const STATUS_LOOK: Record<AgentStatusView, StatusLook> = {
   queued: { Icon: HourglassIcon, tone: 'text-muted-foreground' },
 };
 
-/** Task statuses take the agent statuses' icons and colours (agent-status.md); MC-11 labels — `agents.taskStatus.{status}`. */
+/** Task statuses take the agent statuses' icons and colours; their labels are `agents.taskStatus.{status}`. */
 const TASK_STATUS_LOOK: Record<SessionTaskStatus, StatusLook> = {
   pending: { Icon: CircleIcon, tone: 'text-muted-foreground' },
   in_progress: STATUS_LOOK.working,
   completed: STATUS_LOOK.completed,
 };
 
-/** Delegation statuses (agent-status.md); MC-11 labels — `agents.delegationStatus.{status}`. */
+/** Delegation statuses; their labels are `agents.delegationStatus.{status}`. */
 const DELEGATION_STATUS_LOOK: Record<DelegationStatus, StatusLook> = {
   running: STATUS_LOOK.working,
   completed: STATUS_LOOK.completed,
@@ -73,7 +73,7 @@ const DELEGATION_STATUS_LOOK: Record<DelegationStatus, StatusLook> = {
   cancelled: STATUS_LOOK.stopped,
 };
 
-/** Training statuses (agent-status.md); MC-11 labels — `agents.trainingStatus.*`. */
+/** Training statuses; their labels are `agents.trainingStatus.*`. */
 const TRAINING_STATUS_LOOK: Record<TrainingStatus, StatusLook> = {
   running: STATUS_LOOK.working,
   done: STATUS_LOOK.completed,
@@ -97,17 +97,16 @@ export type AgentStatusProps =
     })
   | (AgentStatusBaseProps & {
       variant: 'event';
-      /** The MC-14 event text, without the time. */
+      /** The event text, without the time. */
       text: string;
       /** ISO time of the event. */
       at: string;
-      /** A failure code the text does not name (KD-6): shown as the line's hint. */
+      /** A failure code the text does not name: shown as the line's hint. */
       hint?: string | null;
     });
 
 /**
- * The agent status of agent-status.md: the label, icon and event-line variants (icon, event text and time);
- * only a long event text wraps.
+ * The agent status: the label, icon and event-line variants (icon, event text and time); only a long event text wraps.
  */
 export function AgentStatus(props: AgentStatusProps) {
   const { status, className } = props;
@@ -141,7 +140,7 @@ export function AgentStatus(props: AgentStatusProps) {
       )}
     >
       <ToneGlyph look={look} status={status} spinning={status === 'working'} />
-      {/* The status text is never truncated: a long source wraps to a second line (foundations, text length). */}
+      {/* The status text is never truncated: a long source wraps to a second line. */}
       <span className="min-w-0 wrap-break-word">{props.text}</span>
       <span aria-hidden className="shrink-0">
         ·
@@ -186,9 +185,8 @@ export function TrainingStatusLabel({
 }
 
 /**
- * A task's status icon (agent-status.md): decorative, because the task row says its status in
- * words (run-task-list.md, Accessibility); the MC-11 words are `agents.taskStatus.{status}`. `ended` — the session
- * no longer runs: a task left "In progress" shows the still icon of work that ended (run-task-list.md, States).
+ * A task's status icon: decorative, because the task row says its status in words, `agents.taskStatus.{status}`.
+ * `ended` — the session no longer runs: a task left "In progress" shows the still icon of work that ended.
  */
 export function TaskStatusGlyph({
   status,
@@ -208,8 +206,8 @@ export function TaskStatusGlyph({
 }
 
 /**
- * A delegation's status icon (agent-status.md), decorative like the task's. A running
- * delegation whose subagent waits for a decision shows the agent's "Waiting for you" instead.
+ * A delegation's status icon, decorative like the task's. A running delegation whose subagent waits for a decision
+ * shows the agent's "Waiting for you" instead.
  */
 export function DelegationStatusGlyph({
   status,
@@ -264,8 +262,8 @@ type StatusViewProps = {
 };
 
 /**
- * the label variant (icon and label) and the icon variant (icon only, label as the accessible name and a delayed hint). A status
- * change never changes the height, so it never moves its neighbours.
+ * The label variant (icon and label) and the icon variant (icon only, label as the accessible name and a delayed hint).
+ * A status change never changes the height, so it never moves its neighbours.
  */
 function StatusView({
   variant,

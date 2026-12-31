@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   DeepAgentContentSchema,
@@ -7,10 +9,9 @@ import {
   TEST_RUN_TOOLS,
   TRAINER_TOOLS,
 } from '@overture-os/contracts';
-import { roundJudged } from './test-run-phase';
 import type {
-  AgentTrainingRow,
   AgentsRepository,
+  AgentTrainingRow,
   ConversationsRepository,
   DocumentsRepository,
   MemoriesRepository,
@@ -20,47 +21,46 @@ import type {
   TrainingsRepository,
 } from '@overture-os/db';
 import type { TaskControl } from '@overture-os/runtime';
-import { z } from 'zod';
 
-import type { AccessGate } from '../access-gate';
-import { REPORT_PLATFORM_RULE } from '../deep/deep-definition';
+import type { History } from '../session';
+import type { AccessGate } from '../shared';
 import {
   pinnedSkills,
+  REPORT_PLATFORM_RULE,
   type RecordHeader,
   type RecordLibrary,
-} from '../start/record-library';
-import type { History } from '../session/history';
+} from '../start';
 import {
-  PageArgsShape,
   pageAnswer,
+  PageArgsShape,
   readPage,
-} from '../tools/results/large-result';
-import {
-  type OutsideAgentTool,
   refused,
+  type OutsideAgentTool,
   type ToolCaller,
+  type ToolRegistry,
   type ToolRunResult,
-} from '../tools/tool';
-import type { ToolRegistry } from '../tools/tool-registry';
+} from '../tools';
+
 import { behaviourProfile } from './behaviour-profile';
 import {
   answerOf,
   firstPhrase,
-  type PastRunTree,
   pastRunTree,
   profiledCalls,
   readPastRun,
   runsOf,
   storedAnswer as storedAnswerOf,
+  type PastRunTree,
 } from './past-run';
 import { roundStandings, trainingStatus } from './recommendations';
 import { readRunProfile } from './run-profile';
+import { roundJudged } from './test-run-phase';
 import { reportDocument } from './trainer-step';
 import {
   pastTaskIds,
   reAsksOf,
-  type TrainingBase,
   trainingBase,
+  type TrainingBase,
 } from './training-reads';
 import {
   pinnedVersionIds,
@@ -78,7 +78,7 @@ const [
 const LIST_MODELS_TOOL = TRAINER_TOOLS[7];
 const TEST_RESULTS_TOOL = TEST_RUN_TOOLS[4];
 
-/** The most past tasks the list shows, newest first (design-training.md). */
+/** The most past tasks the list shows, newest first. */
 const PAST_TASKS_MAX = 20;
 
 export interface TrainerToolsDeps {
@@ -103,7 +103,7 @@ export interface TrainerToolsDeps {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
   readonly access: Pick<AccessGate, 'tools' | 'chatModels'>;
   readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
-  /** The skills of the trained version for `agent_definition` (agent-guidance DC-5). */
+  /** The skills of the trained version for `agent_definition`. */
   readonly library: Pick<RecordLibrary, 'skills' | 'listVisible'>;
   readonly maskSecrets: (text: string) => string;
   readonly logger: Logger;
@@ -151,7 +151,8 @@ function replaysOf(training: AgentTrainingRow): Set<string> {
 }
 
 /**
- * The trainer's reads (design-training.md, KD-1, KD-2) of the trained agent. The agent is the training row's of the caller's tree; a past task given by the model is
+ * The trainer's reads of the trained agent. The agent is the training row's of the caller's tree; a past task given
+ * by the model is
  * read only when it is one of that agent's past tasks by the start's rule. Reads give a stored result: the full
  * one under the call's id, a wrapper to the model when it is long; everything is masked; no user is named.
  */
@@ -468,7 +469,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
           ...content.subagents.flatMap((subagent) => subagent.servers),
         ]),
       ];
-      // The version's skills at the versions it pins, as a run of the one who trains loads them (KD-2).
+      // The version's skills at the versions it pins, as a run of the one who trains loads them.
       const [tools, visible, agent] = await Promise.all([
         deps.registry.declaredMcpTools(servers),
         deps.library.listVisible(caller.ownerId),

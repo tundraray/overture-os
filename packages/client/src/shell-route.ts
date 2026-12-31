@@ -3,7 +3,6 @@ import {
   CONNECTIONS_SECTION_ID,
   DOCUMENT_PATH_PREFIX,
   documentPagePath,
-  SCHEDULES_PATH,
   SPACE_PATH,
   SPACE_PATH_PREFIX,
   TRACKER_PATH,
@@ -13,9 +12,9 @@ import {
 
 import {
   ARCHIVE_PATH,
-  NOTIFICATIONS_PATH,
   LIBRARY_PATH,
   LIBRARY_PATH_PREFIX,
+  NOTIFICATIONS_PATH,
   PROJECTS_PATH,
   PROJECTS_PATH_PREFIX,
   recordPath,
@@ -27,7 +26,7 @@ import {
 export const pathOf = (address: string): string =>
   address.split(/[?#]/)[0] ?? address;
 
-/** The notification centre (attention-push AP-09). */
+/** The notification centre. */
 /**
  * The sections of "My access", each with its anchor — the section's `id` — that leads focus to it; the route compares
  * the path only.
@@ -61,15 +60,15 @@ export const SETTINGS_ANCHORS: readonly SettingsAnchor[] = [
   ...ACCOUNT_SECTION_IDS,
   ...ADMIN_FORM_IDS,
 ];
-/** The anchor of the section "Theme" on "My access" (theming UXRD, TP-02). */
+/** The anchor of the section "Theme" on "My access". */
 export const THEME_SECTION_ID = 'theme' satisfies AccountSectionId;
 export const ACCOUNT_THEME_PATH = `${ACCOUNT_PATH}#${THEME_SECTION_ID}`;
-/** The anchor of the section "Notifications" on "My access" (attention-push DC-8). */
+/** The anchor of the section "Notifications" on "My access". */
 export const NOTIFICATIONS_SECTION_ID =
   'notifications' satisfies AccountSectionId;
 
 /**
- * The kinds the record editor opens (agent-guidance KD-5); a deep agent has no form (UXRD KD-1). Their new-record
+ * The kinds the record editor opens; a deep agent has no form. Their new-record
  * addresses sit under the library but are parsed before a record id, so no record id can take them.
  */
 export const FORM_KINDS = ['agent', 'skill'] as const;
@@ -84,10 +83,7 @@ const NEW_SIGN_IN_PATH = `${ADMIN_PATH_PREFIX}sign-in/new`;
 
 const FILE_PATH_PREFIX = `${SPACE_PATH_PREFIX}files/`;
 const APP_PATH_PREFIX = '/apps/';
-/** The user's tracker (task-tracker KD-1). */
-
-const SCHEDULES_PATH_PREFIX = `${SCHEDULES_PATH}/`;
-/** After a record id: a deep agent's memory (self-learning UXRD ME-01). */
+/** After a record id: a deep agent's memory. */
 const MEMORY_SUFFIX = '/memory';
 
 /** The panel's sections in screen order; titles and icons live in `features/admin/admin-sidebar-nav.tsx`. */
@@ -113,12 +109,12 @@ const hasRecordPages = (section: AdminSection): boolean =>
   section !== 'appearance' &&
   section !== 'actions';
 
-/** The tabs of the panel's "Library" (plugins KD-9); "Built-in" is the section's own address. */
+/** The tabs of the panel's "Library"; "Built-in" is the section's own address. */
 export const LIBRARY_TABS = ['system', 'plugins'] as const;
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 
 /**
- * The tabs of a record page after its first one (access-levels KD-7): the first tab — "Tools" of a role or a
+ * The tabs of a record page after its first one: the first tab — "Tools" of a role or a
  * user, "Tools" of a server — lives at the record's own address.
  */
 export const ADMIN_RECORD_TABS = {
@@ -140,7 +136,7 @@ export type AdminPage =
   | { kind: 'record'; key: string; tab?: AdminRecordTab }
   | { kind: 'memory'; key: string };
 
-/** A user's library page (design-web.md KD-1): the list, a record by its id, a new agent or skill, or a deep agent's memory. */
+/** A user's library page: the list, a record by its id, a new agent or skill, or a deep agent's memory. */
 export type LibraryPage =
   | { kind: 'list' }
   | { kind: 'record'; id: string }
@@ -156,8 +152,6 @@ export type ShellRoute =
   | { kind: 'project'; projectId: string }
   | { kind: 'account' }
   | { kind: 'library'; page: LibraryPage }
-  | { kind: 'schedules' }
-  | { kind: 'schedule'; scheduleId: string }
   | { kind: 'tracker' }
   | { kind: 'trackerTask'; taskId: string }
   | { kind: 'space' }
@@ -167,7 +161,7 @@ export type ShellRoute =
   | { kind: 'admin'; section: AdminSection; page: AdminPage };
 
 /**
- * A screen with its own `PageHeader`: the panel, the library, the projects, the schedules, the tracker and Space with its
+ * A screen with its own `PageHeader`: the panel, the library, the projects, the tracker and Space with its
  * items. The shell header gives it the header slot, and it titles the tab itself.
  */
 export const isPageRoute = (route: ShellRoute): boolean =>
@@ -175,8 +169,6 @@ export const isPageRoute = (route: ShellRoute): boolean =>
   route.kind === 'library' ||
   route.kind === 'projects' ||
   route.kind === 'project' ||
-  route.kind === 'schedules' ||
-  route.kind === 'schedule' ||
   route.kind === 'tracker' ||
   route.kind === 'trackerTask' ||
   isSpaceRoute(route);
@@ -225,22 +217,11 @@ export const filePath = (id: string, filter: SpaceFilter = 'all'): string =>
 export const appPath = (id: string, filter: SpaceFilter = 'all'): string =>
   withSpaceFilter(`${APP_PATH_PREFIX}${encodeURIComponent(id)}`, filter);
 
-/** The query parameter of the list filtered by a label (tracker-extras KD-2); `parseShellRoute` does not read it. */
-export const TRACKER_LABEL_PARAM = 'label';
-
-/** The only way the tracker's list path is built (task-tracker TT-02); `label` — the list filtered by it. */
-export const trackerPath = (label?: string): string =>
-  label === undefined
-    ? TRACKER_PATH
-    : `${TRACKER_PATH}?${TRACKER_LABEL_PARAM}=${encodeURIComponent(label)}`;
-
-/** The only way a tracker task's path is built (TT-05); an unknown or foreign id shows TT-12 there. */
-
 /** The only way a panel section list path is built. */
 export const adminPath = (section: AdminSection): string =>
   `${ADMIN_PATH_PREFIX}${section}`;
 
-/** The only way a panel record path is built; a server is addressed by its name (ADR-0014). */
+/** The only way a panel record path is built; a server is addressed by its name. */
 export const adminRecordPath = (section: AdminSection, key: string): string =>
   `${adminPath(section)}/${encodeURIComponent(key)}`;
 
@@ -255,7 +236,7 @@ export const adminRecordTabPath = <S extends TabbedSection>(
 export const adminMemoryPath = (key: string): string =>
   `${adminRecordPath('library', key)}${MEMORY_SUFFIX}`;
 
-/** The only way a panel "new record" path is built; a new system record of the library carries its kind (deep-agents DA-14). */
+/** The only way a panel "new record" path is built; a new system record of the library carries its kind. */
 export function adminNewPath(section: 'sign-in' | 'servers'): string;
 export function adminNewPath(section: 'library', kind: FormKind): string;
 export function adminNewPath(
@@ -363,16 +344,6 @@ export function parseShellRoute(pathname: string | null): ShellRoute {
     return projectId === undefined
       ? { kind: 'projects' }
       : { kind: 'project', projectId };
-  }
-  // `/schedules`, an id after it; any other path under it opens the list.
-  if (
-    pathname === SCHEDULES_PATH ||
-    pathname.startsWith(SCHEDULES_PATH_PREFIX)
-  ) {
-    const scheduleId = singleSegment(pathname, SCHEDULES_PATH_PREFIX);
-    return scheduleId === undefined
-      ? { kind: 'schedules' }
-      : { kind: 'schedule', scheduleId };
   }
   const appId = singleSegment(pathname, APP_PATH_PREFIX);
   if (appId !== undefined) return { kind: 'app', appId };

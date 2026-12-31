@@ -1,12 +1,14 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
 import { ArrowUpRightIcon } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
 import type { ProcedureCallView } from '@overture-os/contracts';
-import { cn } from '../../../utils';
-import { OUTCOME_LOOK } from '../../../tool-outcome';
-import { StatusGlyph } from '../../../status-glyph';
+
 import { SEARCH_MARK_CLASS } from '../../../search-result';
+import { StatusGlyph } from '../../../status-glyph';
+import { OUTCOME_LOOK } from '../../../tool-outcome';
+import { cn } from '../../../utils';
 import { useOpenAgent } from '../feed/feed-context';
 import { useCallMarkProps } from '../feed/search-target';
 

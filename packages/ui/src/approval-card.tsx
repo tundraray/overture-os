@@ -8,13 +8,13 @@
 // pressed answer shows the spinner in place of its label while it is sent; the receipt states (`running`, `done`,
 // `denied`) are removed, since the outcome stands on the call's row in the feed; `command`, `description`, `icon` and
 // the `destructive` variant are removed.
-
-import { Button } from './button';
-import { cn } from './utils';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { LoaderCircleIcon } from 'lucide-react';
+
+import { Button } from './button';
 import { StatusGlyph } from './status-glyph';
+import { cn } from './utils';
 
 /** The card's head inside the stack: the action as its title, the technical name as its subtitle, then its details. */
 export function ApprovalCardSummary({

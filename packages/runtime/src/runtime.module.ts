@@ -1,12 +1,15 @@
 import 'reflect-metadata';
-import { LOGGER, type Logger } from '@overture-os/common';
+
 import {
-  type DynamicModule,
-  type FactoryProvider,
   Global,
   Module,
+  type DynamicModule,
+  type FactoryProvider,
   type ModuleMetadata,
 } from '@nestjs/common';
+
+import { LOGGER, type Logger } from '@overture-os/common';
+
 import { systemClock } from './clock';
 import { CrashPoints } from './crash-points';
 import { TokenLedger } from './ledger/token-ledger';
@@ -47,10 +50,10 @@ const PUBLIC_SERVICES = [
 ];
 
 /**
- * The task runtime (ADR-0001, design-runtime.md), available to every module: tasks run in steps,
+ * The task runtime, available to every module: tasks run in steps,
  * each step ends in one transaction. It works over the pool and the
  * repositories of `DbModule` and logs through `LOGGER`, both provided globally by the composition
- * root; the package reads no environment (ADR-0004).
+ * root; the package reads no environment.
  *
  * Upper modules register their handlers (`HandlerRegistry`), task end hooks (`TaskEndHooks`), the
  * interrupt hook (`TaskInterruptHooks`) and background passes (`BackgroundPasses`) in `onModuleInit`;

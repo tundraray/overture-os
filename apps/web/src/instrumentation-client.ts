@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+
 import { SENTRY_DATA_COLLECTION } from '@overture-os/common';
 
 import { SENTRY_DSN_COOKIE } from '@/sentry-dsn-cookie';

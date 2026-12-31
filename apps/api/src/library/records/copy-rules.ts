@@ -1,16 +1,18 @@
 import {
   ALL_SERVERS,
   contentParts,
-  type ContentPart,
   isStartable,
   pinnedRecordIds,
   RECORD_NAME_MAX_LENGTH,
+  type ContentPart,
   type CopyResult,
   type Language,
   type RecordBody,
   type RecordPin,
 } from '@overture-os/contracts';
+
 import { TEXTS } from '../../i18n/texts';
+
 import { isNameTaken, pinSkills } from './record-content';
 
 const FIRST_NUMBERED_COPY = 2;
@@ -40,11 +42,9 @@ export type CopyPlan = Omit<CopyResult, 'record'> & {
 };
 
 /**
- * The copier's copy of a record (Flow 3; DC-5–DC-7, AC-05.4, AC-05.5): a free name, the servers usable
- * to the copier (all of them for "all systems"), each model replaced by the four steps of Flow 3, and
- * only the agents and the skills the copier sees, each skill pinned to the version he may attach (agent-guidance
- * AC-06.8); what fell out or was replaced is
- * listed. A skill is copied as it is.
+ * The copier's copy of a record: a free name, the servers usable to the copier (all of them for "all systems"), each
+ * model replaced by the rule for an unavailable model, and only the agents and the skills the copier sees, each skill
+ * pinned to the version he may attach; what fell out or was replaced is listed. A skill is copied as it is.
  */
 export function planCopy(input: CopyInput): CopyPlan {
   const name = copyName(
@@ -144,7 +144,7 @@ function copyServers(
 }
 
 /**
- * Flow 3: kept when allowed, else the default chat model when chosen and allowed, else the first
+ * Kept when allowed, else the default chat model when chosen and allowed, else the first
  * allowed, else kept.
  */
 export function replaceModel(

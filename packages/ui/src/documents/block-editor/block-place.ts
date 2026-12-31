@@ -1,4 +1,5 @@
 import type { EditorView } from '@milkdown/kit/prose/view';
+
 import type { Block } from './block-edits';
 
 /** A code header's middle: the field of a block without a first line of text stands no lower. */

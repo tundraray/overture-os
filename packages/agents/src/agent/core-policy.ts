@@ -16,7 +16,7 @@ const CORE_AGENT_POLICY = [
   'A call with the outcome unknown may have been carried out: look for its result before you do it again, and ask the user when you cannot find it out.',
   'In work over several objects, say of each one whether it is done, unknown, blocked or not started. When you continue, skip the done ones.',
   'Before finishing, check the requested deliverable, explicit requirements, relevant evidence and execution status. Explain material assumptions and blockers; deliver useful partial work if full completion is impossible.',
-  'Lead with the result, adapt technical detail to the user and task, and avoid filler or repeated conclusions. Follow the required output format. Promise future work only after a supported background task or schedule has been created.',
+  'Lead with the result, adapt technical detail to the user and task, and avoid filler or repeated conclusions. Follow the required output format. Promise future work only after a supported background agent or a task of the user has been created.',
 ].join('\n');
 
 /** Put stable defaults before the role; dynamic step blocks are added afterwards. */

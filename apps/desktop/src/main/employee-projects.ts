@@ -1,8 +1,10 @@
 import { join } from 'node:path';
 import { app } from 'electron';
 import { z } from 'zod';
+
 import { ProjectPreferencesSchema } from '@overture-os/contracts';
 import type { ProjectOnComputer } from '@overture-os/ui';
+
 import { changeJsonFile, readJsonFile } from './json-file';
 
 const ProjectFileSchema = z.object({

@@ -1,12 +1,12 @@
 'use client';
 
-import { libraryApi, audienceApi } from '@overture-os/client';
+import { LoaderCircle, User, Users, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { useLocale, useTranslations } from 'use-intl';
-import { LoaderCircle, User, Users, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { audienceApi, libraryApi } from '@overture-os/client';
 import {
   ItemLevelSchema,
   LanguageSchema,
@@ -18,6 +18,7 @@ import {
   type RecordSummary,
   type RoleList,
 } from '@overture-os/contracts';
+
 import { builtinName, builtinRoleName } from '../../builtin-name';
 import { Button } from '../../button';
 import {
@@ -49,11 +50,12 @@ import {
 import { Skeleton } from '../../skeleton';
 import type { LibraryTranslator } from '../../translators';
 import {
-  USER_SEARCH_DELAY_MS,
   useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
 } from '../../use-debounced-value';
 import { useResource, type Resource } from '../../use-resource';
 import { cn } from '../../utils';
+
 import { describeLibraryError } from './library-errors';
 import { useRecordAction } from './record-action';
 
@@ -240,11 +242,11 @@ const recordHolders = (
     users: audience.users ?? [],
   });
 
-/** Holders shown by name before "and {N} more" (MC-21). */
+/** Holders shown by name before "and {N} more". */
 const HOLDERS_NAMED = 3;
 
 /**
- * MC-21 "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
+ * "Who can see it: {holders}", and the panel's column "Who sees it": up to three holders by name, then "and {N} more";
  * `null` — the record is shared with no one.
  */
 export function audienceText(
@@ -268,7 +270,7 @@ export function holdersText(
   });
 }
 
-/** An own record's texts are MC-28's; a plugin's MC-27's. */
+/** An own record and a plugin have their own texts. */
 const ownRecord = (record: ShareRecord): boolean => record.kind !== 'plugin';
 
 /** Who can see a record: one `recordAction` `audience`, then the toast, `libraryIndex` and `onDone`. */
@@ -483,7 +485,7 @@ function HoldersForm({
 
 /**
  * The search: the administrator's finds roles (with "All users") by the text here and users by the panel's
- * search; the lead's (`roles` `null`) finds only users (MC-27).
+ * search; the lead's (`roles` `null`) finds only users.
  */
 function HolderSearch({
   roles,
@@ -567,7 +569,7 @@ function HolderSearch({
           <ComboboxOption
             key={holderKey(holder)}
             value={holder}
-            // The kind is part of the option's name (share-dialog.md, Accessibility).
+            // The kind is part of the option's name.
             aria-label={t('share.option', {
               name: holder.name,
               holder: holder.kind,
@@ -700,7 +702,7 @@ function LevelSelect({
 }
 
 /**
- * Part 5: a plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
+ * A plugin's recipients turn it on themselves; an own record's run it, and only its owner edits it; an app's
  * add records to it.
  */
 function Consequence({ kind }: { kind: RecordKind }) {

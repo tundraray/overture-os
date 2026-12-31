@@ -1,18 +1,18 @@
 'use client';
 
+import { LoaderCircle, RotateCwIcon } from 'lucide-react';
 import {
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
-import { LoaderCircle, RotateCwIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
 import { toast } from 'sonner';
+import { useFormatter, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
-import type { McpConnection } from '@overture-os/contracts';
+
 import {
   describeApiError,
   MCP_SERVER_PARAM,
@@ -20,6 +20,8 @@ import {
   withoutMcpReturn,
   type McpConnectReturn,
 } from '@overture-os/client';
+import type { McpConnection } from '@overture-os/contracts';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { Button, buttonVariants } from '../../button';
 import { settingsHeading } from '../../focus';
@@ -136,7 +138,8 @@ export function ConnectionsSection() {
     const outcome = returned.current;
     returned.current = null;
     if (outcome !== null) applyAddressReturn(outcome);
-    mcpConnections.takeSignInOutcomes().forEach(applyReturn);
+    for (const signIn of mcpConnections.takeSignInOutcomes())
+      applyReturn(signIn);
   }, [read.status, signIns, mcpConnections]);
 
   const load: Load =
@@ -278,7 +281,7 @@ const BADGES = {
 
 /**
  * Name and host on the left, the badge and the `outline` `sm` buttons on the right, under the badge when they do not
- * fit; below 768 px both go under the name. Under the row: its end, the schedules, the token form, the failed sign-in.
+ * fit; below 768 px both go under the name. Under the row: its end, the tasks, the token form, the failed sign-in.
  */
 function ConnectionRow({
   row,
@@ -508,7 +511,7 @@ function SignInAction({
   );
 }
 
-/** When the connection ended or will end, and the schedules that may use the server; nothing when neither is known. */
+/** When the connection ended or will end, and the tasks that may use the server; nothing when neither is known. */
 function ConnectionTerm({
   row,
 }: {
@@ -517,10 +520,8 @@ function ConnectionTerm({
   const t = useTranslations('account.connections');
   const format = useFormatter();
   const at = row.status === 'ended' ? row.endedAt : row.expiresAt;
-  if (at === null && row.schedules.length === 0) return null;
-  const names = row.schedules
-    .map((name) => t('scheduleName', { name }))
-    .join(', ');
+  if (at === null && row.tasks.length === 0) return null;
+  const names = row.tasks.map((name) => t('taskName', { name })).join(', ');
   return (
     <div className="flex flex-col text-caption font-medium break-words text-muted-foreground">
       {at !== null && (
@@ -530,16 +531,16 @@ function ConnectionTerm({
           })}
         </p>
       )}
-      {row.schedules.length > 0 && (
-        <p>{t('schedules', { count: row.schedules.length, names })}</p>
+      {row.tasks.length > 0 && (
+        <p>{t('tasks', { count: row.tasks.length, names })}</p>
       )}
     </div>
   );
 }
 
 /**
- * MA-04: the personal token's form under its row. The value lives only in the field's state and leaves it the moment
- * "Save" is pressed, whatever the outcome (KD-14); a failure keeps the form open with the field empty.
+ * the personal token's form under its row. The value lives only in the field's state and leaves it the moment
+ * "Save" is pressed, whatever the outcome; a failure keeps the form open with the field empty.
  */
 function TokenForm({
   server,
@@ -563,7 +564,7 @@ function TokenForm({
   const fieldRef = useRef<HTMLInputElement>(null);
   const empty = token === '';
 
-  // The form opens with the focus in its field (MA-04, «Форма открыта»), and a failure puts it back there.
+  // The form opens with the focus in its field, and a failure puts it back there.
   useEffect(() => {
     if (!saving) fieldRef.current?.focus();
   }, [saving]);

@@ -1,17 +1,19 @@
 'use client';
 
 import { useTranslations } from 'use-intl';
+
 import { memoryApi } from '@overture-os/client';
+
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useResource } from '../../use-resource';
-import { MemoryTable } from '../../memory-table';
 import { useReloadOnThreadChange } from '../../lib/shell/use-reload-on-thread-change';
+import { MemoryTable } from '../../memory-table';
+import { useResource } from '../../use-resource';
 
 /**
- * The table of «My memory» (self-learning ME-02): the signed-in user's records with delete, history and revert, the
- * author shown as «you». The account page and the conversation's panel view «Memory» (chat-elements EL-12) draw this
+ * The table of «My memory»: the signed-in user's records with delete, history and revert, the
+ * author shown as «you». The account page and the conversation's panel view «Memory» draw this
  * one wiring. In the panel the records are read again on the conversation's changes, so a record an agent remembered
- * in its turn shows without a reload (AC-17.2).
+ * in its turn shows without a reload.
  */
 export function MyMemoryTable({
   threadId,

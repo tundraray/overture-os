@@ -1,22 +1,25 @@
 'use client';
 
 import { useFormatter, useTranslations } from 'use-intl';
-import type { FileItem } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
-import { useSpaceFilter } from '../../lib/shell/use-space-filter';
-import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
-import { ItemPage } from './item-page';
+
 import { spaceApi, spacePath } from '@overture-os/client';
+import type { FileItem } from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
-import { formatFileSize } from '../../formats';
 import { Button } from '../../button';
-import { PageContainer } from '../../page-container';
-import { useFileDownload, useOpenPdf } from '../chat/open-file';
+import { formatFileSize } from '../../formats';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useFollowUp } from '../../lib/shell/use-follow-up';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { FileView } from '../chat/file-view';
+import { useSpaceFilter } from '../../lib/shell/use-space-filter';
+import { PageContainer } from '../../page-container';
 import { PageHeader } from '../../page-header';
+import { useResource } from '../../use-resource';
+import { FileView } from '../chat/file-view';
+import { useFileDownload, useOpenPdf } from '../chat/open-file';
+
+import { ItemHeaderActions, OwnerHeaderActions } from './item-header';
+import { ItemPage } from './item-page';
 
 /** The page of a file or a picture: what the conversation's tab shows of it, under a header of its own. */
 export function FilePage({ fileId }: { fileId: string }) {

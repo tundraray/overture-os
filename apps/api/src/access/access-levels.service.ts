@@ -1,4 +1,5 @@
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import { McpRegistry } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
@@ -18,16 +19,18 @@ import {
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
+  Db,
   IdentityRolesRepository,
   type GrantHolderQuery,
   type NewAccessGrantRow,
-  Db,
 } from '@overture-os/db';
+
 import { mcpAnswer } from '../agents/mcp.errors';
 import { AuditLog } from '../audit/audit-log';
 import { apiError, httpError } from '../common/api-error';
 import { RolesService } from '../identity/users/roles.service';
 import { UsersService } from '../identity/users/users.service';
+
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
 import {
   grantsOfLevel,
@@ -87,7 +90,7 @@ function roleLevel(level: ServerLevel['level'], picked: readonly string[]) {
   };
 }
 
-/** The level a save stores, read back the way the screen reads it: `pick` without marks is `none` (KD-1). */
+/** The level a save stores, read back the way the screen reads it: `pick` without marks is `none`. */
 function storedLevel(server: string, level: ServerLevel): ServerLevel {
   return levelOf(grantsOfLevel(server, level));
 }
@@ -118,7 +121,7 @@ function grantColumns(
   };
 }
 
-/** The first check a level row fails, before any write (DC-2); `null` — the row passes. */
+/** The first check a level row fails, before any write; `null` — the row passes. */
 function invalidReason({
   server,
   level,
@@ -142,11 +145,11 @@ function roleSaved(roleId: string, level: ServerLevel) {
 }
 
 /**
- * Access levels of roles, users and servers for an administrator (access-levels KD-1, KD-6, Flow 1). A read
+ * Access levels of roles, users and servers for an administrator. A read
  * gives what a tab computes from: every server's tools and the stored levels. A save, in one transaction, reads
- * the holder's saved marks, checks every row against them and the registry before any write (DC-2), replaces the
+ * the holder's saved marks, checks every row against them and the registry before any write, replaces the
  * holder's MCP grants on each server of the body with the rows of the new level and writes one `admin_change` per
- * level that changed (AC-37.5, AC-37.6). "Super administrator" takes no level: 409 BUILTIN_ROLE.
+ * level that changed. "Super administrator" takes no level: 409 BUILTIN_ROLE.
  */
 @Injectable()
 export class AccessLevelsService {
@@ -333,7 +336,7 @@ export class AccessLevelsService {
   }
 
   /**
-   * The body rows of one holder checked against the registry and his saved marks, as level changes (DC-2); run
+   * The body rows of one holder checked against the registry and his saved marks, as level changes; run
    * inside the transaction of `replace`.
    */
   private async checkedChanges(

@@ -1,8 +1,10 @@
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
+
 import type { ThemeId } from '@overture-os/contracts';
 import { currentUser } from '@overture-os/contracts/testing';
+
 import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
   createTestShellServices,
@@ -12,6 +14,7 @@ import {
   waitFor,
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
+
 import { ThemeSection } from './theme-section';
 
 type Row = {

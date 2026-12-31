@@ -1,12 +1,14 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type ASTNode, evaluate, walkAST } from '@openuidev/lang-core';
+import { evaluate, walkAST, type ASTNode } from '@openuidev/lang-core';
+
 import {
-  type AppFunctionTrialAnswer,
-  type AppToolFailure,
   isJsonObject,
   mcpToolNameParts,
+  type AppFunctionTrialAnswer,
+  type AppToolFailure,
 } from '@overture-os/agents';
 import type { AppBodyContent, AppFunction } from '@overture-os/contracts';
+
 import { appProgramParser } from '../library/records/app-library';
 import { literalName } from '../library/records/app-program';
 

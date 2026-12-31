@@ -1,5 +1,7 @@
-import type { ToolOutcome, ToolSource } from '@overture-os/contracts';
 import type { CallToolResult } from '@modelcontextprotocol/client';
+
+import type { ToolOutcome, ToolSource } from '@overture-os/contracts';
+
 import type { McpCallResponse } from './mcp-client';
 import type { McpFailureReason } from './mcp-failure';
 import type { SignInOutcome } from './mcp-sign-in';
@@ -56,7 +58,7 @@ export interface OutcomeTarget {
   readonly readOnly: boolean;
 }
 
-/** Failures after which the request may have reached the server and run (KD-4). */
+/** Failures after which the request may have reached the server and run. */
 const MAYBE_EXECUTED: ReadonlySet<McpFailureReason> = new Set([
   'timeout',
   'connection_lost',
@@ -99,20 +101,20 @@ function linkField(
   maskSecrets: (text: string) => string,
 ): string {
   return maskSecrets(text)
-    .replace(/\p{Cc}/gu, ' ')
+    .replaceAll(/\p{Cc}/gu, ' ')
     .slice(0, LINK_FIELD_MAX_CHARS);
 }
 
-/** A link of a direct call's answer before the tools step numbers it (chat-elements KD-1). */
+/** A link of a direct call's answer before the tools step numbers it. */
 export type McpLink = Omit<ToolSource, 'number'>;
 
-/** An image of a direct call's answer: its bytes and the type the server named, until the step's commit saves it (chat-elements KD-3). */
+/** An image of a direct call's answer: its bytes and the type the server named, until the step's commit saves it. */
 export interface McpImage {
   readonly bytes: Buffer;
   readonly declaredType: string;
 }
 
-/** A direct call's answer in its parts (chat-elements KD-1, KD-3). */
+/** A direct call's answer in its parts. */
 interface AnswerParts {
   /** The result without its `resource_link` and `image` blocks: the text and the full result are built from it (Invariant 3). */
   readonly shown: CallToolResult;
@@ -122,7 +124,7 @@ interface AnswerParts {
   readonly images: readonly McpImage[];
 }
 
-/** A direct call's answer with its links and images apart; a script's call reads the whole answer instead (KD-3). */
+/** A direct call's answer with its links and images apart; a script's call reads the whole answer instead. */
 export function answerParts(
   result: CallToolResult,
   maskSecrets: (text: string) => string,
@@ -188,7 +190,7 @@ function authRequiredText(server: string, reason: AuthRequiredReason): string {
 }
 
 /**
- * A call with no answer (agent-harness design-core.md KD-4): a changing call whose request may have run is
+ * A call with no answer: a changing call whose request may have run is
  * `unknown`, with a text that forbids repeating it unchecked; any other is `transport_failure`. Both name the reason.
  */
 function failureOutcome(
@@ -242,7 +244,7 @@ export function toOutcome(
 }
 
 /**
- * The value a script gets for an MCP result (design-code-execution.md, script API):
+ * The value a script gets for an MCP result (script API):
  * `structuredContent` when present, else the text parsed as JSON, else the text itself.
  */
 export function scriptValueOf(result: CallToolResult): unknown {

@@ -11,7 +11,7 @@ import type { HistoryContent } from './history-entries';
 import type { Session } from './sessions';
 
 /**
- * The reasoning of a model answer as the user reads it (turn-context KD-3, AC-02.6): the texts of its parts,
+ * The reasoning of a model answer as the user reads it: the texts of its parts,
  * without the provider metadata; `null` when the answer has no part with text — a model that thinks by default
  * gives a signed part with an empty text even at `off`.
  */
@@ -31,14 +31,14 @@ export interface AgentStatusInput {
   readonly pendingInterrupt: boolean;
   /** The session's mark "interrupted". */
   readonly sessionInterrupted: boolean;
-  /** A question of the agent waits for the user (data-model/design-runtime.md, KD-3). */
+  /** A question of the agent waits for the user. */
   readonly openQuestion: boolean;
 }
 
 /**
- * The status of an agent for the user (State Transitions, KD-3): "Interrupted" is seen at once from a
+ * The status of an agent for the user: "Interrupted" is seen at once from a
  * pending `interrupt`, and after the step took it, from the session's mark. `awaiting_confirmation` — the agent
- * waits for its children and one of them is an open question (data-model/design-runtime.md).
+ * waits for its children and one of them is an open question.
  */
 export function agentStatus(input: AgentStatusInput): AgentStatus {
   switch (input.taskStatus) {
@@ -50,14 +50,14 @@ export function agentStatus(input: AgentStatusInput): AgentStatus {
     case 'running':
       return input.pendingInterrupt ? 'interrupted' : 'working';
     case 'waiting':
-      // Agents always interrupt with an `interrupt` message (KD-3), so the runtime's own `interrupted` reason never occurs.
+      // Agents always interrupt with an `interrupt` message, so the runtime's own `interrupted` reason never occurs.
       if (input.waitReason === 'children' && input.openQuestion)
         return 'awaiting_confirmation';
       return input.sessionInterrupted ? 'interrupted' : 'working';
   }
 }
 
-/** An agent as the operations return it (design-agents.md, AgentView); no tokens and no cost. */
+/** An agent as the operations return it (AgentView); no tokens and no cost. */
 export interface AgentView {
   readonly agentId: string;
   readonly parentId: string | null;
@@ -77,7 +77,7 @@ export interface AgentView {
   readonly status: AgentStatus;
   /** Set when `failed`: `turn_limit`, `model_error` or the runtime's reason. */
   readonly failureReason: string | null;
-  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit (turn-context KD-7). */
+  /** `agent_limit` while the agent is queued and its owner's running agents fill the limit. */
   readonly waitReason: AgentWaitReason | null;
   /** Set for a fork: the parent's history through `throughSeq` precedes this one. */
   readonly forkedFrom: {

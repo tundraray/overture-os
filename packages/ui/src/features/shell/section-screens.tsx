@@ -1,12 +1,14 @@
 'use client';
 
 import type { ReactElement } from 'react';
+
 import {
-  type LibraryPage,
   parseShellRoute,
   pathOf,
+  type LibraryPage,
   type ShellRoute,
 } from '@overture-os/client';
+
 import {
   lazyScreen,
   NarrowPageLoading,
@@ -25,15 +27,6 @@ const AccountScreen = lazyScreen(
   () => import('../account/account-screen').then((m) => m.AccountScreen),
   NARROW,
 );
-const SchedulesScreen = lazyScreen(
-  () => import('../schedules/schedules-screen').then((m) => m.SchedulesScreen),
-  WIDE,
-);
-const ScheduleScreen = lazyScreen(
-  () => import('../schedules/schedule-screen').then((m) => m.ScheduleScreen),
-  NARROW,
-);
-
 const ProjectsScreen = lazyScreen(
   () => import('../projects/projects-screen').then((m) => m.ProjectsScreen),
   WIDE,
@@ -74,10 +67,6 @@ const TasksScreen = lazyScreen(
   () => import('../tracker/tasks-screen').then((m) => m.TasksScreen),
   WIDE,
 );
-const TaskScreen = lazyScreen(
-  () => import('../tracker/task-screen').then((m) => m.TaskScreen),
-  WIDE,
-);
 
 function libraryScreenOf(page: LibraryPage): ReactElement {
   switch (page.kind) {
@@ -97,10 +86,6 @@ function screenOf(route: ShellRoute): ReactElement | null {
   switch (route.kind) {
     case 'account':
       return <AccountScreen />;
-    case 'schedules':
-      return <SchedulesScreen />;
-    case 'schedule':
-      return <ScheduleScreen key={route.scheduleId} id={route.scheduleId} />;
     case 'projects':
       return <ProjectsScreen />;
     case 'library':
@@ -115,10 +100,11 @@ function screenOf(route: ShellRoute): ReactElement | null {
       return <FilePage key={route.fileId} fileId={route.fileId} />;
     case 'app':
       return <AppPage key={route.appId} id={route.appId} />;
+    // One screen under both addresses: the list keeps its search, filter and scroll while tasks open beside it.
     case 'tracker':
-      return <TasksScreen />;
+      return <TasksScreen taskId={null} />;
     case 'trackerTask':
-      return <TaskScreen key={route.taskId} id={route.taskId} />;
+      return <TasksScreen taskId={route.taskId} />;
     default:
       return null;
   }

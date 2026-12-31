@@ -1,35 +1,38 @@
 'use client';
-import {
-  useState,
-  useMemo,
-  useId,
-  useLayoutEffect,
-  type ComponentProps,
-} from 'react';
+
 import {
   ComposerPrimitive,
-  useAui,
   useAuiState,
-  type TriggerCategory,
   type TriggerAdapter,
+  type TriggerCategory,
   type TriggerItem,
   type TriggerMatcher,
 } from '@assistant-ui/react';
-import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
 import {
-  type AgentMention,
-  type ComposerOption,
-  type ComposerGroup,
-  useComposerTriggers,
-  serverMatched,
-  ComposerOptionGroups,
-  ComposerOptionLabel,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from 'react';
+
+import { isNewChatTarget, type SeedTarget } from '@overture-os/client';
+
+import {
   COMPOSER_LIST_CLASS,
   COMPOSER_OPTION_CLASS,
+  ComposerOptionGroups,
+  ComposerOptionLabel,
+  serverMatched,
+  useComposerTriggers,
+  type AgentMention,
+  type ComposerGroup,
+  type ComposerOption,
 } from '../../../composer-triggers';
 import { useCompactCommand } from '../../../history-mark';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
+
 import {
   seedOfRow,
   useAgentCommands,
@@ -41,7 +44,6 @@ export function useAgentMention(
   target: SeedTarget,
   cli: boolean,
 ): AgentMention {
-  const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const { apiClient, composerSeed, announcer } = useShellServices();
   const feed = useFeed();
@@ -71,8 +73,6 @@ export function useAgentMention(
             void feed.compact().catch(() => undefined);
           }
         : undefined,
-    prepend: (prefix) =>
-      aui.composer.setText(prefix + aui.composer.getState().text),
     chooseRecord: (row) => composerSeed.put(target, seedOfRow(row, target)),
     addPill: (pill) => {
       composerSeed.addPills(target, [pill]);

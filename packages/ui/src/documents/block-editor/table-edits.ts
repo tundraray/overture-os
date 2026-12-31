@@ -5,6 +5,7 @@ import {
   type EditorState,
   type Transaction,
 } from '@milkdown/kit/prose/state';
+
 import type { Block } from './block-edits';
 import type { TableEdit } from './block-kinds';
 
@@ -70,7 +71,10 @@ export function editTable(
     target.row = Math.min(row, table.node.childCount - 2);
   } else {
     if (edit === 'columnRight') target.column += 1;
-    table.node.children.forEach(({ firstChild, childCount }, index) => {
+    for (const [
+      index,
+      { firstChild, childCount },
+    ] of table.node.children.entries()) {
       const at = cellPos(index, target.column);
       if (edit !== 'deleteColumn')
         tr.insert(
@@ -81,7 +85,7 @@ export function editTable(
           ),
         );
       else if (column < childCount) tr.delete(at, cellPos(index, column + 1));
-    });
+    }
     if (edit === 'deleteColumn')
       target.column = Math.min(column, table.node.child(0).childCount - 2);
   }

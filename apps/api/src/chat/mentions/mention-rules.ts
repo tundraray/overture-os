@@ -4,7 +4,7 @@ import {
   type MentionKind,
 } from '@overture-os/contracts';
 
-/** The last line of a snapshot file cut at the file limit (composer-context DC-2). */
+/** The last line of a snapshot file cut at the file limit. */
 export const SNAPSHOT_CUT_LINE =
   '[The text is cut here: it was longer than the file size limit]';
 
@@ -13,7 +13,7 @@ const FILE_NAME_MAX_CHARS = 255;
 const SNAPSHOT_FILE_EXTENSION = '.txt';
 
 /**
- * Where a snapshot goes (composer-context KD-1, DC-1, DC-2): one of at most `MENTION_INLINE_MAX_CHARS` characters
+ * Where a snapshot goes: one of at most `MENTION_INLINE_MAX_CHARS` characters
  * stays in the entry; a longer one is a file of at most `maxFileBytes` UTF-8 bytes — cut on a character's edge and
  * ended by `SNAPSHOT_CUT_LINE` when the whole text does not fit.
  */
@@ -37,7 +37,7 @@ export function snapshotPlacement(
 }
 
 /**
- * The name of a snapshot's file (UXRD MC-5): «{title}.txt»; the kind's English name for an empty title, a long title
+ * The name of a snapshot's file: «{title}.txt»; the kind's English name for an empty title, a long title
  * cut so the name fits `FileNameSchema`.
  */
 export function snapshotFileName(title: string, kind: MentionKind): string {
@@ -47,7 +47,7 @@ export function snapshotFileName(title: string, kind: MentionKind): string {
 }
 
 /**
- * The snapshot of a conversation (composer-context AC-01.2): the user's messages and the main agent's answers
+ * The snapshot of a conversation: the user's messages and the main agent's answers
  * in order, each under its author; tool calls and results, cards, notices and subagents' reports are left out, and
  * so is a message or an answer without text and an answer of a CLI's sub-agent.
  */

@@ -1,3 +1,5 @@
+import { cn } from './utils';
+
 function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -9,4 +11,3 @@ function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 export { Skeleton };
-import { cn } from './utils';

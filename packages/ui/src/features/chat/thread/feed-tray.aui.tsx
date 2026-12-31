@@ -1,31 +1,35 @@
 'use client';
 
+import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
+
 import {
-  sourceOfKey,
   runningScripts,
+  sourceOfKey,
   trayEntries,
+  viewSourceKeyOf,
   waitingDecisions,
   type OptimisticEntry,
-  viewSourceKeyOf,
 } from '@overture-os/client';
 import { type Confirmation, type DelayedMessage } from '@overture-os/contracts';
-import { useEffect, useEffectEvent, useMemo, useRef, type FC } from 'react';
-import { ConversationAgents } from '../cards/conversation-agents';
-import { QueueTray } from '../cards/queue-tray';
-import { DelayedTray } from '../cards/delayed-tray';
-import { WaitingStack } from '../cards/waiting-stack';
-import { useAppPlatform } from '../../../app-platform';
-import { useWaitingStack } from '../../../waiting-stack';
-import { useIsMobile } from '../../../sidebar';
+
 import { orderAgents } from '../../../agent-tree';
-import { useFeed, useFeedSelector } from '../feed/feed-context';
+import { useAppPlatform } from '../../../app-platform';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { useIsMobile } from '../../../sidebar';
+import { useWaitingStack } from '../../../waiting-stack';
+import { ConversationAgents } from '../cards/conversation-agents';
+import { DelayedTray } from '../cards/delayed-tray';
+import { QueueTray } from '../cards/queue-tray';
+import { WaitingStack } from '../cards/waiting-stack';
+import { useFeed, useFeedSelector } from '../feed/feed-context';
 
 /**
- * The area above the composer (message-queue.md, «Область над композером»; feed-widgets FW-07): a conversation's block
- * «Scheduled» (composer-context LT-02), the tree of its agents, the queue tray (CV-04)
- * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of the
- * visible height below, or up to 29rem while a card waits, never more than the room over the composer; nothing without a feed.
+ * The area above the composer (message-queue.md, «Область над композером»): a conversation's block
+ * «Scheduled», the tree of its agents, the queue tray
+ * and the waiting stack, 8 px apart and together within the height rule — half of the main area from 768 px, 40 % of
+ * the
+ * visible height below, or up to 29rem while a card waits, never more than the room over the composer; nothing
+ * without a feed.
  */
 export const FeedTray: FC = () =>
   useFeed() === null ? null : <FeedTrayArea />;

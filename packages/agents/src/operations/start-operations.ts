@@ -1,3 +1,5 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   ASSISTANT_BUILTIN_KEY,
@@ -9,35 +11,38 @@ import {
 } from '@overture-os/contracts';
 import { ConversationsRepository, MessagesRepository } from '@overture-os/db';
 import { isFinished, TaskControl } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { AGENTS_LOGGER, RECORD_LIBRARY } from '../agents.tokens';
-import { AgentsError } from '../errors';
-import { latestComputer } from '../apps/call-address';
-import type { RecordLibrary } from '../start/record-library';
-import { cliRun, newCli } from '../start/cli-start';
-import type { StartSource } from '../start/resolve-start';
-import type { RunStart } from '../start/run-definition';
-import { History } from '../session/history';
+import { latestComputer } from '../apps';
 import {
-  type AgentTaskInput,
   agentTaskInputOf,
   descriptionOf,
-  type Session,
+  History,
   Sessions,
+  type AgentTaskInput,
+  type RunStart,
+  type Session,
   type SessionStart,
-} from '../session/sessions';
-import { childTypeOf, startLogFields } from '../tools/agents/start-child';
-import { trainingIdOf } from '../training/training-tree';
+} from '../session';
+import { AGENTS_LOGGER, AgentsError, RECORD_LIBRARY } from '../shared';
+import {
+  AgentStarts,
+  cliRun,
+  newCli,
+  startLogFields,
+  type RecordLibrary,
+  type StartedRun,
+  type StartSource,
+} from '../start';
+import { childTypeOf } from '../tools';
+import { trainingIdOf } from '../training/mark';
+
 import type { AgentRef, CliStartRequest, StartRequest } from './agent-sessions';
-import { AgentStarts, type StartedRun } from './agent-starts';
 import { agentNotFound, agentTask, asAgent } from './operation-support';
 
 /**
- * Where a restart takes its version (data-model design-agents.md): an
- * agent or a root starts anew on the active version of the same agent, as the owner sees it now, under the
- * restarted conversation's name; a subagent and a forked child restart on the version, name and model of the
- * restarted conversation. A forked root starts anew like any root.
+ * Where a restart takes its version: an agent or a root starts anew on the active version of the same agent, as the
+ * owner sees it now, under the restarted conversation's name; a subagent and a forked child restart on the version,
+ * name and model of the restarted conversation. A forked root starts anew like any root.
  */
 function restartSource(run: RunStart, session: Session): StartSource {
   if (
@@ -65,7 +70,7 @@ export class StartOperations {
   constructor(
     @Inject(AgentStarts) private readonly starts: AgentStarts,
     @Inject(Sessions) private readonly sessions: Sessions,
-    /** A restart repeats the assignment of the restarted session's `task` entry (KD-6). */
+    /** A restart repeats the assignment of the restarted session's `task` entry. */
     @Inject(History) private readonly history: History,
     @Inject(TaskControl)
     private readonly tasks: Pick<TaskControl, 'get'>,
@@ -81,10 +86,9 @@ export class StartOperations {
   }
 
   /**
-   * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the first message
-   * carries one (turn-context KD-2). A schedule's start carries its mark, which goes to the root's `task`
-   * entry, and the title, written in the transaction that creates the root (schedules KD-5, KD-6). A tracker
-   * delegation's start puts its mark into the root's task input (task-tracker KD-4).
+   * Starts a conversation's root — a chat or the owner's assistant, on the user's choice of model and level when the
+   * first message carries one. A task's start at its time carries the task, which the root's `task` entry keeps, and the
+   * title, written in the transaction that creates the root.
    */
   async start({
     agentId,
@@ -93,13 +97,12 @@ export class StartOperations {
     prompt,
     description,
     tools,
-    schedule,
+    trackerTaskId,
     files,
     mentions,
     screen,
     installationId,
     title,
-    trackerTask,
     choice,
     projectId,
   }: StartRequest): Promise<{ agentId: string }> {
@@ -124,7 +127,7 @@ export class StartOperations {
         installationId,
         ...(choice === undefined ? {} : { reasoning: choice.reasoning }),
         ...(tools === undefined ? {} : { tools }),
-        ...(schedule === undefined ? {} : { schedule }),
+        ...(trackerTaskId === undefined ? {} : { trackerTaskId }),
         ...(files === undefined ? {} : { files }),
         ...(mentions === undefined ? {} : { mentions }),
         ...(screen === undefined ? {} : { screen }),
@@ -133,7 +136,6 @@ export class StartOperations {
       {
         type,
         ...(agentId === undefined ? {} : { agentId }),
-        ...(trackerTask === undefined ? {} : { input: { trackerTask } }),
         ...(title === undefined
           ? {}
           : { after: (rootId) => this.writeTitle(rootId, ownerId, title) }),
@@ -201,7 +203,7 @@ export class StartOperations {
 
   async restart({ agentId, ownerId }: AgentRef): Promise<{ agentId: string }> {
     const task = await agentTask(this.tasks, agentId, ownerId);
-    // Nothing of a training is restarted (self-learning design-training.md KD-3, place 5).
+    // Nothing of a training is restarted.
     if ((await trainingIdOf(this.tasks, task)) !== null)
       throw agentNotFound(agentId);
     if (task.type === CLI_AGENT_TASK_TYPE && task.parentId === null)
@@ -224,8 +226,8 @@ export class StartOperations {
       subagent: session.origin.subagent,
       model: session.model,
     };
-    // AC-09.2: the same assignment and parent; the version by the start table, the model by the chain
-    // with the same parent (KD-3). The history starts anew, and a restarted fork does not inherit its parent's.
+    // the same assignment and parent; the version by the start table, the model by the chain
+    // with the same parent. The history starts anew, and a restarted fork does not inherit its parent's.
     const started =
       session.cli === null
         ? await this.starts.startRun(
@@ -271,9 +273,9 @@ export class StartOperations {
             ownerId,
             task.parentId,
             restartStart,
-            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. The user
-            // restarts it himself, so it has no schedule's permission.
-            { ...agentTaskInputOf(task.input), scheduleId: undefined },
+            // What the parent bound the child to (read-only mode, answer fields) binds its replacement too. It works for the
+            // same tracker tasks, but the user restarts it himself, so it has no permission of theirs.
+            { ...agentTaskInputOf(task.input), grantingTaskIds: undefined },
           );
     started.done(created.agentId, task.rootId);
     return created;
@@ -305,7 +307,7 @@ export class StartOperations {
     };
   }
 
-  /** The model of the parent's conversation, the second link of the chain (KD-3); `null` for a root. */
+  /** The model of the parent's conversation, the second link of the chain; `null` for a root. */
   private async parentModel(parentId: string | null): Promise<string | null> {
     if (parentId === null) return null;
     const parent = await this.sessions.get(parentId);
@@ -324,11 +326,10 @@ export class StartOperations {
     options: {
       readonly type: string;
       readonly agentId?: string;
-      readonly input?: AgentTaskInput;
       readonly after?: (rootId: string) => Promise<void>;
     },
   ): Promise<{ agentId: string }> {
-    const { type, agentId, input, after } = options;
+    const { type, agentId, after } = options;
     return this.starts.createAgent({
       task: {
         type,
@@ -336,7 +337,6 @@ export class StartOperations {
         ...(agentId === undefined ? {} : { taskId: agentId }),
       },
       start,
-      ...(input === undefined ? {} : { input }),
       ...(after === undefined ? {} : { after }),
     });
   }

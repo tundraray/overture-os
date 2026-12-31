@@ -1,4 +1,6 @@
 'use client';
+
+import type { TriggerItem, TriggerMatcher } from '@assistant-ui/react';
 import {
   Fragment,
   useId,
@@ -9,22 +11,23 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { ClockIcon } from 'lucide-react';
-import type { TriggerMatcher, TriggerItem } from '@assistant-ui/react';
-import type { MentionOptionsResponse } from '@overture-os/contracts';
+
 import type { ChatApi, Pill } from '@overture-os/client';
-import type { ComposerCommand, ChatRecordRow } from './composer-records';
+import type { MentionOptionsResponse } from '@overture-os/contracts';
+
+import type { ChatRecordRow, ComposerCommand } from './composer-records';
+import { formatListTime } from './formats';
 import { useCompactCommand } from './history-mark';
-import { USER_SEARCH_DELAY_MS, useDebouncedValue } from './use-debounced-value';
-import { useResource } from './use-resource';
+import { useConversationName } from './lib/shell/use-assistant';
 import { MENTION_KIND_ICON, mentionKey } from './mention-pill';
 import { StateBadge } from './state-badge';
-import { formatListTime } from './formats';
-import { useConversationName } from './lib/shell/use-assistant';
+import { useDebouncedValue, USER_SEARCH_DELAY_MS } from './use-debounced-value';
+import { useResource } from './use-resource';
+
 /** GET /api/mentions takes at most this many characters of the text after `@`. */
 const MENTION_QUERY_MAX = 200;
 
-/** `/` as the field's first character, with no whitespace up to the caret (chat-scheduling SL-01, KD-6). */
+/** `/` as the field's first character, with no whitespace up to the caret. */
 const COMMAND_MATCHER: TriggerMatcher = (text, _sign, caret) => {
   const typed = /^\/(\S*)$/.exec(text.slice(0, caret));
   return typed === null
@@ -32,7 +35,7 @@ const COMMAND_MATCHER: TriggerMatcher = (text, _sign, caret) => {
     : { query: typed[1] ?? '', offset: 0, endOffset: caret };
 };
 
-/** `@` at the start of the field or after whitespace, with no whitespace up to the caret (improvements IM-12). */
+/** `@` at the start of the field or after whitespace, with no whitespace up to the caret. */
 const MENTION_MATCHER: TriggerMatcher = (text, _sign, caret) => {
   const typed = /(?:^|\s)@(\S*)$/.exec(text.slice(0, caret));
   if (typed === null) return null;
@@ -40,7 +43,7 @@ const MENTION_MATCHER: TriggerMatcher = (text, _sign, caret) => {
   return { query, offset: caret - query.length - 1, endOffset: caret };
 };
 
-/** The groups of the `@` list (UXRD MN-01) and of the `/` list, each in its order. */
+/** The groups of the `@` list and of the `/` list, each in its order. */
 export type ComposerGroup =
   'agents' | 'conversations' | 'documents' | 'tasks' | 'commands' | 'skills';
 
@@ -68,9 +71,9 @@ export type ComposerOption = ComposerCommand & {
   group: ComposerGroup;
   /** A plugin's agent names its plugin, as in «+». */
   source?: string | null;
-  /** A skill agents do not take by themselves says so, as in «+» (CM-01). */
+  /** A skill agents do not take by themselves says so, as in «+». */
   mark?: string | null;
-  /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention (mention.md). */
+  /** The option's accessible name when its text is not it: «{name}, {kind}» of a mention. */
   label?: string;
   /** Shown with the reason in its hint and not chosen. */
   disabled?: boolean;
@@ -108,7 +111,6 @@ type TriggerProps = {
   agentCommands: readonly ComposerCommand[];
   chooseRecord: (row: ChatRecordRow) => void;
   addPill: (pill: Pill) => void;
-  prepend: (text: string) => void;
   compact?: () => void;
   /** The `/` list has no other command: the message goes to a CLI. */
   compactOnly?: boolean;
@@ -123,7 +125,6 @@ export function useComposerTriggers({
   agentCommands,
   chooseRecord,
   addPill,
-  prepend,
   compact,
   compactOnly = false,
   mentionOptions,
@@ -148,7 +149,7 @@ export function useComposerTriggers({
   );
   const mentionRows = useMentionRows(options.data);
 
-  // context-compaction KD-10: puts nothing in the field and compacts at once (the exception to FR-08).
+  // The compact command puts nothing in the field and compacts at once.
   const compactRows: ComposerOption[] =
     compact === undefined
       ? []
@@ -163,15 +164,6 @@ export function useComposerTriggers({
   const commandRows: ComposerOption[] = compactOnly
     ? compactRows
     : [
-        {
-          key: 'schedule',
-          icon: ClockIcon,
-          name: t('commands.schedule'),
-          hint: t('commands.scheduleHint'),
-          group: 'commands',
-          // Only a phrase, through `setText`: a text seed would drop the agent chips (KD-6).
-          run: () => prepend(t('commands.scheduleText')),
-        },
         ...compactRows,
         ...agentCommands.map((agentCommand) => ({
           ...agentCommand,
@@ -270,18 +262,18 @@ function useMentionOptions(
     closed ? 'closed' : `${threadId ?? ''}:${searched}`,
     'chat',
   );
-  // Rows of an older text never show: the groups wait for the text as it stands (MN-01, «Загрузка»).
+  // Rows of an older text never show: the groups wait for the text as it stands.
   if (searched !== query || resource.status === 'loading')
     return { data: null, status: 'searching' };
   if (resource.status === 'error') return { data: null, status: 'error' };
   return { data: resource.data ?? null, status: 'ready' };
 }
 
-/** The rows of the three mention groups with their notes (MC-3); none before the first answer. */
+/** The rows of the three mention groups with their notes; none before the first answer. */
 function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
   const t = useTranslations('chat.mention');
+  const tState = useTranslations('tracker.state');
   const conversationName = useConversationName();
-  const tStatus = useTranslations('tracker.status');
   const format = useFormatter();
   if (data === null) return [];
   const row = (
@@ -306,7 +298,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
         'conversations',
         {
           ref: { kind: 'conversation', id: conversation.id },
-          // mention.md, Content Rules: a conversation without a title as in the conversation list.
+          // A conversation without a title reads as in the conversation list.
           title: conversationName(conversation),
         },
         t('conversationNote', {
@@ -337,7 +329,7 @@ function useMentionRows(data: MentionOptionsResponse | null): MentionRow[] {
       row(
         'tasks',
         { ref: { kind: 'task', id: task.id }, title: task.title },
-        t('taskNote', { status: tStatus(task.status) }),
+        t('taskNote', { state: tState(task.state) }),
       ),
     ),
   ];
@@ -357,7 +349,7 @@ const GROUP_TITLE = {
 type Entry = { row: ComposerOption; item: TriggerItem };
 
 /**
- * UXRD MN-01: the entries in `groups`, a group without rows not shown; `line` — searching, the error or nothing found —
+ * The entries in `groups`, a group without rows not shown; `line` — searching, the error or nothing found —
  * stands under the first group.
  */
 export function ComposerOptionGroups({
@@ -436,7 +428,7 @@ export function ComposerOptionLabel({
             </span>
           )}
         </span>
-        {/* SL-01, 360 px: the hints wrap in a list as wide as the field. */}
+        {/* At 360 px the hints wrap in a list as wide as the field. */}
         <span
           id={hintId}
           className="text-muted-foreground truncate text-caption max-[480px]:whitespace-normal"

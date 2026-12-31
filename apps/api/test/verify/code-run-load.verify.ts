@@ -1,21 +1,12 @@
-// code-execution / code-execution — on-demand load check, not part of any suite (testing-principles: timing-sensitive
-// checks live in a separate script). Run: `pnpm --filter api test:verify` (builds the workspace packages the API uses first).
-// Design Doc: docs/features/code-execution/design-code-execution.md, Non-Functional Use Case UC-N3 (NFR-04, AC-10.5).
-// Budgets: `.claude/skills/project-context/SKILL.md`, «Performance Requirements» — the conversation list (200 conversations)
-// p95 <= 300 ms, the conversation's messages p95 <= 500 ms, on the local Postgres.
-//
-// One boot of the real `AppModule` with runtime workers (`createTestApp`): the scripted model plays both users, the
-// code runs go through the real executor processes with the production limits (`CODE_RUN_*` defaults). User A keeps
-// two runs at their limits — an endless loop (in the background after 30 s, up to the 10 min time limit) and a growing
-// heap (up to the memory limit, asked again after each failure) — while user B reads the conversation list and writes to the chat.
-
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import type { ConversationView } from '@overture-os/contracts';
-import { consoleSink, createLogger } from '@overture-os/common';
 import type { Response } from 'supertest';
 import { describe, expect, it } from 'vitest';
+
+import { consoleSink, createLogger } from '@overture-os/common';
+import type { ConversationView } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
+
 import {
   allowRole,
   HAIKU_TEST_PRICES,
@@ -234,7 +225,7 @@ describe("UC-N3: the server answers in its budgets while another user's runs are
         });
         expect(hasScriptEnded(loopAfter)).toBe(false);
 
-        // Then: B's p95 is within the budgets (NFR-04, AC-10.5)
+        // Then: B's p95 is within the budgets
         expect(p95(listMs), 'list p95, ms').toBeLessThanOrEqual(
           LIST_P95_BUDGET_MS,
         );

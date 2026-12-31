@@ -2,11 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { cn } from './utils';
-import { useLogger } from './app-platform';
-import { Switch } from './switch';
-import { CAPTION } from './documents/form-parts';
+
 import { describeRefusal } from './admin-form';
+import { useLogger } from './app-platform';
+import { CAPTION } from './documents/form-parts';
+import { Switch } from './switch';
+import { cn } from './utils';
 
 export type SavingSwitchProps = {
   /** The switch's accessible name, e.g. "On: {name}" in a table row. */
@@ -20,7 +21,7 @@ export type SavingSwitchProps = {
   labelHidden?: boolean;
   /**
    * The switch's accessible name when the shown label only says its position, e.g. "Plugin “{name}”" beside
-   * "On" (plugins UXRD, Accessibility).
+   * "On" (Accessibility).
    */
   accessibleName?: string;
   /** A hint under the label, the switch's description. */
@@ -38,7 +39,7 @@ export type SavingSwitchProps = {
   confirmOn?: () => void;
   /** Switching off needs a confirmation, the same way: called in place of the save, the switch stays on. */
   confirmOff?: () => void;
-  /** The position cannot be changed here, e.g. the built-in role's admin right (DC-5). */
+  /** The position cannot be changed here, e.g. the built-in role's admin right. */
   disabled?: boolean;
 };
 

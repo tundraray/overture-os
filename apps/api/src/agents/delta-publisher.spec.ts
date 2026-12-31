@@ -1,7 +1,9 @@
 import fc from 'fast-check';
+
 import type { TextDelta } from '@overture-os/agents';
 import type { Logger } from '@overture-os/common';
 import { systemClock } from '@overture-os/runtime';
+
 import { DeltaPublisher } from './delta-publisher';
 
 const OWNER_ID = '6f1c1a52-3a43-4a8e-9d0f-2f8f3c1b7a01';
@@ -75,7 +77,7 @@ describe('DeltaPublisher', () => {
   });
 
   /**
-   * KD-3 (design-chat.md): the coalescing rule and the NOTIFY limit.
+   * the coalescing rule and the NOTIFY limit.
    * PROPERTY: the published pieces join into the input; each piece's offset is the length of everything
    * published before it; the first part goes out without waiting; each JSON payload is at most 7900
    * UTF-8 bytes and no piece cuts a surrogate pair.

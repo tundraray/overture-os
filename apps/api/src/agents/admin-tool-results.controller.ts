@@ -1,17 +1,19 @@
 import { Body, Controller, Get, Put, Req } from '@nestjs/common';
+
 import {
   UpdateToolResultSettingsBodySchema,
   type ToolResultSettings,
   type UpdateToolResultSettingsBody,
 } from '@overture-os/contracts';
+
+import { RouteOutcome } from '../common/route-logging.interceptor';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { AdminOnly } from '../identity/admin-only.decorator';
 import type { AuthedRequest } from '../identity/auth-user';
 import {
-  SettingsService,
   settingsResponse,
+  SettingsService,
 } from '../settings/settings.service';
-import { RouteOutcome } from '../common/route-logging.interceptor';
 
 const TOOL_RESULT_SETTINGS = 'tool_result_settings';
 
@@ -26,7 +28,7 @@ function settingsValues(settings: ToolResultSettings): Record<string, unknown> {
 
 /**
  * The settings of large tool results for an administrator (tool-result-reading R-5), the key `tool_result_settings`
- * of `settings` (data-model KD-3): the threshold of a stored result, its preview and one reading page. The body is
+ * of `settings`: the threshold of a stored result, its preview and one reading page. The body is
  * checked by the contract schema (400 VALIDATION_FAILED, nothing changes); `SettingsService` writes the key with its
  * `admin_change`. The next MCP call reads the new value: no restart.
  */

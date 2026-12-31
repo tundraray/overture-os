@@ -3,14 +3,15 @@ import type { VectorStoreSettings } from '@overture-os/contracts';
 import type { SearchableMemoryRow } from '@overture-os/db';
 import type { Clock } from '@overture-os/runtime';
 
-import type { EmbeddingVerdict } from '../../access-gate';
 import { AgentsEmbeddings } from '../../model/embeddings/embeddings';
+import type { EmbeddingVerdict } from '../../shared/access-gate';
 import {
   createProviderRegistryDouble,
   createScriptedEmbeddings,
   createVectorStoreDouble,
 } from '../../testing';
 import type { MemoryTarget } from '../tool';
+
 import { MemorySearch } from './memory-search';
 import { QdrantError } from './qdrant-vectors';
 

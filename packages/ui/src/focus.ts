@@ -1,15 +1,16 @@
-import type { AppLogger } from './app-platform';
 import {
-  threadIdOf,
   SETTINGS_ANCHORS,
   THEME_SECTION_ID,
+  threadIdOf,
   type SettingsAnchor,
 } from '@overture-os/client';
+
+import type { AppLogger } from './app-platform';
 import { isFinePointer } from './use-media-query';
 
 /**
- * Where focus lands after a shell transition (UXRD 7.4). 'beside-composer' is the field of the beside conversation's
- * tab: a search for 'composer' returns the first field of the document, the main one (feed-widgets design-beside.md, KD-5).
+ * Where focus lands after a shell transition. 'beside-composer' is the field of the beside conversation's tab: a search
+ * for 'composer' returns the first field of the document, the main one.
  */
 export type FocusTarget =
   | 'composer'
@@ -89,7 +90,7 @@ export function focusShellTarget(
 export const settingsHeading = (anchor: SettingsAnchor) =>
   ({ tabIndex: -1, 'data-shell-focus': `heading:${anchor}` }) as const;
 
-/** Where an anchor of a setting group leads focus: the checked theme card for "Theme" (TP-02), else the group's heading. */
+/** Where an anchor of a setting group leads focus: the checked theme card for "Theme", else the group's heading. */
 export const anchorFocusTarget = (anchor: SettingsAnchor): FocusTarget =>
   anchor === THEME_SECTION_ID ? 'theme-picker' : `heading:${anchor}`;
 
@@ -106,7 +107,9 @@ export function focusTargetOf(address: string): FocusTarget {
   return hashFocusTarget(hash) ?? 'page-title';
 }
 
-/** "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, HD-03 otherwise. */
+/**
+ * "New chat" and the cases that follow its pointer rule: the composer with a fine pointer, the header title otherwise.
+ */
 export const focusAfterNewChat = (logger: AppLogger): void =>
   focusShellTarget(isFinePointer() ? 'composer' : 'page-title', logger, {
     byCommand: true,

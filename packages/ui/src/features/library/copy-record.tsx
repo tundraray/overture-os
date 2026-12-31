@@ -1,24 +1,26 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
 import { LoaderCircle } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  describeApiError,
+  formatModel,
+  libraryApi,
+  recordPath,
+} from '@overture-os/client';
 import {
   ALL_SERVERS,
   isStartable,
+  LanguageSchema,
   type CopyResult,
   type MissingRight,
   type RecordDetail,
   type RecordSummary,
-  LanguageSchema,
 } from '@overture-os/contracts';
-import {
-  formatModel,
-  describeApiError,
-  recordPath,
-  libraryApi,
-} from '@overture-os/client';
+
 import { useAppPlatform, useLogger } from '../../app-platform';
 import { builtinName } from '../../builtin-name';
 import { Button } from '../../button';
@@ -34,6 +36,7 @@ import { FormError } from '../../form-feedback';
 import { useShellServices } from '../../lib/shell/shell-services';
 import { failedText } from '../../server-text';
 import type { LibraryTranslator } from '../../translators';
+
 import { useRecordAction } from './record-action';
 import { useLeaveThenGo } from './use-in-chat';
 
@@ -51,7 +54,7 @@ type CopyPlan = {
   allServers: readonly string[] | null;
   /** The record's skills by id, as its read names them; empty for a skill. */
   skillNames: ReadonlyMap<string, string>;
-  /** Skills the copy loses: the copier's library list does not hold them (agent-guidance KD-7, AC-06.8). */
+  /** Skills the copy loses: the copier's library list does not hold them. */
   hiddenSkills: readonly string[];
 };
 
@@ -70,7 +73,7 @@ const hasAllServers = (record: RecordDetail): boolean =>
 
 /**
  * What the dialog must name before the copy. A library row has no content, so an agent or a deep agent is read first:
- * its skills the copier does not see in `records` are lost (agent-guidance KD-7). Only a company record can hold
+ * its skills the copier does not see in `records` are lost. Only a company record can hold
  * "All systems", and the copier's own systems then come from `choices`.
  */
 async function planCopy(
@@ -102,10 +105,7 @@ const partLine = (
     ? servers.join(', ')
     : t('subagentLine', { subagent, text: servers.join(', ') });
 
-/**
- * The notice of MC-4 (and MC-19): the copy's name, then the dropped systems in the wording of MC-13 and both
- * models of every replacement.
- */
+/** The notice of a finished copy: the copy's name, then the dropped systems and both models of every replacement. */
 function copiedNotice(
   t: LibraryTranslator,
   result: CopyResult,
@@ -135,7 +135,7 @@ function copiedNotice(
         ? replaced(from, to)
         : t('subagentLine', { subagent, text: replaced(from, to) }),
     ),
-    // A removed skill the source read does not name was deleted meanwhile: it vanishes without a mark (UXRD SK-01).
+    // A removed skill the source read does not name was deleted meanwhile: it vanishes without a mark.
     ...(removedSkills.length === 0
       ? []
       : [t('copy.removedSkills', { names: removedSkills.join(', ') })]),
@@ -153,14 +153,14 @@ type CopyRecord = {
   copy: (record: CopySource) => void;
   /** A copy or its preparation is running: the trigger shows `LoaderCircle` and is unavailable. */
   pending: boolean;
-  /** MC-4 "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
+  /** "Couldn't copy: {reason}" of the last direct copy, `null` — none; the dialog shows its own. */
   error: ReactNode;
-  /** The dialog of LB-03; the caller renders it. */
+  /** The copy dialog; the caller renders it. */
   dialog: ReactNode;
 };
 
 /**
- * "Copy to yourself" (UXRD LB-03, MC-4): one `POST …/copy` through `recordAction`, then `libraryIndex` is
+ * "Copy to yourself": one `POST …/copy` through `recordAction`, then `libraryIndex` is
  * re-read (the copy joins "Mine"), the notice names the dropped systems and both models of a replacement,
  * and its "Open" leads to the copy's page.
  */

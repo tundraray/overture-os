@@ -1,16 +1,18 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENTS_CONNECT_CONFIRMATION,
   CONNECT_SERVER_TOOL,
   McpServerModeSchema,
-  type McpPersonalMode,
   ToolRefusalReasonSchema,
+  type McpPersonalMode,
 } from '@overture-os/contracts';
-import { z } from 'zod';
 
-import type { McpAccounts } from '../mcp/mcp-accounts';
-import { descriptionLine } from '../start/chat-listing';
-import { done, type OutsideAgentTool, refused } from './tool';
+import type { McpAccounts } from '../mcp';
+import { descriptionLine } from '../start';
+
+import { done, refused, type OutsideAgentTool } from './tool';
 import type { ConnectableServer } from './tool-registry';
 
 const DESCRIPTION = [
@@ -94,13 +96,13 @@ export function createConnectServerTool(deps: {
     },
     async execute({ args, answers }) {
       // Only a decision of the user hands the tool `answers` (`null` without questions): its absence is a run
-      // that asked nobody (agent-guidance KD-1), whatever `confirmed` holds.
-      return answers !== undefined
-        ? done(connectedText(args.server))
-        : refused(
+      // that asked nobody, whatever `confirmed` holds.
+      return answers === undefined
+        ? refused(
             unattendedText(args.server),
             ToolRefusalReasonSchema.enum.unattended,
-          );
+          )
+        : done(connectedText(args.server));
     },
   };
 }
@@ -112,7 +114,7 @@ export interface ConnectDecision {
 }
 
 /**
- * Why a decision does not fit its card (personal-token DC-3), `null` when it does: a token goes only on an
+ * Why a decision does not fit its card, `null` when it does: a token goes only on an
  * `agents.connect` card of a `token` server, and such a card is approved only with a token; `approve: false` is always
  * taken. `mode` is the card's server mode, `null` for a card of another kind.
  */

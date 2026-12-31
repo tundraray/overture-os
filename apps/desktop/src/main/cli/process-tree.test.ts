@@ -2,6 +2,7 @@ import type { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { expect, it, vi } from 'vitest';
+
 import { createLogger } from '@overture-os/common';
 
 const system = vi.hoisted(() => ({ lists: [] as string[] }));

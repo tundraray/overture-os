@@ -12,14 +12,16 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
+
 import type {
+  MessageRecipients,
   ThreadGroup,
   ThreadListEntry,
-  MessageRecipients,
 } from '@overture-os/client';
+
+import type { SelectedDialogProps } from './features/shell/history/send-to-selected-dialog';
 import { focusTargetAmong } from './history-focus';
 import { SelectionBar, type SelectionActions } from './selection-bar';
-import type { SelectedDialogProps } from './features/shell/history/send-to-selected-dialog';
 
 export type RowSelection = {
   selected: boolean;

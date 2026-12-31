@@ -1,26 +1,9 @@
-// history-organisation / web - Integration (Vitest + RTL + MSW 2, jsdom, real assistant-ui runtime)
-// Design Doc: docs/features/history-organisation/design-web.md; UXRD: docs/features/history-organisation/uxrd.md.
-// PRD: docs/features/history-organisation/prd.md FR-05 .. FR-13 (AC-05.x .. AC-13.x).
-//
-// Harness (src/test/): `renderWithRuntime({ pathname })` mounts the shell with mocked next/navigation and a test live source.
-// Mock boundary: network only (MSW) + next/navigation + the live source. The list, its menus and places store, the archive
-//   screen, the import input, the feed and its target store, the panel and the palette are real.
-//
-// Budget (part web): Integration 5, E2E 0.
-//
-// Proven elsewhere and not repeated here:
-// - unit `group-threads.test.ts`: which group a conversation stands in (pinned, sections, dates) and the Alt+↑/↓ order;
-//   `palette-commands.test.ts`: the palette's commands per place and their filter; `keyboard-shortcuts.test.ts`: which
-//   combinations are shortcuts and where they are blocked (an open modal dialog); `export-thread.test.ts`: the export file's
-//   name; `url-sync.test.ts`, `shell-route.test.ts`: `/chat/archive` and the `m` parameter of the address.
-// - `shell.deleted-thread.int.test.tsx`: a 404 conversation opened by its address shows «not found» (AC-12.2's 404 row).
-// - `conversation-search-thread.int.test.tsx`: the feed target's scroll, mark and focus over history pages.
-// - not automated: the mouse and touch drag of conversations and sections (DC-2, AC-05.5's drag; jsdom has no pointer
-//   layout, checked in the browser); the narrow-screen outline closing the panel (AC-13.5, a layout media check in the
-//   browser); the export download itself (the browser's save, `downloadFile` is the shared client).
-
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import {
   MAX_FILE_MB_MAX,
   MEGABYTE,
@@ -28,17 +11,15 @@ import {
   type ThreadListResponse,
   type ThreadSummary,
 } from '@overture-os/contracts';
-import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   conversationMatch,
-  historyEntry,
   conversationView,
-  threadSummary,
   fixtureId,
+  historyEntry,
   searchResponse,
+  threadSummary,
 } from '@overture-os/contracts/testing';
+
 import { conversationWithTurns } from '@/test/fixtures';
 import { server, threadListHandler } from '@/test/msw-server';
 import { renderWithRuntime } from '@/test/render-with-runtime';
@@ -149,15 +130,7 @@ afterEach(() => {
 });
 
 describe('history-organisation / web - the list, the archive, links, the outline, import and the palette', () => {
-  // WEB-1: AC-05.5 (menu) "pin, move to a section or a new one, take out of a section from the row's menu". AC-05.6 "a renamed or
-  //   deleted section shows at once; a deleted one's conversations stand in the date groups". AC-01.2 "one place at a time". DC-1
-  //   "the list changes only after the server's answer", DC-3 "a refusal leaves the list as it was with MC-6; focus follows the
-  //   conversation to its new group".
-  // Catches: (1) a menu action not sending its place, or the wrong one; (2) the row moved before the answer, or a refused move
-  //   leaving it moved without the MC-6 notice; (3) the new section not created before the move, or the move not sent with its
-  //   id; (4) a pinned conversation still pinned after it went into a section; (5) a deleted section leaving its conversations
-  //   out of the list; (6) focus lost after a move.
-  it('WEB-1 AC-05.5, AC-05.6, AC-01.2, DC-1, DC-3: the row menu pins and moves the conversation after the server agrees, a refusal leaves it in place with a notice, a deleted section sends its conversations to the date groups', async () => {
+  it('the row menu pins and moves the conversation after the server agrees, a refusal leaves it in place with a notice, a deleted section sends its conversations to the date groups', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     let moveStatus = 500;
@@ -203,7 +176,6 @@ describe('history-organisation / web - the list, the archive, links, the outline
       ).toHaveFocus(),
     );
 
-    // Into «Work»: refused — the row stays pinned and MC-6 names the move
     await openMoveMenu(user, 'Release plan');
     const work = await screen.findByRole('menuitemradio', { name: 'Work' });
     work.focus();
@@ -254,16 +226,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     expect(titlesIn('Travel')).toEqual(['Release plan']);
   });
 
-  // WEB-2: AC-06.1 "Archive from the row's menu: the conversation leaves the list with a notice and «Restore»". AC-06.2 "«Restore»
-  //   puts it back where it was". AC-07.1 .. AC-07.3 "the archive screen lists archived conversations, its search finds only
-  //   archived ones, «Restore» takes one back". AC-08.1 "an archived conversation shows the row «Archived» with «Restore»". DC-4
-  //   "the row hides at once and comes back on a refusal with MC-5", DC-5 "a restore re-reads page 1: only the server knows the
-  //   place", DC-6 "the strip follows the summary".
-  // Catches: (1) archive not sent, or a refused archive leaving the row hidden without the notice; (2) «Restore» of the notice not
-  //   sent, or the list not re-read so the conversation does not come back to its section; (3) the archive screen's search
-  //   without `archived=true`; (4) a restored conversation left on the archive screen; (5) the strip missing on an archived
-  //   conversation or staying after its summary dropped the mark.
-  it('WEB-2 AC-06.1, AC-06.2, AC-07.1 .. AC-07.3, AC-08.1, DC-4 .. DC-6: archive from the menu with «Restore», a refusal keeps the row, the archive screen searches and restores, an archived conversation shows its strip', async () => {
+  it('archive from the menu with «Restore», a refusal keeps the row, the archive screen searches and restores, an archived conversation shows its strip', async () => {
     let archived = new Set<string>([OLD.id]);
     let budgetStatus = 500;
     const summaryOf = (thread: ThreadSummary): ThreadSummary => ({
@@ -335,7 +298,6 @@ describe('history-organisation / web - the list, the archive, links, the outline
     const view = renderWithRuntime({ pathname: '/' });
     await within(history()).findByRole('link', { name: 'Release plan' });
 
-    // A refused archive: the row comes back and MC-5 says so
     let menu = await openRowMenu(user, 'Budget');
     await user.click(within(menu).getByRole('menuitem', { name: 'Archive' }));
     expect(
@@ -409,13 +371,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     );
   });
 
-  // WEB-3: AC-09.1 "«Import conversation from file» by «New chat» takes a JSON file". AC-09.2 "an accepted file opens the new
-  //   conversation; a refused one shows the reason" (AC-04.7, AC-04.8, AC-04.9). DC-8 "a file over 25 MB is refused before
-  //   sending", DC-9 "each refusal code has its text; the imported conversation reads «Imported from file» at its divider".
-  // Catches: (1) a too large file sent to the server (the proxy would cut it); (2) a refusal code shown as the generic failure,
-  //   or the file's name and limit missing; (3) the request without the title mark of the interface's language; (4) the new
-  //   conversation not opened; (5) an imported history shown as a fork of a deleted conversation.
-  it('WEB-3 AC-09.1, AC-09.2, AC-04.7 .. AC-04.9, DC-8, DC-9: an import is refused before sending when too large, each refusal names its reason, an accepted file opens the conversation marked imported', async () => {
+  it('an import is refused before sending when too large, each refusal names its reason, an accepted file opens the conversation marked imported', async () => {
     const imported = threadSummary({
       id: fixtureId(404),
       title: 'Payment errors (import)',
@@ -559,15 +515,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     expect(screen.queryByText(/Forked from/)).toBeNull();
   });
 
-  // WEB-4: AC-12.1 "a message link opens the conversation with the message marked and focused". AC-12.2 "a number the
-  //   conversation lacks opens it without a mark or an error". DC-12 "`m` is read once and dropped from the address".
-  //   AC-13.1 .. AC-13.3 "the outline lists the user's messages and the agent's answers in order, with author, text and
-  //   attachment; the filter keeps one author; a row shows its message in the feed". DC-13 "on a wide screen focus stays on the
-  //   row".
-  // Catches: (1) `m` ignored, or kept in the address so a reload repeats it; (2) an unknown `m` breaking the page; (3) the outline
-  //   not read for the open conversation, a row without its author, attachment or «Answer without text»; (4) the filter not
-  //   applied; (5) a row that does not move the feed's mark to its message, or takes focus off the row.
-  it('WEB-4 AC-12.1, AC-12.2, AC-13.1 .. AC-13.3, DC-12, DC-13: a message link marks its message once, an unknown one opens the conversation plainly; the outline lists, filters and shows messages in the feed', async () => {
+  it('a message link marks its message once, an unknown one opens the conversation plainly; the outline lists, filters and shows messages in the feed', async () => {
     const thread = threadSummary({ id: fixtureId(405), title: 'Payments' });
     const outlineRow = (
       seq: number,
@@ -665,12 +613,7 @@ describe('history-organisation / web - the list, the archive, links, the outline
     expect(first).toHaveFocus();
   });
 
-  // WEB-5: AC-10.1 "Ctrl/⌘+K opens the palette, also from the message field". AC-10.2 "typing finds conversations; choosing one
-  //   opens it at the found place". AC-10.3 "Esc closes it and focus goes back where it was". DC-10 "Alt+Enter in the field does
-  //   not send", DC-11 "a found message opens marked".
-  // Catches: (1) the shortcut swallowed by the message field (or sending it); (2) the palette's search not asked, or a match
-  //   that opens the conversation without its place; (3) focus left on the body after Esc; (4) Alt+Enter sending the draft.
-  it('WEB-5 AC-10.1 .. AC-10.3, DC-10, DC-11: Ctrl+K opens the palette from the message field, Esc gives focus back, a found conversation opens at its message, Alt+Enter does not send', async () => {
+  it('Ctrl+K opens the palette from the message field, Esc gives focus back, a found conversation opens at its message, Alt+Enter does not send', async () => {
     const budget = threadSummary({ ...BUDGET, title: 'Budget review' });
     server.use(
       threadListHandler(() =>

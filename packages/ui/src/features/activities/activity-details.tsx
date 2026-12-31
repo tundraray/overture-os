@@ -1,14 +1,17 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import { assistantApi } from '@overture-os/client';
 import type {
   ActivityEntry,
   ActivityLink,
   ActivityLinkKind,
+  ActivityTime,
   ActivityView,
 } from '@overture-os/contracts';
+
 import { isNotFound } from '../../admin-errors';
 import { Button } from '../../button';
 import { useReloadOnAnyChange } from '../../lib/shell/use-reload-on-any-change';
@@ -17,9 +20,15 @@ import { ShellLink } from '../../shell-link';
 import { TabLoading, TabReloadError } from '../../tab-state';
 import { useResource, type Resource } from '../../use-resource';
 import { PANEL_TAB_ICON } from '../shell/workspace/panel-tab-icons';
-import { FeedEvent } from '../tracker/feed-event';
-import { TrackerStatusGlyph } from '../tracker/tracker-status';
+import { repeatsText } from '../tracker/rule-text';
+import { RunProblem } from '../tracker/run-problem';
+import { TaskStateLabel, TrackerStatusGlyph } from '../tracker/tracker-status';
+import { useNextRunText } from '../tracker/use-next-run-text';
+import { useRefusalText } from '../tracker/use-run-problem';
+
 import { ActivityStatusText } from './activity-status-text';
+import { awaitedRunOf } from './awaited-run';
+import { FeedEvent } from './feed-event';
 
 /** One activity under "Back to list", read-only: the user replies and corrects in the conversation. */
 export function ActivityDetails({
@@ -74,12 +83,15 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
         <h2 className="text-heading font-semibold wrap-break-word">
           {data.title}
         </h2>
-        <p className="flex items-center gap-1 text-caption text-muted-foreground">
-          <TrackerStatusGlyph status={data.status} />
-          <span>
-            <ActivityStatusText activity={data} />
-          </span>
-        </p>
+        {awaitedRunOf(data) === null && (
+          <p className="flex items-center gap-1 text-caption text-muted-foreground">
+            <TrackerStatusGlyph status={data.status} />
+            <span>
+              <ActivityStatusText status={data.status} />
+            </span>
+          </p>
+        )}
+        {data.time !== null && <TimeLines time={data.time} />}
       </div>
       <p className="text-ui whitespace-pre-wrap wrap-break-word text-foreground">
         {data.goal}
@@ -91,6 +103,29 @@ function DetailsBody({ activity }: { activity: Resource<ActivityView> }) {
       </ul>
       <p className="text-caption text-muted-foreground">{t('activity.hint')}</p>
     </div>
+  );
+}
+
+/** How the activity repeats with its next run or the pause, then why its last run did not start. */
+function TimeLines({ time }: { time: ActivityTime }) {
+  const t = useTranslations('tracker');
+  const refusalText = useRefusalText();
+  const { when, nextRunAt, paused, lastRefusal } = time;
+  const next = useNextRunText()({ state: 'scheduled', nextRunAt });
+  const repeats = repeatsText(t, when);
+  return (
+    <>
+      <p className="text-caption wrap-break-word text-muted-foreground tabular-nums">
+        {next === null ? repeats : t('task.next', { repeats, when: next })}
+        {paused && (
+          <>
+            {' '}
+            · <TaskStateLabel state="paused" />
+          </>
+        )}
+      </p>
+      {lastRefusal !== null && <RunProblem text={refusalText(lastRefusal)} />}
+    </>
   );
 }
 
@@ -123,8 +158,14 @@ function Entry({ entry }: { entry: ActivityEntry }) {
   );
 }
 
-const linkIcon = (kind: ActivityLinkKind) =>
-  PANEL_TAB_ICON[kind === 'chat' ? 'beside' : kind];
+function linkIcon(kind: ActivityLinkKind): LucideIcon {
+  switch (kind) {
+    case 'chat':
+      return PANEL_TAB_ICON.beside;
+    default:
+      return PANEL_TAB_ICON[kind];
+  }
+}
 
 /** What the entry is about; a record that is gone or closed to the user is named in words, without a link. */
 function EntryLink({ link }: { link: ActivityLink }) {

@@ -3,9 +3,12 @@ import { EventEmitter } from 'node:events';
 import { tmpdir } from 'node:os';
 import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
-import { createLogger } from '@overture-os/common';
 import { expect, it } from 'vitest';
+
+import { createLogger } from '@overture-os/common';
+
 import type { CliSession, CliTurnRun } from '../adapter';
+
 import { startTurn } from './turn';
 
 const THREAD = 'thread';
@@ -24,8 +27,9 @@ function programAnswering(
   const send = (line: object) => stdout.write(`${JSON.stringify(line)}\n`);
   createInterface({ input: stdin }).on('line', (line) => {
     const { id, method } = JSON.parse(line) as { id: number; method: string };
-    if (method === 'turn/start') lines(id).forEach(send);
-    else if (method in ANSWERS) send({ id, result: ANSWERS[method] });
+    if (method === 'turn/start') {
+      for (const message of lines(id)) send(message);
+    } else if (method in ANSWERS) send({ id, result: ANSWERS[method] });
   });
   return Object.assign(new EventEmitter(), {
     stdin,

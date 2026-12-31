@@ -1,21 +1,23 @@
 import type { MessageKeys, NestedKeyOf, TranslationValues } from 'use-intl';
-import type { uiMessages } from './translations';
+
+import { cliExecutorOf, cliNameOf, type FeedView } from '@overture-os/client';
 import {
-  AGENTS_CLI_PERMISSION_CONFIRMATION,
-  AGENTS_CLI_PLAN_CONFIRMATION,
-  AGENTS_TOOL_CONFIRMATION,
   AGENTS_ACTION_PLAN_CONFIRMATION,
   AGENTS_BRIEF_CONFIRMATION,
-  LIBRARY_RECORD_CONFIRMATION,
-  AGENTS_QUESTION_CONFIRMATION,
-  AGENTS_ELICITATION_CONFIRMATION,
-  IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  AGENTS_CLI_PERMISSION_CONFIRMATION,
+  AGENTS_CLI_PLAN_CONFIRMATION,
   AGENTS_CONNECT_CONFIRMATION,
-  TRAINER_PLAN_CONFIRMATION,
+  AGENTS_ELICITATION_CONFIRMATION,
+  AGENTS_QUESTION_CONFIRMATION,
+  AGENTS_TOOL_CONFIRMATION,
+  IDENTITY_INSTRUCTIONS_CONFIRMATION,
+  LIBRARY_RECORD_CONFIRMATION,
   TRAINER_OFFER_CONFIRMATION,
+  TRAINER_PLAN_CONFIRMATION,
   type Confirmation,
 } from '@overture-os/contracts';
-import { cliExecutorOf, cliNameOf, type FeedView } from '@overture-os/client';
+
+import type { uiMessages } from './translations';
 
 type WaitingKey = MessageKeys<
   typeof uiMessages.en,

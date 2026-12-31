@@ -1,14 +1,6 @@
-// self-learning / scripts - API integration (real AppModule + real Postgres + MCP fixture process, workers on, scripted model)
-// Design Doc: docs/features/self-learning/design-scripts.md, Test Strategy (AC-12.1, AC-12.2, AC-13.1, DC-1,
-//   DC-3; AC-13.2, AC-14.3, DC-6; DC-5, the chat half).
-//
-// Harness: one `createTestApp({ workers: true, mcpServers: ['backoffice', 'logs'] })`; the fixture's call log is the proof of what reached
-//   a server. Runs are deep agents started from the user's chat (`startDeepAgentInChat`).
-//
-// Not repeated here: the activation guard of a version (DC-2) is training TR-5 (`TRAINING_BASE_CHANGED`, nothing moved); a restart in
-//   the middle of a `write` run is code-execution's (`run_code` and a saved script share the run).
-
 import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   AGENTS_TOOL_CONFIRMATION,
   RunCodeConfirmationContentSchema,
@@ -18,15 +10,15 @@ import {
 } from '@overture-os/contracts';
 import { waitFor } from '@overture-os/db/testing';
 import { readFixtureLog } from '@overture-os/mcp-fixture';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import {
   allowRole,
   grantTo,
   HAIKU_TEST_PRICES,
   removeRunRows,
   runModel,
-  type RunRole,
   useRunModels,
+  type RunRole,
 } from './support/access';
 import { chatApi } from './support/api';
 import { createTestApp, type TestApp } from './support/createTestApp';
@@ -188,7 +180,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
   // Main path and isolation. Catches: a script offered to a member that does not own it; a script's MCP call that skips the user's
   //   rights (the denied read reaching the logs server).
   it(
-    "SCR-1: the reader's read script runs as script__lookup for the reader only, the deep agent's own script only for it, and its MCP calls go through the user's rights",
+    "the reader's read script runs as script__lookup for the reader only, the deep agent's own script only for it, and its MCP calls go through the user's rights",
     async () => {
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
@@ -257,7 +249,7 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
   // A write never leaves without the user. Catches: a `write` script run without a question; a question without the calls the code
   //   makes or without the code; a refused run that still sends.
   it(
-    'SCR-2: a write script waits for the decision, the question carries its call list and its code, and refused nothing is sent',
+    'a write script waits for the decision, the question carries its call list and its code, and refused nothing is sent',
     async () => {
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());
@@ -310,9 +302,8 @@ describe('self-learning / scripts - a saved script is a tool of its owner only, 
     TEST_TIMEOUT_MS,
   );
 
-  // The chat half of DC-5. Catches: a chat edit that drops or rewrites the scripts; a chat edit that leaves a script without its owner.
   it(
-    'SCR-3: a chat edit of the prompt keeps the scripts; an edit that renames the subagent owning a script is refused script_owner',
+    'a chat edit of the prompt keeps the scripts; an edit that renames the subagent owning a script is refused script_owner',
     async () => {
       const anya = await user();
       const record = await createRecord(harness.app, anya, scriptedAgentBody());

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-/** The interrupted task as the hook receives it (runtime-fixes design-steps.md). */
+/** The interrupted task as the hook receives it. */
 export interface TaskInterruptHookInput {
   readonly taskId: string;
   readonly rootId: string;
@@ -22,7 +22,7 @@ export interface NamedTaskInterruptHook {
 }
 
 /**
- * The one hook of an interrupt (runtime-fixes KD-1): an upper layer registers it in `onModuleInit`, so that
+ * The one hook of an interrupt: an upper layer registers it in `onModuleInit`, so that
  * an interrupt keeps what the cut-off step held only in memory. An interrupt is no end of a task, so the
  * task end hooks do not see it.
  */

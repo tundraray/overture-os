@@ -1,9 +1,16 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { useAppPlatform } from '../../app-platform';
-import { useLocale, useTranslations } from 'use-intl';
 import { CircleMinus, type LucideIcon } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useLocale, useTranslations } from 'use-intl';
+
+import {
+  adminRecordPath,
+  canUseInChat,
+  cliExecutorOfRecord,
+  formatModel,
+  recordPath,
+} from '@overture-os/client';
 import {
   LanguageSchema,
   type CliExecutor,
@@ -11,29 +18,25 @@ import {
   type RecordKind,
   type RecordSummary,
 } from '@overture-os/contracts';
+
+import { useAppPlatform } from '../../app-platform';
+import { builtinName } from '../../builtin-name';
+import { useCliUnavailable } from '../../cli-readiness';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
 } from '../../dropdown-menu';
-import { builtinName } from '../../builtin-name';
-import { type LibraryTranslator } from '../../translators';
-import { hasHolders } from './record-rules';
-import { useInChat, useRecordInChat } from './use-in-chat';
 import { useAdminRight } from '../../lib/shell/use-admin-right';
-import { DeleteRecordDialog } from './delete-record-dialog';
+import { type LibraryTranslator } from '../../translators';
+
 import { useCopyRecord } from './copy-record';
-import { MenuTrigger, RecordCard } from './record-card';
+import { DeleteRecordDialog } from './delete-record-dialog';
 import { AddToPluginDialog, useLedPlugins } from './plugin-dialogs';
 import { PluginSwitch } from './plugin-page';
-import { useCliUnavailable } from '../../cli-readiness';
-import {
-  cliExecutorOfRecord,
-  formatModel,
-  adminRecordPath,
-  recordPath,
-  canUseInChat,
-} from '@overture-os/client';
+import { MenuTrigger, RecordCard } from './record-card';
+import { hasHolders } from './record-rules';
+import { useInChat, useRecordInChat } from './use-in-chat';
 
 /** Systems a note names before "and {N} more". */
 const NAMED_SYSTEMS = 3;

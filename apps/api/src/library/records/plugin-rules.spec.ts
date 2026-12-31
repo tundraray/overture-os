@@ -1,8 +1,6 @@
 import type { PluginContent } from '@overture-os/contracts';
-import { decideRelease, rollbackTarget } from './plugin-rules';
 
-// plugins design-plugins.md KD-4: the release's records are built by the server from the plugin's own records in their active versions; a
-// rollback activates the highest version below the active one. AC-12.1, AC-13.1, AC-14.1, AC-14.2.
+import { decideRelease, rollbackTarget } from './plugin-rules';
 
 const PLUGIN = '00000000-0000-4000-8000-0000000000a0';
 const A = '00000000-0000-4000-8000-000000000001';
@@ -52,7 +50,7 @@ describe('decideRelease', () => {
     });
   });
 
-  // Catches: a server outside the registry written into the release (AC-12.1, `server_not_allowed`).
+  // Catches: a server outside the registry written into the release.
   it('refuses a server that is not in the registry', () => {
     expect(
       decideRelease({

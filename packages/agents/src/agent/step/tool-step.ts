@@ -2,85 +2,82 @@ import {
   CHILD_FINISHED_KIND,
   ChildFinishedPayloadSchema,
   isCodeRunCall,
-  ScheduleAccessSchema,
   ToolCallStateSchema,
   ToolOutcomeSchema,
-  type ToolPair,
   ToolRefusalReasonSchema,
+  TrackerAccessSchema,
+  type ToolPair,
   type ToolSource,
 } from '@overture-os/contracts';
 import {
-  type Question,
   RuntimeError,
+  type Question,
   type StepContext,
   type StepEffects,
   type StepResult,
 } from '@overture-os/runtime';
 
-import { OwnerDisabledError } from '../../access-gate';
 import {
-  type ActionRefusal,
   checkAction,
-  type NamedAction,
   namedAction,
-} from '../../apps/action-check';
-import { saveCallImages, type SavedImages } from '../../files/call-images';
+  type ActionRefusal,
+  type NamedAction,
+} from '../../apps';
+import { saveCallImages, type SavedImages } from '../../mcp';
 import {
-  type CallState,
+  agentOwner,
   isDelegated,
+  isQuestion,
   requestedName,
-} from '../../session/call-state';
-import type { HistoryEntry, ToolGrant } from '../../session/history-entries';
-import {
-  type CallEnding,
-  lostEnding,
-  procedureStoredResult,
-} from '../../session/call-records';
-import {
-  checkCall,
-  isInCommit,
-  reportCheck,
-  type ResolvedCall,
-} from '../../tools/call-check';
-import { LOAD_TOOLS_TOOL } from '../../tools/load-tools';
-import { startScriptTask } from '../../tools/run-code/code-run-task';
-import type { BackgroundExecution, ToolCaller } from '../../tools/tool';
-import type { NotSent, ToolExecution } from '../../tools/tool-execution';
-import type {
-  ConfirmationRequest,
-  ConfirmContext,
-  ConfirmedSend,
-} from '../../tools/tool-runner';
-import {
-  callTarget,
-  callTargetOf,
-  isMcp,
-  loggedArgsOf,
-} from '../../tools/tool-registry';
-import { isQuestion } from '../../session/task-tree';
-import { agentOwner, type AgentState } from '../agent-state';
+  type CallState,
+  type HistoryEntry,
+  type ToolGrant,
+} from '../../session';
+import { OwnerDisabledError } from '../../shared';
 import {
   answeredByTheUser,
   ATTENDED_ONLY_REFUSAL,
   callRule,
-  type CallRuling,
+  callTarget,
+  callTargetOf,
+  checkCall,
+  isInCommit,
+  isMcp,
+  LOAD_TOOLS_TOOL,
+  loggedArgsOf,
+  lostEnding,
   planRefusal,
-} from '../rules/call-rule';
+  procedureStoredResult,
+  reportCheck,
+  startScriptTask,
+  type BackgroundExecution,
+  type CallEnding,
+  type CallRuling,
+  type ConfirmationRequest,
+  type ConfirmContext,
+  type ConfirmedSend,
+  type NotSent,
+  type ResolvedCall,
+  type ToolCaller,
+  type ToolExecution,
+} from '../../tools';
+import { type AgentState } from '../agent-state';
+import type { BaseAgent } from '../base-agent';
 import { awaitsLoading } from '../rules/request-tools';
 import { sourcesOfTurn } from '../rules/turn-rules';
-import type { BaseAgent } from '../base-agent';
+
 import type { CallClosing, DelegatedCall } from './delegation';
 import { entriesOf } from './deliver';
-import { askTellingParent } from './wait-notice';
-import { attendanceOf, messageMarksOf, toolFactsOf } from './offered-tools';
+import { messageMarksOf, toolFactsOf, turnWorkOf } from './offered-tools';
 import {
-  type CardDecision,
   decisionOf,
   isDecided,
+  type CardDecision,
   type ParkedCall,
 } from './parked-calls';
 import { refusedResult, stepLogFields } from './step-common';
 import { stepToolsOf, type TurnTools } from './turn-tools';
+import { askTellingParent } from './wait-notice';
 
 /** The step kind in the step log. */
 const STEP_KIND = 'tools';
@@ -107,7 +104,7 @@ function writtenDecision({ approve, args }: CardDecision) {
 }
 
 /**
- * The user's decision the step delivers (Flow 2): the `child_finished` of an answered question among the
+ * The user's decision the step delivers: the `child_finished` of an answered question among the
  * step's messages — the answer from its `result`, what was shown from the question's input. Ends of the
  * children in `closedChildren` are a `task` call's, never a question's. A stopped question carries no answer.
  */
@@ -134,7 +131,7 @@ async function answerOf(
 /** The ruling on a call and the facts the step logs with it. */
 interface RuledCall {
   readonly ruling: CallRuling;
-  readonly scheduleId: string | null;
+  readonly trackerTaskId: string | null;
   readonly pair: ToolPair | null;
 }
 
@@ -144,12 +141,12 @@ function pairOf(resolved: ResolvedCall): ToolPair | null {
   return server === null ? null : { server, tool };
 }
 
-/** The turn was started by a schedule that may only read. */
+/** The turn was started by a task at its time, and the task may only read. */
 export const isReadOnlyRun = ({
   attendance,
 }: Pick<ToolCaller, 'attendance'>): boolean =>
-  attendance.kind === 'schedule' &&
-  attendance.access === ScheduleAccessSchema.enum.read;
+  attendance.kind === 'tracker_task' &&
+  attendance.access === TrackerAccessSchema.enum.read;
 
 /** Asks the call rule. */
 async function ruleOn(
@@ -171,7 +168,8 @@ async function ruleOn(
       attendance,
       conversationPairs,
     }),
-    scheduleId: attendance.kind === 'schedule' ? attendance.scheduleId : null,
+    trackerTaskId:
+      attendance.kind === 'tracker_task' ? attendance.trackerTaskId : null,
     pair,
   };
 }
@@ -227,7 +225,7 @@ export function endingOf(
 }
 
 /**
- * A call's ending with the images its closing saved (chat-elements KD-3): the first saved one is its `file`, and a line
+ * A call's ending with the images its closing saved: the first saved one is its `file`, and a line
  * about each image follows the server's text; `undefined` — the call brought none.
  */
 function withImages(
@@ -261,8 +259,8 @@ async function closeAll(
  * The commit of the step: the closings in call order, each with its `tool_result`, then the question of the
  * call the step asks about (`asked`: `effects.ask` and the call's `tool_confirmation` with the question's id) or
  * the start of the accepted delegated calls (`opening`), with a subagent's first open question its `child_waiting` to
- * the parent (KD-6), then the entries of the messages the step delivers
- * (KD-1: a message stands after the results of its answer), without the ends of the children whose `task` calls
+ * the parent, then the entries of the messages the step delivers
+ * (a message stands after the results of its answer), without the ends of the children whose `task` calls
  * this step closes and of the question it answers.
  */
 function commitOf(
@@ -309,7 +307,7 @@ function commitOf(
           ]),
       ...(await entriesOf(agent, ctx, closedChildren)),
     ]);
-    // A question in any agent of the tree opens a decision of the root conversation (live-feed KD-4).
+    // A question in any agent of the tree opens a decision of the root conversation.
     if (questionId === undefined) return;
     await agent.attention(ctx, 'decision');
     await agent.news.needsDecision({
@@ -380,7 +378,7 @@ export async function runToolStep(
   const decided = parked
     .filter(isDecided)
     .find(({ call }) => openCalls.some(({ callId }) => callId === call.callId));
-  // Straight from the table: the call rule and the tools read the schedule's permission from the caller of this step,
+  // Straight from the table: the call rule and the tools read the task's permission from the caller of this step,
   // plan mode rules the calls below;
   // `read_skill` and a start by name read the step's list, `load_tools` the candidates, `connect_server` the servers the
   // state lists. Of the start of the request the step takes only the names no call opens; a script step of a procedure
@@ -388,10 +386,9 @@ export async function runToolStep(
   const { planMode } = await messageMarksOf(agent, ctx, []);
   const caller: ToolCaller = {
     ...agent.caller,
-    attendance:
-      decided === undefined
-        ? await attendanceOf(agent, ctx, [])
-        : { kind: 'user' },
+    ...(await turnWorkOf(agent, ctx, [])),
+    // The user has answered the card of this call himself.
+    ...(decided === undefined ? {} : { attendance: { kind: 'user' } }),
     listed,
     preloadedSkills: skills.preloaded,
     loadedSkills: skills.loaded,
@@ -434,7 +431,7 @@ export async function runToolStep(
     decision?.callId === call.callId ? decision : undefined;
   // The answered question's end is read here, not reported to the model.
   if (answered !== undefined) closedChildren.add(answered.questionId);
-  // The numbered sources of the turn so far (KD-2): those of its results, then each call of this step adds its
+  // The numbered sources of the turn so far: those of its results, then each call of this step adds its
   // own right after it ran, in call order. Numbered here, before the commit, which may repeat whole.
   let turnSources = sourcesOfTurn(state.entries);
   const numbered = (
@@ -533,7 +530,7 @@ export async function runToolStep(
       return closeExecuted(call, { ...run, execution }, userDecision);
     };
   /**
-   * Runs an in-commit tool and closes its call in a savepoint of the commit (data-model KD-6): a tool that
+   * Runs an in-commit tool and closes its call in a savepoint of the commit: a tool that
    * throws rolls back only its own writes and what it did through the effects (`effects.savepoint`), and its
    * call is closed `tool_error` with the error's text. An error after which the transaction cannot go on is
    * thrown by the savepoint, so the commit repeats whole; a
@@ -586,7 +583,7 @@ export async function runToolStep(
       commit: commitOf(agent, ctx, closings, closedChildren),
     };
   };
-  /** The agent fails with `owner_disabled`: the calls that ran are closed, the rest never start (KD-5). */
+  /** The agent fails with `owner_disabled`: the calls that ran are closed, the rest never start. */
   const ownerDisabled = (): Promise<StepResult> =>
     refusedResult({
       agent,
@@ -627,11 +624,11 @@ export async function runToolStep(
     closings.push(close(call, ending));
   }
 
-  /** The delegated calls the check let through, run together after every other call of the answer (KD-4). */
+  /** The delegated calls the check let through, run together after every other call of the answer. */
   const delegatedCalls: DelegatedCall[] = [];
 
   /**
-   * The delegated calls of the answer, checked together by the agent once every other call is closed (KD-4):
+   * The delegated calls of the answer, checked together by the agent once every other call is closed:
    * a refusal is closed with its text; the accepted ones start in the commit, and the step waits for them.
    */
   const delegate = async (): Promise<StepResult> => {
@@ -902,9 +899,9 @@ export async function runToolStep(
       return true;
     }
 
-    // A tool of the user's own turn in a schedule's run: it builds no card, so the call rule never sees it.
+    // A tool of the user's own turn in a task's run: it builds no card, so the call rule never sees it.
     if (
-      caller.attendance.kind === 'schedule' &&
+      caller.attendance.kind === 'tracker_task' &&
       !isMcp(resolved.tool) &&
       resolved.tool.tool.attendedOnly === true
     ) {
@@ -912,7 +909,7 @@ export async function runToolStep(
         callId: call.callId,
         agentId: ctx.taskId,
         rootId: caller.rootId,
-        scheduleId: caller.attendance.scheduleId,
+        trackerTaskId: caller.attendance.trackerTaskId,
         tool: call.tool,
       });
       refuse(call, ATTENDED_ONLY_REFUSAL);
@@ -935,15 +932,14 @@ export async function runToolStep(
       sessionTools,
     );
     if (card.kind === 'refused') {
-      // The tool's check before the card refused it (deep-agents KD-3): no request, the model reads why.
+      // The tool's check before the card refused it: no request, the model reads why.
       refuse(call, card);
       return undefined;
     }
     const { request } = card;
     let grant: ToolGrant | undefined;
     if (trainingUnasked) {
-      // In a training the card's content is the decision, written by no one; the intent goes alone (KD-3,
-      // place 1).
+      // In a training the card's content is the decision, written by no one; the intent goes alone (* place 1).
       ctx.logger.info('confirmation skipped: a training', {
         callId: call.callId,
         tool: call.tool,
@@ -952,7 +948,7 @@ export async function runToolStep(
       });
     } else {
       // After the rights and the arguments, and after the card's own check.
-      const { ruling, scheduleId, pair } = await ruleOn(
+      const { ruling, trackerTaskId, pair } = await ruleOn(
         agent,
         resolved,
         request.kind,
@@ -961,7 +957,7 @@ export async function runToolStep(
         callId: call.callId,
         agentId: ctx.taskId,
         rootId: caller.rootId,
-        scheduleId,
+        trackerTaskId,
         server: pair?.server ?? null,
         tool: call.tool,
       };
@@ -1025,7 +1021,7 @@ export async function runToolStep(
         { callId: call.callId, ...target },
         { ownerId: session.ownerId, logger: ctx.logger, audit },
       );
-      // Before any confirmation: a tool outside the turn's tools is never offered to the user (Flow 2).
+      // Before any confirmation: a tool outside the turn's tools is never offered to the user.
       if (check.kind === 'refused') {
         // Only a name outside the step's tools is refused without a text of its own.
         refuse(call, {
@@ -1045,7 +1041,7 @@ export async function runToolStep(
         continue;
       }
 
-      // A training asks the user nothing (KD-3, place 1) but what the trainer of a test run asks him itself: its MCP
+      // A training asks the user nothing (place 1) but what the trainer of a test run asks him itself: its MCP
       // call goes the usual way, and `callMcp` ends a changing one `recorded`. Only there is a card skipped; where
       // nobody attends outside a training the card is refused.
       const trainingUnasked =

@@ -1,5 +1,13 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+
+import type {
+  LevelTool,
+  McpServerStatus,
+  UserLevel,
+} from '@overture-os/contracts';
 import {
   CAPTION,
   cn,
@@ -10,14 +18,9 @@ import {
   TableHeader,
   TableRow,
 } from '@overture-os/ui';
-import type {
-  LevelTool,
-  McpServerStatus,
-  UserLevel,
-} from '@overture-os/contracts';
-import { useTranslations } from 'next-intl';
-import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
+
 import { ClearableSearch } from '@/components/clearable-search';
+
 import {
   FilterRadios,
   LevelSelect,

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAui } from '@assistant-ui/react';
+import { CloudOff } from 'lucide-react';
 import {
   Suspense,
   useEffect,
@@ -8,68 +10,69 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { useAui } from '@assistant-ui/react';
-import { CloudOff } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
 import {
-  setAdminRequiredHandler,
-  setUnauthorizedHandler,
-  type LiveStore,
+  besideTabOf,
+  createCoalescedRunner,
   isChatRoute,
   isPageRoute,
   MESSAGE_PARAM,
   messageSeqOf,
   parseShellRoute,
   projectIdOfTarget,
-  besideTabOf,
-  createCoalescedRunner,
+  setAdminRequiredHandler,
+  setUnauthorizedHandler,
   watchNotFound,
-  type ShellStatusState,
   type FeedStore,
+  type LiveStore,
+  type ShellStatusState,
 } from '@overture-os/client';
-import { WorkspaceLayout } from '../../workspace-panel';
-import { ConversationFind } from '../../conversation-find';
-import { useAttentionNotifications } from '../../use-attention-notifications';
-import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
-import { focusShellTarget, type FocusTarget } from '../../focus';
+
 import { Announcer } from '../../announcer';
-import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
+import { useAppPath, useAppPlatform, useLogger } from '../../app-platform';
+import { ConversationFind } from '../../conversation-find';
+import { focusShellTarget, type FocusTarget } from '../../focus';
 import { ChatTasksContext, type ChatTasks } from '../../lib/shell/chat-tasks';
-import {
-  useShellServices,
-  useShellStatus,
-  type ShellServices,
-} from '../../lib/shell/shell-services';
-import { ProjectSidebarWatch } from '../projects/project-sidebar';
-import { useThreadDocuments } from '../chat/cards/notepad-document';
 import {
   useChatPlace,
   useConversationFeed,
   useMainViewState,
   usePlaceView,
 } from '../../lib/shell/main-view-state';
-import { useGlobalShortcuts } from './use-global-shortcuts';
-import { PanelLinkTarget } from './panel-link-target';
+import {
+  useShellServices,
+  useShellStatus,
+  type ShellServices,
+} from '../../lib/shell/shell-services';
+import { usePluginActions } from '../../lib/shell/use-plugin-actions';
+import { PageHeaderSlotProvider } from '../../page-header';
+import { useAttentionNotifications } from '../../use-attention-notifications';
+import { WorkspaceLayout } from '../../workspace-panel';
+import { useThreadDocuments } from '../chat/cards/notepad-document';
+import { FeedProvider, useFeedSelector } from '../chat/feed/feed-context';
+import { ProjectSidebarWatch } from '../projects/project-sidebar';
+import { useConversationProject } from '../projects/use-conversation-project';
+
 import { AppSidebar } from './app-sidebar';
+import { AttentionIcon } from './attention-icon';
 import { CancelledEdits } from './cancelled-edits';
 import { ChatHeader } from './chat-header';
 import { ChatRuntimeProvider } from './chat-runtime-provider';
 import { DocumentTitle } from './document-title';
 import { LeaveGuardDialog } from './leave-guard-dialog';
 import { MainView } from './main-view';
-import { useConversationProject } from '../projects/use-conversation-project';
-import { usePluginActions } from '../../lib/shell/use-plugin-actions';
-import { PanelTabs } from './workspace/panel-tabs';
+import { NotificationCentreWatch } from './notification-bell';
+import { useOpenPath } from './notifications/use-open-path';
 import { CommandPalette } from './palette/command-palette';
 import { ShortcutsDialog } from './palette/shortcut-keys';
-import { Tour } from './tour';
-import { selectFocus, selectRun, useChatTasks } from './workspace/schema-panel';
+import { PanelLinkTarget } from './panel-link-target';
 import { TimeZoneSync } from './time-zone-sync';
-import { useOpenPath } from './notifications/use-open-path';
-import { AttentionIcon } from './attention-icon';
-import { NotificationCentreWatch } from './notification-bell';
-import { PageHeaderSlotProvider } from '../../page-header';
+import { Tour } from './tour';
+import { useGlobalShortcuts } from './use-global-shortcuts';
+import { PanelTabs } from './workspace/panel-tabs';
+import { selectFocus, selectRun, useChatTasks } from './workspace/schema-panel';
 
 type ChatShellProps = {
   services: ShellServices;
@@ -81,9 +84,9 @@ type ChatShellProps = {
 };
 
 /**
- * SH-01: on the full height of the dynamic viewport, from 768 px the frame SH-02 — the rail, the sidebar card and the
- * content card with the header in the chrome row above it; below 768 px the main area over the shelf. It stands
- * inside the app's `AppPlatformContext` and `SidebarProvider`.
+ * On the full height of the dynamic viewport, from 768 px the frame — the rail, the sidebar card and the content card
+ * with the header in the chrome row above it; below 768 px the main area over the shelf. It stands inside the app's
+ * `AppPlatformContext` and `SidebarProvider`.
  */
 export function ChatShell({
   services,
@@ -121,11 +124,11 @@ export function ChatShell({
 }
 
 /**
- * The main area: the chat panel and the panel of tabs (WS-01…WS-03, feed-widgets FW-01) — beside the feed while
- * open from 1024 px, the right shelf below it. Only the user's actions open the panel (feed-widgets Invariant 1);
- * off a conversation's route it is not shown, and its state in the conversation does not change. The open panel's width narrows the sidebar first (D-18); where even a 240 px
- * sidebar leaves no room for the panel at its minimum, the sidebar folds for the time the panel stays open, without
- * touching the saved cookies (Invariant 1).
+ * The main area: the chat panel and the panel of tabs — beside the feed while open from 1024 px, the right shelf below
+ * it. Only the user's actions open the panel; off a conversation's route it is not shown, and its state in the
+ * conversation does not change. The open panel's width narrows the sidebar first; where even a 240 px sidebar leaves no
+ * room for the panel at its minimum, the sidebar folds for the time the panel stays open, without touching the saved
+ * cookies.
  */
 function ShellMain({
   tabs,
@@ -139,7 +142,7 @@ function ShellMain({
     useShellServices();
   const logger = useLogger();
   const feed = useConversationFeed();
-  // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation (KD-6).
+  // Every conversation's plan cards read its list; the tab «Plan» is left out of a run's conversation.
   const chatTasks = useChatTasks(workspaceAllowed ? feed : null);
 
   // The panel follows the conversation or the new chat on screen: its tabs come back.
@@ -204,7 +207,7 @@ function ShellMain({
               focusFallback={() => focusShellTarget('composer', logger)}
             />
             <div className="min-h-0 flex-1">
-              {/* The main conversation's plan cards read the list the panel reads (chat-elements KD-2). */}
+              {/* The main conversation's plan cards read the list the panel reads. */}
               <ChatTasksContext value={chatTasks}>
                 <MainView />
               </ChatTasksContext>
@@ -218,7 +221,7 @@ function ShellMain({
 
 /**
  * The open panel's content over the conversation's store; mounted only while the panel is shown, so a panel saved
- * hidden reads nothing (feed-widgets AC-08.3). `feed` is null on `/` before the first message.
+ * hidden reads nothing. `feed` is null on `/` before the first message.
  */
 function PanelContent({
   feed,
@@ -277,8 +280,8 @@ function PanelContentData({
 }
 
 /**
- * First stop in the Tab order; visible only while focused. The panel, the library and the schedules have no composer: there
- * it leads to the screen's `h1`.
+ * First stop in the Tab order; visible only while focused. The panel, the library and the tasks have no composer: there it
+ * leads to the screen's `h1`.
  */
 function SkipLink() {
   const t = useTranslations('shell.skipLink');
@@ -305,7 +308,7 @@ function SkipLink() {
 
 /**
  * Any 403 `ADMIN_REQUIRED` inside the shell takes the administrator right away from the shared
- * `CurrentUser` (KD-2), so the panel, its sidebar and its menu item disappear at once. Mounted inside
+ * `CurrentUser`, so the panel, its sidebar and its menu item disappear at once. Mounted inside
  * the runtime provider because it needs the shell services; `lib/api` never imports `CurrentUser`.
  */
 function AdminRightWatch() {
@@ -368,7 +371,7 @@ const closedOf = ({
   ].join();
 
 /**
- * Every 401 inside the shell ends the session of the page (DC-13). The handler is checked when a response arrives, so
+ * Every 401 inside the shell ends the session of the page. The handler is checked when a response arrives, so
  * the requests other children start in their own effects are covered too.
  */
 function SessionWatch() {
@@ -380,28 +383,28 @@ function SessionWatch() {
   return null;
 }
 
-/** The browser's zone reaches the server when it differs from the user's (turn-context KD-7). */
+/** The browser's zone reaches the server when it differs from the user's. */
 function ShellTimeZoneSync() {
   const { currentUser, live } = useShellServices();
   return <TimeZoneSync currentUser={currentUser} live={live} />;
 }
 
-/** The shell's only polite live region (design-web.md). */
+/** The shell's only polite live region. */
 function ShellAnnouncer() {
   const { announcer } = useShellServices();
   return <Announcer announcer={announcer} />;
 }
 
-/** The shell's keyboard shortcuts (history-organisation KD-4); they need the shell actions, so they mount inside the runtime provider. */
+/** The shell's keyboard shortcuts; they need the shell actions, so they mount inside the runtime provider. */
 function GlobalShortcuts() {
   useGlobalShortcuts();
   return null;
 }
 
 /**
- * history-organisation KD-3, Flow 3: a conversation opened by a message address reads `m` once and drops it from the
- * address, so a reload does not repeat it; a valid `seq` becomes the conversation feed's target. A `seq` the
- * conversation lacks opens it unmarked: the feed finds nothing to mark.
+ * A conversation opened by a message address reads `m` once and drops it from the address, so a reload does not repeat
+ * it; a valid `seq` becomes the conversation feed's target. A `seq` the conversation lacks opens it unmarked: the feed
+ * finds nothing to mark.
  */
 function MessageLinkTarget() {
   const route = parseShellRoute(useAppPath());
@@ -448,7 +451,7 @@ function AttentionNotifications() {
 }
 
 /**
- * The header and the connection strip. Below 768 px they lie over the scrolling page (HD-01): their height is the
+ * The header and the connection strip. Below 768 px they lie over the scrolling page: their height is the
  * page's top inset `--page-top`, which the page container and the feed add above their content.
  */
 function PageTop({ children }: { children: ReactNode }) {
@@ -474,7 +477,7 @@ function PageTop({ children }: { children: ReactNode }) {
 }
 
 /**
- * CN-01: a 32 px strip under the header while the stream is `lost`. It appears and leaves without
+ * A 32 px strip under the header while the stream is `lost`. It appears and leaves without
  * animation and announces nothing itself — `LiveStore` speaks through the `Announcer`.
  */
 function ConnectionBar({ live }: { live: LiveStore }) {

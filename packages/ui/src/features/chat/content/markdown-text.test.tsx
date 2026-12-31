@@ -1,6 +1,8 @@
 import { TextMessagePartProvider } from '@assistant-ui/react';
 import { describe, expect, it } from 'vitest';
+
 import { render, screen, waitFor } from '../../../test-support';
+
 import { MarkdownText } from './markdown-text';
 
 function renderMarkdown(text: string) {

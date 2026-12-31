@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { snippetOf } from './search-snippet';
 
 /** `[` and `]` stand for the marks of `ts_headline`. */
@@ -8,9 +9,6 @@ const headline = (text: string): string =>
 const marked = ({ text, marks }: ReturnType<typeof snippetOf>): string[] =>
   marks.map(({ start, end }) => text.slice(start, end));
 
-// Conversation-search KD-6 and search-result.md: the API returns a bounded fragment around the found word, its
-// marks on the found words, «…» exactly where the text goes on. Catches a huge token (base64, padding) returned whole,
-// a mark shifted off its word by the cut or the «…», and a «…» missing where the cut dropped text.
 describe('snippetOf', () => {
   const padding = 'x'.repeat(59_000);
   it.each([

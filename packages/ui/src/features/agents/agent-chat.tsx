@@ -10,25 +10,28 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
-import type {
-  AgentNode,
-  AgentPageView,
-  AgentTasksView,
-  DeepAgentRunView,
-} from '@overture-os/contracts';
+
 import {
   cliOf,
   describeApiError,
   isDeepAgentRun,
   selectAgent,
 } from '@overture-os/client';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
-import { cn } from '../../utils';
-import { pageColumn } from '../../page-column';
+import type {
+  AgentNode,
+  AgentPageView,
+  AgentTasksView,
+  DeepAgentRunView,
+} from '@overture-os/contracts';
+
+import { useAppPlatform, useLogger } from '../../app-platform';
 import { BRIEF_PARTS } from '../../decision-brief';
-import type { Resource } from '../../use-resource';
-import { SessionTaskList, useAgentTasks } from '../../session-task-list';
 import { useShellServices } from '../../lib/shell/shell-services';
+import { pageColumn } from '../../page-column';
+import { SessionTaskList, useAgentTasks } from '../../session-task-list';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../tabs';
+import type { Resource } from '../../use-resource';
+import { cn } from '../../utils';
 import {
   FeedRuntimeProvider,
   useFeed,
@@ -36,18 +39,18 @@ import {
   useOpenAgent,
 } from '../chat/feed/feed-context';
 import { sendFromSeat, useFeedRuntime } from '../chat/feed/use-feed-runtime';
-import { Thread } from '../chat/thread/thread.aui';
 import type { ThreadComponents } from '../chat/thread/thread-context';
+import { Thread } from '../chat/thread/thread.aui';
+
 import { AgentMeta } from './agent-meta';
 import { InheritedHistory } from './inherited-history';
-import { useAppPlatform, useLogger } from '../../app-platform';
 
 type Brief = DeepAgentRunView['brief'];
 
 /** An agent's chat has no welcome: an agent always starts with its task. */
 const NoWelcome = () => null;
 
-/** AV-02 and AV-05 above the first message of the feed. */
+/** The meta line and the inherited history above the first message of the feed. */
 function AgentFeedHeader() {
   const agent = useFeedSelector((state) => selectAgent(state.view), null);
   if (agent === null) return null;
@@ -63,7 +66,7 @@ function AgentFeedHeader() {
 
 const BriefContext = createContext<Brief | null>(null);
 
-/** AV-03: the deep agent's task as the three parts of its brief; an empty part is left out. */
+/** The deep agent's task as the three parts of its brief; an empty part is left out. */
 function TaskBrief() {
   const brief = useContext(BriefContext);
   const t = useTranslations('agents.brief');
@@ -87,7 +90,7 @@ const TasksContext = createContext<Resource<AgentTasksView> | null>(null);
 const NO_CHILDREN: readonly AgentNode[] = [];
 
 /**
- * DA-05 and DA-09: the deep agent's tasks and delegations in place of the feed on the tab "Tasks"; the composer
+ * The deep agent's tasks and delegations in place of the feed on the tab "Tasks"; the composer
  * stays under it. "Waiting for you" of a delegation is its subagent's status among the agent's children.
  */
 function TasksFeed() {
@@ -131,7 +134,7 @@ const BRIEF_TASKS_COMPONENTS: ThreadComponents = {
 export type AgentView = 'activity' | 'tasks';
 
 /**
- * DA-04: only a deep agent's chat has the tab row "Activity" and "Tasks · {N}" under the header; it does not
+ * Only a deep agent's chat has the tab row "Activity" and "Tasks · {N}" under the header; it does not
  * scroll with the content. The list is read on open and on every live change of the agent's conversation, so the count
  * is live on both tabs.
  */
@@ -206,9 +209,9 @@ type AgentChatProps = {
 };
 
 /**
- * An agent's chat under its `AgentFeedProvider`: the same `Thread` as a conversation on its own
- * `FeedRuntimeProvider` (KD-1), with the meta line, the inherited history, the task or brief and
- * the composer with the MC-12 placeholder; a deep agent's chat adds its tabs (deep-agents DA-04).
+ * An agent's chat under its `AgentFeedProvider`: the same `Thread` as a conversation on its own `FeedRuntimeProvider`,
+ * with the meta line, the inherited history, the task or brief and the composer with the sub-agent placeholder; a deep
+ * agent's chat adds its tabs.
  */
 export function AgentChat({
   agentId,
@@ -231,7 +234,7 @@ export function AgentChat({
     }),
   );
   const t = useTranslations('agents');
-  // The record labels and "changed after the run" read the library list on every visit (KD-2).
+  // The record labels and "changed after the run" read the library list on every visit.
   useEffect(() => {
     void libraryIndex.refresh();
   }, [libraryIndex, feed]);

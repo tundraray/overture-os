@@ -3,7 +3,9 @@ import type {
   RecordBody,
   RecordPin,
 } from '@overture-os/contracts';
+
 import type { SaveBody } from '../library.types';
+
 import { pinnedContent } from './record-content';
 import {
   decideDelete,
@@ -140,11 +142,10 @@ const nameTaken = (reason: string, name: string) => ({
   values: [name],
 });
 
-// KD-4, Flow 1: AC-06.1, AC-06.2, AC-07.1, AC-07.2, AC-07.3, DC-8, DC-9, DC-10; deep-agents KD-4, UC-2: AC-06.4 (the path and the values).
 describe('save rule: names unique per owner and against system records, only added servers and agents checked, the model checked when the user has one allowed, a refusal names the path and the values', () => {
   it.each<{ name: string; input: SaveInput; expected: unknown }>([
     {
-      name: 'AC-06.1: the author has the name in another case and of another kind',
+      name: 'the author has the name in another case and of another kind',
       input: save({
         name: 'Payment Review',
         takenNames: { own: ['payment review'], system: [] },
@@ -152,7 +153,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: nameTaken('own', 'Payment Review'),
     },
     {
-      name: 'AC-06.2: a new record takes the name of a system record',
+      name: 'a new record takes the name of a system record',
       input: save({
         name: 'General-Purpose',
         takenNames: { own: [], system: ['general-purpose'] },
@@ -160,7 +161,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: nameTaken('system', 'General-Purpose'),
     },
     {
-      name: 'DC-8: a save that keeps the name is not checked against system records',
+      name: 'a save that keeps the name is not checked against system records',
       input: save({
         name: 'general-purpose',
         previous: { name: 'General-purpose', body: agent(), builtinKey: null },
@@ -169,7 +170,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'DC-8: a rename to a system record name is refused',
+      name: 'a rename to a system record name is refused',
       input: save({
         name: 'general-purpose',
         previous: { name: 'my agent', body: agent(), builtinKey: null },
@@ -178,7 +179,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: nameTaken('system', 'general-purpose'),
     },
     {
-      // data-model design-agents.md: a record named `fork` could never be started by name.
+      // a record named `fork` could never be started by name.
       name: 'a user record takes the name of the fork in any case',
       input: save({ name: 'Fork' }),
       expected: nameTaken('system', 'Fork'),
@@ -189,17 +190,17 @@ describe('save rule: names unique per owner and against system records, only add
       expected: nameTaken('own', 'fork'),
     },
     {
-      name: 'AC-07.1: an added server the author may not use',
+      name: 'an added server the author may not use',
       input: save({ body: agent({ servers: ['sentry', 'gmail'] }) }),
       expected: refused('server_not_allowed', 'servers', ['gmail']),
     },
     {
-      name: 'AC-06.4: a subagent server the author may not use is named by its path',
+      name: 'a subagent server the author may not use is named by its path',
       input: save({ body: deepAgent([['sentry'], ['sentry', 'jira']], HAIKU) }),
       expected: refused('server_not_allowed', 'subagents.1.servers', ['jira']),
     },
     {
-      name: 'AC-07.2: a server the author lost stays on a prompt edit',
+      name: 'a server the author lost stays on a prompt edit',
       input: save({
         body: agent({ servers: ['sentry', 'jira'], prompt: 'New prompt' }),
         previous: {
@@ -211,29 +212,29 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'DC-10: all servers in a user record',
+      name: 'all servers in a user record',
       input: save({ body: agent({ servers: ['*'] }) }),
       expected: refused('all_servers_not_allowed', 'servers', ['*']),
     },
     {
-      name: 'AC-06.4: all servers in a subagent of a user record',
+      name: 'all servers in a subagent of a user record',
       input: save({ body: deepAgent([['sentry'], ['*']], HAIKU) }),
       expected: refused('all_servers_not_allowed', 'subagents.1.servers', [
         '*',
       ]),
     },
     {
-      name: 'DC-9: a model not allowed while another one is',
+      name: 'a model not allowed while another one is',
       input: save({ body: agent({ model: SONNET }) }),
       expected: refused('model_not_allowed', 'model', [SONNET]),
     },
     {
-      name: 'DC-9: a subagent model not allowed is named by its path',
+      name: 'a subagent model not allowed is named by its path',
       input: save({ body: deepAgent([['sentry']], SONNET) }),
       expected: refused('model_not_allowed', 'subagents.0.model', [SONNET]),
     },
     {
-      name: 'DC-9: without allowed models the model is not checked',
+      name: 'without allowed models the model is not checked',
       input: save({
         body: agent({ model: SONNET }),
         choices: { ...user, allowedModels: [] },
@@ -241,7 +242,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'model-catalogue AC-06.1: a new model without tool calling is refused by its path',
+      name: 'a new model without tool calling is refused by its path',
       input: save({
         body: deepAgent([['sentry']], SONNET),
         choices: admin,
@@ -250,7 +251,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: refused('tools_not_supported', 'subagents.0.model', [SONNET]),
     },
     {
-      name: 'model-catalogue AC-06.2: a model without tool calling already in the record stays',
+      name: 'a model without tool calling already in the record stays',
       input: save({
         body: agent({ model: HAIKU, prompt: 'New prompt' }),
         previous: { name: 'payment review', body: agent(), builtinKey: null },
@@ -293,7 +294,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'AC-07.3: an admin takes any registry server, all servers and any catalogue model',
+      name: 'an admin takes any registry server, all servers and any catalogue model',
       input: save({
         body: deepAgent([['gmail', 'jira'], ['*']], SONNET),
         choices: admin,
@@ -302,7 +303,7 @@ describe('save rule: names unique per owner and against system records, only add
       expected: allowed,
     },
     {
-      name: 'self-learning AC-01.3: a default deep agent never learns, even by an admin',
+      name: 'a default deep agent never learns, even by an admin',
       input: save({
         name: 'Deep agent',
         body: deepAgent([['sentry']], HAIKU, true),
@@ -342,7 +343,6 @@ describe('save rule: names unique per owner and against system records, only add
   });
 });
 
-// AC-12.2; data-model design-agents.md KD-4, DC-22: no default agent can be deleted - one branch, any key.
 describe('delete rule: a default agent is never deleted, any other agent is', () => {
   it.each<{ builtinKey: string | null; expected: unknown }>([
     { builtinKey: 'chat', expected: { kind: 'refused', reason: 'builtin' } },

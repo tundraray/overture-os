@@ -1,42 +1,43 @@
 'use client';
 
+import { useAui, useAuiState } from '@assistant-ui/react';
+import { createElement, useEffect, useRef, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
 import {
-  isOwnTextMessage,
   afterText,
   beforeText,
+  followUpload,
   holdsText,
   isNewChatTarget,
+  isOwnTextMessage,
   NEW_THREAD_TARGET,
   type ComposerFile,
   type SeedTarget,
   type SendFailure,
-  followUpload,
 } from '@overture-os/client';
-import { useTranslations } from 'use-intl';
-import { useStore } from 'zustand';
-import { useAui, useAuiState } from '@assistant-ui/react';
-import { createElement, useEffect, useRef, type ReactNode } from 'react';
+
 import { useBesideTab } from '../../../lib/shell/beside-tab';
 import { mainItemOf, selectMainItem } from '../../../lib/shell/main-thread';
 import { useShellServices } from '../../../lib/shell/shell-services';
+import { sendRefusalText } from '../../../send-refusal';
 import { isFolderError, PlaceError } from '../cli/cli-place';
 import { PlaceFailure } from '../cli/place-failure';
 import { useFeedSelector } from '../feed/feed-context';
-import { sendRefusalText } from '../../../send-refusal';
 
 /** Failures whose text went back to the field: a remounted composer does not paste it again. */
 const returnedFailures = new WeakSet<object>();
 
 /**
- * KD-4: the message did not go — the field gets its text back (the library cleared it before sending) and its tiles
- * as their uploads left them, still following them (conversation-files KD-1, KD-3); the failure line stands under it
- * until the next send: MC-16 for a library refusal (custom-agents Flow 2), MC-27 otherwise. A failed upload has no
- * line of its own: the failed tile's MC-4 line stands under the field. Text typed meanwhile stays after it; a field
- * that already holds the text, opened from its saved draft, is left as it is.
- * A field with a target takes the failure only once it is that target's own (`savedTarget`), after its saved draft:
- * put in earlier, the text would keep the draft out.
- * `newThreadFailure` — the failure of a new conversation's first message: that conversation was removed,
- * so the composer without a feed shows it, and the field of the conversation being removed does not.
+ * The message did not go — the field gets its text back (the library cleared it before sending) and its tiles as their
+ * uploads left them, still following them; the failure line stands under it until the next send: the library refusal's
+ * text for a library refusal, the general one otherwise. A failed upload has no line of its own: the failed tile's line
+ * stands under the field. Text typed meanwhile stays after it; a field that already holds the text, opened from its
+ * saved draft, is left as it is. A field with a target takes the failure only once it is that target's own
+ * (`savedTarget`), after its saved draft: put in earlier, the text would keep the draft out. `newThreadFailure` — the
+ * failure of a new conversation's first message: that conversation was removed, so the composer without a feed shows
+ * it, and the field of the conversation being removed does not.
  */
 export const useSendFailure = (
   newThreadFailure: SendFailure | null,
@@ -95,7 +96,7 @@ export const useSendFailure = (
 };
 
 export const NO_FILES: readonly ComposerFile[] = [];
-/** The composer takes its target's template text once, when it appears (custom-agents KD-5). */
+/** The composer takes its target's template text once, when it appears. */
 export function useSeedText(target: SeedTarget | undefined): void {
   const aui = useAui();
   const { composerSeed } = useShellServices();
@@ -111,12 +112,11 @@ export function useSeedText(target: SeedTarget | undefined): void {
 }
 
 /**
- * composer-context KD-1: the field of `target` is saved after every change and, once the user is read, opens with
- * its saved content — the text only into an empty field, or in place of another target's draft, which the runtime leaves
- * in the field new chats and a conversation being created share. The runtime may give the target another field, which
- * then opens the same way; the caret lands after it as the value is set. The quote over
- * the field is saved and restored with it (KD-3): the target's quote in memory — the user's, or the one a branch of
- * "Ask aside" waits with — replaces the field's.
+ * The field of `target` is saved after every change and, once the user is read, opens with its saved content — the text
+ * only into an empty field, or in place of another target's draft, which the runtime leaves in the field new chats and
+ * a conversation being created share. The runtime may give the target another field, which then opens the same way; the
+ * caret lands after it as the value is set. The quote over the field is saved and restored with it: the target's quote
+ * in memory — the user's, or the one a branch of "Ask aside" waits with — replaces the field's.
  */
 export function useSavedField(target: SeedTarget | undefined): void {
   const aui = useAui();
@@ -184,20 +184,15 @@ type FieldMessage = {
   readonly metadata: { readonly custom: Record<string, unknown> };
 };
 
-/** The text of the last message the arrow up takes from the loaded window (composer-context KD-6); null — none. */
-export function lastOwnText(
-  messages: readonly FieldMessage[],
-  trackerTask: boolean,
-): string | null {
+/** The text of the last message the arrow up takes from the loaded window; null — none. */
+export function lastOwnText(messages: readonly FieldMessage[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (message === undefined) continue;
     const text = message.content
       .map((part) => (part.type === 'text' ? (part.text ?? '') : ''))
       .join('');
-    if (
-      isOwnTextMessage({ text, custom: message.metadata.custom }, trackerTask)
-    )
+    if (isOwnTextMessage({ text, custom: message.metadata.custom }))
       return text;
   }
   return null;

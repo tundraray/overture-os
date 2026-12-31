@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { McpServerNameSchema } from '../access/mcp';
 
-/** The type of an MCP App's widget resource (chat-forms KD-5): the only one the `mcp-apps` route serves. */
+/** The type of an MCP App's widget resource: the only one the `mcp-apps` route serves. */
 export const MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app';
 
 /** The address scheme of an MCP App's widget resource. */
@@ -77,7 +77,7 @@ export type McpAppResponse =
   McpAppResource | McpAppToolResult | McpAppResourceList;
 
 /**
- * Why a widget's request is refused (KD-6): `no_access` — the server or the tool is not open to the user;
+ * Why a widget's request is refused: `no_access` — the server or the tool is not open to the user;
  * `not_read_only` — the tool's effective class changes something.
  */
 export const McpAppRefusalReasonSchema = z.enum(['no_access', 'not_read_only']);

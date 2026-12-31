@@ -1,11 +1,13 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { z } from 'zod';
+
 import {
   done,
-  type InCommitAgentTool,
   McpAccounts,
   McpRegistry,
   refused,
   ToolRegistry,
+  type InCommitAgentTool,
   type ToolRefusal,
   type ToolReview,
 } from '@overture-os/agents';
@@ -30,11 +32,12 @@ import {
   type StartableBody,
   type StartableKind,
 } from '@overture-os/contracts';
-import { z } from 'zod';
-import { LibraryChatService } from './library-chat.service';
+
 import type { ChatChange, ChatContext, ChatRefusal } from '../library.types';
 import { recordListText, recordText } from '../records/record-listing';
 import { panelServerFacts } from '../server-facts';
+
+import { LibraryChatService } from './library-chat.service';
 
 // ---------- Arguments ----------
 
@@ -44,7 +47,7 @@ const RecordIdSchema = z
   .describe('The id of the record, as list_records names it');
 
 /**
- * The agent's content without the skills: only a person sets them (agent-guidance KD-5); the library keeps the
+ * The agent's content without the skills: only a person sets them; the library keeps the
  * stored ones.
  */
 const AgentToolContentSchema = AgentBodyContentSchema.omit({ skills: true });

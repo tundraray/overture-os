@@ -1,8 +1,10 @@
 import { undo } from '@milkdown/kit/prose/history';
 import { describe, expect, it, vi } from 'vitest';
+
+import { openEditor, typeAfter } from '../testing';
+
 import { createEditDrafts, type EditDrafts } from './edit-drafts';
 import { createLeaveGuard, type LeaveGuard } from './leave-guard';
-import { openEditor, typeAfter } from '../testing';
 
 const PLAN = 'document:1';
 const NOTES = 'document:2';
@@ -63,13 +65,11 @@ type Outcome = {
 };
 
 /** Each row drives fresh stores with real editors. */
-const cases: Array<
-  [
-    title: string,
-    run: (drafts: EditDrafts, guard: LeaveGuard) => Promise<void> | void,
-    expected: Outcome,
-  ]
-> = [
+const cases: [
+  title: string,
+  run: (drafts: EditDrafts, guard: LeaveGuard) => Promise<void> | void,
+  expected: Outcome,
+][] = [
   [
     'an opened document is not changed and asks nothing',
     () => {},

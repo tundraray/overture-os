@@ -1,3 +1,11 @@
+import {
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+  type OnModuleInit,
+} from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   AGENT_TASK_TYPES,
@@ -19,41 +27,34 @@ import {
   TaskEndHooks,
   TaskInterruptHooks,
 } from '@overture-os/runtime';
-import {
-  Inject,
-  Injectable,
-  type OnApplicationBootstrap,
-  type OnApplicationShutdown,
-  type OnModuleInit,
-} from '@nestjs/common';
 
-import { AgentFactory } from './agent/agent-factory';
-import { agentOwner } from './agent/agent-state';
-import { writeDelivered } from './agent/step/deliver';
-import { writePartialAnswer } from './agent/step/partial-answer';
-import { closeSentCalls } from './agent/step/sent-calls';
-import { AGENTS_CONFIG, AGENTS_LOGGER } from './agents.tokens';
-import type { AgentsConfig } from './config';
-import { endCliTurn } from './cli/cli-end';
-import { ModelClient } from './model/model-client';
-import { CallRecords } from './session/call-records';
-import { ConversationNews } from './session/conversation-news';
-import { History } from './session/history';
-import { AgentTaskInputSchema, Sessions } from './session/sessions';
-import { ScriptTaskInputSchema } from './session/task-tree';
-import { logReviewSummary } from './review/review-summary';
-import { ScriptChanges } from './tools/run-code/script-changes';
-import { CodeRunTask } from './tools/run-code/code-run-task';
-import { ToolRegistry } from './tools/tool-registry';
+import { closeSentCalls, writeDelivered, writePartialAnswer } from './agent';
+import { AgentFactory } from './agent-factory';
+import { endCliTurn } from './cli';
+import { ModelClient } from './model';
+import { logReviewSummary } from './review';
+import {
+  agentOwner,
+  AgentTaskInputSchema,
+  ConversationNews,
+  History,
+  ScriptTaskInputSchema,
+  Sessions,
+} from './session';
+import { AGENTS_CONFIG, AGENTS_LOGGER, type AgentsConfig } from './shared';
+import { CallRecords, CodeRunTask, ScriptChanges, ToolRegistry } from './tools';
 
 /**
- * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`, `CliAgent`)
- * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the partial
- * answer (runtime-fixes KD-1) as the interrupt hook and as a task end hook that acts only on a `stopped` end,
+ * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`,
+ * `CliAgent`)
+ * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the
+ * partial
+ * answer as the interrupt hook and as a task end hook that acts only on a `stopped` end,
  * the closing of the calls an ended agent had sent, and of its open calls of plugins' actions, as a task end hook,
  * the closing of a CLI's turn as a task end hook of `cli_agent` tasks,
  * the messages of a failed or lost step and the `failed` event of a runtime failure as a task end hook that writes them
- * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review as a task end hook of `memory_review` tasks,
+ * into the history, the news of a followed conversation's failure as a task end hook, the summary of a nightly review
+ * as a task end hook of `memory_review` tasks,
  * and the handler of a background script's task with its end hook.
  * Once every module has registered its external tools it closes the registry.
  */

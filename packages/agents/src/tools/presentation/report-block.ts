@@ -2,7 +2,7 @@ import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
 
 /**
  * How a document or an answer shows a visual report: the `present` tool's arguments in a fenced block, which the
- * documents, reports and the feed draw as the chat's visual report (generative-ui design, KD-6). The compact form
+ * documents, reports and the feed draw as the chat's visual report (generative-ui design). The compact form
  * stands in for the schema; the notepad tools and the ordinary agent's prompt carry it.
  */
 export const REPORT_BLOCK_RULE = [

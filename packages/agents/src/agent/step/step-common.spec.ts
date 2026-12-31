@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+
 import type { HistoryEntry } from '../../session/history-entries';
+
 import { providerMessagesOf } from './step-common';
 
 const AT = new Date('2026-12-23T10:00:00.000Z');
@@ -11,7 +13,6 @@ const sentAtTen = (seq: number, text: string): HistoryEntry => ({
   content: {
     text,
     tools: [],
-    schedule: null,
     sentAt: AT.toISOString(),
     files: [],
     mentions: [],

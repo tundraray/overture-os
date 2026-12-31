@@ -2,14 +2,15 @@ import { createLogger } from '@overture-os/common';
 import type { MessagesRepository } from '@overture-os/db';
 import type { StepEffects } from '@overture-os/runtime';
 
-import type { CliStartRefusal } from '../../cli/cli-access';
 import type { SessionStart } from '../../session/sessions';
+import type { CliStartRefusal } from '../../start/cli-access';
 import {
   createAccessGateDouble,
   createLibraryDouble,
   createProviderRegistryDouble,
 } from '../../testing';
 import type { Attendance, ToolCaller } from '../tool';
+
 import { createStartAgentTool } from './start-agent';
 
 const OWNER = '00000000-0000-4000-8000-0000000000b2';
@@ -109,6 +110,7 @@ async function callStartAgent({
       depth: 0,
       run: { model: MODEL },
       attendance,
+      trackerTaskIds: [],
       trainingId: trainingId ?? null,
       listed: pluginOff ? [] : await library.listVisible(OWNER),
     } as unknown as ToolCaller,
@@ -160,10 +162,14 @@ describe('start_agent with the name of a CLI', () => {
   it.each<[string, Situation, string]>([
     ['from the web', {}, 'desktop_required'],
     [
-      'in a run of a schedule',
+      'in a run of a task at its time',
       {
         installationId: DESKTOP,
-        attendance: { kind: 'schedule', scheduleId: 's-1', access: 'full' },
+        attendance: {
+          kind: 'tracker_task',
+          trackerTaskId: 't-1',
+          access: 'full',
+        },
       },
       'desktop_required',
     ],

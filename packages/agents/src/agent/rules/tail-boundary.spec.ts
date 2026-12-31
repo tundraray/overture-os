@@ -1,7 +1,7 @@
-// context-compaction KD-5, AC-03.2: the tail is the longest end of whole steps in a quarter of the history's room.
 import { describe, expect, it } from 'vitest';
 
 import type { HistoryEntry } from '../../session/history-entries';
+
 import { tailBoundary } from './tail-boundary';
 
 const createdAt = new Date('2026-12-05T10:00:00Z');
@@ -60,7 +60,6 @@ function userMessage(seq: number): HistoryEntry {
     content: {
       text: 'go on',
       tools: [],
-      schedule: null,
       sentAt: null,
       files: [],
       mentions: [],

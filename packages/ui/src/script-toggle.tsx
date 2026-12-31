@@ -1,9 +1,10 @@
 'use client';
 
-import { cn } from './utils';
+import { ChevronRightIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
-import { ChevronRightIcon } from 'lucide-react';
+
+import { cn } from './utils';
 
 /** Mono 12 / 18: up to 320 px in the tool-call block, whole in the decision card (tool-call.md). */
 const CODE = {
@@ -13,7 +14,7 @@ const CODE = {
 
 export type CodeDensity = keyof typeof CODE;
 
-/** The JavaScript line terminators: the card's lines are the lines the engine executes (KD-9). */
+/** The JavaScript line terminators: the card's lines are the lines the engine executes. */
 const LINE_TERMINATOR = /\r\n|[\n\r\u2028\u2029]/;
 
 /** The chevron disclosure of a code block, collapsed by default (tool-call.md). */
@@ -105,8 +106,8 @@ export type ScriptToggleProps = {
 };
 
 /**
- * The value of the "Script" row (tool-call.md, argument rows): a disclosure, collapsed by default
- * (KD-1), that opens the whole script as a code block on its own line under the row. Renders the row's
+ * The value of the "Script" row (tool-call.md, argument rows): a disclosure, collapsed by default, that opens the
+ * whole script as a code block on its own line under the row. Renders the row's
  * `dd` parts, so it stands in a `dl` right after the row's `dt`.
  */
 export function ScriptToggle({ script, density }: ScriptToggleProps) {

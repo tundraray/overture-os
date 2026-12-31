@@ -1,5 +1,6 @@
-import type { CallFailure, FailureCause } from './call-outcome';
 import type { AppsTranslator } from '../../translators';
+
+import type { CallFailure, FailureCause } from './call-outcome';
 
 const CAUSE_KEY = {
   function_not_found: 'functionNotFound',

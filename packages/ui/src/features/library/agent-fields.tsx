@@ -1,49 +1,6 @@
 'use client';
 
-import { type EditorMode, formatModel, libraryApi } from '@overture-os/client';
-import { Button } from '../../button';
-import { Input } from '../../input';
-import { cn } from '../../utils';
-import {
-  Combobox,
-  ComboboxDropdown,
-  ComboboxInput,
-  ComboboxOption,
-} from '../../combobox';
-import { StateBadge } from '../../state-badge';
-import { Skeleton } from '../../skeleton';
-import { ModelFieldList } from '../../model-list';
-import { Checkbox } from '../../checkbox';
-import { Textarea } from '../../textarea';
-import { Chip } from '../../chip';
-import { CAPTION } from '../../documents/form-parts';
-import { FormWarning } from '../../admin-form';
-import { isWholeIn } from '../../form-rules';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '../../field';
-import { Label } from '../../label';
-import { Switch } from '../../switch';
-import {
-  modelListRow,
-  modelOptions,
-  type ModelOption,
-} from '../../model-options';
-import { useShellServices } from '../../lib/shell/shell-services';
-import { type AgentDefinition, type SkillDefinition } from './record-rules';
-import { RECORD_KIND_ICON } from '../../composer-records';
-import { RecordLabel } from './record-label';
-import {
-  CollapsibleContent,
-  CollapsibleRoot,
-  CollapsibleTrigger,
-} from '../../collapsible-root';
-import { formatRecordModel } from '../../formats';
+import { ChevronRightIcon, X } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -52,12 +9,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ChevronRightIcon, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
+
+import { formatModel, libraryApi, type EditorMode } from '@overture-os/client';
 import {
   ALL_SERVERS,
   CreateRecordBodySchema,
+  LanguageSchema,
   RECORD_DESCRIPTION_MAX_LENGTH,
   RECORD_MAX_TURNS_MAX,
   RECORD_MAX_TURNS_MIN,
@@ -70,21 +29,64 @@ import {
   SKILL_TOTAL_TEXT_MAX_LENGTH,
   SkillContentSchema,
   type AgentBodyContent,
-  type SkillContent,
-  type SkillPart,
+  type Language,
   type ModelUnavailableReason,
   type RecordSummary,
-  type Language,
-  LanguageSchema,
+  type SkillContent,
+  type SkillPart,
 } from '@overture-os/contracts';
-import { useResource } from '../../use-resource';
+
+import { FormWarning } from '../../admin-form';
+import { Button } from '../../button';
+import { Checkbox } from '../../checkbox';
+import { Chip } from '../../chip';
+import {
+  CollapsibleContent,
+  CollapsibleRoot,
+  CollapsibleTrigger,
+} from '../../collapsible-root';
+import {
+  Combobox,
+  ComboboxDropdown,
+  ComboboxInput,
+  ComboboxOption,
+} from '../../combobox';
+import { RECORD_KIND_ICON } from '../../composer-records';
+import { CAPTION } from '../../documents/form-parts';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '../../field';
+import { isWholeIn } from '../../form-rules';
+import { formatRecordModel } from '../../formats';
+import { Input } from '../../input';
+import { Label } from '../../label';
+import { useShellServices } from '../../lib/shell/shell-services';
 import { useReloadOnReconnect } from '../../lib/shell/use-reload-on-reconnect';
+import { ModelFieldList } from '../../model-list';
+import {
+  modelListRow,
+  modelOptions,
+  type ModelOption,
+} from '../../model-options';
+import { Skeleton } from '../../skeleton';
+import { StateBadge } from '../../state-badge';
+import { Switch } from '../../switch';
+import { Textarea } from '../../textarea';
+import { useResource } from '../../use-resource';
+import { cn } from '../../utils';
+
 import { SkillScripts } from './agent-script';
+import { RecordLabel } from './record-label';
+import { type AgentDefinition, type SkillDefinition } from './record-rules';
 
 /**
- * A failed check before sending (MC-8). `oneLineName` is not in MC-8: the contract's name rule refuses control
- * characters, which MC-8 has no text for; `enterDescription` neither: the contract requires a description, and
- * MC-8 names only its length.
+ * A failed check before sending. `oneLineName`: the contract's name rule refuses control characters.
+ * `enterDescription`: the contract requires a description.
  */
 type Check =
   | 'enterName'
@@ -145,7 +147,7 @@ export type AgentField =
   | 'scripts'
   | PartField;
 
-/** A field of one part of a skill (SE-04): its error stands under that field. */
+/** A field of one part of a skill: its error stands under that field. */
 type PartField = `parts.${number}.${keyof SkillPart}`;
 
 const partField = (index: number, key: keyof SkillPart): PartField =>
@@ -190,7 +192,7 @@ const RecordNameSchema = CreateRecordBodySchema.options[0].shape.name;
 /** Fields the advanced part holds: an error at one of them unfolds it. */
 const ADVANCED_FIELDS: readonly AgentField[] = ['model', 'maxTurns', 'agents'];
 
-/** The checks of a record's name and description, the same for both kinds (MC-8). */
+/** The checks of a record's name and description, the same for both kinds. */
 export function validateRecordText(values: {
   name: string;
   description: string;
@@ -206,7 +208,7 @@ export function validateRecordText(values: {
   return errors;
 }
 
-/** The checks before sending (MC-8); limits are the contract's named constants. */
+/** The checks before sending; limits are the contract's named constants. */
 export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   const errors: AgentFieldErrors = validateRecordText(values);
   if (values.content.prompt.trim() === '')
@@ -217,7 +219,7 @@ export function validateAgent(values: AgentDefinition): AgentFieldErrors {
   return errors;
 }
 
-/** The text of a failed part field: empty, a repeated name (MC-4), or too long / not one line. */
+/** The text of a failed part field: empty, a repeated name, or too long / not one line. */
 function partCheck(key: keyof SkillPart, code: string): Check {
   if (key === 'name')
     return code === 'too_small'
@@ -235,7 +237,7 @@ function partCheck(key: keyof SkillPart, code: string): Check {
 const PART_KEYS: readonly (keyof SkillPart)[] = ['name', 'description', 'text'];
 
 /**
- * The checks of a skill before sending (plugins MC-4): the contract's `SkillContentSchema` itself, each issue put
+ * The checks of a skill before sending: the contract's `SkillContentSchema` itself, each issue put
  * on the field it names — the instruction, a field of a part, or the scripts.
  */
 export function validateSkill(values: SkillDefinition): AgentFieldErrors {
@@ -263,7 +265,7 @@ export function validateSkill(values: SkillDefinition): AgentFieldErrors {
   return errors;
 }
 
-/** The form of a new skill: auto-invocation on (plugins AC-07.2), no parts and no scripts. */
+/** The form of a new skill: auto-invocation on, no parts and no scripts. */
 export const BLANK_SKILL: SkillDefinition = {
   name: '',
   description: '',
@@ -272,7 +274,7 @@ export const BLANK_SKILL: SkillDefinition = {
   offerInChat: true,
 };
 
-/** The form of a new agent with the defaults already set (UXRD ED-01). */
+/** The form of a new agent with the defaults already set. */
 export function blankAgent({
   defaultModel,
   defaultMaxTurns,
@@ -294,7 +296,7 @@ export function blankAgent({
 }
 
 /**
- * The author's models as options of «Model» (model-catalogue MK-07): an agent's model, so a model without tools or with
+ * The author's models as options of «Model»: an agent's model, so a model without tools or with
  * the quota used up stays unavailable; one whose provider does not work or which is off only as the record's own.
  */
 function chatOptions(
@@ -393,14 +395,14 @@ export type AgentFieldsProps = {
   onChange: (values: AgentDefinition, field: AgentField) => void;
   errors: AgentFieldErrors;
   choices: EditorChoices;
-  /** What "Skills" and "Can start" offer (KD-7). */
+  /** What "Skills" and "Can start" offer. */
   candidates: FieldCandidates;
 };
 
 /**
- * The agent's fields of the record editor (record-editor.md, parts 4–8; UXRD ED-01, MC-7): name, description
- * and instruction with counters by the contract's limits; the systems of the author's rights, a lost one
- * marked and kept; under "More" the model, the maximum of steps and the agents it may start.
+ * The agent's fields of the record editor: name, description and instruction with counters by the contract's limits;
+ * the systems of the author's rights, a lost one marked and kept; under "More" the model, the maximum of steps and the
+ * agents it may start.
  */
 export function AgentFields({
   mode,
@@ -526,9 +528,8 @@ export type SkillFieldsProps = {
 };
 
 /**
- * The skill's fields of the record editor (skill-record.md; plugins UXRD SE-02 – SE-05): name and
- * "When to use", the auto-invocation switch right under it, "Instructions", the parts and the scripts. Past a
- * limit the text is typed and refused on save.
+ * The skill's fields of the record editor: name and "When to use", the auto-invocation switch right under it,
+ * "Instructions", the parts and the scripts. Past a limit the text is typed and refused on save.
  */
 export function SkillFields({
   values,
@@ -587,7 +588,7 @@ export function SkillFields({
   );
 }
 
-/** SE-02 "Agents pick it up themselves" (MC-1): the switch is named by its label; the hint for its position describes it. */
+/** "Agents pick it up themselves": the switch is named by its label; the hint for its position describes it. */
 function OfferInChatField({
   id,
   checked,
@@ -620,9 +621,9 @@ function OfferInChatField({
 const BLANK_PART: SkillPart = { name: '', description: '', text: '' };
 
 /**
- * SE-04 "Parts · {n}" (MC-2): a bordered block per part with three fields and "Remove the part". "Add a part"
- * puts an empty block last and moves the focus to its name; "Remove the part" moves it to the previous block's name,
- * or to "Add a part" (UXRD, focus in the skill editor). At the limit "Add a part" says why.
+ * "Parts · {n}": a bordered block per part with three fields and "Remove the part". "Add a part" puts an empty block
+ * last and moves the focus to its name; "Remove the part" moves it to the previous block's name, or to "Add a part"
+ * (focus in the skill editor). At the limit "Add a part" says why.
  */
 function PartsField({
   id,
@@ -783,7 +784,7 @@ type TextFieldProps = {
   onChange: (value: string) => void;
 };
 
-/** One text field with a counter (settings-form field; record-editor.md, parts 5 and 6). */
+/** One text field with a counter. */
 function TextField({
   id,
   label,
@@ -858,14 +859,14 @@ type ServersFieldProps = {
   saved: readonly string[];
   chosen: readonly string[];
   choices: readonly string[];
-  /** The administrator on a company record: "All systems" above the list (MC-9). */
+  /** The administrator on a company record: "All systems" above the list. */
   allowAll?: boolean;
   error: ReactNode;
   onChange: (servers: string[]) => void;
 };
 
 /**
- * "Systems" (KD-8): a checkbox per system of the author's rights, by its registry name. A system the author
+ * "Systems": a checkbox per system of the author's rights, by its registry name. A system the author
  * has lost comes first, ticked and marked; it does not stop a save, and once unticked it cannot come back.
  */
 function ServersField({
@@ -943,7 +944,7 @@ function ServersField({
               {server}
             </Label>
             {isLost && (
-              // The mark and its consequence are the checkbox's description (record-editor.md, Accessibility).
+              // The mark and its consequence are the checkbox's description.
               <span
                 id={noteId}
                 className="flex flex-wrap items-center gap-x-1.5"
@@ -965,8 +966,8 @@ function ServersField({
 }
 
 /**
- * The record's model does not work for the author: no right to it (custom-agents MC-9, a save is refused), or its
- * provider does not work, it is off or it calls no tools (model-providers MC-12, model-catalogue MC-7; a save goes
+ * The record's model does not work for the author: no right to it (a save is refused), or its
+ * provider does not work, it is off or it calls no tools (a save goes
  * through). With an offered model one press puts the replacement; with none, the banner stands without an action.
  * Nothing shows until the models are read.
  */
@@ -993,17 +994,17 @@ function ModelBanner({
   if (row !== undefined && reason === null) return null;
   const replacement = replacementModel(choices, locale);
   const text =
-    reason !== null
-      ? tErrors(`providerNotStarting.${reason}`, {
-          model: formatModel(model, { models: choices.models }),
-          kind: 'agent',
+    reason === null
+      ? t(replacement === null ? 'noModels' : 'modelGone', {
+          model: formatModel(model),
         })
       : // The banner shows only for a record with its own model: a record without one never lost it.
-        t(replacement === null ? 'noModels' : 'modelGone', {
-          model: formatModel(model),
+        tErrors(`providerNotStarting.${reason}`, {
+          model: formatModel(model, { models: choices.models }),
+          kind: 'agent',
         });
   return (
-    // The banner is announced but takes no focus (record-editor.md, Accessibility).
+    // The banner is announced but takes no focus.
     <div role="alert">
       <FormWarning>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1160,7 +1161,7 @@ export type FieldCandidate = Pick<
 >;
 
 /**
- * The records the fields of an editor offer (KD-7): `rows` of every kind, `null` while not read; `plugin` — the name
+ * The records the fields of an editor offer: `rows` of every kind, `null` while not read; `plugin` — the name
  * of the plugin whose record is edited, `null` for one's own record.
  */
 export type FieldCandidates = {
@@ -1169,7 +1170,7 @@ export type FieldCandidates = {
 };
 
 /**
- * KD-7: one's own record chooses from the library list; a plugin's record from the plugin's records in their active
+ * One's own record chooses from the library list; a plugin's record from the plugin's records in their active
  * versions — its composition without those to be removed, read by `plugin.id` — and the system records.
  */
 export function useFieldCandidates(
@@ -1211,7 +1212,7 @@ export function useFieldCandidates(
 
 type AgentsFieldProps = {
   id: string;
-  /** The kind of record the field chooses: "Can start" agents, or "Skills" (skill-picker.md). */
+  /** The kind of record the field chooses: "Can start" agents, or "Skills". */
   kind: 'agent' | 'skill';
   recordId: string | null;
   candidates: FieldCandidates;
@@ -1220,7 +1221,7 @@ type AgentsFieldProps = {
   onChange: (agents: string[]) => void;
 };
 
-/** The words of the field by the kind it chooses (UXRD MC-7, agent-guidance MC-14). */
+/** The words of the field by the kind it chooses. */
 const PICKER_TEXT = {
   agent: {
     label: 'fields.agents',
@@ -1235,9 +1236,9 @@ const PICKER_TEXT = {
 } as const;
 
 /**
- * "Can start" or "Skills" (skill-picker.md): a search over the editor's candidates of the field's kind (KD-7),
- * by name only, and the chosen ones as record label chips. A chosen record missing from the candidates is unavailable
- * to the author; it stays until removed.
+ * "Can start" or "Skills": a search over the editor's candidates of the field's kind, by name only, and the chosen ones
+ * as record label chips. A chosen record missing from the candidates is unavailable to the author; it stays until
+ * removed.
  */
 export function AgentsField({
   id,
@@ -1257,7 +1258,7 @@ export function AgentsField({
   const errorId = `${id}-error`;
   const hintId = kind === 'skill' ? `${id}-hint` : null;
   const text = PICKER_TEXT[kind];
-  // skill-picker.md: with five chosen the search is closed and says why; chips are still removed as usual.
+  // With five chosen the search is closed and says why; chips are still removed as usual.
   const full = kind === 'skill' && chosen.length >= RECORD_SKILLS_MAX;
   const fullId = full ? `${id}-full` : null;
 
@@ -1356,17 +1357,17 @@ export function AgentsField({
                     summary={summary}
                     onRemove={() => remove(agentId)}
                   />
-                ) : offeredRow !== undefined ? (
+                ) : offeredRow === undefined ? (
+                  <GoneChip
+                    kind={kind}
+                    loading={rows === null}
+                    onRemove={() => remove(agentId)}
+                  />
+                ) : (
                   <Chip
                     icon={RECORD_KIND_ICON[offeredRow.kind]}
                     name={offeredRow.name}
                     detail={offeredRow.plugin?.name}
-                    onRemove={() => remove(agentId)}
-                  />
-                ) : (
-                  <GoneChip
-                    kind={kind}
-                    loading={rows === null}
                     onRemove={() => remove(agentId)}
                   />
                 )}

@@ -1,7 +1,9 @@
-import type { McpConnection } from '@overture-os/contracts';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import { createCoalescedRunner } from './coalesced-runner';
+
+import type { McpConnection } from '@overture-os/contracts';
+
 import { describeApiError } from './api-request';
+import { createCoalescedRunner } from './coalesced-runner';
 import type { LiveStore } from './live-store';
 import { mcpApi } from './mcp-api';
 import type { McpConnectReturn } from './mcp-connect';
@@ -31,7 +33,7 @@ export type McpConnectionsStore = StoreApi<McpConnectionsState> & {
   read: () => Promise<void>;
   /** 204, also when the user has no account on the server; the row turns `needs_auth` and the list is changed. */
   disconnect: (server: string) => Promise<void>;
-  /** Saves or replaces the user's own token (personal-token KD-1); the row turns `connected` and the list is changed. */
+  /** Saves or replaces the user's own token; the row turns `connected` and the list is changed. */
   saveToken: (server: string, token: string) => Promise<void>;
   /** A connection was saved or removed in this tab outside the two calls above (the chat's connect card). */
   changed: () => void;
@@ -77,7 +79,7 @@ export function createMcpConnectionsStore({
     server: string,
     state:
       | { status: 'needs_auth' }
-      | { status: 'connected'; expiresAt: null; schedules: [] },
+      | { status: 'connected'; expiresAt: null; tasks: [] },
   ): void =>
     store.setState(({ rows }) => ({
       rows: rows.map((row) =>
@@ -107,7 +109,7 @@ export function createMcpConnectionsStore({
       replaceRow(server, {
         status: 'connected',
         expiresAt: null,
-        schedules: [],
+        tasks: [],
       });
       changed();
     },

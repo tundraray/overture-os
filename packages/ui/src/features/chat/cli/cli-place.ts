@@ -1,8 +1,3 @@
-import type {
-  CliExecutor,
-  PlaceFolder,
-  PreparedPlace,
-} from '@overture-os/contracts';
 import {
   cliOf,
   projectIdOfTarget,
@@ -12,6 +7,12 @@ import {
   type FeedStore,
   type SeedTarget,
 } from '@overture-os/client';
+import type {
+  CliExecutor,
+  PlaceFolder,
+  PreparedPlace,
+} from '@overture-os/contracts';
+
 import type { CliOnComputer } from '../../../app-platform';
 
 type RefusedPlace = Exclude<PreparedPlace, { status: 'ready' }>;

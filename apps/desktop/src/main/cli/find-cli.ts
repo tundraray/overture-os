@@ -1,7 +1,9 @@
 import { execFile } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+
 import { findOnPath, isFile } from '../find-program';
+
 import type { CliProgram, CliRun } from './adapter';
 import { openProgram } from './process-tree';
 

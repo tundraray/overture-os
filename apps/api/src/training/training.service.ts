@@ -1,23 +1,24 @@
-import { LOGGER, type Logger } from '@overture-os/common';
 import { HttpException, Inject, Injectable } from '@nestjs/common';
+
 import {
   openSpendWindow,
   pairSolved,
   pinnedVersionIds,
   readRunProfile,
   roundStandings,
-  trainingIdOf,
   taskQuestion,
+  trainingIdOf,
   TrainingOperations,
   trainingStatus,
 } from '@overture-os/agents';
+import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  RunNumbersSchema,
+  TaskStatusSchema,
   type ConversationTraining,
   type HistoryEntry,
-  RunNumbersSchema,
   type StartTrainingBody,
   type TaskStatus,
-  TaskStatusSchema,
   type TestRunSummary,
   type TrainerClosedReason,
   type TrainingActivated,
@@ -26,30 +27,34 @@ import {
   type TrainingView,
 } from '@overture-os/contracts';
 import {
-  type AgentTrainingRow,
-  type AgentVersionRow,
   AgentsRepository,
   ConversationTasksRepository,
   Db,
   MessagesRepository,
   RuntimeModelCallsRepository,
-  type RuntimeTaskRow,
   RuntimeTasksRepository,
-  type TrainingRow,
   TrainingsRepository,
+  type AgentTrainingRow,
+  type AgentVersionRow,
+  type RuntimeTaskRow,
+  type TrainingRow,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
+
 import { AuditLog } from '../audit/audit-log';
+import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
+import { TEXTS } from '../i18n/texts';
 import type { AuthUser } from '../identity/auth-user';
 import {
-  type UserRights,
   IdentityDirectory,
+  type UserRights,
 } from '../identity/identity-directory';
-import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
 import { LibraryService } from '../library/library.service';
 import type { LibraryActor, TrainingTarget } from '../library/library.types';
+import { AUDIT_OBJECT_TYPE } from '../library/records/library-records';
 import { SettingsService } from '../settings/settings.service';
+
 import { contentOf, versionTexts } from './run-numbers';
 import { testRunSummary } from './test-run-summary';
 import {
@@ -60,8 +65,6 @@ import {
   trainingOf,
 } from './training-rules';
 import { testRunRunning } from './training.errors';
-import { TEXTS } from '../i18n/texts';
-import { errorCodeOf, httpError, httpErrorWith } from '../common/api-error';
 
 /** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
 /** Who trains or activates: the library's actor with the training rights read for the request or the step. */
@@ -71,7 +74,7 @@ export type TrainingActor = LibraryActor & UserRights;
 type TrainerDelivery = 'message' | 'retry';
 
 /**
- * The training routes (self-learning design-training.md, KD-7, KD-8, Flow 1, Flow 4): every route first finds
+ * The training routes: every route first finds
  * the agent for the actor (`LibraryService.trainingTarget`) and asks `canTrain`; the state answers without the
  * right too, with nothing about a training in it. The view and the recommendations are computed on read.
  */
@@ -129,7 +132,7 @@ export class TrainingService {
     };
   }
 
-  /** POST /api/library/:id/training (Flow 1). 404, 403, 409 TEST_RUN_RUNNING, SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
+  /** POST /api/library/:id/training. 404, 403, 409 TEST_RUN_RUNNING, SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
   async start(
     actor: AuthUser,
     recordId: string,
@@ -166,7 +169,7 @@ export class TrainingService {
     }
   }
 
-  /** GET /api/library/:id/training/:trainingId, for its starter only (FR-15). 404, 403, 404 TRAINING_NOT_FOUND. */
+  /** GET /api/library/:id/training/:trainingId, for its starter only. 404, 403, 404 TRAINING_NOT_FOUND. */
   async view(
     actor: AuthUser,
     recordId: string,
@@ -239,7 +242,7 @@ export class TrainingService {
     const baseActive = target.activeVersion.id === training.baseVersionId;
     return {
       agent: { id: target.agentId, name: target.name },
-      // The latest round's start: the training's in round 1 (trainer-continue design-server.md, KD-4).
+      // The latest round's start: the training's in round 1.
       startedAt: training.roundStartedAt.toISOString(),
       round: training.round,
       baseVersion: base.number,
@@ -305,7 +308,7 @@ export class TrainingService {
   }
 
   /**
-   * POST /api/library/:id/training/:trainingId/activate (Flow 3), by the starter only: the checks before the
+   * POST /api/library/:id/training/:trainingId/activate, by the starter only: the checks before the
    * transaction, then the transaction of `activateFor` with the base version expected and the time in the attempt's
    * record.
    */
@@ -373,8 +376,8 @@ export class TrainingService {
   }
 
   /**
-   * The activation of a training's attempt or a test run's version by its starter after the caller's checks
-   * (design-training.md, Flow 3; design-trainer-dialog.md): one transaction — the version's skill pairs
+   * The activation of a training's attempt or a test run's version by its starter after the caller's checks: one
+   * transaction — the version's skill pairs
    * (`activateSkills`), the agent's pointer guarded by the expected active version — `stale` rolls back (409
    * TRAINING_BASE_CHANGED) —, then the caller's mark with the activation's time and the audit.
    */
@@ -512,7 +515,8 @@ export class TrainingService {
   }
 
   /**
-   * The summary of a test run's row in its trainer's view (KD-9) from the row, the trainer's status, the pool, the versions and
+   * The summary of a test run's row in its trainer's view from the row, the trainer's status, the pool, the versions
+   * and
    * the selection of the trainer's history (`entries`).
    */
   async runSummary(
@@ -540,8 +544,8 @@ export class TrainingService {
   }
 
   /**
-   * Why the trainer's conversation of `row` takes no message or retry now, `null` when it takes one (trainer-continue
-   * design-server.md, KD-1): the rule over the trainer's status and the agent's deletion; a test run's takes none.
+   * Why the trainer's conversation of `row` takes no message or retry now, `null` when it takes one: the rule over
+   * the trainer's status and the agent's deletion; a test run's takes none.
    */
   async closedReason(row: TrainingRow): Promise<TrainerClosedReason | null> {
     return this.closedReasonAt(row, await this.rootStatus(row.id));
@@ -549,7 +553,7 @@ export class TrainingService {
 
   /**
    * The check of a message or a retry to a trainer's conversation before anything is written (trainer-continue
-   * design-server.md, KD-1, KD-2, Flows 1–3): 409 TRAINER_NOT_ACCEPTING with the closing reason; a delivery that
+   * 3): 409 TRAINER_NOT_ACCEPTING with the closing reason; a delivery that
    * revives a finished root passes the start's checks with the starter's current rights — 403 TRAINING_FORBIDDEN,
    * 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TEST_RUN_RUNNING —, and a message that revives opens a new spend window:
    * the tree's spend now plus the settings' cap, with the cap mark cleared. It writes in the caller's transaction, so
@@ -603,7 +607,7 @@ export class TrainingService {
     return { id: ownerId, ...(await this.identity.rightsOf(ownerId)) };
   }
 
-  /** The start's checks for a revival of `row` by its starter (KD-1), with his rights read now. */
+  /** The start's checks for a revival of `row` by its starter, with his rights read now. */
   private async revivalChecks(
     row: TrainingRow,
     ownerId: string,
@@ -628,7 +632,7 @@ export class TrainingService {
   }
 
   /**
-   * The start's checks of a training before its start (Flow 1): the agent the actor may train, no running test run of
+   * The start's checks of a training before its start: the agent the actor may train, no running test run of
    * it he sees, self-learning on; with the agent's running training, which the start refuses by its own exclusive key.
    */
   private async startableTarget(
@@ -636,7 +640,7 @@ export class TrainingService {
     recordId: string,
   ): Promise<{ target: TrainingTarget; running: TrainingRow | undefined }> {
     const target = await this.allowedTarget(actor, recordId);
-    // Before the flag: the agent of a running test run has it off (design-test-run.md, DC-6).
+    // Before the flag: the agent of a running test run has it off.
     const testRun = await this.trainings.runningTestRunOf(
       target.agentId,
       actor.id,
@@ -653,7 +657,7 @@ export class TrainingService {
     };
   }
 
-  /** The closing reason of `row` with its trainer's status read (KD-1). */
+  /** The closing reason of `row` with its trainer's status read. */
   private async closedReasonAt(
     row: TrainingRow,
     rootStatus: TaskStatus,
@@ -734,7 +738,7 @@ export class TrainingService {
     };
   }
 
-  /** The latest finished training for its starter only (FR-15); `null` for anybody else. */
+  /** The latest finished training for its starter only; `null` for anybody else. */
   private async finishedOf(
     training: TrainingRow,
     actorId: string,

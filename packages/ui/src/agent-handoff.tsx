@@ -6,9 +6,6 @@
 // look are removed, the `from` pill keeps its full colour and the «done» status icon stands left of it; the `carried`
 // list is removed; the handoff is a collapsible row — collapsed it is the row and its meta line alone, open it shows the
 // whole report — and the agent's chat opens from the `from` pill and the «Open chat» button.
-
-import { cn } from './utils';
-import { useId, useState, type ReactNode } from 'react';
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -16,6 +13,8 @@ import {
   ChevronDownIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+
 import { AgentStatus } from './agent-status';
 import {
   CollapsibleRoot as Collapsible,
@@ -23,6 +22,7 @@ import {
   CollapsibleTrigger,
 } from './collapsible-root';
 import type { OpenAgent } from './subagent-row';
+import { cn } from './utils';
 
 const PILL =
   'bg-muted flex h-[22px] min-w-0 items-center gap-1.5 rounded-full px-2 text-caption';

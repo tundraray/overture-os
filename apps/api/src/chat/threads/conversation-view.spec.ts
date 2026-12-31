@@ -4,6 +4,7 @@ import type {
   RunOrigin,
 } from '@overture-os/agents';
 import type { StepMessage } from '@overture-os/runtime';
+
 import {
   toAgentTree,
   toAgentView,
@@ -93,9 +94,6 @@ function message(seq: number, kind: string, payload: unknown): StepMessage {
   };
 }
 
-// AC-17.3 (a decision request as the card shows it, with the asking agent's origin), AC-24.1 (the
-// conversation's agent tree), KD-4: the conversation view's mapping of agents and runtime views; every
-// Date is ISO.
 describe('conversation view maps confirmations, the agent tree and the pending queue', () => {
   it("confirmation: an open MCP request of a deep agent step carries the step's origin", () => {
     const views = [agent('root', null), agent('a1', 'root', STEP_ORIGIN)];
@@ -122,7 +120,7 @@ describe('conversation view maps confirmations, the agent tree and the pending q
     expect(toConfirmation(request, [agent('root', null)]).origin).toBeNull();
   });
 
-  // AC-17.1, AC-15.6: the record a run started from, with its author and subagent, and the first-run
+  // the record a run started from, with its author and subagent, and the first-run
   // mark; the author's `disabled`, which an origin read through a version's agent may carry, never reaches the web.
   it('agent: name, origin with author and subagent, firstRun; no author.disabled; dates are ISO', () => {
     const origin = {
@@ -172,8 +170,6 @@ describe('conversation view maps confirmations, the agent tree and the pending q
     ]);
   });
 
-  // data-model design-runtime.md: an interrupt and a question's end are left out; turn-context KD-6: so is a
-  // subagent's `child_waiting`, which would otherwise throw as an unknown kind.
   it('pending: messages in queue order with their sources, an interrupt, a child_waiting and a question end left out', () => {
     const child = '00000000-0000-4000-8000-00000000000a';
     const question = '00000000-0000-4000-8000-00000000000b';

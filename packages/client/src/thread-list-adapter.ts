@@ -1,19 +1,21 @@
 import type { AssistantStream } from 'assistant-stream';
+
 import type {
   CliExecutor,
   ThreadListResponse,
   ThreadSummary,
 } from '@overture-os/contracts';
-import { threadOrigin } from './history-groups';
-import type { ThreadsApiClient } from './threads-api-client';
-import type { LiveStore } from './live-store';
+
 import { describeApiError } from './api-request';
-import { startThread } from './start-thread';
 import { NEW_THREAD_TARGET, type SeedTarget } from './composer-seed';
+import { threadOrigin } from './history-groups';
+import type { LiveStore } from './live-store';
 import { projectIdOfTarget } from './new-chat-target';
-import type { ShellStatusStore } from './shell-status-store';
-import { createTitlePollStream, type TitlePollInput } from './title-poller';
 import type { PlacesStore } from './places-store';
+import type { ShellStatusStore } from './shell-status-store';
+import { startThread } from './start-thread';
+import type { ThreadsApiClient } from './threads-api-client';
+import { createTitlePollStream, type TitlePollInput } from './title-poller';
 
 /** A conversation of the list, in the shape assistant-ui's list keeps its rows. */
 type RemoteThreadMetadata = {
@@ -34,7 +36,7 @@ export type ThreadListAdapterDeps = {
   /** The stream a conversation created here is watched on before its first message. */
   live: Pick<LiveStore, 'watch'>;
   /**
-   * Page 1's pinned ones and sections go there, and the mark that a later page was loaded (KD-1); rename, delete and
+   * Page 1's pinned ones and sections go there, and the mark that a later page was loaded; rename, delete and
    * archive are its operations.
    */
   places: Pick<
@@ -60,14 +62,14 @@ const customOf = (thread: ReadThread) => ({
   forkable: thread.forkable,
   origin: threadOrigin(thread.forkedFrom),
   state: 'state' in thread ? thread.state : null,
-  /** The main agent has answered: the row may offer "Mark as unread" (read-marks KD-4). */
+  /** The main agent has answered: the row may offer "Mark as unread". */
   answered: 'answered' in thread && thread.answered,
-  /** The user titled it by hand: the row offers no "Update title" (read-marks KD-5). */
+  /** The user titled it by hand: the row offers no "Update title". */
   titleSetByHand: 'titleSetByHand' in thread && thread.titleSetByHand,
   projectId: 'projectId' in thread ? thread.projectId : null,
   executor: thread.executor,
   notificationLevel: thread.notificationLevel,
-  /** The archive mark (KD-2): the list hides a row that carries it. */
+  /** The archive mark: the list hides a row that carries it. */
   archivedAt: thread.archivedAt,
 });
 
@@ -133,7 +135,7 @@ export type ThreadListAdapter = {
   startsWithCli: (remoteId: string, executor: CliExecutor) => void;
   /**
    * The next delete or archive of the conversation shows no notice of its own: an action on the selected conversations
-   * reports its whole outcome once (read-marks KD-7).
+   * reports its whole outcome once.
    */
   quiet: (remoteId: string) => void;
 };
@@ -235,7 +237,7 @@ export function createThreadListAdapter({
         silent: quiet.delete(remoteId),
       });
     },
-    // KD-2: the library's own archive leaves the open conversation (AC-06.2), so "Archive" updates the row's `custom`
+    // the library's own archive leaves the open conversation, so "Archive" updates the row's `custom`
     // with `archivedAt` and only that mark goes to the server; a refusal rejects and the library shows the row again.
     archive: () => Promise.reject(new Error('Archive is not supported')),
     updateCustom: (remoteId, custom) =>

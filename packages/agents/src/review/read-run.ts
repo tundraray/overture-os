@@ -1,20 +1,17 @@
+import { z } from 'zod';
+
 import type { Logger } from '@overture-os/common';
 import { READ_RUN_TOOL } from '@overture-os/contracts';
 import type { SettingsRepository } from '@overture-os/db';
-import { z } from 'zod';
 
-import { agentTaskInputOf } from '../session/sessions';
+import { agentTaskInputOf } from '../session';
+import { refused, type OutsideAgentTool, type ToolRunResult } from '../tools';
 import {
-  type OutsideAgentTool,
-  refused,
-  type ToolRunResult,
-} from '../tools/tool';
-import {
-  type PastRunDeps,
   pastRunTree,
   readPastRun,
   storedAnswer,
-} from '../training/past-run';
+  type PastRunDeps,
+} from '../training';
 
 const RunArgsSchema = z.object({
   run: z.uuid().describe('The id of a run, as your task lists it'),
@@ -24,7 +21,7 @@ type RunArgs = z.infer<typeof RunArgsSchema>;
 const NO_SUCH_RUN: ToolRunResult = refused('no such run in this review');
 
 /**
- * `read_run` of the nightly review (daily-learning KD-7, Contract Definitions): one run of the review's own list,
+ * `read_run` of the nightly review (Contract Definitions): one run of the review's own list,
  * the list its start wrote into its task input — never a run the model names otherwise. The value is the trainer's
  * read of a past run (`readPastRun`), masked and stored, a wrapper to the model when it is long; the log names the
  * ids and the length only.

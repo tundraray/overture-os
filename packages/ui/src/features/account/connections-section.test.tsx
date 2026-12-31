@@ -2,8 +2,10 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { McpConnection } from '@overture-os/contracts';
+
 import { mcpConnectUrl } from '@overture-os/client';
+import type { McpConnection } from '@overture-os/contracts';
+
 import type { AppPlatform } from '../../app-platform';
 import {
   render,
@@ -15,6 +17,7 @@ import {
 } from '../../test-support';
 import { TestAppPlatform } from '../../testing/app-platform';
 import { Toaster } from '../../toaster';
+
 import { ConnectionsSection } from './connections-section';
 
 /** A page that a sign-in leaves and returns to with its outcome in the address. */
@@ -40,7 +43,7 @@ const JIRA: McpConnection = {
   mode: 'oauth',
   status: 'connected',
   expiresAt: null,
-  schedules: [],
+  tasks: [],
 };
 
 function serveConnections(list: McpConnection[]): void {
@@ -61,14 +64,14 @@ function renderSection(): void {
 const rowOf = (name: string): HTMLElement =>
   screen.getByRole('listitem', { name });
 
-describe('«Connections» (MA-01): a row per server with its badge and action, and the OAuth return', () => {
+describe('«Connections»: a row per server with its badge and action, and the OAuth return', () => {
   afterEach(() => {
     // sonner keeps its toasts in a module store: one test's toast must not reach the next.
     toast.dismiss();
     window.history.replaceState(null, '', '/');
   });
 
-  // AC-14.1, AC-14.3, AC-14.4: «Connect» is a link to the connect route; «Disconnect» sends DELETE and flips the row.
+  // «Connect» is a link to the connect route; «Disconnect» sends DELETE and flips the row.
   it('shows each server with its state and action; «Disconnect» sends DELETE and the row turns to «Sign-in needed»', async () => {
     serveConnections([SENTRY, JIRA]);
     let deleted: string | undefined;
@@ -114,8 +117,6 @@ describe('«Connections» (MA-01): a row per server with its badge and action, a
     ).toBeInTheDocument();
   });
 
-  // AC-14.3, AC-14.5, UXRD Accessibility «Return to «My access» after connecting»: focus on the row's button.
-  // A return without `server` has no row: no focus move, the alert stands above the list.
   it.each([
     {
       name: 'connected → notice',
@@ -125,7 +126,7 @@ describe('«Connections» (MA-01): a row per server with its badge and action, a
       alert: null,
     },
     {
-      name: 'error=connect_failed → MC-8 under the row',
+      name: 'error=connect_failed → the error under the row',
       search: '?error=connect_failed&server=sentry',
       focus: { row: 'sentry', role: 'link', name: 'Connect' },
       notice: null,

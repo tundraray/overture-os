@@ -1,19 +1,6 @@
 'use client';
 
-import { Button } from '../../button';
-import { cn } from '../../utils';
-import { Textarea } from '../../textarea';
-import {
-  AdminRadioField,
-  AdminSelectField,
-  AdminTextField,
-} from '../../admin-form';
-import { CAPTION } from '../../documents/form-parts';
-import { FormError } from '../../form-feedback';
-import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
-import { describeLibraryError, type LibraryErrorText } from './library-errors';
-import { schemaText } from './agent-script-change';
-import { asScript, ScriptView } from './script-view';
+import { LoaderCircle } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -22,18 +9,34 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
+
+import { describeApiError } from '@overture-os/client';
 import {
-  SKILL_SCRIPTS_MAX,
   ScriptSchema,
+  SKILL_SCRIPTS_MAX,
   type Script,
   type SkillScript,
 } from '@overture-os/contracts';
-import { describeApiError } from '@overture-os/client';
-import { ConfirmDialog } from '../../confirm-dialog';
+
+import {
+  AdminRadioField,
+  AdminSelectField,
+  AdminTextField,
+} from '../../admin-form';
 import { useLogger } from '../../app-platform';
+import { Button } from '../../button';
+import { ConfirmDialog } from '../../confirm-dialog';
+import { CAPTION } from '../../documents/form-parts';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../field';
+import { FormError } from '../../form-feedback';
+import { Textarea } from '../../textarea';
+import { cn } from '../../utils';
+
+import { schemaText } from './agent-script-change';
+import { describeLibraryError, type LibraryErrorText } from './library-errors';
 import { scriptSchemaReason } from './script-schema-reason';
+import { asScript, ScriptView } from './script-view';
 
 /** The fields a form error can name; class and owner are chosen, never typed. */
 const TYPED_FIELDS = [
@@ -61,7 +64,7 @@ function parseSchema(
   }
 }
 
-/** A multiline Mono field of the script form: code and the two schemas (agent-script.md, parts 9 and 12). */
+/** A multiline Mono field of the script form: code and the two schemas. */
 function MonoArea({
   id,
   label,
@@ -141,9 +144,9 @@ type ScriptFormProps = {
 };
 
 /**
- * The edit variant (agent-script.md): the fields are checked by `ScriptSchema` before the request; a refusal keeps them.
- * In a skill it sits inside the skill editor's form, so it is a group, not a nested form: Enter in a line field
- * and "Done" finish the script instead of saving the skill.
+ * The edit variant: the fields are checked by `ScriptSchema` before the request; a refusal keeps them. In a skill it
+ * sits inside the skill editor's form, so it is a group, not a nested form: Enter in a line field and "Done" finish the
+ * script instead of saving the skill.
  */
 function ScriptForm({
   initial,
@@ -398,12 +401,12 @@ function ScriptForm({
 
 export type AgentScriptsProps = {
   scripts: readonly Script[];
-  /** For whoever edits the agent; absent — the section is read-only (AC-24.2). */
+  /** For whoever edits the agent; absent — the section is read-only. */
   edit?: {
     subagents: readonly string[];
     /** Saves the whole list by the record's `PUT`. */
     onSave: (scripts: Script[]) => Promise<void>;
-    /** Reads the record again after a version conflict (MC-15 "Reload"). */
+    /** Reads the record again after a version conflict ("Reload"). */
     onReread: () => Promise<void>;
     /** A script's form opened or closed. */
     onFormOpen: (open: boolean) => void;
@@ -505,8 +508,8 @@ function ScriptRows({
 }
 
 /**
- * SC-01 "Scripts · {n}" (self-learning UXRD): each script in its on-a-card variant; whoever edits the agent changes,
- * adds and deletes them in place (SC-02), each change a new version of the record (KD-5).
+ * "Scripts · {n}": each script in its on-a-card variant; whoever edits the agent changes, adds and deletes them in
+ * place, each change a new version of the record.
  */
 export function AgentScripts({ scripts, edit }: AgentScriptsProps) {
   const t = useTranslations('library.scripts');
@@ -647,8 +650,8 @@ const asSkillScript = ({
 });
 
 /**
- * SE-05 "Scripts · {n}" (plugins UXRD; agent-script.md, the in-a-skill variant): "Done" and "Delete" change only the
- * skill's unsaved form, without a confirmation; the version is created by the editor's save panel (KD-5).
+ * "Scripts · {n}" of a skill: "Done" and "Delete" change only the skill's unsaved form, without a confirmation; the
+ * version is created by the editor's save panel.
  */
 export function SkillScripts({
   scripts,

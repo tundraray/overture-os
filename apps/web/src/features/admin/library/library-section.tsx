@@ -1,45 +1,9 @@
 'use client';
 
-import {
-  Button,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  StateBadge,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  builtinName,
-  DataTable,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type Resource,
-  isNotFound,
-  type LibraryTranslator,
-  ShellLink,
-  shownInLibrary,
-  useAdminTitles,
-  PageHeader,
-  ThreadNotice,
-  audienceText,
-  useCreatedHandoff,
-  RecordPlaceholder,
-  MemoryPage,
-} from '@overture-os/ui';
-import type { ReactNode } from 'react';
 import { ChevronDownIcon, Package, PlusIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import type { RecordSummary } from '@overture-os/contracts';
+import type { ReactNode } from 'react';
 
-import { useResource } from '@/hooks/use-resource';
-import type { Locale } from '@/i18n/pick-locale';
-import { SelfLearningSettingsForm } from './self-learning-settings-form';
-import { LibrarySettingsForm } from './library-settings-form';
-import { RunningAgentsSettingsForm } from './running-agents-settings-form';
-import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 import {
   adminLibraryTabPath,
   adminNewPath,
@@ -47,10 +11,48 @@ import {
   FORM_KINDS,
   LIBRARY_TABS,
   recordPath,
+  systemLibraryApi,
   type AdminPage,
   type LibraryTab,
-  systemLibraryApi,
 } from '@overture-os/client';
+import type { RecordSummary } from '@overture-os/contracts';
+import {
+  audienceText,
+  builtinName,
+  Button,
+  DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  isNotFound,
+  MemoryPage,
+  PageHeader,
+  RecordPlaceholder,
+  resourceTableState,
+  ShellLink,
+  shownInLibrary,
+  StateBadge,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  ThreadNotice,
+  useAdminTitles,
+  useCreatedHandoff,
+  type DataTableColumn,
+  type DataTableRow,
+  type LibraryTranslator,
+  type Resource,
+} from '@overture-os/ui';
+
+import { useResource } from '@/hooks/use-resource';
+import type { Locale } from '@/i18n/pick-locale';
+
+import { LibrarySettingsForm } from './library-settings-form';
+import { RunningAgentsSettingsForm } from './running-agents-settings-form';
+import { SelfLearningSettingsForm } from './self-learning-settings-form';
+import { NewSystemRecordPage, SystemRecordPage } from './system-record-page';
 
 type SectionTranslator = ReturnType<typeof useTranslations<'admin.library'>>;
 
@@ -68,14 +70,14 @@ const pluginColumns = (t: SectionTranslator): readonly DataTableColumn[] => [
 ];
 
 type LibrarySectionProps = {
-  /** A tab, a record or a new record, from the address (design-web.md KD-1). */
+  /** A tab, a record or a new record, from the address. */
   page: AdminPage;
 };
 
 /**
- * plugins UXRD AD-01: the panel's "Library", tabs "System" and "Plugins" over one read (KD-9). Each tab is an
- * address, so a reload and "Back" return it (DC-6); a system record opens its page in the panel, a plugin its page
- * in the library; "New record" on "System" opens a new system agent or skill (deep-agents DA-14). Mounted by
+ * The panel's "Library", tabs "System" and "Plugins" over one read. Each tab is an
+ * address, so a reload and "Back" return it; a system record opens its page in the panel, a plugin its page
+ * in the library; "New record" on "System" opens a new system agent or skill. Mounted by
  * `AdminScreen` only, under `AdminGate`.
  */
 export function LibrarySection({ page }: LibrarySectionProps) {
@@ -112,7 +114,7 @@ function LibraryRecord({ id }: { id: string }) {
   // A plugin and an app have pages of their own in the library, never in the panel.
   if (record.data.kind === 'plugin' || record.data.kind === 'app')
     return <ThreadNotice variant="record-not-found" section="library" />;
-  // A system record: AL-02, the administrator edits it.
+  // A system record: the administrator edits it.
   return <SystemRecordPage record={record.data} created={created} />;
 }
 
@@ -205,7 +207,7 @@ function systemRow(
 type TabProps = { caption: string; list: Resource<RecordSummary[]> };
 
 /**
- * deep-agents DA-14, MC-29: "New record" at the right end of the tab row with the kinds the editor opens; a system
+ * "New record" at the right end of the tab row with the kinds the editor opens; a system
  * deep agent is created in the administrator's chat.
  */
 function NewRecordMenu() {
@@ -248,7 +250,7 @@ function SystemTab({ caption, list }: TabProps) {
   );
 }
 
-/** "Plugins": every plugin of the company; a row opens the plugin's page in the library (MC-28). */
+/** "Plugins": every plugin of the company; a row opens the plugin's page in the library. */
 function PluginsTab({ caption, list }: TabProps) {
   const t = useTranslations('admin.library');
   const tLibrary = useTranslations('library');

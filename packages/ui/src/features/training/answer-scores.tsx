@@ -1,15 +1,16 @@
 'use client';
 
-import { useId, useState } from 'react';
 import { CircleXIcon } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
+
 import {
   QualityDimensionSchema,
   type Assessment,
 } from '@overture-os/contracts';
-import { cn } from '../../utils';
-import { StateBadge, type StateBadgeState } from '../../state-badge';
+
 import { DisclosureButton } from '../../script-toggle';
+import { StateBadge, type StateBadgeState } from '../../state-badge';
 import {
   Table,
   TableBody,
@@ -19,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../table';
+import { cn } from '../../utils';
 import { useOpenAgent } from '../chat/feed/feed-context';
 
 /** The outcome the caller decided for the answer; `null` — the answer still waits for its assessment. */
@@ -250,7 +252,7 @@ function ScoresDisclosure({
 }: {
   name: string;
   columns: readonly string[];
-  assessments: ReadonlyArray<Assessment | null>;
+  assessments: readonly (Assessment | null)[];
 }) {
   const t = useTranslations('library.answerScores');
   const [open, setOpen] = useState(false);

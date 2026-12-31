@@ -1,15 +1,15 @@
 'use client';
 
-import { useTranslations } from 'use-intl';
-import { useTheme } from 'next-themes';
-import { Toaster as Sonner } from 'sonner';
 import {
   CircleCheckIcon,
   InfoIcon,
-  TriangleAlertIcon,
-  OctagonXIcon,
   Loader2Icon,
+  OctagonXIcon,
+  TriangleAlertIcon,
 } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { Toaster as Sonner } from 'sonner';
+import { useTranslations } from 'use-intl';
 
 /** The app's notices, in the theme of the page. They stand above a page's save row, so its buttons stay free. */
 export function Toaster() {

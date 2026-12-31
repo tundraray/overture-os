@@ -1,33 +1,35 @@
 'use client';
 
-import {
-  Button,
-  StateBadge,
-  USER_SEARCH_DELAY_MS,
-  useDebouncedValue,
-  builtinRoleName,
-  DataTable,
-  resourceTableMore,
-  resourceTableState,
-  type DataTableColumn,
-  type DataTableRow,
-  type Page,
-  isListChanged,
-  formatListTime,
-  type Formatter,
-  useAdminTitles,
-  PageHeader,
-} from '@overture-os/ui';
-import { useState } from 'react';
 import { SearchXIcon } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { useState } from 'react';
+
+import { adminRecordPath, audienceApi } from '@overture-os/client';
 import type { AdminUserSummary, UserStatus } from '@overture-os/contracts';
+import {
+  builtinRoleName,
+  Button,
+  DataTable,
+  formatListTime,
+  isListChanged,
+  PageHeader,
+  resourceTableMore,
+  resourceTableState,
+  StateBadge,
+  useAdminTitles,
+  useDebouncedValue,
+  USER_SEARCH_DELAY_MS,
+  type DataTableColumn,
+  type DataTableRow,
+  type Formatter,
+  type Page,
+} from '@overture-os/ui';
 
 import { ClearableSearch } from '@/components/clearable-search';
 import { usePagedResource } from '@/hooks/use-resource';
 import type { Locale } from '@/i18n/pick-locale';
+
 import { AccountDialog } from './account-dialog';
-import { adminRecordPath, audienceApi } from '@overture-os/client';
 
 const EMPTY_VALUE = '—';
 
@@ -41,12 +43,12 @@ async function loadUsersPage(
   return { items: page.users, nextCursor: page.nextCursor };
 }
 
-/** A non-empty `login` is a local account (design-admin.md, DC-4). */
+/** A non-empty `login` is a local account. */
 export const isLocalAccount = (
   user: Pick<AdminUserSummary, 'login'>,
 ): boolean => user.login !== null && user.login !== '';
 
-/** "Active" / "Suspended" of the list and the user's page (MC-22). */
+/** "Active" / "Suspended" of the list and the user's page. */
 export function UserStatusBadge({ status }: { status: UserStatus }) {
   const t = useTranslations('admin.users');
   return status === 'active' ? (
@@ -106,9 +108,9 @@ function rowOf(
 }
 
 /**
- * UXRD AD-03: the users in the server's order, 50 a page with "Show more", searched by name, login and
- * email. The search reads 300 ms after the last keystroke, and an answer for an older text never shows (DC-3).
- * "Create account" opens AD-16; a created account reads the list again.
+ * The users in the server's order, 50 a page with "Show more", searched by name, login and email. The search reads 300
+ * ms after the last keystroke, and an answer for an older text never shows. "Create account" opens the new account
+ * dialog; a created account reads the list again.
  */
 export function UserList() {
   const titles = useAdminTitles();
@@ -133,8 +135,8 @@ export function UserList() {
   ];
 
   /**
-   * A failed "Show more": a cursor the server no longer accepts reads the plan's Notes 6 text; any other
-   * failure is a read failure, not a refused save, so it does not take `describeAdminError`'s "Couldn't save".
+   * A failed "Show more": a cursor the server no longer accepts reads its own text; any other failure is a read
+   * failure, not a refused save, so it does not take `describeAdminError`'s "Couldn't save".
    */
   const loadMoreFailed = isListChanged(list.loadMoreError)
     ? tErrors('admin.listChanged')
@@ -146,7 +148,7 @@ export function UserList() {
     (items) => ({
       rows: items.map((user) => rowOf(user, { t, format, locale })),
       // Always "No one found": an empty list without a search is unreachable, the administrator reading
-      // it is a user, so the Empty state is never drawn and has no text of its own in MC-22.
+      // it is a user, so the Empty state is never drawn and has no text of its own.
       empty: { Icon: SearchXIcon, title: t('noMatches') },
       noMatches: t('noMatches'),
       more: resourceTableMore(list, loadMoreFailed),

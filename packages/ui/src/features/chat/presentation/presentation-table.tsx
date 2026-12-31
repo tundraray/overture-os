@@ -1,9 +1,10 @@
 'use client';
 
-import type { PresentBlock } from '@overture-os/contracts';
 import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
-import { useLocale } from 'use-intl';
 import { useState } from 'react';
+import { useLocale } from 'use-intl';
+
+import type { PresentBlock } from '@overture-os/contracts';
 
 type Table = Extract<PresentBlock, { kind: 'table' }>;
 
@@ -14,7 +15,7 @@ interface Sort {
 
 /** A cell as a number when all of it reads as one (spaces and a decimal comma allowed), else `null`. */
 function numberOf(cell: string): number | null {
-  const text = cell.replace(/[\s ]/g, '').replace(',', '.');
+  const text = cell.replaceAll(/[\s ]/g, '').replace(',', '.');
   return text !== '' && /^[-+]?\d*\.?\d+(?:e[-+]?\d+)?%?$/i.test(text)
     ? Number.parseFloat(text)
     : null;
@@ -41,11 +42,11 @@ export function PresentationTable({ table }: { table: Table }) {
           return sort.direction === 'ascending' ? order : -order;
         });
   const next = (column: number): Sort | null =>
-    sort?.column !== column
-      ? { column, direction: 'ascending' }
-      : sort.direction === 'ascending'
+    sort?.column === column
+      ? sort.direction === 'ascending'
         ? { column, direction: 'descending' }
-        : null;
+        : null
+      : { column, direction: 'ascending' };
 
   return (
     <div className="overflow-x-auto">

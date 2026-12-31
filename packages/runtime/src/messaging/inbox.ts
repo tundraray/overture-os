@@ -1,28 +1,30 @@
 import { randomUUID } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+
 import type { Logger } from '@overture-os/common';
 import {
   CHILD_FINISHED_KIND,
-  type ChildFinishedPayload,
   TaskStatusSchema,
   WaitReasonSchema,
+  type ChildFinishedPayload,
 } from '@overture-os/contracts';
 import {
   Db,
   RuntimeInboxRepository,
-  type RuntimeInboxRow,
   RuntimeTasksRepository,
+  type RuntimeInboxRow,
   type RuntimeTaskRow,
 } from '@overture-os/db';
-import { Inject, Injectable } from '@nestjs/common';
+
 import { RuntimeError } from '../errors';
-import { isFinished, type TaskChange } from '../tasks/guarded-transition';
-import {
-  type EnqueuedMessage,
-  QUESTION_TASK_TYPE,
-  type StepMessage,
-} from '../steps/step-contract';
 import type { RuntimeConfig } from '../runtime-config';
 import { RUNTIME_CONFIG, RUNTIME_LOGGER } from '../runtime.tokens';
+import {
+  QUESTION_TASK_TYPE,
+  type EnqueuedMessage,
+  type StepMessage,
+} from '../steps/step-contract';
+import { isFinished, type TaskChange } from '../tasks/guarded-transition';
 import { taskLogFields, writeHeld } from '../tasks/task-end';
 import { Tasks } from '../tasks/tasks';
 import { withTxRetry } from '../tasks/transaction-retry';
@@ -84,9 +86,11 @@ export interface NewMessage {
   payload: unknown;
   /** Queue a finished recipient again; a `child_finished` notice never has it. */
   revive?: boolean;
+  /** The new input of a finished recipient queued again ({@link EnqueueMessage}). */
+  revivedInput?: unknown;
   /** Also wake a recipient waiting for its children, unless it waits for a human ({@link EnqueueMessage}). */
   wakesAwaiting?: boolean;
-  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads (KD-2). */
+  /** Set by the end of a child on its `child_finished` only: what the wake-up rule reads. */
   finishedChild?: FinishedChild;
 }
 
@@ -109,20 +113,22 @@ export interface InsertedMessage {
 }
 
 /**
- * The wake-up a message brings to its recipient (data-model/design-runtime.md): waiting for messages → `queued`; waiting for its children →
+ * The wake-up a message brings to its recipient: waiting for messages → `queued`; waiting for its children →
  * `queued` by the `child_finished` of an awaited child (`awaited_step` = the recipient's `step_no`)
  * that did not complete, or that completed while no awaited child is unfinished any more — counted
  * after the recipient's row was written, so two children that end at once count one after the
  * other; waiting for its children by a message with `wakesAwaiting`, unless an unfinished awaited child is
- * a question (the recipient waits for a human, turn-context KD-6); finished with `revive` → `queued` with its
- * outcome cleared; otherwise (queued, running, finished without `revive`, any other message to a task waiting
- * for its children) nothing changes and the message waits. A question task gets no message at all ({@link Inbox.insertMessage}).
+ * a question (the recipient waits for a human); finished with `revive` → `queued` with its
+ * outcome cleared and `revivedInput`, if any, as its input; otherwise (queued, running, finished without `revive`, any other message to a task waiting
+ * for its children) nothing changes and the message waits. A question task gets no message at all ({@link
+ * Inbox.insertMessage}).
  */
 async function wakeChange(
   taskRows: RuntimeTasksRepository,
   recipient: RuntimeTaskRow,
   message: {
     revive: boolean;
+    revivedInput?: unknown;
     wakesAwaiting: boolean;
     finishedChild?: FinishedChild;
   },
@@ -157,7 +163,7 @@ async function wakeChange(
     return {
       kind: 'set',
       status: queued,
-      fields: { result: null, failure: null },
+      fields: { result: null, failure: null, input: message.revivedInput },
     };
   }
   return undefined;
@@ -187,8 +193,8 @@ export class Inbox {
   }
 
   /**
-   * Puts an upper-layer message in the recipient's queue in its own transaction (design-runtime.md,
-   * queue): `TASK_NOT_FOUND` for a missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
+   * Puts an upper-layer message in the recipient's queue in its own transaction (* queue): `TASK_NOT_FOUND` for a
+   * missing or another owner's recipient, `PAYLOAD_TOO_LARGE` over
    * `INBOX_PAYLOAD_MAX_BYTES`; nothing is written then. `child_finished` is the runtime's own
    * kind, and only the end of a child names the finished child the wake-up rule reads.
    */
@@ -248,10 +254,10 @@ export class Inbox {
   /**
    * Holds the recipient's row, writes the waiting message, then wakes the recipient by the wake-up
    * rule. Throws `TASK_NOT_FOUND` for a missing, another owner's or a deleted recipient, and for a
-   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it
-   * (KD-3).
+   * question task: nobody but `TaskControl.answer` ends it, so no agent can answer or revive it.
    *
-   * Holding the row (`Tasks.hold`, any status) is the first write (design-runtime.md), so the message and a step commit, a command or another message of the same task
+   * Holding the row (`Tasks.hold`, any status) is the first write, so the message and a step commit, a command or
+   * another message of the same task
    * go one after the other: the row it returns is the one the wake-up rule reads and writes. A step
    * commit that came first has left the task `waiting` and the message wakes it; one that comes
    * second sees the message. The message's `seq` is the table's insertion order, so the messages of
@@ -273,7 +279,7 @@ export class Inbox {
       from: TaskStatusSchema.options,
     });
     // Deleted while this message waited for the deletion: it must not revive the root.
-    if (!recipient || recipient.deletedAt !== null) throw notFound();
+    if (recipient?.deletedAt !== null) throw notFound();
     const messageId = randomUUID();
     const revive = message.revive ?? false;
     const seq = await this.repository.insert({
@@ -287,6 +293,7 @@ export class Inbox {
 
     const wake = await wakeChange(this.taskRows, recipient, {
       revive,
+      revivedInput: message.revivedInput,
       wakesAwaiting: message.wakesAwaiting ?? false,
       finishedChild: message.finishedChild,
     });

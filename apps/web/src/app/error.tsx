@@ -1,8 +1,10 @@
 'use client';
 
-import { Button } from '@overture-os/ui';
-import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { useEffect } from 'react';
+
+import { Button } from '@overture-os/ui';
+
 import { logger } from '@/lib/logger';
 
 type ShellErrorProps = {

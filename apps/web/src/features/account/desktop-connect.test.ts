@@ -1,8 +1,11 @@
 import { http, HttpResponse } from 'msw';
 import { beforeEach, expect, it } from 'vitest';
-import { currentUser } from '@overture-os/contracts/testing';
+
 import type { DesktopMcpReturn, McpConnectReturn } from '@overture-os/client';
+import { currentUser } from '@overture-os/contracts/testing';
+
 import { server } from '@/test/msw-server';
+
 import {
   desktopConnectAddress,
   desktopReturnAddress,

@@ -1,4 +1,3 @@
-import userEvent from '@testing-library/user-event';
 import {
   AssistantRuntimeProvider,
   AuiConfig,
@@ -7,19 +6,22 @@ import {
   type ChatModelAdapter,
   type ChatModelRunOptions,
 } from '@assistant-ui/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { ShellServicesContext } from '../../lib/shell/shell-services';
 import {
+  createTestShellServices,
   render,
   screen,
-  within,
   testTranslator,
-  createTestShellServices,
+  within,
 } from '../../test-support';
 import { TooltipProvider } from '../../tooltip';
-import { ShellServicesContext } from '../../lib/shell/shell-services';
-import { Thread } from '../chat/thread/thread.aui';
 import { ShellWelcome } from '../chat/thread/shell-welcome';
+import { Thread } from '../chat/thread/thread.aui';
+
 import { welcomeSuggestions } from './welcome-suggestions';
 
 const config = AuiConfig({
@@ -43,13 +45,13 @@ function WelcomeHarness({ adapter }: { adapter: ChatModelAdapter }) {
 /** Text of the last user message the model adapter received. */
 function lastUserText(options: ChatModelRunOptions): string {
   const last = options.messages.at(-1);
-  if (last === undefined || last.role !== 'user') return '';
+  if (last?.role !== 'user') return '';
   return last.content
     .map((part) => (part.type === 'text' ? part.text : ''))
     .join('');
 }
 
-describe('ShellWelcome + welcome suggestions — TH-02 / TH-03 (AC-08.2, S-9)', () => {
+describe('ShellWelcome + welcome suggestions', () => {
   it('shows the greeting and four suggestions; clicking one sends its joined text at once', async () => {
     const user = userEvent.setup();
     const run = vi.fn<(options: ChatModelRunOptions) => void>();

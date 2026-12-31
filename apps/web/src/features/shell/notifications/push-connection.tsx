@@ -3,12 +3,13 @@
 import { useEffect } from 'react';
 import { useLocale } from 'use-intl';
 import { useStore } from 'zustand';
+
 import { useShellServices } from '@overture-os/ui';
 
 /**
- * Attention-push KD-2: mounted once in the shell, it connects the device whenever notifications are granted — on the
- * shell's opening, when the permission turns `granted` (so every "Turn on notifications" connects without its own
- * code) and when the interface language changes, so push texts follow it.
+ * Mounted once in the shell, it connects the device whenever notifications are granted — on the shell's opening, when
+ * the permission turns `granted` (so every "Turn on notifications" connects without its own code) and when the
+ * interface language changes, so push texts follow it.
  */
 export function PushConnection() {
   const { notifications } = useShellServices();

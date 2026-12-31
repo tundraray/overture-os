@@ -1,20 +1,28 @@
 import { Inject, Injectable } from '@nestjs/common';
+
+import {
+  type AttachableSkill,
+  type CliAgentNames,
+  type RecordHeader,
+  type ResolvedAgent,
+  type ResolvedRecord,
+} from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
+  CliExecutorSchema,
+  isStartable,
+  PluginContentSchema,
+  PluginKeySchema,
   type AgentVersion,
   type AppContent,
   type BuiltinKey,
-  CliExecutorSchema,
   type CopyRecordBody,
   type CopyResult,
   type CreateLibraryBody,
-  isStartable,
   type ItemAudienceBody,
   type LibraryChoices,
   type PluginContent,
   type PluginEnabled,
-  PluginContentSchema,
-  PluginKeySchema,
   type RecordAudienceBody,
   type RecordBody,
   type RecordDetail,
@@ -23,19 +31,25 @@ import {
   type SkillVersion,
   type UpdateLibraryBody,
 } from '@overture-os/contracts';
-import {
-  type AttachableSkill,
-  type CliAgentNames,
-  type RecordHeader,
-  type ResolvedAgent,
-  type ResolvedRecord,
-} from '@overture-os/agents';
 import { AgentsRepository, Db, type LibraryViewer } from '@overture-os/db';
+
 import { AccessService } from '../access/access.service';
+import { httpError } from '../common/api-error';
 import { isUuid } from '../common/is-uuid';
 import { parseOrValidationFailed } from '../common/zod-validation.pipe';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { SettingsService } from '../settings/settings.service';
+
+import { kindChangedError } from './library.errors';
+import type {
+  LibraryActor,
+  LibraryRecord,
+  MemoryTarget,
+  PanelServerFacts,
+  ServerFacts,
+  ShippedPlugin,
+  TrainingTarget,
+} from './library.types';
 import { Audiences } from './records/audiences';
 import { planCopy, replaceModel } from './records/copy-rules';
 import {
@@ -47,16 +61,6 @@ import {
   recordFields,
 } from './records/library-records';
 import { LibrarySave } from './records/library-save';
-import { kindChangedError } from './library.errors';
-import type {
-  MemoryTarget,
-  LibraryActor,
-  LibraryRecord,
-  PanelServerFacts,
-  ServerFacts,
-  TrainingTarget,
-  ShippedPlugin,
-} from './library.types';
 import {
   decideRelease,
   inPlugin,
@@ -72,9 +76,8 @@ import {
   resolvedRecord,
 } from './records/record-view';
 import { recordBody } from './records/stored-records';
-import { httpError } from '../common/api-error';
 
-/** A plugin as the library reads it (plugins KD-1). */
+/** A plugin as the library reads it. */
 type PluginRecord = LibraryRecord & {
   readonly body: Extract<RecordBody, { kind: 'plugin' }>;
 };
@@ -102,11 +105,10 @@ function activationRefusal(
 }
 
 /**
- * The library for the user and for the `runtime` part (design-library.md, KD-1, KD-2, KD-4–KD-7).
- * Records are read only through the repository's two conditions — visibility and the panel's
- * (ADR-0016) — and an invisible record answers as a missing one. A write and its audit event are one
- * transaction; the facts of the agents package come in as input, so the module does not import `AgentsModule`
- * (KD-6). The admin panel is `LibraryPanelService`, the main chat's record tools `LibraryChatService`.
+ * The library for the user and for the `runtime` part. Records are read only through the repository's two conditions —
+ * visibility and the panel's — and an invisible record answers as a missing one. A write and its audit event are one
+ * transaction; the facts of the agents package come in as input, so the module does not import `AgentsModule`. The
+ * admin panel is `LibraryPanelService`, the main chat's record tools `LibraryChatService`.
  */
 @Injectable()
 export class LibraryService {
@@ -139,7 +141,7 @@ export class LibraryService {
 
   /**
    * GET /api/library/:id. The one who leads a plugin reads it and its records by the panel condition, a record in
-   * its active version; anyone else reads the record as his list holds it (plugins KD-8). 404 RECORD_NOT_FOUND.
+   * its active version; anyone else reads the record as his list holds it. 404 RECORD_NOT_FOUND.
    */
   async get(
     actor: LibraryActor,
@@ -155,7 +157,7 @@ export class LibraryService {
 
   /**
    * POST /api/library: a personal record in version 1, offered in the chat, or a plugin with an empty first
-   * version (plugins design-plugins.md, «`POST /api/library`»).
+   * version.
    */
   async create(
     actor: LibraryActor,
@@ -175,7 +177,7 @@ export class LibraryService {
   }
 
   /**
-   * A plugin of the actor, its first version without records and servers (plugins FR-08, FR-09): only for the one
+   * A plugin of the actor, its first version without records and servers: only for the one
    * with the right to lead plugins or an administrator — else 403 RECORD_READ_ONLY; a name taken among the
    * plugins — 409 RECORD_NAME_TAKEN `own`.
    */
@@ -185,7 +187,7 @@ export class LibraryService {
     facts: ServerFacts,
   ): Promise<RecordDetail> {
     const author = await this.identity.viewerOf(actor.id);
-    // A disabled author sees no record, so whatever was written could not be read back (KD-2).
+    // A disabled author sees no record, so whatever was written could not be read back.
     if (!author.active) throw notFound();
     if (!leadsPlugin(actor, { ownerId: author.id })) throw readOnly();
     const empty: PluginContent = { records: [], servers: [] };
@@ -212,7 +214,7 @@ export class LibraryService {
   }
 
   /**
-   * A plugin or a record of one the actor leads, by the panel condition (plugins KD-8): a plugin as his list
+   * A plugin or a record of one the actor leads, by the panel condition: a plugin as his list
    * holds it when it does, for its `enabled`; `undefined` when the record is no plugin's or he does not lead it.
    */
   private async ledRead(
@@ -232,7 +234,7 @@ export class LibraryService {
 
   /**
    * A record its lead read by the panel condition, as he is shown it: a plugin as his list holds it when it does,
-   * for its `enabled` (plugins KD-8).
+   * for its `enabled`.
    */
   private async leadView(
     viewer: LibraryViewer,
@@ -243,7 +245,7 @@ export class LibraryService {
   }
 
   /**
-   * A plugin the actor leads, by the panel condition (KD-8): a holder who does not lead it — 403 RECORD_READ_ONLY;
+   * A plugin the actor leads, by the panel condition: a holder who does not lead it — 403 RECORD_READ_ONLY;
    * a disabled actor, anyone else, a record that is no plugin — 404.
    */
   private async ledPlugin(
@@ -259,7 +261,7 @@ export class LibraryService {
   }
 
   /**
-   * PUT /api/library/:id. A record of a plugin is saved in the scope `plugin` by the one who leads it (KD-9).
+   * PUT /api/library/:id. A record of a plugin is saved in the scope `plugin` by the one who leads it.
    * 404, 403 RECORD_READ_ONLY, 409, 422.
    */
   async update(
@@ -282,7 +284,7 @@ export class LibraryService {
   }
 
   /**
-   * A plugin's save — its release (plugins KD-4, Flow 1): `records` built from the plugin's records not deleted in
+   * A plugin's save — its release: `records` built from the plugin's records not deleted in
    * their active versions, the version made and activated with `library_update` in one transaction, only while the
    * version the lead saw is active. 404, 403 RECORD_READ_ONLY, 409 RECORD_VERSION_CONFLICT or RECORD_NAME_TAKEN
    * `own`, 422 `server_not_allowed`; a refusal leaves no version.
@@ -433,7 +435,7 @@ export class LibraryService {
   }
 
   /**
-   * A record its lead removed from the plugin, put back (plugins KD-4): its deletion mark lifted, written with
+   * A record its lead removed from the plugin, put back: its deletion mark lifted, written with
    * `library_restore`. 404 — not a plugin's record, not deleted, or its plugin deleted; 403 RECORD_READ_ONLY; 409
    * RECORD_NAME_TAKEN `own` — a record of the plugin holds its name.
    */
@@ -458,7 +460,7 @@ export class LibraryService {
   }
 
   /**
-   * The viewer turns a plugin on or off for himself (plugins KD-5, Flow 2): only a plugin his list holds — one he
+   * The viewer turns a plugin on or off for himself: only a plugin his list holds — one he
    * owns or holds — else 404. The enablement row is inserted or deleted with `library_enable`; the same value again
    * changes nothing. The row does not depend on the holders, so it outlives the end and the return of a share.
    */
@@ -482,10 +484,10 @@ export class LibraryService {
   }
 
   /**
-   * PUT /api/library/:id/audience: who a personal record or a plugin is shared with (design-library KD-10, Invariant
-   * 7), read, decided and written with `library_audience` in one transaction; the version stays. 404 — unseen, 403
-   * RECORD_READ_ONLY — not the owner of the personal record and not the lead of the plugin, a system record or a
-   * record of a plugin, 403 ADMIN_REQUIRED — a non-administrator changed "all" or the roles, 422 `holder_not_found`.
+   * PUT /api/library/:id/audience: who a personal record or a plugin is shared with, read, decided and written with
+   * `library_audience` in one transaction; the version stays. 404 — unseen, 403 RECORD_READ_ONLY — not the owner of the
+   * personal record and not the lead of the plugin, a system record or a record of a plugin, 403 ADMIN_REQUIRED — a
+   * non-administrator changed "all" or the roles, 422 `holder_not_found`.
    */
   async setAudience(
     actor: LibraryActor,
@@ -510,7 +512,7 @@ export class LibraryService {
   }
 
   /**
-   * The record whose holders the actor may set (KD-10): a plugin he leads, or his own personal record; a record of
+   * The record whose holders the actor may set: a plugin he leads, or his own personal record; a record of
    * a plugin, a system record and one he only holds — 403 RECORD_READ_ONLY; unseen — 404.
    */
   private async audienceTarget(
@@ -530,8 +532,8 @@ export class LibraryService {
   }
 
   /**
-   * POST /api/library/:id/copy (Flow 3): a personal copy for the viewer — a new agent whose version 1 is
-   * made from the source's active version; the original stays. With `pluginId` (plugins KD-9) the viewer's own
+   * POST /api/library/:id/copy: a personal copy for the viewer — a new agent whose version 1 is
+   * made from the source's active version; the original stays. With `pluginId` the viewer's own
    * personal record (else 404) goes into a plugin he leads (else 403 RECORD_READ_ONLY, unseen — 404): owned by the
    * plugin's owner, named as the source (taken in the plugin — 409 `own`), naming only the plugin's and the
    * built-in records. A shipped plugin and its records are not copied — 403 RECORD_READ_ONLY.
@@ -587,13 +589,13 @@ export class LibraryService {
       language,
     });
     const ownerId = plugin === undefined ? viewer.id : plugin.ownerId;
-    // A plugin is always created with its owner (KD-2): one without is broken data.
+    // A plugin is always created with its owner: one without is broken data.
     if (ownerId === null) throw new Error(`plugin ${pluginId} has no owner`);
     const copied = await this.db.transaction(async () => {
       const inserted = await this.repository.insert({
         ownerId,
         ...(plugin === undefined ? {} : { pluginId: plugin.id }),
-        // Into a plugin the copy keeps the source's name, without the copy mark (KD-9).
+        // Into a plugin the copy keeps the source's name, without the copy mark.
         name: plugin === undefined ? plan.name : source.name,
         description: source.description,
         offerInChat: true,
@@ -633,7 +635,7 @@ export class LibraryService {
 
   /**
    * DELETE /api/library/:id: the owner's own record, or a plugin or a record of one by the one who leads it,
-   * marked deleted (KD-7; plugins KD-4: recipients lose a plugin's records at once, a removed record with the next
+   * marked deleted (recipients lose a plugin's records at once, a removed record with the next
    * release). 404, 403 RECORD_READ_ONLY.
    */
   async delete(actor: LibraryActor, id: string): Promise<void> {
@@ -650,10 +652,9 @@ export class LibraryService {
   }
 
   /**
-   * GET /api/library/choices: the servers usable to the user, the model of a new record — the
-   * replacement of Flow 3 applied to the default chat model: itself when allowed, else the first
-   * allowed, else itself; `null` while none is chosen (KD-5) — and "Maximum steps" of a new record
-   * from the library's settings.
+   * GET /api/library/choices: the servers usable to the user, the model of a new record — the copy rule's model
+   * replacement applied to the default chat model: itself when allowed, else the first allowed, else itself; `null`
+   * while none is chosen — and "Maximum steps" of a new record from the library's settings.
    */
   async choices(
     actor: LibraryActor,
@@ -675,11 +676,10 @@ export class LibraryService {
   }
 
   /**
-   * The access rule of /api/library/:id/memory (self-learning design-memory.md KD-5; plugins design-plugins.md,
-   * KD-7): open to the author of a personal deep agent, to an admin on a built-in one, and to the lead of a
-   * plugin's one (`leadsPlugin`), which is read in the panel. A deep agent neither visible nor opened by the
-   * panel, missing, or an agent — 404 RECORD_NOT_FOUND; visible but not open — 403 MEMORY_FORBIDDEN, as for a
-   * plugin's recipient. Writes nothing.
+   * The access rule of /api/library/:id/memory: open to the author of a personal deep agent, to an admin on a built-in
+   * one, and to the lead of a plugin's one (`leadsPlugin`), which is read in the panel. A deep agent neither visible
+   * nor opened by the panel, missing, or an agent — 404 RECORD_NOT_FOUND; visible but not open — 403 MEMORY_FORBIDDEN,
+   * as for a plugin's recipient. Writes nothing.
    */
   async memoryTarget(
     actor: LibraryActor,
@@ -700,10 +700,9 @@ export class LibraryService {
   }
 
   /**
-   * The deep agent of /api/library/:id/training (self-learning design-training.md, KD-8; plugins
-   * design-plugins.md, KD-7): the one the actor sees, or one in the panel for a holder of the right to train any
-   * agent and for the lead of a plugin's agent — then in its active version, the draft a training's version
-   * replaces. Missing, deleted, invisible, not a deep agent — 404 RECORD_NOT_FOUND. Whether the actor may train
+   * The deep agent of /api/library/:id/training: the one the actor sees, or one in the panel for a holder of the right
+   * to train any agent and for the lead of a plugin's agent — then in its active version, the draft a training's
+   * version replaces. Missing, deleted, invisible, not a deep agent — 404 RECORD_NOT_FOUND. Whether the actor may train
    * it is `canTrain`'s. Writes nothing.
    */
   async trainingTarget(
@@ -767,8 +766,7 @@ export class LibraryService {
     ]);
     const openedByPanel = panel !== undefined && rights.opens(panel);
     const record = openedByPanel ? panel : visible;
-    if (record === undefined || record.body.kind !== 'deep_agent')
-      throw notFound();
+    if (record?.body.kind !== 'deep_agent') throw notFound();
     return {
       record,
       selfLearning: record.body.content.selfLearning,
@@ -858,7 +856,7 @@ export class LibraryService {
 
   /**
    * The default agent with this key and its active version, without a visibility check: it exists always
-   * (data-model design-agents.md, port `RecordLibrary`). A missing one is a broken database.
+   * (port `RecordLibrary`). A missing one is a broken database.
    */
   async resolveBuiltin(builtinKey: BuiltinKey): Promise<ResolvedAgent> {
     const startedAt = Date.now();
@@ -912,7 +910,7 @@ export class LibraryService {
 
   /**
    * A version by its id with its agent's id and kind and the parsed content, without a visibility check:
-   * a conversation reads the version it started on, whose visibility its start checked (KD-6). A missing
+   * a conversation reads the version it started on, whose visibility its start checked. A missing
    * one is a broken database: a conversation's version is kept by its foreign key.
    */
   async version(versionId: string): Promise<AgentVersion> {
@@ -923,7 +921,7 @@ export class LibraryService {
     if (row === undefined)
       throw new Error(`Agent version ${versionId} is missing`);
     const body = recordBody(row.kind, row.content);
-    // A skill never starts, so no run is on a skill's version (agent-guidance KD-5).
+    // A skill never starts, so no run is on a skill's version.
     if (!isStartable(body))
       throw new Error(`Agent version ${versionId} is a skill's`);
     this.logger.info('library operation', {
@@ -1014,7 +1012,7 @@ export class LibraryService {
     const startedAt = Date.now();
     const viewer = await this.identity.viewerOf(viewerId);
     const records = await this.records.visible(viewer);
-    // An agent needs no plugin as a record (plugins KD-3): only its records, named `plugin:name`.
+    // An agent needs no plugin as a record: only its records, named `plugin:name`.
     const headers = records
       .filter((record) => record.body.kind !== 'plugin')
       .map((record) => recordHeader(record, viewerId));

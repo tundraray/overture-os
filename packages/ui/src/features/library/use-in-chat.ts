@@ -1,8 +1,7 @@
 'use client';
 
-import { threadPath } from '@overture-os/contracts';
 import { useCallback } from 'react';
-import type { ChipRecord, RecordSummary } from '@overture-os/contracts';
+
 import {
   cliExecutorOfRecord,
   NEW_THREAD_TARGET,
@@ -10,14 +9,20 @@ import {
   type SeedTarget,
   type TEST_RUN_ACTION,
 } from '@overture-os/client';
-import { leaveThenGo } from '../../documents/leave-guard';
+import {
+  threadPath,
+  type ChipRecord,
+  type RecordSummary,
+} from '@overture-os/contracts';
+
 import { useAppPlatform } from '../../app-platform';
-import type { CliUnavailable } from '../../composer-records';
 import { useCliUnavailable } from '../../cli-readiness';
+import type { CliUnavailable } from '../../composer-records';
+import { leaveThenGo } from '../../documents/leave-guard';
 import { focusShellTarget } from '../../focus';
 import { useShellServices } from '../../lib/shell/shell-services';
 
-/** A screen's own navigation that respects unsaved changes (KD-4): the shell's `leaveThenGo` bound to its `leaveGuard`. */
+/** A screen's own navigation that respects unsaved changes: the shell's `leaveThenGo` bound to its `leaveGuard`. */
 export function useLeaveThenGo(): (go: () => void) => void {
   const { leaveGuard } = useShellServices();
   return useCallback(

@@ -1,13 +1,15 @@
+import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+
 import { consoleSink, createLogger } from '@overture-os/common';
 import { Db } from '@overture-os/db';
 import { HandlerRegistry, parseRuntimeConfig } from '@overture-os/runtime';
 import { runtimeModules, serveHarness } from '@overture-os/runtime/testing';
-import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+
 import {
-  type ChildTypes,
   CHILD_TYPES_ENV,
   handlersFor,
+  type ChildTypes,
 } from './runtimeChildHandlers';
 import { ensureHandlerRowsTable } from './testHandlers';
 

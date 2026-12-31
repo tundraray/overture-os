@@ -2,12 +2,13 @@ import { useAuiState } from '@assistant-ui/react';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useMemo } from 'react';
 
-import { preprocessMath } from './markdown-text';
 import { isClosedFence } from '../../../visualization-fence';
+
+import { preprocessMath } from './markdown-text';
 
 /**
  * Where a fragment stands in its message part: its offsets in the text the markdown was parsed from, and whether it
- * already ends with its closing fence line (design-inline-vis.md, KD-2) — a fragment still being written is not.
+ * already ends with its closing fence line — a fragment still being written is not.
  */
 export function useFenceInText(node: SyntaxHighlighterProps['node']): {
   closed: boolean;

@@ -4,19 +4,20 @@ import {
   type RecordBody,
   type StartableBody,
 } from '@overture-os/contracts';
+
 import type { LibraryRecord } from '../library.types';
+
 import { recordHeader, shownBody } from './record-view';
 
 /**
- * The texts the main chat reads from `list_records` and `read_record` (deep-agents design-agent-types.md,
- * DC-7; pure-decision.md): pure functions over what `LibraryChatService` and
+ * The texts the main chat reads from `list_records` and `read_record`: pure functions over what `LibraryChatService`
+ * and
  * `McpAccounts` read for the user. Nothing here decides who sees what: the records are the ones the
  * library let through, the servers the ones the user may use with the tools he has a right to.
  */
 
 /**
- * Whose a record is to the user: his own, a record of a plugin he turned on, a colleague's he holds
- * (design-library KD-10), or a system one (plugins KD-3).
+ * Whose a record is to the user: his own, a record of a plugin he turned on, a colleague's he holds, or a system one.
  */
 export type RecordOwnership = 'own' | 'plugin' | 'shared_with_you' | 'system';
 
@@ -68,7 +69,7 @@ export function chatRecordOf(
   };
 }
 
-/** The list holds built-in, own, held and plugin records (KD-3, design-library KD-10). */
+/** The list holds built-in, own, held and plugin records. */
 function ownershipOf(
   record: Pick<LibraryRecord, 'ownerId' | 'plugin'>,
   viewerId: string,
@@ -80,7 +81,7 @@ function ownershipOf(
 
 /** A description may hold line breaks; in a list it stays on its record's line. */
 function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text.replaceAll(/\s+/g, ' ').trim();
 }
 
 function sharingLabel(shared: boolean): string {
@@ -88,8 +89,8 @@ function sharingLabel(shared: boolean): string {
 }
 
 /**
- * The answer of `list_records` and of the test run's `library_overview` (create-and-test design-trainer-dialog.md,
- * KD-4): one line per record (id, kind, name, whose, shared or not, description),
+ * The answer of `list_records` and of the test run's `library_overview`: one line per record (id, kind,
+ * name, whose, shared or not, description),
  * then the servers the user may use with the tools he has a right to call — a server without such a
  * tool is not named. Past `maxChars` the lines stop and a note says how many were left out.
  */

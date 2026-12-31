@@ -35,9 +35,9 @@ const many = (count: number) =>
     ]),
   );
 
-// AC-04.1: each type and format of a flat schema becomes the field of its kind, with its title, description,
+// each type and format of a flat schema becomes the field of its kind, with its title, description,
 // required mark and default.
-describe('a requested schema becomes one field of its kind per property (AC-04.1)', () => {
+describe('a requested schema becomes one field of its kind per property', () => {
   it.each<[string, RequestedSchema, Partial<FormField>]>([
     [
       'a required string is a plain text field with its title and description',
@@ -148,8 +148,8 @@ describe('a requested schema becomes one field of its kind per property (AC-04.1
   });
 });
 
-// AC-04.4: a schema the form does not express gets no card.
-describe('a schema the form does not express is refused (AC-04.4)', () => {
+// a schema the form does not express gets no card.
+describe('a schema the form does not express is refused', () => {
   it.each<[string, RequestedSchema, ElicitationRefusal]>([
     [
       'a nested object',
@@ -201,8 +201,8 @@ const SCHEMA = schemaOf(
   ['size'],
 );
 
-// AC-04.2, AC-04.3: how the question closed decides what the server gets.
-describe('the closed question is the server’s answer (AC-04.2, AC-04.3)', () => {
+// how the question closed decides what the server gets.
+describe('the closed question is the server’s answer', () => {
   it.each<[string, TaskStatus, unknown, unknown]>([
     [
       'an answer is accept with the values of the schema by property name',

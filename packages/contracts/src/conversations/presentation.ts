@@ -47,7 +47,7 @@ export function isPlainMermaidDiagram(source: string): boolean {
 export interface BlockBounds {
   readonly object: <S extends z.core.$ZodLooseShape>(
     shape: S,
-  ) => z.ZodObject<S, z.core.$strip>;
+  ) => z.ZodObject<S>;
   readonly text: (min: number, max: number) => z.ZodString;
   readonly list: <T extends z.ZodType>(
     item: T,
@@ -186,23 +186,26 @@ export const PresentArgsSchema = z
       path: (string | number)[],
       key: 'points' | 'matrix',
       message: string,
-    ) =>
-      lists.forEach((list, i) => {
+    ) => {
+      for (const [i, list] of lists.entries()) {
         if (list.values.length !== length)
           issue([...path, key, i, 'values'], message);
-      });
-    report.blocks.forEach((item, i) => {
-      const path = ['blocks', i];
+      }
+    };
+    const checkBlock = (
+      item: (typeof report.blocks)[number],
+      path: (string | number)[],
+    ): void => {
       switch (item.kind) {
         case 'progress':
           if (item.completed > item.total)
             issue([...path, 'completed'], 'Completed must not exceed total');
           break;
         case 'table':
-          item.rows.forEach((row, j) => {
+          for (const [j, row] of item.rows.entries()) {
             if (row.length !== item.columns.length)
               issue([...path, 'rows', j], 'One cell per column is required');
-          });
+          }
           break;
         case 'chart':
           sameLength(
@@ -244,7 +247,9 @@ export const PresentArgsSchema = z
             );
           break;
       }
-    });
+    };
+    for (const [i, item] of report.blocks.entries())
+      checkBlock(item, ['blocks', i]);
     const sections = report.blocks.filter(
       (item) => item.kind === 'section',
     ).length;

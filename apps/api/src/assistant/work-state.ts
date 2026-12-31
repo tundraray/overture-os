@@ -7,27 +7,29 @@ import {
 } from '@overture-os/agents';
 import {
   ActivityStatusSchema,
-  schedulePath,
   subAgentPath,
   TaskStatusSchema,
   threadPath,
   trackerTaskPath,
-  TrackerTaskStatusSchema,
   WaitReasonSchema,
 } from '@overture-os/contracts';
 import type {
-  ActiveScheduleRow,
-  ActivityRow,
   LatestRunRow,
   RootConversationRow,
-  TrackerTaskRow,
   UnfinishedTaskRow,
 } from '@overture-os/db';
+
 import {
   conversationState,
   conversationStateAt,
 } from '../chat/threads/chat-status';
-import type { WorkConversation, WorkRecords } from './work-records';
+import { stateOf, type TaskReading } from '../tracker/tracker-view';
+
+import type {
+  ActivityWork,
+  WorkConversation,
+  WorkRecords,
+} from './work-records';
 
 /** The groups of an overview, in its order: the first is the strongest state. */
 export const WORK_GROUPS = [
@@ -59,13 +61,13 @@ export type WorkCause =
   | { readonly kind: 'refused_run'; readonly reason: string }
   | { readonly kind: 'unread_answer' }
   | { readonly kind: 'finished' }
-  | { readonly kind: 'in_review' }
   | { readonly kind: 'waits_for_place' }
   | { readonly kind: 'waits_for_agents'; readonly names: readonly string[] }
   | { readonly kind: 'working' }
   | { readonly kind: 'idle' }
+  | { readonly kind: 'paused' }
   | { readonly kind: 'delayed_message'; readonly at: Date }
-  | { readonly kind: 'next_run'; readonly ran: boolean };
+  | { readonly kind: 'next_run' };
 
 const GROUP_OF: Record<WorkCause['kind'], WorkGroup> = {
   card: 'waits_for_user',
@@ -75,11 +77,11 @@ const GROUP_OF: Record<WorkCause['kind'], WorkGroup> = {
   refused_run: 'failed',
   unread_answer: 'ready',
   finished: 'ready',
-  in_review: 'ready',
   waits_for_place: 'waits_for_place',
   waits_for_agents: 'waits_for_agents',
   working: 'working',
   idle: 'idle',
+  paused: 'idle',
   delayed_message: 'waits_for_date',
   next_run: 'waits_for_date',
 };
@@ -218,13 +220,11 @@ type UnfinishedWork = Pick<WorkRecords, 'unfinished' | 'waitingForSlot'>;
 
 /**
  * The state of a conversation: the one its list shows, where «working» is told apart by who the work waits for, then
- * its delayed message; `null` — it is no work. `quiet` leaves out an unread answer and a failure: the user put the work
- * away himself.
+ * its delayed message; `null` — it is no work.
  */
 export function conversationWorkState(
   { root, facts, delayedUntil }: WorkConversation,
   { unfinished, waitingForSlot }: UnfinishedWork,
-  quiet: boolean,
 ): WorkState | null {
   const place = conversationPlace(root);
   const startedAt = root.updatedAt ?? root.createdAt;
@@ -245,7 +245,7 @@ export function conversationWorkState(
     agentsWorking: false,
   };
   const at = conversationStateAt(settled);
-  if (!quiet && at !== null)
+  if (at !== null)
     return {
       cause:
         conversationState(settled) === 'failed'
@@ -291,44 +291,58 @@ export function runWorkState(
   return null;
 }
 
-/** The state of a tracker task by its own status, when nothing works on it. */
-export function trackerTaskState(
-  task: Pick<TrackerTaskRow, 'id' | 'title' | 'status' | 'updatedAt'>,
-): WorkState {
-  const { needs_decision, in_review } = TrackerTaskStatusSchema.enum;
-  const kind =
-    task.status === needs_decision || task.status === in_review
-      ? task.status
-      : 'idle';
+/** The cause a task's own state gives it: a refused last run first, then the state it is shown with. */
+function taskCause(reading: TaskReading): WorkCause {
+  const refusal = reading.lastRun?.run.refusal ?? null;
+  if (refusal !== null) return { kind: 'refused_run', reason: refusal };
+  const state = stateOf(reading);
+  switch (state) {
+    case 'waiting_for_you':
+      return { kind: 'needs_decision' };
+    case 'failed':
+      return { kind: 'failed', reason: reading.failure };
+    case 'in_progress':
+      return { kind: 'working' };
+    case 'scheduled':
+      return { kind: 'next_run' };
+    case 'paused':
+      return { kind: 'paused' };
+    case 'done':
+      return { kind: 'finished' };
+    case 'not_scheduled':
+      return { kind: 'idle' };
+  }
+}
+
+/** The state of a task of the user by its time and its last run. */
+export function taskWorkState(reading: TaskReading): WorkState {
+  const { task } = reading.row;
+  const cause = taskCause(reading);
+  const fromRun = !['next_run', 'paused', 'idle'].includes(cause.kind);
   return {
-    cause: { kind },
-    at: task.updatedAt,
+    cause,
+    at: (fromRun ? reading.lastRun?.run.createdAt : null) ?? task.updatedAt,
     place: { name: task.title, path: trackerTaskPath(task.id) },
   };
 }
 
-/** The state of an open activity by its stored status, when nothing works for it. */
+/** The state of an open activity by its stored status and its time, when nothing works for it. */
 export function activityWorkState(
-  { status, updatedAt }: Pick<ActivityRow, 'status' | 'updatedAt'>,
+  { row, refusedRun }: Pick<ActivityWork, 'row' | 'refusedRun'>,
   place: WorkPlace,
 ): WorkState {
   const { needs_decision } = ActivityStatusSchema.enum;
+  if (row.status === needs_decision)
+    return { cause: { kind: needs_decision }, at: row.updatedAt, place };
+  if (refusedRun !== null)
+    return {
+      cause: { kind: 'refused_run', reason: refusedRun.reason },
+      at: refusedRun.at,
+      place,
+    };
   return {
-    cause: { kind: status === needs_decision ? status : 'idle' },
-    at: updatedAt,
+    cause: { kind: row.nextRunAt === null ? 'idle' : 'next_run' },
+    at: row.updatedAt,
     place,
-  };
-}
-
-/** The state of an active schedule by its latest run: a refused one is a failure, else it waits for the next. */
-export function scheduleWorkState(schedule: ActiveScheduleRow): WorkState {
-  const reason = schedule.lastRunRefusal;
-  return {
-    cause:
-      reason === null
-        ? { kind: 'next_run', ran: schedule.lastRunAt !== null }
-        : { kind: 'refused_run', reason },
-    at: schedule.lastRunAt ?? schedule.createdAt,
-    place: { name: schedule.name, path: schedulePath(schedule.id) },
   };
 }

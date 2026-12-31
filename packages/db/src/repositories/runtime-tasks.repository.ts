@@ -1,10 +1,4 @@
 import {
-  LIMITED_AGENT_TASK_TYPES,
-  type TaskStatus,
-  TaskStatusSchema,
-  type WaitReason,
-} from '@overture-os/contracts';
-import {
   and,
   asc,
   count,
@@ -16,6 +10,14 @@ import {
   sql,
 } from 'drizzle-orm';
 import { alias, type PgUpdateSetSource } from 'drizzle-orm/pg-core';
+
+import {
+  LIMITED_AGENT_TASK_TYPES,
+  TaskStatusSchema,
+  type TaskStatus,
+  type WaitReason,
+} from '@overture-os/contracts';
+
 import type { Db } from '../db';
 import { conversations, runtimeTasks } from '../schema';
 
@@ -50,6 +52,7 @@ export interface RuntimeTaskWrite {
   recoveries?: number;
   result?: unknown;
   failure?: unknown;
+  input?: unknown;
 }
 
 function writeColumns(
@@ -150,7 +153,7 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * How many children of the parent with `awaited_step` = `stepNo` are unfinished (KD-2): the
+   * How many children of the parent with `awaited_step` = `stepNo` are unfinished: the
    * children the parent waits for when its `step_no` is `stepNo`.
    */
   async countUnfinishedAwaited(
@@ -272,7 +275,7 @@ export class RuntimeTasksRepository {
 
   /**
    * The oldest `queued` task of the given types outside a deleted tree whose owner runs fewer agents under
-   * the limit than `perOwner` (turn-context KD-7): a full owner's agent is skipped, not waited on. `0` — no limit; a
+   * the limit than `perOwner`: a full owner's agent is skipped, not waited on. `0` — no limit; a
    * task without an owner, or one of a type outside `LIMITED_AGENT_TASK_TYPES`, is never limited.
    */
   async findReady(
@@ -313,7 +316,7 @@ export class RuntimeTasksRepository {
 
   /**
    * The owner's `waiting` tasks of one type that are not deleted, oldest first: his open questions for the question
-   * type (personal-token KD-3). A user has few of them, so the caller picks by their input. With `rootIds`, only
+   * type. A user has few of them, so the caller picks by their input. With `rootIds`, only
    * those of the given trees, found by `runtime_tasks_root_idx`.
    */
   listWaitingOfType(
@@ -463,8 +466,10 @@ export class RuntimeTasksRepository {
   }
 
   /**
-   * The only write of a `runtime_tasks` row besides {@link insert} and {@link markDeleted}: one UPDATE of the columns of `write` and `updated_at`, guarded by the
-   * allowed source statuses and, when given, by the attempt (fencing, ADR-0001) and the wait reason. Returns the updated row, or `undefined`
+   * The only write of a `runtime_tasks` row besides {@link insert} and {@link markDeleted}: one UPDATE of the columns
+   * of `write` and `updated_at`, guarded by the
+   * allowed source statuses and, when given, by the attempt (fencing) and the wait reason. Returns the updated row,
+   * or `undefined`
    * when the guard matched nothing — the write is fenced and dropped. Which columns a change sets
    * and which changes are allowed is the rule of the runtime's `Tasks`, the only caller.
    */

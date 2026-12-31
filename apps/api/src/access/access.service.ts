@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+
 import {
   chainModel,
   type AccessGate,
@@ -9,6 +10,7 @@ import {
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
   modelProvider,
+  providerRefusalReason,
   type CatalogModel,
   type ChatCatalogModel,
   type ModelChoice,
@@ -16,7 +18,6 @@ import {
   type MyModel,
   type MyModels,
   type ProviderReadiness,
-  providerRefusalReason,
 } from '@overture-os/contracts';
 import {
   AccessGrantsRepository,
@@ -24,17 +25,19 @@ import {
   ModelsRepository,
 } from '@overture-os/db';
 import { CLOCK, monthOf, TokenLedger, type Clock } from '@overture-os/runtime';
+
 import { isUuid } from '../common/is-uuid';
 import { IdentityDirectory } from '../identity/identity-directory';
 import { SettingsService } from '../settings/settings.service';
+
 import {
   allowedCatalogue,
   effectiveAccess,
   type EffectiveAccess,
 } from './rules/effective-access';
 import { toGrantRow, type GrantRow } from './rules/grant-rows';
-import { toCatalogModel, toCatalogModelOrUndefined } from './rules/model-rows';
 import { modelChoiceRefusal } from './rules/model-choice';
+import { toCatalogModel, toCatalogModelOrUndefined } from './rules/model-rows';
 import {
   embeddingVerdict,
   modelVerdict,
@@ -61,11 +64,10 @@ export function isChatModel(model: CatalogModel): model is ChatCatalogModel {
 }
 
 /**
- * The access gate (design-access.md, C3 api, KD-1..KD-3; model-providers design-core.md KD-4..KD-6, ADR-0015):
- * answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`, `mayTrainOwnAgents`) and the user's reads ("My
- * access", the model choice). Every answer reads the user (`isActive`), his roles with his rights in one query
- * and — only for a model with a quota — the month's spend, without a cache; the rules are `effectiveAccess` and
- * `modelVerdict` alone. The admin operations are `AccessAdminService`.
+ * The access gate: answers the agents' checks (`tools`, `model`, `defaultChatModel`, `embedding`, `mayTrainOwnAgents`)
+ * and the user's reads ("My access", the model choice). Every answer reads the user (`isActive`), his roles with his
+ * rights in one query and — only for a model with a quota — the month's spend, without a cache; the rules are
+ * `effectiveAccess` and `modelVerdict` alone. The admin operations are `AccessAdminService`.
  */
 @Injectable()
 export class AccessService implements AccessGate {
@@ -82,8 +84,8 @@ export class AccessService implements AccessGate {
 
   /**
    * The user's tool rights; `owner_disabled` for a disabled or unknown user. Each tool is answered by
-   * the coverage rule over the levels of his roles, "All users" included, and his own (access-levels
-   * KD-3, KD-4); a super-administrator is a branch of the rule.
+   * the coverage rule over the levels of his roles, "All users" included, and his own; a super-administrator is a
+   * branch of the rule.
    */
   async tools(ownerId: string): Promise<ToolAccess> {
     const startedAt = Date.now();
@@ -124,7 +126,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Whether the user may call the model now, with its price (design-access.md); when the platform pays
+   * Whether the user may call the model now, with its price; when the platform pays
    * (`payerId` `null`, a nightly review) only his quota is skipped.
    */
   async model(
@@ -135,7 +137,7 @@ export class AccessService implements AccessGate {
     const startedAt = Date.now();
     const platformSpend = payerId === null;
     const month = monthOf(this.clock.now());
-    // One after another: inside a caller's transaction (a schedule's start) every read shares one client.
+    // One after another: inside a caller's transaction (a task's run) every read shares one client.
     const active = await this.identity.isActive(ownerId);
     const catalogued = await this.findModel(model);
     const access = await this.accessOf(ownerId);
@@ -169,7 +171,7 @@ export class AccessService implements AccessGate {
     return verdict;
   }
 
-  /** The id of the default chat model, or `null` while none is chosen (KD-5); read at each call. */
+  /** The id of the default chat model, or `null` while none is chosen; read at each call. */
   async defaultChatModel(): Promise<string | null> {
     const { chatModel } = (await this.settings.read(MODEL_DEFAULTS)).value;
     this.logger.info('default chat model read', { model: chatModel });
@@ -177,7 +179,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Whether a call of the default embedding model may run (KD-6, `embeddingVerdict`); `null` is the platform's call.
+   * Whether a call of the default embedding model may run; `null` is the platform's call.
    */
   async embedding(ownerId: string | null): Promise<EmbeddingVerdict> {
     const startedAt = Date.now();
@@ -209,11 +211,10 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * "My access": the chat models allowed to the user now, by name, with the month's spend (DC-9), whether the
-   * model may be called now (`unavailableReason`: a disabled model, then its provider's readiness, model-catalogue
-   * KD-4) and what it can do; embedding models are never listed (DC-5).
-   * `startModel` — the model a new conversation starts on without a choice, by the chain of a start with the model
-   * of the `chat` agent's active version (`chatModel`, read by the controller) and no caller (turn-context KD-2).
+   * "My access": the chat models allowed to the user now, by name, with the month's spend, whether the model may be
+   * called now (`unavailableReason`: a disabled model, then its provider's readiness) and what it can do; embedding
+   * models are never listed. `startModel` — the model a new conversation starts on without a choice, by the chain of a
+   * start with the model of the `chat` agent's active version (`chatModel`, read by the controller) and no caller.
    */
   async myModels(
     ownerId: string,
@@ -304,8 +305,8 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * Why the user may not choose the model and level for a conversation, `null` when he may (turn-context KD-2,
-   * NFR-01): the gate's verdict with the quota and the catalogue's reasoning mark, and the readiness of the model's
+   * Why the user may not choose the model and level for a conversation, `null` when he may: the gate's verdict with
+   * the quota and the catalogue's reasoning mark, and the readiness of the model's
    * provider, by `modelChoiceRefusal`. The readiness is given by the caller from `AgentsProviders.readiness`.
    */
   async modelChoice(
@@ -333,7 +334,7 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The chat models allowed to the user and in the catalogue, by name then id, quota aside (KD-4): the
+   * The chat models allowed to the user and in the catalogue, by name then id, quota aside: the
    * list of "My access", whose top model is "the first allowed" of the model choice.
    */
   async allowedModels(
@@ -356,7 +357,7 @@ export class AccessService implements AccessGate {
     return effectiveAccess((await this.grantRowsOf(ownerId)).grants);
   }
 
-  /** The user's rights and the catalogue chat models they allow, in catalogue order (DC-5). */
+  /** The user's rights and the catalogue chat models they allow, in catalogue order. */
   private async allowedOf(
     ownerId: string,
   ): Promise<{ access: EffectiveAccess; catalogue: ChatCatalogModel[] }> {
@@ -374,8 +375,8 @@ export class AccessService implements AccessGate {
   }
 
   /**
-   * The grants of the roles the user holds, "All users" among them (access-levels KD-5), and his own: the roles first, then the rows in one query (NFR-04). `superAdmin` — he is in the
-   * built-in "Super administrator" role, read from the same roles.
+   * The grants of the roles the user holds, "All users" among them, and his own: the roles first, then the rows in one
+   * query. `superAdmin` — he is in the built-in "Super administrator" role, read from the same roles.
    */
   private async grantRowsOf(
     ownerId: string,
@@ -402,7 +403,7 @@ export class AccessService implements AccessGate {
     return toCatalogModelOrUndefined(await this.models.find(id));
   }
 
-  /** Spend on one model this month; read at each check, no cache (KD-1). */
+  /** Spend on one model this month; read at each check, no cache. */
   private async spentOn(
     ownerId: string,
     model: string,

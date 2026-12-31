@@ -1,26 +1,27 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
 import { BrainIcon } from 'lucide-react';
-import { useFormatter, useTranslations } from 'use-intl';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import type { MemoryRecordView } from '@overture-os/contracts';
-import { ConfirmDialog } from './confirm-dialog';
-import { FormError } from './form-feedback';
+import { useFormatter, useTranslations } from 'use-intl';
 
 import { describeApiError, isApiRequestError } from '@overture-os/client';
+import type { MemoryRecordView } from '@overture-os/contracts';
+
 import { useLogger } from './app-platform';
-import { failedText } from './server-text';
 import { Button } from './button';
-import { cn } from './utils';
-import { StateBadge } from './state-badge';
+import { ConfirmDialog } from './confirm-dialog';
 import { DataTable, resourceTableState } from './data-table';
-import type { Resource } from './use-resource';
+import { FormError } from './form-feedback';
 import { formatDay } from './formats';
 import {
   MemoryHistoryDialog,
   type MemoryHistoryFunctions,
 } from './memory-history-dialog';
+import { failedText } from './server-text';
+import { StateBadge } from './state-badge';
+import type { Resource } from './use-resource';
+import { cn } from './utils';
 
 const DELETE_EVENT = 'memory: record delete';
 
@@ -28,18 +29,17 @@ export type MemoryTableProps = MemoryHistoryFunctions & {
   /** The hidden caption and Loading's `status` text. */
   caption: string;
   memory: Resource<{ records: MemoryRecordView[] }>;
-  /** MC-5 of the screen. */
+  /** The screen's empty state. */
   empty: { title: string; description?: string };
   /** One `DELETE` of the record; it answers 204 also when the record is gone. */
   remove: (memoryId: string) => Promise<void>;
 };
 
 /**
- * UXRD ME-01 / ME-02: memory records in the server's order (newest change first) as expandable rows; the text is
- * React text only. MH-01: a record the agent deleted stays, muted and marked "Deleted"; expanded it says so and
- * opens its history (MH-02). MH-04: "Delete" in the row menu confirms, then the re-read takes the row away and
- * `DataTable` moves focus to the next row's menu; a refusal stays under the row (MC-6). Logs carry ids only, never a
- * record's description or text.
+ * Memory records in the server's order (newest change first) as expandable rows; the text is React text only. A record
+ * the agent deleted stays, muted and marked "Deleted"; expanded it says so and opens its history. "Delete" in the row
+ * menu confirms, then the re-read takes the row away and `DataTable` moves focus to the next row's menu; a refusal
+ * stays under the row. Logs carry ids only, never a record's description or text.
  */
 export function MemoryTable({
   caption,
@@ -196,7 +196,7 @@ export function MemoryTable({
   );
 }
 
-/** The «⋯» button of a record's row: focus returns there when its history closes (UXRD Accessibility). */
+/** The «⋯» button of a record's row: focus returns there when its history closes. */
 function rowMenu(memoryId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(
     `tr[data-row-key="${CSS.escape(memoryId)}"] [aria-haspopup="menu"]`,

@@ -1,14 +1,16 @@
+import { Inject, Injectable } from '@nestjs/common';
+
 import { AGENTS_CONNECT_CONFIRMATION } from '@overture-os/contracts';
 import { RuntimeTasksRepository } from '@overture-os/db';
 import { QUESTION_TASK_TYPE, type Task } from '@overture-os/runtime';
-import { Inject, Injectable } from '@nestjs/common';
 
-import { ConfirmationResolutionSchema } from '../session/task-tree';
+import { ConfirmationResolutionSchema } from '../session';
+
 import { connectCardOf, McpAccounts } from './mcp-accounts';
 import {
+  MidStepQuestions,
   type FollowedQuestion,
   type McpCallScope,
-  MidStepQuestions,
   type QuestionWatch,
 } from './mid-step-questions';
 

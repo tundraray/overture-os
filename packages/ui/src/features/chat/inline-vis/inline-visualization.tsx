@@ -1,10 +1,5 @@
 'use client';
 
-import { useMarkdownWriting, PlainCodeBlock } from '../content/markdown-text';
-import { Button } from '../../../button';
-import { cn } from '../../../utils';
-import { StatusGlyph } from '../../../status-glyph';
-import { FenceCaption } from '../../../fence-caption';
 import type {
   CodeHeaderProps,
   SyntaxHighlighterProps,
@@ -14,7 +9,6 @@ import {
   LoaderCircleIcon,
   PanelRightOpenIcon,
 } from 'lucide-react';
-import { useTranslations } from 'use-intl';
 import {
   createContext,
   useContext,
@@ -25,25 +19,21 @@ import {
   type FC,
   type RefObject,
 } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { REPORT_FENCE_LANGUAGE } from '@overture-os/contracts';
+
 import {
   offeredAddressOf,
   type OfferedAddress,
 } from '../../../address-confirm';
 import { useAppPlatform } from '../../../app-platform';
+import { Button } from '../../../button';
+import { FenceCaption } from '../../../fence-caption';
 import { useShellServices } from '../../../lib/shell/shell-services';
-import { AddressConfirmDialog } from '../content/address-confirm';
-import { MermaidFence } from '../presentation/mermaid-fence';
-import { ReportFence } from '../presentation/report-fence';
+import { StatusGlyph } from '../../../status-glyph';
 import { subscribeThemeChange } from '../../../theme-change';
-
-import {
-  fenceTitle,
-  INLINE_VIS_LANGUAGE,
-  MERMAID_LANGUAGE,
-} from '../../../visualization-fence';
-import { useFenceInText } from '../content/use-fence-in-text';
+import { cn } from '../../../utils';
 import {
   buildFrameDocument,
   ERROR_TEXT_LIMIT,
@@ -53,6 +43,16 @@ import {
   type FrameMessage,
   type TokensMessage,
 } from '../../../visualization-document';
+import {
+  fenceTitle,
+  INLINE_VIS_LANGUAGE,
+  MERMAID_LANGUAGE,
+} from '../../../visualization-fence';
+import { AddressConfirmDialog } from '../content/address-confirm';
+import { PlainCodeBlock, useMarkdownWriting } from '../content/markdown-text';
+import { useFenceInText } from '../content/use-fence-in-text';
+import { MermaidFence } from '../presentation/mermaid-fence';
+import { ReportFence } from '../presentation/report-fence';
 
 /** The frame's height limits in px (inline-visualization.md); 70 % of the window is the CSS limit. */
 const MIN_HEIGHT = 80;
@@ -96,7 +96,7 @@ export type OpenVisualization = (
 ) => void;
 
 /**
- * Where the block stands (inline-visualization.md): in an answer of the feed, which may offer "Open in panel" (FW-08),
+ * Where the block stands (inline-visualization.md): in an answer of the feed, which may offer "Open in panel",
  * in the visualization tab, on the whole body, or in other text — a report or a document.
  */
 type VisualizationPlace =
@@ -160,7 +160,7 @@ type CodeBlockProps = Pick<
 >;
 
 /**
- * The visualization block of a closed, non-empty fragment (design-inline-vis.md, State Transitions): the status line
+ * The visualization block of a closed, non-empty fragment: the status line
  * while the document builds and the hidden frame loads, then the frame, the caption row and the code on request.
  */
 function VisualizationBlock({
@@ -210,7 +210,7 @@ function VisualizationBlock({
   const shown = !writing && frame?.code === code ? frame : null;
   const srcdoc = shown !== null && 'srcdoc' in shown ? shown.srcdoc : null;
 
-  // Only the window of this frame is heard, and every field is data (KD-6).
+  // Only the window of this frame is heard, and every field is data.
   useEffect(() => {
     if (srcdoc === null) return;
     const onMessage = (event: MessageEvent) => {
@@ -237,7 +237,7 @@ function VisualizationBlock({
     return () => window.removeEventListener('message', onMessage);
   }, [srcdoc, inTab]);
 
-  // New theme, mode or contrast values go to the page without restarting it (KD-5, Flow 2).
+  // New theme, mode or contrast values go to the page without restarting it.
   useEffect(() => {
     if (srcdoc === null) return;
     return subscribeThemeChange(() => sendTokens(iframeRef.current));
@@ -306,7 +306,7 @@ function VisualizationBlock({
             sendTokens(frame);
           }}
           style={{
-            // In its tab the frame runs to the bottom of the body, less the caption row (FW-05); elsewhere the
+            // In its tab the frame runs to the bottom of the body, less the caption row; elsewhere the
             // page's own height within 70 % of the window.
             height:
               height === null
@@ -389,7 +389,7 @@ function sendTokens(iframe: HTMLIFrameElement | null) {
 }
 
 /**
- * The `inline-vis` fragment (design-inline-vis.md, KD-1, KD-2). Closed and non-empty — the visualization block; still
+ * The `inline-vis` fragment. Closed and non-empty — the visualization block; still
  * written while the text is revealed — the status line; cut off or empty — the ordinary code block.
  */
 const InlineVisualization: FC<SyntaxHighlighterProps> = ({
