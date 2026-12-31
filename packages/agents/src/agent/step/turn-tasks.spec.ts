@@ -1,4 +1,6 @@
 import type { NewHistoryEntry } from '../../session/history';
+import { inheritedWork } from '../../tools/tool';
+import { PromptBlocks } from '../prompt-blocks';
 
 import { turnWorkOf } from './offered-tools';
 
@@ -59,6 +61,8 @@ interface Case {
   readonly taskId?: string;
   /** The tracker task in the input of the subagent or the script. */
   readonly startedBy?: string;
+  /** Every tracker task that input names. */
+  readonly worksFor?: readonly string[];
   readonly expected: object;
 }
 
@@ -69,15 +73,40 @@ const NIGHT = {
   access: 'full',
 };
 
-/** The attendance of a step over a history the database would hold; every task has full access. */
-async function attendance(given: Case) {
-  const { history = [], delivered = [], taskId = ROOT, startedBy } = given;
+/** The access of the tracker tasks of `user-1`, all full; a deleted task is absent. */
+const PROMPT_BLOCKS = new PromptBlocks(
+  {} as never,
+  {} as never,
+  {} as never,
+  {
+    findWork: async (id: string, ownerId: string) =>
+      ownerId === 'user-1' && (id === 'night' || id === 'hourly')
+        ? { access: 'full' }
+        : undefined,
+  } as never,
+  {} as never,
+  {} as never,
+  {} as never,
+);
+
+/** Who attends a step over a history the database would hold, and the tasks it works for. */
+async function workOf(given: Case) {
+  const {
+    history = [],
+    delivered = [],
+    taskId = ROOT,
+    startedBy,
+    worksFor,
+  } = given;
   const entries = history.map((entry, index) => ({
     ...entry,
     seq: index + 1,
     createdAt: AT,
   }));
-  const input = startedBy === undefined ? {} : { trackerTaskId: startedBy };
+  const input = {
+    ...(startedBy === undefined ? {} : { trackerTaskId: startedBy }),
+    ...(worksFor === undefined ? {} : { trackerTaskIds: worksFor }),
+  };
   const agent = {
     caller: {
       attendance: { kind: 'user' },
@@ -85,7 +114,7 @@ async function attendance(given: Case) {
       ownerId: 'user-1',
     },
     input: taskId === ROOT ? {} : input,
-    promptBlocks: { taskAccess: async () => 'full' },
+    promptBlocks: PROMPT_BLOCKS,
     history: {
       cardsPageBefore: async (_id: string, before = Infinity, limit: number) =>
         entries.filter(({ seq }) => seq < before).slice(-limit),
@@ -97,12 +126,11 @@ async function attendance(given: Case) {
       ],
     },
   } as unknown as Parameters<typeof turnWorkOf>[0];
-  const work = await turnWorkOf(
+  return turnWorkOf(
     agent,
     { taskId, rootId: ROOT, ownerId: 'user-1' },
     delivered,
   );
-  return work.attendance;
 }
 
 // Red if a changing call of the user's own work goes without his card under a task's permission, or if a task's
@@ -150,6 +178,15 @@ describe("a task's permission", () => {
         trackerTaskId: 'night',
         access: 'read',
         mixed: true,
+      },
+    },
+    {
+      name: 'only reads once the task is deleted',
+      history: [message('deleted'), answer(1), result],
+      expected: {
+        kind: 'tracker_task',
+        trackerTaskId: 'deleted',
+        access: 'read',
       },
     },
     {
@@ -202,6 +239,41 @@ describe("a task's permission", () => {
       expected: USER,
     },
   ])('$name', async (given) => {
-    expect(await attendance(given)).toEqual(given.expected);
+    expect((await workOf(given)).attendance).toEqual(given.expected);
+  });
+});
+
+// Red if an agent started for a task is not known to work for it, so the run ends before the agent does, or if it gets
+// the permission of a task its turn does not have.
+describe('what an agent started in the turn carries', () => {
+  it.each<Case>([
+    {
+      name: "the task of its turn and that task's permission",
+      history: [message('night'), answer(1)],
+      expected: { trackerTaskId: 'night', trackerTaskIds: ['night'] },
+    },
+    {
+      name: 'both tasks of one turn and no permission',
+      history: [message('night'), message('hourly'), answer(1)],
+      expected: { trackerTaskIds: ['night', 'hourly'] },
+    },
+    {
+      name: "a task whose message came in the middle of the user's turn, without its permission",
+      history: [message(null), answer(1), result, message('night'), answer(1)],
+      expected: { trackerTaskIds: ['night'] },
+    },
+    {
+      name: 'the tasks of the agent whose report opened the turn',
+      history: [message(null), END, report, answer(1)],
+      worksFor: ['night', 'hourly'],
+      expected: { trackerTaskIds: ['night', 'hourly'] },
+    },
+    {
+      name: "nothing in the turn the user's message opens after a task's",
+      history: [message('night'), END, message(null), answer(1)],
+      expected: {},
+    },
+  ])('$name', async (given) => {
+    expect(inheritedWork(await workOf(given))).toEqual(given.expected);
   });
 });

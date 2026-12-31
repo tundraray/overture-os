@@ -26,7 +26,8 @@ async function taskOf(
         ownerId: 'owner-1',
         depth: 0,
         attendance: { kind: 'user' },
-      } as ToolCaller,
+        trackerTaskIds: [],
+      } as unknown as ToolCaller,
       callId: 'call-1',
     },
     {

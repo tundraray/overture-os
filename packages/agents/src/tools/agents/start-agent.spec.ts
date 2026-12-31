@@ -110,6 +110,7 @@ async function callStartAgent({
       depth: 0,
       run: { model: MODEL },
       attendance,
+      trackerTaskIds: [],
       trainingId: trainingId ?? null,
       listed: pluginOff ? [] : await library.listVisible(OWNER),
     } as unknown as ToolCaller,

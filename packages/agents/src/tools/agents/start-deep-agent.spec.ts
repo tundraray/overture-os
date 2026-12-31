@@ -115,6 +115,7 @@ async function runConfirmed(deepAgent: string, modelAllowed: boolean) {
       root: true,
       depth: 0,
       attendance: { kind: 'user' },
+      trackerTaskIds: [],
       run: { model: CHAT_MODEL },
       listed: await library.listVisible(OWNER),
     },

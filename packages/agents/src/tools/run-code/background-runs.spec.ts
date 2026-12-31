@@ -143,6 +143,7 @@ function setUp() {
         ownerId: 'owner',
         servers: [],
         attendance: { kind: 'user' },
+        trackerTaskIds: [],
         run: { version: { number: 1 } },
       } as unknown as ToolCaller,
       callId: 'call',
