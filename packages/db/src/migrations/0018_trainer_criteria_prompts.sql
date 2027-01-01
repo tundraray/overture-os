@@ -79,4 +79,8 @@ UPDATE "app"."agent_versions" SET "content" = jsonb_set("content", '{prompt}', t
   'when the parts are independent, give them as the items of one task call, one item per part.',
   'when the parts are independent, give them as the items of one task call, one item per part. The call answers at once that the subagents started: end your turn, and their reports come as a message, those of one call as a table.'
 )))
-WHERE "id" = '843b6637-bde0-4ce8-acc5-edaa830665dd';
+WHERE "id" = '843b6637-bde0-4ce8-acc5-edaa830665dd';--> statement-breakpoint
+-- A report names the call that started its agent.
+UPDATE "app"."messages" m SET "content" = m."content" || jsonb_build_object('callId', c."start_call_id")
+FROM "app"."conversations" c
+WHERE m."kind" = 'child_report' AND c."id"::text = m."content" ->> 'agentId';
