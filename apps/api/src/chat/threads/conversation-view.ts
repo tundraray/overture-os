@@ -6,7 +6,6 @@ import {
   type AgentView as AgentsAgentView,
   type HistoryWindow,
   type ShownMessages,
-  type ViewOperations,
 } from '@overture-os/agents';
 import {
   AgentMessageKindSchema,
@@ -35,12 +34,9 @@ import {
   type PendingMessage,
   type RecordFocus,
   type RecordFocusAction,
-  type TestRunSummary,
 } from '@overture-os/contracts';
-import type { ConversationRow, TrainingRow } from '@overture-os/db';
+import type { ConversationRow } from '@overture-os/db';
 import type { StepMessage } from '@overture-os/runtime';
-
-import { TEST_RUN_SUMMARY_TOOLS, type TrainingService } from '../../training';
 
 /**
  * The views of `agents` and `runtime` as the chat API returns them (* ConversationView, AgentNode, Confirmation):
@@ -412,23 +408,4 @@ export async function shownPending(
   return pending.map((message) =>
     message.source === 'user' ? shown(message) : message,
   );
-}
-
-/**
- * The summary of the test run `row` in a view: read from its trainer's
- * successful calls, for the trainer's own page and for the chat that started it.
- */
-export async function testRunSummaryOf(
-  views: Pick<ViewOperations, 'successfulResults'>,
-  training: Pick<TrainingService, 'runSummary'>,
-  row: TrainingRow,
-  ownerId: string,
-): Promise<TestRunSummary> {
-  const entries = await views.successfulResults(
-    row.id,
-    ownerId,
-    TEST_RUN_SUMMARY_TOOLS,
-  );
-
-  return training.runSummary(row, entries.map(toHistoryEntry));
 }

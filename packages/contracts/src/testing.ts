@@ -91,7 +91,6 @@ export function currentUser(overrides: Partial<CurrentUser> = {}): CurrentUser {
     hasPassword: true,
     language: null,
     trainOwn: false,
-    trainingCapUsd: 2,
     managePlugins: false,
     notificationLevel: 'all',
     theme: null,

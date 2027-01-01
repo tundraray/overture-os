@@ -12,12 +12,7 @@ import {
 } from '@overture-os/runtime';
 
 import { ConversationFiles } from '../../files';
-import {
-  ModelClient,
-  outputLimitOf,
-  type ModelCallRequest,
-  type ModelCallResult,
-} from '../../model';
+import { ModelClient, outputLimitOf } from '../../model';
 import {
   ConversationNews,
   type CallState,
@@ -43,7 +38,6 @@ import {
   type SessionTool,
   type ToolDeclaration,
 } from '../../tools';
-import { TrainingBudget } from '../training/mark';
 
 import { type AgentState, type SessionHistory } from './agent-state';
 import { BaseAgent, type TurnWork } from './base-agent';
@@ -141,10 +135,6 @@ export abstract class ModelAgent extends BaseAgent {
 
   @Inject(ModelClient) readonly modelClient!: Pick<ModelClient, 'call'>;
 
-  /** The spending cap of a training tree, asked before each of its model calls (`callModel`). */
-  @Inject(TrainingBudget)
-  readonly trainingBudget!: Pick<TrainingBudget, 'ensure'>;
-
   /** The agent's files: its state lists them, `task` checks the files it hands, the closing of an MCP call saves its images. */
   @Inject(ConversationFiles)
   readonly files!: Pick<
@@ -196,19 +186,6 @@ export abstract class ModelAgent extends BaseAgent {
   /** Instructions for an execution step; specialized protocols use their own definition unchanged. */
   get executionPrompt(): string {
     return this.definition.prompt;
-  }
-
-  /**
-   * The one model call of the agent's steps (model step, compaction step, the trainer's judges): a training asks
-   * its budget first (`TrainingBudget.ensure`), then `ModelClient.call`.
-   */
-  async callModel(request: ModelCallRequest): Promise<ModelCallResult> {
-    const { trainingId } = this.caller;
-    if (trainingId !== null) {
-      await this.trainingBudget.ensure({ ...request, trainingId });
-    }
-
-    return this.modelClient.call(request);
   }
 
   /**

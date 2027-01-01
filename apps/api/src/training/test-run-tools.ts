@@ -20,6 +20,7 @@ import { LOGGER, type Logger } from '@overture-os/common';
 import {
   CREATED_SUBAGENT_MAX_RUNS,
   CreateRecordBodySchema,
+  CriteriaSchema,
   DEEP_AGENT_SUBAGENTS_MAX,
   DEEP_AGENT_SUBAGENTS_MIN,
   DeepAgentContentSchema,
@@ -33,8 +34,8 @@ import {
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
   TrainingSkillUnavailableErrorSchema,
+  type TestRunPlan,
   type TrainerOfferCard,
-  type TrainerPlanCard,
 } from '@overture-os/contracts';
 import { TrainingsRepository, type TrainingRow } from '@overture-os/db';
 
@@ -48,16 +49,14 @@ import {
 import { chatContextOf, refusalOf } from '../library/api';
 import { SettingsService } from '../settings';
 
-import { TestRunService } from './test-run.service';
+import { TrainingService } from './training.service';
 
 const [
   LIBRARY_OVERVIEW_TOOL,
   OFFER_AGENT_TOOL,
   PROPOSE_PLAN_TOOL,
   CREATE_AGENT_TOOL,
-  ,
   ACTIVATE_VERSION_TOOL,
-  LIST_VERSIONS_TOOL,
 ] = TEST_RUN_TOOLS;
 
 /** The longest reason of an offer: one or two sentences. */
@@ -149,18 +148,17 @@ const ActivateVersionArgsSchema = z.object({
     .number()
     .int()
     .min(1)
-    .describe('The number of the version of this test run to make active'),
+    .describe('The number of a checked version of the agent'),
 });
 
 type ActivateVersionArgs = z.infer<typeof ActivateVersionArgsSchema>;
 
-/** The refusals of `activate_version` by the API's code, in the trainer's words (the button's checks). */
+/** The refusals of `activate_version` by the API's code, in the trainer's words. */
 const ACTIVATION_REFUSALS: Readonly<Record<string, string>> = {
   TRAINING_NOT_ACTIVATABLE:
-    'This version cannot be made active now: tests are running, it is not a version of this run, or it is active already.',
-  TRAINING_BASE_CHANGED:
-    "The agent's active version was made outside this run, so no version of this run can be made active any more: tell the user. The active version is improved on the agent's page: by editing it or by a training.",
+    'This version cannot be made active: no check has assessed it on every task, or it is active already.',
   TRAINING_FORBIDDEN: 'The user has no right to activate versions.',
+  TRAINING_NOT_FOUND: 'The user has no access to this conversation any more.',
   RECORD_NOT_FOUND: 'The agent is not created yet or was deleted.',
 };
 
@@ -179,9 +177,6 @@ function activationRefusal(error: unknown): string | undefined {
   return ACTIVATION_REFUSALS[errorCodeOf(error)];
 }
 
-const testText = (what: string) =>
-  z.string().trim().min(1).max(TEST_TEXT_MAX_CHARS).describe(what);
-
 const ProposePlanArgsSchema = z.object({
   name: deepAgentBodySchema.shape.name.describe(
     'The name of the new agent, unique among the user’s records',
@@ -195,8 +190,15 @@ const ProposePlanArgsSchema = z.object({
   tests: z
     .array(
       z.object({
-        task: testText('A task the user could give the agent'),
-        expected: testText('The result the user expects'),
+        task: z
+          .string()
+          .trim()
+          .min(1)
+          .max(TEST_TEXT_MAX_CHARS)
+          .describe('A task the user could give the agent'),
+        criteria: CriteriaSchema.describe(
+          'What a good answer to the task must hold: each one checkable statement about the substance of the answer',
+        ),
       }),
     )
     .min(1)
@@ -225,19 +227,19 @@ const LIBRARY_OVERVIEW_DESCRIPTION =
   'List the agents the user can start from the chat — id, kind, name, whose, sharing, description — then the MCP servers he may use with the tools he has the right to call.';
 
 const OFFER_AGENT_DESCRIPTION =
-  'Offer the user, on a card, one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Only before the plan. The user takes it, and the test run ends, or refuses it, with or without a comment.';
+  'Offer the user, on a card, one agent from library_overview that already does what he needs, with one or two sentences on how it fits. Only before the plan. The user takes it or refuses it, with or without a comment.';
 
 const PROPOSE_PLAN_DESCRIPTION = [
   `Show the user, on a card, the plan of the new agent: its name, one sentence on what it does, the servers from library_overview it needs and 1 to ${TEST_RUN_TESTS_MAX} tests.`,
-  'Each test is a task the user could give the agent and the result he expects; every example task from the description is a test.',
+  'Each test is a task the user could give the agent and the criteria of a good answer; every example task from the description is a test.',
   'The user confirms the plan, or refuses it, with or without a comment on what to change.',
 ].join(' ');
 
 const CREATE_AGENT_DESCRIPTION = [
   'Create the new deep agent exactly by the plan the user confirmed, once:',
   `the plan's name, its description, a prompt, servers of the plan, and ${DEEP_AGENT_SUBAGENTS_MIN} to ${DEEP_AGENT_SUBAGENTS_MAX} subagents (name, when to call it,`,
-  'prompt, servers of the plan); the platform sets the rest. It becomes the user’s private record and the platform runs',
-  'the plan’s tests. A refusal names the field and the rule: fix it and call again.',
+  'prompt, servers of the plan); the platform sets the rest. It becomes the user’s private record;',
+  'check its version 1 with check_versions. A refusal names the field and the rule: fix it and call again.',
 ].join('\n');
 
 const NOT_LAUNCHABLE =
@@ -261,7 +263,6 @@ interface Prepared {
 function planRefusal(row: TrainingRow, args: CreateAgentArgs): string | null {
   const { plan } = row;
   if (row.agentId !== null) return 'The agent is created already.';
-  if (row.takenAgentId !== null) return 'The user took an existing agent.';
   if (plan === null) {
     return 'The user confirmed no plan yet: send it with propose_plan.';
   }
@@ -280,8 +281,8 @@ function planRefusal(row: TrainingRow, args: CreateAgentArgs): string | null {
 }
 
 /**
- * The test run's dialog tools, declared only by the trainer in its test-run mode: `library_overview` reads; `offer_agent` and `propose_plan` run
- * only once the user approved their cards: the first takes the offered agent, the second writes the plan and its tests;
+ * The tools of a trainer that creates a new agent: `library_overview` reads; `offer_agent` and `propose_plan` run
+ * only once the user approved their cards: the second writes the plan with its tests;
  * `create_agent` builds exactly that plan. The name and the servers are checked by the rules of `create_record` on
  * behalf of the starter outside the transaction; the test run's row is written in the step's commit.
  */
@@ -305,7 +306,10 @@ export class TestRunTools implements OnModuleInit {
     },
   };
 
-  private readonly offerAgent: InCommitAgentTool<OfferAgentArgs, boolean> = {
+  private readonly offerAgent: InCommitAgentTool<
+    OfferAgentArgs,
+    Awaited<ReturnType<TestRunTools['launchableAgent']>>
+  > = {
     name: OFFER_AGENT_TOOL,
     description: OFFER_AGENT_DESCRIPTION,
     argsSchema: OfferAgentArgsSchema,
@@ -315,8 +319,7 @@ export class TestRunTools implements OnModuleInit {
       kind: TRAINER_OFFER_CONFIRMATION,
       editableArgs: false,
       review: async ({ agentId, why }, caller) => {
-        const row = await this.testRuns.toolRow(caller.agentId);
-        if (row.takenAgentId !== null || row.plan !== null) {
+        if ((await this.trainingRow(caller.agentId)).plan !== null) {
           return refused('An agent can be offered only before the plan.');
         }
 
@@ -334,14 +337,10 @@ export class TestRunTools implements OnModuleInit {
       },
     },
     // The agent may have gone while the card waited.
-    prepare: async ({ args, caller }) =>
-      (await this.launchableAgent(caller.ownerId, args.agentId)) !== undefined,
+    prepare: ({ args, caller }) =>
+      this.launchableAgent(caller.ownerId, args.agentId),
     execute: async ({ args, caller, callId, prepared }) => {
-      if (!prepared) return refused(NOT_LAUNCHABLE);
-
-      await this.trainings.update(caller.agentId, {
-        takenAgentId: args.agentId,
-      });
+      if (prepared === undefined) return refused(NOT_LAUNCHABLE);
 
       this.logger.info('agent taken', {
         testRunId: caller.agentId,
@@ -349,7 +348,9 @@ export class TestRunTools implements OnModuleInit {
         agentId: args.agentId,
       });
 
-      return done('The user took this agent: the test run ends.');
+      return done(
+        `The user took the ${prepared.kind} ${prepared.name} (${args.agentId}): say so in your final answer with its name and id. There is nothing to create.`,
+      );
     },
   };
 
@@ -367,8 +368,7 @@ export class TestRunTools implements OnModuleInit {
       kind: TRAINER_PLAN_CONFIRMATION,
       editableArgs: false,
       review: async (args, caller) => {
-        const row = await this.testRuns.toolRow(caller.agentId);
-        if (row.takenAgentId !== null || row.agentId !== null) {
+        if ((await this.trainingRow(caller.agentId)).agentId !== null) {
           return refused('The plan cannot change any more.');
         }
 
@@ -390,19 +390,16 @@ export class TestRunTools implements OnModuleInit {
 
         return reviewed.outcome === 'refused'
           ? refusalOf(reviewed)
-          : { kind: 'card', content: args satisfies TrainerPlanCard };
+          : { kind: 'card', content: args satisfies TestRunPlan };
       },
     },
-    execute: async ({ args: { tests, ...plan }, caller, callId }) => {
-      await this.trainings.update(caller.agentId, {
-        plan,
-        tests: tests.map((test) => ({ ...test, rounds: [] })),
-      });
+    execute: async ({ args: plan, caller, callId }) => {
+      await this.trainings.update(caller.agentId, { plan });
 
       this.logger.info('plan confirmed', {
         testRunId: caller.agentId,
         callId,
-        tests: tests.length,
+        tests: plan.tests.length,
       });
 
       return done(
@@ -426,7 +423,7 @@ export class TestRunTools implements OnModuleInit {
         callId,
       };
 
-      const row = await this.testRuns.toolRow(caller.agentId);
+      const row = await this.trainingRow(caller.agentId);
       const refusal = planRefusal(row, args);
       if (refusal !== null) {
         this.logger.info('create agent refused', { ...call, reason: 'plan' });
@@ -443,14 +440,12 @@ export class TestRunTools implements OnModuleInit {
 
       if (saved.outcome === 'refused') return refusalOf(saved);
 
-      const agentId = await this.testRuns.adoptAgent({
-        testRunId: row.id,
-        recordId: saved.recordId,
-      });
+      const { recordId } = saved;
+      await this.trainings.update(row.id, { agentId: recordId });
 
-      this.logger.info('agent created', { ...call, recordId: agentId });
+      this.logger.info('agent created', { ...call, recordId });
       return done(
-        `Created: the deep agent ${agentId}, version 1. The platform runs the plan's tests now.`,
+        `Created: the deep agent ${recordId}, version 1. Check it now with check_versions.`,
       );
     },
   };
@@ -458,15 +453,15 @@ export class TestRunTools implements OnModuleInit {
   private readonly activateVersion: OutsideAgentTool<ActivateVersionArgs> = {
     name: ACTIVATE_VERSION_TOOL,
     description:
-      "Make a version of this test run the agent's active version: the agent's new runs start on it. Only after a round's result, never while tests run. Call it when the user asks, or on your own after a round when a version passed every test and is better or cheaper than the active one; name the version and why in your answer.",
+      "Make a checked version the agent's active version: the agent's new runs start on it. Call it when the user asks, or on your own after a check when a version passed every test and is better or cheaper than the active one; name the version and why in your answer.",
     argsSchema: ActivateVersionArgsSchema,
     mode: 'outside',
     execute: async ({ args, caller, callId }) => {
       const call = { testRunId: caller.agentId, callId, version: args.version };
 
       try {
-        const activated = await this.testRuns.activateForStarter(
-          caller.ownerId,
+        const activated = await this.training.activate(
+          await this.training.actorOf(caller.ownerId),
           caller.agentId,
           args.version,
         );
@@ -487,30 +482,13 @@ export class TestRunTools implements OnModuleInit {
     },
   };
 
-  private readonly listVersions: OutsideAgentTool<Record<string, never>> = {
-    name: LIST_VERSIONS_TOOL,
-    readOnly: true,
-    description:
-      'List every version of this test run in order: the number of the agent\'s active version and whether it is of this run (activeIsOfRun; false — it was made outside, by a training or an edit, and no version of this run can be made active any more; activeVersion null: the agent is not created yet or was deleted), and for each version the name the user knows it by (name; "first version" is the one before any fix, "fix 1" the first fix), its version number for the calls, whether it is active or may be made active now, the models and servers of the agent and its subagents (model null — the default chat model for the agent, the agent\'s model for a subagent), its round\'s tests passed of all, cost in dollars, errors and tool calls, and the hypothesis it was proposed with. Read it before you compare versions or name one.',
-    argsSchema: NoArgsSchema,
-    mode: 'outside',
-    execute: async ({ caller }) => {
-      const listed = await this.testRuns.versionsForStarter(
-        caller.ownerId,
-        caller.agentId,
-      );
-
-      return done(JSON.stringify(listed));
-    },
-  };
-
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     @Inject(McpAccounts) private readonly accounts: McpAccounts,
     @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly chatLibrary: LibraryChatService,
     private readonly settings: SettingsService,
-    private readonly testRuns: TestRunService,
+    private readonly training: TrainingService,
     private readonly trainings: TrainingsRepository,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -523,7 +501,16 @@ export class TestRunTools implements OnModuleInit {
     this.registry.register(this.proposePlan);
     this.registry.register(this.createAgent);
     this.registry.register(this.activateVersion);
-    this.registry.register(this.listVersions);
+  }
+
+  /** The training of a trainer, which has its id. */
+  private async trainingRow(trainerId: string): Promise<TrainingRow> {
+    const row = await this.trainings.find(trainerId);
+    if (row === undefined) {
+      throw new Error(`Trainer ${trainerId} has no training row`);
+    }
+
+    return row;
   }
 
   /** The check of a deep agent by the rules of `create_record` on behalf of the starter, without a write. */

@@ -17,9 +17,7 @@ export const asksToGoOn = (entry: HistoryEntry | undefined): boolean =>
   entry?.kind === 'notice' && entry.content.goesOn === true;
 
 /** The last entry that says something in the conversation: not an event, a platform message or a compaction. */
-export function lastWord(
-  entries: readonly HistoryEntry[],
-): HistoryEntry | undefined {
+function lastWord(entries: readonly HistoryEntry[]): HistoryEntry | undefined {
   return entries.findLast(
     ({ kind }) =>
       kind !== 'event' && kind !== 'platform_message' && kind !== 'compaction',

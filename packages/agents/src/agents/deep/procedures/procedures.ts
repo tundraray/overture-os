@@ -179,8 +179,6 @@ export class Procedures {
           await entriesOf(this.agent, {
             taskId: ctx.taskId,
             ownerId: ctx.ownerId,
-            type: ctx.type,
-            input: ctx.input,
             messages: ctx.messages.filter((message) => message !== end),
           }),
         );

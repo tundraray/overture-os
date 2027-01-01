@@ -2,16 +2,15 @@ import { z } from 'zod';
 
 import {
   AgentMessageKindSchema,
+  STOP_AGENT_TOOL,
   TRAINER_TASK_TYPE,
   type AgentStatus,
 } from '@overture-os/contracts';
 import type { TaskControl } from '@overture-os/runtime';
 
 import {
-  admitTrainerRevival,
-  revivalTerms,
+  refuseTrainerRevival,
   trainingIdOf,
-  type RevivalTerms,
   type TrainerRevivalDeps,
 } from '../../agents/training/mark';
 import {
@@ -25,6 +24,7 @@ import {
   type RunningScript,
   type Sessions,
 } from '../../session';
+import type { AccessGate } from '../../shared';
 import { CLI_REFUSAL_TEXT, type CliAccess } from '../../start';
 import {
   done,
@@ -144,22 +144,24 @@ type MessageAgentArgs = z.infer<typeof MessageAgentArgsSchema>;
  * descendant of the caller (`unknown_agent` otherwise); the message goes with `revive`, so a finished
  * descendant continues, for the tasks of the caller's turn (`revivedInputOf`). A message to a stopped agent carries the `resume` mark (plan Notes 5). The agents of a
  * training are `unknown_agent` outside it: a message would revive a finished one. The one exception is the trainer of
- * a test run its chat started: the chat passes it the user's requests. A finished one is revived for the next round
- * only when `admitTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it
- * when it would take the user's own message from the computer of the call.
+ * a test run its chat started: the chat passes it the user's requests. A finished one is revived only when
+ * `refuseTrainerRevival` lets it; one still at work takes the message as any agent. An agent in a CLI takes it when it would take the user's own message from the computer of the call.
  */
 export function createMessageAgentTool(deps: {
   readonly tasks: Pick<TaskControl, 'get' | 'listTree'>;
+  readonly access: Pick<AccessGate, 'mayTrainOwnAgents'>;
   readonly revival: TrainerRevivalDeps;
   readonly cliAccess: CliAccess;
-}): InCommitAgentTool<MessageAgentArgs, RevivalTerms> {
+}): InCommitAgentTool<MessageAgentArgs, { readonly mayTrain: boolean }> {
   return {
     name: 'message_agent',
     description:
       'Send a message to an agent you started (or one it started). A finished agent continues its work with the message.',
     argsSchema: MessageAgentArgsSchema,
     mode: 'in_commit',
-    prepare: ({ caller }) => revivalTerms(deps.revival, caller.ownerId),
+    prepare: async ({ caller }) => ({
+      mayTrain: await deps.access.mayTrainOwnAgents(caller.ownerId),
+    }),
     async execute({ args, caller, effects, prepared, installationId }) {
       const tree = await deps.tasks.listTree(caller.rootId, caller.ownerId);
       const target = descendantOf(tree, caller.agentId, args.agentId);
@@ -189,12 +191,10 @@ export function createMessageAgentTool(deps: {
         );
       }
       if (ownTrainer && target.finishedAt !== null) {
-        const refusal = await admitTrainerRevival(deps.revival, {
-          trainer: target,
-          finishedAt: target.finishedAt,
-          chatId: caller.agentId,
+        const refusal = await refuseTrainerRevival(deps.revival, {
+          trainingId: target.taskId,
           ownerId: caller.ownerId,
-          terms: prepared,
+          mayTrain: prepared.mayTrain,
         });
 
         if (refusal !== null) return refused(refusal, 'not_allowed');
@@ -240,7 +240,7 @@ export function createStopAgentTool(deps: {
   readonly tasks: BuiltinTasks;
 }): OutsideAgentTool<StopAgentArgs> {
   return {
-    name: 'stop_agent',
+    name: STOP_AGENT_TOOL,
     description:
       'Stop an agent you started (or one it started) together with the agents it started, or a script of yours that runs in the background.',
     argsSchema: StopAgentArgsSchema,

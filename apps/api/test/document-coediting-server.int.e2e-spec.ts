@@ -719,7 +719,7 @@ describe('document co-editing: server integration (real AppModule + real Postgre
   );
 
   it(
-    'the document of a working training is read only',
+    'the document of a trainer that takes no message is read only',
     async () => {
       const api = chatApi(harness.app, await user());
 
@@ -735,9 +735,9 @@ describe('document co-editing: server integration (real AppModule + real Postgre
 
       const doc = documentRoutes(api, listed.id);
 
-      // The root waits, unfinished: the training is working
+      // The trainer of a new agent takes no message
       await harness.pool.query(
-        'INSERT INTO app.trainings (id, cap_usd, description) VALUES ($1, 1, NULL)',
+        "INSERT INTO app.trainings (id, description) VALUES ($1, 'A new agent')",
         [threadId],
       );
 

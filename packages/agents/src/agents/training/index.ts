@@ -1,4 +1,3 @@
-export { pairSolved } from './rounds/attempt-outcome';
 export {
   answerOf,
   firstPhrase,
@@ -8,19 +7,16 @@ export {
   readPastRun,
   storedAnswer,
 } from './assessment/past-run';
-export { FIX_TASK, testRunPoolWrite } from './pool';
-export { roundStandings, trainingStatus } from './rounds/recommendations';
-export { readRunProfile } from './assessment/run-profile';
-export { StartTrainer } from './start-trainer';
+export { testVerdict } from './assessment/assessment';
 export {
-  roundFailed,
-  roundJudged,
-  roundName,
-  testRunPhase,
-} from './test-run/test-run-phase';
+  checkedVersionIds,
+  checkVersionIds,
+  compareVersions,
+} from './check/comparison';
+export { VersionCheck } from './check/version-check';
+export { StartTrainer } from './start-trainer';
+export { Trainer } from './trainer';
 export { TrainerTools } from './tools/trainer-tool-set';
-export { TestRunAgent } from './test-run/test-run-agent';
-export { TrainingAgent } from './rounds/training-agent';
 export { TrainingOperations } from './training-operations';
 export { pastTaskIds } from './training-reads';
 export {

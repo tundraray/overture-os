@@ -291,7 +291,7 @@ export class ViewOperations {
 
   /**
    * The successful results of the named tools of the agent and the user's first message after each, in order: the
-   * selection the record in focus and a test run's summary read instead of the whole history.
+   * selection the record in focus reads instead of the whole history.
    */
   async successfulResults(
     agentId: string,

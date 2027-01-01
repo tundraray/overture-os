@@ -37,6 +37,7 @@ import { SpaceRepository } from './space.repository';
 import { ToolResultsRepository } from './tool-results.repository';
 import { TrackerTaskRunsRepository } from './tracker-task-runs.repository';
 import { TrackerTasksRepository } from './tracker-tasks.repository';
+import { TrainingChecksRepository } from './training-checks.repository';
 import { TrainingsRepository } from './trainings.repository';
 
 export * from './access-grants.repository';
@@ -78,6 +79,7 @@ export * from './space.repository';
 export * from './document-comments.repository';
 export * from './tracker-task-runs.repository';
 export * from './tracker-tasks.repository';
+export * from './training-checks.repository';
 export * from './trainings.repository';
 
 /** Every repository class: `DbModule` provides and exports them all. */
@@ -121,5 +123,6 @@ export const REPOSITORIES = [
   DocumentCommentsRepository,
   TrackerTaskRunsRepository,
   TrackerTasksRepository,
+  TrainingChecksRepository,
   TrainingsRepository,
 ];

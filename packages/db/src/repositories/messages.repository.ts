@@ -39,6 +39,7 @@ import {
   messages,
   messageText,
   runtimeTasks,
+  toolResults,
   USER_MESSAGE_KINDS,
 } from '../schema';
 import { literal } from '../schema/helpers';
@@ -51,6 +52,8 @@ export interface RunEntryCount {
   readonly refusalReason: string | null;
   readonly mcp: boolean;
   readonly count: number;
+  /** The characters of the full results. */
+  readonly chars: number;
 }
 
 /** An entry as a read selects it; the kind and the content are checked by the reader. */
@@ -890,7 +893,7 @@ export class MessagesRepository {
 
   /**
    * The ended calls (`tool_result`) of a run's tasks — the run and every task under it — counted by outcome, refusal
-   * reason and whether an MCP server answered.
+   * reason and whether an MCP server answered, with the size of their results.
    */
   runEntryCounts(taskIds: readonly string[]): Promise<RunEntryCount[]> {
     const outcome = sql<string | null>`${messages.content} ->> 'outcome'`;
@@ -906,8 +909,16 @@ export class MessagesRepository {
         refusalReason,
         mcp,
         count: sql<number>`count(*)::int`,
+        chars: sql<number>`coalesce(sum(length(coalesce(${toolResults.text}, ${messages.content} ->> 'text'))), 0)::int`,
       })
       .from(messages)
+      .leftJoin(
+        toolResults,
+        and(
+          eq(toolResults.conversationId, messages.conversationId),
+          eq(toolResults.callId, messages.callId),
+        ),
+      )
       .where(and(inArray(messages.conversationId, [...taskIds]), isResult))
       .groupBy(outcome, refusalReason, mcp);
   }

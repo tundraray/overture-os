@@ -2,7 +2,7 @@ import type { Logger } from '@overture-os/common';
 import { MEMORY_TOOLS, TRAINER_TASK_TYPE } from '@overture-os/contracts';
 import type { StepContext, Task, TaskControl } from '@overture-os/runtime';
 
-import { agentOwner, agentTaskInputOf, descendantsOf } from '../../../session';
+import { agentOwner, descendantsOf } from '../../../session';
 
 /** The end of a call that was not done: what it would have answered is recorded. */
 interface RecordedCall {
@@ -32,7 +32,7 @@ interface ChangingCall {
 
 /**
  * The training a task belongs to: the nearest `trainer` task on the way from the task itself up to its root; `null` —
- * none. A training's trainer is a root, a test run's is the sub-agent of a chat, so the chat and its other sub-agents
+ * none. The trainer of an existing agent is a root, that of a new one the sub-agent of a chat, so the chat and its other sub-agents
  * belong to none. A task's parent and type never change, so the answer is the same on creation, after a restart and on
  * a revival.
  */
@@ -47,9 +47,9 @@ export async function trainingIdOf(
 }
 
 /**
- * Place 5 of the training mark: a message, a retry or an interrupt reaches only a trainer that is a conversation's
- * root; whether its conversation takes one is `apps/api`'s rule, checked before. Any other task of a training — a
- * replay, the trainer of a test run — answers as a missing agent.
+ * A message, a retry or an interrupt reaches only a trainer that is a conversation's root; whether its conversation
+ * takes one is `apps/api`'s rule, checked before. Any other task of a training — a check and its runs, the trainer of
+ * a test run — answers as a missing agent.
  */
 export async function trainingMember(
   tasks: Pick<TaskControl, 'get'>,
@@ -59,22 +59,10 @@ export async function trainingMember(
 }
 
 /**
- * The run and every agent below it, from the tree in creation order: whose calls count as the run's — a run's profile,
- * or a training's spend under its cap when the run is its trainer.
+ * The run and every agent below it, from the tree in creation order: whose calls count as the run's.
  */
 export function runTasks(tree: readonly Task[], runId: string): string[] {
   return [runId, ...descendantsOf(tree, runId).map((task) => task.taskId)];
-}
-
-/**
- * Whether the reports of `task`'s children enter its conversation. The runs of a training's round report to the
- * round's code, which reads them from their rows; a test run, as any other agent, takes the reports.
- */
-export function takesChildReports(task: Pick<Task, 'type' | 'input'>): boolean {
-  return (
-    task.type !== TRAINER_TASK_TYPE ||
-    agentTaskInputOf(task.input).testRun === true
-  );
 }
 
 /** The memory of a training tree's run: it has no user and changes nothing, so it reads the agent's memory only. */
@@ -116,7 +104,7 @@ export function recordedMemoryCall(
 }
 
 /**
- * Place 2 of the training mark: a changing MCP call of a training is not sent and ends `recorded`; `null` — the call
+ * A changing MCP call of a training is not sent and ends `recorded`; `null` — the call
  * goes out.
  */
 export function recordedMcpCall(

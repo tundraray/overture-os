@@ -240,7 +240,7 @@ export async function runCompactionStep(
         });
 
   // A cancel of the step throws, and the runtime takes the step as given up: it has written none of its messages yet.
-  const result = await agent.callModel({
+  const result = await agent.modelClient.call({
     ownerId: agentOwner(ctx),
     rootId: ctx.rootId,
     taskId: ctx.taskId,

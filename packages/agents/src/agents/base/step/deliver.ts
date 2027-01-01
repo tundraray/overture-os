@@ -37,7 +37,6 @@ import {
   type Session,
 } from '../../../session';
 import { failureTextOf, scriptEndingOf } from '../../../tools';
-import { takesChildReports } from '../../training/mark';
 import type { BaseAgent } from '../base-agent';
 
 import { failedEvent } from './step-common';
@@ -207,14 +206,12 @@ async function childReport(
 /** The entry of a child's end: the report of an agent, the notice of a script, nothing of a question. */
 async function childEnd(
   agent: Pick<BaseAgent, 'messageRows' | 'tasks' | 'scriptChanges'>,
-  ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'type' | 'input'>,
+  ctx: Pick<StepContext, 'taskId' | 'ownerId'>,
   notice: ChildFinishedPayload,
   session: Session | undefined,
 ): Promise<NewHistoryEntry[]> {
   if (session !== undefined) {
-    return takesChildReports(ctx)
-      ? [await childReport(agent, notice, session)]
-      : [];
+    return [await childReport(agent, notice, session)];
   }
 
   const task = await agent.tasks.get(notice.taskId, agentOwner(ctx));
@@ -310,8 +307,7 @@ async function scriptNotice(
  * nothing here: the step writes the `interrupted` event; nor does a `retry`, which only wakes a failed root to run its
  * turn again; nor does a `compact`, the user's command the step carries out by compacting; nor does the
  * `child_finished` of a question: the tool step reads the answer, and a stopped question has none. The end of a background
- * script is a `notice` with its outcome, not a report. A training's conversation takes no `child_report`
- * (`takesChildReports`). A subagent's `child_waiting` is a `notice` naming it and what it waits for. A
+ * script is a `notice` with its outcome, not a report. A subagent's `child_waiting` is a `notice` naming it and what it waits for. A
  * `conversation_news` is a `notice` with the news. A question and a script have no session, so only a child without one
  * is read from the runtime. The reports of one list call share the length of its table (`withSharedTable`). Any other kind throws: the queue of an agent holds only these eight.
  */
@@ -320,7 +316,7 @@ export async function entriesOf(
     BaseAgent,
     'sessions' | 'messageRows' | 'tasks' | 'scriptChanges'
   >,
-  ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'type' | 'input' | 'messages'>,
+  ctx: Pick<StepContext, 'taskId' | 'ownerId' | 'messages'>,
 ): Promise<NewHistoryEntry[]> {
   const messages = ctx.messages.map((message) =>
     QueueMessageSchema.parse(message),
@@ -419,15 +415,11 @@ export async function writeDelivered(
   const { taskId, ownerId, delivered } = end;
   const failure = RuntimeFailureReasonSchema.safeParse(end.failure?.reason);
   if (delivered.length > 0) {
-    const { type, input } = await agent.tasks.get(taskId, agentOwner(end));
-
     await agent.history.append(
       taskId,
       await entriesOf(agent, {
         taskId,
         ownerId,
-        type,
-        input,
         messages: delivered,
       }),
     );

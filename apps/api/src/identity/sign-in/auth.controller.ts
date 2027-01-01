@@ -232,10 +232,6 @@ export class AuthController {
       assistant,
     } = req.user;
 
-    const { trainingCapUsd } = (
-      await this.settings.read('self_learning_settings')
-    ).value;
-
     const organizationTheme = (await this.settings.read('appearance_settings'))
       .value.theme;
 
@@ -249,7 +245,6 @@ export class AuthController {
       hasPassword,
       language,
       trainOwn,
-      trainingCapUsd,
       managePlugins,
       notificationLevel,
       theme,

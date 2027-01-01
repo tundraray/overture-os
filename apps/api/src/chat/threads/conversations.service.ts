@@ -114,7 +114,6 @@ import {
   focusTools,
   nextTurnOf,
   shownPending,
-  testRunSummaryOf,
   toAgentTree,
   toConfirmation,
   toHistoryEntry,
@@ -898,12 +897,11 @@ export class ConversationsService {
       await this.cliAccess.check(threadId, parts.installationId);
     }
 
-    // A trainer's conversation: the check and the spend window commit with the message.
     const trainingRow = await this.trainings.find(threadId);
 
     const { messageId } = await this.db.transaction(async () => {
       if (trainingRow !== undefined) {
-        await this.training.admit(trainingRow, ownerId, 'message');
+        await this.training.admit(trainingRow, ownerId);
       }
       if (parts.fromAssistant) {
         await this.conversations.setFollowedByAssistant(threadId, true);
@@ -1178,13 +1176,13 @@ export class ConversationsService {
   /**
    * POST /threads/:threadId/retry: retries the root's failed turn. A malformed, missing or
    * foreign id is `THREAD_NOT_FOUND`; a root that is not retryable is 409 `RETRY_NOT_AVAILABLE`. A trainer's
-   * conversation first passes its closing reason and the revival's checks, and keeps its cap.
+   * conversation first passes its closing reason and the revival's checks.
    */
   async retry(threadId: string, ownerId: string): Promise<void> {
     await this.owned(threadId, ownerId);
     const trainingRow = await this.trainings.find(threadId);
     if (trainingRow !== undefined) {
-      await this.training.admit(trainingRow, ownerId, 'retry');
+      await this.training.admit(trainingRow, ownerId);
     }
 
     await this.control.retry({ agentId: threadId, ownerId });
@@ -1314,8 +1312,7 @@ export class ConversationsService {
       thread,
       projectId: owned.projectId,
       chat: {
-        // A trainer's conversation is an ordinary one while it takes a message.
-        ...chatStatus({ root, task, training: closedReason !== null }),
+        ...chatStatus({ root, task }),
         rootAgentId: threadId,
         ...nextTurn,
         // A trainer's failed turn is retried while its conversation takes one; the rights come with the answer.
@@ -1384,9 +1381,8 @@ export class ConversationsService {
   }
 
   /**
-   * The view's `training`: the conversation's own training when its root is a trainer; otherwise the test run of the
-   * latest trainer this chat started (`start_trainer`), with its summary, so the chat shows the run's card and its
-   * «Test» panel.
+   * The view's `training`: the conversation's own training when its root is a trainer; otherwise that of the
+   * latest trainer this chat started (`start_trainer`), so the chat shows the card of its checks and its panel.
    */
   private async viewTraining(
     threadId: string,
@@ -1408,18 +1404,9 @@ export class ConversationsService {
         ? await this.trainings.find(trainer.agentId)
         : undefined;
 
-    if (testRun?.description == null) {
-      return this.training.conversationTraining(own.training, {
-        agentId: threadId,
-        run: null,
-        closedReason: own.closedReason,
-      });
-    }
-
-    return this.training.conversationTraining(testRun, {
+    return this.training.conversationTraining(own.training ?? testRun, {
       agentId: threadId,
-      run: await testRunSummaryOf(this.views, this.training, testRun, ownerId),
-      closedReason: null,
+      closedReason: own.closedReason,
     });
   }
 

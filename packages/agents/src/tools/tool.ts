@@ -132,16 +132,11 @@ export interface ToolCaller {
   readonly servers: readonly string[];
   /**
    * The training the caller belongs to, its `trainer` task's id (`trainingIdOf`): no changing call is sent and the user
-   * is asked only by the trainer of a test run; `null` — none.
+   * is asked only by the trainer itself; `null` — none.
    */
   readonly trainingId: string | null;
   /** Set by the task's input, never by a model's arguments. */
   readonly procedureReadOnly?: true;
-  /**
-   * The caller's task list is fixed (the trainer's pool): no task is created or deleted, and the tasks with these
-   * numbers, and any above them, are moved by code only; `null` — an ordinary list.
-   */
-  readonly fixedTasks: readonly number[] | null;
   /** Whose memory the caller sees, as its kind built it; `null` — none. */
   readonly memory: MemoryTarget | null;
   /**

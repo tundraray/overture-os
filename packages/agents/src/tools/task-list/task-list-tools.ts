@@ -116,25 +116,6 @@ const GET_DESCRIPTION =
 const LIST_DESCRIPTION =
   'Show the whole task list, one line per task: number, status and title, no descriptions. Look at it after finishing a task to pick the next one.';
 
-/**
- * The trainer's own rule over its fixed pool, checked before the list's
- * rules: its model creates and deletes no task, and the tasks with these numbers — and any above them, which code
- * added — are moved by code only. `true` — the call breaks it.
- */
-function breaksFixedList(
-  call: TaskChangeCall,
-  fixed: readonly number[],
-): boolean {
-  if (call.tool === 'create') return true;
-
-  const { args } = call;
-  return (
-    args.status === TASK_DELETED ||
-    fixed.includes(args.taskId) ||
-    args.taskId > Math.max(...fixed)
-  );
-}
-
 /** The log fields of a call: the caller's ids and the call id, never a task's texts (Contract, log). */
 function idsOf(caller: ToolCaller, callId: string): Record<string, unknown> {
   return {
@@ -182,19 +163,6 @@ export function createTaskListTools(deps: {
     input: { readonly caller: ToolCaller; readonly callId: string },
   ): Promise<ToolRunResult> {
     const ids = idsOf(input.caller, input.callId);
-    const { fixedTasks } = input.caller;
-    if (fixedTasks !== null && breaksFixedList(call, fixedTasks)) {
-      logger.info('task call refused', {
-        ...ids,
-        tool: call.tool,
-        rule: 'fixed_list',
-      });
-
-      return refused(
-        `Your task list is fixed: no task is created or deleted, and tasks ${fixedTasks.join(', ')} are moved by the platform only.`,
-      );
-    }
-
     const state = await sessionTaskRows.read(input.caller.agentId);
     const decision = decideTaskChange(state, call);
     if (decision.kind === 'refused') {

@@ -23,6 +23,7 @@ import {
   agents,
   agentShares,
   agentVersions,
+  conversations,
   pluginEnablements,
 } from '../schema';
 
@@ -80,6 +81,8 @@ export interface AgentVersionRow {
   readonly pluginId: string | null;
   /** The agent's active version; `null` — a draft record a training wrote. */
   readonly activeVersionId: string | null;
+  /** The version a training or test run built it on; `null` — not a trainer's version. */
+  readonly baseVersionId: string | null;
   /** Set on a version a training or test run proposed. */
   readonly hypothesis: Hypothesis | null;
   /** The training or test run that wrote the version; `null` — a user wrote it. */
@@ -444,14 +447,39 @@ export class AgentsRepository {
   }
 
   /**
-   * The versions of the trained agent a training or test run proposed, by number ascending; the versions of
-   * skills the same training wrote are left out.
+   * The versions of its agent a training proposed, by number ascending; the versions of skills the same training wrote
+   * are left out.
    */
   trainingVersions(trainingId: string): Promise<AgentVersionRow[]> {
     return this.versionsWhere(
       and(
         eq(agentVersions.trainingId, trainingId),
         sql`${agents.kind} <> 'skill'`,
+      ) ?? sql`false`,
+    );
+  }
+
+  /**
+   * The versions of the agent `viewerId` may name, by number ascending: the saved ones, those his own trainings
+   * proposed and the active one.
+   */
+  visibleVersions(
+    agentId: string,
+    viewerId: string,
+  ): Promise<AgentVersionRow[]> {
+    const ownTrainings = this.db.client
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(eq(conversations.ownerId, viewerId));
+
+    return this.versionsWhere(
+      and(
+        eq(agentVersions.agentId, agentId),
+        or(
+          isNull(agentVersions.trainingId),
+          inArray(agentVersions.trainingId, ownTrainings),
+          eq(agentVersions.id, agents.activeVersionId),
+        ),
       ) ?? sql`false`,
     );
   }
@@ -469,6 +497,7 @@ export class AgentsRepository {
         ownerId: agents.ownerId,
         pluginId: agents.pluginId,
         activeVersionId: agents.activeVersionId,
+        baseVersionId: agentVersions.baseVersionId,
         hypothesis: agentVersions.hypothesis,
         trainingId: agentVersions.trainingId,
         recordTrainingId: sql<
@@ -623,7 +652,7 @@ export class AgentsRepository {
   /**
    * Adds a version with the agent's next number; the agent row and its pointer stay. `number_taken` — a concurrent
    * write took the number; it comes from the database and aborts the transaction it ran in. The author is a user or a
-   * training; a skill version a training writes has no hypothesis.
+   * training; a skill version a training writes has no base and no hypothesis.
    */
   async createVersion(
     version: {
@@ -633,6 +662,7 @@ export class AgentsRepository {
       | { readonly authorId: string }
       | {
           readonly trainingId: string;
+          readonly baseVersionId: string | null;
           readonly hypothesis: Hypothesis | null;
         }
     ),
@@ -655,6 +685,7 @@ export class AgentsRepository {
             ? { authorId: version.authorId }
             : {
                 trainingId: version.trainingId,
+                baseVersionId: version.baseVersionId,
                 hypothesis: version.hypothesis,
               }),
         })

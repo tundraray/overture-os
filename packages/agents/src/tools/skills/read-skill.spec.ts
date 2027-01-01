@@ -148,7 +148,6 @@ function callerOf(
     },
     servers: [],
     trainingId: null,
-    fixedTasks: null,
     memory: null,
     payerId: OWNER,
     attendance: { kind: 'user' },

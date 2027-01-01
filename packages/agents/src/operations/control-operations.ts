@@ -15,6 +15,7 @@ import {
   formViolations,
   McpConnectCardSchema,
   TaskStatusSchema,
+  TRAINING_CHECK_TASK_TYPE,
   type DecisionResponse,
   type FormAnswers,
   type FormViolation,
@@ -31,6 +32,7 @@ import {
   RuntimeError,
   TaskControl,
   withTxRetry,
+  type Task,
   type TaskFailure,
 } from '@overture-os/runtime';
 
@@ -90,6 +92,15 @@ function mcpPairOf(card: z.infer<typeof QuestionInputSchema>): ToolPair | null {
     server !== ''
     ? { server, tool }
     : null;
+}
+
+/** What a parent reads when the user stops its script or its check of versions; any other agent says nothing. */
+function reasonOfStop(task: Pick<Task, 'type'>): TaskFailure | undefined {
+  if (isScript(task)) return STOPPED_BY_USER;
+
+  return task.type === TRAINING_CHECK_TASK_TYPE
+    ? { reason: STOPPED_BY_USER.reason, message: 'The user stopped the check.' }
+    : undefined;
 }
 
 /** The card is a request of a CLI whose program offers «allow until the reply ends». */
@@ -392,14 +403,8 @@ export class ControlOperations {
     const task = await asAgent(this.tasks.get(agentId, ownerId));
     if (isQuestion(task)) throw agentNotFound(agentId);
 
-    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script reads who stopped it.
-    return asAgent(
-      this.tasks.stop(
-        agentId,
-        ownerId,
-        isScript(task) ? STOPPED_BY_USER : undefined,
-      ),
-    );
+    // `tasks.stop` and nothing else; `history` shows the stop records. The agent of a script or a check reads who stopped it.
+    return asAgent(this.tasks.stop(agentId, ownerId, reasonOfStop(task)));
   }
 
   async resolveConfirmation(

@@ -1,25 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  openSpendWindow,
-  pairSolved,
+  checkedVersionIds,
+  checkVersionIds,
   pinnedVersionIds,
-  readRunProfile,
-  roundStandings,
   taskQuestion,
   trainingIdOf,
   TrainingOperations,
-  trainingStatus,
+  versionSkills,
+  type TrainingReader,
 } from '@overture-os/agents';
 import { LOGGER, type Logger } from '@overture-os/common';
 import {
-  RunNumbersSchema,
-  TaskStatusSchema,
+  DeepAgentContentSchema,
+  type CheckTask,
   type ConversationTraining,
-  type HistoryEntry,
   type StartTrainingBody,
-  type TaskStatus,
-  type TestRunSummary,
   type TrainerClosedReason,
   type TrainingActivated,
   type TrainingStarted,
@@ -28,15 +24,16 @@ import {
 } from '@overture-os/contracts';
 import {
   AgentsRepository,
-  ConversationTasksRepository,
+  ConversationsRepository,
   Db,
   MessagesRepository,
   RuntimeModelCallsRepository,
   RuntimeTasksRepository,
+  TrainingChecksRepository,
   TrainingsRepository,
-  type AgentTrainingRow,
   type AgentVersionRow,
   type RuntimeTaskRow,
+  type StartedCheckRow,
   type TrainingRow,
 } from '@overture-os/db';
 import { TaskControl } from '@overture-os/runtime';
@@ -57,30 +54,18 @@ import {
   type LibraryActor,
   type TrainingTarget,
 } from '../library';
-import { SettingsService } from '../settings';
 
-import { contentOf, versionTexts } from './run-numbers';
-import { testRunSummary } from './test-run-summary';
-import {
-  activatableAttempt,
-  canTrain,
-  pinActivation,
-  trainerClosedReason,
-  trainingOf,
-} from './training-rules';
+import { checkSummaries, checkViews, trainingStatus } from './check-views';
+import { canTrain, pinActivation } from './training-rules';
 import { testRunRunning } from './training.errors';
 
-/** Who acts on a training: the user of a request, or a trainer's starter read by his id. */
 /** Who trains or activates: the library's actor with the training rights read for the request or the step. */
 export type TrainingActor = LibraryActor & UserRights;
 
-/** What reaches a trainer's root: a message or a retry of its failed turn. */
-type TrainerDelivery = 'message' | 'retry';
-
 /**
- * The training routes: every route first finds
- * the agent for the actor (`LibraryService.trainingTarget`) and asks `canTrain`; the state answers without the
- * right too, with nothing about a training in it. The view and the recommendations are computed on read.
+ * The trainings of agents, existing and new. A start and the state first find the agent for the actor
+ * (`LibraryService.trainingTarget`) and ask `canTrain`; a view answers the training's starter only and is computed on
+ * read.
  */
 @Injectable()
 export class TrainingService {
@@ -89,7 +74,6 @@ export class TrainingService {
   constructor(
     private readonly db: Db,
     private readonly library: LibraryService,
-    private readonly settings: SettingsService,
     private readonly identity: IdentityDirectory,
     private readonly auditLog: AuditLog,
     private readonly operations: TrainingOperations,
@@ -97,7 +81,8 @@ export class TrainingService {
     private readonly trainings: TrainingsRepository,
     private readonly taskRows: RuntimeTasksRepository,
     private readonly agents: AgentsRepository,
-    private readonly sessionTasks: ConversationTasksRepository,
+    private readonly checks: TrainingChecksRepository,
+    private readonly conversations: ConversationsRepository,
     private readonly messages: MessagesRepository,
     private readonly modelCalls: RuntimeModelCallsRepository,
     @Inject(LOGGER) logger: Logger,
@@ -109,15 +94,10 @@ export class TrainingService {
   async state(actor: AuthUser, recordId: string): Promise<TrainingState> {
     const target = await this.library.trainingTarget(actor, recordId);
 
-    const { trainingCapUsd: capUsd, trainingAttempts: attemptLimit } =
-      await this.selfLearningSettings();
-
     if (!canTrain(actor, target)) {
       return {
         canTrain: false,
         selfLearning: target.selfLearning,
-        capUsd,
-        attemptLimit,
         running: null,
         lastFinished: null,
       };
@@ -131,8 +111,6 @@ export class TrainingService {
     return {
       canTrain: true,
       selfLearning: target.selfLearning,
-      capUsd,
-      attemptLimit,
       running:
         running === undefined ? null : await this.runningOf(running, actor.id),
       lastFinished:
@@ -140,16 +118,13 @@ export class TrainingService {
     };
   }
 
-  /** POST /api/library/:id/training. 404, 403, 409 TEST_RUN_RUNNING, SELF_LEARNING_OFF, TRAINING_RUNNING, TRAINING_NO_PAST_TASKS, START_REFUSED. */
+  /** POST /api/library/:id/training. 404, 403, 409 TEST_RUN_RUNNING, SELF_LEARNING_OFF, TRAINING_RUNNING, START_REFUSED. */
   async start(
     actor: AuthUser,
     recordId: string,
     body: StartTrainingBody,
   ): Promise<TrainingStarted> {
     const { target } = await this.startableTarget(actor, recordId);
-
-    const { trainingCapUsd, trainingPastTasks } =
-      await this.selfLearningSettings();
 
     const goal = body.goal ?? null;
     const texts = TEXTS[body.language].training;
@@ -163,10 +138,7 @@ export class TrainingService {
         target.activeVersion.number,
         goal,
       ),
-      baseVersionId: target.activeVersion.id,
       goal,
-      capUsd: trainingCapUsd,
-      pastTasks: trainingPastTasks,
     });
 
     switch (result.kind) {
@@ -174,277 +146,147 @@ export class TrainingService {
         return { trainingId: result.trainingId };
       case 'running':
         throw httpError('TRAINING_RUNNING');
-      case 'no_past_tasks':
-        throw httpError('TRAINING_NO_PAST_TASKS');
       case 'refused':
         throw httpError('START_REFUSED', result.reason);
     }
   }
 
-  /** GET /api/library/:id/training/:trainingId, for its starter only. 404, 403, 404 TRAINING_NOT_FOUND. */
-  async view(
-    actor: AuthUser,
-    recordId: string,
-    trainingId: string,
-  ): Promise<TrainingView> {
-    const target = await this.allowedTarget(actor, recordId);
+  /** GET /api/trainings/:trainingId. 404 TRAINING_NOT_FOUND. */
+  async view(actor: AuthUser, trainingId: string): Promise<TrainingView> {
+    const { training, task } = await this.ownTraining(actor.id, trainingId);
 
-    // The tree and the training row from one snapshot: a trainer step commits the runs it starts with the row
-    // that names them, and the cap's stop with its mark, so every run the row names is in the tree and a root
-    // stopped by the cap comes with its mark.
-    const { tree, training, ownerId } = await this.db.snapshot(async () => ({
-      tree: isUuid(trainingId)
-        ? await this.tasks.listTree(trainingId, actor.id)
-        : [],
-      ...(await this.trainingOf(target, trainingId)),
-    }));
-
-    if (ownerId !== actor.id) throw httpError('TRAINING_NOT_FOUND');
-
-    const root = tree.find((task) => task.taskId === training.id);
-    if (root === undefined) throw httpError('TRAINING_NOT_FOUND');
-
-    const status = trainingStatus(root.status);
-
-    // A past task's text never comes from a deleted one or one of a project the starter does not see.
-    const availablePast = await this.trainings.availablePastTasks(
-      training.baseReplays.map((task) => task.pastConversationId),
-      actor.id,
-    );
-
-    const [base, versions, pool, spent, texts, settings] = await Promise.all([
-      this.agents.findVersion(training.baseVersionId),
+    const [checks, proposed, agent, spent, headers] = await Promise.all([
+      this.checks.ofTrainings([training.id]),
       this.agents.trainingVersions(training.id),
-      this.sessionTasks.list(training.id),
-      this.modelCalls.sumTree(training.id),
-      this.messages.taskTexts(availablePast),
-      this.selfLearningSettings(),
-    ]);
-
-    if (base === undefined) {
-      throw new Error(`Base version of training ${training.id} is missing`);
-    }
-
-    const [skillRows, headers] = await Promise.all([
-      this.agents.findVersions(
-        pinnedVersionIds([base, ...versions].map(contentOf)),
-      ),
+      training.agentId === null
+        ? undefined
+        : this.agents.findAny(training.agentId),
+      this.modelCalls.sumRuns([training.id]),
       this.library.listVisible(actor.id),
     ]);
 
+    const inChecks = await this.versionsOf(checks);
+
+    const versions = [
+      ...new Map(
+        [...proposed, ...inChecks].map((version) => [version.id, version]),
+      ).values(),
+    ].sort((a, b) => a.number - b.number);
+
+    const skillRows = await this.agents.findVersions(
+      pinnedVersionIds(versions.map(contentOf)),
+    );
+
     const reader = { trainingId: training.id, ownerId: actor.id, headers };
-    const spentUsd = Number(spent);
+    const checked = checkedVersionIds(checks.map(({ check }) => check));
+    const status = trainingStatus(task.status);
+    const live = agent?.deletedAt === null;
 
-    const replay = async (replayId: string | null) =>
-      replayId === null
-        ? null
-        : {
-            conversationId: replayId,
-            // A replay has no re-asks.
-            ...RunNumbersSchema.parse({
-              ...(await readRunProfile(
-                { messages: this.messages, modelCalls: this.modelCalls },
-                tree,
-                replayId,
-              )),
-              reAsks: 0,
-            }),
-          };
-
-    const {
-      attempts: round,
-      standings,
-      payback,
-    } = roundStandings({
-      training,
-      round: training.round,
-      versions,
-      status,
-      spentUsd,
-    });
-
-    const roundEnd = training.roundEnds[training.round - 1] ?? null;
-    const baseActive = target.activeVersion.id === training.baseVersionId;
     return {
-      // The latest round's start: the training's in round 1.
-      startedAt: training.roundStartedAt.toISOString(),
-      round: training.round,
-      baseVersion: base.number,
+      id: training.id,
+      startedAt: task.createdAt.toISOString(),
       status,
       failureReason:
-        status === 'failed' ? (root.failure?.reason ?? null) : null,
-      cappedAt: training.cappedAt?.toISOString() ?? null,
-      spentUsd,
-      capUsd: training.capUsd,
-      pool: pool.map(({ number, subject, status: taskStatus }) => ({
-        number,
-        subject,
-        status: taskStatus,
-      })),
-      activeVersion: target.activeVersion.number,
+        status === 'failed'
+          ? ((await this.tasks.get(training.id, actor.id)).failure?.reason ??
+            null)
+          : null,
+      spentUsd: spent.get(training.id)!,
       goal: training.goal,
-      attemptLimit: settings.trainingAttempts,
-      openAttempt:
-        training.attempts.find(
-          (attempt) =>
-            attempt.round === training.round && attempt.versionId === null,
-        )?.number ?? null,
-      base: versionTexts(base, base, skillRows, reader),
-      tasks: await Promise.all(
-        training.baseReplays.map(async (task) => ({
-          task: availablePast.includes(task.pastConversationId)
-            ? this.textOf(texts, task.pastConversationId)
-            : null,
-          replay: await replay(task.replayId),
-        })),
+      description: training.description,
+      agent:
+        agent === undefined
+          ? null
+          : {
+              id: agent.id,
+              name: agent.name,
+              description: agent.description,
+              deleted: !live,
+              content: contentOf(agent),
+            },
+      activeVersion: live ? agent.version : null,
+      versions: versions.map((version) => ({
+        number: version.number,
+        hypothesis: version.hypothesis,
+        texts: versionTexts(version, skillRows, reader),
+        canActivate:
+          live && checked.has(version.id) && agent.versionId !== version.id,
+        activatedAt:
+          training.activations.findLast(
+            ({ versionId }) => versionId === version.id,
+          )?.activatedAt ?? null,
+      })),
+      checks: checkViews(
+        {
+          checks,
+          numbers: numbersOf(versions),
+          testRun: training.description !== null,
+        },
+        await this.taskTexts(checks, actor.id),
       ),
-      attempts: await Promise.all(
-        round.map(async ({ attempt, version }, index) => ({
-          number: attempt.number,
-          version: version.number,
-          hypothesis: version.hypothesis,
-          texts: versionTexts(version, base, skillRows, reader),
-          pairs: await Promise.all(
-            attempt.pairs.map(async (pair) => ({
-              base: pair.base,
-              attempt: pair.attempt,
-              replay: await replay(pair.replayId),
-              solved: pairSolved(pair, attempt.outcome),
-            })),
-          ),
-          outcome: attempt.outcome,
-          standing: standings[index] ?? null,
-          canActivate:
-            baseActive &&
-            activatableAttempt({
-              status,
-              round: training.round,
-              attempts: training.attempts,
-              versionId: version.id,
-            }) !== undefined,
-          activatedAt: attempt.activatedAt,
-        })),
-      ),
-      payback,
-      roundEnd,
+      canDelete: training.description !== null && status !== 'running' && live,
     };
   }
 
   /**
-   * POST /api/library/:id/training/:trainingId/activate, by the starter only: the checks before the
-   * transaction, then the transaction of `activateFor` with the base version expected and the time in the attempt's
-   * record.
+   * POST /api/trainings/:trainingId/activate and the trainer's `activate_version`, for the training's starter: 404
+   * TRAINING_NOT_FOUND, RECORD_NOT_FOUND, 403 TRAINING_FORBIDDEN, 409 TRAINING_NOT_ACTIVATABLE — no check of the
+   * training checked the version, or it is active already —, TRAINING_SKILL_UNAVAILABLE. One transaction: the
+   * version's skills, the agent's active version, the training's record of it and the audit.
    */
   async activate(
-    actor: AuthUser,
-    recordId: string,
+    actor: TrainingActor,
     trainingId: string,
     number: number,
   ): Promise<TrainingActivated> {
-    const target = await this.allowedTarget(actor, recordId);
+    const { training } = await this.ownTraining(actor.id, trainingId);
+    if (training.agentId === null) throw httpError('RECORD_NOT_FOUND');
 
-    const { training, root, ownerId } = await this.trainingOf(
-      target,
-      trainingId,
-    );
+    const target = await this.allowedTarget(actor, training.agentId);
+    const checks = await this.checks.ofTrainings([training.id]);
 
-    // Only the starter has read the attempts.
-    if (ownerId !== actor.id) throw httpError('TRAINING_FORBIDDEN');
-
-    const fields = { trainingId, round: training.round, version: number };
-
-    const [versions, base] = await Promise.all([
-      this.agents.trainingVersions(training.id),
-      this.agents.findVersion(training.baseVersionId),
+    const versions = await this.agents.findVersions([
+      ...checkedVersionIds(checks.map(({ check }) => check)),
     ]);
 
-    if (base === undefined) {
-      throw new Error(`Base version of training ${training.id} is missing`);
-    }
-
     const version = versions.find((candidate) => candidate.number === number);
-
-    const attempt =
-      version &&
-      activatableAttempt({
-        status: trainingStatus(TaskStatusSchema.parse(root.status)),
-        round: training.round,
-        attempts: training.attempts,
-        versionId: version.id,
-      });
-
-    // 409 TRAINING_NOT_ACTIVATABLE while it runs, for no assessed attempt of the round or once one is on.
-    if (version === undefined || attempt === undefined) {
+    if (version === undefined || version.id === target.activeVersion.id) {
       throw httpError('TRAINING_NOT_ACTIVATABLE');
     }
 
-    const activated = await this.activateFor(actor, target, {
-      trainingId: training.id,
-      version,
-      expectedNumber: base.number,
-      mark: () =>
-        this.trainings.update(training.id, {
-          attempts: training.attempts.map((each) =>
-            each === attempt
-              ? { ...attempt, activatedAt: new Date().toISOString() }
-              : each,
-          ),
-        }),
-    });
-
-    this.logger.info('training attempt activated', {
-      ...fields,
-      attempt: attempt.number,
-      outcome: 'ok',
-    });
-
-    return activated;
-  }
-
-  /**
-   * The activation of a training's attempt or a test run's version by its starter after the caller's checks: one
-   * transaction — the version's skill pairs
-   * (`activateSkills`), the agent's pointer guarded by the expected active version — `stale` rolls back (409
-   * TRAINING_BASE_CHANGED) —, then the caller's mark of the activation and the audit.
-   */
-  async activateFor(
-    actor: TrainingActor,
-    target: TrainingTarget,
-    change: {
-      readonly trainingId: string;
-      readonly version: AgentVersionRow;
-      readonly expectedNumber: number;
-      readonly mark: () => Promise<void>;
-    },
-  ): Promise<TrainingActivated> {
-    const { trainingId, version, expectedNumber } = change;
     return this.db.transaction(async () => {
-      await this.activateSkills(actor, target, trainingId, version);
+      await this.activateSkills(actor, target, training.id, version);
 
       const outcome = await this.agents.activateVersion({
         agentId: target.agentId,
         versionId: version.id,
-        expectedNumber,
+        expectedNumber: target.activeVersion.number,
         name: target.name,
         description: target.description,
       });
 
-      if (outcome === 'stale') throw httpError('TRAINING_BASE_CHANGED');
+      // Another version was made active since the read above.
+      if (outcome === 'stale') throw httpError('TRAINING_NOT_ACTIVATABLE');
       if (outcome === 'name_taken') {
         throw new Error(
-          `Activation of training ${trainingId} found the agent's own name taken`,
+          `Activation of training ${training.id} found the agent's own name taken`,
         );
       }
 
-      await change.mark();
+      await this.trainings.update(training.id, {
+        activations: [
+          ...training.activations,
+          { versionId: version.id, activatedAt: new Date().toISOString() },
+        ],
+      });
 
       await this.auditLog.record({
         kind: 'training_activate',
         actor: actor.id,
         objectType: AUDIT_OBJECT_TYPE,
         objectId: target.agentId,
-        before: { version: expectedNumber },
-        after: { version: version.number, trainingId },
+        before: { version: target.activeVersion.number },
+        after: { version: version.number, trainingId: training.id },
         outcome: 'ok',
       });
 
@@ -453,9 +295,8 @@ export class TrainingService {
   }
 
   /**
-   * Inside the activation's transaction, each skill pair of the version in order (`pinActivation`): a draft this
-   * training wrote is switched on at its pinned version, any other record must be one the starter may attach to
-   * this agent. The first pair that fails is 409 TRAINING_SKILL_UNAVAILABLE with the skill's name.
+   * Inside the activation's transaction, each skill pair of the version in order (`pinActivation`): a draft a training of
+   * the starter wrote is switched on at its pinned version, any other record must be one he may attach to this agent. The first pair that fails is 409 TRAINING_SKILL_UNAVAILABLE with the skill's name.
    */
   private async activateSkills(
     actor: TrainingActor,
@@ -484,8 +325,9 @@ export class TrainingService {
       }
 
       const decision = pinActivation({
-        trainingId,
+        starterId: actor.id,
         skill: {
+          ownerId: row.ownerId,
           trainingId: row.trainingId,
           draft: row.activeVersionId === null,
         },
@@ -533,117 +375,82 @@ export class TrainingService {
   }
 
   /**
-   * The `training` field of a view of `agentId`, a trainer or an agent below it (`trainingOf`), with the row's agent
-   * read, deleted ones too; `null` without a training row.
+   * The `training` field of a view of `agentId` — a trainer, an agent below it or the chat that started it: the
+   * training with its checks and its agent, a deleted one by its name only; `null` without a training.
    */
   async conversationTraining(
     row: TrainingRow | undefined,
     view: {
       readonly agentId: string;
-      readonly run: TestRunSummary | null;
       readonly closedReason: TrainerClosedReason | null;
     },
   ): Promise<ConversationTraining> {
-    return trainingOf(
-      row,
-      view.agentId,
-      row?.agentId == null ? undefined : await this.agents.findAny(row.agentId),
-      view.run,
-      view.closedReason,
-    );
-  }
+    if (row === undefined) return null;
 
-  /**
-   * The summary of a test run's row in its trainer's view from the row, the trainer's status, the pool, the versions
-   * and
-   * the selection of the trainer's history (`entries`).
-   */
-  async runSummary(
-    row: TrainingRow,
-    entries: readonly HistoryEntry[],
-  ): Promise<TestRunSummary> {
-    const [status, pool, proposed, agent] = await Promise.all([
-      this.rootStatus(row.id),
-      this.sessionTasks.list(row.id),
-      this.agents.trainingVersions(row.id),
+    const [root, agent, checks] = await Promise.all([
+      this.rootRow(row.id),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
+      this.checks.ofTrainings([row.id]),
     ]);
 
-    return testRunSummary({
-      row,
-      status,
-      pool,
-      proposed: proposed.length,
-      agent,
-      entries,
-    });
+    const testRun = row.description !== null;
+    return {
+      agentId: agent?.deletedAt === null ? row.agentId : null,
+      trainingId: row.id,
+      isRoot: row.id === view.agentId,
+      testRun,
+      status: trainingStatus(root.status),
+      checks: checkSummaries({
+        checks,
+        numbers: numbersOf(await this.versionsOf(checks)),
+        testRun,
+      }),
+      closedReason: view.closedReason,
+      agentName: agent?.name ?? null,
+    };
   }
 
   /**
-   * Why the trainer's conversation of `row` takes no message or retry now, `null` when it takes one: the rule over
-   * the trainer's status and the agent's deletion; a test run's takes none.
+   * Why the trainer's conversation of `row` takes no message or retry, `null` when it takes one, finished or not: a
+   * test run's never does — the user answers its cards —, a training's does until its agent is deleted.
    */
   async closedReason(row: TrainingRow): Promise<TrainerClosedReason | null> {
-    return this.closedReasonAt(row, await this.rootStatus(row.id));
+    if (row.description !== null) return 'test_run';
+
+    const agent =
+      row.agentId === null ? undefined : await this.agents.findAny(row.agentId);
+
+    return agent === undefined || agent.deletedAt !== null
+      ? 'agent_deleted'
+      : null;
   }
 
   /**
-   * The check of a message or a retry to a trainer's conversation before anything is written (trainer-continue
-   * 3): 409 TRAINER_NOT_ACCEPTING with the closing reason; a delivery that
-   * revives a finished root passes the start's checks with the starter's current rights — 403 TRAINING_FORBIDDEN,
-   * 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TEST_RUN_RUNNING —, and a message that revives opens a new spend window:
-   * the tree's spend now plus the settings' cap, with the cap mark cleared. It writes in the caller's transaction, so
-   * the window commits with the message. A message to a waiting root whose tree spent its cap opens a window too; a
-   * retry, and a message to a root still within its cap, leave the cap as it is.
+   * The check of a message or a retry to a trainer's conversation before anything is written: 409 TRAINER_NOT_ACCEPTING
+   * with the closing reason; one that revives a finished trainer passes the start's checks with the starter's current
+   * rights — 403 TRAINING_FORBIDDEN, 409 SELF_LEARNING_OFF, TRAINING_RUNNING, TEST_RUN_RUNNING.
    */
-  async admit(
-    row: TrainingRow,
-    ownerId: string,
-    delivery: TrainerDelivery,
-  ): Promise<void> {
-    const rootStatus = await this.rootStatus(row.id);
-
-    const fields = {
-      trainingId: row.id,
-      agentId: row.agentId,
-      ownerId,
-      delivery,
-    };
-
-    const reason = await this.closedReasonAt(row, rootStatus);
+  async admit(row: TrainingRow, ownerId: string): Promise<void> {
+    const fields = { trainingId: row.id, agentId: row.agentId, ownerId };
+    const reason = await this.closedReason(row);
     if (reason !== null) {
       this.logger.info('trainer delivery refused', { ...fields, reason });
       throw httpError('TRAINER_NOT_ACCEPTING', reason);
     }
 
-    const unfinished = trainingStatus(rootStatus) === 'running';
-    if (!unfinished) {
-      try {
-        await this.revivalChecks(row, ownerId);
-      } catch (error) {
-        this.logger.info('trainer revival refused', {
-          ...fields,
-          reason: errorCodeOf(error),
-        });
+    const { status } = await this.rootRow(row.id);
+    if (trainingStatus(status) === 'running') return;
 
-        throw error;
-      }
+    try {
+      await this.revivalChecks(row, ownerId);
+    } catch (error) {
+      this.logger.info('trainer revival refused', {
+        ...fields,
+        reason: errorCodeOf(error),
+      });
+
+      throw error;
     }
-    if (delivery === 'retry') return;
-
-    const spentUsd = Number(await this.modelCalls.sumTree(row.id));
-    // The call that crossed the cap may have finished and left the root waiting: without a new window the message
-    // would be refused at its model call and get no answer.
-    if (unfinished && !(rootStatus === 'waiting' && spentUsd >= row.capUsd)) {
-      return;
-    }
-
-    const { trainingCapUsd } = await this.selfLearningSettings();
-
-    await openSpendWindow(
-      { trainingRows: this.trainings, logger: this.logger },
-      { trainingId: row.id, ownerId, spentUsd, trainingCapUsd },
-    );
   }
 
   /** The user as a training actor, with the rights read now: a revival's or a trainer tool's starter. */
@@ -710,25 +517,6 @@ export class TrainingService {
     };
   }
 
-  /** The closing reason of `row` with its trainer's status read. */
-  private async closedReasonAt(
-    row: TrainingRow,
-    rootStatus: TaskStatus,
-  ): Promise<TrainerClosedReason | null> {
-    const agent =
-      row.agentId === null ? undefined : await this.agents.findAny(row.agentId);
-
-    return trainerClosedReason({
-      testRun: row.description !== null,
-      rootStatus,
-      agentDeleted: agent !== undefined && agent.deletedAt !== null,
-    });
-  }
-
-  private async rootStatus(trainingId: string): Promise<TaskStatus> {
-    return TaskStatusSchema.parse((await this.rootRow(trainingId)).status);
-  }
-
   /** The agent for the actor, when the rule lets them train it; 404 RECORD_NOT_FOUND, 403 TRAINING_FORBIDDEN. */
   private async allowedTarget(
     actor: TrainingActor,
@@ -741,45 +529,63 @@ export class TrainingService {
   }
 
   /**
-   * The training of this agent with its root task; another agent's, a test run, a missing one or a deleted
-   * tree — 404 TRAINING_NOT_FOUND.
+   * The training `starterId` started, with its trainer's task; another's, a missing one, one in a deleted conversation
+   * or in a project he does not see — 404 TRAINING_NOT_FOUND.
    */
-  private async trainingOf(
-    target: TrainingTarget,
+  private async ownTraining(
+    starterId: string,
     trainingId: string,
-  ): Promise<{
-    training: AgentTrainingRow;
-    root: RuntimeTaskRow;
-    ownerId: string;
-  }> {
-    const [training, root] = isUuid(trainingId)
-      ? await Promise.all([
-          this.trainings.find(trainingId),
-          this.taskRows.find(trainingId),
-        ])
-      : [];
+  ): Promise<{ training: TrainingRow; task: RuntimeTaskRow }> {
+    const training = isUuid(trainingId)
+      ? await this.trainings.find(trainingId)
+      : undefined;
 
+    if (training === undefined) throw httpError('TRAINING_NOT_FOUND');
+
+    const task = await this.rootRow(training.id);
     if (
-      training === undefined ||
-      training.description !== null ||
-      training.baseVersionId === null ||
-      training.agentId !== target.agentId ||
-      root === undefined ||
-      root.deletedAt !== null ||
-      root.ownerId === null
+      task.ownerId !== starterId ||
+      (await this.conversations.root(task.rootId, starterId)) === undefined
     ) {
       throw httpError('TRAINING_NOT_FOUND');
     }
 
-    return {
-      training: {
-        ...training,
-        agentId: target.agentId,
-        baseVersionId: training.baseVersionId,
-      },
-      root,
-      ownerId: root.ownerId,
-    };
+    return { training, task };
+  }
+
+  /** The versions in the checks. */
+  private versionsOf(
+    checks: readonly StartedCheckRow[],
+  ): Promise<AgentVersionRow[]> {
+    return this.agents.findVersions([
+      ...new Set(checks.flatMap(({ check }) => checkVersionIds(check))),
+    ]);
+  }
+
+  /** What each task of the checks asks; `null` for a past task deleted or in a project the reader does not see. */
+  private async taskTexts(
+    checks: readonly StartedCheckRow[],
+    readerId: string,
+  ): Promise<(task: CheckTask) => string | null> {
+    const past = checks.flatMap(({ check }) =>
+      check.tasks.flatMap((task) => task.pastConversationId ?? []),
+    );
+
+    const rows = await this.messages.taskTexts(
+      await this.trainings.availablePastTasks([...new Set(past)], readerId),
+    );
+
+    const texts = new Map(
+      rows.map(({ conversationId, text }) => [
+        conversationId,
+        taskQuestion(text),
+      ]),
+    );
+
+    return ({ pastConversationId, text }) =>
+      pastConversationId === null
+        ? text
+        : (texts.get(pastConversationId) ?? null);
   }
 
   private async runningOf(
@@ -791,7 +597,6 @@ export class TrainingService {
       id: training.id,
       startedAt: root.createdAt.toISOString(),
       spentUsd: Number(await this.modelCalls.sumTree(training.id)),
-      capUsd: training.capUsd,
       startedByMe: root.ownerId === actorId,
     };
   }
@@ -801,32 +606,17 @@ export class TrainingService {
     training: TrainingRow,
     actorId: string,
   ): Promise<TrainingState['lastFinished']> {
-    const [root, versions, spent] = await Promise.all([
-      this.rootRow(training.id),
-      this.agents.trainingVersions(training.id),
-      this.modelCalls.sumTree(training.id),
-    ]);
-
+    const root = await this.rootRow(training.id);
     if (root.ownerId !== actorId) return null;
 
-    const status = trainingStatus(TaskStatusSchema.parse(root.status));
     if (root.finishedAt === null) {
       throw new Error(`Finished training ${training.id} has no end time`);
     }
 
-    const { trainingRound } = roundStandings({
-      training,
-      round: training.round,
-      versions,
-      status,
-      spentUsd: Number(spent),
-    });
-
     return {
       id: training.id,
       finishedAt: root.finishedAt.toISOString(),
-      status,
-      recommended: (trainingRound?.recommended.length ?? 0) > 0,
+      status: trainingStatus(root.status),
     };
   }
 
@@ -839,20 +629,39 @@ export class TrainingService {
 
     return root;
   }
+}
 
-  private textOf(
-    texts: readonly { conversationId: string; text: string }[],
-    conversationId: string,
-  ): string {
-    const found = texts.find((text) => text.conversationId === conversationId);
-    if (found === undefined) {
-      throw new Error(`Past task ${conversationId} has no task entry`);
-    }
+const numbersOf = (
+  versions: readonly AgentVersionRow[],
+): ReadonlyMap<string, number> =>
+  new Map(versions.map(({ id, number }) => [id, number]));
 
-    return taskQuestion(found.text);
-  }
+const contentOf = ({ content }: { readonly content: unknown }) =>
+  DeepAgentContentSchema.parse(content);
 
-  private async selfLearningSettings() {
-    return (await this.settings.read('self_learning_settings')).value;
-  }
+/**
+ * The model, servers, prompts, scripts and procedures of a version, side by side with another on the result screen, and
+ * its skills from the read versions of its pairs.
+ */
+function versionTexts(
+  version: AgentVersionRow,
+  skillRows: readonly AgentVersionRow[],
+  reader: TrainingReader,
+): TrainingView['versions'][number]['texts'] {
+  const content = contentOf(version);
+  const { model, servers, prompt, subagents, scripts, procedures } = content;
+  return {
+    model,
+    servers,
+    prompt,
+    subagents: subagents.map((subagent) => ({
+      name: subagent.name,
+      prompt: subagent.prompt,
+      model: subagent.model,
+      servers: subagent.servers,
+    })),
+    scripts,
+    procedures,
+    skills: versionSkills(content, skillRows, reader),
+  };
 }

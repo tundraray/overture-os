@@ -26,7 +26,7 @@ import { NightlyReviewService } from './nightly-review.service';
 import { SelfLearningSettingsService } from './self-learning-settings.service';
 
 /**
- * The self-learning settings for an administrator: the size of the memory index, the bounds of a training, the
+ * The self-learning settings for an administrator: the size of the memory index, the
  * nightly review switch and the vector store of memory search, with the start of the last nightly review. The body
  * is checked by the contract schema (400 VALIDATION_FAILED, nothing changes); the group's service reads and saves.
  */

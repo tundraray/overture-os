@@ -10,7 +10,6 @@ import {
   MessageContextSchema,
   sentMessageFields,
   toolResultFields,
-  TrainingRoundSchema,
   type FileSummary,
   type HistoryEntryKind,
   type Mention,
@@ -302,8 +301,6 @@ export const HistoryContentSchemas = {
     text: z.string(),
     /** The final subagent whose completed report the notice asks for, when its absence is the reason. */
     missingReport: z.string().min(1).optional(),
-    /** The outcome of a training round; `null` — nothing to improve. */
-    trainingRound: TrainingRoundSchema.nullable().optional(),
     /** The chat goes on from the cut-off answer right before this notice; absent for other notices. */
     goesOn: z.literal(true).optional(),
     /** What a conversation the assistant follows told it; absent for other notices. */

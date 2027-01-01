@@ -14,19 +14,19 @@ import {
   type ToolRefusal,
   type ToolRegistry,
 } from '../../../tools';
-import { trainingBase } from '../training-reads';
+import { trainedAgent } from '../training-reads';
 
 import type { TrainerToolsDeps } from './trainer-tools';
 
 const DESCRIPTION = [
   'Run a draft script once, as the member that would own it — the trained agent itself (owner null) or one of its',
-  "subagents by name — with that member's servers in the base version and the same limits as a saved script.",
+  "subagents by name — with that member's servers in the active version and the same limits as a saved script.",
   'Reads are sent; a changing call is recorded and not sent, and the result names the recorded tools.',
 ].join(' ');
 
 /**
  * `try_script`, the trainer's trial run of a draft script: the one code
- * run of `run_code` and the saved scripts, as the trainer with the servers of the script's owner in the base
+ * run of `run_code` and the saved scripts, as the trainer with the servers of the script's owner in the active
  * version — the trainer's own session does not have them. In a training tree nobody is asked: a `write` run's
  * list comes from `review` over those servers, and its changing calls end `recorded`.
  */
@@ -36,20 +36,20 @@ export function createTryScriptTool(
     readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>;
   },
 ): OutsideAgentTool<TryScriptArgs> {
-  /** The servers of the script's owner in the base version, or the refusal: no agent yet or no such subagent. */
+  /** The servers of the script's owner in the active version, or the refusal: no agent yet or no such subagent. */
   async function ownerServers(
     caller: ToolCaller,
     owner: string | null,
   ): Promise<readonly string[] | ToolRefusal> {
-    const base = await trainingBase(deps, caller);
-    if ('kind' in base) return base;
+    const trained = await trainedAgent(deps, caller);
+    if ('kind' in trained) return trained;
 
-    const { content } = base;
+    const { content } = trained;
     if (owner === null) return content.servers;
 
     return (
       content.subagents.find((subagent) => subagent.name === owner)?.servers ??
-      refused(`The base version has no subagent ${owner}.`)
+      refused(`The active version has no subagent ${owner}.`)
     );
   }
 

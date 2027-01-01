@@ -142,8 +142,6 @@ export async function runCliStep(
       await entriesOf(agent, {
         taskId: ctx.taskId,
         ownerId: ctx.ownerId,
-        type: ctx.type,
-        input: ctx.input,
         messages: ctx.messages,
       }),
     );

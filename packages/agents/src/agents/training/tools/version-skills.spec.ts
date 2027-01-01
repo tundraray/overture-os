@@ -23,6 +23,7 @@ function row(
     ownerId: 'owner',
     pluginId: null,
     activeVersionId: 'active',
+    baseVersionId: null,
     hypothesis: null,
     trainingId: null,
     recordTrainingId: null,
@@ -82,7 +83,7 @@ describe('versionSkills', () => {
     });
 
     expect(
-      versionSkills(content, null, [skillRow], {
+      versionSkills(content, [skillRow], {
         trainingId: 'training',
         ownerId: 'owner',
         headers,

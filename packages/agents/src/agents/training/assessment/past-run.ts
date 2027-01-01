@@ -113,6 +113,29 @@ export function answerOf(task: {
     : (task.failure?.message ?? null);
 }
 
+/**
+ * What a finished run answered: its report document — the newest marked report since its start — or else its short
+ * answer or its error; `null` when it has none.
+ */
+export async function runAnswer(
+  deps: {
+    readonly documentRows: Pick<
+      DocumentsRepository,
+      'latestReport' | 'findInNotepad'
+    >;
+  },
+  run: Task,
+): Promise<string | null> {
+  const report = await deps.documentRows.latestReport(run.taskId);
+
+  const document =
+    report === undefined
+      ? undefined
+      : await deps.documentRows.findInNotepad({ runId: run.taskId }, report.id);
+
+  return document?.text ?? answerOf(run);
+}
+
 /** The arguments of a call that is not hidden: a rejected one keeps only its scope. */
 function uncheckedArgs<T>(args: T, rejected: boolean) {
   return rejected ? { scope: 'agent' } : args;
@@ -191,18 +214,8 @@ export async function pastRunTree(
   return { conversation, row, task, tree };
 }
 
-/** A run and the runs under it, each with its name, its tool calls and the reports of its subagents. */
-export async function runsOf(
-  deps: Pick<PastRunDeps, 'conversationRows' | 'history' | 'tasks'>,
-  runId: string,
-  rootId: string,
-  ownerId: string,
-) {
-  return runsIn(deps, await deps.tasks.listTree(rootId, ownerId), runId);
-}
-
-/** A run and the runs under it in a tree already read, each with its name, its tool calls and its subagents' reports. */
-async function runsIn(
+/** A run and the runs under it in their task tree, each with its name, its tool calls and its subagents' reports. */
+export async function runsIn(
   deps: Pick<PastRunDeps, 'conversationRows' | 'history'>,
   tree: readonly Task[],
   runId: string,

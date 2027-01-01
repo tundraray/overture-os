@@ -213,8 +213,9 @@ export const RecordToolSchema = z.enum([
   'stop_agent',
 ]);
 
-/** The names of the two start tools, as the API registers them and the web recognises them in a feed. */
+/** The names of the start tools and of the stop, as the API registers them and the web recognises them in a feed. */
 export const START_AGENT_TOOL = RecordToolSchema.enum.start_agent;
+export const STOP_AGENT_TOOL = RecordToolSchema.enum.stop_agent;
 export const START_DEEP_AGENT_TOOL = 'start_deep_agent';
 /** The tool a deep agent assigns work to its subagents with. */
 export const TASK_TOOL = 'task';

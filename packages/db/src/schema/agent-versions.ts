@@ -33,17 +33,23 @@ export const agentVersions = app.table(
     authorId: uuid('author_id').references(() => identityUsers.id, {
       onDelete: 'set null',
     }),
-    /** The training or test run that proposed it; a test run proposes one version per fix round. */
+    /** The training that proposed it. */
     trainingId: uuid('training_id').references(
       (): AnyPgColumn => trainings.id,
       { onDelete: 'set null' },
     ),
-    /** Why its training or test run proposed it; null for other versions. */
+    /** The version a training built it on; null for other versions. */
+    baseVersionId: uuid('base_version_id').references(
+      (): AnyPgColumn => agentVersions.id,
+      { onDelete: 'set null' },
+    ),
+    /** Why its training proposed it; null for other versions. */
     hypothesis: externalJsonb('hypothesis').$type<Hypothesis>(),
     createdAt: createdAt(),
   },
   (t) => [
     index('agent_versions_training_idx').on(t.trainingId),
+    index('agent_versions_base_version_idx').on(t.baseVersionId),
     unique('agent_versions_agent_number_key').on(t.agentId, t.number),
     /** The target of the agent's pointer, so it names only its own version. */
     unique('agent_versions_agent_id_key').on(t.agentId, t.id),

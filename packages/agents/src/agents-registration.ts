@@ -50,7 +50,7 @@ import { CallRecords, CodeRunTask, ScriptChanges, ToolRegistry } from './tools';
 
 /**
  * Registers the package in the runtime (plan Notes 8): the agents (`ChatAgent`, `Agent`, `DeepAgent`, `Trainer`,
- * `CliAgent`)
+ * `VersionCheck`, `CliAgent`)
  * as the task handlers of `AGENT_TASK_TYPES` — each step runs on an agent `AgentFactory` builds for it — and the
  * partial
  * answer as the interrupt hook and as a task end hook that acts only on a `stopped` end,

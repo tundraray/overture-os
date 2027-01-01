@@ -5,7 +5,7 @@ export const en = {
   training: {
     title: (agent: string) => `Training "${agent}"`,
     firstMessage: (agent: string, version: number, goal: string | null) =>
-      `Train the agent "${agent}": the base is its version ${version}.${goal === null ? '' : ` The user's goal: ${goal}`}\nFollow your task list.`,
+      `Train the agent "${agent}": its active version is ${version}.${goal === null ? '' : ` The user's goal: ${goal}`}`,
   },
   /** Push notifications; they repeat the web's texts, a change there changes these too. */
   push: {

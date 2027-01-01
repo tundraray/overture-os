@@ -1,4 +1,5 @@
 import {
+  CriterionAnswerSchema,
   QualityDimensionSchema,
   type Assessment,
   type QualityDimension,
@@ -8,6 +9,7 @@ import type { Task } from '@overture-os/runtime';
 
 import { reportOf } from '../../../session';
 import { jsonObjectOf } from '../../../shared';
+import { failureTextOf } from '../../../tools';
 
 const DIMENSIONS = QualityDimensionSchema.options;
 
@@ -18,74 +20,50 @@ const NOT_APPLICABLE = 'n/a';
 
 const NO_CRITICAL = 'none';
 
-const NO_RESULT_TEXT = 'No result: the run failed or ended without an answer.';
-
 const NO_VALID_ANSWER = 'The judge gave no valid answer.';
 
-/** The answer fields of one shown run, each name after `prefix`. */
-function runFields(prefix: string, run: string) {
-  return [
+/** What the judge says of one criterion. */
+type CriterionResult = Extract<
+  Assessment,
+  { kind: 'assessed' }
+>['criteria'][number];
+
+const { not_met: notMet, unverifiable } = CriterionAnswerSchema.enum;
+
+const criterionField = (answer: number, criterion: number): string =>
+  `answer_${answer}_criterion_${criterion}`;
+
+const dimensionField = (answer: number, dimension: QualityDimension): string =>
+  `answer_${answer}_${dimension}`;
+
+const criticalField = (answer: number): string => `answer_${answer}_critical`;
+
+const upTo = (count: number): number[] =>
+  Array.from({ length: count }, (_, index) => index + 1);
+
+/** The fields a judge answers with on `answers` shown answers to a task of `criteria` criteria. */
+export function judgeFields(answers: number, criteria: number) {
+  return upTo(answers).flatMap((answer) => [
+    ...upTo(criteria).map((criterion) => ({
+      name: criterionField(answer, criterion),
+      description: `Whether answer ${answer} meets criterion ${criterion}: "met", "not_met" or "unverifiable", a colon and the reason in one sentence`,
+    })),
     ...DIMENSIONS.map((dimension) => ({
-      name: `${prefix}${dimension}`,
-      description: `The score of ${run} for ${dimension}: "0" to "4", or "n/a" when it does not apply to the task`,
+      name: dimensionField(answer, dimension),
+      description: `The score of answer ${answer} for ${dimension}: "0" to "4", or "${NOT_APPLICABLE}" when it does not apply to the task`,
     })),
     {
-      name: `${prefix}critical`,
-      description: `The critical errors of ${run}, or "none"`,
+      name: criticalField(answer),
+      description: `The critical errors of answer ${answer} the criteria do not name, or "${NO_CRITICAL}"`,
     },
-    {
-      name: `${prefix}assessable`,
-      description: `"yes", or "no" when what you see is not enough to assess ${run}`,
-    },
-    {
-      name: `${prefix}reason`,
-      description: `Why, about ${run}, in at most two sentences`,
-    },
-  ];
+  ]);
 }
 
-/** The fields of the judge's answer on one shown run. */
-export const ONE_ANSWER_FIELDS = runFields('', 'the run');
-
-const FIRST = 'first_';
-const SECOND = 'second_';
-
-/** The fields of the judge's answer on two shown runs: each run's fields after `first_` and `second_`. */
-export const TWO_ANSWER_FIELDS = [
-  ...runFields(FIRST, 'run 1'),
-  ...runFields(SECOND, 'run 2'),
-];
-
-/** A finished judge as the rules read it. */
-export type JudgeEnd =
-  | { readonly completed: true; readonly report: string }
-  /** `failure` — why it ended without an answer. */
-  | { readonly completed: false; readonly failure: string };
-
-/** The assessment of an answer of a run that ended without one: it is judged by no judge. */
-export const NO_RESULT: Assessment = { kind: 'no_result' };
-
-/** A finished judge's task as the rules read it. */
-export function judgeEndOf(judge: Task): JudgeEnd {
-  if (judge.status === 'completed') {
-    return { completed: true, report: reportOf(judge.result) };
-  }
-
-  return {
-    completed: false,
-    failure:
-      judge.failure == null
-        ? NO_VALID_ANSWER
-        : `The judge ended ${judge.status}: ${judge.failure.message}.`,
-  };
-}
-
-/** One run's fields as the judge gave them. */
-interface RunMarks {
-  readonly scores: Partial<Record<QualityDimension, number | 'n/a'>>;
-  readonly critical: string[];
-  readonly assessable: boolean;
-  readonly reason: string;
+/** Why a finished task has no report, in words. */
+export function endedWithout(subject: string, task: Task): string {
+  return task.failure === null
+    ? `${subject} ended ${task.status} without an answer.`
+    : `${subject} ended ${task.status}: ${failureTextOf(task.failure.message)}`;
 }
 
 /** The judge's answer as one object of string fields, or `null` when it is not one. */
@@ -101,183 +79,87 @@ function fieldsOf(report: string): Record<string, string> | null {
     : null;
 }
 
-function marksOf(
-  fields: Record<string, string>,
-  prefix: string,
-): RunMarks | null {
-  const scores: RunMarks['scores'] = {};
-
-  for (const dimension of DIMENSIONS) {
-    const value = fields[`${prefix}${dimension}`];
-    if (value === NOT_APPLICABLE) {
-      scores[dimension] = NOT_APPLICABLE;
-    } else if (value !== undefined && /^[0-4]$/.test(value)) {
-      scores[dimension] = Number(value);
-    } else {
-      return null;
-    }
-  }
-
-  const critical = fields[`${prefix}critical`];
-  const assessable = fields[`${prefix}assessable`];
-  const reason = fields[`${prefix}reason`];
-  if (
-    critical === undefined ||
-    critical === '' ||
-    (assessable !== 'yes' && assessable !== 'no') ||
-    reason === undefined ||
-    reason === ''
-  ) {
-    return null;
-  }
-
-  return {
-    scores,
-    critical: critical.toLowerCase() === NO_CRITICAL ? [] : [critical],
-    assessable: assessable === 'yes',
-    reason: reason.slice(0, REASON_MAX_CHARS),
-  };
+/** The criterion's word and reason; `null` — not of the form the field asks for. */
+function criterionOf(value: string | undefined): CriterionResult | null {
+  const [, word, reason] = /^(\w+)\s*:\s*(.*\S)/s.exec(value ?? '') ?? [];
+  const answer = CriterionAnswerSchema.safeParse(word);
+  return answer.success && reason !== undefined
+    ? { answer: answer.data, reason: reason.slice(0, REASON_MAX_CHARS) }
+    : null;
 }
 
-/** An answer's assessment from its marks, counting only the dimensions in `counted`. */
-function assessmentOf(
-  marks: RunMarks,
-  counted: readonly QualityDimension[],
-): Assessment {
-  if (!marks.assessable) {
-    return {
-      kind: 'not_assessed',
-      cause: 'insufficient_data',
-      reason: marks.reason,
-    };
+/** The assessment of the shown answer number `answer`; `null` — a field is missing or says something else. */
+function shownAnswer(
+  fields: Record<string, string>,
+  answer: number,
+  criteria: number,
+): Assessment | null {
+  const met = upTo(criteria).flatMap(
+    (criterion) => criterionOf(fields[criterionField(answer, criterion)]) ?? [],
+  );
+
+  const critical = fields[criticalField(answer)];
+  if (met.length < criteria || critical === undefined || critical === '') {
+    return null;
   }
 
   const scores: Partial<Record<QualityDimension, number>> = {};
 
-  for (const dimension of counted) {
-    const score = marks.scores[dimension];
-    if (typeof score === 'number') scores[dimension] = score;
-  }
+  for (const dimension of DIMENSIONS) {
+    const value = fields[dimensionField(answer, dimension)] ?? '';
+    if (value === NOT_APPLICABLE) continue;
+    if (!/^[0-4]$/.test(value)) return null;
 
-  const values = Object.values(scores);
-  // No dimension applies: nothing to assess the answer by.
-  if (values.length === 0) {
-    return {
-      kind: 'not_assessed',
-      cause: 'insufficient_data',
-      reason: marks.reason,
-    };
+    scores[dimension] = Number(value);
   }
 
   return {
     kind: 'assessed',
+    criteria: met,
+    critical: critical.toLowerCase() === NO_CRITICAL ? [] : [critical],
     scores,
-    critical: marks.critical,
-    quality: values.reduce((sum, score) => sum + score, 0) / values.length,
-    reason: marks.reason,
   };
-}
-
-function notAssessed(judge: JudgeEnd): Assessment {
-  return judge.completed
-    ? {
-        kind: 'not_assessed',
-        cause: 'no_valid_answer',
-        reason: NO_VALID_ANSWER,
-      }
-    : {
-        kind: 'not_assessed',
-        cause: 'judge_ended',
-        reason: judge.failure,
-      };
-}
-
-/** The assessment of the one answer a judge was shown; any end or answer off the form leaves it not assessed. */
-export function assessOne(judge: JudgeEnd): Assessment {
-  const fields = judge.completed ? fieldsOf(judge.report) : null;
-  const marks = fields === null ? null : marksOf(fields, '');
-  return marks === null ? notAssessed(judge) : assessmentOf(marks, DIMENSIONS);
 }
 
 /**
- * The assessments of a pair's two answers, mapped back to base and attempt by the order they were shown in. A
- * dimension marked "n/a" for either answer counts for neither.
+ * The assessments a finished judge gave to the `answers` it was shown, in the order shown. One field off the form or a
+ * judge that did not finish leaves all of them not assessed for one reason.
  */
-export function assessPair(
-  judge: JudgeEnd,
-  attemptFirst: boolean,
-): { base: Assessment; attempt: Assessment } {
-  const fields = judge.completed ? fieldsOf(judge.report) : null;
-  const first = fields === null ? null : marksOf(fields, FIRST);
-  const second = fields === null ? null : marksOf(fields, SECOND);
-  if (first === null || second === null) {
-    const none = notAssessed(judge);
-    return { base: none, attempt: none };
-  }
+export function assessmentsOf(
+  judge: Task,
+  answers: number,
+  criteria: number,
+): Assessment[] {
+  const completed = judge.status === 'completed';
+  const fields = completed ? fieldsOf(reportOf(judge.result)) : null;
 
-  const counted = DIMENSIONS.filter(
-    (dimension) =>
-      first.scores[dimension] !== NOT_APPLICABLE &&
-      second.scores[dimension] !== NOT_APPLICABLE,
-  );
+  const assessed =
+    fields === null
+      ? []
+      : upTo(answers).flatMap(
+          (answer) => shownAnswer(fields, answer, criteria) ?? [],
+        );
 
-  const [attempt, base] = attemptFirst ? [first, second] : [second, first];
-  return {
-    base: assessmentOf(base, counted),
-    attempt: assessmentOf(attempt, counted),
-  };
+  if (assessed.length === answers) return assessed;
+
+  const reason = completed ? NO_VALID_ANSWER : endedWithout('The judge', judge);
+  return upTo(answers).map(() => ({ kind: 'failed', reason }));
 }
 
-/** An assessment counted in quality: an assessed answer, or no result at quality 0 with its critical error. */
-export interface Counted {
-  readonly quality: number;
-  readonly critical: readonly string[];
-}
+/** A test's verdict from the assessment of its answer. */
+export function testVerdict(assessment: Assessment): TestVerdict {
+  if (assessment.kind === 'no_answer') return 'failed';
+  if (assessment.kind === 'failed') return 'unchecked';
 
-type Answered = Exclude<Assessment, { kind: 'not_assessed' }>;
-
-function countedAnswer(assessment: Answered): Counted {
-  return assessment.kind === 'assessed'
-    ? assessment
-    : { quality: 0, critical: [NO_RESULT_TEXT] };
-}
-
-/** What an assessment counts as; `null` — not assessed, so its pair counts for neither side. */
-export function countedOf(assessment: Assessment): Counted | null {
-  return assessment.kind === 'not_assessed' ? null : countedAnswer(assessment);
-}
-
-/** A test's verdict from its answer's assessment: passed with no critical error and quality at the threshold. */
-export function testVerdict(
-  assessment: Assessment,
-  threshold: number,
-): { verdict: TestVerdict; reason: string } {
-  if (assessment.kind === 'not_assessed') {
-    return {
-      verdict: 'unchecked',
-      reason:
-        assessment.cause === 'insufficient_data'
-          ? `Not enough data: ${assessment.reason}`
-          : assessment.reason,
-    };
+  const { criteria, critical } = assessment;
+  if (
+    critical.length > 0 ||
+    criteria.some((criterion) => criterion.answer === notMet)
+  ) {
+    return 'failed';
   }
 
-  const { quality, critical } = countedAnswer(assessment);
-  if (critical.length > 0) {
-    return {
-      verdict: 'failed',
-      reason: `Critical error: ${critical.join('; ')}`,
-    };
-  }
-  if (quality < threshold) {
-    return {
-      verdict: 'failed',
-      reason: `Quality ${quality.toFixed(2)} is below the threshold ${threshold}.`,
-    };
-  }
-
-  return {
-    verdict: 'passed',
-    reason: assessment.kind === 'assessed' ? assessment.reason : '',
-  };
+  return criteria.some((criterion) => criterion.answer === unverifiable)
+    ? 'unchecked'
+    : 'passed';
 }

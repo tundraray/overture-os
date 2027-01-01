@@ -5,7 +5,7 @@ export const ru: ApiTexts = {
   training: {
     title: (agent) => `Обучение «${agent}»`,
     firstMessage: (agent, version, goal) =>
-      `Обучи агента «${agent}»: база — его версия ${version}.${goal === null ? '' : ` Цель пользователя: ${goal}`}\nСледуй своему списку задач.`,
+      `Обучи агента «${agent}»: его активная версия — ${version}.${goal === null ? '' : ` Цель пользователя: ${goal}`}`,
   },
   push: {
     test: {

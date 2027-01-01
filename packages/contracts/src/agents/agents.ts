@@ -16,8 +16,10 @@ export const AGENT_TASK_TYPE = 'agent';
 export const CHAT_TASK_TYPE = 'chat';
 export const ASSISTANT_TASK_TYPE = 'assistant';
 export const DEEP_AGENT_TASK_TYPE = 'deep_agent';
-/** Task type of the trainer of one agent: a training's root, or the chat's sub-agent in a test run. */
+/** Task type of the trainer of one agent: a training's root, or the chat's sub-agent that creates a new agent. */
 export const TRAINER_TASK_TYPE = 'trainer';
+/** Task type of a check of a trainer: code that runs versions of the agent on tasks and has judges assess them. */
+export const TRAINING_CHECK_TASK_TYPE = 'training_check';
 /**
  * Task type of a nightly review root: one agent reviews its past runs with one user into his memory, on his
  * behalf.
@@ -33,6 +35,7 @@ export const AGENT_TASK_TYPES: readonly string[] = [
   ASSISTANT_TASK_TYPE,
   DEEP_AGENT_TASK_TYPE,
   TRAINER_TASK_TYPE,
+  TRAINING_CHECK_TASK_TYPE,
   MEMORY_REVIEW_TASK_TYPE,
   CLI_AGENT_TASK_TYPE,
 ];

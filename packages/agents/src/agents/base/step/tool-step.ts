@@ -1005,7 +1005,7 @@ export async function runToolStep(
     const { request } = card;
     let grant: ToolGrant | undefined;
     if (trainingUnasked) {
-      // In a training the card's content is the decision, written by no one; the intent goes alone (* place 1).
+      // In a training the card's content is the decision, written by no one; the intent goes alone.
       ctx.logger.info('confirmation skipped: a training', {
         callId: call.callId,
         tool: call.tool,
@@ -1124,7 +1124,7 @@ export async function runToolStep(
         continue;
       }
 
-      // A training asks the user nothing (place 1) but what the trainer of a test run asks him itself: its MCP
+      // A training asks the user nothing but what the trainer itself asks him: its MCP
       // call goes the usual way, and `callMcp` ends a changing one `recorded`. Only there is a card skipped; where
       // nobody attends outside a training the card is refused.
       const trainingUnasked =

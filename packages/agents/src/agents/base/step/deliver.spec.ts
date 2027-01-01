@@ -173,8 +173,6 @@ describe('the end of a background script is one notice', () => {
     const entries = await entriesOf(deps, {
       taskId: 'parent',
       ownerId: 'owner',
-      type: 'agent',
-      input: {},
       messages,
     });
 
@@ -271,41 +269,28 @@ const userEntry = {
   },
 };
 
-// Catches: a training's model reading the reports of the round's runs, a message of the user lost with them, and a
-// test run left without the results of its tests.
-describe('the reports of the runs under a trainer', () => {
+// Catches: a trainer left without the end of its check, or without the user's message sent during it.
+it('a trainer takes the report of its check and the message of the user', async () => {
   const deps = {
     sessions: {
       getMany: async (ids: readonly string[]) =>
         new Map(
-          ids.map((id) => [id, { description: 'run', startCallId: 'start' }]),
+          ids.map((id) => [id, { description: 'check', startCallId: 'start' }]),
         ),
     },
     messageRows: { toolCallCount: async () => 0 },
   } as unknown as Parameters<typeof entriesOf>[0];
 
-  it.each([
-    [
-      "a training's conversation takes the message of the user only",
-      {},
-      [userEntry],
-    ],
-    [
-      "a test run's conversation takes both",
-      { testRun: true },
-      [expect.objectContaining({ kind: 'child_report' }), userEntry],
-    ],
-  ])('%s', async (_name, input, expected) => {
-    const entries = await entriesOf(deps, {
-      taskId: 'trainer',
-      ownerId: 'owner',
-      type: 'trainer',
-      input,
-      messages: [report, sent],
-    });
-
-    expect(entries).toEqual(expected);
+  const entries = await entriesOf(deps, {
+    taskId: 'trainer',
+    ownerId: 'owner',
+    messages: [report, sent],
   });
+
+  expect(entries).toEqual([
+    expect.objectContaining({ kind: 'child_report' }),
+    userEntry,
+  ]);
 });
 
 // A failed or lost step wrote none of its messages: the end of the task keeps them, or the user's text is lost. A
@@ -352,7 +337,6 @@ describe('what the end of an agent writes into its history', () => {
           ),
       },
       messageRows: { toolCallCount: async () => 0 },
-      tasks: { get: async () => ({ type: 'chat', input: {} }) },
       history: {
         append: async (_taskId: string, entries: NewHistoryEntry[]) => {
           written.push(...entries);

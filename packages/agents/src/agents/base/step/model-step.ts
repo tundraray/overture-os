@@ -272,7 +272,7 @@ export async function runModelStep(
   const takenCallIds = await agent.messageRows.callIds(ctx.taskId);
 
   const result = await callUnlessAborted(ctx, () =>
-    agent.callModel({
+    agent.modelClient.call({
       ownerId: agentOwner(ctx),
       rootId: ctx.rootId,
       taskId: ctx.taskId,

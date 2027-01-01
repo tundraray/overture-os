@@ -107,6 +107,7 @@ export * from './files';
 // Training of a deep agent: one row per training, its id is the
 // training's conversation; the comparison list lives in the row.
 // ---------------------------------------------------------------------------------------------
+export * from './training-checks';
 export * from './trainings';
 
 // ---------------------------------------------------------------------------------------------
