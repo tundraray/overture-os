@@ -724,7 +724,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     const field = screen.getByRole('combobox', { name: 'Model' });
 
     await waitFor(() =>
-      expect(field).toHaveTextContent('Gemini 2.5 Flash · google'),
+      expect(field).toHaveTextContent('Gemini 2.5 Flash · Google'),
     );
 
     // Assert: the record's own model first, not choosable, with provider and reason; then the working model with its provider
@@ -732,12 +732,12 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
 
     expect(options.map((option) => option.textContent)).toEqual([
       'Gemini 2.5 Flashprovider off',
-      'Claude Haiku 4.5anthropic',
+      'Claude Haiku 4.5Anthropic',
     ]);
 
     expect(options.map((option) => option.getAttribute('aria-label'))).toEqual([
-      'Gemini 2.5 Flash, google, provider off',
-      'Claude Haiku 4.5, anthropic',
+      'Gemini 2.5 Flash, Google, provider off',
+      'Claude Haiku 4.5, Anthropic',
     ]);
 
     expect(options[0]).toHaveAttribute('aria-disabled', 'true');
@@ -769,7 +769,7 @@ describe('model-providers / web - integration (jsdom + MSW)', () => {
     expect(broken.panel).not.toHaveTextContent('Unsaved changes');
 
     expect(screen.getByRole('combobox', { name: 'Model' })).toHaveTextContent(
-      'Gemini 2.5 Flash · google',
+      'Gemini 2.5 Flash · Google',
     );
 
     broken.view.unmount();

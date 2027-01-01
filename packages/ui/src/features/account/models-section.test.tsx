@@ -94,21 +94,21 @@ describe('«Models and spending»', () => {
 
     // The name cell holds the provider Caption under the name.
     expect(cellsOf(haiku!)).toEqual([
-      'Haikuanthropic',
+      'HaikuAnthropic',
       '$3.10',
       'no limit',
       '—',
     ]);
 
     expect(cellsOf(opus!)).toEqual([
-      'Opusanthropic',
+      'OpusAnthropic',
       '$12.50',
       '$50',
       '$37.50',
     ]);
 
     expect(cellsOf(sonnet!)).toEqual([
-      'Sonnetanthropic',
+      'SonnetAnthropic',
       '$100.40',
       '$100',
       '$0.00Quota used up',

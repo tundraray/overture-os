@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { MyModel, ReasoningLevel } from '@overture-os/contracts';
 
-import { choiceFor, modelMenu } from './model-choice';
+import {
+  choiceFor,
+  modelMenu,
+  type MenuModel,
+  type MenuProvider,
+} from './model-choice';
 
 const row = (model: string, reasoning: boolean): MyModel => ({
   model,
@@ -56,20 +61,26 @@ const menuRow = (model: string, fields: Partial<MyModel> = {}): MyModel => ({
   ...fields,
 });
 
-/** The menu as names: an unavailable model as `name (reason)`. */
-function menuNames(models: MyModel[], current: string | null) {
-  const names = (rows: ReturnType<typeof modelMenu>['main']) =>
-    rows.map(({ model, reason }) =>
-      reason === null ? model.model : `${model.model} (${reason})`,
-    );
+/** An unavailable model as `id (reason)`. */
+const label = ({ model, reason }: MenuModel): string =>
+  reason === null ? model.model : `${model.model} (${reason})`;
 
-  const menu = modelMenu(models, current);
-  return { main: names(menu.main), others: names(menu.others) };
+const byTitle = (providers: MenuProvider[]): Record<string, string[]> =>
+  Object.fromEntries(
+    providers.map(({ title, models }) => [title, models.map(label)]),
+  );
+
+function menuNames(models: MyModel[], current: string | null) {
+  const { broken, recommended, providers } = modelMenu(models, current);
+  return {
+    broken: broken && label(broken),
+    recommended: recommended.map(label),
+    providers: byTitle(providers),
+  };
 }
 
-// main models on top by name, the rest in «More
-// models»; without main models everything is the list on top; a disabled model is gone unless it is the conversation's,
-// which stands first; a model without tool calling or with its quota used up cannot be chosen.
+// The main models on top, then every model by provider, working first and by name; a disabled model is gone unless it is
+// the conversation's own, which stands first; a model without tool calling or with its quota used up cannot be chosen.
 describe('modelMenu', () => {
   const sonnet = menuRow('anthropic/sonnet', { name: 'Sonnet', main: true });
   const haiku = menuRow('anthropic/haiku', { name: 'Haiku', main: true });
@@ -99,40 +110,47 @@ describe('modelMenu', () => {
 
   it.each<[string, MyModel[], string | null, ReturnType<typeof menuNames>]>([
     [
-      'main models on top by name, working first; the rest below',
+      'main models on top, working first; every model by provider',
       [sonnet, spent, gemini, haiku, noTools],
       null,
       {
-        main: [
+        broken: null,
+        recommended: [
           'anthropic/haiku',
           'anthropic/sonnet',
           'anthropic/spent (quota_exhausted)',
         ],
-        others: ['google/gemini', 'google/gemma (tools_not_supported)'],
+        providers: {
+          Anthropic: [
+            'anthropic/haiku',
+            'anthropic/sonnet',
+            'anthropic/spent (quota_exhausted)',
+          ],
+          Google: ['google/gemini', 'google/gemma (tools_not_supported)'],
+        },
       },
     ],
     [
-      'without main models every model is the list on top',
-      [gemini, noTools],
+      'only main models: no providers under them',
+      [sonnet, haiku, disabled],
       null,
       {
-        main: [],
-        others: ['google/gemini', 'google/gemma (tools_not_supported)'],
+        broken: null,
+        recommended: ['anthropic/haiku', 'anthropic/sonnet'],
+        providers: {},
       },
     ],
     [
-      'a disabled model is not in the menu, a disabled main one neither',
+      "the conversation's disabled model stands first and nowhere else",
       [sonnet, disabled, disabledMain, gemini],
-      'anthropic/sonnet',
-      { main: ['anthropic/sonnet'], others: ['google/gemini'] },
-    ],
-    [
-      "the conversation's disabled model stands first, even when it is not main",
-      [sonnet, disabled, gemini],
       'google/old',
       {
-        main: ['google/old (model_disabled)', 'anthropic/sonnet'],
-        others: ['google/gemini'],
+        broken: 'google/old (model_disabled)',
+        recommended: ['anthropic/sonnet'],
+        providers: {
+          Anthropic: ['anthropic/sonnet'],
+          Google: ['google/gemini'],
+        },
       },
     ],
   ])('%s', (_, models, current, expected) => {

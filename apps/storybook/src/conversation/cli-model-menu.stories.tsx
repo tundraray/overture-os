@@ -22,12 +22,12 @@ const meta = preview.meta({
     docs: {
       description: {
         component: [
-          'The model menu of a conversation with Codex or Claude Code. The program\'s own settings come first and are checked by default, then the models it reported, in one list: no "Other models", no unavailable models and no cost mark.',
+          "The model menu of a conversation with Codex or Claude Code. The program's own settings come first and are checked by default, then the models it reported, in one list: no providers, no unavailable models and no cost mark.",
           '',
-          '- "Depth" shows for a model with levels; its first level is again "as set in the program". A new model drops the level.',
+          '- "Reasoning depth" shows for a model with levels; its first level is again "as set in the program". A new model drops the level.',
           '- The line at the bottom says who pays and that a change works from the next answer; it is the description of the menu.',
           '- When the program reported no models, only its own settings can be chosen.',
-          '- Keyboard and focus are those of the model picker.',
+          '- Keyboard and focus are those of the model picker, but a choice leaves the menu open.',
         ].join('\n'),
       },
     },

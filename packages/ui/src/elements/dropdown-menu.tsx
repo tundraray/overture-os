@@ -1,7 +1,7 @@
 'use client';
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
-import { CheckIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronRightIcon, SearchIcon } from 'lucide-react';
 
 import { cn } from '../lib';
 
@@ -238,6 +238,41 @@ function DropdownMenuSeparator({
   );
 }
 
+/** Makes the menu or submenu directly inside it searchable: a search field above the rows, the rows in a list. */
+const DropdownMenuSearchable = MenuPrimitive.FilterProvider;
+
+/** The search field on top of a menu: it stays put while the rows scroll. */
+function DropdownMenuSearchInput({ label }: { label: string }) {
+  return (
+    <div className="sticky -top-1 z-10 -mx-1 -mt-1 mb-1 flex h-9 items-center gap-2 border-b border-border bg-inherit px-3 max-md:-top-2 max-md:-mx-2">
+      <SearchIcon
+        aria-hidden
+        className="size-4 shrink-0 text-subtle-foreground"
+      />
+      <MenuPrimitive.Input
+        placeholder={label}
+        aria-label={label}
+        className="h-full min-w-0 flex-1 bg-transparent text-ui text-foreground outline-hidden placeholder:text-muted-foreground"
+      />
+    </div>
+  );
+}
+
+/** The rows of a searchable menu. */
+const DropdownMenuList = MenuPrimitive.List;
+
+/** «Nothing found» of a searchable menu: it shows only while no row matches. */
+function DropdownMenuEmpty(
+  props: Omit<MenuPrimitive.Empty.Props, 'className'>,
+) {
+  return (
+    <MenuPrimitive.Empty
+      className="flex h-8 items-center justify-center text-caption text-muted-foreground empty:hidden"
+      {...props}
+    />
+  );
+}
+
 export {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -252,4 +287,8 @@ export {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
+  DropdownMenuSearchable,
+  DropdownMenuSearchInput,
+  DropdownMenuList,
+  DropdownMenuEmpty,
 };

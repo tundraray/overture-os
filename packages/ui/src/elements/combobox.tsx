@@ -16,7 +16,6 @@ import { SELECT_TRIGGER } from './select';
 
 export const Combobox = ComboboxPrimitive.Root;
 export const ComboboxInput = ComboboxPrimitive.Input;
-export const ComboboxList = ComboboxPrimitive.List;
 export const ComboboxGroup = ComboboxPrimitive.Group;
 export const ComboboxGroupLabel = ComboboxPrimitive.GroupLabel;
 export const ComboboxSeparator = ComboboxPrimitive.Separator;
@@ -46,7 +45,7 @@ export function ComboboxTrigger({
 }
 
 /** The search field on top of a long list: it stays put while the rows scroll. */
-export function ComboboxSearchInput({
+function ComboboxSearchInput({
   label,
   inputRef,
 }: {

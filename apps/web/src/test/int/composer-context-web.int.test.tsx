@@ -298,12 +298,10 @@ describe('composer-context / web - the composer carries context and sends later'
     const shell = renderWithRuntime({ pathname: `/chat/${THREAD}` });
     await screen.findByText('Hi');
 
-    // unavailable on an empty field
+    // not offered on an empty field
     await user.click(screen.getByRole('button', { name: 'Add' }));
-
-    expect(
-      await screen.findByRole('menuitem', { name: /Send later/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    await screen.findByRole('menuitem', { name: /My prompts/ });
+    expect(screen.queryByRole('menuitem', { name: /Send later/ })).toBeNull();
 
     await user.keyboard('{Escape}');
 

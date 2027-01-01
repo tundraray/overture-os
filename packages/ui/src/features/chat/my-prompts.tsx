@@ -56,12 +56,7 @@ const ROW_NAME_TEXT_MAX = 80;
 export function MyPromptsAction({ onClick }: { onClick: () => void }) {
   const t = useTranslations('chat.composer.prompts');
   return (
-    <ComposerActionRow
-      icon={StarIcon}
-      name={t('name')}
-      hint={t('hint')}
-      onClick={onClick}
-    />
+    <ComposerActionRow icon={StarIcon} name={t('name')} onClick={onClick} />
   );
 }
 

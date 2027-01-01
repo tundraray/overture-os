@@ -289,6 +289,7 @@ export {
   useTrayDisclosure,
   VISIBLE_TRAY_ROWS,
 } from './message-tray';
+export { MenuSub, SHORT_MENU_MAX } from './menu-sub';
 export {
   GROUP_LABEL,
   ModelFieldList,

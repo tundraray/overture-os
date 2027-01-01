@@ -4,12 +4,8 @@ import { RotateCwIcon, TriangleAlert } from 'lucide-react';
 import { Fragment, useId } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import { models } from '@overture-os/client';
-import {
-  modelProvider,
-  type MyModel,
-  type MyModels,
-} from '@overture-os/contracts';
+import { models, providerTitle } from '@overture-os/client';
+import type { MyModel, MyModels } from '@overture-os/contracts';
 
 import { Button, Skeleton, StateBadge, useIsMobile } from '../../elements';
 import {
@@ -155,7 +151,7 @@ function ModelName({ row }: { row: MyModel }) {
         )}
       </span>
       <span className="text-caption font-medium text-muted-foreground">
-        {modelProvider(row.model)}
+        {providerTitle(row.model)}
       </span>
     </span>
   );

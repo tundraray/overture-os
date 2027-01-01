@@ -29,10 +29,10 @@ import {
 
 import {
   ComposerActionRow,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
+  MenuSub,
+  SHORT_MENU_MAX,
 } from '../elements';
 import { builtinName, pluginName } from '../lib';
 
@@ -188,68 +188,93 @@ function AgentChoice({
   );
 }
 
+/** The «+» menu's submenus: the agents with the commands that make one, and the skills when there are any. */
 export function RecordChoices({
   agents,
   skills,
   commands,
   chooseRecord,
+  onChoose,
 }: {
   agents: readonly ChatRecordRow[];
-  /** `null` — the conversation takes no skills, and their group is absent. */
+  /** `null` — the conversation takes no skills. */
   skills: readonly ChatRecordRow[] | null;
   commands: readonly ComposerCommand[];
   chooseRecord: (row: ChatRecordRow) => void;
+  /** Any row was chosen. */
+  onChoose: () => void;
 }) {
   const t = useTranslations('chat.composer');
+
+  const choose = (row: ChatRecordRow) => {
+    onChoose();
+    chooseRecord(row);
+  };
+
   return (
     <>
-      {' '}
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuLabel>{t('agents')}</DropdownMenuLabel>
-        {agents.length === 0 ? (
-          <DropdownMenuItem disabled>{t('noAgents')}</DropdownMenuItem>
-        ) : (
-          agents.map((agent) => (
-            <AgentChoice
-              key={agent.chip.id}
-              agent={agent}
-              onChoose={() => chooseRecord(agent)}
+      <MenuSub
+        title={t('agents')}
+        searchLabel={
+          agents.length > SHORT_MENU_MAX ? t('findAgent') : undefined
+        }
+        className="w-sm max-w-[calc(100vw-2rem)]"
+        trigger={
+          <>
+            <Bot aria-hidden className="text-muted-foreground" />
+            {t('agents')}
+          </>
+        }
+      >
+        {agents.map((agent) => (
+          <AgentChoice
+            key={agent.chip.id}
+            agent={agent}
+            onChoose={() => choose(agent)}
+          />
+        ))}
+        {agents.length > 0 && <DropdownMenuSeparator />}
+        {commands.map((command) => (
+          <ComposerActionRow
+            key={command.key}
+            icon={command.icon}
+            name={command.name}
+            hint={command.hint}
+            onClick={() => {
+              onChoose();
+              command.run();
+            }}
+          />
+        ))}
+      </MenuSub>
+      {skills !== null && skills.length > 0 && (
+        <MenuSub
+          title={t('skills')}
+          searchLabel={
+            skills.length > SHORT_MENU_MAX ? t('findSkill') : undefined
+          }
+          className="w-sm max-w-[calc(100vw-2rem)]"
+          trigger={
+            <>
+              <ScrollText aria-hidden className="text-muted-foreground" />
+              {t('skills')}
+            </>
+          }
+        >
+          {skills.map((skill) => (
+            <ComposerActionRow
+              key={skill.chip.id}
+              icon={skill.icon}
+              name={skill.chip.name}
+              source={skill.source}
+              hint={skill.hint}
+              // a skill agents do not take by themselves says so.
+              mark={skill.manual ? t('manual') : null}
+              onClick={() => choose(skill)}
             />
-          ))
-        )}
-      </DropdownMenuGroup>
-      {skills !== null && (
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t('skills')}</DropdownMenuLabel>
-          {skills.length === 0 ? (
-            <DropdownMenuItem disabled>{t('noSkills')}</DropdownMenuItem>
-          ) : (
-            skills.map((skill) => (
-              <ComposerActionRow
-                key={skill.chip.id}
-                icon={skill.icon}
-                name={skill.chip.name}
-                source={skill.source}
-                hint={skill.hint}
-                // a skill agents do not take by themselves says so.
-                mark={skill.manual ? t('manual') : null}
-                onClick={() => chooseRecord(skill)}
-              />
-            ))
-          )}
-        </DropdownMenuGroup>
+          ))}
+        </MenuSub>
       )}
-      <DropdownMenuSeparator />
-      {commands.map((command) => (
-        <ComposerActionRow
-          key={command.key}
-          icon={command.icon}
-          name={command.name}
-          hint={command.hint}
-          onClick={command.run}
-        />
-      ))}
     </>
   );
 }
