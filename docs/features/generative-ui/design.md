@@ -6,7 +6,7 @@
 
 ### KD-1. Один владелец генерации — ChatAgent
 
-В main есть отдельный ChatAgent (packages/agents/src/chat/chat-agent.ts), который получает специальные инструменты через kindOwnTools/kindTools и формирует executionPrompt. Добавить present туда, с общей константой имени из contracts, по существующему pattern tool-declaration. Не добавлять в OwnTools.named, runtime tools, общий core policy или системный текст всех агентов. В отличие от общего rootOnly, выбор класса исключает корневой Trainer. Для расписания использовать существующее attendedOnly и его фактическую проверку; служебный trackerTask исключить из declaration и prompt. Политика обычного чата должна быть одинаковой при сборке и исполнении, а не только на стороне отображения. Закрытый браузер не меняет attendance пользовательского сообщения.
+В main есть отдельный ChatAgent (packages/agents/src/agents/chat/chat-agent.ts), который получает специальные инструменты через kindOwnTools/kindTools и формирует executionPrompt. Добавить present туда, с общей константой имени из contracts, по существующему pattern tool-declaration. Не добавлять в OwnTools.named, runtime tools, общий core policy или системный текст всех агентов. В отличие от общего rootOnly, выбор класса исключает корневой Trainer. Для расписания использовать существующее attendedOnly и его фактическую проверку; служебный trackerTask исключить из declaration и prompt. Политика обычного чата должна быть одинаковой при сборке и исполнении, а не только на стороне отображения. Закрытый браузер не меняет attendance пользовательского сообщения.
 
 ### KD-2. Один каталог и описание для модели
 

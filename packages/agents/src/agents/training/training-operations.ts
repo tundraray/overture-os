@@ -1,0 +1,213 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Logger } from '@overture-os/common';
+import {
+  ASSESSED_TASKS_MIN,
+  TRAINER_BUILTIN_KEY,
+  TRAINER_TASK_TYPE,
+} from '@overture-os/contracts';
+import {
+  ConversationsRepository,
+  ConversationTasksRepository,
+  RuntimeModelCallsRepository,
+  TrainingsRepository,
+} from '@overture-os/db';
+
+import { History } from '../../session';
+import {
+  ACCESS_AUDIT,
+  ACCESS_GATE,
+  AGENTS_LOGGER,
+  type AccessAudit,
+  type AccessGate,
+} from '../../shared';
+import { AgentStarts, type StartRefusal } from '../../start';
+import { ToolRegistry } from '../../tools';
+
+import { POOL_TASKS } from './pool';
+import { roundTasks } from './training-reads';
+
+/**
+ * What the start of a training takes: who starts it, the agent, its active version, the title and the first message of
+ * its conversation in the user's language, his goal and, from the settings, the cap and the number of past tasks of a
+ * round.
+ */
+export interface TrainingStartRequest {
+  readonly ownerId: string;
+  readonly agentId: string;
+  readonly title: string;
+  readonly firstMessage: string;
+  readonly baseVersionId: string;
+  readonly goal: string | null;
+  readonly capUsd: number;
+  readonly pastTasks: number;
+}
+
+/** How the start of a training ends. */
+export type TrainingStart =
+  | { readonly kind: 'started'; readonly trainingId: string }
+  | { readonly kind: 'running'; readonly trainingId: string }
+  | { readonly kind: 'no_past_tasks' }
+  | { readonly kind: 'refused'; readonly reason: StartRefusal['reason'] };
+
+/** The start of a training: a `trainer` root. A test run starts with `start_trainer`. */
+@Injectable()
+export class TrainingOperations {
+  private readonly logger: Logger;
+
+  constructor(
+    @Inject(AgentStarts) private readonly starts: AgentStarts,
+    @Inject(ConversationsRepository)
+    private readonly conversationRows: ConversationsRepository,
+    @Inject(ConversationTasksRepository)
+    private readonly sessionTaskRows: ConversationTasksRepository,
+    @Inject(RuntimeModelCallsRepository)
+    private readonly modelCallRows: Pick<
+      RuntimeModelCallsRepository,
+      'sumRuns'
+    >,
+    @Inject(History) private readonly history: Pick<History, 'all'>,
+    @Inject(TrainingsRepository)
+    private readonly trainingRows: Pick<
+      TrainingsRepository,
+      'insert' | 'runningTraining'
+    >,
+    @Inject(ACCESS_GATE) private readonly access: AccessGate,
+    @Inject(ToolRegistry)
+    private readonly registry: Pick<ToolRegistry, 'declaredMcpTools'>,
+    @Inject(ACCESS_AUDIT) private readonly audit: AccessAudit,
+    @Inject(AGENTS_LOGGER) logger: Logger,
+  ) {
+    this.logger = logger.child({ service: 'agents.training' });
+  }
+
+  /**
+   * Before the transaction: the round's past tasks, then the trainer's start on behalf of the starter. Then
+   * one transaction in the engine's write order: the `trainer` task keyed by the agent first, its object and
+   * conversation, the title, the pool, the `trainings` row and the audit record. A taken key writes nothing.
+   */
+  async start(request: TrainingStartRequest): Promise<TrainingStart> {
+    const { ownerId, agentId, baseVersionId, capUsd } = request;
+    const startedAt = Date.now();
+    const result = await this.trainingStart(request);
+
+    this.logger.info('agents.training.start answered', {
+      ownerId,
+      agentId,
+      baseVersionId,
+      capUsd,
+      outcome: 'ok',
+      ...result,
+      durationMs: Date.now() - startedAt,
+    });
+
+    return result;
+  }
+
+  private async trainingStart({
+    ownerId,
+    agentId,
+    title,
+    firstMessage,
+    baseVersionId,
+    goal,
+    capUsd,
+    pastTasks,
+  }: TrainingStartRequest): Promise<TrainingStart> {
+    const tasks = await roundTasks(
+      {
+        conversationRows: this.conversationRows,
+        access: this.access,
+        registry: this.registry,
+        history: this.history,
+        modelCallRows: this.modelCallRows,
+      },
+      ownerId,
+      agentId,
+      pastTasks,
+    );
+
+    if (tasks.baseReplays.length < ASSESSED_TASKS_MIN) {
+      return { kind: 'no_past_tasks' };
+    }
+
+    const resolution = await this.starts.resolve(
+      ownerId,
+      { kind: 'builtin', builtinKey: TRAINER_BUILTIN_KEY },
+      null,
+    );
+
+    if (resolution.kind === 'refused') {
+      return { kind: 'refused', reason: resolution.reason };
+    }
+
+    const created = await this.starts.createAgent({
+      task: { type: TRAINER_TASK_TYPE, ownerId, exclusiveKey: agentId },
+      start: {
+        run: resolution.run,
+        prompt: firstMessage,
+        description: title,
+        // The trainer reasons at the model's lowest level; its agents inherit it.
+        reasoning: 'off',
+      },
+      after: async (trainingId) => {
+        await this.conversationRows.titleRootIfEmpty(
+          trainingId,
+          ownerId,
+          title,
+        );
+
+        await this.sessionTaskRows.write(trainingId, {
+          written: POOL_TASKS,
+          deleted: [],
+          lastNumber: POOL_TASKS.length,
+        });
+
+        await this.trainingRows.insert({
+          id: trainingId,
+          agentId,
+          baseVersionId,
+          capUsd,
+          goal,
+          baseReplays: tasks.baseReplays,
+          roundEnds: [null],
+        });
+
+        await this.audit({
+          kind: 'training_start',
+          actor: ownerId,
+          objectType: 'library_record',
+          objectId: agentId,
+          after: { trainingId },
+          outcome: 'ok',
+        });
+      },
+    });
+
+    if (created !== null) {
+      this.logger.info('training started', {
+        ownerId,
+        agentId,
+        trainingId: created.agentId,
+        baseVersionId,
+        capUsd,
+        goalChars: goal?.length ?? 0,
+        tasks: tasks.baseReplays.length,
+        failedTasks: tasks.failed,
+        reAskedTasks: tasks.reAsked,
+      });
+
+      return { kind: 'started', trainingId: created.agentId };
+    }
+
+    const running = await this.trainingRows.runningTraining(agentId);
+
+    if (running === undefined) {
+      throw new Error(
+        `The trainer key of agent ${agentId} is taken, but no training of it runs`,
+      );
+    }
+
+    return { kind: 'running', trainingId: running.id };
+  }
+}

@@ -1,17 +1,17 @@
-export { saveCallImages, type SavedImages } from './call-images';
-export { ConnectRequests } from './connect-requests';
-export { isConnected } from './connection-term';
-export { connectCardOf, McpAccounts } from './mcp-accounts';
+export { saveCallImages, type SavedImages } from './calls/call-images';
+export { ConnectRequests } from './accounts/connect-requests';
+export { isConnected } from './accounts/connection-term';
+export { connectCardOf, McpAccounts } from './accounts/mcp-accounts';
 export {
   type McpAppAnswer,
   McpApps,
   type McpAppScope,
   type McpAppToolAnswer,
-} from './mcp-apps';
-export { McpClient, type McpElicitationHandler } from './mcp-client';
-export { McpElicitations } from './mcp-elicitations';
-export { McpError, type McpRefusalCode } from './mcp-errors';
-export type { McpFailureReason } from './mcp-failure';
+} from './calls/mcp-apps';
+export { McpClient, type McpElicitationHandler } from './calls/mcp-client';
+export { McpElicitations } from './questions/mcp-elicitations';
+export { McpError, type McpRefusalCode } from './registry/mcp-errors';
+export type { McpFailureReason } from './calls/mcp-failure';
 export {
   answerParts,
   answerText,
@@ -22,15 +22,15 @@ export {
   type McpOutcome,
   scriptValueOf,
   toOutcome,
-} from './mcp-outcome';
+} from './calls/mcp-outcome';
 export {
   type McpConnectResult,
   type McpNewToolsAuditState,
   McpRegistry,
   type McpServerAuditState,
-} from './mcp-registry';
-export { sendToMcp } from './mcp-send';
-export { McpSignIn, type SignInOutcome } from './mcp-sign-in';
+} from './registry/mcp-registry';
+export { sendToMcp } from './calls/mcp-send';
+export { McpSignIn, type SignInOutcome } from './accounts/mcp-sign-in';
 export {
   allowedServerTools,
   isModelVisible,
@@ -39,7 +39,10 @@ export {
   storedMcpTools,
   type ToolDisplay,
   usableServer,
-} from './mcp-tool';
-export { type McpCallScope, MidStepQuestions } from './mid-step-questions';
-export { ServerTasks } from './server-tasks';
-export { mcpToolDescription } from './tool-shape';
+} from './registry/mcp-tool';
+export {
+  type McpCallScope,
+  MidStepQuestions,
+} from './questions/mid-step-questions';
+export { ServerTasks } from './calls/server-tasks';
+export { mcpToolDescription } from './registry/tool-shape';

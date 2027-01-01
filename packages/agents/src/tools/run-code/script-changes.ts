@@ -8,7 +8,7 @@ import {
 } from '@overture-os/db';
 
 import { MASK_SECRETS, mcpToolName } from '../../shared';
-import { actionArguments } from '../call-arguments';
+import { actionArguments } from '../calls/call-arguments';
 import { ToolRegistry } from '../tool-registry';
 
 const { unknown, recorded } = ToolOutcomeSchema.enum;

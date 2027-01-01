@@ -1,0 +1,1050 @@
+import {
+  discoverOAuthServerInfo,
+  extractWWWAuthenticateParams,
+  LATEST_PROTOCOL_VERSION,
+  registerClient,
+  RegistrationRejectedError,
+  type AuthorizationServerMetadata,
+  type FetchLike,
+  type OAuthServerInfo,
+} from '@modelcontextprotocol/client';
+import { Inject, Injectable } from '@nestjs/common';
+
+import { rememberSecret, type Logger } from '@overture-os/common';
+import {
+  McpErrorCode,
+  McpServerModeSchema,
+  type McpCheckFailureReason,
+  type McpServerMode,
+  type McpServerStatus,
+  type McpServerSummary,
+  type McpServerView,
+  type McpToolSetting,
+  type McpToolSettings,
+  type McpToolView,
+  type RegisterMcpServerBody,
+  type UpdateMcpServerBody,
+  type UpdateMcpToolBody,
+} from '@overture-os/contracts';
+import {
+  Db,
+  McpServersRepository,
+  type McpServerPatch,
+  type McpServerRow,
+  type NewMcpServerRow,
+} from '@overture-os/db';
+
+import {
+  AGENTS_CONFIG,
+  AGENTS_LOGGER,
+  SECRET_MARK,
+  type AgentsConfig,
+} from '../../shared';
+import type { ConnectTarget } from '../accounts/connect-requests';
+import { McpAccounts, type McpConnectReturn } from '../accounts/mcp-accounts';
+import {
+  CLIENT_INFO,
+  deadlineFetch,
+  McpClient,
+  type McpAuth,
+} from '../calls/mcp-client';
+import {
+  failureName,
+  mcpFailureReason,
+  transportFailureReason,
+  type McpFailureReason,
+} from '../calls/mcp-failure';
+
+import { McpError, notFound } from './mcp-errors';
+import {
+  newToolsAfterRefresh,
+  storedMcpTools,
+  toMcpTool,
+  type ListedMcpTool,
+  type McpTool,
+} from './mcp-tool';
+import { checkServerUrl } from './server-url';
+import { shapeBlockOf } from './tool-shape';
+
+/** The server as an audit entry keeps it: no secret value, only the mark of a token set or replaced. */
+export interface McpServerAuditState {
+  readonly name: string;
+  readonly url: string;
+  readonly mode: string;
+  readonly enabled: boolean;
+  /** Names of the listed tools; `null` while the server has no list. */
+  readonly tools: readonly string[] | null;
+  /** The administrator's note; empty when there is none. */
+  readonly note: string;
+  readonly sharedToken?: typeof SECRET_MARK;
+}
+
+/** A registry write: the server as the admin now sees it, and the before/after for `admin_change`. */
+export interface McpServerWrite {
+  readonly view: McpServerView;
+  readonly before: McpServerAuditState | null;
+  readonly after: McpServerAuditState;
+}
+
+/** A tool list read anew: the write and the names of new and removed tools. */
+export interface McpToolsRefresh extends McpServerWrite {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+}
+
+/** The server's new marks as an audit entry of their clearing keeps them: the names of the tools not reviewed. */
+export interface McpNewToolsAuditState {
+  readonly newTools: readonly string[];
+}
+
+/**
+ * The new marks of a server cleared: the server as the admin now sees it, and the before/after for `admin_change`.
+ * `changed` is `false` when the server had no marked tool: nothing was written and nothing is audited.
+ */
+export interface McpToolsReview {
+  readonly view: McpServerView;
+  readonly before: McpNewToolsAuditState;
+  readonly after: McpNewToolsAuditState;
+  readonly changed: boolean;
+}
+
+export interface McpServerRemoval {
+  readonly before: McpServerAuditState;
+  readonly after: null;
+}
+
+/**
+ * Registration as the admin sent it, with the server's own OAuth return address the controller built and the
+ * admin, whose own account a `token` server gets.
+ */
+export type McpServerRegistration = (
+  | Exclude<RegisterMcpServerBody, { readonly mode: 'token' }>
+  | (Extract<RegisterMcpServerBody, { readonly mode: 'token' }> & {
+      readonly adminId: string;
+    })
+) & { readonly redirectUrl: string };
+
+/** How a return from the authorization server ended for the controller and the audit. */
+export interface McpConnectResult {
+  readonly outcome:
+    'connected' | 'tools_failed' | 'connect_failed' | 'access_denied';
+  /** `null` when no connection request matched the return. */
+  readonly server: string | null;
+  readonly target: ConnectTarget | null;
+  /** The conversation of the connection card the request was begun from; `null` — from the list or no request. */
+  readonly conversationId: string | null;
+  /** The admin's account filled the tool list: the before/after for `admin_change`. */
+  readonly change?: McpToolsRefresh;
+}
+
+const CHECK_REASON_OF_FAILURE: Record<McpFailureReason, McpCheckFailureReason> =
+  {
+    connection_lost: 'unreachable',
+    timeout: 'timeout',
+    protocol_error: 'not_mcp',
+    client_error: 'not_mcp',
+    unauthorized: 'unauthorized',
+  };
+
+/** The first request of an MCP session, sent without a token to learn whether and how the server asks for one. */
+const PROBE_REQUEST = {
+  jsonrpc: '2.0',
+  id: 0,
+  method: 'initialize',
+  params: {
+    protocolVersion: LATEST_PROTOCOL_VERSION,
+    capabilities: {},
+    clientInfo: CLIENT_INFO,
+  },
+};
+
+/** PKCE method the platform uses; a server that does not announce it cannot be connected. */
+const PKCE_METHOD = 'S256';
+
+/** A credential failure before a listing (an admin token refresh that got no answer) as the check's refusal. */
+function credentialsCheckFailed(reason: McpFailureReason): McpError {
+  return checkFailed(CHECK_REASON_OF_FAILURE[reason]);
+}
+
+function checkFailed(reason: McpCheckFailureReason): McpError {
+  return new McpError(
+    McpErrorCode.MCP_SERVER_CHECK_FAILED,
+    `MCP server check failed: ${reason}`,
+    reason,
+  );
+}
+
+function nameTaken(name: string): McpError {
+  return new McpError(
+    McpErrorCode.MCP_SERVER_NAME_TAKEN,
+    `MCP server name ${name} is taken`,
+  );
+}
+
+/** A failed tool listing as the reason of the check; an error outside the client's classes is a defect. */
+function listingFailureReason(
+  error: unknown,
+  mode: McpServerMode,
+): McpCheckFailureReason {
+  const failure = mcpFailureReason(error, mode);
+  return failure.kind === 'auth_required'
+    ? 'unauthorized'
+    : CHECK_REASON_OF_FAILURE[failure.reason];
+}
+
+/** A failed OAuth discovery or registration: no connection, no answer in time, or the step's own reason. */
+function oauthFailureReason(
+  error: unknown,
+  otherwise: McpCheckFailureReason,
+): McpCheckFailureReason {
+  if (error instanceof RegistrationRejectedError) {
+    return 'registration_rejected';
+  }
+
+  const reason = transportFailureReason(error);
+  return reason === 'connection_lost' || reason === 'timeout'
+    ? CHECK_REASON_OF_FAILURE[reason]
+    : otherwise;
+}
+
+function bearer(mode: McpServerMode, token: string): McpAuth {
+  return { mode, token: () => Promise.resolve(token) };
+}
+
+function statusOf(
+  row: McpServerRow,
+  tools: readonly McpTool[] | null,
+): McpServerStatus {
+  if (row.enabled) return 'enabled';
+
+  return tools === null ? 'awaiting_admin_account' : 'disabled';
+}
+
+function summaryOf(
+  row: McpServerRow,
+  tools = storedMcpTools(row),
+): McpServerSummary {
+  return {
+    name: row.name,
+    url: row.url,
+    mode: McpServerModeSchema.parse(row.mode),
+    status: statusOf(row, tools),
+    toolCount: tools?.length ?? 0,
+  };
+}
+
+function toolViewOf(tool: McpTool): McpToolView {
+  return {
+    name: tool.tool,
+    title: tool.display.toolTitle ?? null,
+    readOnly: tool.readOnly,
+    enabled: tool.enabled,
+    isNew: tool.isNew,
+    description: tool.description,
+    serverReadOnly: tool.serverReadOnly,
+    overridden: tool.overridden,
+  };
+}
+
+/**
+ * The server for the admin: whether a shared token and an OAuth client secret are set, never their values. The row
+ * does not tell a client the admin entered from one the platform registered, so the
+ * client id is shown for either.
+ */
+function viewOf(row: McpServerRow): McpServerView {
+  const tools = storedMcpTools(row);
+  return {
+    ...summaryOf(row, tools),
+    sharedTokenSet: row.sharedToken !== null,
+    oauthClientId: row.oauthClientId,
+    oauthClientSecretSet: row.oauthClientSecret !== null,
+    note: row.note,
+    tools: (tools ?? []).map(toolViewOf),
+  };
+}
+
+function auditStateOf(
+  row: McpServerRow,
+  tokenChanged: boolean,
+): McpServerAuditState {
+  return {
+    name: row.name,
+    url: row.url,
+    mode: row.mode,
+    enabled: row.enabled,
+    tools: storedMcpTools(row)?.map((tool) => tool.tool) ?? null,
+    note: row.note,
+    ...(tokenChanged ? { sharedToken: SECRET_MARK } : {}),
+  };
+}
+
+/** A tool as an audit entry of its change keeps it: on or off, the effective class and the server's mark. */
+export interface McpToolAuditState {
+  readonly enabled: boolean;
+  readonly readOnly: boolean;
+  readonly serverReadOnly: boolean | null;
+}
+
+/**
+ * A tool's settings write: the tool as the admin now sees it, and the before/after for `admin_change`. `changed` is
+ * `false` when the patch asked for the setting the tool already had: nothing was written and nothing is audited.
+ */
+export interface McpToolWrite {
+  readonly view: McpToolView;
+  readonly before: McpToolAuditState;
+  readonly after: McpToolAuditState;
+  readonly changed: boolean;
+}
+
+function toolAuditStateOf(tool: McpTool): McpToolAuditState {
+  return {
+    enabled: tool.enabled,
+    readOnly: tool.readOnly,
+    serverReadOnly: tool.serverReadOnly,
+  };
+}
+
+/** The tool of the server's list by its name; one the list does not hold is `MCP_TOOL_NOT_FOUND`. */
+function listedTool(row: McpServerRow, tool: string): McpTool {
+  const found = storedMcpTools(row)?.find((listed) => listed.tool === tool);
+  if (found === undefined) {
+    throw new McpError(
+      McpErrorCode.MCP_TOOL_NOT_FOUND,
+      `MCP server ${row.name} does not list tool ${tool}`,
+    );
+  }
+
+  return found;
+}
+
+/**
+ * The settings with the patch of one tool applied: a field left out keeps its setting, `enabled: true` and
+ * `readOnly: null` remove theirs, and a tool left with no setting leaves the object.
+ */
+function withSetting(
+  settings: McpToolSettings,
+  tool: string,
+  patch: UpdateMcpToolBody,
+): McpToolSettings {
+  const current = settings[tool] ?? {};
+
+  const disabled =
+    patch.enabled === undefined ? current.enabled === false : !patch.enabled;
+
+  const readOnly =
+    patch.readOnly === undefined
+      ? current.readOnly
+      : (patch.readOnly ?? undefined);
+
+  const next: McpToolSetting = {
+    ...(disabled ? { enabled: false } : {}),
+    ...(readOnly === undefined ? {} : { readOnly }),
+  };
+
+  const { [tool]: _replaced, ...others } = settings;
+  return Object.keys(next).length === 0 ? others : { ...others, [tool]: next };
+}
+
+/** Whether two settings of one tool say the same; a missing one is no setting. */
+function sameSetting(a: McpToolSetting = {}, b: McpToolSetting = {}): boolean {
+  return a.enabled === b.enabled && a.readOnly === b.readOnly;
+}
+
+function difference(
+  from: readonly string[] | null,
+  without: readonly string[] | null,
+): string[] {
+  const excluded = new Set(without ?? []);
+  return (from ?? []).filter((name) => !excluded.has(name));
+}
+
+/**
+ * The admin's registry: a server is checked over the network before anything is stored, and the
+ * check, OAuth discovery and client registration run before the write and outside any transaction
+ * (repository-over-transaction.md). Writes return the before/after without secret values for the audit (Invariant 6).
+ */
+@Injectable()
+export class McpRegistry {
+  private readonly logger: Logger;
+  /** `MCP_CALL_TIMEOUT_MS`: bounds each check, the OAuth discovery and registration included. */
+  private readonly callTimeoutMs: number;
+  /** Development only: `http` addresses pass the address rule. */
+  private readonly allowHttp: boolean;
+
+  constructor(
+    @Inject(Db) private readonly db: Db,
+    @Inject(McpServersRepository)
+    private readonly mcpServerRows: McpServersRepository,
+    @Inject(McpClient) private readonly client: McpClient,
+    @Inject(McpAccounts) private readonly accounts: McpAccounts,
+    @Inject(AGENTS_LOGGER) logger: Logger,
+    @Inject(AGENTS_CONFIG)
+    config: Pick<AgentsConfig, 'mcpCallTimeoutMs' | 'allowHttpUrls'>,
+  ) {
+    this.logger = logger.child({ service: 'agents.mcp' });
+    this.callTimeoutMs = config.mcpCallTimeoutMs;
+    this.allowHttp = config.allowHttpUrls;
+  }
+
+  async list(): Promise<McpServerSummary[]> {
+    const rows = await this.mcpServerRows.list();
+    return rows.map((row) => summaryOf(row));
+  }
+
+  async get(name: string): Promise<McpServerView> {
+    return viewOf(await this.rowOf(name));
+  }
+
+  /**
+   * Registers a checked server: `shared` — enabled with the tools its token lists; `oauth` — the
+   * platform's OAuth client registered at the server's authorization server, or the ready client the admin
+   * entered, waiting for the admin's account; `token` — enabled with the tools the admin's own token lists,
+   * stored with his account in one transaction. A failed check stores nothing.
+   */
+  async register(input: McpServerRegistration): Promise<McpServerWrite> {
+    const startedAt = Date.now();
+    const write = await this.registered(input);
+
+    this.logger.info('mcp server registration done', {
+      server: input.name,
+      mode: input.mode,
+      readyOAuthClient: input.oauthClientId !== undefined,
+      noteLength: input.note?.length ?? 0,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return write;
+  }
+
+  private async registered(
+    input: McpServerRegistration,
+  ): Promise<McpServerWrite> {
+    const { name, url, mode, note = '' } = input;
+    if ((await this.mcpServerRows.find(name)) !== undefined) {
+      throw nameTaken(name);
+    }
+
+    this.requireSecureUrl(url);
+    const checked = await this.checkedFieldsOf(input);
+
+    const inserted = await this.db.transaction(async () => {
+      const row = await this.mcpServerRows.insert({
+        name,
+        url,
+        mode,
+        note,
+        ...checked,
+      });
+
+      if (row === undefined) throw nameTaken(name);
+      if (input.mode === 'token') {
+        await this.accounts.storeToken({
+          ownerId: input.adminId,
+          server: name,
+          token: input.token,
+          source: 'registration',
+        });
+      }
+
+      return row;
+    });
+
+    return {
+      view: viewOf(inserted),
+      before: null,
+      after: auditStateOf(inserted, mode === 'shared'),
+    };
+  }
+
+  /** The columns the server's check fills: the tools its token lists, or its OAuth client. */
+  private async checkedFieldsOf(
+    input: McpServerRegistration,
+  ): Promise<Omit<NewMcpServerRow, 'name' | 'url' | 'mode' | 'note'>> {
+    const { name, url } = input;
+
+    switch (input.mode) {
+      case 'shared': {
+        const { sharedToken } = input;
+        rememberSecret(sharedToken);
+
+        const tools = await this.listChecked(
+          name,
+          url,
+          bearer('shared', sharedToken),
+        );
+
+        return { enabled: true, tools, sharedToken };
+      }
+      case 'token': {
+        rememberSecret(input.token);
+
+        const tools = await this.listChecked(
+          name,
+          url,
+          bearer('token', input.token),
+        );
+
+        return { enabled: true, tools };
+      }
+      case 'oauth':
+        if (input.oauthClientSecret !== undefined) {
+          rememberSecret(input.oauthClientSecret);
+        }
+
+        return this.oauthClientOf(input);
+    }
+  }
+
+  /**
+   * Switches the server on or off, replaces its shared token and writes its note; a new token is checked first. A
+   * note alone never reaches the MCP server and is written in any mode and status. The log carries the note's length,
+   * never its text.
+   */
+  async update(
+    name: string,
+    patch: UpdateMcpServerBody,
+  ): Promise<McpServerWrite> {
+    const fields = {
+      server: name,
+      enabled: patch.enabled,
+      sharedTokenReplaced: patch.sharedToken !== undefined,
+      noteLength: patch.note?.length,
+    };
+
+    const startedAt = Date.now();
+    const row = await this.rowOf(name);
+    if (patch.enabled === true && row.tools === null) {
+      throw new McpError(
+        McpErrorCode.MCP_SERVER_INCOMPLETE,
+        `MCP server ${name} has no tool list yet`,
+      );
+    }
+    if (patch.sharedToken !== undefined) {
+      if (row.mode !== McpServerModeSchema.enum.shared) {
+        throw new McpError(
+          'VALIDATION_FAILED',
+          `MCP server ${name} is in mode ${row.mode} and has no shared token`,
+        );
+      }
+
+      rememberSecret(patch.sharedToken);
+
+      await this.listChecked(
+        name,
+        row.url,
+        bearer('shared', patch.sharedToken),
+      );
+    }
+
+    const result = await this.write(
+      name,
+      patch,
+      patch.sharedToken !== undefined,
+    );
+
+    this.logger.info('mcp server update done', {
+      ...fields,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return result;
+  }
+
+  /**
+   * Reads the server's tool list anew: with the shared token, or with the account of the admin `actorId`
+   * on an `oauth` or `token` server — without one, `MCP_ACCOUNT_REQUIRED`; a token the server rejects loses his
+   * account.
+   */
+  async refreshTools(name: string, actorId: string): Promise<McpToolsRefresh> {
+    const credentials = await this.accounts.credentialsFor(
+      name,
+      actorId,
+      'admin',
+    );
+
+    if (credentials.kind === 'server_gone') throw notFound(name);
+    if (credentials.kind === 'auth_required') {
+      throw new McpError(
+        McpErrorCode.MCP_ACCOUNT_REQUIRED,
+        `MCP server ${name} needs the account of the current admin to read its tools`,
+      );
+    }
+    if (credentials.kind === 'failure') {
+      throw credentialsCheckFailed(credentials.reason);
+    }
+
+    try {
+      return await this.readTools(name, credentials.auth);
+    } catch (error) {
+      if (isRejectedToken(error)) await credentials.rejected();
+
+      throw error;
+    }
+  }
+
+  /**
+   * Reads the tool list anew with the given credentials (the shared token or the current admin's account,
+   * chosen by the caller) and replaces it whole; a failed read keeps the old list. A server that waited for
+   * its list is switched on with it (waiting → enabled). The added tools and those whose server mark turned to
+   * «reads» join `new_tools`, which keeps the marks of earlier refreshes; the first list marks none.
+   */
+  private async readTools(
+    name: string,
+    auth: McpAuth,
+  ): Promise<McpToolsRefresh> {
+    const startedAt = Date.now();
+    const row = await this.rowOf(name);
+    const tools = await this.listChecked(name, row.url, auth);
+    const stored = storedMcpTools(row);
+    const before = stored?.map((tool) => tool.tool) ?? null;
+    const after = tools.map((tool) => tool.tool);
+    const added = difference(after, before);
+    const newTools = stored === null ? [] : newToolsAfterRefresh(stored, tools);
+
+    const write = await this.write(
+      name,
+      stored === null
+        ? { tools, newTools, enabled: true }
+        : { tools, newTools },
+      false,
+    );
+
+    const result = {
+      ...write,
+      added,
+      removed: difference(before, after),
+    };
+
+    this.logger.info('mcp server tools refresh done', {
+      server: name,
+      mode: auth.mode,
+      turnedReading: difference(newTools, [...added, ...row.newTools]),
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return result;
+  }
+
+  /**
+   * Switches one tool on or off and corrects its class; `readOnly: null` returns the class to the server's mark
+   * (access-levels). A tool not in the server's list is `MCP_TOOL_NOT_FOUND`.
+   */
+  async updateTool(
+    name: string,
+    tool: string,
+    patch: UpdateMcpToolBody,
+  ): Promise<McpToolWrite> {
+    const fields = {
+      server: name,
+      tool,
+      enabled: patch.enabled,
+      readOnly: patch.readOnly,
+    };
+
+    const startedAt = Date.now();
+
+    const change = await this.db.transaction(async () => {
+      const before = await this.mcpServerRows.find(name);
+      if (before === undefined) throw notFound(name);
+
+      listedTool(before, tool);
+      const toolSettings = withSetting(before.toolSettings, tool, patch);
+      if (sameSetting(before.toolSettings[tool], toolSettings[tool])) {
+        return { before, after: before, changed: false };
+      }
+
+      const written = await this.mcpServerRows.update(name, { toolSettings });
+      if (written === undefined) throw notFound(name);
+
+      return { before, after: written.after, changed: true };
+    });
+
+    const after = listedTool(change.after, tool);
+
+    this.logger.info('mcp tool update done', {
+      ...fields,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return {
+      view: toolViewOf(after),
+      before: toolAuditStateOf(listedTool(change.before, tool)),
+      after: toolAuditStateOf(after),
+      changed: change.changed,
+    };
+  }
+
+  /**
+   * "Mark as reviewed": clears every new mark of the server in one step, after which the server's own
+   * mark of those tools applies again.
+   */
+  async markToolsReviewed(name: string): Promise<McpToolsReview> {
+    const startedAt = Date.now();
+
+    const change = await this.db.transaction(async () => {
+      const before = await this.mcpServerRows.find(name);
+      if (before === undefined) throw notFound(name);
+      if (before.newTools.length === 0) return { before, after: before };
+
+      const written = await this.mcpServerRows.update(name, { newTools: [] });
+      if (written === undefined) throw notFound(name);
+
+      return { before, after: written.after };
+    });
+
+    this.logger.info('mcp tools review done', {
+      server: name,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return {
+      view: viewOf(change.after),
+      before: { newTools: change.before.newTools },
+      after: { newTools: change.after.newTools },
+      changed: change.before !== change.after,
+    };
+  }
+
+  /** Stores the account; an admin's account on a server waiting for its list also fills the list. */
+  async finishConnect(input: McpConnectReturn): Promise<McpConnectResult> {
+    const finished = await this.accounts.finish(input);
+    const { request } = finished;
+    if (finished.outcome === 'connected' && request?.target === 'admin') {
+      return this.completeAdminAccount(request.server, input.ownerId);
+    }
+
+    return {
+      outcome: finished.outcome,
+      server: request?.server ?? null,
+      target: request?.target ?? null,
+      conversationId: request?.conversationId ?? null,
+    };
+  }
+
+  /**
+   * The admin's fresh account reads the list of a waiting server and switches it on. A failed read
+   * leaves the server waiting: `tools_failed`; a server removed meanwhile is `connect_failed`.
+   */
+  private async completeAdminAccount(
+    server: string,
+    adminId: string,
+  ): Promise<McpConnectResult> {
+    const ended = { server, target: 'admin' as const, conversationId: null };
+
+    const credentials = await this.accounts.credentialsFor(
+      server,
+      adminId,
+      'admin',
+    );
+
+    if (credentials.kind === 'server_gone') {
+      return { ...ended, outcome: 'connect_failed' };
+    }
+    if (credentials.kind !== 'ready') {
+      return { ...ended, outcome: 'tools_failed' };
+    }
+
+    const token = await credentials.auth.token();
+    if (token === undefined) return { ...ended, outcome: 'tools_failed' };
+
+    try {
+      const change = await this.readTools(server, bearer('oauth', token));
+      return { ...ended, outcome: 'connected', change };
+    } catch (error) {
+      if (!(error instanceof McpError)) throw error;
+      if (error.code === McpErrorCode.MCP_SERVER_CHECK_FAILED) {
+        return { ...ended, outcome: 'tools_failed' };
+      }
+      if (error.code === McpErrorCode.MCP_SERVER_NOT_FOUND) {
+        return { ...ended, outcome: 'connect_failed' };
+      }
+
+      throw error;
+    }
+  }
+
+  /** Removes the server; the cascade removes every account on it. */
+  async remove(name: string): Promise<McpServerRemoval> {
+    const startedAt = Date.now();
+    const row = await this.mcpServerRows.delete(name);
+    if (row === undefined) throw notFound(name);
+
+    const result = { before: auditStateOf(row, false), after: null };
+
+    this.logger.info('mcp server removal done', {
+      server: name,
+      outcome: 'done',
+      durationMs: Date.now() - startedAt,
+    });
+
+    return result;
+  }
+
+  private async rowOf(name: string): Promise<McpServerRow> {
+    const row = await this.mcpServerRows.find(name);
+    if (row === undefined) throw notFound(name);
+
+    return row;
+  }
+
+  private async write(
+    name: string,
+    patch: McpServerPatch,
+    tokenChanged: boolean,
+  ): Promise<McpServerWrite> {
+    const change = await this.db.transaction(async () =>
+      this.mcpServerRows.update(name, patch),
+    );
+
+    if (change === undefined) throw notFound(name);
+
+    return {
+      view: viewOf(change.after),
+      before: auditStateOf(change.before, false),
+      after: auditStateOf(change.after, tokenChanged),
+    };
+  }
+
+  private requireSecureUrl(url: string | URL): void {
+    if (checkServerUrl(url, { allowHttp: this.allowHttp }) !== 'ok') {
+      throw checkFailed('insecure_url');
+    }
+  }
+
+  /** The server's tools by name as listed, or the reason the listing failed. */
+  private async listChecked(
+    name: string,
+    url: string,
+    auth: McpAuth,
+  ): Promise<ListedMcpTool[]> {
+    try {
+      const listed = await this.client.listTools({
+        url,
+        auth,
+        timeoutMs: this.callTimeoutMs,
+      });
+
+      const tools = listed
+        .map((tool) => toMcpTool(name, tool))
+        .sort((a, b) => a.tool.localeCompare(b.tool));
+
+      // One record per listing about the declared result shapes (Logging),
+      // measured by the same function the agent's step uses; the shape text and the schema stay out of the log.
+      const shapes = tools.flatMap(({ tool, outputSchema }) =>
+        outputSchema === undefined
+          ? []
+          : [{ tool, ...shapeBlockOf(outputSchema) }],
+      );
+
+      this.logger.info('mcp server tools listed', {
+        server: name,
+        tools: tools.length,
+        withShape: shapes.length,
+        longestShapeBlock: Math.max(
+          0,
+          ...shapes.map(({ block }) => block.length),
+        ),
+        truncatedShapes: shapes
+          .filter(({ truncated }) => truncated)
+          .map(({ tool }) => tool),
+      });
+
+      return tools;
+    } catch (error) {
+      const reason = listingFailureReason(error, auth.mode);
+
+      this.logger.warn('mcp server did not list its tools', {
+        server: name,
+        mode: auth.mode,
+        reason,
+        error: failureName(error),
+      });
+
+      throw checkFailed(reason);
+    }
+  }
+
+  /**
+   * the server answers a request without a token with 401; its protected-resource metadata names the
+   * authorization server, whose metadata has PKCE `S256`. With a ready client of the admin that client is
+   * stored as given; otherwise the metadata must have a registration endpoint, and the platform registers
+   * as a public client with one return address, the server's own. OAuth support is decided by the protected-resource
+   * metadata,
+   * never by a fallback to the server's origin.
+   */
+  private async oauthClientOf({
+    url,
+    redirectUrl,
+    oauthClientId,
+    oauthClientSecret,
+  }: McpServerRegistration): Promise<
+    Pick<NewMcpServerRow, 'oauthServer' | 'oauthClientId' | 'oauthClientSecret'>
+  > {
+    const fetchFn = deadlineFetch(this.callTimeoutMs);
+    const resourceMetadataUrl = await this.challengeOf(url, fetchFn);
+    if (resourceMetadataUrl !== undefined) {
+      this.requireSecureUrl(resourceMetadataUrl);
+    }
+
+    const metadata = await this.discoverOAuthServer(
+      url,
+      resourceMetadataUrl,
+      fetchFn,
+    );
+
+    if (oauthClientId !== undefined) {
+      return {
+        oauthServer: metadata,
+        oauthClientId,
+        oauthClientSecret: oauthClientSecret ?? null,
+      };
+    }
+    if (metadata.registration_endpoint === undefined) {
+      this.logger.warn('mcp server does not register OAuth clients', { url });
+      throw checkFailed('oauth_not_supported');
+    }
+
+    this.requireSecureUrl(metadata.registration_endpoint);
+
+    try {
+      const client = await registerClient(metadata.issuer, {
+        metadata,
+        clientMetadata: {
+          client_name: CLIENT_INFO.name,
+          redirect_uris: [redirectUrl],
+          grant_types: ['authorization_code', 'refresh_token'],
+          response_types: ['code'],
+          token_endpoint_auth_method: 'none',
+        },
+        fetchFn,
+      });
+
+      if (client.client_secret !== undefined) {
+        rememberSecret(client.client_secret);
+      }
+
+      return {
+        oauthServer: metadata,
+        oauthClientId: client.client_id,
+        oauthClientSecret: client.client_secret ?? null,
+      };
+    } catch (error) {
+      throw this.oauthCheckFailed(url, error, 'registration_rejected');
+    }
+  }
+
+  /** The `resource_metadata` address of the server's 401 to a request without a token. */
+  private async challengeOf(
+    url: string,
+    fetchFn: FetchLike,
+  ): Promise<URL | undefined> {
+    let response: Response;
+
+    try {
+      response = await fetchFn(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify(PROBE_REQUEST),
+      });
+    } catch (error) {
+      throw checkFailed(listingFailureReason(error, 'oauth'));
+    }
+
+    await response.body?.cancel();
+
+    if (response.status === 401) {
+      return extractWWWAuthenticateParams(response).resourceMetadataUrl;
+    }
+
+    this.logger.warn('mcp server did not ask for a token', {
+      url,
+      status: response.status,
+    });
+
+    throw checkFailed(response.ok ? 'oauth_not_supported' : 'not_mcp');
+  }
+
+  /** Authorization server metadata that allows PKCE, its addresses passing the address rule. */
+  private async discoverOAuthServer(
+    url: string,
+    resourceMetadataUrl: URL | undefined,
+    fetchFn: FetchLike,
+  ): Promise<AuthorizationServerMetadata> {
+    let info: OAuthServerInfo;
+
+    try {
+      info = await discoverOAuthServerInfo(url, {
+        resourceMetadataUrl,
+        fetchFn,
+      });
+    } catch (error) {
+      throw this.oauthCheckFailed(url, error, 'oauth_not_supported');
+    }
+
+    const metadata = info.authorizationServerMetadata;
+
+    const announced =
+      (info.resourceMetadata?.authorization_servers?.length ?? 0) > 0;
+
+    if (
+      !announced ||
+      metadata === undefined ||
+      !(metadata.code_challenge_methods_supported ?? []).includes(PKCE_METHOD)
+    ) {
+      this.logger.warn('mcp server has no usable OAuth metadata', {
+        url,
+        resourceMetadata: info.resourceMetadata !== undefined,
+        authorizationServerMetadata: metadata !== undefined,
+      });
+
+      throw checkFailed('oauth_not_supported');
+    }
+
+    for (const address of [
+      info.authorizationServerUrl,
+      metadata.issuer,
+      metadata.authorization_endpoint,
+      metadata.token_endpoint,
+    ]) {
+      this.requireSecureUrl(address);
+    }
+
+    return metadata;
+  }
+
+  /** Logs the error class and, for a rejected registration, only its status: bodies of the authorization server stay out. */
+  private oauthCheckFailed(
+    url: string,
+    error: unknown,
+    otherwise: McpCheckFailureReason,
+  ): McpError {
+    const reason = oauthFailureReason(error, otherwise);
+
+    this.logger.warn('mcp server OAuth check failed', {
+      url,
+      reason,
+      ...(error instanceof RegistrationRejectedError
+        ? { status: error.status }
+        : { error: error instanceof Error ? error.name : String(error) }),
+    });
+
+    return checkFailed(reason);
+  }
+}
+
+/** The token was refused even after a refresh: the account it came from is lost. */
+function isRejectedToken(error: unknown): boolean {
+  return (
+    error instanceof McpError &&
+    error.code === McpErrorCode.MCP_SERVER_CHECK_FAILED &&
+    error.reason === 'unauthorized'
+  );
+}

@@ -80,7 +80,7 @@
 
 Напоминания (`notice`) пустой ответ не получает. Если не хватает полей ответа или обрезанный ответ пуст, это сразу сбой. Исключение — глубокий агент из списка выше: записанный документ отчёта завершает его прогон и тогда. Когда у итогового сабагента нет законченного отчёта, пустой ответ — сбой `empty_answer`, даже если документ записан. Без документа глубокий агент на пустом ответе падает, даже с отчётом итогового сабагента. Непустой ответ без документа завершает прогон своим текстом ([self-learning design-notepad.md, KD-4](../self-learning/design-notepad.md#kd-4-отчёт--документ-с-пометкой-report-без-него-результатом-запуска-становится-текст-ответа)). Ответ, у которого предел длины исчерпан до первого текста или вызова, — не пустой ответ, а сбой `answer_limit` (KD-3), и записанный документ прогон тогда не завершает.
 
-Общее правило держит `endOfTurn` в `packages/agents/src/agent/rules/turn-rules.ts`: на пустой текст он отдаёт `empty_answer`, когда агенту некого ждать и законченного отчёта итогового сабагента нет. Для глубокого агента, тренера и беседы исход уточняют `DeepAgent.endOfTurn`, `Trainer.endOfTurn` и `ChatAgent.endOfTurn`. Пустая сводка сжатия — это неудача сжатия (KD-7), а не `empty_answer`.
+Общее правило держит `endOfTurn` в `packages/agents/src/agents/base/rules/turn-rules.ts`: на пустой текст он отдаёт `empty_answer`, когда агенту некого ждать и законченного отчёта итогового сабагента нет. Для глубокого агента, тренера и беседы исход уточняют `DeepAgent.endOfTurn`, `TrainingAgent.endOfTurn`, `TestRunAgent.endOfTurn` и `ChatAgent.endOfTurn`. Пустая сводка сжатия — это неудача сжатия (KD-7), а не `empty_answer`.
 
 ## Terms
 
@@ -116,7 +116,7 @@ Follows the [code system](../../code-system/README.md).
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
-| `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | вход «ответ обрезан», а в `ChatAgent.endOfTurn` — `notice` с просьбой продолжить (KD-3); исход `empty_answer` на пустой текст, который уточняют `DeepAgent.endOfTurn`, `Trainer.endOfTurn` и `ChatAgent.endOfTurn` (KD-9) |
+| `endOfTurn` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | вход «ответ обрезан», а в `ChatAgent.endOfTurn` — `notice` с просьбой продолжить (KD-3); исход `empty_answer` на пустой текст, который уточняют `DeepAgent.endOfTurn`, `TrainingAgent.endOfTurn`, `TestRunAgent.endOfTurn` и `ChatAgent.endOfTurn` (KD-9) |
 | `ModelClient.call` | — | extended | признак `cutOff` в ответе, в том числе у закрытого потока (KD-3), ошибка `model_refused` (KD-8), свой id у каждого вызова инструмента ([Contract Definitions](#contract-definitions)) |
 | Правило пропуска отклонённых сообщений, `withoutRefusedMessages` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | new | сборщик сообщений режет результаты и отбрасывает рассуждения, а правила, которое заменяет текст сообщения, не было (KD-8) |
 | `isRetryable`, `AgentFailureReasonSchema` | — | extended | причина `answer_limit`, ход с ней повторяется (KD-3); причина `model_refused`, ход с ней не повторяется (KD-8); причина `empty_answer`, ход с ней повторяется (KD-9) |
@@ -127,7 +127,7 @@ Follows the [code system](../../code-system/README.md).
 | Шаг инструментов, `runToolStep` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | аудит отказов (KD-6) |
 | Порт `AccessAudit`, хук в `apps/api` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | вторая запись `tool_call_refused` (KD-6) |
 
-Проверку делает функция `checkCall` из `tools/call-check.ts`.
+Проверку делает функция `checkCall` из `tools/calls/call-check.ts`.
 
 ## Acceptance Criteria
 

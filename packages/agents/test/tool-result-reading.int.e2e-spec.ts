@@ -17,7 +17,7 @@ import {
   startFixtureProcess,
 } from '@overture-os/mcp-fixture';
 
-import { McpClient } from '../src/mcp/mcp-client';
+import { McpClient } from '../src/mcp/calls/mcp-client';
 import { RESULT_NOT_FOUND } from '../src/tools/results/large-result';
 
 import {

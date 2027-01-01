@@ -5,7 +5,6 @@ import {
   pinnedVersionIds,
   reportOf,
   roundName,
-  runTasks,
   testRunPoolWrite,
   trainingStatus,
 } from '@overture-os/agents';
@@ -127,7 +126,7 @@ export class TestRunService {
 
     const [pool, spent, agent, base, proposed] = await Promise.all([
       this.sessionTasks.list(row.id),
-      this.modelCalls.sumTasks(runTasks(tree, row.id)),
+      this.modelCalls.sumRuns([row.id]),
       row.agentId === null ? undefined : this.agents.findAny(row.agentId),
       row.baseVersionId === null
         ? undefined
@@ -149,7 +148,7 @@ export class TestRunService {
       proposed: proposed.length,
     });
 
-    const spentUsd = Number(spent);
+    const spentUsd = spent.get(row.id)!;
     const versions = base === undefined ? [] : [base, ...proposed];
 
     const [skillRows, headers] = await Promise.all([

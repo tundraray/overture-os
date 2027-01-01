@@ -94,7 +94,7 @@
 
 ## Building-block Inventory
 
-Follows the [code system](../../code-system/README.md). Искал в `packages/agents/src/training`, `apps/api/src/library`, `apps/api/src/training` и `packages/db/src`: создания записи без карточки и оценки одного ответа в коде нет; всё остальное прогон берёт у обучения и библиотеки.
+Follows the [code system](../../code-system/README.md). Искал в `packages/agents/src/agents/training`, `apps/api/src/library`, `apps/api/src/training` и `packages/db/src`: создания записи без карточки и оценки одного ответа в коде нет; всё остальное прогон берёт у обучения и библиотеки.
 
 | Building block | Pattern | Status | Note |
 |---|---|---|---|
@@ -443,7 +443,7 @@ sequenceDiagram
 | `description` | что чат попросил у тренера. Задано — строка является прогоном; у обучения пусто |
 | `tests` | jsonb, по умолчанию пустой список; до 5 элементов по порядку: задача, ожидаемый результат и для каждого раунда слот — id беседы запуска, вердикт (`passed`, `failed`, `unchecked`), причина, id судьи и оценка судьи (`Assessment`, пусто, пока судья не кончился); поля слота пусты, пока их нет ([Слот теста прогона](../trainer-optimizer/design-training.md#contract-definitions)). Id бесед без внешнего ключа (KD-2). У обучения — пустой список |
 
-Остальные колонки строки — как в [Data Model trainer-optimizer](../trainer-optimizer/design-training.md#data-model): `goal`, `base_replays`, `attempts` и `round_ends` у прогона пусты; `activated_at` и `activated_by` пишет только включение прогона. Ссылки строки — внешние ключи: удаление агента сотрудником — пометка `agents.deleted_at`, поэтому строка и её ссылки переживают его (KD-6). Колонки `plan` и `taken_agent_id` — в [Data Model trainer-dialog](./design-trainer-dialog.md#data-model). `TrainingsRepository.unfinishedOf` находит незаконченную работу тренера над агентом любого режима, а `latestFinished` — только обучения. Вход задачи `trainer` несёт признак режима прогона; у обучения его нет.
+Остальные колонки строки — как в [Data Model trainer-optimizer](../trainer-optimizer/design-training.md#data-model): `goal`, `base_replays`, `attempts` и `round_ends` у прогона пусты; `activated_at` и `activated_by` пишет только включение прогона. Ссылки строки — внешние ключи: удаление агента сотрудником — пометка `agents.deleted_at`, поэтому строка и её ссылки переживают его (KD-6). Колонки `plan` и `taken_agent_id` — в [Data Model trainer-dialog](./design-trainer-dialog.md#data-model). `TrainingsRepository.runningTraining` находит незаконченное обучение агента, а `latestFinished` — последнее законченное; прогоны оба пропускают. Вход задачи `trainer` несёт признак режима прогона; у обучения его нет.
 
 ### State Transitions and Invariants
 

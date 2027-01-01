@@ -8,6 +8,13 @@ import {
 import type { TaskControl } from '@overture-os/runtime';
 
 import {
+  admitTrainerRevival,
+  revivalTerms,
+  trainingIdOf,
+  type RevivalTerms,
+  type TrainerRevivalDeps,
+} from '../../agents/training/mark';
+import {
   agentStatus,
   descendantOf,
   descendantsOf,
@@ -20,13 +27,6 @@ import {
   type Sessions,
 } from '../../session';
 import { CLI_REFUSAL_TEXT, type CliAccess } from '../../start';
-import {
-  admitTrainerRevival,
-  revivalTerms,
-  trainingIdOf,
-  type RevivalTerms,
-  type TrainerRevivalDeps,
-} from '../../training/mark';
 import {
   done,
   inheritedWork,
@@ -196,7 +196,6 @@ export function createMessageAgentTool(deps: {
           finishedAt: target.finishedAt,
           chatId: caller.agentId,
           ownerId: caller.ownerId,
-          tree,
           terms: prepared,
         });
 

@@ -54,7 +54,7 @@
 |---|---|---|---|
 | `forms-core` | схема формы, ответы, проверка, карточка с полями и шагами, квитанция | FR-01, FR-02, FR-03 | записи инструментов реестра `FEED_WIDGETS` ([feed-widget.md](../../code-system/patterns/feed-widget.md)) |
 | `mcp-elicitation` | запрос сервера карточкой и ответ серверу | FR-04 | `forms-core` |
-| `mcp-apps` | виджет сервера в ленте и мост вызовов | FR-05 | записи инструментов реестра `FEED_WIDGETS` и строитель `Toolkit` ([feed-widget.md](../../code-system/patterns/feed-widget.md)) |
+| `mcp/calls/mcp-apps` | виджет сервера в ленте и мост вызовов | FR-05 | записи инструментов реестра `FEED_WIDGETS` и строитель `Toolkit` ([feed-widget.md](../../code-system/patterns/feed-widget.md)) |
 
 - **Prerequisite ADRs**: [ADR-0023](../../adr/ADR-0023-live-task-objects-one-stepping-process.md) — один процесс шагов; ожидание elicitation живёт внутри одного шага и между шагами ничего не держит.
 

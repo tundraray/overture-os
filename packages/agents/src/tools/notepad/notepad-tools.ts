@@ -17,7 +17,6 @@ import type {
 } from '@overture-os/db';
 
 import { descriptionLine } from '../../start';
-import { REPORT_BLOCK_RULE } from '../presentation/report-block';
 import {
   linesOf,
   pageAnswer,
@@ -34,6 +33,7 @@ import {
 
 import { editDocument, type DocumentEdit } from './edit-document';
 import type { NotepadDocuments } from './notepad-documents';
+import { REPORT_BLOCK_RULE } from './report-block';
 
 /** The most past documents `notepad_past` lists. */
 const PAST_DOCUMENTS_MAX = 30;

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { RUN_CODE_TOOL } from '@overture-os/contracts';
 
-import { checkCall } from './call-check';
+import { checkCall } from './calls/call-check';
 import {
   PROCEDURE_READ_ONLY_TEXT,
   procedureReadTool,

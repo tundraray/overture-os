@@ -40,7 +40,7 @@
 |---|---|
 | агент и глубокий агент, сабагент, прогон обучения | скиллы списка своей версии, в его порядке, без видимости запускающего и без удалённых (AC-06.4, AC-06.5, AC-06.6) |
 | главный чат | видимые владельцу скиллы, которые чат предлагает по правилу `inRootLaunchSet`: свои всегда, чужие с «предлагать в главном чате» (AC-07.1, AC-07.2, KD-7) |
-| тренер | видимые скиллы сотрудника, который его запустил, — `catalogueLines` базового агента; скиллы обучаемой версии с именем, описанием и текстом отдаёт `agent_definition` (FR-08) |
+| тренер | видимые скиллы сотрудника, который его запустил, — `catalogueLines` класса `ModelAgent`; скиллы обучаемой версии с именем, описанием и текстом отдаёт `agent_definition` (FR-08) |
 
 `read_skill` ищет имя заново в момент вызова, одним путём для любой сессии, в списке шага (`caller.listed`): скилл фишки сообщения, на которое отвечает вызов, если вызов называет его; иначе предзагруженный скилл версии запуска с этим именем; иначе победитель имени среди скиллов списка (`nameWinner`) ([plugins design-skills.md](../plugins/design-skills.md), Flow 1). Скиллы версии читаются без видимости запускающего: PRD требует, чтобы скиллы приходили вместе с агентом. Список id — часть неизменной версии, а имена, описания и тексты скиллов — живые данные рядом с ней.
 
@@ -109,7 +109,7 @@ Follows the [code system](../../code-system/README.md).
 | `ask_user` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | reused | системный инструмент в объявлении каждого вида агента, кроме тренера, с подтверждением вида `agents.question`; ответы сотрудника доходят до инструмента рядом с содержимым карточки |
 | `read_skill` и `ToolDeclaration` | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | reused | системный инструмент каждого вида агента, кроме разбора памяти; описание инструмента постоянно, а строки каталога стоят разделом `skills` |
 | `callRule` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | карточка вопроса в ходе расписания уходит без вопроса, как бриф |
-| `catalogueLines` у `BaseAgent` и `ChatAgent` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | строки скиллов: у версии — по её списку, у чата — из `chatListing` (KD-6) |
+| `catalogueLines` у `ModelAgent` и `ChatAgent` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | строки скиллов: у версии — по её списку, у чата — из `chatListing` (KD-6) |
 | `chatListing` | [pure-decision.md](../../code-system/patterns/pure-decision.md) | extended | строки скиллов в том же бюджете и том же порядке отбрасывания описаний (KD-7) |
 | порт `RecordLibrary` и `LibraryService` | [composition-root.md](../../code-system/patterns/composition-root.md) | extended | одно новое чтение: скиллы по списку id с текстом активной версии, без видимости и без удалённых |
 | `agent_definition` тренера | [tool-declaration.md](../../code-system/patterns/tool-declaration.md) | extended | рядом с содержимым версии — имя, описание и текст каждого её скилла |
@@ -239,7 +239,7 @@ config:
 flowchart TB
     entry(["▶ runtime отдаёт шаг"])
     subgraph apibox["api"]
-        step["1 · шаг модели или сжатия<br/>BaseAgent"]
+        step["1 · шаг модели или сжатия<br/>ModelAgent"]
         blocks["2 · разделы запроса<br/>readStepRequest"]
         decl["3 · каталог<br/>catalogueLines"]
         lib["4 · RecordLibrary<br/>LibraryService"]

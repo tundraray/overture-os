@@ -34,9 +34,9 @@
 
 ### KD-4. Операции используют один путь исполнения инструментов
 
-Добавляется код последовательности в `packages/agents/src/deep/procedures/`. Это часть DeepAgent, а не пакет и не отдельная runtime-задача. Вход — состояние текущего шага, версия, родительский вызов и его операции. Выход — существующий StepResult с commit. Обработчик определяет одно следующее действие: открыть вызов операции, исполнить открытый вызов общим tool step, проверить закрытый результат и открыть следующий вызов, либо закрыть процедуру.
+Добавляется код последовательности в `packages/agents/src/agents/deep/procedures/`. Это часть DeepAgent, а не пакет и не отдельная runtime-задача. Вход — состояние текущего шага, версия, родительский вызов и его операции. Выход — существующий StepResult с commit. Обработчик определяет одно следующее действие: открыть вызов операции, исполнить открытый вызов общим tool step, проверить закрытый результат и открыть следующий вызов, либо закрыть процедуру.
 
-Точка подключения: `DeepAgent.toolStep` над `BaseAgent.toolStep`; shared `runToolStep` получает проверенный поднабор открытых вызовов и расширяется для начала процедуры после проверки обычного tool. Точка запуска процедуры в общей обработке следует существующим kind-specific методам (как delegates/delegate), без проверки типа агента внутри BaseAgent. Сигналы, prelude, сообщения inbox, остановка и ручная compaction сохраняют свои действующие правила. При наличии открытой процедуры штатный шаг модели не выбирается.
+Точка подключения: `DeepAgent.toolStep` над `ModelAgent.toolStep`; shared `runToolStep` получает проверенный поднабор открытых вызовов и расширяется для начала процедуры после проверки обычного tool. Точка запуска процедуры в общей обработке следует существующим kind-specific методам (как delegates/delegate), без проверки типа агента внутри ModelAgent. Сигналы, prelude, сообщения inbox, остановка и ручная compaction сохраняют свои действующие правила. При наличии открытой процедуры штатный шаг модели не выбирается.
 
 - script: открывается существующий `script__<name>` с аргументом `input`; `RunCodeTool.scriptTool`, `ToolRunner` и `CodeRunner` выполняют его обычным путём. Для операции тело скрипта возвращает JSON-объект, а текст логов не является результатом.
 - task: открывается существующий `task` с `subagentType`, одним `description` и `answerFields`; первый срез не добавляет отдельные файловые bindings. `checkDelegations`, `openDelegations`, `delegationClosings`, `closeWithResult` и `startChild` сохраняют свой путь. В commit создания ребёнка уже пишется `tool_sent.taskIds`, а результат шага — wait. `child_finished` закрывает вызов, и следующий шаг продолжает последовательность.
@@ -74,7 +74,7 @@
 
 ### KD-8. Тренер предлагает процедуру как часть версии
 
-В `ProposeArgsSchema` (training/propose-version.ts) добавляется `procedures`, по семантике как `scripts`: если поля нет, сохраняется список базы, если есть — полный новый список. Тренер получает определения и историю операций через существующие чтения. Системное описание тренера учит искать повторяемую последовательность, параметризовать входы, выбрать read-скрипты и команду, определить поля ответа и источники. Если нужны новые read-скрипты, тренер предлагает их тем же вызовом. Входные примеры и результаты конкретных сотрудников не сохраняются как параметры по умолчанию или литералы процедуры.
+В `ProposeArgsSchema` (agents/training/tools/propose-version.ts) добавляется `procedures`, по семантике как `scripts`: если поля нет, сохраняется список базы, если есть — полный новый список. Тренер получает определения и историю операций через существующие чтения. Системное описание тренера учит искать повторяемую последовательность, параметризовать входы, выбрать read-скрипты и команду, определить поля ответа и источники. Если нужны новые read-скрипты, тренер предлагает их тем же вызовом. Входные примеры и результаты конкретных сотрудников не сохраняются как параметры по умолчанию или литералы процедуры.
 
 Действующий `propose_version` валидирует содержимое целиком, создаёт одну неактивную версию, Trainer запускает штатные повторы и Judge. Внешние записи при обучении по-прежнему подчиняются его правилам; внутри процедуры применяется более узкий режим KD-6. Существующее сравнение показывает результат и расход. Версию активирует сотрудник. Новая задача, фоновый optimizer или Judge специального типа не вводятся.
 
@@ -100,7 +100,7 @@
 ```mermaid
 flowchart TB
     subgraph agents["packages/agents"]
-        M["BaseAgent / model step"]
+        M["ModelAgent / model step"]
         D["DeepAgent / tool step"]
         F["Определить следующую операцию"]
         H["History / foldCalls / CallRecords"]
@@ -287,13 +287,13 @@ type ProcedureResult =
 | Место | Изменение |
 |---|---|
 | packages/contracts/src/agents/library.ts | Definition, схемы, cross-reference validation |
-| packages/agents/src/deep/deep-agent.ts, deep/procedures/ | Объявление, состояние последовательности, выбор следующего действия |
-| packages/agents/src/agent/step/tool-step.ts | Общая проверка и исполнение, kind-specific открытие, получение raw результата до форматирования |
-| packages/agents/src/session/history-entries.ts, call-state.ts, tools/call-records.ts | Новый origin, fold, checked result, существующий commit |
-| packages/agents/src/deep/task-delegation.ts, tools/agents/start-child.ts | Обычное ожидание и доверенный read-only контекст ребёнка |
-| packages/agents/src/session/sessions.ts, tools/tool.ts, agent/step/turn-tools.ts, tools/call-rule.ts | Передача режима и единое правило доступности/вызова |
+| packages/agents/src/agents/deep/deep-agent.ts, agents/deep/procedures/ | Объявление, состояние последовательности, выбор следующего действия |
+| packages/agents/src/agents/base/step/tool-step.ts | Общая проверка и исполнение, kind-specific открытие, получение raw результата до форматирования |
+| packages/agents/src/session/history-entries.ts, call-state.ts, tools/calls/call-records.ts | Новый origin, fold, checked result, существующий commit |
+| packages/agents/src/agents/deep/task-delegation.ts, tools/agents/start-child.ts | Обычное ожидание и доверенный read-only контекст ребёнка |
+| packages/agents/src/session/sessions.ts, tools/tool.ts, agents/base/step/turn-tools.ts, tools/calls/call-rule.ts | Передача режима и единое правило доступности/вызова |
 | packages/db/src/schema/messages.ts, repositories/messages.repository.ts | CHECK, учёт origin в чтении |
-| packages/agents/src/training/propose-version.ts, training prompt/reads | Предложение и чтение процедур с существующей версией |
+| packages/agents/src/agents/training/tools/propose-version.ts, training prompt/reads | Предложение и чтение процедур с существующей версией |
 
 Имена новых файлов ориентировочные, имена существующих подтверждены текущим репозиторием. При реализации сначала сверяются дополнительные consumers схемы и правила локальных CLAUDE.md. Паттерны остаются [step-handler](../../code-system/patterns/step-handler.md), [tool-declaration](../../code-system/patterns/tool-declaration.md), [immutable-versions](../../code-system/patterns/immutable-versions.md); их описание расширяется вместе с кодом.
 

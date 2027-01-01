@@ -126,7 +126,7 @@ Follows the [code system](../../code-system/README.md).
 | `McpElicitations` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Ожидание вопроса посреди шага вынесено в общую часть с событием `attention` (KD-8) |
 | Прямой вызов MCP: `ToolRunner`, `McpCalls` | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Один повтор после входа (KD-8) |
 | Шаг инструментов (`tool-step`) | [step-handler.md](../../code-system/patterns/step-handler.md) | extended | Помнит до конца шага серверы, чей вызов кончился `auth_required` (Flow 5) |
-| Тексты исхода (`mcp-outcome`) | — | extended | Текст `auth_required` по причине (Contract Definitions) |
+| Тексты исхода (`mcp/calls/mcp-outcome`) | — | extended | Текст `auth_required` по причине (Contract Definitions) |
 | `signalConversation` | — | reused | Событие `attention` `decision` |
 | Исход строки вызова в вебе (`tool-call-outcome`) | — | extended | Снятая карточка не заслоняет исход завершённого вызова |
 | `packages/mcp-fixture` | — | extended | Источник с личными токенами: ручки `/_control/*` выдают и отзывают токен аккаунта |

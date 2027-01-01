@@ -1,6 +1,6 @@
 import { silentLogger } from '@overture-os/common/testing';
 
-import type { McpTool } from '../mcp/mcp-tool';
+import type { McpTool } from '../mcp/registry/mcp-tool';
 
 import { loadToolsTool } from './load-tools';
 import type { ToolCaller } from './tool';

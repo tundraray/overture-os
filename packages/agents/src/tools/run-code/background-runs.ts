@@ -4,8 +4,8 @@ import type { Logger } from '@overture-os/common';
 import type { CallKey } from '@overture-os/db';
 import type { StepContext } from '@overture-os/runtime';
 
+import type { AbortedExecution } from '../calls/tool-execution';
 import type { ToolRunResult } from '../tool';
-import type { AbortedExecution } from '../tool-execution';
 
 type Guard = StepContext['guard'];
 

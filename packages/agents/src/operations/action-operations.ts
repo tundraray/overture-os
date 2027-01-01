@@ -7,13 +7,13 @@ import {
   type PluginKey,
 } from '@overture-os/contracts';
 
+import { type AppFunctionRunAnswer } from '../apps';
 import {
   checkAction,
   PluginActionTools,
   type ActionRefusal,
-  type AppFunctionRunAnswer,
   type TabCall,
-} from '../apps';
+} from '../plugin-actions';
 import {
   ACCESS_AUDIT,
   MASK_SECRETS,
