@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { RunProblem } from '@ui/features/tracker/run-problem';
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Run problem',
   component: RunProblem,
   args: { text: "Didn't start: the agent is unavailable" },
   decorators: [

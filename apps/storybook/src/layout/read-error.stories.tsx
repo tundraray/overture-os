@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { ReadError } from '@ui/elements/read-error';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Read error',
   component: ReadError,
   args: {
     text: "Couldn't load the conversations.",

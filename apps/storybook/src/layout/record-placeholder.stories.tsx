@@ -5,6 +5,7 @@ import { PageHeaderSlot, PageHeaderSlotProvider } from '@ui/shared/page-header';
 import { RecordPlaceholder } from '@ui/shared/record-placeholder';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Record placeholder',
   component: RecordPlaceholder,
   args: {
     section: 'users',

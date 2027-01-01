@@ -1,8 +1,10 @@
-import { Canvas } from '@storybook/addon-docs/blocks';
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 
 import * as Button from '../controls/button.stories';
 
 import { Shortcuts, Specimen, Swatches } from './specimens';
+
+<Meta title="Rules/Keyboard" />
 
 # Keyboard and announcements
 
@@ -70,4 +72,4 @@ A component's own state stands where it is instead: an error that needs reading 
 state is `role="status"`; a limit counter speaks only when the limit is crossed.
 
 A card that joins the waiting stack is announced; see
-[the waiting stack](?path=/docs/decisions-waiting-stack--docs).
+[the waiting stack](?path=/docs/blocks-decision-cards-waiting-stack--docs).

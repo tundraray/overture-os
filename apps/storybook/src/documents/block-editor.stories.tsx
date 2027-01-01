@@ -38,6 +38,7 @@ const linkCard = async (editor: BlockEditor) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Block editor',
   component: DocumentStory,
   parameters: {
     layout: 'fullscreen',

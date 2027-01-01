@@ -4,6 +4,7 @@ import { PlusIcon } from 'lucide-react';
 import { Button } from '@ui/elements/button';
 
 const meta = preview.meta({
+  title: 'Components/Buttons/Button',
   component: Button,
   args: { children: 'Save' },
   parameters: {

@@ -17,6 +17,7 @@ const paragraphs = (count: number) =>
   ));
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Page container',
   component: PageContainer,
   args: { variant: 'narrow', children: paragraphs(4) },
   parameters: {

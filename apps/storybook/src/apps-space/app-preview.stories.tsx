@@ -9,6 +9,7 @@ import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { APP, appSummary, DASHBOARD } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App preview',
   component: AppPreview,
   args: { source: { program: DASHBOARD } },
   decorators: [

@@ -63,6 +63,7 @@ const openDisclosure = press(
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Tool call',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

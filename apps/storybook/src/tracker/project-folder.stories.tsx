@@ -7,6 +7,7 @@ import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { PROJECT_VIEW } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/Project folder',
   component: ProjectFolder,
   args: { projectId: PROJECT_VIEW.id, computer: projectsOnComputer() },
   decorators: [

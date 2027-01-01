@@ -13,17 +13,8 @@ import {
   threadSummary,
 } from '@overture-os/contracts/testing';
 
+import { onDay, TIME_ZONE } from '../testing/hours-ago';
 import { ANNA, BORIS } from '../testing/people';
-
-export const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** The moment `days` from today at `hour` o'clock of this computer; negative — in the past. */
-export const onDay = (days: number, hour = 9): string => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  date.setHours(hour, 0, 0, 0);
-  return date.toISOString();
-};
 
 export const TASK_ID = fixtureId(900);
 

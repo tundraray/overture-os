@@ -33,6 +33,7 @@ const openMenu = async ({
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Editor header',
   component: EditorHeaderActions,
   args: {
     mode: 'user',

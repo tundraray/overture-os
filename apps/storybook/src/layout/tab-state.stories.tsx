@@ -15,6 +15,7 @@ const read = {
 };
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Tab state',
   component: TabState<string>,
   args: {
     resource: { ...read, status: 'ready', data: 'The text of the document' },

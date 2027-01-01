@@ -11,6 +11,7 @@ import {
 import { ANNA } from '../testing/people';
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Page header',
   component: PageHeader,
   args: { title: 'Projects', children: <Button size="sm">Create</Button> },
   parameters: {

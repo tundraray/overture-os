@@ -13,6 +13,7 @@ import { uses } from '../handlers';
 import { list } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Account screen',
   component: AccountScreen,
   render: () => <WebShell path="/account" />,
   parameters: {

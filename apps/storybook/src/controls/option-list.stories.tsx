@@ -66,6 +66,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Option list',
   parameters: {
     docs: {
       description: {

@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { PasswordField } from '@ui/elements/password-field';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Password field',
   component: PasswordField,
   args: {
     id: 'password',

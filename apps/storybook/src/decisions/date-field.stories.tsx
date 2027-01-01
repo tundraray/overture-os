@@ -42,6 +42,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Date field',
   component: DateField,
   parameters: {
     docs: {

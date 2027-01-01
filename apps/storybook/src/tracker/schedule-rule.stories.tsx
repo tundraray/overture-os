@@ -13,8 +13,9 @@ import {
 } from '@ui/features/tracker/time-rule-field';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { uses } from '../handlers';
+import { onDay } from '../testing/hours-ago';
 
-import { nextRunHandler, onDay } from './data';
+import { nextRunHandler } from './data';
 
 const BASE: TimeDraft = {
   ...defaultTimeDraft(new Date()),
@@ -44,6 +45,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Schedule rule',
   component: Demo,
   args: {
     draft: draft(),
@@ -65,7 +67,7 @@ const meta = preview.meta({
   parameters: {
     docs: {
       description: {
-        component: `"When", "Until" and "Time zone" in the form of a task and of an activity. The next run shows at once, so a mistake in the rule is seen before saving, not in the morning when the report is missing. A saved rule is shown by the [time of the task](?path=/docs/tracker-tracker-fields--docs).
+        component: `"When", "Until" and "Time zone" in the form of a task and of an activity. The next run shows at once, so a mistake in the rule is seen before saving, not in the morning when the report is missing. A saved rule is shown by the [time of the task](?path=/docs/blocks-tasks-tracker-fields--docs).
 
 - "Now" stands first and is chosen for a new task. A task that exists and an activity have no "Now"; a saved task without a time starts with "No time", which stays in the list until saved.
 - Switching kinds keeps what was typed for each.

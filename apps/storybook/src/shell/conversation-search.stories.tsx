@@ -41,6 +41,7 @@ const answers = (matches = MATCHES, cursor: string | null = null) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Conversation search',
   component: ConversationSearch,
   args: { children: <ThreadHistoryList /> },
   decorators: [

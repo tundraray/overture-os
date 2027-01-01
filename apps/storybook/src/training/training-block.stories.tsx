@@ -26,6 +26,7 @@ const state = (overrides: Partial<TrainingState> = {}) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Training block',
   component: TrainingBlock,
   args: { id: AGENT, name: 'Log review', selfLearning: null },
   decorators: [

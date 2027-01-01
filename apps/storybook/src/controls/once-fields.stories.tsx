@@ -29,6 +29,7 @@ function Demo({ error }: { error: OnceFieldsProps['error'] }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Forms/Once fields',
   parameters: {
     docs: {
       description: {

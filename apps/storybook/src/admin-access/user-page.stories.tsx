@@ -16,6 +16,7 @@ const ID = fixtureId(1);
 const TOOLS = adminRecordPath('users', ID);
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/User page',
   component: UserPage,
   args: { id: ID },
   render: () => <WebShell path={TOOLS} />,

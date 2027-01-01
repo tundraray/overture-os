@@ -31,6 +31,7 @@ const revoke = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Granted tools widget',
   component: GrantedToolsWidget,
   args: { widget: { status: 'ready', items: GRANTED } },
   decorators: [

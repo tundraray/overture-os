@@ -25,6 +25,7 @@ const after = (...events: EventContent[]) => [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Event line',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

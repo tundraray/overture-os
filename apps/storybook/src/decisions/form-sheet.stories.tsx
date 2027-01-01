@@ -36,6 +36,7 @@ function Demo({ place }: { place: { number: number; total: number } | null }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Form sheet',
   component: FormSheet,
   parameters: {
     docs: {

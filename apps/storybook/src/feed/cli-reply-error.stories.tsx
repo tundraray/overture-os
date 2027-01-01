@@ -25,6 +25,7 @@ const failed = (reason: string, detail?: string) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI reply error',
   component: Conversation,
   args: { threadId: 't1' },
   decorators: [onComputer()],

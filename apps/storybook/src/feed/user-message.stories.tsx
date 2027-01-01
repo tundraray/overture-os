@@ -33,6 +33,7 @@ const mention = (title: string, id: string): Mention => ({
 const PLAIN = sent({ text: 'Why did the checkout time out last night?' });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/User message',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -40,6 +40,7 @@ function LibraryRead({ children }: { children: ReactNode }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/App card',
   component: AppCard,
   args: { data: BUILD, onOpen: fn() },
   render: (args) => (

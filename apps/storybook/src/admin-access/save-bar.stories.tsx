@@ -7,6 +7,7 @@ import { PageContainer } from '@ui/elements/page-container';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/Save bar',
   component: SaveBar,
   args: {
     unit: 'servers',

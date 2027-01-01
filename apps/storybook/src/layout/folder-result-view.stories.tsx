@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { FolderResultView } from '@ui/elements/folder-result-view';
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Folder result view',
   component: FolderResultView,
   args: {
     result: {

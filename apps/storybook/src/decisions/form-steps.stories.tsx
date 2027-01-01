@@ -43,6 +43,7 @@ const ONE = choiceOf(SEVERAL_STEPS);
 const SEVERAL = choiceOf(SEVERAL_ANSWERS);
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Form steps',
   component: ChoiceStepBody,
   args: {
     step: ONE,

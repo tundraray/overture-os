@@ -9,6 +9,7 @@ import { text } from '../testing/play';
 import { libraryHandler, LibraryParts, MY_PLUGIN } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Rollback record dialog',
   component: RollbackRecordDialog,
   args: {
     record: MY_PLUGIN,

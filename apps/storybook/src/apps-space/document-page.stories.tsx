@@ -25,6 +25,7 @@ const reads = (document: Document) => [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Document page',
   component: DocumentPage,
   args: { documentId: ID },
   render: () => <WebShell path={documentPath(ID)} />,

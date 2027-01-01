@@ -7,6 +7,7 @@ import { InShell } from '../environments';
 import { ANNA } from '../testing/people';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Origin label',
   component: OriginLabel,
   args: {
     byChat: false,

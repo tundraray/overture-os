@@ -37,6 +37,7 @@ function Attempts({ view, mainButton = null, opened = {} }: AttemptsProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Training attempt',
   component: Attempts,
   args: { view: trainingView(), mainButton: 1 },
   decorators: [

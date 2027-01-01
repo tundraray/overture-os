@@ -68,6 +68,7 @@ function TypedField() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Combobox',
   parameters: {
     docs: {
       description: {

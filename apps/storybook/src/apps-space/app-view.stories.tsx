@@ -23,6 +23,7 @@ const BROKEN = [
 ].join('\n');
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App view',
   component: Screen,
   args: { record: appRecord(DASHBOARD) },
   parameters: {

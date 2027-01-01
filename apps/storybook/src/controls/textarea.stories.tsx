@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { Textarea } from '@ui/elements/textarea';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Textarea',
   component: Textarea,
   args: { 'aria-label': 'Note', placeholder: 'Note' },
   parameters: {

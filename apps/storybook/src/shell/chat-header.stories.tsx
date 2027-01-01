@@ -23,6 +23,7 @@ const fromTask = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat header/Chat header',
   component: ChatHeader,
   args: { placeView: 'shown', workspaceOpen: false, onToggleWorkspace: fn() },
   decorators: [

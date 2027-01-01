@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { DocumentMarkdown } from '@ui/features/chat/content/document-markdown';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Markdown',
   component: DocumentMarkdown,
   args: {
     text: [

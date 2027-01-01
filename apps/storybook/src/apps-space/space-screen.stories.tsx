@@ -11,6 +11,7 @@ import { appSummary } from './data';
 import { imageContent, spaceHandler } from './space';
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Space screen',
   component: SpaceScreen,
   render: () => <WebShell path={spacePath()} />,
   parameters: {

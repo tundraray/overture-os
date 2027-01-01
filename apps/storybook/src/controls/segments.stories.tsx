@@ -32,6 +32,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Segments',
   parameters: {
     docs: {
       description: {

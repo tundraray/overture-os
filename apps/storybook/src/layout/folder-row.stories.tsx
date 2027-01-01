@@ -15,6 +15,7 @@ function Folder({ folder, choose }: ComponentProps<typeof FolderRow>) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Folder row',
   component: Folder,
   args: {
     folder: PATH,

@@ -63,6 +63,7 @@ function Demo({ open }: { open?: boolean }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Dropdown menu',
   parameters: {
     docs: {
       description: {

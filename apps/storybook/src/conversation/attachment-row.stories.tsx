@@ -23,6 +23,7 @@ const FILES = [
 ].map(tile);
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Attachment row',
   parameters: {
     docs: {
       description: {

@@ -42,6 +42,7 @@ const signIn = async ({ userEvent }: Played) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Sign-in/Login form',
   component: LoginForm,
   decorators: [
     (Story) => (

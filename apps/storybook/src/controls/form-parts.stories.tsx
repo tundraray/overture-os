@@ -4,6 +4,7 @@ import { Button } from '@ui/elements/button';
 import { Counter, FormChoice, ShimmerLabel } from '@ui/elements/form-parts';
 
 const meta = preview.meta({
+  title: 'Components/Forms/Form parts',
   parameters: {
     docs: {
       description: {

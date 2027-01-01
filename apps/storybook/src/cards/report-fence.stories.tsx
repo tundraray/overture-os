@@ -19,6 +19,7 @@ const fence = (body: string) =>
   `The week in numbers.\n\n\`\`\`report\n${body}\n\`\`\``;
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Report fence',
   component: Answer,
   args: { text: fence(REPORT) },
   parameters: {

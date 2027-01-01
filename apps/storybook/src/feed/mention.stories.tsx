@@ -50,6 +50,7 @@ const typed = (text: string) => async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Mention',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

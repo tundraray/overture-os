@@ -12,6 +12,7 @@ const PROGRAM = [
 ].join('\n');
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App fix',
   component: Screen,
   args: { record: appRecord(PROGRAM) },
   parameters: {

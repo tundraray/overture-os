@@ -17,6 +17,7 @@ function Demo({ initial = false }: { initial?: boolean }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Menus and hints/Shortcut help',
   parameters: {
     docs: {
       description: {

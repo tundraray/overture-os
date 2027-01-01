@@ -23,6 +23,7 @@ const loading = http.post('/api/agents/:agentId/mcp-apps', () =>
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/MCP app tab',
   component: McpAppTab,
   args: {
     app: { source: { kind: 'thread', threadId: 't1' }, callId: 'c1' },

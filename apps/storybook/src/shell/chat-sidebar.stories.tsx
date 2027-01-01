@@ -14,6 +14,7 @@ import { SidebarProvider } from '@ui/elements/sidebar';
 import { SidebarMenuItem } from '@ui/elements/sidebar-menu';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Chat sidebar',
   component: ChatSidebar,
   args: {
     newChat: { onClick: fn(), children: 'New chat' },

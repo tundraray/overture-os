@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { TrainingLine } from '@ui/features/training/training-line';
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Training line',
   component: TrainingLine,
   args: { testRun: false },
   parameters: {

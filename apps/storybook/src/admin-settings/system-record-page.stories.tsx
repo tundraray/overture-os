@@ -17,6 +17,7 @@ const shown = async () => {
 const page = (path: string) => () => <WebShell path={path} />;
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/System record page',
   render: page(adminRecordPath('library', AGENT)),
   parameters: {
     layout: 'fullscreen',

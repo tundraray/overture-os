@@ -5,6 +5,7 @@ import { LanguageSection } from '@ui/features/account/language-section';
 import { inSection } from './section-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Language section',
   component: LanguageSection,
   decorators: [inSection],
   parameters: {

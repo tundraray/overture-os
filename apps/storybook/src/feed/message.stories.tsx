@@ -41,6 +41,7 @@ const SAVE = toolCall('c1', 'save_file', { name: IMAGE.name });
 const WRITE = toolCall('c2', 'save_file', { name: REPORT.name });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Message',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

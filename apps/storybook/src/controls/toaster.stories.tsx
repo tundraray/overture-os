@@ -4,6 +4,7 @@ import { AdminForm } from '@ui/elements/admin-form';
 import { FolderRow } from '@ui/elements/folder-row';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Toaster',
   parameters: {
     docs: {
       description: {

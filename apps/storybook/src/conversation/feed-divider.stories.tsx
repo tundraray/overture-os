@@ -43,6 +43,7 @@ const fork = (title: string | null, threadId: string | null) =>
 const FORK = fork('Review of the checkout', 't0');
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Feed divider',
   component: Conversation,
   args: { threadId: FORK.thread.id },
   parameters: {

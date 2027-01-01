@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { Skeleton } from '@ui/elements/skeleton';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Skeleton',
   component: Skeleton,
   args: { className: 'h-4 w-64' },
   parameters: {

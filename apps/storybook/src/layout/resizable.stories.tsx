@@ -7,6 +7,7 @@ import {
 } from '@ui/elements/resizable';
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Resizable',
   component: ResizablePanelGroup,
   parameters: {
     docs: {

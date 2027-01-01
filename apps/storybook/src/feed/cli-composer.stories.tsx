@@ -39,6 +39,7 @@ const newChatWithCli = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI composer',
   component: Conversation,
   args: { threadId: 't1' },
   decorators: [onComputer()],

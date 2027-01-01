@@ -11,6 +11,7 @@ import { text } from '../testing/play';
 import { catalogHandler, defaultsHandler, providersHandler } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Models screen',
   component: ModelsScreen,
   render: () => <WebShell path="/admin/models" />,
   parameters: {

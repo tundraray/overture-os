@@ -12,6 +12,7 @@ const CODE = (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Fence caption',
   component: FenceCaption,
   args: { label: 'Diagram', children: CODE },
   decorators: [

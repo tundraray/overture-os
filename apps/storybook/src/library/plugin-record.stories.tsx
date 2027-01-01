@@ -37,6 +37,7 @@ const EMPTY = detailOf(MY_PLUGIN, {
 const lead = signedIn({ managePlugins: true });
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Plugin record',
   render: at(LED),
   parameters: {
     layout: 'fullscreen',

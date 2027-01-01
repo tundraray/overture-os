@@ -21,6 +21,7 @@ const menu = (name: string, pending = false) => (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Record card',
   component: RecordCard,
   args: {
     record: AGENT,

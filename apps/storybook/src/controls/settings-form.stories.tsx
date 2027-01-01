@@ -76,6 +76,7 @@ function SaveInPlace() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Forms/Settings form',
   decorators: [
     (Story) => (
       <ShellServicesProvider>

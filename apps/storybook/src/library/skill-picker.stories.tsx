@@ -61,6 +61,7 @@ function Demo({ initial, error }: { initial: string[]; error?: string }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Skill picker',
   component: AgentsField,
   args: {
     id: 'skills',

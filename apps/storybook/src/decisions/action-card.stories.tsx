@@ -10,6 +10,7 @@ import { REFUND } from './requests';
 import { Stacked, taken } from './stack';
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Action card',
   component: ActionCard,
   args: { confirmation: REFUND, byChat: true, onDecide: taken },
   decorators: [

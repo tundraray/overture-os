@@ -11,6 +11,7 @@ import { cliView, onComputer } from './cli';
 import { loaded, typeInField } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI lines',
   component: Conversation,
   args: { threadId: 't1' },
   decorators: [onComputer()],

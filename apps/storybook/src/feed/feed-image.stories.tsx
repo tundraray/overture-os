@@ -16,6 +16,7 @@ const SAVED = conversationView({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Feed image',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

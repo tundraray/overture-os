@@ -8,6 +8,7 @@ import { uses } from '../handlers';
 import { inSection } from './section-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Account/Assistant section',
   component: AssistantSection,
   decorators: [inSection],
   parameters: {

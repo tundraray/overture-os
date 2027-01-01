@@ -23,6 +23,7 @@ function Saved(props: Partial<SavingSwitchProps>) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Saving switch',
   parameters: {
     docs: {
       description: {

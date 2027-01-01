@@ -36,6 +36,7 @@ const archive = (threads = ARCHIVED, nextCursor: string | null = null) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Archive screen',
   component: ArchiveScreen,
   render: () => <WebShell path="/chat/archive" />,
   parameters: {

@@ -106,6 +106,7 @@ function Demo(
 }
 
 const meta = preview.meta({
+  title: 'Components/Forms/Admin form',
   parameters: {
     docs: {
       description: {

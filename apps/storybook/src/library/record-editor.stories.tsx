@@ -64,6 +64,7 @@ const save = async (context: Play) => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Record editor',
   render: () => <WebShell path={`/library/${AGENT.id}`} />,
   parameters: {
     layout: 'fullscreen',

@@ -8,6 +8,7 @@ import {
 } from '@ui/documents/version-history';
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Version history',
   component: VersionList,
   args: {
     children: (

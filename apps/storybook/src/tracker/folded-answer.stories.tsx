@@ -7,6 +7,7 @@ import { text } from '../testing/play';
 import { ANSWER, LONG_ANSWER } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Folded answer',
   component: FoldedAnswer,
   args: { text: LONG_ANSWER, children: null },
   decorators: [

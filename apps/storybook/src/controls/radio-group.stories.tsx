@@ -10,6 +10,7 @@ const OPTIONS = [
 ];
 
 const meta = preview.meta({
+  title: 'Components/Choice/Radio group',
   component: RadioGroup,
   args: { defaultValue: 'mine', 'aria-label': 'Notifications' },
   parameters: {

@@ -1,4 +1,4 @@
-import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks';
 
 import * as Picker from '../controls/theme-picker.stories';
 
@@ -43,10 +43,12 @@ export const CHARTS = [
   '--chart-5',
 ];
 
+<Meta title="Rules/Themes" />
+
 # Themes
 
 A theme is the values of every colour role in light and dark. The roles and thresholds are on
-[Colour](?path=/docs/pages-color--docs). A theme is chosen by `data-theme`, so a sample can draw any theme. The values
+[Colour](?path=/docs/rules-color--docs). A theme is chosen by `data-theme`, so a sample can draw any theme. The values
 below are read from the stylesheet; the Theme switch of the toolbar applies one to any story.
 
 <Markdown>{`

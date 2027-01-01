@@ -18,6 +18,7 @@ const acceptAnswers = (answer: () => Response | Promise<Response>) =>
   http.post('/api/documents/:documentId/proposal/accept', answer);
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document proposal',
   component: ProposalView,
   args: {
     document: proposed(),

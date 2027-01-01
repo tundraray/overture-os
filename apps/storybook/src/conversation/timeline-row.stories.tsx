@@ -13,6 +13,7 @@ import {
 } from '@ui/elements/timeline-row';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Timeline row',
   parameters: {
     docs: {
       description: {

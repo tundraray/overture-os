@@ -54,6 +54,7 @@ const task = (overrides: Partial<TrackerTaskView> = {}) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Task card',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

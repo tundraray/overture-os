@@ -41,6 +41,7 @@ const ready = (records: MemoryRecordView[]) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Memory table',
   component: MemoryTable,
   args: {
     caption: 'My memory',

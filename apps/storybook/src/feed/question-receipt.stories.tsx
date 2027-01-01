@@ -57,6 +57,7 @@ const closed = (overrides: Partial<Confirmation>) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Question receipt',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

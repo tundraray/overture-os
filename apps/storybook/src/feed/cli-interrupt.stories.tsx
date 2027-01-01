@@ -7,6 +7,7 @@ import { ask } from '../testing/turns';
 import { cliView, onComputer } from './cli';
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI interrupt',
   component: Conversation,
   args: { threadId: 't1' },
   decorators: [onComputer()],

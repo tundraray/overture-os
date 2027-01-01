@@ -4,6 +4,7 @@ import { LINK_CLASS } from '@ui/lib';
 import { ShellLink } from '@ui/shared/shell-link';
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Shell link',
   component: ShellLink,
   args: {
     href: '/library',

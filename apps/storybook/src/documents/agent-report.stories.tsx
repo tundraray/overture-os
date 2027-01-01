@@ -36,6 +36,7 @@ const openReport = async ({
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent report',
   component: AgentHandoff,
   args: { ...HANDOFF, onOpen: () => undefined },
   // The list draws the frame of the item.

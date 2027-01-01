@@ -33,6 +33,7 @@ function Demo({ effect }: { effect: GrantEffect }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Grant dialog',
   component: Demo,
   args: { effect: 'allow' },
   decorators: [

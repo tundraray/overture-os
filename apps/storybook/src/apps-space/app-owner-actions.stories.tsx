@@ -27,6 +27,7 @@ const choose =
   };
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App owner actions',
   component: WebShell,
   args: { path: `/apps/${APP}` },
   parameters: {

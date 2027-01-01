@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { MoreRows } from '@ui/elements/more-rows';
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/More rows',
   component: MoreRows,
   args: {
     count: 3,

@@ -39,6 +39,7 @@ function Demo({ mode }: { mode: 'create' | 'copy' | 'rename' }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Role name dialog',
   component: Demo,
   args: { mode: 'create' },
   decorators: [

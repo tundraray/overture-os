@@ -11,6 +11,7 @@ import { startingWith, text } from '../testing/play';
 import { rolesHandler, userListHandler } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/Admin sidebar nav',
   component: AdminSidebarNav,
   args: { loading: false, backRef: null, onMobilePick: () => undefined },
   render: () => <WebShell path={adminPath('roles')} />,

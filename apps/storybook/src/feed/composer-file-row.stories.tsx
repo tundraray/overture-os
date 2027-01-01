@@ -15,6 +15,7 @@ const CSV = new File(['order,status'], 'declined-orders.csv', {
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Composer file row',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

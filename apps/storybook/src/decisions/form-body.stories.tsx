@@ -52,6 +52,7 @@ function Demo({ form, busy = false, failed = false }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Form body',
   component: FormBody,
   parameters: {
     docs: {

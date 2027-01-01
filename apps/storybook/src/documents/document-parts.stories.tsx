@@ -6,6 +6,7 @@ import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { RICH_TEXT } from './harness';
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Document parts',
   component: DocumentText,
   args: { text: RICH_TEXT },
   decorators: [

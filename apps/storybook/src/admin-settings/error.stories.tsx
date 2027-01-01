@@ -4,6 +4,7 @@ import { fn } from 'storybook/test';
 import ShellError from '@/app/error';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Error',
   component: ShellError,
   args: { error: new Error('Render failed'), retry: fn() },
   parameters: {

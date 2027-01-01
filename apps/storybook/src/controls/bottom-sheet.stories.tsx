@@ -128,6 +128,7 @@ function ConfirmationSheet() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Dialogs/Bottom sheet',
   globals: { viewport: { value: 'mobile2' } },
   parameters: {
     docs: {

@@ -13,6 +13,7 @@ import { reads } from '../handlers';
 import { ask, chatOf, say, toolCall } from '../testing/turns';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Feed tray',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

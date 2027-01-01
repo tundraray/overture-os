@@ -48,6 +48,7 @@ const LIST = ['Low', 'Normal', 'High', 'Urgent', 'Blocker', 'Unknown'];
 const MANY = Array.from({ length: 20 }, (_, index) => `Service ${index + 1}`);
 
 const meta = preview.meta({
+  title: 'Blocks/Questions and forms/Select field',
   component: SelectField,
   parameters: {
     docs: {

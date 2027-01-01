@@ -21,6 +21,7 @@ const ready = <T,>(items: readonly T[]) => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Conversation overview',
   component: WaitingWidget,
   decorators: [
     (Story) => (

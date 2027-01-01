@@ -25,6 +25,7 @@ const entry = (
 });
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Selection bar',
   component: SelectionBar,
   args: {
     entries: [entry('a'), entry('b', { state: 'new_answer' })],

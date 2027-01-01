@@ -8,6 +8,7 @@ import { list, placedList, ROWS } from './data';
 import { SidebarColumn } from './frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Thread history list',
   component: ThreadHistoryList,
   decorators: [
     (Story) => (

@@ -30,6 +30,7 @@ function Field({
 const toggle = press('[role="switch"]');
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Self learning field',
   component: Field,
   decorators: [
     (Story) => (

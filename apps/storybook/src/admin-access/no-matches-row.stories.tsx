@@ -5,6 +5,7 @@ import { NoMatchesRow } from '@/features/admin/levels/no-matches-row';
 import { Table, TableBody } from '@ui/elements/table';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin panel/No matches row',
   component: NoMatchesRow,
   args: {
     table: ROLE_LEVEL_TABLE,

@@ -58,6 +58,7 @@ function Demo({ initial = false, size, long, closeDisabled }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Dialogs/Dialog',
   parameters: {
     docs: {
       description: {

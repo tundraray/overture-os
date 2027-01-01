@@ -55,6 +55,7 @@ const checkAnswers = (check: ModelProviderCheck) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Admin models/Model providers table',
   component: Providers,
   decorators: [
     (Story) => (

@@ -22,6 +22,7 @@ function Result({ view }: { view: TrainingView }) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Training/Round result',
   component: Result,
   args: { view: trainingView() },
   parameters: {

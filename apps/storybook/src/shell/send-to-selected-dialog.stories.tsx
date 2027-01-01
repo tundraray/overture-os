@@ -41,6 +41,7 @@ const send = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Send to selected dialog',
   component: SendToSelectedDialog,
   args: {
     selected: { recipients: RECIPIENTS, trainings: 0 },

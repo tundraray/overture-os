@@ -50,6 +50,7 @@ function Demo({ value, size, disabled, invalid, open }: DemoProps) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Choice/Select',
   parameters: {
     docs: {
       description: {

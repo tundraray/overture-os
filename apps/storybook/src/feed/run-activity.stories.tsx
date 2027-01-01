@@ -36,6 +36,7 @@ const working = (entries: ReturnType<typeof turnOf>) =>
   conversationView({ chat: chatOf({ status: 'working' }), entries });
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Run activity',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -43,6 +43,7 @@ const PROCEDURE = ProcedureDefinitionSchema.parse({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Procedure definition',
   component: ProcedureDefinitionView,
   args: { procedure: PROCEDURE },
   parameters: {

@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { ValueRows } from '@ui/elements/value-rows';
 
 const meta = preview.meta({
+  title: 'Components/Fields/Value rows',
   component: ValueRows,
   args: {
     label: 'Arguments',

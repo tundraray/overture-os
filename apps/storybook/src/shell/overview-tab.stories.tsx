@@ -6,12 +6,14 @@ import { conversationView } from '@overture-os/contracts/testing';
 
 import { WebShell } from '../environments';
 import { conversationHandlers, uses, usesAfter } from '../handlers';
+import { openOverview } from '../testing/conversation-list';
 import { text } from '../testing/play';
 
-import { list, openOverview, TALK } from './data';
+import { list, TALK } from './data';
 import { busyConversation } from './overview-data';
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Overview tab',
   render: () => <WebShell path="/chat/t1" />,
   parameters: {
     layout: 'fullscreen',

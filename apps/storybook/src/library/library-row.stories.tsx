@@ -64,6 +64,7 @@ function Cards({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Library row',
   component: LibraryCard,
   args: { record: AGENT, showSource: true },
   parameters: {

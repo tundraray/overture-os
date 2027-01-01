@@ -12,6 +12,7 @@ import {
 } from '@ui/elements/agent-controls';
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent controls',
   parameters: {
     docs: {
       description: {

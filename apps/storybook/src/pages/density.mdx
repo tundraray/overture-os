@@ -1,9 +1,11 @@
-import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks';
 
 import * as Button from '../controls/button.stories';
 import * as Container from '../layout/page-container.stories';
 
 import { TokenTable } from './specimens';
+
+<Meta title="Rules/Density" />
 
 # Spacing and density
 
@@ -74,4 +76,4 @@ The rhythm is the `feed` and `turn` utilities.
 ## Narrow screens
 
 Below 1024 px the right panel is a shelf under the page. Below 768 px there is no frame and no cards: the page takes the
-screen, and the sidebar is a shelf under it too. A menu, popover, select and dialog become a [bottom sheet](?path=/docs/controls-bottom-sheet--docs).
+screen, and the sidebar is a shelf under it too. A menu, popover, select and dialog become a [bottom sheet](?path=/docs/components-dialogs-bottom-sheet--docs).

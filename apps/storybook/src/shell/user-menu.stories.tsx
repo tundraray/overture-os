@@ -27,6 +27,7 @@ const spend = http.get('/api/spend', () =>
 );
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/User menu',
   component: UserMenu,
   args: {
     triggerClassName:

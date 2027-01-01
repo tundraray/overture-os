@@ -16,6 +16,7 @@ const STATES: [ConversationState, string][] = [
 ];
 
 const meta = preview.meta({
+  title: 'Components/Status/Conversation state',
   component: ConversationStateGlyph,
   args: { state: 'working', label: 'Working' },
   parameters: {

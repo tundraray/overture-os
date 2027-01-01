@@ -12,6 +12,7 @@ const shown = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Sign-in section',
   component: SignInSection,
   args: { page: { kind: 'list' } },
   render: () => <WebShell path="/admin/sign-in" />,

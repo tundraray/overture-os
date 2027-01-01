@@ -27,6 +27,7 @@ const open = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Whats new',
   render: () => <WebShell path="/" />,
   parameters: {
     layout: 'fullscreen',

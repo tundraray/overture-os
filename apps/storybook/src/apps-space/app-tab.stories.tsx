@@ -38,6 +38,7 @@ const PLUGIN_PROGRAM = [
 ].join('\n');
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App tab',
   component: AppTab,
   args: {
     appId: APP,

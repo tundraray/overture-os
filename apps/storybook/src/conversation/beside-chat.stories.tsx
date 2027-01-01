@@ -8,6 +8,7 @@ import {
 } from '@ui/elements/beside-chat';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Beside chat',
   parameters: {
     docs: {
       description: {

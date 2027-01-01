@@ -10,6 +10,7 @@ const fence = (body: string, title = '') =>
   `The request path.\n\n\`\`\`mermaid ${title}\n${body}\n\`\`\``;
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Mermaid fence',
   component: Answer,
   args: { text: fence(SOURCE, 'Request path') },
   decorators: [

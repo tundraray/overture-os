@@ -42,6 +42,7 @@ const FOR_READING = detailOf({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Skill record',
   render: () => <WebShell path={`/library/${SKILL.id}`} />,
   parameters: {
     layout: 'fullscreen',

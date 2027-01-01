@@ -50,6 +50,7 @@ const listed = (files: FileSummary[]) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/File compact',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

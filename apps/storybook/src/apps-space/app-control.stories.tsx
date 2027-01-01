@@ -66,6 +66,7 @@ const plugin = (threadId?: string): OpenPlugin => ({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Generated apps/App control',
   component: Screen,
   args: { record: appRecord(FORM) },
   parameters: {

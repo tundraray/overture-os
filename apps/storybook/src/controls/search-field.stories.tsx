@@ -13,6 +13,7 @@ function Demo({ initial = '' }: { initial?: string }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Fields/Search field',
   parameters: {
     docs: {
       description: {

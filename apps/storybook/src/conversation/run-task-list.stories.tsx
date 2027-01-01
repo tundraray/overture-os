@@ -93,6 +93,7 @@ const PageTasks = ({ tasks }: Pick<SessionTaskListProps, 'tasks'>) => (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Run task list',
   component: PageTasks,
   args: {
     tasks: read('ready', VIEW),

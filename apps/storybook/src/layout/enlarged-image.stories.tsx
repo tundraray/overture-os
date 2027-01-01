@@ -34,6 +34,7 @@ function Opened({ name, src, open: initially }: Props) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Images and files/Enlarged image',
   component: Opened,
   args: { name: 'latency-by-release.png', src: PICTURE, open: true },
   parameters: {

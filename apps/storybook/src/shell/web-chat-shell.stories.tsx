@@ -5,15 +5,17 @@ import { conversationView } from '@overture-os/contracts/testing';
 
 import { WebShell } from '../environments';
 import { conversationHandlers, signedIn, uses, usesAfter } from '../handlers';
+import { openOverview } from '../testing/conversation-list';
 import { startingWith, text } from '../testing/play';
 
-import { list, openOverview, TALK } from './data';
+import { list, TALK } from './data';
 
 const view = conversationView({ entries: TALK });
 const conversation = uses(list(), ...conversationHandlers(view));
 const narrow = { viewport: { value: 'mobile2' } };
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Web chat shell',
   component: WebShell,
   args: { path: '/' },
   parameters: {

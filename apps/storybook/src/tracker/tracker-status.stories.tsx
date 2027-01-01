@@ -26,6 +26,7 @@ const ACTIVITY: [ActivityStatus, string][] = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Tracker status',
   component: TaskStateLabel,
   args: { state: 'in_progress' },
   decorators: [
@@ -38,7 +39,7 @@ const meta = preview.meta({
   parameters: {
     docs: {
       description: {
-        component: `What happens to a task of the user or an activity of the assistant now: the agent works, waits for the user, could not do it, is done. The platform or the assistant sets it, nobody changes it by hand. When a task runs next is said by its [time](?path=/docs/tracker-tracker-fields--docs); the steps of an agent's plan have statuses of their own. The list is narrowed by the [state filter](?path=/docs/tracker-state-filter--docs).
+        component: `What happens to a task of the user or an activity of the assistant now: the agent works, waits for the user, could not do it, is done. The platform or the assistant sets it, nobody changes it by hand. When a task runs next is said by its [time](?path=/docs/blocks-tasks-tracker-fields--docs); the steps of an agent's plan have statuses of their own. The list is narrowed by the [state filter](?path=/docs/blocks-tasks-state-filter--docs).
 
 - The word starts with a capital, has no full stop, is never cut or wrapped, and takes the size of its line.
 - Every icon is a circle of one size, told apart by its fill or mark, so the status reads without colour. No icon moves: the list is open for hours.

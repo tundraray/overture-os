@@ -58,6 +58,7 @@ const PROCEDURE: ProcedureCallView = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Procedure progress',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

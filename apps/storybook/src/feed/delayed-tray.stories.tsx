@@ -36,6 +36,7 @@ const TWO = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Delayed tray',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

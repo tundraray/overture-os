@@ -9,6 +9,7 @@ import { placedList } from './data';
 import { SidebarColumn } from './frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/History group',
   render: () => <ThreadHistoryList />,
   decorators: [
     (Story) => (

@@ -46,6 +46,7 @@ const TEST: NonNullable<ConversationTraining> = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Run tab',
   component: RunTab,
   args: { run: TRAINING_RUN, threadId: 't1' },
   render: (args) => (

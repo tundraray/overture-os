@@ -8,6 +8,7 @@ import { press } from '../testing/play';
 import { turnOf } from '../testing/turns';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Plan toggle',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

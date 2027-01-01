@@ -32,6 +32,7 @@ const inherited = http.get('/api/agents/:agentId/inherited', () =>
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Inherited history',
   component: InheritedHistory,
   args: { agentId: 'a1' },
   decorators: [

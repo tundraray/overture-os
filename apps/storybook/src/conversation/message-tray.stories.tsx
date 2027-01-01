@@ -7,6 +7,7 @@ import {
 } from '@ui/elements/message-tray';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Message tray',
   parameters: {
     docs: {
       description: {

@@ -29,6 +29,7 @@ const open = (...handlers: Parameters<typeof uses>) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Side panel/Beside tab',
   render: () => <WebShell path="/chat/t1" />,
   parameters: {
     layout: 'fullscreen',

@@ -27,6 +27,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Components/Fields/Calendar',
   parameters: {
     docs: {
       description: {

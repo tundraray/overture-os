@@ -8,6 +8,7 @@ import { text } from '../testing/play';
 import { LibraryParts, SCRIPTS, SKILL_CONTENT } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Script view',
   component: ScriptView,
   args: { script: SCRIPTS[0]!, actions: null },
   decorators: [

@@ -51,6 +51,7 @@ function Choosing({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Documents/Text diff',
   component: TextDiff,
   args: {
     diff: DIFF,

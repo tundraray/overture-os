@@ -13,6 +13,7 @@ import { text } from '../testing/play';
 import { DOCUMENT } from './space';
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Item actions',
   component: OwnerHeaderActions,
   args: {
     item: {

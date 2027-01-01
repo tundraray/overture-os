@@ -63,6 +63,7 @@ function WebDemo() {
 }
 
 const meta = preview.meta({
+  title: 'Components/Dialogs/Confirm dialog',
   parameters: {
     docs: {
       story: { inline: false, height: '320px' },

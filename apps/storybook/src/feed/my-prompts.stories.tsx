@@ -42,6 +42,7 @@ const answers = (response: () => Response | Promise<Response>) =>
   uses(http.get('/api/prompts', response));
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/My prompts',
   component: MyPromptsDialog,
   args: {
     open: true,

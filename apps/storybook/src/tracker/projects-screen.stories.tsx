@@ -13,6 +13,7 @@ const projects = (list: Project[]) =>
   uses(http.get('/api/projects', () => HttpResponse.json({ projects: list })));
 
 const meta = preview.meta({
+  title: 'Blocks/Projects/Projects screen',
   component: WebShell,
   args: { path: '/projects' },
   parameters: {

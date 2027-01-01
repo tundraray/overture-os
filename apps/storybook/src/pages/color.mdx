@@ -1,13 +1,15 @@
-import { Markdown } from '@storybook/addon-docs/blocks';
+import { Markdown, Meta } from '@storybook/addon-docs/blocks';
 
 import { Specimen, Swatches } from './specimens';
+
+<Meta title="Rules/Color" />
 
 # Colour
 
 Two independent settings give the colour. The **mode** is light, dark or System (follows the operating system, the
 default). The **theme** is a set of values for every role in both modes; Graphite is the default. No mode is always
 better for the eyes, so both are checked the same way and dark is not an inversion of light. Values and results of each
-theme are on [Themes](?path=/docs/pages-themes--docs).
+theme are on [Themes](?path=/docs/rules-themes--docs).
 
 ## Comfort band
 
@@ -125,7 +127,7 @@ change. Hover is the paler `--state-hover`; a selected row does not change under
 row, in place of the origin icon. The check is the main sign. A screen reader hears the choice in the row's name. An open
 conversation that is picked takes the checked look and stays marked by the header and `aria-current`. A picked row does
 not change under the pointer. See
-[history selection](?path=/docs/shell-history-selection--docs).
+[history selection](?path=/docs/blocks-chat-list-history-selection--docs).
 
 ## Accent
 
@@ -169,7 +171,7 @@ every theme, because the colour is a state.
 - **Waiting for approval** is the one status that calls the person: a block on `--approval-subtle`, with ordinary system
   buttons, not purple ones.
 - **Text comparison:** an added line on `--success-subtle` with “+”, a removed one on `--destructive-subtle` with “−”.
-  The sign is required. See [text diff](?path=/docs/documents-text-diff--docs).
+  The sign is required. See [text diff](?path=/docs/blocks-documents-text-diff--docs).
 - In dark mode status chroma is at most 0.14: a saturated colour on dark blurs and looks brighter than it is. The hues
   of the five statuses stay far apart within a theme.
 
@@ -177,7 +179,7 @@ every theme, because the colour is a state.
 
 `--chart-1` to `--chart-5`, used in order. Coloured in every theme; each at least 3:1 on the page and card; at least 0.1
 apart in OKLab; dark chroma at most 0.14. Colour is never the only sign of a series: a legend or a label on the line, bar
-or sector is required. See [visualizations](?path=/docs/cards-inline-visualization--docs).
+or sector is required. See [visualizations](?path=/docs/blocks-answer-content-inline-visualization--docs).
 
 <Specimen themes="all">
   <Swatches
@@ -208,7 +210,7 @@ the sidebar's list hides its scrollbar.
 ## Checking contrast
 
 Add a theme only after it passes these pairs in light, dark and high contrast, and record the results on
-[Themes](?path=/docs/pages-themes--docs). A role without a value or a pair below its threshold fails. Calculation:
+[Themes](?path=/docs/rules-themes--docs). A role without a value or a pair below its threshold fails. Calculation:
 OKLCH to OKLab to sRGB, relative luminance and WCAG 2.1 contrast, plus APCA for dark. A translucent fill is composited on
 its surface in sRGB, as the browser does. The frame is `--surface-recessed` over `--sidebar`. “Min” is the lowest value
 over page, card, popover, sidebar, muted, frame, recessed and raised over the page, and the status's own tint. Highlights

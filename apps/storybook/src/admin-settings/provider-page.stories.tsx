@@ -23,6 +23,7 @@ const shown = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Provider page',
   component: ProviderPage,
   args: { id: OKTA },
   render: ({ id }) => <WebShell path={adminRecordPath('sign-in', id)} />,

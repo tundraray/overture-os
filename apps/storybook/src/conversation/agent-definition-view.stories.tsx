@@ -26,6 +26,7 @@ const DEEP_AGENT = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent definition view',
   component: AgentDefinitionView,
   args: {
     definition: AGENT,

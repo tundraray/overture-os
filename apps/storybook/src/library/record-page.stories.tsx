@@ -47,6 +47,7 @@ const OTHERS_DEEP_AGENT = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Library/Record page',
   component: RecordPage,
   args: { id: AGENT.id },
   parameters: {

@@ -30,6 +30,7 @@ const item = (
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Item audience dialog',
   component: ItemAudienceDialog,
   args: {
     item: item('document', () => Promise.resolve(AUDIENCE)),

@@ -7,6 +7,7 @@ import { uses } from '../handlers';
 import { list, placedList } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/App sidebar',
   component: AppSidebar,
   decorators: [
     (Story) => (

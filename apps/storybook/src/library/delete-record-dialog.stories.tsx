@@ -16,6 +16,7 @@ import {
 } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Library dialogs/Delete record dialog',
   component: DeleteRecordDialog,
   args: { record: AGENT, open: true, onOpenChange: () => undefined },
   decorators: [

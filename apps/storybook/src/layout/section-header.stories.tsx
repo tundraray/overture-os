@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { SectionHeader } from '@ui/elements/section-header';
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Section header',
   component: SectionHeader,
   args: {
     section: { id: 's1', name: 'Incidents' },

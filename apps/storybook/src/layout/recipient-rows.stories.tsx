@@ -52,6 +52,7 @@ function Recipients(
 }
 
 const meta = preview.meta({
+  title: 'Components/Tables and lists/Recipient rows',
   component: Recipients,
   args: {
     rows: ROWS,

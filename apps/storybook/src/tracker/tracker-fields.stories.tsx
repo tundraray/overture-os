@@ -7,8 +7,9 @@ import { fixtureId } from '@overture-os/contracts/testing';
 import { TaskPane } from '@ui/features/tracker/task-pane';
 import { ShellServicesProvider } from '@ui/testing/shell-services';
 import { uses } from '../handlers';
+import { onDay, TIME_ZONE } from '../testing/hours-ago';
 
-import { onDay, task, taskHandlers, TIME_ZONE } from './data';
+import { task, taskHandlers } from './data';
 
 const weekdays: TrackerRule = {
   kind: 'weekdays',
@@ -17,6 +18,7 @@ const weekdays: TrackerRule = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Tracker fields',
   component: TaskPane,
   args: { task: task(), stale: false, onChanged: fn(), onDeleted: fn() },
   decorators: [
@@ -31,7 +33,7 @@ const meta = preview.meta({
   parameters: {
     docs: {
       description: {
-        component: `The time of a task or of an activity: when it runs next and how it repeats. Where something else matters more — the agent works, waits for the user, the task is paused — the [status](?path=/docs/tracker-tracker-status--docs) stands in the same place. The time is set by the fields of the [rule](?path=/docs/tracker-schedule-rule--docs) and of the [access](?path=/docs/tracker-schedule-access--docs). For one word about the state of a record use a state badge: it carries no date or repeat.
+        component: `The time of a task or of an activity: when it runs next and how it repeats. Where something else matters more — the agent works, waits for the user, the task is paused — the [status](?path=/docs/blocks-tasks-tracker-status--docs) stands in the same place. The time is set by the fields of the [rule](?path=/docs/blocks-tasks-schedule-rule--docs) and of the [access](?path=/docs/blocks-tasks-schedule-access--docs). For one word about the state of a record use a state badge: it carries no date or repeat.
 
 The line stands in the columns of the task table, in the second line of a narrow row, under the title of an open task (here), in the card of a chat, in the widget of the "Overview" and in an open activity of the assistant.
 

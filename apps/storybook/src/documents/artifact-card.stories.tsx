@@ -28,6 +28,7 @@ const READ: DocumentSummary = {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Artifact card',
   component: DocumentCard,
   args: {
     data: SAVED,

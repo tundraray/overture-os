@@ -38,6 +38,7 @@ function Answer({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Answer content/Inline visualization',
   component: Answer,
   args: { text: fence(CHART) },
   decorators: [

@@ -15,6 +15,7 @@ const activity = (view: ActivityView) =>
   http.get('/api/assistant/activities/:id', () => HttpResponse.json(view));
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Activity details',
   component: ActivityDetails,
   args: { threadId: 't1', activityId: 'a2', onBack: fn() },
   decorators: [

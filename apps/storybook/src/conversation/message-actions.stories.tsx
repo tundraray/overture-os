@@ -15,6 +15,7 @@ import {
 } from '@ui/elements/message-actions';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat messages/Message actions',
   parameters: {
     docs: {
       description: {

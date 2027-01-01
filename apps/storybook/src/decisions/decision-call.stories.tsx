@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { CanCallList, StepsBody } from '@ui/elements/decision-call';
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Decision call',
   component: CanCallList,
   args: {
     items: [

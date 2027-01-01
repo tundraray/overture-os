@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@ui/elements/tabs';
 
 const meta = preview.meta({
+  title: 'Components/Navigation/Tabs',
   component: Tabs,
   args: { defaultValue: 'general' },
   parameters: {

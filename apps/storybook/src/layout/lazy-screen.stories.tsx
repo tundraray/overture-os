@@ -13,6 +13,7 @@ const NeverArrives = lazyScreen(() => new Promise<never>(() => undefined), {
 });
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Lazy screen',
   component: PageLoadError,
   parameters: {
     layout: 'fullscreen',

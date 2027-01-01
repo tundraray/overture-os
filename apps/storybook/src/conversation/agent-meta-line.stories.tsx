@@ -6,6 +6,7 @@ import { agentPageView } from '@overture-os/contracts/testing';
 import { AgentMetaLine } from '@ui/shared/agent-meta-line';
 
 const meta = preview.meta({
+  title: 'Blocks/Sub-agents/Agent meta line',
   component: AgentMetaLine,
   args: {
     agent: agentPageView().agent,

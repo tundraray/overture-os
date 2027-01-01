@@ -20,6 +20,7 @@ const stepsRequest = (steps: string[]) =>
   });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Steps card',
   component: StepsCard,
   args: {
     confirmation: stepsRequest([

@@ -11,6 +11,7 @@ import { providersListHandler } from './sign-in';
 const providers = '/api/admin/providers';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Providers table',
   component: ProvidersTable,
   decorators: [
     (Story) => (

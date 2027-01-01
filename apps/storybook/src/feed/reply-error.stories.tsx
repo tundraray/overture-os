@@ -27,6 +27,7 @@ const failed = (reasons: string[], retryable = true) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Reply error in the feed',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

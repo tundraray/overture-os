@@ -11,6 +11,7 @@ const FILE = { ...fileSummary(fixtureId(1), 'incidents.csv'), size: 8_808_038 };
 const ARCHIVE = fileSummary(fixtureId(2), 'gateway-logs.zip');
 
 const meta = preview.meta({
+  title: 'Blocks/Chat cards/Compact card',
   component: CompactCard,
   args: {
     Icon: ClipboardList,

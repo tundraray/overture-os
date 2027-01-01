@@ -12,6 +12,7 @@ import { ask, chatOf, REPORT, say } from '../testing/turns';
 import { FIELD, fieldReads, loaded, VIEW } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Composer',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

@@ -23,6 +23,7 @@ const answered = (file: typeof IMAGE) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Call file',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

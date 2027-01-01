@@ -8,6 +8,7 @@ import { uses } from '../handlers';
 import { centre } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Notification centre screen',
   component: NotificationCentreScreen,
   render: () => <WebShell path="/notifications" />,
   parameters: {

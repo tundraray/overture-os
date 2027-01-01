@@ -14,6 +14,7 @@ const DIFF = `@@ -1,3 +1,3 @@
  export const RETRIES = 3;`;
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI edit diffs',
   component: Conversation,
   args: { threadId: 't1' },
   decorators: [onComputer()],

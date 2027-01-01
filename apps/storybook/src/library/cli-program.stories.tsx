@@ -17,6 +17,7 @@ const inDesktop = (state: CliState) => () => (
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Local CLI/CLI program',
   component: CliProgram,
   args: { executor: 'claude_code' },
   parameters: {

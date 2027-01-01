@@ -16,6 +16,7 @@ const SECTIONS = [
 ];
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Move to section menu',
   component: MoveToSectionMenu,
   args: {
     place: {

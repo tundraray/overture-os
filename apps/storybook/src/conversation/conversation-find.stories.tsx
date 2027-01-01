@@ -54,6 +54,7 @@ function Bar({ answer, query = 'payment-gw' }: BarProps) {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Chat header/Conversation find',
   parameters: {
     layout: 'fullscreen',
     docs: {

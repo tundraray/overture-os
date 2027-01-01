@@ -28,6 +28,7 @@ const withQdrant = http.get(settings, () =>
 );
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/Self learning settings form',
   component: SelfLearningSettingsForm,
   decorators: [
     (Story) => (

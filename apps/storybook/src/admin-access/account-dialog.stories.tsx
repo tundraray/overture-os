@@ -27,6 +27,7 @@ function Demo() {
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Admin users and roles/Account dialog',
   component: AccountDialog,
   args: {
     open: true,

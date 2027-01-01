@@ -1,11 +1,18 @@
-import { Canvas, Markdown } from '@storybook/addon-docs/blocks';
+import { Canvas, Markdown, Meta } from '@storybook/addon-docs/blocks';
 
 import * as Thread from '../feed/thread.stories';
 
+<Meta title="Rules/Introduction" />
+
 # The interface of Overture OS
 
-This catalogue shows every component, card and screen of Web and Desktop on made-up data. The rules for using a
-component stand on its Docs page, beside the example. The rules of the whole interface are on the pages below.
+This catalogue shows every component, card and screen of Web and Desktop on made-up data. The rules for using a component
+stand on its Docs page, beside the example.
+
+- **Rules:** what holds for the whole interface: colour, type, density, keyboard, formats.
+- **Screens:** whole pages in the middle of a working day of one made-up company, from the chat to the admin panel.
+- **Components:** basic elements any screen may use, by kind: buttons, fields, dialogs, tables.
+- **Blocks:** pieces of one part of the product: chat messages, decision cards, tasks, the library.
 
 ## Character
 
@@ -39,15 +46,15 @@ The level is WCAG 2.1 AA: 4.5:1 for text, 3:1 for large text, icons, control bor
 <Markdown>{`
 | Question | Page |
 |---|---|
-| Text sizes, fonts, long values, answer markup, code | [Typography](?path=/docs/pages-typography--docs) |
-| Colour roles, contrast, selection, statuses, charts, scrollbars | [Colour](?path=/docs/pages-color--docs) |
-| Focus, shortcuts, Esc, arrows, what is announced | [Keyboard and announcements](?path=/docs/pages-keyboard--docs) |
-| Spacing, control sizes, the conversation, narrow screens | [Density](?path=/docs/pages-density--docs) |
-| Radii, borders, shadows, the frame, levels | [Shape](?path=/docs/pages-shape--docs) |
-| Durations, curves, reduced motion | [Motion](?path=/docs/pages-motion--docs) |
-| Icons | [Icons](?path=/docs/pages-icons--docs) |
-| Dates, numbers, money, plurals, long labels | [Language and formats](?path=/docs/pages-formats--docs) |
-| Graphite, Petrol, Nord and their contrast results | [Themes](?path=/docs/pages-themes--docs) |`}</Markdown>
+| Text sizes, fonts, long values, answer markup, code | [Typography](?path=/docs/rules-typography--docs) |
+| Colour roles, contrast, selection, statuses, charts, scrollbars | [Colour](?path=/docs/rules-color--docs) |
+| Focus, shortcuts, Esc, arrows, what is announced | [Keyboard and announcements](?path=/docs/rules-keyboard--docs) |
+| Spacing, control sizes, the conversation, narrow screens | [Density](?path=/docs/rules-density--docs) |
+| Radii, borders, shadows, the frame, levels | [Shape](?path=/docs/rules-shape--docs) |
+| Durations, curves, reduced motion | [Motion](?path=/docs/rules-motion--docs) |
+| Icons | [Icons](?path=/docs/rules-icons--docs) |
+| Dates, numbers, money, plurals, long labels | [Language and formats](?path=/docs/rules-formats--docs) |
+| Graphite, Petrol, Nord and their contrast results | [Themes](?path=/docs/rules-themes--docs) |`}</Markdown>
 
 ## What it is built on
 

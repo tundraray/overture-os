@@ -8,6 +8,7 @@ import {
 } from '@ui/elements/collapsible-root';
 
 const meta = preview.meta({
+  title: 'Blocks/Agent steps/Collapsible root',
   component: CollapsibleRoot,
   args: {
     children: (

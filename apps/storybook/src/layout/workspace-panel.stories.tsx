@@ -45,6 +45,7 @@ function Beside({ open }: { open: boolean }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Page layout/Workspace panel',
   component: Beside,
   args: { open: true },
   parameters: {

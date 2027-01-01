@@ -10,6 +10,7 @@ import { signedIn } from '../handlers';
 import { startingWith, text } from '../testing/play';
 
 const meta = preview.meta({
+  title: 'Blocks/Admin servers/Register server form',
   component: RegisterServerForm,
   render: () => <WebShell path={adminNewPath('servers')} />,
   parameters: {

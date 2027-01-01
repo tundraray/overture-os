@@ -9,6 +9,7 @@ import { turnOf } from '../testing/turns';
 import { drag, FIELD } from './view';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat composer/Drop zone',
   component: Conversation,
   args: { threadId: 't1' },
   parameters: {

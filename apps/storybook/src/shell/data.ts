@@ -5,26 +5,12 @@ import type {
   ThreadListItem,
   ThreadListResponse,
 } from '@overture-os/contracts';
-import {
-  currentUser,
-  threadList,
-  threadSummary,
-} from '@overture-os/contracts/testing';
+import { threadList } from '@overture-os/contracts/testing';
 
 import { threadListHandler } from '@/test/web-handlers';
+import { row } from '../testing/conversation-list';
 import { hoursAgo } from '../testing/hours-ago';
 import { ask, say } from '../testing/turns';
-
-const row = (
-  id: string,
-  title: string,
-  hours: number,
-  more: Partial<ThreadListItem> = {},
-): ThreadListItem => ({
-  ...threadList([threadSummary({ id, title, updatedAt: hoursAgo(hours) })])
-    .threads[0]!,
-  ...more,
-});
 
 export const ROWS = [
   row('t1', 'Payment errors after the release', 0.1),
@@ -123,13 +109,5 @@ export const centre = ({
       assistant,
     } satisfies ThreadListResponse);
   });
-
-/** The panel of the conversation was left open on "Overview", as a reload finds it. */
-export const openOverview = (threadId = 't1') => {
-  localStorage.setItem(
-    `aos_panel_tabs:${currentUser().id}:${threadId}`,
-    JSON.stringify({ tabs: [], selected: null, open: true }),
-  );
-};
 
 export const TALK = [ask(), say(2)];

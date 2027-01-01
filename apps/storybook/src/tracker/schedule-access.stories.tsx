@@ -27,6 +27,7 @@ function Demo({
 }
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Schedule access',
   component: Demo,
   args: {
     value: 'read',
@@ -49,7 +50,7 @@ const meta = preview.meta({
 
 - The consent says what the agent will do without confirmation: it is never shortened or folded away.
 - It is asked only when the user turns full access on; a record that has it already is saved without it. Every new choice of the access starts with an empty tick.
-- While the consent is shown and not ticked, the form's main button has \`aria-disabled\` and is described by the line above the buttons; it stays in the Tab order, and a press moves focus to the tick (see the [task window](?path=/docs/tracker-task-dialog--docs)).
+- While the consent is shown and not ticked, the form's main button has \`aria-disabled\` and is described by the line above the buttons; it stays in the Tab order, and a press moves focus to the tick (see the [task window](?path=/docs/blocks-tasks-task-dialog--docs)).
 
 Keyboard and screen readers:
 

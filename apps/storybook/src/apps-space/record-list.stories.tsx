@@ -15,6 +15,7 @@ const LIST = [
 ].join('\n');
 
 const meta = preview.meta({
+  title: 'Blocks/Space/Record list',
   component: Screen,
   args: { record: appRecord(LIST) },
   parameters: {

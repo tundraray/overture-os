@@ -26,6 +26,7 @@ const OFFER = confirmation({
 });
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Offer card',
   component: OfferCard,
   args: { confirmation: OFFER, byChat: false, onDecide: taken },
   decorators: [

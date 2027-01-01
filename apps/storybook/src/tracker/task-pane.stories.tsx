@@ -11,6 +11,7 @@ import { text } from '../testing/play';
 import { LONG_ANSWER, run, task, taskHandlers } from './data';
 
 const meta = preview.meta({
+  title: 'Blocks/Tasks/Task pane',
   component: TaskPane,
   args: { task: task(), stale: false, onChanged: fn(), onDeleted: fn() },
   decorators: [

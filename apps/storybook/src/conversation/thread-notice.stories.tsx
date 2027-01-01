@@ -5,6 +5,7 @@ import { DeletedNotice, ThreadNotice } from '@ui/shared/thread-notice';
 import { InShell } from '../environments';
 
 const meta = preview.meta({
+  title: 'Blocks/Chat notices/Thread notice',
   parameters: {
     docs: {
       description: {

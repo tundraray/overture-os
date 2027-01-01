@@ -44,6 +44,7 @@ const Long = cardOf(30);
 const Refused = cardOf(1, true);
 
 const meta = preview.meta({
+  title: 'Blocks/Decision cards/Card parts',
   component: WaitingCard,
   args: {
     label: 'Decision needed: example',

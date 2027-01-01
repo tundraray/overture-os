@@ -3,6 +3,7 @@ import preview from '#.storybook/preview';
 import NotFound from '@/app/not-found';
 
 const meta = preview.meta({
+  title: 'Components/Loading and errors/Not found',
   component: NotFound,
   parameters: {
     layout: 'fullscreen',

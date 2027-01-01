@@ -41,6 +41,7 @@ const call = (outcome: string | null, callIndex: number) => ({
 const DONE = [call('success', 0), call('success', 1), call('success', 2)];
 
 const meta = preview.meta({
+  title: 'Components/Status/Activity summary',
   component: Chain,
   args: { parts: DONE, end: 'done', thought: null },
   parameters: {

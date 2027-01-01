@@ -11,6 +11,7 @@ import { SidebarColumn } from './frame';
 const openMenu = pressButton(/Draft of the weekly report/);
 
 const meta = preview.meta({
+  title: 'Blocks/Chat list/Thread row menu',
   render: () => <ThreadHistoryList />,
   decorators: [
     (Story) => (

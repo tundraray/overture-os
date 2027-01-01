@@ -67,6 +67,7 @@ function Row({ tabs, width }: { tabs: PanelTab[]; width: string }) {
 }
 
 const meta = preview.meta({
+  title: 'Components/Navigation/Tab pill',
   component: Row,
   args: { tabs: [DOCUMENT, AGENT], width: '32rem' } satisfies ComponentProps<
     typeof Row

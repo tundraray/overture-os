@@ -35,6 +35,7 @@ const answers = (matches = [conversationMatch({ threadId: 't2' })]) =>
   );
 
 const meta = preview.meta({
+  title: 'Blocks/App shell/Command palette',
   component: WebShell,
   args: { path: '/' },
   play: open,

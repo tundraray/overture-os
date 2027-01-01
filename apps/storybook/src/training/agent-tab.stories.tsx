@@ -24,6 +24,7 @@ const view = (status: 'working' | 'completed') =>
   });
 
 const meta = preview.meta({
+  title: 'Blocks/Activities and agent tab/Agent tab',
   component: AgentTab,
   args: { agentId: 'a1', name: 'Collect the logs', onClose: fn() },
   render: (args) => (

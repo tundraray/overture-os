@@ -15,6 +15,7 @@ const shown = async () => {
 };
 
 const meta = preview.meta({
+  title: 'Blocks/Admin settings/New provider form',
   component: NewProviderForm,
   render: () => <WebShell path="/admin/sign-in/new" />,
   parameters: {

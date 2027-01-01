@@ -4,6 +4,7 @@ import { Button } from '@ui/elements/button';
 import { LoginFrame } from '@ui/elements/login-frame';
 
 const meta = preview.meta({
+  title: 'Blocks/Sign-in/Login frame',
   component: LoginFrame,
   args: {
     heading: 'Sign in',
