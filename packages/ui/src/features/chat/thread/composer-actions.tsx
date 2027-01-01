@@ -13,7 +13,11 @@ import {
 } from '@overture-os/client';
 import { ACCOUNT_PATH } from '@overture-os/contracts';
 
-import { ComposerActionRow, ComposerAddMenu } from '../../../elements';
+import {
+  ComposerActionRow,
+  ComposerAddMenu,
+  DropdownMenuSeparator,
+} from '../../../elements';
 import { focusShellTarget, shellTargetElement, useLogger } from '../../../lib';
 import {
   useComposerFocusTarget,
@@ -74,7 +78,7 @@ export function ComposerActions({
     false,
   );
 
-  const later = useSendLaterState(target, withMessages);
+  const canSendLater = useCanSendLater(target, withMessages);
 
   // A trainer's message — a training's or a test run's — takes files and text only.
   const trainerDialog = useFeedSelector(
@@ -95,34 +99,39 @@ export function ComposerActions({
         }
         tour={'composer-add' satisfies TourStepName}
       >
-        {!trainerDialog && (
-          <MyPromptsAction onClick={() => setPromptsOpen(true)} />
-        )}
-        {!trainerDialog && !cli && (
-          <>
-            <ComposerActionRow
-              icon={ClockIcon}
-              name={t('later.name')}
-              hint={t(`later.${later}`)}
-              disabled={later !== 'hint'}
-              onClick={() => setLaterOpen(true)}
-            />
-            <RecordChoices
-              agents={agents}
-              skills={skills}
-              commands={commands}
-              chooseRecord={(row) =>
-                composerSeed.put(target, seedOfRow(row, target))
-              }
-            />
-            <ComposerActionRow
-              icon={PlugIcon}
-              name={t('connections')}
-              hint={t('connectionsHint')}
-              render={<ShellLink href={ACCOUNT_PATH} />}
-            />
-          </>
-        )}
+        {(choose) =>
+          !trainerDialog && (
+            <>
+              <MyPromptsAction onClick={() => setPromptsOpen(true)} />
+              {!cli && (
+                <>
+                  {canSendLater && (
+                    <ComposerActionRow
+                      icon={ClockIcon}
+                      name={t('later.name')}
+                      onClick={() => setLaterOpen(true)}
+                    />
+                  )}
+                  <DropdownMenuSeparator />
+                  <RecordChoices
+                    agents={agents}
+                    skills={skills}
+                    commands={commands}
+                    chooseRecord={(row) =>
+                      composerSeed.put(target, seedOfRow(row, target))
+                    }
+                    onChoose={choose}
+                  />
+                  <ComposerActionRow
+                    icon={PlugIcon}
+                    name={t('connections')}
+                    render={<ShellLink href={ACCOUNT_PATH} />}
+                  />
+                </>
+              )}
+            </>
+          )
+        }
       </ComposerAddMenu>
       <MyPromptsDialog
         open={promptsOpen}
@@ -141,25 +150,17 @@ export function ComposerActions({
   );
 }
 
-/**
- * «Send later» of «+»: its hint, or the reason it is unavailable — a conversation without messages, a failed or
- * uploading tile, a field without text or tiles.
- */
-function useSendLaterState(
-  target: SeedTarget,
-  withMessages: boolean,
-): 'hint' | 'noMessages' | 'failed' | 'uploading' | 'noText' {
+/** «Send later» needs a conversation with messages, and a text or files in the field, every file uploaded. */
+function useCanSendLater(target: SeedTarget, withMessages: boolean): boolean {
   const { composerSeed } = useShellServices();
   const tiles = useStore(composerSeed, (state) => state.files.get(target));
   const empty = useAuiState((s) => s.composer.text.trim() === '');
-  if (isNewChatTarget(target) || !withMessages) return 'noMessages';
-  if (tiles?.some((tile) => tile.status === 'failed') === true) return 'failed';
-  if (tiles?.some((tile) => tile.status !== 'uploaded') === true) {
-    return 'uploading';
-  }
-  if (empty && (tiles?.length ?? 0) === 0) return 'noText';
-
-  return 'hint';
+  return (
+    !isNewChatTarget(target) &&
+    withMessages &&
+    (tiles ?? []).every((tile) => tile.status === 'uploaded') &&
+    (!empty || (tiles?.length ?? 0) > 0)
+  );
 }
 
 /**

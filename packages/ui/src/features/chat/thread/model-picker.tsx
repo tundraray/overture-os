@@ -6,8 +6,8 @@ import { useStore } from 'zustand';
 import { isBusy, models, type SeedTarget } from '@overture-os/client';
 
 import { ChatModelMenu, MODEL_PICKER_SKELETON } from '../../../elements';
-import { useResource } from '../../../lib';
-import { useShellServices } from '../../../lib/shell';
+import { focusShellTarget, useLogger, useResource } from '../../../lib';
+import { useComposerFocusTarget, useShellServices } from '../../../lib/shell';
 import { modelChoiceFailureText } from '../../../shared';
 import { useFeed, useFeedSelector } from '../feed/feed-context';
 import { pickerPlace } from '../model-choice';
@@ -45,6 +45,8 @@ function ModelMenu({
 }: MenuProps & { fresh: boolean }) {
   const tErrors = useTranslations('errors');
   const feed = useFeed();
+  const logger = useLogger();
+  const field = useComposerFocusTarget();
   const { composerSeed } = useShellServices();
 
   const chat = useFeedSelector(
@@ -85,6 +87,7 @@ function ModelMenu({
         if (fresh) composerSeed.choose(target, choice);
         else return feed?.chooseModel(choice);
       }}
+      focusField={() => focusShellTarget(field, logger)}
       failureText={(error) => modelChoiceFailureText(tErrors, error)}
     />
   );

@@ -1,4 +1,4 @@
-import { modelProvider } from '@overture-os/contracts';
+import { providerTitle } from '@overture-os/client';
 
 import { foldForMatch } from './fold-for-match';
 
@@ -30,7 +30,7 @@ export type ModelListView =
 /** Up to this many model rows the list is read by eye; from the next one it searches and groups. */
 const SHORT_LIST_MAX = 8;
 
-const providerOf = (row: ModelListRow): string => modelProvider(row.model);
+const providerOf = (row: ModelListRow): string => providerTitle(row.model);
 
 /** Working rows before unavailable ones, then by provider, then by name. */
 const byPlace = (a: ModelListRow, b: ModelListRow): number =>

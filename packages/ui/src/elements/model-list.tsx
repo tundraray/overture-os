@@ -1,23 +1,19 @@
 'use client';
 
-import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { Select as SelectPrimitive } from '@base-ui/react/select';
-import { CheckIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
   useEffect,
-  useId,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { modelProvider } from '@overture-os/contracts';
+import { providerTitle } from '@overture-os/client';
 
 import {
-  cn,
   modelListView,
   useDebouncedValue,
   USER_SEARCH_DELAY_MS,
@@ -30,20 +26,12 @@ import {
   Combobox,
   ComboboxGroup,
   ComboboxGroupLabel,
-  ComboboxList,
-  ComboboxSearchInput,
   ComboboxSearchItem,
   ComboboxSearchPopup,
   ComboboxSeparator,
   ComboboxTrigger,
-  ROW_MARK,
   SEARCH_EMPTY,
 } from './combobox';
-import {
-  DROPDOWN_MENU_ROW,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-} from './dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -51,89 +39,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select';
-import { Skeleton } from './skeleton';
 import { StateBadge } from './state-badge';
 
 /** The heading of a group in a menu or a palette list. */
 export const GROUP_LABEL =
   'flex h-7 items-center px-2 text-caption font-medium text-muted-foreground';
 
-/**
- * A radio row of a menu on the menu primitives: the check (or the saving spinner) on the left, the name, a description
- * under it and what stands on the right. The menu stays
- * open after a choice.
- */
-export function MenuCheckItem({
-  value,
-  disabled,
-  pending,
-  name,
-  label,
-  description,
-  aside,
-}: {
-  value: string;
-  disabled: boolean;
-  pending: boolean;
-  name: string;
-  label?: string;
-  description?: string | null;
-  aside?: ReactNode;
-}) {
-  const descriptionId = useId();
-  const described = description !== undefined && description !== null;
-  return (
-    <MenuPrimitive.RadioItem
-      value={value}
-      disabled={disabled}
-      closeOnClick={false}
-      aria-label={label}
-      aria-describedby={described ? descriptionId : undefined}
-      className={cn(
-        DROPDOWN_MENU_ROW,
-        'pl-7',
-        disabled && 'text-muted-foreground',
-      )}
-    >
-      <span className={ROW_MARK}>
-        {pending ? (
-          <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
-        ) : (
-          <MenuPrimitive.RadioItemIndicator>
-            <CheckIcon className="size-3.5" />
-          </MenuPrimitive.RadioItemIndicator>
-        )}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate">{name}</span>
-        {described && (
-          <span
-            id={descriptionId}
-            className="line-clamp-2 text-caption text-muted-foreground"
-          >
-            {description}
-          </span>
-        )}
-      </span>
-      {aside}
-    </MenuPrimitive.RadioItem>
-  );
-}
-
 /** Where the place's list stands: the rows, their read, or its failure with «Retry». */
 export type ModelListState = 'loading' | 'error' | 'ready';
-
-type MenuListProps = {
-  rows: readonly ModelListRow[];
-  selected: string | null;
-  onSelect: (model: string) => void;
-  state: ModelListState;
-  onRetry: () => void;
-  /** The model being saved: its row spins. */
-  pending: string | null;
-  /** A save is under way: no row can be chosen. */
-  busy: boolean;
-};
 
 type FieldListProps = {
   /** The closed field's id, for its label. */
@@ -154,66 +67,13 @@ type FieldListProps = {
   describedBy: string | undefined;
 };
 
-/**
- * The model list in a menu: up to eight rows are radio items of the menu with the provider on the right; from the
- * ninth it is a `Combobox` inside the popup with the search field on top and groups by provider. The place saves the
- * choice and the menu stays open.
- */
-export function ModelMenuList(props: MenuListProps) {
-  const t = useTranslations('common.modelList');
-  const { rows, selected, state } = props;
-  if (state === 'loading') {
-    return (
-      <div className="flex flex-col gap-1 p-1">
-        {[0, 1, 2, 3].map((index) => (
-          <Skeleton key={index} className="h-6 w-full" />
-        ))}
-      </div>
-    );
-  }
-  if (state === 'error') {
-    return (
-      <>
-        <p className="px-2 py-[0.3125rem] text-caption text-destructive">
-          {t('loadFailed')}
-        </p>
-        <DropdownMenuItem closeOnClick={false} onClick={props.onRetry}>
-          {t('retry')}
-        </DropdownMenuItem>
-      </>
-    );
-  }
-
-  const view = modelListView({ rows, pinned: null, selected, query: '' });
-  if (view.mode === 'search') return <SearchList {...props} />;
-
-  return (
-    <DropdownMenuRadioGroup
-      value={selected ?? ''}
-      onValueChange={(value: string) => props.onSelect(value)}
-    >
-      {view.rows.map((row) => (
-        <MenuCheckItem
-          key={row.model}
-          value={row.model}
-          disabled={props.busy || row.unavailable !== null}
-          pending={props.pending === row.model}
-          name={row.name}
-          label={rowName(t, row)}
-          aside={<RowAside row={row} provider />}
-        />
-      ))}
-    </DropdownMenuRadioGroup>
-  );
-}
-
 type ListTranslator = ReturnType<typeof useTranslations<'common.modelList'>>;
 
 /** «{model}, {provider}» and, when the row cannot be chosen, «, {reason}». */
 const rowName = (t: ListTranslator, row: ModelListRow): string =>
   t('row', {
     name: row.name,
-    provider: modelProvider(row.model),
+    provider: providerTitle(row.model),
     reason: row.unavailable ?? 'none',
   });
 
@@ -230,71 +90,10 @@ function RowAside({ row, provider }: { row: ModelListRow; provider: boolean }) {
       )}
       {provider && (
         <span className="text-caption text-muted-foreground">
-          {modelProvider(row.model)}
+          {providerTitle(row.model)}
         </span>
       )}
     </>
-  );
-}
-
-/**
- * The long list: the search field stays on top and holds the focus, the rows filter after each typed character and
- * are grouped by provider. The menu around it would take the field's keys for
- * its own item navigation and typeahead, so only Esc leaves the block: it closes the submenu and returns the focus to
- * its item (model-catalogue DD, Risks).
- */
-function SearchList({
-  rows,
-  selected,
-  onSelect,
-  pending,
-  busy,
-}: MenuListProps) {
-  const t = useTranslations('common.modelList');
-  const [query, setQuery] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  const view = modelListView({ rows, pinned: null, selected, query });
-
-  useEffect(() => {
-    input.current?.focus();
-  }, []);
-
-  useFoundAnnouncement(query, foundCount(view));
-
-  const item = (row: ModelListRow) => (
-    <SearchItem
-      key={row.model}
-      row={row}
-      label={rowName(t, row)}
-      disabled={busy}
-      pending={pending === row.model}
-    />
-  );
-
-  return (
-    // The block keeps every key but Esc from the menu around it (see above).
-    <div
-      role="presentation"
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') event.stopPropagation();
-      }}
-    >
-      <Combobox
-        inline
-        open
-        value={selected}
-        onValueChange={(value: string | null) => {
-          if (value !== null && value !== selected) onSelect(value);
-        }}
-        {...searchProps(query, setQuery)}
-      >
-        <ComboboxSearchInput label={t('find')} inputRef={input} />
-        <ComboboxList className="max-h-90 overflow-y-auto p-1 max-md:max-h-none">
-          <SearchRows view={view} item={item} />
-        </ComboboxList>
-        <NothingFound view={view} />
-      </Combobox>
-    </div>
   );
 }
 
@@ -339,28 +138,13 @@ export function useFoundAnnouncement(query: string, count: number): void {
   }, [settled, count, announce]);
 }
 
-/** A row of the long list: the check (or the saving spinner), the name, the reason or the second caption. */
-function SearchItem({
-  row,
-  label,
-  disabled,
-  pending,
-}: {
-  row: ModelListRow;
-  label: string;
-  disabled: boolean;
-  pending: boolean;
-}) {
+/** A row of the long list: the check, the name, the reason or the second caption. */
+function SearchItem({ row, label }: { row: ModelListRow; label: string }) {
   return (
     <ComboboxSearchItem
       value={row.model}
-      disabled={disabled || row.unavailable !== null}
+      disabled={row.unavailable !== null}
       aria-label={label}
-      mark={
-        pending ? (
-          <LoaderCircleIcon className="size-3.5 animate-spin" aria-hidden />
-        ) : undefined
-      }
     >
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       <RowAside row={row} provider={false} />
@@ -414,7 +198,7 @@ function ClosedValue({
   const row = rows.find((candidate) => candidate.model === selected);
   if (row === undefined) return selected;
 
-  const text = [row.name, modelProvider(row.model), row.detail]
+  const text = [row.name, providerTitle(row.model), row.detail]
     .filter((part) => part !== null)
     .join(' · ');
 
@@ -543,13 +327,7 @@ function FieldSearch({
   useFoundAnnouncement(query, foundCount(view));
 
   const item = (row: ModelListRow) => (
-    <SearchItem
-      key={row.model}
-      row={row}
-      label={rowName(t, row)}
-      disabled={false}
-      pending={false}
-    />
+    <SearchItem key={row.model} row={row} label={rowName(t, row)} />
   );
 
   return (

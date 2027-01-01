@@ -2,16 +2,8 @@ import preview from '#.storybook/preview';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 
-import { buttonVariants } from '@ui/elements/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@ui/elements/dropdown-menu';
-import { ModelFieldList, ModelMenuList } from '@ui/elements/model-list';
+import { ModelFieldList } from '@ui/elements/model-list';
 import type { ModelListRow } from '@ui/lib';
-
-import { openByButton } from './open-by-button';
 
 const row = (
   model: string,
@@ -42,24 +34,24 @@ const meta = preview.meta({
     docs: {
       description: {
         component: [
-          'The one list a person chooses a model from: in the menu of the conversation\'s model and in the "Model" field of the panel and editor forms.',
+          'The list a person chooses a model from in the "Model" field of the panel and editor forms.',
           '',
-          '**When to use.** Any choice of a model. Not the command palette, which is a window over the screen, and not a plain select, which cannot search.',
+          "**When to use.** A model in a form; the conversation's own model has the model picker. Not the command palette, which is a window over the screen, and not a plain select, which cannot search.",
           '',
           '**Rules**',
           '- Up to eight models: a short list with the provider on the right. From the ninth, a search field on top and groups by provider; the pinned row counts neither way.',
           '- Groups stand by provider, rows by name; unavailable rows stand last. A chosen model that cannot be chosen stands first, checked and unavailable, and does not block saving the form.',
           '- The search filters by name or ID after each character, ignoring case and the two Cyrillic forms of "e". While it holds text the pinned row is hidden and the first match is highlighted.',
-          '- Names, IDs and providers are shown as in the catalogue, never translated. The reason of an unavailable row is two or three words, lower case, without a period.',
+          '- Names and IDs are shown as in the catalogue, a well-known provider as it writes its own name; none is translated. The reason of an unavailable row is two or three words, lower case, without a period.',
           '- With nothing to choose from the field is disabled and the screen says why.',
           '',
           '**Keyboard and focus**',
           '- With search, focus stays in the field; without it, it stands on the checked row or the first.',
-          '- ↑ / ↓ walk the rows in a circle, unavailable ones too; Home / End go to the first and last; Enter chooses; Esc closes: in a menu back to "Other models", in a form back to the field.',
-          '- In a menu a choice is saved at once and the menu stays open; in a form it closes the list and the form button saves it.',
+          '- ↑ / ↓ walk the rows in a circle, unavailable ones too; Home / End go to the first and last; Enter chooses; Esc closes back to the field.',
+          '- A choice closes the list and the form button saves it.',
           '',
           '**Announced**',
-          '- With search the field is a `combobox` with `aria-expanded` and `aria-controls`, the list a `listbox`, a group a `group` named by the provider, a row an `option` with `aria-selected`; the highlighted row is named by `aria-activedescendant`. Without search rows are `menuitemradio` in a menu and `option` in a form.',
+          '- With search the field is a `combobox` with `aria-expanded` and `aria-controls`, the list a `listbox`, a group a `group` named by the provider, a row an `option` with `aria-selected`; the highlighted row is named by `aria-activedescendant`. Without search rows are `option` too.',
           '- A row is named "{model}, {provider}", an unavailable one then ", {reason}", with `aria-disabled`.',
           '- After a pause in typing, politely and once per query: the number of models found, or that nothing was found.',
         ].join('\n'),
@@ -67,41 +59,6 @@ const meta = preview.meta({
     },
   },
 });
-
-type MenuProps = {
-  rows?: readonly ModelListRow[];
-  state?: 'loading' | 'error' | 'ready';
-  pending?: string | null;
-  selected?: string;
-};
-
-function Menu({
-  rows = FEW,
-  state = 'ready',
-  pending = null,
-  selected = 'anthropic/claude-sonnet-4-5',
-}: MenuProps) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
-      >
-        Models
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72">
-        <ModelMenuList
-          rows={rows}
-          selected={selected}
-          onSelect={fn()}
-          state={state}
-          onRetry={fn()}
-          pending={pending}
-          busy={pending !== null}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 type FieldProps = {
   rows?: readonly ModelListRow[];
@@ -140,27 +97,6 @@ function Field({
     </div>
   );
 }
-
-export const ShortMenu = meta.story({
-  play: openByButton,
-  render: () => <Menu />,
-});
-export const LongMenu = meta.story({
-  play: openByButton,
-  render: () => <Menu rows={MANY} />,
-});
-export const Saving = meta.story({
-  play: openByButton,
-  render: () => <Menu pending="anthropic/claude-haiku-4-5" />,
-});
-export const Loading = meta.story({
-  play: openByButton,
-  render: () => <Menu state="loading" />,
-});
-export const LoadFailed = meta.story({
-  play: openByButton,
-  render: () => <Menu state="error" />,
-});
 
 export const Field8OrFewer = meta.story({ render: () => <Field /> });
 

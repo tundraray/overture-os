@@ -75,5 +75,9 @@
     "check": "Check {check}",
     "run": "Version {version} on task {task}",
     "judge": "Assessment of task {task}"
+  },
+  "menu": {
+    "back": "Back",
+    "nothing": "Nothing found"
   }
 }
