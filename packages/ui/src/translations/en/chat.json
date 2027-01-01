@@ -176,14 +176,13 @@
     "send": "Send",
     "add": "Add",
     "agents": "Agents",
-    "noAgents": "No agents available",
+    "findAgent": "Find an agent…",
     "skills": "Skills",
-    "noSkills": "No skills available",
+    "findSkill": "Find a skill…",
     "manual": "by hand",
     "createAgent": "Create an agent in chat",
     "createAgentHint": "Describe the agent, the chat will build it",
     "connections": "Connections",
-    "connectionsHint": "Service accounts your agents work with",
     "testRun": {
       "name": "Create and test an agent",
       "hint": "The trainer will build the agent and tests",
@@ -216,14 +215,14 @@
         "xhigh": "extra high",
         "max": "max"
       },
-      "depth": "Depth",
+      "depth": "Reasoning depth",
       "depthHint": "The deeper the model reasons, the more careful the answer — and the slower and costlier it is.",
-      "depthItem": "Depth: {depth}",
+      "depthItem": "Reasoning depth: {depth}",
       "recommended": "recommended",
       "costliest": "costliest",
-      "more": "More models",
-      "moreSelected": "More models, selected {model}",
-      "back": "Back",
+      "recommendedModels": "Recommended",
+      "allModels": "All models",
+      "providerSelected": "{provider}, selected {model}",
       "running": "The agent finishes this answer on the previous model — your choice applies from the next answer.",
       "trainerHint": "This is the trainer's model. Past-task replays and tests run on the agent's model.",
       "off": "Off",
@@ -235,16 +234,10 @@
       "hintUnknown": "Images, PDF, text and more"
     },
     "prompts": {
-      "name": "My prompts",
-      "hint": "Find what you sent and insert it again"
+      "name": "My prompts"
     },
     "later": {
-      "name": "Send later",
-      "hint": "Pick a time — the message goes to this conversation",
-      "noMessages": "Available once the conversation has messages",
-      "noText": "Write a message first",
-      "uploading": "Wait for the files to upload",
-      "failed": "Remove the file that failed to upload"
+      "name": "Send later"
     },
     "files": {
       "tile": "{name}, {size}",

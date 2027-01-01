@@ -1,6 +1,6 @@
 import preview from '#.storybook/preview';
 import { useState } from 'react';
-import { fn } from 'storybook/test';
+import { fn, screen } from 'storybook/test';
 
 import type { ModelChoice, MyModel, MyModels } from '@overture-os/contracts';
 import { PLAIN_MY_MODEL } from '@overture-os/contracts/testing';
@@ -48,6 +48,15 @@ const MODELS = [
   model({ model: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash' }),
 ] satisfies MyModels['models'];
 
+const MANY = [
+  ...MODELS,
+  model({ model: 'google/gemini-2.5-pro', name: 'Gemini 2.5 Pro' }),
+  model({ model: 'openai/gpt-5', name: 'GPT-5' }),
+  model({ model: 'openai/gpt-5-mini', name: 'GPT-5 mini' }),
+  model({ model: 'mistral/mistral-large', name: 'Mistral Large' }),
+  model({ model: 'mistral/codestral', name: 'Codestral' }),
+] satisfies MyModels['models'];
+
 const CHOICE: ModelChoice = { model: SONNET.model, reasoning: 'medium' };
 
 const meta = preview.meta({
@@ -61,24 +70,26 @@ const meta = preview.meta({
           "**When to use.** The conversation's own model, of the main agent or the trainer. A form uses the model list field instead, saved by the form's button. It is a menu, not that field, because the person has to see why yesterday's model is unavailable today.",
           '',
           '**Rules**',
-          "- Main models stand on top with a description, by name; unavailable ones after available ones, with a short reason of two or three words without a period. The conversation's model that stopped working stands first, checked, and the button gets a warning.",
-          '- "Depth" shows only for a reasoning model; "Other models" only when there are other models. Without any main model the whole list stands on top.',
+          '- The main models stand on top under "Recommended" with a one-line description, whose full text is the tooltip; under them every model by provider, the main ones among them. Rows go by name, unavailable ones last, with a short reason of two or three words without a period. The conversation\'s model that stopped working stands first and nowhere else, checked, and the button gets a warning.',
+          '- Without main models there is no "Recommended"; when every model is main there is no "All models". The provider of the chosen model that is not main names it in its row.',
+          '- From the ninth model a search stands on top. It looks through every model by name, ID and provider, ignoring case and the two Cyrillic forms of "e"; the found ones are grouped by provider.',
+          '- "Reasoning depth" shows only for a reasoning model.',
           '- A new model that lacks the current depth takes its recommended level. The top level is marked as the most expensive.',
           '- While the agent writes, the menu says the running answer stays on the previous model. A refusal shows under the part where the choice was made.',
           '- In a new conversation the choice goes with the first message.',
           '- With nothing to choose the button stays focusable with `aria-disabled` and its tooltip says why.',
-          '- Names, descriptions and providers are not translated. Depth words agree with the word "depth": capitalised in the menu, lower case on the button.',
+          '- Names, descriptions and providers are not translated; a well-known provider is written as it writes itself. Depth words agree with the word "depth": capitalised in the menu, lower case on the button.',
           '',
           '**Keyboard and focus**',
-          '- Click, Enter, Space and ↑ open the menu; focus goes to the checked main model, else the first item.',
+          '- Click, Enter, Space and ↑ open the menu; focus goes to the search field, if any, else to the first item.',
           '- ↑ / ↓ walk items, unavailable ones too; Enter and Space choose; hover, click, Enter and → open a submenu; ← and Esc close it and return to its item; Esc in the menu returns to the button.',
-          '- In "Depth" focus opens on the checked level; in "Other models" on the search field, if any.',
-          '- A choice leaves the menu open; after a refusal focus stays on the item.',
+          '- In "Reasoning depth" focus opens on the checked level. While a query is typed the first found model is highlighted and Enter chooses it.',
+          '- A choice, once saved, closes the menu and puts the focus in the message field; any other close returns it to the button. After a refusal the menu stays open.',
           '',
           '**Announced**',
           '- The button has `aria-haspopup` and `aria-expanded` and is named "Conversation model: {model}", with the depth for a reasoning model and "not working" for a broken one.',
-          '- Main models and levels are `menuitemradio` with `aria-checked`; a description is the item\'s description; a level is named with its marks ("Medium, recommended").',
-          '- "Depth: {depth}" and "Other models" (with the chosen model when it is there) are items with a submenu.',
+          '- Models and levels are `menuitemradio` with `aria-checked`; a description is the item\'s description; a level is named with its marks ("Medium, recommended").',
+          '- "Reasoning depth: {depth}" and a provider (with the chosen model when it is there) are items with a submenu.',
           '- The line about the running answer and the trainer hint are the description of the menu; a refusal is an alert, once.',
           '- The reason is a word and the choice a check mark, never colour alone.',
         ].join('\n'),
@@ -132,6 +143,7 @@ function Picker({
         running={running}
         trainer={trainer}
         onChoose={choose}
+        focusField={fn()}
         failureText={() => 'Could not choose: the quota is used up'}
       />
     </div>
@@ -148,15 +160,31 @@ export const DepthOpen = meta.story({
   render: () => <Picker />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button'));
-    await userEvent.keyboard('{End}{ArrowUp}{ArrowRight}');
+    await userEvent.keyboard('{End}{ArrowRight}');
   },
 });
 
-export const OtherModelsOpen = meta.story({
+export const ProviderOpen = meta.story({
   render: () => <Picker />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button'));
-    await userEvent.keyboard('{End}{ArrowRight}');
+
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Google' }),
+    );
+  },
+});
+
+export const ManyModels = meta.story({
+  play: openByButton,
+  render: () => <Picker models={MANY} />,
+});
+
+export const Found = meta.story({
+  render: () => <Picker models={MANY} />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button'));
+    await userEvent.keyboard('mistral');
   },
 });
 
@@ -197,7 +225,7 @@ export const NothingToChoose = meta.story({
   render: () => <Picker models={[]} />,
 });
 
-/** Without a main model the whole list stands on top. */
+/** Without a main model only the providers stand in the menu. */
 export const NoMainModels = meta.story({
   play: openByButton,
   render: () => (

@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowLeftIcon,
   BrainIcon,
   ChevronDownIcon,
   CircleXIcon,
@@ -18,6 +17,7 @@ import {
   menuReason,
   modelMenu,
   type MenuModel,
+  type MenuProvider,
 } from '@overture-os/client';
 import {
   ModelReasoningLevelSchema,
@@ -27,20 +27,26 @@ import {
   type ReasoningLevel,
 } from '@overture-os/contracts';
 
-import { cn, type ModelListRow } from '../lib';
+import { cn, findModels } from '../lib';
 
 import { Button } from './button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuEmpty,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuList,
   DropdownMenuRadioGroup,
+  DropdownMenuSearchable,
+  DropdownMenuSearchInput,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { MenuCheckItem, ModelMenuList } from './model-list';
+import { MenuCheckItem } from './menu-check-item';
+import { MENU_WITH_SUBS, MenuSub, SHORT_MENU_MAX } from './menu-sub';
+import { useFoundAnnouncement } from './model-list';
 import { Skeleton } from './skeleton';
 import { StateBadge } from './state-badge';
 import {
@@ -54,8 +60,8 @@ import {
 export const MODEL_BUTTON =
   'h-8 min-w-0 shrink gap-1 rounded-md px-2 text-ui font-normal text-muted-foreground hover:bg-state-hover hover:text-foreground data-popup-open:bg-state-active touch:h-10';
 
-/** The part of the menu a choice was made in: the menu itself or one of its submenus. */
-type MenuPart = 'menu' | 'depth' | 'others';
+/** The part of the menu a choice was made in: the menu itself, the depth or a provider's submenu by its title. */
+type MenuPart = 'menu' | 'depth' | `provider:${string}`;
 
 /** A row being saved: which group and which value. */
 type Pending = { group: 'model' | 'level'; value: string } | null;
@@ -80,6 +86,7 @@ export function ChatModelMenu({
   open: heldOpen,
   onOpenChange,
   onChoose,
+  focusField,
   failureText,
 }: {
   list: ModelListResource;
@@ -90,6 +97,8 @@ export function ChatModelMenu({
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   onChoose: (choice: ModelChoice) => void | Promise<void>;
+  /** Puts the focus in the message field: after a choice it goes there, after any other close back to the button. */
+  focusField: () => void;
   failureText: (error: unknown) => string;
 }) {
   const t = useTranslations('chat.composer.model');
@@ -99,10 +108,8 @@ export function ChatModelMenu({
   const open = heldOpen ?? ownOpen;
   const setOpen = onOpenChange ?? setOwnOpen;
 
-  const [submenu, setSubmenu] = useState<Exclude<MenuPart, 'menu'> | null>(
-    null,
-  );
-
+  const [query, setQuery] = useState('');
+  const [chose, setChose] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [failure, setFailure] = useState<Failure>(null);
   const runningId = useId();
@@ -184,7 +191,6 @@ export function ChatModelMenu({
   }
 
   const menu = modelMenu(known, current?.model ?? null);
-  const listOnTop = menu.main.length === 0;
 
   // The conversation's model the list no longer holds stays first, checked and unavailable.
   const missing =
@@ -192,25 +198,10 @@ export function ChatModelMenu({
       ? current.model
       : null;
 
-  const listRows: ModelListRow[] = menu.others.map((entry) => ({
-    model: entry.model.model,
-    name: entry.model.name,
-    detail: null,
-    unavailable: entry.reason === null ? null : tReasons(entry.reason),
-  }));
-
-  if (listOnTop && missing !== null) {
-    listRows.push({
-      model: missing,
-      name: formatModel(missing),
-      detail: null,
-      unavailable: t('off'),
-    });
+  function close(): void {
+    setChose(true);
+    setOpen(false);
   }
-
-  const inOthers = listOnTop
-    ? undefined
-    : menu.others.find((entry) => entry.model.model === current?.model);
 
   async function choose(
     choice: ModelChoice,
@@ -224,6 +215,7 @@ export function ChatModelMenu({
 
     try {
       await onChoose(choice);
+      close();
     } catch (error) {
       setFailure({ part, text: failureText(error) });
       list.reload();
@@ -233,7 +225,10 @@ export function ChatModelMenu({
   }
 
   const pickModel = (model: string, part: MenuPart): void => {
-    if (model === current?.model) return;
+    if (model === current?.model) {
+      close();
+      return;
+    }
 
     void choose(
       choiceFor(known, model, current?.reasoning ?? 'off'),
@@ -243,7 +238,11 @@ export function ChatModelMenu({
   };
 
   const pickLevel = (value: ReasoningLevel): void => {
-    if (current === null || value === level) return;
+    if (current === null) return;
+    if (value === level) {
+      close();
+      return;
+    }
 
     void choose(
       choiceFor(known, current.model, value),
@@ -265,39 +264,44 @@ export function ChatModelMenu({
   const blocked = pending !== null;
   const pendingModel = pending?.group === 'model' ? pending.value : null;
 
-  const unreadState = list.status === 'error' ? 'error' : 'loading';
-
-  const modelList = (part: MenuPart) => (
-    <ModelMenuList
-      rows={listRows}
-      selected={current?.model ?? null}
-      onSelect={(model) => pickModel(model, part)}
-      state={models === undefined ? unreadState : 'ready'}
-      onRetry={list.reload}
-      pending={pendingModel}
-      busy={blocked}
-    />
+  const modelRows = (rows: readonly MenuModel[], part: MenuPart) => (
+    <DropdownMenuRadioGroup
+      value={current?.model ?? ''}
+      onValueChange={(value: string) => pickModel(value, part)}
+    >
+      {rows.map((entry) => (
+        <ModelItem
+          key={entry.model.model}
+          entry={entry}
+          reason={entry.reason === null ? null : tReasons(entry.reason)}
+          blocked={blocked}
+          pending={pendingModel === entry.model.model}
+        />
+      ))}
+    </DropdownMenuRadioGroup>
   );
-
-  const submenuProps = (part: Exclude<MenuPart, 'menu'>) => ({
-    open: submenu === part,
-    onOpenChange: (next: boolean) => setSubmenu(next ? part : null),
-  });
 
   const describedBy = [trainer && trainerId, !fresh && running && runningId]
     .filter(Boolean)
     .join(' ');
 
-  return (
+  // A short list is read by eye: no search field.
+  const searches = known.length > SHORT_MENU_MAX;
+
+  const root = (
     <DropdownMenu
       open={open}
+      // A choice made in a submenu would hand the focus back to that submenu's row: the field takes it once all closed.
+      onOpenChangeComplete={(next) => {
+        if (!next && chose) focusField();
+      }}
       onOpenChange={(next) => {
         setOpen(next);
+        if (next) setChose(false);
         // A reload from the error state would show the skeleton in the button's place; the menu's «Retry» reads it.
         if (next && list.status !== 'error') list.reload();
         if (!next) {
           setFailure(null);
-          setSubmenu(null);
         }
       }}
     >
@@ -317,119 +321,127 @@ export function ChatModelMenu({
       <DropdownMenuContent
         side="top"
         align="end"
-        // Below 768 px a submenu takes the sheet's place: the menu's own sheet hides while one is open.
-        className="w-80 max-w-[calc(100vw-2rem)] max-md:has-data-popup-open:invisible"
+        className={cn('w-88 max-w-[calc(100vw-2rem)]', MENU_WITH_SUBS)}
+        finalFocus={!chose}
         aria-describedby={describedBy === '' ? undefined : describedBy}
       >
-        {listOnTop ? (
-          modelList('menu')
+        {models === undefined ? (
+          <ListState failed={list.status === 'error'} onRetry={list.reload} />
         ) : (
-          <DropdownMenuRadioGroup
-            value={current?.model ?? ''}
-            onValueChange={(value: string) => pickModel(value, 'menu')}
+          <SearchableModels
+            query={searches ? query : null}
+            found={query.trim() === '' ? null : findModels(menu, query)}
+            rows={(entries) => modelRows(entries, 'menu')}
           >
             {missing !== null && (
-              <MenuCheckItem
-                value={missing}
-                disabled
-                pending={false}
-                name={formatModel(missing)}
-                aside={<StateBadge state="off">{t('off')}</StateBadge>}
-              />
-            )}
-            {menu.main.map((entry) => (
-              <MainModelItem
-                key={entry.model.model}
-                entry={entry}
-                reason={entry.reason === null ? null : tReasons(entry.reason)}
-                blocked={blocked}
-                pending={pendingModel === entry.model.model}
-              />
-            ))}
-          </DropdownMenuRadioGroup>
-        )}
-        {levelWord !== null && (
-          <>
-            <DropdownMenuSeparator />
-            <DepthSubmenu
-              {...submenuProps('depth')}
-              level={levelWord}
-              describedBy={depthHintId}
-            >
-              <p
-                id={depthHintId}
-                className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
-              >
-                {t('depthHint')}
-              </p>
-              <DropdownMenuRadioGroup
-                value={level}
-                onValueChange={(value: string) =>
-                  pickLevel(ModelReasoningLevelSchema.parse(value))
-                }
-              >
-                {depthItems(levels).map((item) => (
-                  <MenuCheckItem
-                    key={item.level}
-                    value={item.level}
-                    disabled={blocked}
-                    pending={
-                      pending?.group === 'level' && pending.value === item.level
-                    }
-                    name={t(`levels.${item.level}`)}
-                    label={[
-                      t(`levels.${item.level}`),
-                      item.recommended && t('recommended'),
-                      item.costliest && t('costliest'),
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                    aside={
-                      <span className="inline-flex items-center gap-1">
-                        {item.recommended && (
-                          <StateBadge variant="source">
-                            {t('recommended')}
-                          </StateBadge>
-                        )}
-                        {item.costliest && (
-                          <StateBadge state="warning">
-                            {t('costliest')}
-                          </StateBadge>
-                        )}
-                      </span>
-                    }
-                  />
-                ))}
+              <DropdownMenuRadioGroup value={missing}>
+                <MenuCheckItem
+                  value={missing}
+                  disabled
+                  pending={false}
+                  name={formatModel(missing)}
+                  aside={<StateBadge state="off">{t('off')}</StateBadge>}
+                />
               </DropdownMenuRadioGroup>
-              {failureLine('depth')}
-            </DepthSubmenu>
-          </>
-        )}
-        {!listOnTop && listRows.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuSub {...submenuProps('others')}>
-              <DropdownMenuSubTrigger
-                aria-label={
-                  inOthers === undefined
-                    ? t('more')
-                    : t('moreSelected', { model: inOthers.model.name })
-                }
-              >
-                <span className="flex-1">{t('more')}</span>
-                {inOthers !== undefined && (
-                  <span className="max-w-30 truncate text-caption text-muted-foreground">
-                    {inOthers.model.name}
-                  </span>
-                )}
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-72" aria-label={t('more')}>
-                <BackRow title={t('more')} onBack={() => setSubmenu(null)} />
-                {modelList('others')}
-                {failureLine('others')}
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </>
+            )}
+            {menu.broken !== null && modelRows([menu.broken], 'menu')}
+            {menu.recommended.length > 0 && (
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('recommendedModels')}</DropdownMenuLabel>
+                {modelRows(menu.recommended, 'menu')}
+              </DropdownMenuGroup>
+            )}
+            {menu.providers.length > 0 && (
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{t('allModels')}</DropdownMenuLabel>
+                {menu.providers.map((provider) => {
+                  const chosen = provider.models.find(
+                    ({ model }) =>
+                      model.model === current?.model && !model.main,
+                  );
+
+                  return (
+                    <MenuSub
+                      key={provider.title}
+                      title={provider.title}
+                      label={
+                        chosen === undefined
+                          ? undefined
+                          : t('providerSelected', {
+                              provider: provider.title,
+                              model: chosen.model.name,
+                            })
+                      }
+                      className="w-80 max-w-[calc(100vw-2rem)]"
+                      trigger={
+                        <SubLabel
+                          name={provider.title}
+                          aside={chosen?.model.name}
+                        />
+                      }
+                    >
+                      {modelRows(provider.models, `provider:${provider.title}`)}
+                      {failureLine(`provider:${provider.title}`)}
+                    </MenuSub>
+                  );
+                })}
+              </DropdownMenuGroup>
+            )}
+            {levelWord !== null && (
+              <>
+                <DropdownMenuSeparator />
+                <DepthSubmenu level={levelWord} describedBy={depthHintId}>
+                  <p
+                    id={depthHintId}
+                    className="px-2 py-[0.3125rem] text-caption text-muted-foreground"
+                  >
+                    {t('depthHint')}
+                  </p>
+                  <DropdownMenuRadioGroup
+                    value={level}
+                    onValueChange={(value: string) =>
+                      pickLevel(ModelReasoningLevelSchema.parse(value))
+                    }
+                  >
+                    {depthItems(levels).map((item) => (
+                      <MenuCheckItem
+                        key={item.level}
+                        value={item.level}
+                        disabled={blocked}
+                        pending={
+                          pending?.group === 'level' &&
+                          pending.value === item.level
+                        }
+                        name={t(`levels.${item.level}`)}
+                        label={[
+                          t(`levels.${item.level}`),
+                          item.recommended && t('recommended'),
+                          item.costliest && t('costliest'),
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                        aside={
+                          <span className="inline-flex items-center gap-1">
+                            {item.recommended && (
+                              <StateBadge variant="source">
+                                {t('recommended')}
+                              </StateBadge>
+                            )}
+                            {item.costliest && (
+                              <StateBadge state="warning">
+                                {t('costliest')}
+                              </StateBadge>
+                            )}
+                          </span>
+                        }
+                      />
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  {failureLine('depth')}
+                </DepthSubmenu>
+              </>
+            )}
+          </SearchableModels>
         )}
         {trainer && (
           <p
@@ -450,6 +462,19 @@ export function ChatModelMenu({
         {failureLine('menu')}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+
+  return searches ? (
+    <DropdownMenuSearchable
+      value={query}
+      onValueChange={setQuery}
+      filter={null}
+      autoHighlight
+    >
+      {root}
+    </DropdownMenuSearchable>
+  ) : (
+    root
   );
 }
 
@@ -481,42 +506,117 @@ export function ModelFace({
 /** The item «Depth» with the level now, and its submenu, which opens with the focus on the checked level. */
 export function DepthSubmenu({
   level,
-  open,
-  onOpenChange,
   describedBy,
   children,
 }: {
   level: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   describedBy?: string;
   /** The levels, a `DropdownMenuRadioGroup`, with the lines around them. */
   children: ReactNode;
 }) {
   const t = useTranslations('chat.composer.model');
   return (
-    <DropdownMenuSub open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuSubTrigger aria-label={t('depthItem', { depth: level })}>
-        <span className="flex-1">{t('depth')}</span>
-        <span className="max-w-40 truncate text-caption text-muted-foreground">
-          {level}
-        </span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent
-        ref={focusCheckedLevel}
-        className="w-72"
-        aria-label={t('depth')}
-        aria-describedby={describedBy}
-      >
-        <BackRow title={t('depth')} onBack={() => onOpenChange(false)} />
-        {children}
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
+    <MenuSub
+      title={t('depth')}
+      label={t('depthItem', { depth: level })}
+      ref={focusCheckedLevel}
+      className="w-80 max-w-[calc(100vw-2rem)]"
+      aria-describedby={describedBy}
+      trigger={<SubLabel name={t('depth')} aside={level} />}
+    >
+      {children}
+    </MenuSub>
   );
 }
 
-/** A main model: name and description; unavailable with its reason. */
-function MainModelItem({
+/** The menu before its models are read: their places, or the failure with «Retry». */
+function ListState({
+  failed,
+  onRetry,
+}: {
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('common.modelList');
+  if (!failed) {
+    return (
+      <div className="flex flex-col gap-1 p-1">
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} className="h-6 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <p className="px-2 py-[0.3125rem] text-caption text-destructive">
+        {t('loadFailed')}
+      </p>
+      <DropdownMenuItem closeOnClick={false} onClick={onRetry}>
+        {t('retry')}
+      </DropdownMenuItem>
+    </>
+  );
+}
+
+/** The menu's parts under its search; while a query is typed, the models found among all of them stand instead. */
+function SearchableModels({
+  query,
+  found,
+  rows,
+  children,
+}: {
+  /** `null` — the menu is short and has no search. */
+  query: string | null;
+  /** `null` — nothing is typed. */
+  found: MenuProvider[] | null;
+  rows: (models: readonly MenuModel[]) => ReactNode;
+  children: ReactNode;
+}) {
+  const t = useTranslations('common.modelList');
+
+  useFoundAnnouncement(
+    query ?? '',
+    (found ?? []).reduce((sum, provider) => sum + provider.models.length, 0),
+  );
+
+  if (query === null) return children;
+
+  return (
+    <>
+      <DropdownMenuSearchInput label={t('find')} />
+      <DropdownMenuEmpty>{t('nothing')}</DropdownMenuEmpty>
+      <DropdownMenuList>
+        {found === null
+          ? children
+          : found.map((provider) => (
+              <DropdownMenuGroup key={provider.title}>
+                <DropdownMenuLabel>{provider.title}</DropdownMenuLabel>
+                {rows(provider.models)}
+              </DropdownMenuGroup>
+            ))}
+      </DropdownMenuList>
+    </>
+  );
+}
+
+/** The text of a row that opens a submenu: its name and what is chosen inside. */
+function SubLabel({ name, aside }: { name: string; aside?: string }) {
+  return (
+    <>
+      <span className="flex-1">{name}</span>
+      {aside !== undefined && (
+        <span className="max-w-40 truncate text-caption text-muted-foreground">
+          {aside}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A model of the menu: name and description; unavailable with its reason. */
+function ModelItem({
   entry,
   reason,
   blocked,
@@ -535,35 +635,18 @@ function MainModelItem({
       disabled={blocked || reason !== null}
       pending={pending}
       name={model.name}
-      description={model.description}
+      description={reason === null ? model.description : null}
       label={
         reason === null
           ? undefined
           : t('unavailableItem', { name: model.name, reason })
       }
-      aside={reason !== null && <StateBadge state="off">{reason}</StateBadge>}
+      aside={
+        reason === null ? undefined : (
+          <StateBadge state="off">{reason}</StateBadge>
+        )
+      }
     />
-  );
-}
-
-/**
- * The first row of a submenu's sheet below 768 px: back to the menu, with the item's name. Wider, the submenu stands
- * beside its item and the row is gone.
- */
-function BackRow({ title, onBack }: { title: string; onBack: () => void }) {
-  const t = useTranslations('chat.composer.model');
-  return (
-    <div className="hidden h-10 items-center gap-1 px-1 text-ui text-foreground max-md:flex">
-      <button
-        type="button"
-        aria-label={t('back')}
-        className="flex size-8 items-center justify-center rounded-md hover:bg-state-hover focus-inset"
-        onClick={onBack}
-      >
-        <ArrowLeftIcon aria-hidden className="size-4" />
-      </button>
-      <span className="min-w-0 truncate font-medium">{title}</span>
-    </div>
   );
 }
 

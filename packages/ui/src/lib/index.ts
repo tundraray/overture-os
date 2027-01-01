@@ -72,6 +72,7 @@ export {
   shellTargetElement,
   WINDOW_TABS_ATTRIBUTE,
 } from './focus';
+export { findModels } from './find-models';
 export { foldForMatch } from './fold-for-match';
 export {
   accountRules,

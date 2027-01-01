@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDownIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import {
@@ -9,6 +9,8 @@ import {
   type CliChoice,
   type CliModel,
 } from '@overture-os/contracts';
+
+import { cn } from '../lib';
 
 import { Button } from './button';
 import {
@@ -18,7 +20,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu';
-import { MenuCheckItem } from './model-list';
+import { MenuCheckItem } from './menu-check-item';
+import { MENU_WITH_SUBS } from './menu-sub';
 import { DepthSubmenu, MODEL_BUTTON, ModelFace } from './model-picker';
 
 /** The menu's value of "as the program is set": no model and no level has an empty id. */
@@ -53,7 +56,6 @@ export function CliModelMenu({
   const t = useTranslations('chat.composer.model');
   const tCli = useTranslations('chat.cli.model');
   const levelName = useLevelName();
-  const [depthOpen, setDepthOpen] = useState(false);
   const hintId = useId();
   const asSet = tCli('asSet', { cli });
   const chosen = models.find((model) => model.id === value.model);
@@ -62,11 +64,7 @@ export function CliModelMenu({
   const efforts = chosen?.efforts ?? [];
 
   return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (!open) setDepthOpen(false);
-      }}
-    >
+    <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <Button
@@ -87,8 +85,7 @@ export function CliModelMenu({
       <DropdownMenuContent
         side="top"
         align="end"
-        // Below 768 px the submenu takes the sheet's place.
-        className="w-80 max-w-[calc(100vw-2rem)] max-md:has-data-popup-open:invisible"
+        className={cn('w-80 max-w-[calc(100vw-2rem)]', MENU_WITH_SUBS)}
         aria-describedby={hintId}
       >
         <DropdownMenuRadioGroup
@@ -117,11 +114,7 @@ export function CliModelMenu({
         <DropdownMenuSeparator />
         {efforts.length > 0 && (
           <>
-            <DepthSubmenu
-              open={depthOpen}
-              onOpenChange={setDepthOpen}
-              level={level ?? asSet}
-            >
+            <DepthSubmenu level={level ?? asSet}>
               <DropdownMenuRadioGroup
                 value={value.effort ?? AS_SET}
                 onValueChange={(effort: string) =>

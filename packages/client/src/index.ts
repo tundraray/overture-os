@@ -16,6 +16,7 @@ export * from './quote';
 export * from './search';
 export * from './composer-files';
 export * from './model-choice';
+export { providerTitle } from './provider-title';
 export * from './chat-failure-reason';
 export * from './tool-progress';
 export * from './library-api';

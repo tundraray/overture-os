@@ -8,6 +8,8 @@ import {
   type ReasoningLevel,
 } from '@overture-os/contracts';
 
+import { providerTitle } from './provider-title';
+
 /**
  * Why a place does not let a model be chosen: its provider or its own switch, a user's quota used up, or no tool
  * calling.
@@ -77,37 +79,59 @@ const byNameWorkingFirst = (a: MenuModel, b: MenuModel): number =>
   Number(a.reason !== null) - Number(b.reason !== null) ||
   a.model.name.localeCompare(b.model.name);
 
+/** A provider's models in the menu; `title` — the provider as people read it. */
+export type MenuProvider = { title: string; models: MenuModel[] };
+
+export type ModelMenu = {
+  /** The conversation's own model when it does not work: it stands first, outside the other parts. */
+  broken: MenuModel | null;
+  /** The main models. */
+  recommended: MenuModel[];
+  /** Every model by provider, the recommended ones among them; empty when the recommended are all there is. */
+  providers: MenuProvider[];
+};
+
 /**
- * The menu's models: main models on top, working first, by name; the rest for «More models». Without main models
- * `main` is empty and `others` holds every model — the list on top, with no «More models»; with only main models
- * `others` is empty, and there is no «More models» either. A disabled model is gone, except the conversation's own; the
- * conversation's model that does not work stands first on top.
+ * The menu's models: the main ones, then all of them by provider; working first, by name. A disabled model is gone,
+ * except the conversation's own.
  */
 export function modelMenu(
   models: readonly MyModel[],
   current: string | null,
-): { main: MenuModel[]; others: MenuModel[] } {
+): ModelMenu {
   const shown = models
-    .filter(
-      (row) =>
-        row.unavailableReason !== 'model_disabled' || row.model === current,
-    )
-    .map((row) => ({ model: row, reason: menuReason(row) }));
-
-  if (!shown.some((row) => row.model.main)) return { main: [], others: shown };
-
-  const own = shown.find(
-    (row) => row.model.model === current && row.reason !== null,
-  );
-
-  const main = shown
-    .filter((row) => row.model.main && row !== own)
+    .map((row) => ({ model: row, reason: menuReason(row) }))
     .sort(byNameWorkingFirst);
 
+  const broken =
+    shown.find((row) => row.model.model === current && row.reason !== null) ??
+    null;
+
+  const rest = shown.filter(
+    (row) => row !== broken && row.reason !== 'model_disabled',
+  );
+
+  const recommended = rest.filter((row) => row.model.main);
+
   return {
-    main: own === undefined ? main : [own, ...main],
-    others: shown.filter((row) => !row.model.main && row !== own),
+    broken,
+    recommended,
+    providers: recommended.length === rest.length ? [] : byProvider(rest),
   };
+}
+
+/** Models grouped by provider, the providers by title. */
+export function byProvider(rows: readonly MenuModel[]): MenuProvider[] {
+  const groups = new Map<string, MenuModel[]>();
+
+  for (const row of rows) {
+    const title = providerTitle(row.model.model);
+    groups.set(title, [...(groups.get(title) ?? []), row]);
+  }
+
+  return [...groups]
+    .map(([title, models]) => ({ title, models }))
+    .sort((a, b) => a.title.localeCompare(b.title));
 }
 
 /** A level of the «Depth» submenu with its marks. */

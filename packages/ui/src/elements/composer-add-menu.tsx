@@ -4,12 +4,15 @@ import { PaperclipIcon, PlusIcon, type LucideIcon } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '../lib';
+
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { MENU_WITH_SUBS } from './menu-sub';
 import { StateBadge } from './state-badge';
 import { TooltipIconButton } from './tooltip-icon-button';
 
@@ -28,13 +31,13 @@ export function ComposerAddMenu({
   attach: (files: readonly File[]) => void;
   field: false | (() => HTMLElement | null);
   tour?: string;
-  children?: ReactNode;
+  /** The items; one of a submenu calls `choose` itself, as the menu around it does not see its press. */
+  children?: (choose: () => void) => ReactNode;
 }) {
   const t = useTranslations('chat.composer');
   const picker = useRef<HTMLInputElement>(null);
   // A chosen item sends focus to the message field when the menu closes; any other close returns it to «+».
   const [chose, setChose] = useState(false);
-  const openedFocus = chose ? field : true;
 
   return (
     <>
@@ -52,9 +55,14 @@ export function ComposerAddMenu({
         }}
       />
       <DropdownMenu
-        onOpenChange={(open, { reason }) =>
-          setChose(!open && reason === 'item-press')
-        }
+        onOpenChange={(open, { reason }) => {
+          if (open) setChose(false);
+          else if (reason === 'item-press') setChose(true);
+        }}
+        // A choice made in a submenu would hand the focus back to that submenu's row: the field takes it once all closed.
+        onOpenChangeComplete={(open) => {
+          if (!open && chose && field !== false) field()?.focus();
+        }}
       >
         <DropdownMenuTrigger
           render={
@@ -74,8 +82,8 @@ export function ComposerAddMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="start"
-          finalFocus={field === false ? false : openedFocus}
-          className="max-h-[min(20rem,var(--available-height))] w-sm max-w-[calc(100vw-2rem)]"
+          finalFocus={field !== false && !chose}
+          className={cn('w-64 max-w-[calc(100vw-2rem)]', MENU_WITH_SUBS)}
         >
           <ComposerActionRow
             icon={PaperclipIcon}
@@ -87,7 +95,7 @@ export function ComposerAddMenu({
             }
             onClick={() => picker.current?.click()}
           />
-          {children}
+          {children?.(() => setChose(true))}
         </DropdownMenuContent>
       </DropdownMenu>
     </>
@@ -102,7 +110,7 @@ type ActionRowProps = Pick<
   name: string;
   /** The record's source after the name, as the record label puts it (" · plugin {name}"). */
   source?: string | null;
-  hint: string;
+  hint?: string;
   /** A source badge to the right of the name. */
   mark?: string | null;
 };
@@ -127,9 +135,11 @@ export function ComposerActionRow({
             </span>
           )}
         </span>
-        <span className="text-muted-foreground truncate text-caption">
-          {hint}
-        </span>
+        {hint !== undefined && (
+          <span className="text-muted-foreground truncate text-caption">
+            {hint}
+          </span>
+        )}
       </span>
       {mark !== null && <StateBadge variant="source">{mark}</StateBadge>}
     </DropdownMenuItem>

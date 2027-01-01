@@ -20,7 +20,7 @@ const meta = preview.meta({
     docs: {
       description: {
         component:
-          'The “+” menu of the field: files, the user’s own sent texts, sending later, agents and skills of the library and connections. “Send later” says why it cannot be chosen.',
+          'The “+” menu of the field: files, the user’s own sent texts, sending later, agents and skills of the library and connections. Agents and skills stand in submenus; “Send later” is there only when it can be used.',
       },
     },
   },
@@ -29,7 +29,7 @@ const meta = preview.meta({
 
 export const Closed = meta.story();
 
-/** A field without text: “Send later” is unavailable and says why. */
+/** A field without text: there is no “Send later”. */
 export const Menu = meta.story({
   tags: ['!autodocs'],
   play: openMenu,
