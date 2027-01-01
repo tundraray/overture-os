@@ -270,27 +270,30 @@ export async function profiledCalls(
   past: Pick<PastRunTree, 'conversation' | 'tree'>,
 ): Promise<ProfiledCall[]> {
   const folded = await Promise.all(
-    runTasks(past.tree, past.conversation).map(async (id) =>
-      foldCalls(await history.all(id)),
+    runTasks(past.tree, past.conversation).map(async (taskId) =>
+      foldCalls(await history.all(taskId)).map((call) => ({ ...call, taskId })),
     ),
   );
 
-  return folded.flat().flatMap(({ callId, tool, server, args, result }) =>
-    result === null ||
-    hidesRecord({ tool, server, args }) ||
-    rejectedByCheck(result.refusalReason)
-      ? []
-      : [
-          {
-            conversation: past.conversation,
-            callId,
-            tool,
-            server,
-            args,
-            chars: fullChars(result.text ?? ''),
-          },
-        ],
-  );
+  return folded
+    .flat()
+    .flatMap(({ taskId, callId, tool, server, args, result }) =>
+      result === null ||
+      hidesRecord({ tool, server, args }) ||
+      rejectedByCheck(result.refusalReason)
+        ? []
+        : [
+            {
+              conversation: past.conversation,
+              taskId,
+              callId,
+              tool,
+              server,
+              args,
+              chars: fullChars(result.text ?? ''),
+            },
+          ],
+    );
 }
 
 /** A read's answer: the value masked and stored whole, the model's text a wrapper past the stored threshold. */

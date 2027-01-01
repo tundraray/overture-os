@@ -245,7 +245,7 @@ export function createTrainerTools(deps: TrainerToolsDeps) {
 
   const pastTasks = readTool({
     name: PAST_TASKS_TOOL,
-    description: `List up to ${PAST_TASKS_MAX} past tasks of the trained agent, newest first, and the older ones you name in profile: the conversation id, the date, the first phrase of the task, the criteria of its earlier check and the numbers of its run — how it ended, time, steps, model and tool calls, subagents, tokens, cost, errors by kind and how many times the user asked again after it. For the tasks in profile comes their behaviour: calls repeated with the same arguments and how many times, the largest tool results, the most called tools, errors by kind, the spend of each subagent and the most expensive model calls.`,
+    description: `List up to ${PAST_TASKS_MAX} past tasks of the trained agent, newest first, and the older ones you name in profile: the conversation id, the date, the first phrase of the task, the criteria of its earlier check and the numbers of its run — how it ended, time, steps, model and tool calls, subagents, tokens, cost, errors by kind and how many times the user asked again after it. For the tasks in profile comes their behaviour: the sequence of calls of the run and of each subagent, with calls of one tool in a row as one step, how many there were and how many of them had different arguments; calls repeated with the same arguments and how many times, the largest tool results, the most called tools, errors by kind, the spend of each subagent and the most expensive model calls.`,
     argsSchema: PastTasksArgsSchema,
     async run({ profile }, { training }, { caller, callId }) {
       const [all, { checks }] = await Promise.all([

@@ -9,6 +9,8 @@ const TOP = 10;
 export interface ProfiledCall {
   /** The run the call belongs to: its own call or one of a subagent under it. */
   readonly conversation: string;
+  /** The task that made the call: the run itself or the subagent. */
+  readonly taskId: string;
   readonly callId: string;
   readonly tool: string;
   readonly server: string | null;
@@ -23,8 +25,24 @@ export interface ProfiledRun {
   readonly profile: RunProfile;
 }
 
-/** The behaviour of an agent over several runs: where its calls repeat, grow large, fail and spend. */
+/** Calls of one tool in a row: how many, and how many of them differ by arguments. */
+export interface SequenceStep {
+  readonly tool: string;
+  readonly server: string | null;
+  readonly calls: number;
+  readonly differentArgs: number;
+}
+
+/** The calls of a run itself or of one subagent under it, in order. */
+export interface CallSequence {
+  readonly conversation: string;
+  readonly taskId: string;
+  readonly steps: readonly SequenceStep[];
+}
+
+/** The behaviour of an agent over several runs: in what order it calls, where its calls repeat, grow large, fail and spend. */
 export interface BehaviourProfile {
+  readonly sequences: readonly CallSequence[];
   readonly repeatedCalls: readonly {
     readonly conversation: string;
     readonly tool: string;
@@ -87,8 +105,43 @@ function counted<T>(
   return [...groups.values()].sort((a, b) => b.times - a.times);
 }
 
+function sequenceOf(calls: readonly ProfiledCall[]): SequenceStep[] {
+  const steps: ProfiledCall[][] = [];
+
+  for (const call of calls) {
+    const last = steps.at(-1);
+    if (last?.[0]?.tool === call.tool && last[0].server === call.server) {
+      last.push(call);
+    } else {
+      steps.push([call]);
+    }
+  }
+
+  return steps.flatMap((step) =>
+    step.slice(0, 1).map(({ tool, server }) => ({
+      tool,
+      server,
+      calls: step.length,
+      differentArgs: new Set(step.map(({ args }) => canonical(args))).size,
+    })),
+  );
+}
+
+/** The calls of each task that made any, with calls of one tool in a row as one step. */
+export function callSequences(calls: readonly ProfiledCall[]): CallSequence[] {
+  const tasks = new Map(
+    calls.map(({ taskId, conversation }) => [taskId, conversation]),
+  );
+
+  return [...tasks].map(([taskId, conversation]) => ({
+    conversation,
+    taskId,
+    steps: sequenceOf(calls.filter((call) => call.taskId === taskId)),
+  }));
+}
+
 /**
- * The behaviour profile of the runs from their folded tool calls and their profiles: the calls a run repeated with the
+ * The behaviour profile of the runs from their folded tool calls and their profiles: the order of calls of each task, the calls a run repeated with the
  * same arguments and how many times, the largest results, the most called tools, the errors by kind, the spend of each
  * subagent and the most expensive model calls.
  */
@@ -105,6 +158,7 @@ export function behaviourProfile(
   }
 
   return {
+    sequences: callSequences(calls),
     repeatedCalls: counted(calls, (call) =>
       canonical([call.conversation, call.server, call.tool, call.args]),
     )
