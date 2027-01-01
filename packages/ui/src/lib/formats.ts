@@ -29,6 +29,12 @@ export const formats = {
   number: {
     /** Spend and remaining: always cents — «64,20 $», “$64.20”. */
     usd: { style: 'currency', currency: 'USD' },
+    /** A cost under a cent: two significant digits — «0,0011 $», “$0.0011”. */
+    usdSmall: {
+      style: 'currency',
+      currency: 'USD',
+      maximumSignificantDigits: 2,
+    },
     /** A whole quota without cents — «100 $»; `formatQuota` picks it. */
     usdQuota: {
       style: 'currency',

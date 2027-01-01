@@ -8,7 +8,6 @@
     "hours": "{hours} ч",
     "hoursMinutes": "{hours} ч {minutes} мин"
   },
-  "usdUnderCent": "< {amount}",
   "fileSize": {
     "bytes": "{size} Б",
     "kilobytes": "{size} КБ",

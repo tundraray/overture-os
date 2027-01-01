@@ -79,6 +79,7 @@ export type MdNode = {
   value?: string;
   children?: MdNode[];
   data?: { hName?: string; hProperties?: Record<string, unknown> };
+  position?: { start: { offset?: number }; end: { offset?: number } };
 };
 
 /** `[n]` of digits: a source number; `[1, 3]` and `[^1]` are not. */

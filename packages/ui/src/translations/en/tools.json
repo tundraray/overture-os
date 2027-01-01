@@ -230,6 +230,77 @@
     "title": "Start the trainer",
     "args": { "description": "Task", "files": "Files" }
   },
+  "past_tasks": {
+    "title": "View past tasks",
+    "args": { "profile": "Show the course of work" }
+  },
+  "read_past_task": {
+    "title": "Read a past task",
+    "args": { "conversation": "Run" }
+  },
+  "read_past_document": {
+    "title": "Read a past task's document",
+    "args": { "conversation": "Run", "document": "Document" }
+  },
+  "agent_memory": { "title": "View the agent's memory", "args": {} },
+  "agent_definition": { "title": "View the agent's definition", "args": {} },
+  "propose_version": {
+    "title": "Propose a version",
+    "args": {
+      "from": "Based on version",
+      "hypothesis": "Hypothesis",
+      "prompt": "Instructions",
+      "model": "Model",
+      "servers": "Systems",
+      "maxTurns": "Step limit",
+      "scripts": "Scripts",
+      "procedures": "Procedures",
+      "skills": "Skills",
+      "draftSkills": "New skills",
+      "newSubagents": "New sub-agents",
+      "removeSubagents": "Remove sub-agents",
+      "subagentPrompts": "Sub-agent instructions",
+      "subagentModels": "Sub-agent models",
+      "subagentServers": "Sub-agent systems"
+    }
+  },
+  "check_versions": {
+    "title": "Check versions",
+    "args": {
+      "versions": "Versions",
+      "compareWith": "Compare with version",
+      "tasks": "Tasks"
+    }
+  },
+  "list_models": { "title": "View models", "args": {} },
+  "activate_version": {
+    "title": "Activate a version",
+    "args": { "version": "Version" }
+  },
+  "library_overview": { "title": "View the library", "args": {} },
+  "offer_agent": {
+    "title": "Offer an existing agent",
+    "args": { "agentId": "Agent", "why": "Why it fits" }
+  },
+  "propose_plan": {
+    "title": "Propose a plan",
+    "args": {
+      "name": "Name",
+      "description": "Description",
+      "servers": "Systems",
+      "tests": "Tests"
+    }
+  },
+  "create_agent": {
+    "title": "Create the agent",
+    "args": {
+      "name": "Name",
+      "description": "Description",
+      "prompt": "Instructions",
+      "servers": "Systems",
+      "subagents": "Sub-agents"
+    }
+  },
   "present": { "title": "Visual report", "args": {} },
   "plugin__project_folder__find_files": {
     "title": "Find files",

@@ -236,6 +236,77 @@
     "title": "Запустить тренера",
     "args": { "description": "Задача", "files": "Файлы" }
   },
+  "past_tasks": {
+    "title": "Посмотреть прошлые задачи",
+    "args": { "profile": "Показать ход работы" }
+  },
+  "read_past_task": {
+    "title": "Прочитать прошлую задачу",
+    "args": { "conversation": "Запуск" }
+  },
+  "read_past_document": {
+    "title": "Прочитать документ прошлой задачи",
+    "args": { "conversation": "Запуск", "document": "Документ" }
+  },
+  "agent_memory": { "title": "Посмотреть память агента", "args": {} },
+  "agent_definition": { "title": "Посмотреть устройство агента", "args": {} },
+  "propose_version": {
+    "title": "Предложить версию",
+    "args": {
+      "from": "На основе версии",
+      "hypothesis": "Гипотеза",
+      "prompt": "Инструкция",
+      "model": "Модель",
+      "servers": "Системы",
+      "maxTurns": "Предел шагов",
+      "scripts": "Скрипты",
+      "procedures": "Процедуры",
+      "skills": "Скиллы",
+      "draftSkills": "Новые скиллы",
+      "newSubagents": "Новые сабагенты",
+      "removeSubagents": "Убрать сабагентов",
+      "subagentPrompts": "Инструкции сабагентов",
+      "subagentModels": "Модели сабагентов",
+      "subagentServers": "Системы сабагентов"
+    }
+  },
+  "check_versions": {
+    "title": "Проверить версии",
+    "args": {
+      "versions": "Версии",
+      "compareWith": "Сравнить с версией",
+      "tasks": "Задачи"
+    }
+  },
+  "list_models": { "title": "Посмотреть модели", "args": {} },
+  "activate_version": {
+    "title": "Включить версию",
+    "args": { "version": "Версия" }
+  },
+  "library_overview": { "title": "Посмотреть библиотеку", "args": {} },
+  "offer_agent": {
+    "title": "Предложить готового агента",
+    "args": { "agentId": "Агент", "why": "Почему подходит" }
+  },
+  "propose_plan": {
+    "title": "Предложить план",
+    "args": {
+      "name": "Имя",
+      "description": "Описание",
+      "servers": "Системы",
+      "tests": "Тесты"
+    }
+  },
+  "create_agent": {
+    "title": "Создать агента",
+    "args": {
+      "name": "Имя",
+      "description": "Описание",
+      "prompt": "Инструкция",
+      "servers": "Системы",
+      "subagents": "Сабагенты"
+    }
+  },
   "present": { "title": "Визуальный отчёт", "args": {} },
   "plugin__project_folder__find_files": {
     "title": "Найти файлы",

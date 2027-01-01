@@ -301,7 +301,7 @@
     "showDefinition": "Show definition",
     "hideDefinition": "Hide definition",
     "passedVersions": "Tests passed: {versions}.",
-    "passedVersion": "version {version} {passed} of {total}"
+    "passedVersion": "version {version} — {passed} of {total}"
   },
   "training": {
     "tab": "Training",

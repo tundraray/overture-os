@@ -76,14 +76,11 @@ export function chartValue(
     : value;
 }
 
-/** Money of a training; a cost under a cent reads «< 0,01 $» instead of «0,00 $». */
+/** Money of a training; a cost under a cent keeps its digits, so that cheap versions can be told apart. */
 export function useUsdAmount(): (value: number) => string {
   const format = useFormatter();
-  const t = useTranslations('formats');
   return (value) =>
-    value > 0 && value < 0.01
-      ? t('usdUnderCent', { amount: format.number(0.01, 'usd') })
-      : format.number(value, 'usd');
+    format.number(value, value > 0 && value < 0.01 ? 'usdSmall' : 'usd');
 }
 
 /** Values of a comparison's lines as text; `criteriaTotal` stands by the number of criteria met. */
