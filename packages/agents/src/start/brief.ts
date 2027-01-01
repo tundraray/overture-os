@@ -4,7 +4,7 @@ const BRIEF_FIELD_MAX = 4000;
 
 /**
  * The three fields of a brief. The tool writes
- * them as the deep agent's task (JSON); the run view and `task` read them back with this schema; `boundaries`
+ * them as the deep agent's task (JSON); the run view reads them back with this schema; `boundaries`
  * and `result` may be empty but are always present.
  */
 export const DeepAgentBriefSchema = z.object({
@@ -38,7 +38,7 @@ export function briefJson({
 }
 
 /** The brief a task text holds; `null` for a task written as plain text. */
-export function briefOfTask(text: string): DeepAgentBrief | null {
+function briefOfTask(text: string): DeepAgentBrief | null {
   try {
     const parsed = DeepAgentBriefSchema.safeParse(JSON.parse(text));
     return parsed.success ? parsed.data : null;

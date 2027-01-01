@@ -1134,9 +1134,8 @@ describe('model-providers / core - API integration (real AppModule + real Postgr
         answered,
       );
 
-      // The subagent's one `task` entry: the question of the brief as its labelled line, then the assignment
       const subagent = harness.model.script(
-        { task: `Question: ${firstQuestion}\n\n${subagentTask}` },
+        { task: subagentTask },
         [],
         answered,
       );
