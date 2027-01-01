@@ -1,7 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import type { App } from 'supertest/types.js';
 
-import { userText, type ScriptedReply } from '@overture-os/agents/testing';
+import {
+  userText,
+  type ScriptedReply,
+  type ScriptedToolCall,
+} from '@overture-os/agents/testing';
 import {
   QualityDimensionSchema,
   TrainingViewSchema,
@@ -92,14 +96,7 @@ export function untilTraining(
   );
 }
 
-/** The switch of a training's version `version`. */
-export function activateVersion(
-  app: INestApplication<App>,
-  session: Session,
-  trainingId: string,
-  version: number,
-) {
-  return apiRequest(app, session, 'post', `/trainings/${trainingId}/activate`, {
-    version,
-  });
+/** The trainer's call that switches version `version` on. */
+export function activateCall(version: number): ScriptedToolCall {
+  return { tool: 'activate_version', args: { version } };
 }

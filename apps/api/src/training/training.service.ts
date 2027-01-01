@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  checkedVersionIds,
   checkVersionIds,
   pinnedVersionIds,
   taskQuestion,
@@ -17,7 +16,6 @@ import {
   type ConversationTraining,
   type StartTrainingBody,
   type TrainerClosedReason,
-  type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
   type TrainingView,
@@ -39,13 +37,7 @@ import {
 import { TaskControl } from '@overture-os/runtime';
 
 import { AuditLog } from '../audit';
-import {
-  errorCodeOf,
-  httpError,
-  httpErrorWith,
-  isUuid,
-  type AuthUser,
-} from '../common';
+import { errorCodeOf, httpError, isUuid, type AuthUser } from '../common';
 import { TEXTS } from '../i18n';
 import { IdentityDirectory, type UserRights } from '../identity';
 import {
@@ -57,10 +49,10 @@ import {
 
 import { checkSummaries, checkViews, trainingStatus } from './check-views';
 import { canTrain, pinActivation } from './training-rules';
-import { testRunRunning } from './training.errors';
+import { ActivationRefused, testRunRunning } from './training.errors';
 
 /** Who trains or activates: the library's actor with the training rights read for the request or the step. */
-export type TrainingActor = LibraryActor & UserRights;
+type TrainingActor = LibraryActor & UserRights;
 
 /**
  * The trainings of agents, existing and new. A start and the state first find the agent for the actor
@@ -178,7 +170,6 @@ export class TrainingService {
     );
 
     const reader = { trainingId: training.id, ownerId: actor.id, headers };
-    const checked = checkedVersionIds(checks.map(({ check }) => check));
     const status = trainingStatus(task.status);
     const live = agent?.deletedAt === null;
 
@@ -209,8 +200,6 @@ export class TrainingService {
         number: version.number,
         hypothesis: version.hypothesis,
         texts: versionTexts(version, skillRows, reader),
-        canActivate:
-          live && checked.has(version.id) && agent.versionId !== version.id,
         activatedAt:
           training.activations.findLast(
             ({ versionId }) => versionId === version.id,
@@ -224,38 +213,43 @@ export class TrainingService {
         },
         await this.taskTexts(checks, actor.id),
       ),
-      canDelete: training.description !== null && status !== 'running' && live,
     };
   }
 
   /**
-   * POST /api/trainings/:trainingId/activate and the trainer's `activate_version`, for the training's starter: 404
-   * TRAINING_NOT_FOUND, RECORD_NOT_FOUND, 403 TRAINING_FORBIDDEN, 409 TRAINING_NOT_ACTIVATABLE — no check of the
-   * training checked the version, or it is active already —, TRAINING_SKILL_UNAVAILABLE. One transaction: the
-   * version's skills, the agent's active version, the training's record of it and the audit.
+   * Switches on any version of the training's agent its starter may name (`visibleVersions`), with his rights read now,
+   * and answers the number of the one active before: TRAINING_NOT_FOUND, RECORD_NOT_FOUND, TRAINING_FORBIDDEN, or
+   * `ActivationRefused` — there is no such version, it is active already or a skill of it cannot be switched on. One
+   * transaction: the version's skills, the agent's active version, the training's record of it and the audit.
    */
   async activate(
-    actor: TrainingActor,
+    starterId: string,
     trainingId: string,
     number: number,
-  ): Promise<TrainingActivated> {
-    const { training } = await this.ownTraining(actor.id, trainingId);
+  ): Promise<number> {
+    const { training } = await this.ownTraining(starterId, trainingId);
     if (training.agentId === null) throw httpError('RECORD_NOT_FOUND');
 
+    const actor = await this.actorOf(starterId);
     const target = await this.allowedTarget(actor, training.agentId);
-    const checks = await this.checks.ofTrainings([training.id]);
 
-    const versions = await this.agents.findVersions([
-      ...checkedVersionIds(checks.map(({ check }) => check)),
-    ]);
+    const versions = await this.agents.visibleVersions(
+      target.agentId,
+      starterId,
+    );
 
     const version = versions.find((candidate) => candidate.number === number);
-    if (version === undefined || version.id === target.activeVersion.id) {
-      throw httpError('TRAINING_NOT_ACTIVATABLE');
+    if (version === undefined) {
+      throw new ActivationRefused(
+        `There is no version ${number} of the agent.`,
+      );
+    }
+    if (version.id === target.activeVersion.id) {
+      throw new ActivationRefused(`Version ${number} is active already.`);
     }
 
-    return this.db.transaction(async () => {
-      await this.activateSkills(actor, target, training.id, version);
+    await this.db.transaction(async () => {
+      await this.activateSkills(actor, target, version);
 
       const outcome = await this.agents.activateVersion({
         agentId: target.agentId,
@@ -265,8 +259,11 @@ export class TrainingService {
         description: target.description,
       });
 
-      // Another version was made active since the read above.
-      if (outcome === 'stale') throw httpError('TRAINING_NOT_ACTIVATABLE');
+      if (outcome === 'stale') {
+        throw new ActivationRefused(
+          'Another version of the agent was made active just now: read it with agent_definition before you try again.',
+        );
+      }
       if (outcome === 'name_taken') {
         throw new Error(
           `Activation of training ${training.id} found the agent's own name taken`,
@@ -289,19 +286,18 @@ export class TrainingService {
         after: { version: version.number, trainingId: training.id },
         outcome: 'ok',
       });
-
-      return { version: version.number };
     });
+
+    return target.activeVersion.number;
   }
 
   /**
    * Inside the activation's transaction, each skill pair of the version in order (`pinActivation`): a draft a training of
-   * the starter wrote is switched on at its pinned version, any other record must be one he may attach to this agent. The first pair that fails is 409 TRAINING_SKILL_UNAVAILABLE with the skill's name.
+   * the starter wrote is switched on at its pinned version, any other record must be one he may attach to this agent. The first pair that fails refuses the activation.
    */
   private async activateSkills(
     actor: TrainingActor,
     target: TrainingTarget,
-    trainingId: string,
     version: AgentVersionRow,
   ): Promise<void> {
     const pins = contentOf(version).skills;
@@ -345,19 +341,11 @@ export class TrainingService {
         continue;
       }
 
-      const reason = decision === 'activate' ? 'name_taken' : 'unavailable';
-
-      this.logger.info('training activation skill refused', {
-        trainingId,
-        recordId: pin.recordId,
-        outcome: 'refused',
-        reason,
-      });
-
-      throw httpErrorWith('TRAINING_SKILL_UNAVAILABLE', {
-        skill: row.name,
-        reason,
-      });
+      throw new ActivationRefused(
+        decision === 'activate'
+          ? `The user already has another record with the name of the new skill "${row.name}": propose a version whose skill has another name.`
+          : `The skill "${row.name}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`,
+      );
     }
   }
 
@@ -453,8 +441,8 @@ export class TrainingService {
     }
   }
 
-  /** The user as a training actor, with the rights read now: a revival's or a trainer tool's starter. */
-  async actorOf(ownerId: string): Promise<TrainingActor> {
+  /** The training's starter as an actor, with the rights read now. */
+  private async actorOf(ownerId: string): Promise<TrainingActor> {
     return { id: ownerId, ...(await this.identity.rightsOf(ownerId)) };
   }
 

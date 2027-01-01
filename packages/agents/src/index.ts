@@ -127,7 +127,6 @@ export {
 export { compactionThreshold } from './agents/base';
 export type { CliAttachment, CliAttachmentEnd, CliTurns } from './agents/cli';
 export {
-  checkedVersionIds,
   checkVersionIds,
   compareVersions,
   pinnedVersionIds,

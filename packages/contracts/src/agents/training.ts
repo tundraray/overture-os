@@ -15,6 +15,9 @@ import { TaskStatusSchema } from './runtime';
 /** The trainer's tool that checks versions of its agent on tasks in the background. */
 export const CHECK_VERSIONS_TOOL = 'check_versions';
 
+/** The trainer's tool that switches on a version of its agent. */
+export const ACTIVATE_VERSION_TOOL = 'activate_version';
+
 /**
  * The trainer's own tools; `try_script` is `TRY_SCRIPT_TOOL`. `list_models` lists the chat models the trainer's owner
  * may use now, with prices and features.
@@ -28,6 +31,7 @@ export const TRAINER_TOOLS = [
   'propose_version',
   CHECK_VERSIONS_TOOL,
   'list_models',
+  ACTIVATE_VERSION_TOOL,
 ] as const;
 
 /**
@@ -50,7 +54,6 @@ export const TEST_RUN_TOOLS = [
   'offer_agent',
   'propose_plan',
   'create_agent',
-  'activate_version',
 ] as const;
 
 /** The trainer's own tools and those of its test run: their results are the platform's, not an outside server's. */
@@ -79,8 +82,6 @@ export const TrainingErrorCode = {
   SELF_LEARNING_OFF: 'SELF_LEARNING_OFF',
   TRAINING_RUNNING: 'TRAINING_RUNNING',
   TRAINING_NOT_FOUND: 'TRAINING_NOT_FOUND',
-  TRAINING_NOT_ACTIVATABLE: 'TRAINING_NOT_ACTIVATABLE',
-  TRAINING_SKILL_UNAVAILABLE: 'TRAINING_SKILL_UNAVAILABLE',
   TEST_RUN_RUNNING: 'TEST_RUN_RUNNING',
   TRAINER_NOT_ACCEPTING: 'TRAINER_NOT_ACCEPTING',
 } as const;
@@ -421,26 +422,17 @@ export const TrainingViewSchema = z.object({
       /** `null` — not a version of a trainer. */
       hypothesis: HypothesisSchema.nullable(),
       texts: VersionTextsSchema,
-      canActivate: z.boolean(),
       /** Its latest activation by this training. */
       activatedAt: z.iso.datetime().nullable(),
     }),
   ),
   checks: z.array(CheckViewSchema),
-  /** The created agent may be deleted now. */
-  canDelete: z.boolean(),
 });
 export type TrainingView = z.infer<typeof TrainingViewSchema>;
 
 /** Response of POST /api/library/:id/training (201): the training's id, also its conversation's. */
 export const TrainingStartedSchema = z.object({ trainingId: z.uuid() });
 export type TrainingStarted = z.infer<typeof TrainingStartedSchema>;
-
-/** Response of POST /api/trainings/:trainingId/activate. */
-export const TrainingActivatedSchema = z.object({
-  version: z.number().int().positive(),
-});
-export type TrainingActivated = z.infer<typeof TrainingActivatedSchema>;
 
 /** 409 TEST_RUN_RUNNING: the conversation the user's unfinished test run is in, and its title. */
 export const TestRunRunningErrorSchema = ApiErrorSchema.extend({
@@ -449,31 +441,6 @@ export const TestRunRunningErrorSchema = ApiErrorSchema.extend({
   threadTitle: z.string(),
 });
 export type TestRunRunningError = z.infer<typeof TestRunRunningErrorSchema>;
-
-/**
- * Why a skill the version preloads stops its activation: its record is deleted or not the starter's to attach to
- * this agent (`unavailable`), or the name of a record the training drafted is taken (`name_taken`).
- */
-export const SkillUnavailableReasonSchema = z.enum([
-  'unavailable',
-  'name_taken',
-]);
-export type SkillUnavailableReason = z.infer<
-  typeof SkillUnavailableReasonSchema
->;
-
-/** 409 TRAINING_SKILL_UNAVAILABLE of an activation: the first skill of the version that failed, by name, and why. */
-export const TrainingSkillUnavailableErrorSchema = ApiErrorSchema.extend({
-  errorCode: z.literal(TrainingErrorCode.TRAINING_SKILL_UNAVAILABLE),
-  skill: z.string(),
-  reason: SkillUnavailableReasonSchema,
-});
-
-/** Body of the activation: the number of a checked version. */
-export const ActivateVersionBodySchema = z.object({
-  version: z.number().int().positive(),
-});
-export type ActivateVersionBody = z.infer<typeof ActivateVersionBodySchema>;
 
 /** Content of a `trainer.offer` card: the offered agent and how it fits the task. */
 export const TrainerOfferCardSchema = z.object({

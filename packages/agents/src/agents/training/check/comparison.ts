@@ -169,25 +169,3 @@ export function checkVersionIds({
     ? versions
     : [...versions, comparedVersionId];
 }
-
-/**
- * The versions the checks have checked, by id: in at least one of them the version has an assessment on every task not
- * excluded, and there is such a task.
- */
-export function checkedVersionIds(
-  checks: readonly Pick<
-    TrainingCheckRow,
-    'versions' | 'comparedVersionId' | 'tasks'
-  >[],
-): Set<string> {
-  return new Set(
-    checks.flatMap((check) => {
-      const tasks = check.tasks.filter((task) => task.excluded === null);
-      return tasks.length === 0
-        ? []
-        : checkVersionIds(check).filter((_, place) =>
-            tasks.every((task) => task.answers[place]?.assessment !== null),
-          );
-    }),
-  );
-}

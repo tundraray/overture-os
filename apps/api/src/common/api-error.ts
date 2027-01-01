@@ -204,14 +204,6 @@ const API_ERRORS: Record<
   SELF_LEARNING_OFF: { status: 409, message: 'Self-learning is off' },
   TRAINING_RUNNING: { status: 409, message: 'A training is running' },
   TRAINING_NOT_FOUND: { status: 404, message: 'Training not found' },
-  TRAINING_NOT_ACTIVATABLE: {
-    status: 409,
-    message: 'The version is not checked or is active already',
-  },
-  TRAINING_SKILL_UNAVAILABLE: {
-    status: 409,
-    message: 'A skill of the version cannot be activated',
-  },
   TEST_RUN_RUNNING: { status: 409, message: 'A test run is running' },
   TRAINER_NOT_ACCEPTING: {
     status: 409,

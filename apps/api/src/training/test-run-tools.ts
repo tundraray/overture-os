@@ -1,9 +1,4 @@
-import {
-  HttpException,
-  Inject,
-  Injectable,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 
 import {
@@ -33,13 +28,11 @@ import {
   TEST_TEXT_MAX_CHARS,
   TRAINER_OFFER_CONFIRMATION,
   TRAINER_PLAN_CONFIRMATION,
-  TrainingSkillUnavailableErrorSchema,
   type TestRunPlan,
   type TrainerOfferCard,
 } from '@overture-os/contracts';
 import { TrainingsRepository, type TrainingRow } from '@overture-os/db';
 
-import { errorCodeOf } from '../common';
 import {
   LibraryChatService,
   recordListText,
@@ -49,14 +42,11 @@ import {
 import { chatContextOf, refusalOf } from '../library/api';
 import { SettingsService } from '../settings';
 
-import { TrainingService } from './training.service';
-
 const [
   LIBRARY_OVERVIEW_TOOL,
   OFFER_AGENT_TOOL,
   PROPOSE_PLAN_TOOL,
   CREATE_AGENT_TOOL,
-  ACTIVATE_VERSION_TOOL,
 ] = TEST_RUN_TOOLS;
 
 /** The longest reason of an offer: one or two sentences. */
@@ -142,40 +132,6 @@ const CreateAgentArgsSchema = CreateAgentArgsShape.superRefine((args, ctx) => {
     }
   }
 });
-
-const ActivateVersionArgsSchema = z.object({
-  version: z
-    .number()
-    .int()
-    .min(1)
-    .describe('The number of a checked version of the agent'),
-});
-
-type ActivateVersionArgs = z.infer<typeof ActivateVersionArgsSchema>;
-
-/** The refusals of `activate_version` by the API's code, in the trainer's words. */
-const ACTIVATION_REFUSALS: Readonly<Record<string, string>> = {
-  TRAINING_NOT_ACTIVATABLE:
-    'This version cannot be made active: no check has assessed it on every task, or it is active already.',
-  TRAINING_FORBIDDEN: 'The user has no right to activate versions.',
-  TRAINING_NOT_FOUND: 'The user has no access to this conversation any more.',
-  RECORD_NOT_FOUND: 'The agent is not created yet or was deleted.',
-};
-
-/** The refusal of `activate_version` in the trainer's words; `undefined` — the error is no refusal of its checks. */
-function activationRefusal(error: unknown): string | undefined {
-  if (error instanceof HttpException) {
-    const unavailable = TrainingSkillUnavailableErrorSchema.safeParse(
-      error.getResponse(),
-    );
-
-    if (unavailable.success) {
-      return `The skill "${unavailable.data.skill}" is deleted or no longer available to the user for this agent: propose a version without it, or tell the user.`;
-    }
-  }
-
-  return ACTIVATION_REFUSALS[errorCodeOf(error)];
-}
 
 const ProposePlanArgsSchema = z.object({
   name: deepAgentBodySchema.shape.name.describe(
@@ -450,45 +406,12 @@ export class TestRunTools implements OnModuleInit {
     },
   };
 
-  private readonly activateVersion: OutsideAgentTool<ActivateVersionArgs> = {
-    name: ACTIVATE_VERSION_TOOL,
-    description:
-      "Make a checked version the agent's active version: the agent's new runs start on it. Call it when the user asks, or on your own after a check when a version passed every test and is better or cheaper than the active one; name the version and why in your answer.",
-    argsSchema: ActivateVersionArgsSchema,
-    mode: 'outside',
-    execute: async ({ args, caller, callId }) => {
-      const call = { testRunId: caller.agentId, callId, version: args.version };
-
-      try {
-        const activated = await this.training.activate(
-          await this.training.actorOf(caller.ownerId),
-          caller.agentId,
-          args.version,
-        );
-
-        this.logger.info('version activated', call);
-        return done(`Version ${activated.version} is active.`);
-      } catch (error) {
-        const text = activationRefusal(error);
-        if (text === undefined) throw error;
-
-        this.logger.info('activation refused', {
-          ...call,
-          reason: errorCodeOf(error),
-        });
-
-        return refused(text);
-      }
-    },
-  };
-
   constructor(
     @Inject(ToolRegistry) private readonly registry: ToolRegistry,
     @Inject(McpAccounts) private readonly accounts: McpAccounts,
     @Inject(McpRegistry) private readonly mcpRegistry: McpRegistry,
     private readonly chatLibrary: LibraryChatService,
     private readonly settings: SettingsService,
-    private readonly training: TrainingService,
     private readonly trainings: TrainingsRepository,
     @Inject(LOGGER) logger: Logger,
   ) {
@@ -500,7 +423,6 @@ export class TestRunTools implements OnModuleInit {
     this.registry.register(this.offerAgent);
     this.registry.register(this.proposePlan);
     this.registry.register(this.createAgent);
-    this.registry.register(this.activateVersion);
   }
 
   /** The training of a trainer, which has its id. */

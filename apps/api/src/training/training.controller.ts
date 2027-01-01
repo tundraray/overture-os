@@ -1,19 +1,8 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Post,
-  Req,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
 
 import {
-  ActivateVersionBodySchema,
   StartTrainingBodySchema,
-  type ActivateVersionBody,
   type StartTrainingBody,
-  type TrainingActivated,
   type TrainingStarted,
   type TrainingState,
   type TrainingView,
@@ -68,22 +57,5 @@ export class TrainingController {
     @Req() req: AuthedRequest,
   ): Promise<TrainingView> {
     return this.training.view(req.user, trainingId);
-  }
-
-  /**
-   * 200 `{ version }`; 400 VALIDATION_FAILED, 404, 403, 409 TRAINING_NOT_ACTIVATABLE, TRAINING_SKILL_UNAVAILABLE.
-   */
-  @RouteOutcome((activated: TrainingActivated) => ({
-    version: activated.version,
-  }))
-  @Post('trainings/:trainingId/activate')
-  @HttpCode(200)
-  activate(
-    @Param('trainingId') trainingId: string,
-    @Body(new ZodValidationPipe(ActivateVersionBodySchema))
-    body: ActivateVersionBody,
-    @Req() req: AuthedRequest,
-  ): Promise<TrainingActivated> {
-    return this.training.activate(req.user, trainingId, body.version);
   }
 }

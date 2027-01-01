@@ -8,11 +8,7 @@ export {
   storedAnswer,
 } from './assessment/past-run';
 export { testVerdict } from './assessment/assessment';
-export {
-  checkedVersionIds,
-  checkVersionIds,
-  compareVersions,
-} from './check/comparison';
+export { checkVersionIds, compareVersions } from './check/comparison';
 export { VersionCheck } from './check/version-check';
 export { StartTrainer } from './start-trainer';
 export { Trainer } from './trainer';

@@ -16,7 +16,6 @@ import {
   JUDGE_BUILTIN_KEY,
   pinnedRecordIds,
   RecordDetailSchema,
-  TrainingActivatedSchema,
   TrainingStartedSchema,
   TrainingStateSchema,
   type AgentMemoryView,
@@ -67,7 +66,7 @@ import {
   type Session,
 } from './support/session';
 import {
-  activateVersion,
+  activateCall,
   hypothesisOf,
   judgeReplyOf,
   untilTraining,
@@ -448,10 +447,10 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
   // Catches: a changing call sent from a training tree - directly, from `run_code` of class write, from a `write`
   //   script or from `try_script` -, or a question asked in it; a memory record written from it; a check whose report
   //   never wakes the trainer; the user's own memory reaching the trainer; a read of a conversation that is not the
-  //   agent's past task; an unchecked version switched on; an activation that does not move the active version or
+  //   agent's past task; an activation that does not move the active version or
   //   writes no audit; a message to a run of a check taken; a message to a finished training refused.
   it(
-    'start -> the trainer reads, proposes version 3 and checks it in the background -> nothing leaves, the judge assesses -> the report wakes the trainer -> the starter switches the version on -> a message revives the trainer',
+    'start -> the trainer reads, proposes version 3 and checks it in the background -> nothing leaves, the judge assesses -> the report wakes the trainer -> a message of the starter revives it -> it switches the version on',
     async () => {
       const anya = await user(ownTrainers);
       const api = chatApi(harness.app, anya);
@@ -530,7 +529,8 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
           { calls: [checkCall(past.pastIds)] },
           { text: 'Version 3 is being checked.' },
           { text: 'Version 3 meets what version 2 misses.' },
-          { text: 'There is nothing more to improve.' },
+          { calls: [activateCall(9), activateCall(1), activateCall(3)] },
+          { text: 'Version 3 is active.' },
         ],
       );
 
@@ -550,12 +550,11 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
         activeVersion: 2,
         agent: { id: record.id, content: { prompt: past.prompts.base } },
         versions: [
-          { number: 2, hypothesis: null, canActivate: false },
+          { number: 2, hypothesis: null },
           {
             number: 3,
             hypothesis: hypothesisOf(CHANGES),
             texts: { prompt: past.prompts.proposed },
-            canActivate: true,
             activatedAt: null,
           },
         ],
@@ -670,23 +669,27 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
 
       expect(toReplay.errorCode).toBe('AGENT_NOT_FOUND');
 
-      // A version no check covers stays off; the checked one becomes active, with one audit record
-      expect(
-        (
-          await expectError(
-            activateVersion(harness.app, anya, trainingId, 1),
-            409,
-          )
-        ).errorCode,
-      ).toBe('TRAINING_NOT_ACTIVATABLE');
+      // The starter asks for the version: a missing one is refused, an old one of no check and the checked one become active
+      await api.send(trainingId, 'Switch version 3 on, please.');
+      await trainer.called(7);
 
-      const activated = await expectBody(
-        activateVersion(harness.app, anya, trainingId, 3),
-        200,
-        TrainingActivatedSchema,
+      const revived = await untilTraining(
+        harness.app,
+        anya,
+        trainingId,
+        (view) => view.status === 'completed',
+        'completed again',
       );
 
-      expect(activated.version).toBe(3);
+      expect(
+        toolResultsOf(
+          (await api.history(trainingId)).entries,
+          'activate_version',
+        ).map((result) => result.outcome),
+      ).toEqual(['refused', 'success', 'success']);
+
+      expect(revived).toMatchObject({ activeVersion: 3 });
+      expect(revived.versions[1]?.activatedAt).not.toBeNull();
       expect((await getRecord(harness.app, anya, record.id)).version).toBe(3);
 
       // The start is audited: who started the training and of which agent
@@ -710,24 +713,16 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
         expect.objectContaining({
           actor: anya.id,
           before: { version: 2 },
+          after: { version: 1, trainingId },
+          outcome: 'ok',
+        }),
+        expect.objectContaining({
+          actor: anya.id,
+          before: { version: 1 },
           after: { version: 3, trainingId },
           outcome: 'ok',
         }),
       ]);
-
-      await api.send(trainingId, 'Train it again, please.');
-      await trainer.called(6);
-
-      const revived = await untilTraining(
-        harness.app,
-        anya,
-        trainingId,
-        (view) => view.status === 'completed',
-        'completed again',
-      );
-
-      expect(revived).toMatchObject({ activeVersion: 3 });
-      expect(revived.versions[1]?.activatedAt).not.toBeNull();
     },
     TEST_TIMEOUT_MS,
   );
@@ -867,7 +862,7 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
   );
 
   it(
-    "the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no activation; a version saved meanwhile does not stop the activation",
+    "the plugin's lead trains its agent, its recipients get 403 even with trainOwn; trainAny opens it in the panel; a non-starter gets 404, no last result and no word to the trainer; a version saved meanwhile does not stop the activation",
     async () => {
       const anya = await user(ownTrainers);
       await pluginLeads.add(anya);
@@ -897,6 +892,8 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
         { calls: [checkCall(pastIds)] },
         { text: 'Version 3 is being checked.' },
         { text: 'Version 3 is better.' },
+        { calls: [activateCall(3)] },
+        { text: 'Version 3 is active.' },
       ]);
 
       const trainingId = await started(anya, record.id);
@@ -933,15 +930,24 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
         ).toBe('TRAINING_FORBIDDEN');
       }
 
-      // Boris may train any agent in the panel: the result is the starter's alone - not found, not on his card, not his to switch on
-      for (const response of [
-        apiRequest(harness.app, boris, 'get', `/trainings/${trainingId}`),
-        activateVersion(harness.app, boris, trainingId, 3),
-      ]) {
-        expect((await expectError(response, 404)).errorCode).toBe(
-          'TRAINING_NOT_FOUND',
-        );
-      }
+      // Boris may train any agent in the panel: the result is the starter's alone - not found, not on his card, and the trainer takes no word of his
+      expect(
+        (
+          await expectError(
+            apiRequest(harness.app, boris, 'get', `/trainings/${trainingId}`),
+            404,
+          )
+        ).errorCode,
+      ).toBe('TRAINING_NOT_FOUND');
+
+      await expectError(
+        chatApi(harness.app, boris).raw(
+          'post',
+          `/threads/${trainingId}/messages`,
+          { text: 'Switch version 3 on.', sendKey: randomUUID() },
+        ),
+        404,
+      );
 
       const borisState = await expectBody(
         apiRequest(harness.app, boris, 'get', `/library/${record.id}/training`),
@@ -956,10 +962,41 @@ describe('self-learning / training - the trainer changes nothing outside, keeps 
 
       await saveVersion(anya, current, { prompt: `${prompts.base} v4` });
 
-      await expectBody(
-        activateVersion(harness.app, anya, trainingId, 3),
-        200,
-        TrainingActivatedSchema,
+      // A version Anya's training proposed does not exist for Boris's trainer
+      const borisTraining = harness.model.script(
+        { task: trainerTask(record.name, 4) },
+        [{ calls: [activateCall(3)] }, { text: 'There is no version 3.' }],
+      );
+
+      const borisTrainingId = await started(boris, record.id);
+      await borisTraining.called(2);
+
+      await untilTraining(
+        harness.app,
+        boris,
+        borisTrainingId,
+        (view) => view.status === 'completed',
+        'completed',
+      );
+
+      expect(
+        toolResultsOf(
+          (await chatApi(harness.app, boris).history(borisTrainingId)).entries,
+          'activate_version',
+        ).map((result) => result.outcome),
+      ).toEqual(['refused']);
+
+      await chatApi(harness.app, anya).send(
+        trainingId,
+        'Switch version 3 on, please.',
+      );
+
+      await untilTraining(
+        harness.app,
+        anya,
+        trainingId,
+        (view) => view.activeVersion === 3 && view.status === 'completed',
+        'version 3 active',
       );
 
       const after = RecordDetailSchema.parse(
